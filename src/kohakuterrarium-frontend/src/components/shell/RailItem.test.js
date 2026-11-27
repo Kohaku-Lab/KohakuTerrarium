@@ -1,0 +1,123 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { ElMessage, ElMessageBox } from "element-plus"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import RailContextMenu from "@/components/shell/RailContextMenu.vue"
+import RailItem from "@/components/shell/RailItem.vue"
+import { useConversationsStore } from "@/stores/conversations"
+import { useTabsStore } from "@/stores/tabs"
+import { CHOICE_EVENT } from "@/utils/nativeMenu"
+
+const liveInstance = {
+  id: "conv-1",
+  conversation_id: "conv-1",
+  config_name: "Sample",
+  is_live: true,
+  runtime_id: "graph-1",
+  status: "running",
+}
+
+let wrapper
+let endSpy
+let detachSpy
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  endSpy = vi.spyOn(useConversationsStore(), "endConversation").mockResolvedValue()
+  detachSpy = vi.spyOn(useTabsStore(), "detach")
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  delete window.__TAURI_INTERNALS__
+  vi.restoreAllMocks()
+})
+
+describe("RailItem endConversation", () => {
+  it.each(["confirm", "cancel", "close"])(
+    "confirms through ElMessageBox (%s) from the in-page menu",
+    async (decision) => {
+      const browserConfirm = vi.spyOn(window, "confirm")
+      const confirm = vi.spyOn(ElMessageBox, "confirm")
+      if (decision === "confirm") {
+        confirm.mockResolvedValue("confirm")
+        endSpy.mockImplementation(async () => {
+          await wrapper.setProps({
+            instance: { ...liveInstance, is_live: false, runtime_id: null },
+          })
+        })
+      } else {
+        confirm.mockRejectedValue(decision)
+      }
+
+      wrapper = mount(RailItem, { props: { instance: liveInstance } })
+      await wrapper.trigger("contextmenu")
+      wrapper.getComponent(RailContextMenu).vm.$emit("end")
+      await flushPromises()
+
+      expect(browserConfirm).not.toHaveBeenCalled()
+      expect(confirm).toHaveBeenCalledWith(
+        "End this conversation? Its saved history will remain available.",
+        "End conversation",
+        expect.objectContaining({
+          type: "warning",
+          confirmButtonText: "End conversation",
+          cancelButtonText: "Cancel",
+        }),
+      )
+      if (decision === "confirm") {
+        expect(endSpy).toHaveBeenCalledWith(liveInstance)
+        expect(detachSpy).toHaveBeenCalledWith("graph-1")
+      } else {
+        expect(endSpy).not.toHaveBeenCalled()
+        expect(detachSpy).not.toHaveBeenCalled()
+      }
+    },
+  )
+
+  it("confirms through ElMessageBox when chosen from the desktop native menu", async () => {
+    window.__TAURI_INTERNALS__ = { invoke: vi.fn(async () => true) }
+    const confirm = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
+
+    wrapper = mount(RailItem, { props: { instance: liveInstance } })
+    await wrapper.trigger("contextmenu")
+    await flushPromises()
+    window.dispatchEvent(new CustomEvent(CHOICE_EVENT, { detail: { id: "end" } }))
+    await flushPromises()
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(endSpy).toHaveBeenCalledWith(liveInstance)
+    expect(detachSpy).toHaveBeenCalledWith("graph-1")
+  })
+
+  it("skips tab detach for a non-live conversation", async () => {
+    const savedInstance = { ...liveInstance, is_live: false, runtime_id: null }
+    vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
+
+    wrapper = mount(RailItem, { props: { instance: savedInstance } })
+    await wrapper.trigger("contextmenu")
+    wrapper.getComponent(RailContextMenu).vm.$emit("end")
+    await flushPromises()
+
+    expect(endSpy).toHaveBeenCalledWith(savedInstance)
+    expect(detachSpy).not.toHaveBeenCalled()
+  })
+
+  it("surfaces errors through ElMessage without detaching open tabs", async () => {
+    vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const browserAlert = vi.spyOn(window, "alert")
+    const toastError = vi.spyOn(ElMessage, "error").mockImplementation(() => {})
+    endSpy.mockRejectedValue(new Error("boom"))
+
+    wrapper = mount(RailItem, { props: { instance: liveInstance } })
+    await wrapper.trigger("contextmenu")
+    wrapper.getComponent(RailContextMenu).vm.$emit("end")
+    await flushPromises()
+
+    expect(browserAlert).not.toHaveBeenCalled()
+    expect(toastError).toHaveBeenCalledWith("Failed to end conversation")
+    expect(detachSpy).not.toHaveBeenCalled()
+  })
+})

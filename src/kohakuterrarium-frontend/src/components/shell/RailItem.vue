@@ -18,7 +18,7 @@
 
 <script setup>
 import { computed, ref } from "vue"
-import { ElMessage } from "element-plus"
+import { ElMessage, ElMessageBox } from "element-plus"
 
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
 import { railMenuItems } from "@/components/shell/railMenu"
@@ -128,13 +128,26 @@ function onDetach() {
 }
 
 async function endConversation() {
-  if (!window.confirm(t("shell.rail.endConfirm"))) return
+  const instance = props.instance
+  const initialTarget = runtimeTarget.value
+  const action = t("shell.rail.endConversation")
   try {
-    await conversations.endConversation(props.instance)
-    if (runtimeTarget.value) tabs.detach(runtimeTarget.value)
+    await ElMessageBox.confirm(t("shell.rail.endConfirm"), action, {
+      type: "warning",
+      confirmButtonText: action,
+      cancelButtonText: t("common.cancel"),
+    })
+  } catch {
+    return
+  }
+
+  const target = runtimeTarget.value || initialTarget
+  try {
+    await conversations.endConversation(instance)
+    if (target) tabs.detach(target)
   } catch (error) {
     console.error(t("shell.rail.endError"), error)
-    window.alert(t("shell.rail.endError"))
+    ElMessage.error(t("shell.rail.endError"))
   }
 }
 </script>
