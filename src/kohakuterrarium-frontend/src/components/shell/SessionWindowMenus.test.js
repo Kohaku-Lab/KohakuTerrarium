@@ -1,6 +1,7 @@
-import { mount } from "@vue/test-utils"
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
 
 import RailItem from "@/components/shell/RailItem.vue"
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
@@ -9,6 +10,8 @@ import { useTabsStore } from "@/stores/tabs"
 
 const stubs = { ActionButtons: { template: "<div />" } }
 
+enableAutoUnmount(afterEach)
+
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
@@ -16,6 +19,9 @@ beforeEach(() => {
 
 afterEach(() => {
   delete window.__TAURI_INTERNALS__
+  document.documentElement.style.zoom = ""
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function tauri() {
@@ -62,26 +68,133 @@ describe("tab context menu", () => {
 describe("rail context menu", () => {
   const instance = { id: "i1", graph_id: "graph-1", config_name: "alpha" }
 
-  it("opens at the clicked row and dismisses without activating the row", async () => {
-    const wrapper = mount(RailItem, {
+  function mountRow(stubTeleport = false) {
+    return mount(RailItem, {
       props: { instance: { ...instance, is_live: true, runtime_id: "graph-1" } },
-      global: { stubs },
+      global: { stubs: { ...stubs, teleport: stubTeleport } },
     })
-    const tabs = useTabsStore()
-    const open = vi.spyOn(tabs, "openSurface")
-    const activate = vi.spyOn(tabs, "activateTab")
-    try {
-      await wrapper.trigger("contextmenu", { clientX: 43, clientY: 611 })
-      const menu = wrapper.getComponent(RailContextMenu)
-      expect(menu.props("position")).toEqual({ x: 43, y: 611 })
-      expect(document.body.contains(menu.element)).toBe(true)
-      await menu.trigger("click")
-      expect(wrapper.findComponent(RailContextMenu).exists()).toBe(false)
+  }
+
+  function expectPosition(menu, left, top) {
+    expect(menu.element.style.left).toBe(`${left}px`)
+    expect(menu.element.style.top).toBe(`${top}px`)
+  }
+
+  it.each([false, true])(
+    "keeps secondary clicks inside and dismisses without activating the row (stub Teleport: %s)",
+    async (stubTeleport) => {
+      const wrapper = mountRow(stubTeleport)
+      const tabs = useTabsStore()
+      const open = vi.spyOn(tabs, "openSurface")
+      const activate = vi.spyOn(tabs, "activateTab")
+      for (const dismiss of ["click", "contextmenu", "Escape"]) {
+        await wrapper.trigger("contextmenu", { clientX: 43, clientY: 611 })
+        const menu = wrapper.getComponent(RailContextMenu)
+        expectPosition(menu.get(".rail-menu"), 43, 611)
+        expect(menu.classes()).toContain("z-[60]")
+        if (!stubTeleport) expect(menu.element.parentElement).toBe(document.body)
+
+        const inside = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+        menu.get(".rail-menu > div").element.dispatchEvent(inside)
+        await nextTick()
+        expect(inside.defaultPrevented).toBe(true)
+        expect(menu.emitted("close")).toBeUndefined()
+        if (dismiss === "Escape") {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: dismiss }))
+          await nextTick()
+        } else {
+          await menu.trigger(dismiss)
+        }
+        expect(wrapper.findComponent(RailContextMenu).exists()).toBe(false)
+      }
       expect(open).not.toHaveBeenCalled()
       expect(activate).not.toHaveBeenCalled()
-    } finally {
-      wrapper.unmount()
-    }
+    },
+  )
+
+  it("anchors a keyboard context menu to the row when the native menu falls back", async () => {
+    const invoke = tauri().mockResolvedValue(false)
+    const wrapper = mountRow()
+    vi.spyOn(wrapper.element, "getBoundingClientRect").mockReturnValue(new DOMRect(30, 200, 40, 32))
+    await wrapper.get("button").trigger("contextmenu", { clientX: 0, clientY: 0, detail: 0 })
+    await flushPromises()
+    expect(invoke).toHaveBeenCalledWith("show_context_menu", expect.anything())
+    expectPosition(wrapper.getComponent(RailContextMenu).get(".rail-menu"), 50, 232)
+  })
+
+  it.each([
+    [1, 120, 96, 436, 372],
+    [1.5, 80, 64, 236, 148],
+    [0.8, 150, 120, 586, 465],
+  ])("places and bounds the menu at %sx zoom", async (zoom, left, top, edgeLeft, edgeTop) => {
+    document.documentElement.style.zoom = String(zoom)
+    vi.stubGlobal("innerWidth", 600)
+    vi.stubGlobal("innerHeight", 480)
+    const wrapper = mount(RailContextMenu, { props: { instance, position: { x: 120, y: 96 } } })
+    const menu = wrapper.get(".rail-menu")
+    expectPosition(menu, left, top)
+    vi.spyOn(menu.element, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 160 * zoom, 100 * zoom),
+    )
+    await wrapper.setProps({ position: { x: 594, y: 372 } })
+    expectPosition(menu, edgeLeft, edgeTop)
+    await wrapper.setProps({ position: { x: 594, y: 450 } })
+    expectPosition(menu, edgeLeft, 450 / zoom - 100)
+  })
+
+  it("uses the measured backdrop origin, scale and client area and clamps after resize", async () => {
+    const wrapper = mount(RailContextMenu, { props: { instance, position: { x: 625, y: 414 } } })
+    const menu = wrapper.get(".rail-menu")
+    const backdrop = wrapper.element
+    vi.spyOn(backdrop, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 30, 660, 400))
+    Object.defineProperties(backdrop, {
+      offsetWidth: { value: 440 },
+      offsetHeight: { value: 320 },
+      clientWidth: { configurable: true, value: 420 },
+      clientHeight: { configurable: true, value: 316 },
+    })
+    Object.defineProperties(menu.element, {
+      offsetWidth: { value: 100 },
+      offsetHeight: { value: 80 },
+    })
+    await flushPromises()
+    expectPosition(menu, 316, (414 - 30) / 1.25 - 80)
+
+    Object.defineProperties(backdrop, { clientWidth: { value: 60 }, clientHeight: { value: 40 } })
+    window.dispatchEvent(new Event("resize"))
+    await nextTick()
+    expectPosition(menu, 4, 4)
+  })
+
+  it("flips when new menu rows exceed the space below the pointer and stops observing on close", async () => {
+    let notify
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback) {
+          notify = callback
+          this.observe = observe
+          this.disconnect = disconnect
+        }
+      },
+    )
+    vi.stubGlobal("innerHeight", 500)
+    const wrapper = mount(RailContextMenu, { props: { instance, position: { x: 60, y: 350 } } })
+    const menu = wrapper.get(".rail-menu")
+    const measure = vi
+      .spyOn(menu.element, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 160, 120))
+    await flushPromises()
+    expectPosition(menu, 60, 350)
+    expect(observe.mock.calls[0][0]).toBe(menu.element)
+    measure.mockReturnValue(new DOMRect(0, 0, 160, 180))
+    notify()
+    await nextTick()
+    expectPosition(menu, 60, 170)
+    wrapper.unmount()
+    expect(disconnect).toHaveBeenCalledOnce()
   })
 
   it("opens a session in a window of its own and keeps it open here", async () => {
@@ -100,9 +213,10 @@ describe("rail context menu", () => {
 
   it("offers nothing in a browser", () => {
     const wrapper = mount(RailContextMenu, {
-      props: { instance, position: { x: 40, y: 80 } },
+      props: { instance },
       global: { stubs },
     })
     expect(wrapper.find('[data-test="rail-open-in-window"]').exists()).toBe(false)
+    expectPosition(wrapper.get(".rail-menu"), 4, 4)
   })
 })
