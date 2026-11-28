@@ -359,9 +359,9 @@ def _capture_config(creature: Any) -> dict[str, Any]:
     config = getattr(agent, "config", None)
     if isinstance(config, AgentConfig):
         snapshot = pack_agent_config(config)
-        selector = getattr(agent, "_llm_selector", None)
-        if isinstance(selector, str) and selector:
-            snapshot["llm_profile"] = selector
+        selector = getattr(agent, "_llm_spec", None)
+        if isinstance(selector, str) and selector.strip():
+            snapshot["llm_profile"] = selector.strip()
         stable_name = getattr(creature, "config_name", "")
         if stable_name:
             snapshot["name"] = stable_name

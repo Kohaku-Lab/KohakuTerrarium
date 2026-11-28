@@ -179,12 +179,21 @@ def _write_recipe(root: Path) -> Path:
     return rpath
 
 
+def _saved_model_selectors(path: Path) -> dict[str, str]:
+    manifest = read_session_meta(path)[MANIFEST_KEY]
+    return {
+        item["creature_id"]: item["config_snapshot"]["llm_profile"]
+        for item in manifest["creatures"]
+    }
+
+
 class TestRuntimeTopologyResume:
     """One workflow: apply recipe → runtime add_channel + connect →
     close → cold-reopen + adopt_session → verify channel + wiring."""
 
+    @pytest.mark.parametrize("resume_entrypoint", ["adopt_session", "resume"])
     async def test_runtime_added_channel_and_wiring_survive_resume(
-        self, patched_llm, tmp_path, monkeypatch
+        self, patched_llm, tmp_path, monkeypatch, resume_entrypoint
     ):
         def profiled_llm(config, llm=None):
             provider = ScriptedLLM(["ack"])
@@ -349,6 +358,51 @@ class TestRuntimeTopologyResume:
             f"bob wiring lost on SECOND resume; listen_channels = "
             f"{info_bob3.listen_channels!r}"
         )
+
+        saved_selectors = _saved_model_selectors(store_path)
+        assert saved_selectors[parent.creature_id] == selector
+        assert saved_selectors[child_id] == selector
+
+        temporary_selector = "anthropic/claude-opus-4.8"
+        if resume_entrypoint == "resume":
+            engine4 = await Terrarium.resume(
+                store_path, pwd=str(tmp_path), llm=temporary_selector
+            )
+        else:
+            engine4 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
+            await engine4.adopt_session(
+                store_path, pwd=str(tmp_path), llm=temporary_selector
+            )
+        try:
+            for cid in (parent.creature_id, child_id):
+                restored = engine4.get_creature(cid).agent
+                assert restored.llm_identifier() == temporary_selector
+                assert restored.compact_manager.config.max_tokens == 1000000
+            assert _saved_model_selectors(store_path) == saved_selectors
+
+            service4 = LocalTerrariumService(engine4)
+            await service4.add_channel(
+                gid, "override_checkpoint", "Added during a temporary model override"
+            )
+            assert _saved_model_selectors(store_path) == saved_selectors
+        finally:
+            await engine4.shutdown()
+        assert _saved_model_selectors(store_path) == saved_selectors
+
+        engine5 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
+        sid5 = await engine5.adopt_session(store_path, pwd=str(tmp_path))
+        try:
+            for cid in (parent.creature_id, child_id):
+                restored = engine5.get_creature(cid).agent
+                assert restored.llm_identifier() == selector
+                assert restored.llm.reasoning_effort == "medium"
+                assert restored.compact_manager.config.max_tokens == 400000
+            service5 = LocalTerrariumService(engine5)
+            channels5 = {channel.name for channel in await service5.list_channels(sid5)}
+            assert "override_checkpoint" in channels5
+            assert _saved_model_selectors(store_path) == saved_selectors
+        finally:
+            await engine5.shutdown()
 
     async def test_live_drive_redelivers_after_creature_restart(
         self, patched_llm_drive, tmp_path

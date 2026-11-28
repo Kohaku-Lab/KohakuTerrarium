@@ -1,15 +1,22 @@
+import json
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.errors import (
     GraphManifestError,
     GraphManifestVersionError,
     SessionNotResumableError,
-    SessionNotResumableError,
 )
+from kohakuterrarium.bootstrap.llm import _extract_controller_data
+from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.llm.presets.catalog import ALIASES
+from kohakuterrarium.llm.profiles.resolve import (
+    profile_to_identifier,
+    resolve_controller_llm,
+)
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -27,6 +34,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyState,
 )
+from kohakuterrarium.terrarium.tools.lifecycle import GroupSpawnChildTool
 
 
 def _creature_row(
@@ -135,6 +143,142 @@ class TestGraphManifest:
             assert saved.reasoning_effort == "high"
             assert creature.agent.config.llm_profile == "codex/gpt-6-astra"
             assert config.llm_profile == "codex/gpt-6-astra"
+
+    @pytest.mark.parametrize(
+        ("config_values", "build_selector", "switched_selector"),
+        [
+            pytest.param(
+                {
+                    "llm_profile": "anthropic/claude-opus-4.8",
+                    "provider": "anthropic",
+                },
+                None,
+                "codex/gpt-6-astra@context=400k,reasoning=low,speed=normal",
+                id="provider",
+            ),
+            pytest.param(
+                {
+                    "llm_profile": "codex/gpt-6-astra",
+                    "variation_selections": {"reasoning": "high"},
+                },
+                "codex/gpt-6-astra@context=400k,reasoning=high,speed=normal",
+                "codex/gpt-6-astra@context=400k,reasoning=low,speed=normal",
+                id="variations",
+            ),
+            pytest.param(
+                {"llm_profile": "anthropic/claude-opus-4.8"},
+                None,
+                "gpt5",
+                id="alias",
+            ),
+        ],
+    )
+    async def test_capture_keeps_build_selection_after_switch_model(
+        self, tmp_path, config_values, build_selector, switched_selector
+    ):
+        config = AgentConfig(name="worker", **config_values)
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            creature = await engine.add_creature(
+                config,
+                llm=build_selector,
+                pwd=str(tmp_path),
+                io="headless",
+                start=False,
+            )
+            original = capture_manifest(engine, creature.graph_id)
+            original_config = original.creatures[0].unpack_config()
+            expected_profile = resolve_controller_llm(
+                _extract_controller_data(original_config)
+            )
+            switched_profile = resolve_controller_llm({}, llm=switched_selector)
+            assert switched_profile is not None
+            identifier = creature.agent.switch_model(switched_selector)
+            assert identifier == profile_to_identifier(switched_profile)
+            if switched_selector in ALIASES:
+                assert identifier.split("@", 1)[0] == "/".join(
+                    ALIASES[switched_selector]
+                )
+
+            captured = capture_manifest(engine, creature.graph_id)
+            saved = captured.creatures[0].unpack_config()
+            assert saved.llm_profile == original_config.llm_profile
+            assert saved.provider == original_config.provider
+            assert saved.variation_selections == original_config.variation_selections
+            assert saved.reasoning_effort == original_config.reasoning_effort
+            restored_profile = resolve_controller_llm(_extract_controller_data(saved))
+            assert restored_profile is not None
+            assert restored_profile == expected_profile
+            store = creature.agent.session_store
+            assert store.state["worker:model_selection"] == identifier
+            persisted_profile = resolve_controller_llm(
+                {}, llm=store.state["worker:model_selection"]
+            )
+            assert persisted_profile == switched_profile
+
+    @pytest.mark.parametrize(
+        "selector",
+        [None, "", " \t\n", "  codex/gpt-6-astra@reasoning=low \t"],
+    )
+    async def test_capture_strips_build_selector_and_ignores_blank(
+        self, tmp_path, selector
+    ):
+        config = AgentConfig(name="worker", llm_profile="anthropic/claude-opus-4.8")
+        async with Terrarium() as engine:
+            creature = await engine.add_creature(
+                config,
+                llm=selector,
+                pwd=str(tmp_path),
+                io="headless",
+                start=False,
+            )
+            captured = capture_manifest(engine, creature.graph_id)
+            saved = captured.creatures[0].unpack_config()
+            assert saved.llm_profile == ((selector or "").strip() or config.llm_profile)
+            assert config.llm_profile == "anthropic/claude-opus-4.8"
+
+    @pytest.mark.parametrize("sentinel", ["inherit", "default"])
+    async def test_capture_child_sentinel_as_inherited_selector(
+        self, tmp_path, sentinel
+    ):
+        selector = "codex/gpt-6-astra@context=400k,reasoning=low,speed=normal"
+        child_path = tmp_path / "child.yaml"
+        child_path.write_text(
+            f"name: child\nllm: {sentinel}\n"
+            "input: {type: none}\noutput: {type: none}\n",
+            encoding="utf-8",
+        )
+        async with Terrarium() as engine:
+            parent = await engine.add_creature(
+                AgentConfig(name="parent"),
+                llm=selector,
+                pwd=str(tmp_path),
+                io="headless",
+                is_privileged=True,
+            )
+            result = await GroupSpawnChildTool()._execute(
+                {"config_ref": str(child_path)},
+                context=ToolContext(
+                    agent_name=parent.name,
+                    session=parent.agent.session,
+                    working_dir=str(tmp_path),
+                    environment=engine.environment(parent.graph_id),
+                    creature_id=parent.creature_id,
+                ),
+            )
+            assert result.error is None, result.error
+            child_id = json.loads(result.output)["creature_id"]
+            child = engine.get_creature(child_id)
+            assert child.agent.config.llm_profile == sentinel
+            captured = capture_manifest(engine, parent.graph_id)
+            saved = next(
+                item.unpack_config()
+                for item in captured.creatures
+                if item.creature_id == child_id
+            )
+            assert saved.llm_profile == selector
+            profile = resolve_controller_llm(_extract_controller_data(saved))
+            assert profile is not None
+            assert profile_to_identifier(profile) == selector
 
     def test_round_trip_and_canonical_sort(self):
         raw = _raw_manifest(
