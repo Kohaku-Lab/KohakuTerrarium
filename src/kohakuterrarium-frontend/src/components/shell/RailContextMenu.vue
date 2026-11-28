@@ -86,23 +86,28 @@ function updatePosition() {
 }
 
 function onKeydown(event) {
-  if (event.key === "Escape") emit("close")
+  if (event.key === "Escape") {
+    event.preventDefault()
+    event.stopPropagation()
+    emit("close")
+  }
 }
 
 watch(() => [props.position.x, props.position.y], updatePosition, { flush: "post" })
 onMounted(() => {
   nextTick(updatePosition)
   window.addEventListener("resize", updatePosition)
-  window.addEventListener("keydown", onKeydown)
+  window.addEventListener("keydown", onKeydown, true)
   if (typeof ResizeObserver !== "undefined") {
     observer = new ResizeObserver(updatePosition)
-    observer.observe(menuEl.value, { box: "border-box" })
+    if (menuEl.value) observer.observe(menuEl.value, { box: "border-box" })
+    if (backdropEl.value) observer.observe(backdropEl.value)
   }
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
   window.removeEventListener("resize", updatePosition)
-  window.removeEventListener("keydown", onKeydown)
+  window.removeEventListener("keydown", onKeydown, true)
 })
 
 function openInWindow() {

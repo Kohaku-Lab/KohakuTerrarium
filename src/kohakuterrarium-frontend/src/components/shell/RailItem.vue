@@ -75,7 +75,7 @@ function runMenuChoice(id) {
 
 function contextMenuPosition(event) {
   const { clientX: x, clientY: y, detail, pointerType, currentTarget } = event
-  if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0 || detail !== 0 || pointerType)) {
+  if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0 || Boolean(detail) || pointerType)) {
     return { x, y }
   }
   const rect = currentTarget?.getBoundingClientRect()

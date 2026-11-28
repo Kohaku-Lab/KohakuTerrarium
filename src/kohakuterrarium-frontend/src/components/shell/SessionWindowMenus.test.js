@@ -112,15 +112,61 @@ describe("rail context menu", () => {
     },
   )
 
-  it("anchors a keyboard context menu to the row when the native menu falls back", async () => {
-    const invoke = tauri().mockResolvedValue(false)
-    const wrapper = mountRow()
-    vi.spyOn(wrapper.element, "getBoundingClientRect").mockReturnValue(new DOMRect(30, 200, 40, 32))
-    await wrapper.get("button").trigger("contextmenu", { clientX: 0, clientY: 0, detail: 0 })
-    await flushPromises()
-    expect(invoke).toHaveBeenCalledWith("show_context_menu", expect.anything())
-    expectPosition(wrapper.getComponent(RailContextMenu).get(".rail-menu"), 50, 232)
+  it("closes on Escape before an earlier chat interruption listener and releases the key on close", async () => {
+    const interrupt = vi.fn()
+    const onKeydown = (event) => {
+      if (!event.defaultPrevented && event.key === "Escape") interrupt()
+    }
+    window.addEventListener("keydown", onKeydown)
+    try {
+      const wrapper = mountRow()
+      await wrapper.trigger("contextmenu", { clientX: 43, clientY: 611 })
+      const menu = wrapper.getComponent(RailContextMenu)
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      })
+      menu.get(".rail-menu").element.dispatchEvent(escape)
+      await nextTick()
+      expect(wrapper.findComponent(RailContextMenu).exists()).toBe(false)
+      expect(interrupt).not.toHaveBeenCalled()
+      expect(escape.defaultPrevented).toBe(true)
+
+      const nextEscape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      })
+      document.body.dispatchEvent(nextEscape)
+      expect(interrupt).toHaveBeenCalledOnce()
+      expect(nextEscape.defaultPrevented).toBe(false)
+    } finally {
+      window.removeEventListener("keydown", onKeydown)
+    }
   })
+
+  it.each([0, undefined])(
+    "anchors a keyboard context menu to the row when the native menu falls back (detail: %s)",
+    async (detail) => {
+      const invoke = tauri().mockResolvedValue(false)
+      const wrapper = mountRow()
+      vi.spyOn(wrapper.element, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(30, 200, 40, 32),
+      )
+      const event = new MouseEvent("contextmenu", {
+        clientX: 0,
+        clientY: 0,
+        bubbles: true,
+        cancelable: true,
+      })
+      Object.defineProperty(event, "detail", { value: detail })
+      wrapper.get("button").element.dispatchEvent(event)
+      await flushPromises()
+      expect(invoke).toHaveBeenCalledWith("show_context_menu", expect.anything())
+      expectPosition(wrapper.getComponent(RailContextMenu).get(".rail-menu"), 50, 232)
+    },
+  )
 
   it.each([
     [1, 120, 96, 436, 372],
@@ -164,6 +210,46 @@ describe("rail context menu", () => {
     window.dispatchEvent(new Event("resize"))
     await nextTick()
     expectPosition(menu, 4, 4)
+  })
+
+  it("repositions when zoom changes the observed backdrop without a window resize", async () => {
+    let notify
+    const observe = vi.fn()
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback) {
+          notify = callback
+          this.observe = observe
+          this.disconnect = vi.fn()
+        }
+      },
+    )
+    let zoom = 1
+    const wrapper = mount(RailContextMenu, { props: { instance, position: { x: 120, y: 96 } } })
+    const menu = wrapper.get(".rail-menu")
+    const backdrop = wrapper.element
+    vi.spyOn(backdrop, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 480))
+    Object.defineProperties(backdrop, {
+      offsetWidth: { get: () => 600 / zoom },
+      offsetHeight: { get: () => 480 / zoom },
+      clientWidth: { get: () => 600 / zoom },
+      clientHeight: { get: () => 480 / zoom },
+    })
+    Object.defineProperties(menu.element, {
+      offsetWidth: { value: 160 },
+      offsetHeight: { value: 100 },
+    })
+    await flushPromises()
+    expectPosition(menu, 120, 96)
+    expect(observe).toHaveBeenCalledWith(menu.element, { box: "border-box" })
+    expect(observe).toHaveBeenCalledWith(backdrop)
+
+    zoom = 1.5
+    document.documentElement.style.zoom = String(zoom)
+    notify([{ target: backdrop }])
+    await nextTick()
+    expectPosition(menu, 80, 64)
   })
 
   it("flips when new menu rows exceed the space below the pointer and stops observing on close", async () => {
