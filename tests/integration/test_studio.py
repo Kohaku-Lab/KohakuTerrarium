@@ -43,40 +43,46 @@ import numpy as np
 import pytest
 import yaml
 from kohakuvault import KVault
+from PIL import Image
 
 import kohakuterrarium.session.vault.io as vault_io
-from kohakuterrarium.studio.identity.module_defaults import patch_defaults
+from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
+from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
     SessionError,
     SessionNotFoundError,
 )
-from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
-from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
+from kohakuterrarium.session import job_reaper, run_state
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.packages.locations import ensure_local_project
-from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.studio.identity.grok import subscription as grok_subscription
+from kohakuterrarium.studio.identity import antigravity
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
-from kohakuterrarium.studio.persistence.projects import normalize_path, project_id
-from kohakuterrarium.studio.persistence.session_index import close_session_index
-from kohakuterrarium.studio.sessions.memory import search as _session_memory_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
-from kohakuterrarium.utils.file.lock import FileLock
-from kohakuterrarium.session import job_reaper, run_state
+from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.resume.images import (
+    MissingResumeImagesError,
+    inspect_resume_images,
+)
+from kohakuterrarium.studio.identity.grok import subscription as grok_subscription
+from kohakuterrarium.studio.identity.module_defaults import patch_defaults
+from kohakuterrarium.studio.persistence.projects import normalize_path, project_id
+from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.sessions.memory import search as _session_memory_mod
+from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
+from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
 
 from tests.helpers.antigravity_usage import install_quota_script, assert_quota
 from tests.helpers.kt_biome import find_kt_biome_source
-from kohakuterrarium.studio.identity import antigravity
 
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
@@ -174,7 +180,7 @@ def isolated_paths(tmp_path, monkeypatch):
 
 
 async def _drain_chat(
-    studio: Studio, session_id: str, creature_id: str, msg: str
+    studio: Studio, session_id: str, creature_id: str, msg: str | list[dict]
 ) -> str:
     """Consume ``sessions.chat.chat`` to completion — the documented drive."""
     chunks: list[str] = []
@@ -230,8 +236,6 @@ class TestStudioIntegration:
         workspace_root = isolated_paths["tmp_path"] / "workspace"
         workspace_root.mkdir()
         session_dir = isolated_paths["session_dir"]
-
-        from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
         async with Studio() as studio:
             # --- editors: scaffold + edit a workspace creature ----------
@@ -975,6 +979,67 @@ class TestStudioIntegration:
             with pytest.raises(SessionNotFoundError):
                 await studio.sessions.search_memory("no-such-session", "x")
             assert sorted(isolated_paths["session_dir"].glob("*.kohakutr*")) == before
+
+            image_path = isolated_paths["tmp_path"] / "resume-image.png"
+            Image.new("RGB", (2, 2), "blue").save(image_path)
+            scripted_llm["script"] = ["Image recorded."]
+            media_session = await studio.persistence.resume(saved_path)
+            media_cid = media_session.creatures[0]["creature_id"]
+            await studio.engine.start(media_cid)
+            assert (
+                await _drain_chat(
+                    studio,
+                    media_session.session_id,
+                    media_cid,
+                    [
+                        {"type": "text", "text": "Inspect this saved image."},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": image_path.as_uri()},
+                        },
+                    ],
+                )
+            ) == "Image recorded."
+            await studio.sessions.stop(media_session.session_id)
+            image_path.unlink()
+
+            with pytest.raises(MissingResumeImagesError) as blocked:
+                await studio.persistence.resume(saved_path, missing_images="error")
+            report = blocked.value.report
+            assert report.detail()["files"] == report.detail()["repairable"] == 1
+            with pytest.raises(MissingResumeImagesError):
+                await Studio.resume(
+                    saved_path,
+                    missing_images="error",
+                    image_repair_confirmation="stale-confirmation",
+                )
+            assert inspect_resume_images(saved_path) == report
+
+            scripted_llm["script"] = ["Continued after image repair."]
+            async with await Studio.resume(
+                saved_path,
+                missing_images="error",
+                image_repair_confirmation=report.confirmation,
+            ) as repaired:
+                (repaired_listing,) = repaired.sessions.list()
+                repaired_session = repaired.sessions.get(repaired_listing.session_id)
+                repaired_cid = repaired_session.creatures[0]["creature_id"]
+                await repaired.engine.start(repaired_cid)
+                assert (
+                    await _drain_chat(
+                        repaired,
+                        repaired_session.session_id,
+                        repaired_cid,
+                        "Continue after repairing the image.",
+                    )
+                ) == "Continued after image repair."
+                repaired_history = await repaired.sessions.chat.history(
+                    repaired_session.session_id, repaired_cid
+                )
+                assert "Historical image unavailable" in str(
+                    repaired_history["messages"]
+                )
+            assert inspect_resume_images(saved_path).issues == ()
 
     @pytest.mark.timeout(120)
     async def test_server_restart_restores_live_sessions(

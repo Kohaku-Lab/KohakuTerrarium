@@ -30,49 +30,19 @@ import numpy as np
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.core.agent.history import message_history as _message_history_mod
-from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
-from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_key
 from kohakuterrarium.errors import RendererUnavailable
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.message import ImagePart, TextPart
-from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
-from kohakuterrarium.modules.output.widgets.service import WidgetMessage
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.modules.trigger.timer import TimerTrigger
-from kohakuterrarium.session.history import replay as _history_mod
-from kohakuterrarium.session.resume import resume as _resume_mod
-from kohakuterrarium.session.resume import branch as _resume_branch_mod
-from kohakuterrarium.session.attach.service import get_attach_state
-from kohakuterrarium.session.output.output import SessionOutput
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.errors import (
     AlreadyAttachedError,
     ForkNotStableError,
     NotAttachedError,
 )
-from kohakuterrarium.session.session import Session
-from kohakuterrarium.session.history.records import (
-    history_detail,
-    history_page,
-)
-
-from kohakuterrarium.session.history.replay import (
-    collect_branch_metadata,
-    collect_user_groups,
-    normalize_resumable_events,
-    replay_conversation,
-)
-from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.async_search import live_memory_for_store
-from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
+from kohakuterrarium.session.history import replay as _history_mod
 from kohakuterrarium.session.migrations import (
     discover_versions,
     ensure_latest_version,
@@ -80,22 +50,52 @@ from kohakuterrarium.session.migrations import (
     migration_marker,
     path_for_version,
 )
+from kohakuterrarium.session.resume import async_flow as _resume_async_mod
+from kohakuterrarium.session.resume import branch as _resume_branch_mod
+from kohakuterrarium.session.resume import resume as _resume_mod
+from kohakuterrarium.session.session import Session
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
+from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.core.agent.history import message_history as _message_history_mod
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
+from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_key
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.session.attach.service import get_attach_state
+from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.session.history.records import (
+    history_detail,
+    history_page,
+)
+from kohakuterrarium.session.history.replay import (
+    collect_branch_metadata,
+    collect_user_groups,
+    normalize_resumable_events,
+    replay_conversation,
+)
+from kohakuterrarium.session.memory.async_search import live_memory_for_store
+from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.occupancy.gate import try_fast
+from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.occupancy.gate import try_fast
-from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
+from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     detect_format_version,
 )
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -1106,10 +1106,23 @@ class TestSessionIntegration:
         replay_counts = []
         replay_indexes = []
         replaying = False
+        checking_images = False
+        image_preflight_reads = []
+        image_policy = _resume_async_mod.apply_resume_image_policy
         replay = _resume_branch_mod.replay_with_settled_tools
+
+        def observe_image_policy(*args, **kwargs):
+            nonlocal checking_images
+            checking_images = True
+            try:
+                return image_policy(*args, **kwargs)
+            finally:
+                checking_images = False
 
         def observe_replay(events, **kwargs):
             nonlocal replaying
+            if checking_images:
+                return replay(events, **kwargs)
             replay_counts.append(len(events))
             replaying = True
             try:
@@ -1126,13 +1139,16 @@ class TestSessionIntegration:
 
         def observe_event_read(store, namespace, *args, **kwargs):
             if namespace == "scribe":
-                compact_restore_reads.append(namespace)
+                reads = (
+                    image_preflight_reads if checking_images else compact_restore_reads
+                )
+                reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
         def observe_index(events):
-            if preparing:
+            if preparing and not checking_images:
                 preparation_indexes.append([event.get("event_id") for event in events])
-            if replaying:
+            if replaying and not checking_images:
                 replay_indexes.append(tuple(map(id, events)))
             return index(events)
 
@@ -1146,6 +1162,9 @@ class TestSessionIntegration:
 
         with monkeypatch.context() as tracing:
             tracing.setattr(
+                _resume_async_mod, "apply_resume_image_policy", observe_image_policy
+            )
+            tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
             tracing.setattr(_resume_mod, "prepare_saved_snapshot", observe_prepare)
@@ -1155,6 +1174,8 @@ class TestSessionIntegration:
             tracing.setattr(SessionStore, "get_events", observe_event_read)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
+            assert image_preflight_reads == ["scribe"]
+            assert compact_restore_reads == ["scribe"]
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
