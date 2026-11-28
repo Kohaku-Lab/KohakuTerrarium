@@ -190,6 +190,40 @@ def test_continued_checkpoint_repairs_settled_slot_and_keeps_pre_turn_context(
     assert store.state["alice:branch_snapshots"] == saved_records
 
 
+@pytest.mark.parametrize("tail_event", ["tool_call", "tool_result"])
+def test_continued_checkpoint_rejects_repair_evidence_in_replayed_tail(
+    store, tail_event
+):
+    messages = [
+        _SUMMARY,
+        _user("peer task", 0, branch_id=0, origin_known=True),
+        *_background_messages(False),
+    ]
+    call = copy.deepcopy(_BACKGROUND_EVENTS[1])
+    result = {**_BACKGROUND_EVENTS[2], "event_id": 5}
+    overlapping = call if tail_event == "tool_call" else result
+    overlapping.update(turn_index=2, parent_branch_path=[[1, 1]])
+    events = [
+        copy.deepcopy(_BACKGROUND_EVENTS[0]),
+        call,
+        {**_BACKGROUND_EVENTS[3], "event_id": 3},
+        _event(4, "user_message", 2, [[1, 1]], content="continue work"),
+        result,
+        _event(6, "text", 2, [[1, 1]], content="unfinished second turn"),
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=5,
+    )
+    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+
+    assert _prepare(store, events, {1: 1, 2: 1}) is None
+    assert store.load_conversation("alice") == messages
+    assert store.state["alice:branch_snapshots"] == saved_records
+
+
 @pytest.mark.parametrize(
     ("job", "delivery_key"),
     [("bg", "provider_id"), (17, "provider_id"), (17, "job_id")],
@@ -235,30 +269,38 @@ def test_existing_final_result_prevents_duplicate_checkpoint_repair(
     assert store.load_conversation("alice") == messages
 
 
-def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store):
+@pytest.mark.parametrize("other_state", ["settled", "pending", "provider_only"])
+def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store, other_state):
     messages = [_SUMMARY, *_background_messages(False)]
     messages[2]["tool_calls"][0]["id"] = "provider-bg"
     messages[3]["tool_call_id"] = "provider-bg"
     other = copy.deepcopy(messages[3])
-    other["metadata"]["job_id"] = "other"
+    if other_state == "provider_only":
+        other["metadata"].pop("job_id")
+    else:
+        other["metadata"]["job_id"] = "other"
     messages.insert(4, other)
     events = copy.deepcopy(_BACKGROUND_EVENTS)
     for event in events[1:3]:
         event["tool_call_id"] = "provider-bg"
     events[-1]["event_id"] = 6
-    events[3:3] = [
-        {**events[1], "event_id": 4, "call_id": "other"},
-        {**events[2], "event_id": 5, "call_id": "other", "output": "other result"},
-    ]
+    events.insert(3, {**events[1], "event_id": 4, "call_id": "other"})
+    if other_state == "settled":
+        events.insert(
+            4,
+            {**events[2], "event_id": 5, "call_id": "other", "output": "other result"},
+        )
     store.save_branch_snapshot(
         "alice",
         messages,
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
         watermark=6,
     )
+    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
 
     assert _prepare(store, events, {1: 1}) is None
     assert store.load_conversation("alice") == messages
+    assert store.state["alice:branch_snapshots"] == saved_records
 
 
 @pytest.mark.parametrize("mode", ["truncate", "fork", "cut_exact", "cut_continued"])

@@ -218,12 +218,14 @@ def _repair_checkpoint_results(
     selected: dict[int, int],
     live_ids: set[int],
     covered: set[int],
+    tail_ids: set[int],
     cutoff: int,
     watermark: int,
     replay: Callable,
 ) -> None:
-    """Replace unambiguous pending tool slots with their checkpointed results."""
+    """Replace unique pending slots with checkpointed results outside the replay tail."""
     calls, results, slots, announcements = {}, {}, {}, {}
+    pending_counts = {}
     delivered = delivered_jobs(messages)
     for message in messages:
         if message.get("role") != "assistant":
@@ -233,14 +235,15 @@ def _repair_checkpoint_results(
             announcements[identity] = announcements.get(identity, 0) + 1
     for index, message in enumerate(messages):
         metadata = message.get("metadata") or {}
-        job = str(metadata.get("job_id") or metadata.get("call_id") or "")
         if (
-            message.get("role") == "tool"
-            and metadata.get("tool_result_phase") == "pending"
-            and job
-            and job not in delivered
-            and str(message.get("tool_call_id") or "") not in delivered
+            message.get("role") != "tool"
+            or metadata.get("tool_result_phase") != "pending"
         ):
+            continue
+        provider_id = str(message.get("tool_call_id") or "")
+        pending_counts[provider_id] = pending_counts.get(provider_id, 0) + 1
+        job = str(metadata.get("job_id") or metadata.get("call_id") or "")
+        if job and job not in delivered and provider_id not in delivered:
             slots.setdefault(job, []).append(index)
     if not slots:
         return
@@ -267,6 +270,8 @@ def _repair_checkpoint_results(
             or call_id not in live_ids
             or call_id in covered
             or result_id in covered
+            or call_id in tail_ids
+            or result_id in tail_ids
             or not cutoff < call_id < result_id <= watermark
         ):
             continue
@@ -277,6 +282,7 @@ def _repair_checkpoint_results(
             or provider_id in delivered
             or str(messages[index].get("tool_call_id") or "") != provider_id
             or announcements.get(provider_id) != 1
+            or pending_counts.get(provider_id) != 1
         ):
             continue
         settled = [
@@ -424,12 +430,14 @@ def prepare_snapshot(
         ):
             continue
         if keep_delivered_pending and intact_lineage:
+            tail_ids = {event.get("event_id") for event in tail}
             _repair_checkpoint_results(
                 messages,
                 events,
                 selected,
                 live_ids,
                 covered,
+                tail_ids,
                 cutoff,
                 record["watermark"],
                 replay,
