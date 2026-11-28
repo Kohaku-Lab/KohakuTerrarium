@@ -66,7 +66,7 @@ def _prefix(
     before_turn: int | None,
     *,
     empty_boundary: bool = False,
-) -> tuple[list[dict], int] | None:
+) -> tuple[list[dict], int, bool] | None:
     pairs = {
         (turn, branch)
         for turn, branch in selected.items()
@@ -128,7 +128,11 @@ def _prefix(
         )
     ):
         return None
-    return deepcopy(kept), record["path"][-1][0] if lineage else last_turn
+    return (
+        deepcopy(kept),
+        record["path"][-1][0] if lineage else last_turn,
+        lineage and len(kept) == len(record["messages"]),
+    )
 
 
 def _boundary_turn(
@@ -225,22 +229,23 @@ def _repair_checkpoint_results(
         if message.get("role") != "assistant":
             continue
         for call in message.get("tool_calls") or []:
-            identity = call.get("id")
+            identity = str(call.get("id") or "")
             announcements[identity] = announcements.get(identity, 0) + 1
     for index, message in enumerate(messages):
         metadata = message.get("metadata") or {}
-        job = metadata.get("job_id") or metadata.get("call_id")
+        job = str(metadata.get("job_id") or metadata.get("call_id") or "")
         if (
             message.get("role") == "tool"
             and metadata.get("tool_result_phase") == "pending"
             and job
             and job not in delivered
+            and str(message.get("tool_call_id") or "") not in delivered
         ):
             slots.setdefault(job, []).append(index)
     if not slots:
         return
     for event in events:
-        job = event.get("call_id") or event.get("job_id")
+        job = str(event.get("call_id") or event.get("job_id") or "")
         if job not in slots:
             continue
         if event.get("type") == "tool_call":
@@ -262,13 +267,15 @@ def _repair_checkpoint_results(
             or call_id not in live_ids
             or call_id in covered
             or result_id in covered
-            or not cutoff < call_id <= result_id <= watermark
+            or not cutoff < call_id < result_id <= watermark
         ):
             continue
         index = indices[0]
-        provider_id = call.get("tool_call_id") or job
+        provider_id = str(call.get("tool_call_id") or job)
         if (
-            messages[index].get("tool_call_id") != provider_id
+            job in delivered
+            or provider_id in delivered
+            or str(messages[index].get("tool_call_id") or "") != provider_id
             or announcements.get(provider_id) != 1
         ):
             continue
@@ -281,12 +288,13 @@ def _repair_checkpoint_results(
                 resumable=True,
             )
             if message.get("role") == "tool"
-            and message.get("tool_call_id") == provider_id
-            and (message.get("metadata") or {}).get("job_id") == job
+            and str(message.get("tool_call_id") or "") == provider_id
+            and str((message.get("metadata") or {}).get("job_id") or "") == job
             and (message.get("metadata") or {}).get("result_event_id") == result_id
         ]
         if len(settled) == 1:
             messages[index] = settled[0]
+            delivered.update((job, provider_id))
 
 
 def prepare_snapshot(
@@ -305,8 +313,8 @@ def prepare_snapshot(
     """Restore a checkpoint prefix; supplied paths match unchanged raw events and order.
 
     ``keep_delivered_pending`` preserves already-delivered background placeholders
-    and repairs unambiguous completed slots in a whole checkpoint. Truncating
-    callers still require replay of pending results.
+    and repairs unambiguous completed slots in intact exact or continued checkpoints.
+    Truncated and divergent views still require replay of pending results.
     """
     if records is None:
         records = load_records(store, namespace)
@@ -356,7 +364,7 @@ def prepare_snapshot(
         )
         if prefix is None:
             continue
-        messages, last_turn = prefix
+        messages, last_turn, intact_lineage = prefix
         last_turn = max(last_turn, boundary_turn or 0)
         whole = before_turn is None and record["path"] == sorted(
             [t, b] for t, b in path_view.items()
@@ -415,7 +423,7 @@ def prepare_snapshot(
             for event in tail
         ):
             continue
-        if keep_delivered_pending and whole:
+        if keep_delivered_pending and intact_lineage:
             _repair_checkpoint_results(
                 messages,
                 events,
@@ -426,17 +434,20 @@ def prepare_snapshot(
                 record["watermark"],
                 replay,
             )
+        delivered = delivered_jobs(messages) if keep_delivered_pending else set()
         pending = {
-            (message.get("metadata") or {}).get("job_id")
+            str(job)
             for message in messages
-            if (message.get("metadata") or {}).get("tool_result_phase") == "pending"
+            if (metadata := message.get("metadata") or {}).get("tool_result_phase")
+            == "pending"
+            and (job := metadata.get("job_id") or metadata.get("call_id"))
+            and str(job) not in delivered
+            and str(message.get("tool_call_id") or "") not in delivered
         }
-        if keep_delivered_pending:
-            pending -= delivered_jobs(messages)
         if any(
             event.get("type") == "tool_result"
             and event.get("event_id") not in covered
-            and (event.get("call_id") or event.get("job_id")) in pending
+            and str(event.get("call_id") or event.get("job_id") or "") in pending
             for event in events
         ):
             continue
