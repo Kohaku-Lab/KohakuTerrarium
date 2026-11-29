@@ -33,6 +33,7 @@ MAX_STATE_BYTES = 64 * 1024
 MESSAGE_BURST = 10
 MESSAGE_WINDOW_S = 10.0
 MAX_RECORDS = 2048
+ASK_CLOSE_BOUND_S = 5.0
 
 _clock = time.monotonic
 
@@ -216,8 +217,8 @@ class WidgetHandle:
         if self.closed:
             return None
         consumer = self._service._add_consumer(self.id, names, once=True)
-        await self._service._set_awaiting(self.id, True)
         try:
+            await self._service._set_awaiting(self.id, True)
             if timeout_s is None:
                 return await consumer.queue.get()
             return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
@@ -284,8 +285,76 @@ class WidgetService(LegacyWidgetsMixin):
         """Emit a new widget and return its handle.
 
         Raises :class:`RendererUnavailable` when no attached output reports
-        ``renderer`` at ``version`` or higher.
+        ``renderer`` at ``version`` or higher. Cancelled while emitting, the
+        widget is closed.
         """
+        record, event = self._new_widget(
+            renderer,
+            spec,
+            state=state,
+            title=title,
+            surface=surface,
+            fallback=fallback,
+            routing=routing,
+            version=version,
+            interactive=interactive,
+        )
+        try:
+            await self._router.emit_widget(event)
+        except asyncio.CancelledError:
+            self._begin_close(record)
+            raise
+        return WidgetHandle(self, record.widget_id)
+
+    async def ask(
+        self,
+        renderer: str,
+        spec: Any,
+        *,
+        names: set[str] | None,
+        timeout_s: float | None,
+        **open_options: Any,
+    ) -> WidgetMessage | None:
+        """Open a widget, return its first message named in ``names``, and close it.
+
+        The waiter exists before the widget is emitted, so an immediate answer
+        is kept. ``None`` on timeout or when the widget closes. The widget is
+        closed on every exit; the close runs to its end in a held task, which
+        this call waits for up to ``ASK_CLOSE_BOUND_S``. Takes the options of
+        :meth:`open` and raises what it raises.
+        """
+        record, event = self._new_widget(renderer, spec, **open_options)
+        widget_id = record.widget_id
+        consumer = self._add_consumer(widget_id, names, once=True)
+        try:
+            await self._router.emit_widget(event)
+            if consumer.queue.empty():
+                await self._set_awaiting(widget_id, True)
+            if timeout_s is None:
+                return await consumer.queue.get()
+            return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self._remove_consumer(widget_id, consumer)
+            closing = self._begin_close(record)
+            if closing is not None:
+                await self._await_close(closing)
+
+    def _new_widget(
+        self,
+        renderer: str,
+        spec: Any,
+        *,
+        state: dict[str, Any] | None = None,
+        title: str = "",
+        surface: Surface = "chat",
+        fallback: str = "",
+        routing: Routing = "agent",
+        version: int = 1,
+        interactive: bool = True,
+    ) -> tuple[WidgetRecord, OutputEvent]:
+        """Register a widget record and build the event that opens it."""
         supported = self._router.ui_renderers().get(renderer, 0)
         if supported < version:
             raise RendererUnavailable(
@@ -307,24 +376,22 @@ class WidgetService(LegacyWidgetsMixin):
                 state=state,
             )
         )
-        await self._router.emit_widget(
-            OutputEvent(
-                type="widget",
-                id=widget_id,
-                surface=surface,
-                interactive=interactive,
-                payload={
-                    "renderer": renderer,
-                    "version": version,
-                    "title": title,
-                    "spec": spec,
-                    "state": state,
-                    "fallback": fallback,
-                    "routing": routing,
-                },
-            )
+        event = OutputEvent(
+            type="widget",
+            id=widget_id,
+            surface=surface,
+            interactive=interactive,
+            payload={
+                "renderer": renderer,
+                "version": version,
+                "title": title,
+                "spec": spec,
+                "state": state,
+                "fallback": fallback,
+                "routing": routing,
+            },
         )
-        return WidgetHandle(self, widget_id)
+        return self.registry.get(widget_id), event
 
     async def update(
         self,
@@ -368,12 +435,37 @@ class WidgetService(LegacyWidgetsMixin):
         record = self.registry.get(widget_id)
         if record is None or record.closed:
             return
+        self._mark_closed(record)
+        await self._emit_close(widget_id)
+
+    @staticmethod
+    def _mark_closed(record: WidgetRecord) -> None:
         record.closed = True
         for consumer in list(record.consumers):
             consumer.queue.put_nowait(None)
+
+    async def _emit_close(self, widget_id: str) -> None:
         await self._router.emit_widget(
             OutputEvent(type="widget_close", id=widget_id, update_target=widget_id)
         )
+
+    def _begin_close(self, record: WidgetRecord) -> asyncio.Task | None:
+        """Mark ``record`` closed now and send its close from a held task."""
+        if record.closed:
+            return None
+        self._mark_closed(record)
+        return self._schedule(self._emit_close(record.widget_id))
+
+    async def _await_close(self, closing: asyncio.Task) -> None:
+        """Wait for a close up to the bound; its failure is logged, not raised."""
+        try:
+            await asyncio.wait_for(asyncio.shield(closing), ASK_CLOSE_BOUND_S)
+        except asyncio.TimeoutError:
+            logger.warning("widget close still running past its bound")
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            return
 
     def submit_message(self, msg: WidgetMessage) -> str:
         """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``."""
@@ -544,10 +636,11 @@ class WidgetService(LegacyWidgetsMixin):
             },
         )
 
-    def _schedule(self, coro: Any) -> None:
+    def _schedule(self, coro: Any) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(coro)
         self._tasks.add(task)
         task.add_done_callback(self._task_done)
+        return task
 
     def _task_done(self, task: asyncio.Task) -> None:
         self._tasks.discard(task)
@@ -565,6 +658,7 @@ class WidgetService(LegacyWidgetsMixin):
 
 
 __all__ = [
+    "ASK_CLOSE_BOUND_S",
     "MAX_MESSAGE_BYTES",
     "MAX_STATE_BYTES",
     "MESSAGE_BURST",
