@@ -1,6 +1,6 @@
 ---
 title: Built-in plugins
-summary: Reference for the runtime plugins shipped with the framework. Sandbox, budget, repeat_guard, permgate, compact.auto, ui.apps, browser.
+summary: Reference for the runtime plugins shipped with the framework. Sandbox, budget, repeat_guard, permgate, compact.auto, ui.apps, ui.view, browser.
 tags:
   - reference
   - plugins
@@ -27,6 +27,7 @@ of the sandbox plugin, see
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls. |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | Adds `show_app`: model-written HTML apps in the web UI. |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
+| [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
@@ -478,6 +479,61 @@ ignored). See [guides/chat-widgets](../guides/chat-widgets.md#inline-ui).
 ```yaml
 plugins:
   - name: ui.declarative
+```
+
+## `ui.view`
+
+Contributes the `adjust_view` tool: the agent proposes a change to a view in
+the web UI window that sent the message, for example "show only errors here"
+on the Trace tab. Nothing changes until the user applies the proposal in that
+window; the tool returns what actually happened. The tool and its guidance are
+visible to the model only while an attached client renders `kt.view`.
+Implementation: `src/kohakuterrarium/builtins/plugins/view/plugin.py` and
+`src/kohakuterrarium/builtins/tools/view/adjust.py`.
+
+The plugin is **off by default**. Turn it on with an entry in `plugins:` or
+from the Plugins tab.
+
+### Options
+
+| Option | Type | Default | Purpose |
+|---|---|---|---|
+| `timeout_s` | float | 120 | How long a proposal waits for the user, clamped to 5-600 seconds. A value that is not a number fails the load. |
+
+### Behaviour
+
+- The tool first lists the views the window shows (it waits 5 seconds for an
+  answer), then proposes one absolute change against the revision it listed.
+- Only the window that sent a message in the running turn shows the
+  proposal, next to the view it would change, with Apply and Cancel. Other
+  windows attached to the same creature show nothing.
+- The model gets one outcome: `applied` (with the state the view now shows),
+  `unchanged`, `cancelled`, `stale` (the view changed since the listing),
+  `unavailable`, `invalid`, or `expired` when nobody answered in time.
+- Text outputs (Rich CLI, TUI) print one line for a proposal and nothing for
+  a listing.
+
+### Known limits
+
+- The first release supports one view: the Trace tab's "Errors only" filter.
+  A Trace view sits beside the chat only in a split layout, or after the user
+  switches to the inspector; with no Trace view open the listing is empty.
+- When inputs from two windows fold into one turn, both windows own the
+  proposal; the first answer wins.
+- Regenerate and edit start a turn with no new message, so the tool answers
+  `unavailable` there.
+- The creature is not told about an Undo; its next proposal is answered
+  `stale` with the current state.
+- A proposal is recorded in the session like other widgets, and hidden
+  wherever it is replayed.
+
+### Example
+
+```yaml
+plugins:
+  - name: ui.view
+    options:
+      timeout_s: 60
 ```
 
 ## `browser`

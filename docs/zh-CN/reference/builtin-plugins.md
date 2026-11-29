@@ -1,6 +1,6 @@
 ---
 title: 内建插件
-summary: 框架附带的运行时插件参考：sandbox、budget、repeat_guard、permgate、compact.auto、browser。
+summary: 框架附带的运行时插件参考：sandbox、budget、repeat_guard、permgate、compact.auto、ui.view、browser。
 tags:
   - reference
   - plugins
@@ -23,6 +23,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻挡一直以同样方式失败的工具调用。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之后触发 context 压缩。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互动式使用者批准工具呼叫。 |
+| [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户应用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的顺序是预设注册顺序。
@@ -300,6 +301,42 @@ plugins:
     options:
       gated_tools: ["bash", "write", "edit"]
       allowlist: ["read", "grep", "glob"]
+```
+
+## `ui.view`
+
+提供 `adjust_view` 工具：agent 对发送消息的那个 web UI 窗口中的某个视图提出修改，例如在 Trace 页签上"只显示错误"。用户在该窗口应用之前什么都不会改变；工具返回实际发生的结果。只有在已连接的客户端会渲染 `kt.view` 时，模型才看得到这个工具及其说明。实现：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 与 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
+
+此插件**默认关闭**。在 `plugins:` 中加一项，或在 Plugins 页签中开启。
+
+### Options
+
+| Option | 类型 | 默认 | 用途 |
+|---|---|---|---|
+| `timeout_s` | float | 120 | 一个提议等待用户的秒数，限制在 5-600 秒之间。不是数字的值会让加载失败。 |
+
+### 行为
+
+- 工具先列出窗口显示的视图（最多等 5 秒回答），再针对列出的 revision 提出一项绝对值修改。
+- 只有在当前回合发送过消息的窗口会在对应视图旁显示提议，带"应用"与"取消"。连接到同一个 creature 的其他窗口什么都不显示。
+- 模型得到一个结果：`applied`（附视图现在的状态）、`unchanged`、`cancelled`、`stale`（列出之后视图已改变）、`unavailable`、`invalid`，或无人及时回答时的 `expired`。
+- 文本输出（Rich CLI、TUI）对一个提议打印一行，对列出视图不打印任何内容。
+
+### 已知限制
+
+- 第一版只支持一个视图：Trace 页签的"只显示错误"筛选。Trace 视图只有在分屏布局、或用户切到 inspector 之后才会与聊天并排；没有打开 Trace 视图时列表为空。
+- 两个窗口的输入并入同一回合时，两个窗口都拥有该提议；先回答的生效。
+- 重新生成与编辑开启的回合没有新消息，工具在那里回答 `unavailable`。
+- creature 不会得知用户的"撤销"；它的下一个提议会以 `stale` 回答并附上当前状态。
+- 提议像其他 widget 一样记录在 session 中，重放时一律隐藏。
+
+### 示例
+
+```yaml
+plugins:
+  - name: ui.view
+    options:
+      timeout_s: 60
 ```
 
 ## `browser`
