@@ -193,7 +193,7 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 - `views.js` 是檢視註冊表，目前僅供內部使用。檢視在掛載期間註冊 `{id, kind, owner, title, state(), revision(), actions}`，卸載時註銷。`owner` 是檢視所屬的 chat scope；live inspector 透過 `provideViewOwner` 提供它，沒有 owner 的檢視不會註冊。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 回傳時 `revision()` 必須已經反映這次變更。
 - `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose`。它只處理 `inputs` 由本 chat store 送出的 widget（`store.ownsInput(ids)`），每個 widget 只回覆一次，每個檢視最多保留一個待處理的提議。
 - `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
-- `register.js` 註冊 renderer。由 `main.js` 呼叫，所以 dashboard 會宣告 `kt.view`，共用 chat 套件不會。
+- `register.js` 註冊 renderer。由 `main.js` 呼叫，所以 dashboard 會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
 目前唯一的檢視是 Trace 分頁（`components/sessions/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only}`，action `set_errors_only`。任何 Trace 篩選條件變動或重新綁定 session 時 revision 都會前進。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和 creature 走同一條路。
 

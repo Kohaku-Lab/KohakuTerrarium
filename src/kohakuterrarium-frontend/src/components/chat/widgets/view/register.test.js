@@ -104,6 +104,9 @@ describe("kt.view renderer", () => {
     registerViewWidgetRenderer()
     expect(findWidgetRenderer("kt.view")).toBe(entry)
     expect(entry.surfaces).toEqual(["chat"])
+    expect(entry.hidden({ id: "w_any", renderer: "kt.view", spec: { op: "propose" } })).toBe(true)
+    expect(entry.summary).toBe(null)
+    expect(entry.icon).toBe(null)
   })
 
   it("a widget for inputs another window sent: no reply, nothing drawn", async () => {
@@ -125,7 +128,7 @@ describe("kt.view renderer", () => {
     expectNothing(draw(store, "w_p"))
   })
 
-  it("an owned listing replies once and draws nothing; an owned proposal draws one muted line", async () => {
+  it("owned listings and proposals reply but draw nothing in the owning window either", async () => {
     traceLike()
     traceLike("bob")
     const { store, sent } = chat()
@@ -150,8 +153,7 @@ describe("kt.view renderer", () => {
       }),
     )
     expect(widgetMsgs(sent)).toHaveLength(1)
-    const drawn = draw(store, "w_p")
-    expect(drawn.find('[data-test="view-stub"]').text()).toBe('viewProposal.stub:{"title":"Trace"}')
+    expectNothing(draw(store, "w_p"))
 
     store._onMessage(
       frame("w_u", {
@@ -168,9 +170,7 @@ describe("kt.view renderer", () => {
       name: "result",
       data: { outcome: "unavailable" },
     })
-    expect(draw(store, "w_u").find('[data-test="view-stub"]').text()).toBe(
-      "viewProposal.stubUnknown",
-    )
+    expectNothing(draw(store, "w_u"))
   })
 
   it("the server closing a pending proposal withdraws it without a reply", async () => {

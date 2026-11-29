@@ -258,6 +258,8 @@ user has open (issue #626). The pieces live in
   after Apply, a local Undo. The view places it above its controls.
 - `register.js` registers the renderer. `main.js` calls it, so the
   dashboard announces `kt.view` and the shared chat package does not.
+  The renderer is `hidden` in every window: the bar on the view is the UI
+  and the tool-call block is the chat's record.
 
 The Trace tab is the one view today (`components/sessions/trace/traceView.js`):
 `session.trace:<owner>`, state `{errors_only}`, action `set_errors_only`.

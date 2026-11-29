@@ -9,7 +9,7 @@
  * protocol of the view-proposals design, issue #626).
  */
 
-import { reactive, watch } from "vue"
+import { watch } from "vue"
 
 import { findView, viewsOwnedBy } from "./views.js"
 import { scopeOfStoreId } from "@/composables/useScope"
@@ -25,12 +25,10 @@ const ARG_TYPES = {
 
 const answered = new Set()
 const pendingByWidget = new Map()
-const claimed = reactive(new Map())
 
-function remember(collection, key, value) {
-  if (collection instanceof Set) collection.add(key)
-  else collection.set(key, value)
-  if (collection.size > MAX_REMEMBERED) collection.delete(collection.keys().next().value)
+function remember(collection, key) {
+  collection.add(key)
+  if (collection.size > MAX_REMEMBERED) collection.delete(collection.values().next().value)
 }
 
 function replier(store, tab, widgetId) {
@@ -139,7 +137,6 @@ export function onViewWidgetOpen({ widget, store, tab }) {
   }
   if (spec.op !== "propose") return
   const entry = typeof spec.view === "string" ? findView(spec.view) : null
-  remember(claimed, widget.id, { title: entry?.owner === owner ? entry.title : "" })
   if (!entry || !owner || entry.owner !== owner) {
     reply("result", result("unavailable"))
     return
@@ -202,19 +199,8 @@ export function dismissApplied(entry) {
   if (entry) entry.applied = null
 }
 
-/** Whether this window claimed ``widget`` as one of its own proposals. */
-export function isOwnedProposal(widget) {
-  return widget?.spec?.op === "propose" && claimed.has(widget.id)
-}
-
-/** Title of the view an owned proposal targets ("" when it was not found). */
-export function proposalTitle(widget) {
-  return claimed.get(widget?.id)?.title || ""
-}
-
-/** Forget every answered, pending and claimed widget (tests). */
+/** Forget every answered and pending widget (tests). */
 export function resetViewController() {
   for (const pending of [...pendingByWidget.values()]) pending.end(null)
   answered.clear()
-  claimed.clear()
 }

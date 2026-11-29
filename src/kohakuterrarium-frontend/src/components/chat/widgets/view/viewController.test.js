@@ -5,10 +5,8 @@ import {
   applyProposal,
   cancelProposal,
   dismissApplied,
-  isOwnedProposal,
   onViewWidgetClose,
   onViewWidgetOpen,
-  proposalTitle,
   resetViewController,
   undoApplied,
   undoAvailable,
@@ -111,7 +109,6 @@ describe("kt.view controller", () => {
     })
     expect(store.sent).toEqual([])
     expect(view.entry.proposal).toBe(null)
-    expect(isOwnedProposal(w)).toBe(false)
   })
 
   it("replies to an owned listing once, with only the views of this chat's scope", () => {
@@ -139,7 +136,6 @@ describe("kt.view controller", () => {
         ],
       },
     })
-    expect(isOwnedProposal(w)).toBe(false)
   })
 
   it("an owned listing with no view of this scope replies an empty list", () => {
@@ -200,8 +196,6 @@ describe("kt.view controller", () => {
     const w = propose(store)
     expect(store.sent).toEqual([])
     expect(view.entry.proposal).toMatchObject({ title: "On", from: "No", to: "Yes" })
-    expect(isOwnedProposal(w)).toBe(true)
-    expect(proposalTitle(w)).toBe("Toggle view")
     applyProposal(view.entry)
     applyProposal(view.entry)
     expect(view.apply).toHaveBeenCalledTimes(1)
@@ -277,7 +271,6 @@ describe("kt.view controller", () => {
     view.unregister()
     expect(store.sent).toEqual([])
     expect(view.apply).not.toHaveBeenCalled()
-    expect(isOwnedProposal(w)).toBe(true)
   })
 
   it("closing an unknown or listing widget is harmless", () => {

@@ -1,4 +1,4 @@
-// Strings of the view-proposal bar and its chat line (``viewProposal.*``),
+// Strings of the view-proposal bar (``viewProposal.*``),
 // merged into every locale by ``./index.js``.
 export default {
   en: {
@@ -8,8 +8,6 @@ export default {
     "viewProposal.dismiss": "Dismiss",
     "viewProposal.on": "On",
     "viewProposal.off": "Off",
-    "viewProposal.stub": ({ title }) => `Proposed a change to ${title}`,
-    "viewProposal.stubUnknown": "Proposed a change to a view",
   },
   "zh-TW": {
     "viewProposal.apply": "套用",
@@ -18,8 +16,6 @@ export default {
     "viewProposal.dismiss": "關閉",
     "viewProposal.on": "開",
     "viewProposal.off": "關",
-    "viewProposal.stub": ({ title }) => `提議變更「${title}」`,
-    "viewProposal.stubUnknown": "提議變更一個檢視",
   },
   "zh-CN": {
     "viewProposal.apply": "应用",
@@ -28,8 +24,6 @@ export default {
     "viewProposal.dismiss": "关闭",
     "viewProposal.on": "开",
     "viewProposal.off": "关",
-    "viewProposal.stub": ({ title }) => `提议更改“${title}”`,
-    "viewProposal.stubUnknown": "提议更改一个视图",
   },
   ja: {
     "viewProposal.apply": "適用",
@@ -38,8 +32,6 @@ export default {
     "viewProposal.dismiss": "閉じる",
     "viewProposal.on": "オン",
     "viewProposal.off": "オフ",
-    "viewProposal.stub": ({ title }) => `${title} の変更を提案しました`,
-    "viewProposal.stubUnknown": "ビューの変更を提案しました",
   },
   de: {
     "viewProposal.apply": "Übernehmen",
@@ -48,8 +40,6 @@ export default {
     "viewProposal.dismiss": "Schließen",
     "viewProposal.on": "An",
     "viewProposal.off": "Aus",
-    "viewProposal.stub": ({ title }) => `Änderung an ${title} vorgeschlagen`,
-    "viewProposal.stubUnknown": "Änderung an einer Ansicht vorgeschlagen",
   },
   ko: {
     "viewProposal.apply": "적용",
@@ -58,7 +48,5 @@ export default {
     "viewProposal.dismiss": "닫기",
     "viewProposal.on": "켬",
     "viewProposal.off": "끔",
-    "viewProposal.stub": ({ title }) => `${title} 변경을 제안했습니다`,
-    "viewProposal.stubUnknown": "보기 변경을 제안했습니다",
   },
 }
