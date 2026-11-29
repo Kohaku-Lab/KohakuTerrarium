@@ -477,3 +477,98 @@ describe("history replay: old and new widget rows", () => {
     expect(messages).toHaveLength(0)
   })
 })
+
+describe("chat store: widget hooks and input ownership", () => {
+  const hooks = { onOpen: vi.fn(), onClose: vi.fn() }
+  const frame = {
+    type: "widget",
+    source: "main",
+    event_id: "w_h",
+    surface: "chat",
+    interactive: false,
+    payload: { renderer: "test.hooked", version: 1, spec: { op: "list" }, routing: "drop" },
+  }
+
+  beforeEach(() => {
+    hooks.onOpen = vi.fn()
+    hooks.onClose = vi.fn()
+    registerWidgetRenderer("test.hooked", { render: () => null }, hooks)
+  })
+  afterEach(() => unregisterWidgetRenderer("test.hooked"))
+
+  it("calls onOpen once for a live open with the widget, store and tab", () => {
+    const { chat } = store()
+    chat._onMessage(frame)
+    chat._onMessage(frame)
+    chat._onMessage({ ...frame, update_target: "w_h", payload: { state: { a: 1 } } })
+    expect(hooks.onOpen).toHaveBeenCalledTimes(1)
+    const [ctx] = hooks.onOpen.mock.calls[0]
+    expect(ctx.store).toBe(chat)
+    expect(ctx.tab).toBe("main")
+    expect(ctx.widget).toMatchObject({ id: "w_h", renderer: "test.hooked", spec: { op: "list" } })
+  })
+
+  it("calls onClose once when the open widget closes, never for an unknown one", () => {
+    const { chat } = store()
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_h" })
+    expect(hooks.onClose).not.toHaveBeenCalled()
+    chat._onMessage(frame)
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_h" })
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_h" })
+    expect(hooks.onClose).toHaveBeenCalledTimes(1)
+    expect(hooks.onClose.mock.calls[0][0]).toMatchObject({ tab: "main", store: chat })
+    expect(hooks.onClose.mock.calls[0][0].widget).toMatchObject({ id: "w_h", closed: true })
+  })
+
+  it("does not call hooks for replayed or history frames, or for other renderers", () => {
+    const { chat } = store()
+    chat._onMessage({ ...frame, event_id: "w_r", replay: true })
+    chat._onMessage({ ...frame, event_id: "w_y", history: true })
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_r", replay: true })
+    chat._onMessage({ ...frame, event_id: "w_o", payload: { ...frame.payload, renderer: "x.y" } })
+    expect(chat.messagesByTab.main).toHaveLength(3)
+    expect(hooks.onOpen).not.toHaveBeenCalled()
+    expect(hooks.onClose).not.toHaveBeenCalled()
+  })
+
+  it("history replay of a recorded widget calls no hook", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "widget", widget_id: "w_old", renderer: "test.hooked", spec: { op: "list" } },
+        { type: "widget_close", widget_id: "w_old" },
+      ],
+      null,
+      "main",
+    )
+    expect(messages).toHaveLength(1)
+    expect(hooks.onOpen).not.toHaveBeenCalled()
+    expect(hooks.onClose).not.toHaveBeenCalled()
+  })
+
+  it("owns exactly the inputs it sent, bounded, and a new store owns none", async () => {
+    const { chat, sent } = store()
+    chat.activeTab = "main"
+    expect(chat.ownsInput(["c_1"])).toBe(false)
+    await chat.send("hello")
+    const id = sent.find((f) => f.type === "input").event_id
+    expect(chat.ownsInput([id])).toBe(true)
+    expect(chat.ownsInput(["c_other", id])).toBe(true)
+    expect(chat.ownsInput(["c_other"])).toBe(false)
+    expect(chat.ownsInput([])).toBe(false)
+    expect(chat.ownsInput("not-a-list")).toBe(false)
+    expect(chat.ownsInput(null)).toBe(false)
+    expect(useChatStore("elsewhere").ownsInput([id])).toBe(false)
+
+    for (let i = 0; i < 200; i++) {
+      chat.processingByTab.main = false
+      await chat.send(`m${i}`)
+    }
+    expect(chat.ownsInput([id])).toBe(false)
+    const last = sent.filter((f) => f.type === "input").at(-1).event_id
+    expect(chat.ownsInput([last])).toBe(true)
+
+    setActivePinia(createPinia())
+    expect(useChatStore().ownsInput([last])).toBe(false)
+  })
+})

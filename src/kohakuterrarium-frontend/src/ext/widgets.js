@@ -33,9 +33,11 @@ export const widgetRenderers = reactive(new Map())
  *
  * ``options``: ``version`` (highest spec version, default 1), ``surfaces``
  * (default chat only), ``trust``, ``key`` (owner key used to unregister),
- * ``summary(widget)`` / ``icon(widget)`` for the minimized chrome, and
+ * ``summary(widget)`` / ``icon(widget)`` for the minimized chrome,
  * ``announce: false`` for a stand-in that draws old widgets but must not
- * make the backend offer the renderer's tools.
+ * make the backend offer the renderer's tools, ``onOpen(ctx)`` /
+ * ``onClose(ctx)`` run by the chat store for live frames only (``ctx`` is
+ * ``{widget, store, tab}``), and ``hidden(widget)`` to draw nothing.
  */
 export function registerWidgetRenderer(id, component, options = {}) {
   if (typeof id !== "string" || !id) throw new Error("registerWidgetRenderer needs an id")
@@ -60,6 +62,9 @@ export function registerWidgetRenderer(id, component, options = {}) {
     summary: typeof options.summary === "function" ? options.summary : null,
     icon: typeof options.icon === "function" ? options.icon : null,
     announce: options.announce !== false,
+    onOpen: typeof options.onOpen === "function" ? options.onOpen : null,
+    onClose: typeof options.onClose === "function" ? options.onClose : null,
+    hidden: typeof options.hidden === "function" ? options.hidden : null,
   })
   return true
 }
@@ -78,6 +83,31 @@ export function unregisterWidgetRenderersByKey(keys) {
 
 export function findWidgetRenderer(id) {
   return widgetRenderers.get(id) || null
+}
+
+const HOOKS = new Set(["onOpen", "onClose"])
+
+/** Run the ``onOpen`` / ``onClose`` hook of ``ctx.widget``'s renderer; a throwing hook is logged. */
+export function runWidgetHook(name, ctx) {
+  if (!HOOKS.has(name)) return
+  const hook = widgetRenderers.get(ctx?.widget?.renderer)?.[name]
+  if (!hook) return
+  try {
+    hook(ctx)
+  } catch (err) {
+    console.error(`[widgets] ${ctx.widget.renderer} ${name} failed:`, err)
+  }
+}
+
+/** Whether the renderer of ``widget`` asks for it to draw nothing. */
+export function widgetHidden(widget) {
+  const hidden = widgetRenderers.get(widget?.renderer)?.hidden
+  if (!hidden) return false
+  try {
+    return hidden(widget) === true
+  } catch {
+    return false
+  }
 }
 
 /** ``{id: version}`` for ``client_hello``: every announced widget and message renderer except the legacy kinds. */

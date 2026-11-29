@@ -14,9 +14,11 @@ import {
   findWidgetRenderer,
   helloRenderers,
   registerWidgetRenderer,
+  runWidgetHook,
   unregisterWidgetRenderer,
   unregisterWidgetRenderersByKey,
   watchHelloRenderers,
+  widgetHidden,
   widgetRenderers,
 } from "@/ext/widgets"
 import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
@@ -212,5 +214,61 @@ describe("widget contributions from packages", () => {
       version: 4,
     })
     expect(findWidgetRenderer("late.w")).toMatchObject({ key: "ext:late/w", version: 4 })
+  })
+})
+
+describe("widget lifecycle hooks and hidden", () => {
+  afterEach(() => {
+    clearNonBuiltin()
+    vi.restoreAllMocks()
+  })
+
+  it("keeps onOpen, onClose and hidden and runs them only for that renderer", () => {
+    const onOpen = vi.fn()
+    const onClose = vi.fn()
+    registerWidgetRenderer("h.one", C, { onOpen, onClose, hidden: (w) => w.spec?.quiet === true })
+    registerWidgetRenderer("h.two", D)
+    const ctx = { widget: { id: "w1", renderer: "h.one", spec: {} }, store: {}, tab: "main" }
+    runWidgetHook("onOpen", ctx)
+    runWidgetHook("onClose", ctx)
+    runWidgetHook("onOpen", { ...ctx, widget: { id: "w2", renderer: "h.two" } })
+    runWidgetHook("onOpen", { ...ctx, widget: { id: "w3", renderer: "h.missing" } })
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenCalledWith(ctx)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(widgetHidden({ renderer: "h.one", spec: { quiet: true } })).toBe(true)
+    expect(widgetHidden({ renderer: "h.one", spec: {} })).toBe(false)
+    expect(widgetHidden({ renderer: "h.two", spec: { quiet: true } })).toBe(false)
+    expect(widgetHidden({ renderer: "h.missing" })).toBe(false)
+  })
+
+  it("a renderer without the new options behaves as before", () => {
+    registerWidgetRenderer("h.plain", C, { version: 3 })
+    const entry = findWidgetRenderer("h.plain")
+    expect(entry).toMatchObject({ onOpen: null, onClose: null, hidden: null, version: 3 })
+    expect(() =>
+      runWidgetHook("onOpen", { widget: { renderer: "h.plain" }, store: {}, tab: "" }),
+    ).not.toThrow()
+    expect(widgetHidden({ renderer: "h.plain" })).toBe(false)
+  })
+
+  it("ignores non-function options and contains a throwing hook", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    registerWidgetRenderer("h.bad", C, { onOpen: "nope", hidden: 1 })
+    expect(findWidgetRenderer("h.bad")).toMatchObject({ onOpen: null, hidden: null })
+    registerWidgetRenderer("h.throw", D, {
+      onOpen: () => {
+        throw new Error("boom")
+      },
+      hidden: () => {
+        throw new Error("boom")
+      },
+    })
+    expect(() =>
+      runWidgetHook("onOpen", { widget: { renderer: "h.throw" }, store: {}, tab: "" }),
+    ).not.toThrow()
+    expect(err).toHaveBeenCalled()
+    expect(widgetHidden({ renderer: "h.throw" })).toBe(false)
+    expect(() => runWidgetHook("nonsense", { widget: { renderer: "h.throw" } })).not.toThrow()
   })
 })

@@ -42,8 +42,8 @@ import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { createHistoryPageController } from "@/stores/historyPageController"
 import { translate } from "@/utils/i18n"
 import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
-import { legacyKindOf } from "@/components/chat/widgets/widgetModel"
-import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
+import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
+import { helloRenderers, runWidgetHook, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
 import { wsUrl } from "@/utils/wsUrl"
 
@@ -148,6 +148,7 @@ function _accumulateAttentionStreamText(accumulated, chunk) {
  * summaries to "" instead of surfacing a stale earlier turn.
  */
 const WIDGET_STATE_DEBOUNCE_MS = 500
+const SENT_INPUT_IDS_MAX = 128
 
 function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
@@ -243,6 +244,14 @@ function _applyWidgetPatch(message, patch) {
   if (typeof patch.title === "string") message.title = patch.title
   if (typeof patch.fallback === "string") message.fallback = patch.fallback
   if (typeof patch.awaiting === "boolean") message.awaiting = patch.awaiting
+}
+
+/** Remember an input id this store sent, keeping the newest ``SENT_INPUT_IDS_MAX``. */
+function _rememberSentInput(store, id) {
+  if (!store._sentInputIds) store._sentInputIds = markRaw(new Set())
+  const ids = store._sentInputIds
+  ids.add(id)
+  if (ids.size > SENT_INPUT_IDS_MAX) ids.delete(ids.values().next().value)
 }
 
 /** Close a widget message; legacy kinds keep their answered / elsewhere / timed-out flags. */
@@ -2999,6 +3008,7 @@ const _chatStoreOptions = {
         if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
           payload.branch_view = { ...branchView }
         this._ws.send(JSON.stringify(payload))
+        _rememberSentInput(this, eventId)
         this._capturePendingBranchPath(target, payload.branch_view)
         // Flip processing optimistically — the backend's
         // processing_start event will confirm it; this ensures the
@@ -3680,19 +3690,33 @@ const _chatStoreOptions = {
         )
         return
       }
-      this._addMsg(
-        tab,
-        _genericWidgetMessage(tab, eventId, {
-          ...payload,
-          interactive: !!data.interactive,
-          surface: data.surface || "chat",
-        }),
-      )
+      const message = _genericWidgetMessage(tab, eventId, {
+        ...payload,
+        interactive: !!data.interactive,
+        surface: data.surface || "chat",
+      })
+      this._addMsg(tab, message)
+      if (!data.replay && !data.history)
+        runWidgetHook("onOpen", { widget: widgetFromMessage(message), store: this, tab })
     },
 
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
-      if (target) _closeWidgetMessage(target, data.payload?.reason || data.reason || "")
+      if (!target) return
+      const opened = target.role === "widget" && !target.closed
+      _closeWidgetMessage(target, data.payload?.reason || data.reason || "")
+      if (opened && !data.replay && !data.history)
+        runWidgetHook("onClose", {
+          widget: widgetFromMessage(target),
+          store: this,
+          tab: source || "",
+        })
+    },
+
+    /** Whether any of ``ids`` is an input this store sent since it was created. */
+    ownsInput(ids) {
+      if (!Array.isArray(ids) || !this._sentInputIds) return false
+      return ids.some((id) => this._sentInputIds.has(id))
     },
 
     _handleWidgetState(source, data) {
