@@ -104,17 +104,18 @@ class AgentEventLoopMixin:
 
     @property
     def turn_input_ids(self) -> tuple[str, ...]:
-        """Pending ids of the fresh user inputs in the running turn.
+        """Pending ids of the fresh user inputs the running turn has claimed.
 
-        Oldest first, including inputs folded in mid-turn; withdrawn
-        envelopes, reruns and unstamped inputs are left out. ``()`` when no
-        turn is running."""
+        Oldest first; an input folded mid-turn is listed from the moment it
+        is claimed, even if it turns out empty. Withdrawn envelopes, reruns
+        and inputs without a string id are left out. ``()`` when no turn is
+        running."""
         ids = (
             pending_id_of(env.event)
             for env in getattr(self, "_active_event_run", None) or []
             if not env.withdrawn and _is_fresh_user_input(env.event)
         )
-        return tuple(pid for pid in ids if pid)
+        return tuple(pid for pid in ids if isinstance(pid, str) and pid)
 
     def _flush_trigger_backlog_stash(self) -> None:
         """Place a trigger's stashed backlog immediately after its primary.

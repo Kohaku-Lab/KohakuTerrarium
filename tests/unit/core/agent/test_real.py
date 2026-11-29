@@ -718,6 +718,17 @@ class TestTurnInputIds:
         finally:
             await agent.stop()
 
+    async def test_non_string_ids_are_left_out(self, make_agent):
+        agent = make_agent(script=[_PROBE_CALL, "done"])
+        tool = _with_probe(agent)
+        await agent.start()
+        try:
+            await agent.inject_input("numeric id", pending_id=123)
+            assert tool.seen == [()]
+            assert all(isinstance(i, str) for ids in tool.seen for i in ids)
+        finally:
+            await agent.stop()
+
     async def test_mid_turn_fold_appends_fresh_inputs_only(self, make_agent):
         release = asyncio.Event()
         agent = make_agent(script=[_PROBE_CALL, _PROBE_CALL, "done"])
