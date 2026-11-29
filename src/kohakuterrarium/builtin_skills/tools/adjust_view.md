@@ -34,7 +34,10 @@ proposes one change to one of them. The user applies the change there.
   regenerate or an edit.
 - A listing waits 5 seconds; a proposal waits for the user up to the
   plugin's `timeout_s`.
-- Hidden when no attached client can show views.
+- Hidden when no attached client can show views. Offered when any client
+  can, so a message from a client that cannot gets "no window answered".
+- Any window attached to the creature could answer; replies are recorded
+  in the session.
 
 ## Reference
 

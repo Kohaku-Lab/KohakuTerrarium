@@ -524,8 +524,15 @@ from the Plugins tab.
   `unavailable` there.
 - The creature is not told about an Undo; its next proposal is answered
   `stale` with the current state.
-- A proposal is recorded in the session like other widgets, and hidden
-  wherever it is replayed.
+- Windows attached to one creature trust each other. The requesting window
+  is recognised by the client, not enforced by the server, so another
+  attached client could answer a listing or a proposal.
+- The tool is offered when any attached client draws `kt.view`. A message
+  sent from a client that does not (the VS Code chat, a terminal) gets "no
+  window answered" after the 5-second listing wait.
+- Listings, proposals and replies are recorded in the session like other
+  widgets. What is not kept is any way to apply a proposal later: a replayed
+  one is hidden and cannot be answered.
 
 ### Example
 
