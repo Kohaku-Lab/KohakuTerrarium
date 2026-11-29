@@ -1008,7 +1008,10 @@ class TestApiCreatureJourney:
         with closing(SessionStore(saved_path, writer_lock=True)):
             resp = client.post(f"/api/sessions/{saved_name}/resume")
             assert resp.status_code == 409, resp.text
-            assert "already open for writing" in resp.json()["detail"]
+            assert (
+                f"Session is open in this process (pid {os.getpid()}):"
+                in resp.json()["detail"]
+            )
             assert client.get("/api/sessions/active").json() == []
 
         # Resume from disk (frontend: sessionAPI.resume).

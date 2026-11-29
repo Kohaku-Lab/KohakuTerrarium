@@ -17,8 +17,7 @@ and using a `OutputRecorder` as the default output module.
 """
 
 import asyncio
-import time
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 
@@ -2063,25 +2062,35 @@ class TestDriveInput:
 
     async def test_drive_input_waits_when_generic_input_returns_none(self):
         agent = Agent.__new__(Agent)
+        agent.config = AgentConfig(name="polling")
         agent._pending_resume_events = None
         agent._pending_resume_triggers = None
         agent._startup_settled = asyncio.Event()
-        agent._fire_startup_trigger = AsyncMock()
         agent._running = True
-        polls = []
+        loop = asyncio.get_running_loop()
+        timer_ready = asyncio.Event()
+        timers: list[asyncio.TimerHandle] = []
+        polls: list[bool] = []
 
-        async def get_input():
-            polls.append(time.monotonic())
+        async def get_input() -> None:
+            polls.append(timer_ready.is_set())
+            timer_ready.clear()
+            timers.append(loop.call_later(0.005, timer_ready.set))
             if len(polls) == 3:
                 agent._running = False
             return None
 
         agent.input = type("GenericInput", (), {"get_input": staticmethod(get_input)})()
 
-        await agent._drive_input()
+        try:
+            await agent._drive_input()
+        finally:
+            agent._running = False
+            for timer in timers:
+                timer.cancel()
 
-        assert len(polls) == 3
-        assert polls[2] - polls[0] >= 0.02, "an input with nothing to give is not spun"
+        assert agent._startup_settled.is_set()
+        assert polls == [False, True, True]
 
 
 # ── update_system_prompt edge cases ──────────────────────────────

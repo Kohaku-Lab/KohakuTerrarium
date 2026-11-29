@@ -189,6 +189,7 @@ class Studio:
         workspace_overrides: dict[str, str] | None = None,
         llm: str | None = None,
         missing_images: MissingImagesPolicy = "warn",
+        image_repair_confirmation: str | None = None,
     ) -> "Studio":
         """Construct a Studio from a saved session, adopted into a fresh engine."""
         prepare_resume_workspace(
@@ -204,6 +205,7 @@ class Studio:
                 workspace_overrides=workspace_overrides,
                 llm=llm,
                 missing_images=missing_images,
+                image_repair_confirmation=image_repair_confirmation,
             )
         except BaseException:
             await studio.shutdown()
