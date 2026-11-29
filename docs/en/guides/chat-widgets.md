@@ -231,6 +231,11 @@ more release.
   `context.widgets.open(renderer, spec, title=..., surface=..., fallback=...)`
   and gets a `WidgetHandle` (`update`, `close`, `wait`, `messages`, `state`).
   `open` raises `RendererUnavailable` when no attached client renders the id.
+- **One question.** `await context.widgets.ask(renderer, spec, names={...},
+  timeout_s=..., **open_options)` opens a widget, returns its first message
+  with a name in `names` (or `None` on timeout or close), and closes the
+  widget on every exit, cancellation included. An answer sent the moment the
+  widget arrives is kept. Prefer it to `open` + `wait` + `close`.
 - **Visibility.** A tool that needs a renderer declares
   `requires_renderers = frozenset({"pkg.board"})`; it is hidden from the
   model, prompt included, while no attached client renders it.
