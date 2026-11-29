@@ -448,6 +448,27 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "timeout_s": {"type": "number", "description": "Bound the wait"},
         },
     },
+    "adjust_view": {
+        "type": "object",
+        "properties": {
+            "view": {
+                "type": "string",
+                "description": "View id from a listing; omit to list the views",
+            },
+            "action": {
+                "type": "string",
+                "description": "With view: one of that view's actions",
+            },
+            "args": {
+                "type": "object",
+                "description": "The action's arguments, as absolute values",
+            },
+            "revision": {
+                "type": "integer",
+                "description": "With view: the revision from the listing",
+            },
+        },
+    },
     "show_card": {
         "type": "object",
         "properties": {

@@ -1,6 +1,7 @@
 """Locate built-in tool implementations and their legacy class exports."""
 
 TOOL_MODULES = {
+    "adjust_view": ("builtins.tools.view.adjust", "AdjustViewTool"),
     "ask_user": ("builtins.tools.ask_user", "AskUserTool"),
     "bash": ("builtins.tools.bash.bash", "BashTool"),
     "browser_act": ("builtins.tools.browser.act", "BrowserActTool"),
