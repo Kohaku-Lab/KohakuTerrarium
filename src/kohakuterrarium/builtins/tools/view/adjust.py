@@ -1,24 +1,15 @@
 """List the views the requesting window shows, or propose one change to one of them.
 
 The ``ui.view`` plugin contributes this tool; it is visible only while an
-attached client renders ``kt.view``. The window that sent a message in the
-running turn answers; the user applies a proposal there.
+attached client renders ``kt.view``.
 """
 
-import asyncio
 import json
 import math
 from typing import Any, ClassVar
 
-from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.builtins.tools.view.replies import (
-    EXPIRED,
-    NO_ANSWER,
-    UNAVAILABLE,
-    describe_result,
-    describe_views,
-)
 from kohakuterrarium.errors import RendererUnavailable
+from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -26,7 +17,13 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.builtins.tools.view.replies import (
+    EXPIRED,
+    NO_ANSWER,
+    UNAVAILABLE,
+    describe_result,
+    describe_views,
+)
 
 RENDERER = "kt.view"
 LIST_WAIT_S = 5.0
@@ -34,9 +31,6 @@ DEFAULT_TIMEOUT_S = 120.0
 MIN_TIMEOUT_S = 5.0
 MAX_TIMEOUT_S = 600.0
 PROPOSAL_FALLBACK = "Proposed a view change (apply it in the web UI)"
-
-logger = get_logger(__name__)
-_closing: set[asyncio.Task] = set()
 
 
 def clamp_timeout(value: Any) -> float:
@@ -107,33 +101,6 @@ def _turn_inputs(agent: Any) -> list[str]:
     return [i for i in ids if isinstance(i, str) and i]
 
 
-def _close_done(task: asyncio.Task) -> None:
-    """Release a finished close task and log the error it raised."""
-    _closing.discard(task)
-    if task.cancelled():
-        return
-    error = task.exception()
-    if error is not None:
-        logger.warning("kt.view widget close failed", error=str(error), exc_info=error)
-
-
-async def _close(handle: Any) -> None:
-    """Close the widget even if this task is cancelled again while closing.
-
-    The close task is held in ``_closing`` until it ends; its error is logged,
-    never raised over the tool's result or a cancellation.
-    """
-    task = asyncio.ensure_future(handle.close())
-    _closing.add(task)
-    task.add_done_callback(_close_done)
-    try:
-        await asyncio.shield(task)
-    except asyncio.CancelledError:
-        raise
-    except Exception:
-        return
-
-
 @register_builtin("adjust_view")
 class AdjustViewTool(BaseTool):
     """Ask the requesting window for its views, or propose a change for the user to apply."""
@@ -190,9 +157,11 @@ class AdjustViewTool(BaseTool):
             spec = {"op": "propose", "inputs": inputs, **proposal}
             reply, wait_s, fallback = "result", self.timeout_s, PROPOSAL_FALLBACK
         try:
-            handle = await widgets.open(
+            msg = await widgets.ask(
                 RENDERER,
                 spec,
+                names={reply},
+                timeout_s=wait_s,
                 title="View change" if proposal else "Views",
                 surface="chat",
                 fallback=fallback,
@@ -200,10 +169,6 @@ class AdjustViewTool(BaseTool):
             )
         except RendererUnavailable:
             return ToolResult(output=UNAVAILABLE, exit_code=0)
-        try:
-            msg = await handle.wait({reply}, timeout_s=wait_s)
-        finally:
-            await _close(handle)
         if msg is None:
             return ToolResult(output=EXPIRED if proposal else NO_ANSWER, exit_code=0)
         describe = describe_result if proposal else describe_views
