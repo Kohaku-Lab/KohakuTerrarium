@@ -237,6 +237,35 @@ job IDs identify publications across live/replayed messages and relative versus
 resolved path spellings. Message-derived images and text blocks still use
 message IDs, so their dismissal across live-to-history rekeying is best effort.
 
+## Adjustable views (`kt.view`)
+
+A creature with the `ui.view` plugin can propose a change to a view the
+user has open (issue #626). The pieces live in
+`components/chat/widgets/view/`:
+
+- `views.js` is the view registry, internal for now. A view registers
+  `{id, kind, owner, title, state(), revision(), actions}` while it is
+  mounted and unregisters on unmount. `owner` is the chat scope the view
+  belongs to; a live inspector provides it with `provideViewOwner`, and a
+  view without one is never registered. An action is `{title, args,
+  describe(args) -> {from, to}, apply(args) -> undoArgs | null}`;
+  `revision()` must already reflect a change when `apply` returns.
+- `viewController.js` is the `kt.view` renderer's `onOpen` / `onClose`. It
+  answers only widgets whose `inputs` the chat store sent
+  (`store.ownsInput(ids)`), sends exactly one reply per widget, and keeps
+  at most one pending proposal per view.
+- `ViewProposalBar.vue` draws the pending proposal (Apply / Cancel) and,
+  after Apply, a local Undo. The view places it above its controls.
+- `register.js` registers the renderer. `main.js` calls it, so the
+  dashboard announces `kt.view` and the shared chat package does not.
+
+The Trace tab is the one view today (`components/sessions/trace/traceView.js`):
+`session.trace:<owner>`, state `{errors_only}`, action `set_errors_only`.
+Its revision moves on every Trace filter change or rebinding. A new view
+follows the same shape: register in setup, unregister on unmount, apply
+through the view's own state so the user and the creature change it the
+same way.
+
 ## Theme
 
 `stores/theme.js` manages dark/light mode. Components use

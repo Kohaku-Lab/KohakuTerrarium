@@ -239,5 +239,18 @@ more release.
   [UI extensions](ui-extensions.md)). The component gets `widget` (`id`,
   `spec`, `state`, `surface`, …) and `host` (`send`, `setState`,
   `openInCanvas`, `theme`).
+- **Renderer hooks.** A renderer registered in the app itself
+  (`registerWidgetRenderer` from `src/ext/widgets.js`, also exported by the
+  shared chat package) takes three more optional functions.
+  `onOpen({widget, store, tab})` runs when a widget for the renderer
+  arrives on the live connection, and `onClose({widget, store, tab})` when
+  that widget closes; neither runs for widgets rebuilt from history.
+  `store` is the chat store that received the widget; its
+  `submitWidgetMessage(tab, widget.id, name, data)` replies to the
+  creature, and `ownsInput(ids)` says whether that store sent one of the
+  given input ids. `hidden(widget)` returning `true` makes the chat draw
+  nothing for the widget, frame included. A renderer that sets none of
+  them behaves as before. Package `kind: widget` contributions do not take
+  these options.
 - **Compaction.** A tool can shorten its own old calls by overriding
   `BaseTool.compact_arguments(args)`; the default keeps arguments unchanged.

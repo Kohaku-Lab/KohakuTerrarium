@@ -193,6 +193,17 @@ agent 工作目录下的 PTY shell。消息格式如下：
    ```
 4. 如果这个 panel 需要运行时 props，例如 `instance`，就在路由页面的 `panelProps` computed 中加上一项。
 
+## 可调整的视图（`kt.view`）
+
+启用 `ui.view` 插件的 creature 可以对用户打开着的视图提出修改（issue #626）。相关代码在 `components/chat/widgets/view/`：
+
+- `views.js` 是视图注册表，目前仅供内部使用。视图在挂载期间注册 `{id, kind, owner, title, state(), revision(), actions}`，卸载时注销。`owner` 是视图所属的 chat scope；live inspector 通过 `provideViewOwner` 提供它，没有 owner 的视图不会注册。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 返回时 `revision()` 必须已经反映这次修改。
+- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose`。它只处理 `inputs` 由本 chat store 发出的 widget（`store.ownsInput(ids)`），每个 widget 只回复一次，每个视图最多保留一个待处理的提议。
+- `ViewProposalBar.vue` 显示待处理的提议（应用 / 取消），应用后提供本地撤销。视图把它放在自己的控件上方。
+- `register.js` 注册 renderer。由 `main.js` 调用，所以 dashboard 会声明 `kt.view`，共享 chat 包不会。
+
+目前唯一的视图是 Trace 标签页（`components/sessions/trace/traceView.js`）：`session.trace:<owner>`，状态 `{errors_only}`，action `set_errors_only`。任何 Trace 筛选条件变化或重新绑定会话时 revision 都会前进。新增视图照同样的方式：在 setup 中注册、卸载时注销，并通过视图自身的状态应用修改，让用户和 creature 走同一条路径。
+
 ## 主题
 
 `stores/theme.js` 负责管理深浅色模式。组件中直接使用 `useThemeStore().dark`。CSS 侧使用 `html.dark` 进行深色覆盖，UnoCSS 的 `dark:` 前缀也可以继续使用。
