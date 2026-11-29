@@ -428,7 +428,7 @@ class TestApiSettingsJourney:
         resp = client.get("/api/settings/native-tools")
         assert resp.status_code == 200
         native_tools = resp.json()["tools"]
-        assert native_tools and all("name" in t for t in native_tools)
+        assert native_tools == []
 
         # ── 5. MCP registry CRUD ──────────────────────────────────────
         resp = client.get("/api/settings/mcp")

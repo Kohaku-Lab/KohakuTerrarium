@@ -114,6 +114,7 @@ class _PersistenceNS:
         workspace_overrides: dict[str, str] | None = None,
         llm: str | None = None,
         missing_images: _persistence_resume.MissingImagesPolicy = "warn",
+        image_repair_confirmation: str | None = None,
     ) -> _session_handles.Session:
         return await _persistence_resume.resume_session(
             self._studio._service,
@@ -122,6 +123,7 @@ class _PersistenceNS:
             workspace_overrides=workspace_overrides,
             llm=llm,
             missing_images=missing_images,
+            image_repair_confirmation=image_repair_confirmation,
         )
 
     def announce_migration(self, path: Path) -> None:
