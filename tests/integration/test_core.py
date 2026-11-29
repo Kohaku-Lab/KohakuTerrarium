@@ -224,9 +224,11 @@ class _EchoTool(BaseTool):
     ``[echo/]`` onto the ``content`` argument.
     """
 
-    def __init__(self):
+    def __init__(self, agent: Agent | None = None):
         super().__init__()
         self.calls = 0
+        self.agent = agent
+        self.turn_input_ids: list[tuple[str, ...]] = []
 
     @property
     def tool_name(self) -> str:
@@ -242,6 +244,8 @@ class _EchoTool(BaseTool):
 
     async def _execute(self, args, **kwargs):
         self.calls += 1
+        if self.agent is not None:
+            self.turn_input_ids.append(self.agent.turn_input_ids)
         return ToolResult(output=f"echoed:{args.get('content', '')}")
 
 
@@ -1540,7 +1544,7 @@ class TestCoreIntegration:
         agent.skills.add(
             Skill("inspect", "Inspect Python", "Instructions", paths=["*.py"])
         )
-        echo, slowbg = _EchoTool(), _SlowBackgroundTool()
+        echo, slowbg = _EchoTool(agent), _SlowBackgroundTool()
         fail_tool, boom_tool = _FailingTool(), _RaisingTool()
         snap_tool = _MultimodalTool()
         # A tiny 100-byte cap so the 5000-char blob is truncated.
@@ -1573,6 +1577,9 @@ class TestCoreIntegration:
             # The plugin's pre_tool_dispatch rewrite landed: the executed
             # tool saw the appended marker, so its output carries it.
             assert "echoed:ping-rewritten" in convo_text
+            # A chat input carries no pending id, so the tool saw none.
+            assert echo.turn_input_ids == [()]
+            assert agent.turn_input_ids == ()
             # The controller looped exactly twice for turn 1 (call, wrap-up).
             assert agent.llm.call_count == 2
             hint = agent.skill_path_scanner.format_hint([agent.skills.get("inspect")])
@@ -1745,8 +1752,15 @@ class TestCoreIntegration:
             assert agent.plugins.disable("veto") is True
             assert agent.plugins.is_enabled("veto") is False
             calls_before_parallel = agent.llm.call_count
-            out5 = await _drain_chat(creature, "run two echoes")
-            assert "both echoes done" in out5
+            # Driven the way the web attach does: a client-minted pending id.
+            ran = await agent.inject_input(
+                "run two echoes", source="web", pending_id="web-echoes"
+            )
+            assert ran is True
+            assert "both echoes done" in _assistant_text(agent)
+            # Both parallel echoes read the running turn's input id.
+            assert echo.turn_input_ids[-2:] == [("web-echoes",), ("web-echoes",)]
+            assert agent.turn_input_ids == ()
             convo5 = " ".join(
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()

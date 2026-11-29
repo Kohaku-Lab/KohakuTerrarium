@@ -33,6 +33,7 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import (
+    TriggerEvent,
     create_tool_complete_event,
     create_user_input_event,
 )
@@ -643,6 +644,181 @@ class TestAgentAccessors:
         assert agent.has_pending_mid_turn_inputs is True
         agent._event_inbox.drain_all()
         assert agent.has_pending_mid_turn_inputs is False
+
+
+class _TurnInputProbeTool(BaseTool):
+    """Direct tool recording ``agent.turn_input_ids`` from inside the turn.
+
+    The first call parks on ``release`` (when given) so a test can fold
+    input into the running turn; a cancelled call still records.
+    """
+
+    def __init__(self, agent, release: asyncio.Event | None = None):
+        super().__init__()
+        self.agent = agent
+        self.release = release
+        self.started = asyncio.Event()
+        self.seen: list[tuple[str, ...]] = []
+
+    @property
+    def tool_name(self):
+        return "probe"
+
+    @property
+    def description(self):
+        return "probe"
+
+    @property
+    def execution_mode(self):
+        return ExecutionMode.DIRECT
+
+    async def _execute(self, args, **kwargs):
+        self.seen.append(self.agent.turn_input_ids)
+        self.started.set()
+        if self.release is not None and len(self.seen) == 1:
+            try:
+                await self.release.wait()
+            except asyncio.CancelledError:
+                self.seen.append(self.agent.turn_input_ids)
+                raise
+        return ToolResult(output="probed")
+
+
+_PROBE_CALL = "[/probe]\n@@msg=x\n[probe/]"
+
+
+def _with_probe(agent, release: asyncio.Event | None = None):
+    tool = _TurnInputProbeTool(agent, release)
+    agent.registry.register_tool(tool)
+    agent.executor.register_tool(tool)
+    return tool
+
+
+class TestTurnInputIds:
+    async def test_empty_before_and_after_a_turn(self, make_agent):
+        agent = make_agent(script=[_PROBE_CALL, "done"])
+        tool = _with_probe(agent)
+        assert agent.turn_input_ids == ()
+        await agent.start()
+        try:
+            assert agent.turn_input_ids == ()
+            await agent.inject_input("hi", source="web", pending_id="web-1")
+            assert tool.seen == [("web-1",)]
+            assert agent.turn_input_ids == ()
+        finally:
+            await agent.stop()
+
+    async def test_unstamped_input_reports_nothing(self, make_agent):
+        agent = make_agent(script=[_PROBE_CALL, "done"])
+        tool = _with_probe(agent)
+        await agent.start()
+        try:
+            await agent.inject_input("no id")
+            assert tool.seen == [()]
+        finally:
+            await agent.stop()
+
+    async def test_mid_turn_fold_appends_fresh_inputs_only(self, make_agent):
+        release = asyncio.Event()
+        agent = make_agent(script=[_PROBE_CALL, _PROBE_CALL, "done"])
+        tool = _with_probe(agent, release)
+        await agent.start()
+        turn = asyncio.create_task(
+            agent.inject_input("first", source="web", pending_id="web-1")
+        )
+        try:
+            await asyncio.wait_for(tool.started.wait(), timeout=5)
+            folded = await agent.inject_input(
+                "second", source="web", pending_id="web-2"
+            )
+            assert folded is False
+            channel = TriggerEvent(
+                type="channel_message", content="ch", prompt_override="ch"
+            )
+            channel.context["pending_id"] = "chan-1"
+            assert await agent._process_event(channel) is False
+            assert agent.turn_input_ids == ("web-1",)
+            release.set()
+            assert await asyncio.wait_for(turn, timeout=5) is True
+            assert tool.seen == [("web-1",), ("web-1", "web-2")]
+            assert agent.turn_input_ids == ()
+        finally:
+            release.set()
+            await agent.stop()
+            await asyncio.gather(turn, return_exceptions=True)
+
+    async def test_interrupted_turn_clears_ids(self, make_agent):
+        release = asyncio.Event()
+        agent = make_agent(script=[_PROBE_CALL, "done"])
+        tool = _with_probe(agent, release)
+        await agent.start()
+        turn = asyncio.create_task(
+            agent.inject_input("first", source="web", pending_id="web-1")
+        )
+        try:
+            await asyncio.wait_for(tool.started.wait(), timeout=5)
+            agent.interrupt()
+            await asyncio.wait_for(turn, timeout=5)
+            assert tool.seen == [("web-1",), ("web-1",)]
+            assert agent.turn_input_ids == ()
+        finally:
+            release.set()
+            await agent.stop()
+            await asyncio.gather(turn, return_exceptions=True)
+
+    async def test_crashed_turn_clears_ids(self, make_agent):
+        agent = make_agent(script=["unused"])
+        seen: list[tuple[str, ...]] = []
+
+        async def crash(events, controller):
+            seen.append(agent.turn_input_ids)
+            raise RuntimeError("turn body failed")
+
+        agent._process_batch_with_controller = crash
+        await agent.start()
+        try:
+            await agent.inject_input("boom", source="web", pending_id="web-1")
+            assert seen == [("web-1",)]
+            assert agent.turn_input_ids == ()
+        finally:
+            await agent.stop()
+
+    async def test_withdrawn_envelope_is_left_out(self, make_agent):
+        release = asyncio.Event()
+        agent = make_agent(script=[_PROBE_CALL, "done"])
+        tool = _with_probe(agent, release)
+        await agent.start()
+        event = create_user_input_event("owned", source="web")
+        event.context["pending_id"] = "web-1"
+        request = asyncio.create_task(agent.run_event(event))
+        try:
+            await asyncio.wait_for(tool.started.wait(), timeout=5)
+            request.cancel()
+            await asyncio.gather(request, return_exceptions=True)
+            assert tool.seen == [("web-1",), ()]
+            assert agent.turn_input_ids == ()
+        finally:
+            release.set()
+            await agent.stop()
+
+    async def test_regenerate_turn_reports_nothing(self, make_agent):
+        agent = make_agent(script=["first answer", _PROBE_CALL, "regenerated"])
+        tool = _with_probe(agent)
+        await agent.start()
+        forward = agent._process_event
+
+        async def stamp_rerun(event):
+            if event.context.get("rerun"):
+                event.context["pending_id"] = "rerun-1"
+            return await forward(event)
+
+        agent._process_event = stamp_rerun
+        try:
+            await agent.inject_input("ask", source="web", pending_id="web-1")
+            await agent.regenerate_last_response()
+            assert tool.seen == [()]
+        finally:
+            await agent.stop()
 
 
 # ── queued-message edit / cancel (UXI-08a) ───────────────────────
