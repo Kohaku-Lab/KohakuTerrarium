@@ -6,10 +6,13 @@ WebSocket attach layer uses.
 """
 
 import asyncio
+import gc
 import json
+import logging
 
 import pytest
 
+from kohakuterrarium.builtins.tools.view import adjust
 from kohakuterrarium.builtins.tools.view.adjust import (
     DEFAULT_TIMEOUT_S,
     LIST_WAIT_S,
@@ -55,6 +58,7 @@ class ViewClient(OutputRecorder):
         self.replies: list[tuple[str, dict]] = []
         self.acks: list[dict] = []
         self.closing = asyncio.Event()
+        self.hold_close: asyncio.Event | None = None
 
     def ui_renderers(self):
         return dict(self.renderers)
@@ -64,6 +68,8 @@ class ViewClient(OutputRecorder):
             self.closing.set()
             for _ in range(3):
                 await asyncio.sleep(0)
+            if self.hold_close is not None:
+                await self.hold_close.wait()
         self.widget_events.append(event)
         if event.type == "widget" and event.update_target is None and self.replies:
             name, data = self.replies.pop(0)
@@ -483,3 +489,74 @@ async def test_client_strings_cannot_forge_lines(tmp_path):
     assert json.dumps(forged["title"]) in out
     assert not any(line.startswith('- view "evil"') for line in out.splitlines())
     assert tool.tool_name == "adjust_view"
+
+
+class _Records(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.DEBUG)
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record):
+        self.records.append(record)
+
+
+class TestCloseTask:
+    async def test_close_outlives_a_second_cancellation(self, tmp_path):
+        tool, ctx, client, agent = _setup(tmp_path)
+        client.hold_close = asyncio.Event()
+        service = agent.output_router.widgets
+        task = asyncio.create_task(tool._execute(dict(PROPOSE), ctx))
+        while not client.opened():
+            await asyncio.sleep(0)
+        (opened,) = client.opened()
+        while not service.find(opened.id).consumers:
+            await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.wait_for(client.closing.wait(), 5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        del task
+        gc.collect()
+        pending = [t for t in adjust._closing if not t.done()]
+        assert len(pending) == 1, "the close task is held while it runs"
+        assert client.closed_ids() == []
+        client.hold_close.set()
+        await asyncio.wait_for(asyncio.gather(*pending), 5)
+        assert client.closed_ids() == [opened.id]
+        assert not adjust._closing
+
+    async def test_a_failing_close_is_logged_once_and_keeps_the_result(
+        self, tmp_path, monkeypatch
+    ):
+        tool, ctx, client, _ = _setup(tmp_path)
+        client.replies.append(("result", {"outcome": "cancelled"}))
+        calls = []
+
+        async def broken(self):
+            calls.append(self.id)
+            raise RuntimeError("close exploded")
+
+        monkeypatch.setattr(
+            "kohakuterrarium.modules.output.widgets.service.WidgetHandle.close", broken
+        )
+        records = _Records()
+        log = logging.getLogger(adjust.__name__)
+        log.addHandler(records)
+        try:
+            result = await tool._execute(dict(PROPOSE), ctx)
+            for _ in range(3):
+                await asyncio.sleep(0)
+        finally:
+            log.removeHandler(records)
+        assert result.error is None and result.output.startswith("cancelled:")
+        assert len(calls) == 1
+        failed = [
+            r
+            for r in records.records
+            if "close exploded" in r.getMessage()
+            or "close exploded" in str(getattr(r, "error", ""))
+        ]
+        assert len(failed) == 1
+        assert failed[0].levelno == logging.WARNING
+        assert not adjust._closing

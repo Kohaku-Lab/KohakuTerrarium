@@ -26,6 +26,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.utils.logging import get_logger
 
 RENDERER = "kt.view"
 LIST_WAIT_S = 5.0
@@ -33,6 +34,9 @@ DEFAULT_TIMEOUT_S = 120.0
 MIN_TIMEOUT_S = 5.0
 MAX_TIMEOUT_S = 600.0
 PROPOSAL_FALLBACK = "Proposed a view change (apply it in the web UI)"
+
+logger = get_logger(__name__)
+_closing: set[asyncio.Task] = set()
 
 
 def clamp_timeout(value: Any) -> float:
@@ -103,10 +107,31 @@ def _turn_inputs(agent: Any) -> list[str]:
     return [i for i in ids if isinstance(i, str) and i]
 
 
+def _close_done(task: asyncio.Task) -> None:
+    """Release a finished close task and log the error it raised."""
+    _closing.discard(task)
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        logger.warning("kt.view widget close failed", error=str(error), exc_info=error)
+
+
 async def _close(handle: Any) -> None:
-    """Close the widget even if this task is cancelled again while closing."""
-    closing = asyncio.ensure_future(handle.close())
-    await asyncio.shield(closing)
+    """Close the widget even if this task is cancelled again while closing.
+
+    The close task is held in ``_closing`` until it ends; its error is logged,
+    never raised over the tool's result or a cancellation.
+    """
+    task = asyncio.ensure_future(handle.close())
+    _closing.add(task)
+    task.add_done_callback(_close_done)
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        return
 
 
 @register_builtin("adjust_view")
