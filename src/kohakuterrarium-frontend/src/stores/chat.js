@@ -3730,6 +3730,11 @@ const _chatStoreOptions = {
       return ids.some((id) => this._sentInputIds.has(id))
     },
 
+    /** The creature a chat tab talks to: the ``root`` alias names the privileged creature. */
+    creatureForTab(tab) {
+      return tab === "root" && this._rootSourceName ? this._rootSourceName : tab
+    },
+
     _handleWidgetState(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (target?.role === "widget" && data.state && typeof data.state === "object") {

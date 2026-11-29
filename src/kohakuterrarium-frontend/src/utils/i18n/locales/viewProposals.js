@@ -2,6 +2,7 @@
 // merged into every locale by ``./index.js``.
 export default {
   en: {
+    "viewProposal.rolledBack": "The proposal was no longer active, so the change was undone.",
     "viewProposal.apply": "Apply",
     "viewProposal.applied": "Applied",
     "viewProposal.undo": "Undo",
@@ -10,6 +11,7 @@ export default {
     "viewProposal.off": "Off",
   },
   "zh-TW": {
+    "viewProposal.rolledBack": "提議已不再有效，變更已復原。",
     "viewProposal.apply": "套用",
     "viewProposal.applied": "已套用",
     "viewProposal.undo": "復原",
@@ -18,6 +20,7 @@ export default {
     "viewProposal.off": "關",
   },
   "zh-CN": {
+    "viewProposal.rolledBack": "提议已不再有效，更改已撤销。",
     "viewProposal.apply": "应用",
     "viewProposal.applied": "已应用",
     "viewProposal.undo": "撤销",
@@ -26,6 +29,7 @@ export default {
     "viewProposal.off": "关",
   },
   ja: {
+    "viewProposal.rolledBack": "提案はもう有効ではないため、変更を元に戻しました。",
     "viewProposal.apply": "適用",
     "viewProposal.applied": "適用済み",
     "viewProposal.undo": "元に戻す",
@@ -34,6 +38,8 @@ export default {
     "viewProposal.off": "オフ",
   },
   de: {
+    "viewProposal.rolledBack":
+      "Der Vorschlag war nicht mehr aktiv, die Änderung wurde zurückgenommen.",
     "viewProposal.apply": "Übernehmen",
     "viewProposal.applied": "Übernommen",
     "viewProposal.undo": "Rückgängig",
@@ -42,6 +48,7 @@ export default {
     "viewProposal.off": "Aus",
   },
   ko: {
+    "viewProposal.rolledBack": "제안이 더 이상 유효하지 않아 변경을 되돌렸습니다.",
     "viewProposal.apply": "적용",
     "viewProposal.applied": "적용됨",
     "viewProposal.undo": "실행 취소",

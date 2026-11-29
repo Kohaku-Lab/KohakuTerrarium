@@ -4,6 +4,7 @@ import { defineComponent, h } from "vue"
 
 import {
   findView,
+  nextViewRevision,
   injectViewOwner,
   provideViewOwner,
   registerView,
@@ -87,5 +88,14 @@ describe("view registry", () => {
     mount(Parent)
     mount(Child)
     expect(seen).toEqual(["alice", null])
+  })
+
+  it("hands out revisions that only increase, also across a reset", () => {
+    const a = nextViewRevision()
+    const b = nextViewRevision()
+    resetViews()
+    const c = nextViewRevision()
+    expect(b).toBeGreaterThan(a)
+    expect(c).toBeGreaterThan(b)
   })
 })

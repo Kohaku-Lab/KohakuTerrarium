@@ -5,7 +5,7 @@
  * it, since only the dashboard mounts adjustable views.
  */
 
-import { onViewWidgetClose, onViewWidgetOpen } from "./viewController.js"
+import { onViewWidgetAck, onViewWidgetClose, onViewWidgetOpen } from "./viewController.js"
 import { findWidgetRenderer, registerWidgetRenderer } from "../../../../ext/widgets.js"
 
 // The registry requires a component; ``hidden`` keeps it from ever being drawn.
@@ -20,6 +20,7 @@ export function registerViewWidgetRenderer() {
     surfaces: ["chat"],
     onOpen: onViewWidgetOpen,
     onClose: onViewWidgetClose,
+    onAck: onViewWidgetAck,
     hidden: () => true,
   })
 }

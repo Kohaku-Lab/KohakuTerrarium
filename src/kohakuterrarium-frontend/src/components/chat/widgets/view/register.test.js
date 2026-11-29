@@ -9,7 +9,7 @@ vi.mock("@/utils/i18n", () => ({
 }))
 
 import { registerViewWidgetRenderer } from "./register.js"
-import { resetViewController } from "./viewController.js"
+import { onViewWidgetAck, resetViewController } from "./viewController.js"
 import { registerView, resetViews } from "./views.js"
 import WidgetBlock from "../WidgetBlock.vue"
 import { widgetFromMessage } from "../widgetModel.js"
@@ -105,6 +105,7 @@ describe("kt.view renderer", () => {
     expect(findWidgetRenderer("kt.view")).toBe(entry)
     expect(entry.surfaces).toEqual(["chat"])
     expect(entry.hidden({ id: "w_any", renderer: "kt.view", spec: { op: "propose" } })).toBe(true)
+    expect(entry.onAck).toBe(onViewWidgetAck)
     expect(entry.summary).toBe(null)
     expect(entry.icon).toBe(null)
   })

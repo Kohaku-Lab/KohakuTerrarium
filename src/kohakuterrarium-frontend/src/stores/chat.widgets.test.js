@@ -776,3 +776,14 @@ describe("chat store: live widget table", () => {
     expect(chat.ownsInput([id])).toBe(false)
   })
 })
+
+describe("chat store: creatureForTab", () => {
+  it("maps the root alias to the privileged creature and leaves other tabs alone", () => {
+    const chat = useChatStore()
+    expect(chat.creatureForTab("root")).toBe("root")
+    chat._rootSourceName = "alice"
+    expect(chat.creatureForTab("root")).toBe("alice")
+    expect(chat.creatureForTab("bob")).toBe("bob")
+    expect(chat.creatureForTab("ch:team")).toBe("ch:team")
+  })
+})

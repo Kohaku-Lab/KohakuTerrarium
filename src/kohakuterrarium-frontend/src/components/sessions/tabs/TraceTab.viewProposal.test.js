@@ -45,6 +45,8 @@ import TraceTab from "./TraceTab.vue"
 import TraceFilters from "@/components/sessions/trace/TraceFilters.vue"
 import ViewProposalBar from "@/components/chat/widgets/view/ViewProposalBar.vue"
 import {
+  CONFIRM_GRACE_MS,
+  onViewWidgetAck,
   onViewWidgetClose,
   onViewWidgetOpen,
   resetViewController,
@@ -118,6 +120,8 @@ async function userSets(wrapper, changes) {
   await nextTick()
 }
 
+const accept = (widget) => onViewWidgetAck({ widget, status: "accepted", kind: "message" })
+
 const bar = (wrapper) => wrapper.find('[data-test="view-proposal"]')
 
 beforeEach(async () => {
@@ -165,7 +169,8 @@ describe("TraceTab as an adjustable view", () => {
       owner: "alice",
       title: "sessionViewer.tabs.trace",
     })
-    expect(view.state()).toEqual({ errors_only: false })
+    expect(view.state()).toEqual({ errors_only: false, agent: "alice" })
+    expect(view.target()).toBe("alice")
     expect(Object.keys(view.actions)).toEqual(["set_errors_only"])
     expect(view.actions.set_errors_only.args).toEqual({ value: "boolean" })
     owned.unmount()
@@ -220,13 +225,20 @@ describe("TraceTab as an adjustable view", () => {
       {
         eventId: widget.id,
         name: "result",
-        data: { outcome: "applied", state: { errors_only: true }, revision: before + 1 },
+        data: {
+          outcome: "applied",
+          state: { errors_only: true, agent: "alice" },
+          revision: before + 1,
+        },
       },
     ])
     expect(findView(VIEW).revision()).toBe(before + 1)
     await flushPromises()
     expect(wrapper.findAll("[data-index]")).toHaveLength(1)
     expect(wrapper.find('[data-test="view-proposal-apply"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="view-proposal-undo"]').exists()).toBe(false)
+    accept(widget)
+    await flushPromises()
 
     await wrapper.get('[data-test="view-proposal-undo"]').trigger("click")
     expect(filters(wrapper).errorsOnly).toBe(false)
@@ -256,7 +268,11 @@ describe("TraceTab as an adjustable view", () => {
     await userSets(wrapper, { typeChips: ["tool"] })
     await flushPromises()
     expect(store.sent.map((m) => m.data)).toEqual([
-      { outcome: "stale", state: { errors_only: false }, revision: findView(VIEW).revision() },
+      {
+        outcome: "stale",
+        state: { errors_only: false, agent: "alice" },
+        revision: findView(VIEW).revision(),
+      },
     ])
     expect(bar(wrapper).exists()).toBe(false)
   })
@@ -293,17 +309,21 @@ describe("TraceTab as an adjustable view", () => {
     expect(bar(wrapper).exists()).toBe(false)
     expect(store.sent).toEqual([])
 
-    propose(store)
+    accept(propose(store))
     await flushPromises()
     await wrapper.get('[data-test="view-proposal-apply"]').trigger("click")
+    accept({ id: `w_${seq}` })
+    await flushPromises()
     expect(wrapper.find('[data-test="view-proposal-undo"]').exists()).toBe(true)
     await userSets(wrapper, { search: "boom" })
     await flushPromises()
     expect(wrapper.find('[data-test="view-proposal-undo"]').exists()).toBe(false)
 
-    propose(store, { value: false })
+    const last = propose(store, { value: false })
     await flushPromises()
     await wrapper.get('[data-test="view-proposal-apply"]').trigger("click")
+    accept(last)
+    await flushPromises()
     await wrapper.get('[data-test="view-proposal-dismiss"]').trigger("click")
     expect(bar(wrapper).exists()).toBe(false)
     expect(filters(wrapper).errorsOnly).toBe(false)
@@ -318,5 +338,72 @@ describe("TraceTab as an adjustable view", () => {
     expect(store.sent.map((m) => m.data.outcome)).toEqual(["unchanged"])
     expect(bar(wrapper).exists()).toBe(false)
     expect(ViewProposalBar).toBeTruthy()
+  })
+})
+
+describe("TraceTab view: revisions, confirmation and the creature shown", () => {
+  it("an Apply the server never accepts is undone, with one line saying so", async () => {
+    const wrapper = mountTrace()
+    await flushPromises()
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    try {
+      const store = chatStore()
+      propose(store)
+      await flushPromises()
+      await wrapper.get('[data-test="view-proposal-apply"]').trigger("click")
+      expect(filters(wrapper).errorsOnly).toBe(true)
+      vi.advanceTimersByTime(CONFIRM_GRACE_MS)
+      await flushPromises()
+      expect(filters(wrapper).errorsOnly).toBe(false)
+      expect(wrapper.find('[data-test="view-proposal-notice"]').text()).toContain(
+        "viewProposal.rolledBack",
+      )
+      expect(wrapper.find('[data-test="view-proposal-undo"]').exists()).toBe(false)
+      await wrapper.get('[data-test="view-proposal-notice-dismiss"]').trigger("click")
+      expect(bar(wrapper).exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a remount never repeats a revision, so an old proposal is stale", async () => {
+    const first = mountTrace()
+    await flushPromises()
+    const listed = findView(VIEW).revision()
+    first.unmount()
+    const second = mountTrace()
+    await flushPromises()
+    let changes = 0
+    while (findView(VIEW).revision() < listed && changes < 50) {
+      await userSets(second, { search: `s${changes++}` })
+    }
+    const store = chatStore()
+    propose(store, { value: true }, listed)
+    await flushPromises()
+    expect(store.sent.map((m) => m.data.outcome)).toEqual(["stale"])
+    expect(bar(second).exists()).toBe(false)
+  })
+
+  it("is offered only to the chat tab of the agent it shows, and says which agent that is", async () => {
+    sessionAPI.getSummary.mockResolvedValue({ agents: ["alice", "bob"] })
+    await useSessionDetailStore().load("session-b")
+    const wrapper = mountTrace()
+    await flushPromises()
+    const store = chatStore()
+    const list = (tab) => {
+      const widget = {
+        id: `w_${++seq}`,
+        renderer: "kt.view",
+        spec: { op: "list", inputs: ["c_mine"] },
+      }
+      onViewWidgetOpen({ widget, store, tab })
+      return store.sent.find((m) => m.eventId === widget.id).data.views
+    }
+    expect(list("bob")).toEqual([])
+    expect(list("alice").map((v) => v.state)).toEqual([{ errors_only: false, agent: "alice" }])
+    await userSets(wrapper, { agent: "bob" })
+    await flushPromises()
+    expect(list("alice")).toEqual([])
+    expect(list("bob").map((v) => v.state)).toEqual([{ errors_only: false, agent: "bob" }])
   })
 })
