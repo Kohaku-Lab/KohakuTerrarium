@@ -1,15 +1,18 @@
 """Read ``kt.view`` replies from the client and turn them into short tool results.
 
-Client data is checked against the widget protocol, bounded, and quoted as
-JSON, so it reaches the model as data and never as raw text.
+Client data is checked against the widget protocol, bounded, and quoted as JSON.
 """
 
 import json
+import math
 from typing import Any
 
 MAX_VIEWS = 16
 MAX_ACTIONS = 16
+MAX_STATE_KEYS = 16
+MAX_ACTION_ARGS = 8
 MAX_TEXT = 200
+MAX_REVISION = 2**53
 
 UNAVAILABLE = (
     "unavailable: no window that sent a message in this turn can show views; "
@@ -53,16 +56,40 @@ def _string(value: Any, *, required: bool = False) -> str:
     return value
 
 
-def _integer(value: Any) -> int:
+def _name(value: Any) -> str:
+    """An id or name, which a cut would turn into a different one."""
+    name = _string(value, required=True)
+    if len(name) > MAX_TEXT:
+        raise _Malformed
+    return name
+
+
+def _revision(value: Any) -> int:
     if not isinstance(value, int) or isinstance(value, bool):
         raise _Malformed
-    return value
-
-
-def _object(value: Any) -> dict:
-    if not isinstance(value, dict):
+    if not 0 <= value <= MAX_REVISION:
         raise _Malformed
     return value
+
+
+def _object(value: Any, *, max_keys: int | None = None) -> dict:
+    if not isinstance(value, dict):
+        raise _Malformed
+    if max_keys is not None and len(value) > max_keys:
+        raise _Malformed
+    return value
+
+
+def _require_finite(value: Any) -> None:
+    """Reject NaN and infinities at any depth."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise _Malformed
+    if isinstance(value, dict):
+        for item in value.values():
+            _require_finite(item)
+    elif isinstance(value, list):
+        for item in value:
+            _require_finite(item)
 
 
 def _bounded_value(value: Any) -> Any:
@@ -73,17 +100,19 @@ def _bounded_value(value: Any) -> Any:
     return _cut(json.dumps(value, ensure_ascii=False, default=str))
 
 
-def _state_text(state: dict) -> str:
+def _state_text(value: Any) -> str:
+    state = _object(value, max_keys=MAX_STATE_KEYS)
     bounded = {_cut(str(k)): _bounded_value(v) for k, v in state.items()}
     return json.dumps(bounded, ensure_ascii=False)
 
 
 def _action_line(action: Any) -> str:
     action = _object(action)
-    name = _string(action.get("name"), required=True)
+    name = _name(action.get("name"))
     title = _string(action.get("title"))
-    args = _object(action.get("args") if "args" in action else {})
-    shape = {_cut(_string(k, required=True)): _cut(_string(v)) for k, v in args.items()}
+    raw_args = action.get("args") if "args" in action else {}
+    args = _object(raw_args, max_keys=MAX_ACTION_ARGS)
+    shape = {_name(k): _cut(_string(v)) for k, v in args.items()}
     label = f": {_quote(title)}" if title else ""
     return (
         f"  action {_quote(name)}{label}, args {json.dumps(shape, ensure_ascii=False)}"
@@ -92,11 +121,11 @@ def _action_line(action: Any) -> str:
 
 def _view_lines(view: Any) -> list[str]:
     view = _object(view)
-    view_id = _string(view.get("id"), required=True)
+    view_id = _name(view.get("id"))
     kind = _string(view.get("kind"))
     title = _string(view.get("title"))
-    revision = _integer(view.get("revision"))
-    state = _object(view.get("state"))
+    revision = _revision(view.get("revision"))
+    state = _state_text(view.get("state"))
     actions = view.get("actions")
     if not isinstance(actions, list):
         raise _Malformed
@@ -105,7 +134,7 @@ def _view_lines(view: Any) -> list[str]:
         head += f": {_quote(title)}"
     if kind:
         head += f" ({_quote(kind)})"
-    head += f", revision {revision}, state {_state_text(state)}"
+    head += f", revision {revision}, state {state}"
     lines = [head, *(_action_line(a) for a in actions[:MAX_ACTIONS])]
     if len(actions) > MAX_ACTIONS:
         lines.append(f"  ({len(actions) - MAX_ACTIONS} more actions not shown)")
@@ -115,6 +144,7 @@ def _view_lines(view: Any) -> list[str]:
 def describe_views(data: Any) -> str:
     """The tool result for a ``views`` reply; ``UNAVAILABLE`` when it is malformed."""
     try:
+        _require_finite(data)
         views = _object(data).get("views")
         if not isinstance(views, list):
             raise _Malformed
@@ -130,26 +160,37 @@ def describe_views(data: Any) -> str:
     return "\n".join(lines)
 
 
-def _reported(data: dict) -> str:
-    revision = _integer(data.get("revision"))
-    state = _state_text(_object(data.get("state")))
-    return f"revision {revision} and state {state} (reported by the client)"
+def _reported(data: dict) -> tuple[int, str]:
+    return _revision(data.get("revision")), _state_text(data.get("state"))
 
 
-def describe_result(data: Any) -> str:
-    """The tool result for a ``result`` reply; ``VIEW_UNAVAILABLE`` when malformed."""
+def describe_result(data: Any, proposal: dict[str, Any]) -> str:
+    """The tool result for a ``result`` reply to ``proposal``.
+
+    ``VIEW_UNAVAILABLE`` when the reply is malformed, including an ``applied``
+    whose revision did not move from the proposed one.
+    """
     try:
+        _require_finite(data)
         data = _object(data)
         outcome = data.get("outcome")
-        if outcome not in OUTCOMES:
+        if not isinstance(outcome, str) or outcome not in OUTCOMES:
             raise _Malformed
         match outcome:
             case "applied":
-                return f"applied: the user applied it. The view now shows {_reported(data)}."
+                revision, state = _reported(data)
+                if revision == proposal.get("revision"):
+                    raise _Malformed
+                return (
+                    "applied: the user applied it. The view now shows revision "
+                    f"{revision} and state {state} (reported by the client)."
+                )
             case "stale":
+                revision, state = _reported(data)
                 return (
                     "stale: the view changed since your listing; nothing changed. "
-                    f"It now shows {_reported(data)}."
+                    f"It now shows revision {revision} and state {state} "
+                    "(reported by the client)."
                 )
             case "invalid":
                 detail = _string(data.get("detail")) or "no detail"

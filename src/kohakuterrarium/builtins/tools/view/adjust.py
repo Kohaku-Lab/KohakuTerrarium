@@ -171,5 +171,6 @@ class AdjustViewTool(BaseTool):
             return ToolResult(output=UNAVAILABLE, exit_code=0)
         if msg is None:
             return ToolResult(output=EXPIRED if proposal else NO_ANSWER, exit_code=0)
-        describe = describe_result if proposal else describe_views
-        return ToolResult(output=describe(msg.data), exit_code=0)
+        if proposal is None:
+            return ToolResult(output=describe_views(msg.data), exit_code=0)
+        return ToolResult(output=describe_result(msg.data, proposal), exit_code=0)
