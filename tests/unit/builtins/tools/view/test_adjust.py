@@ -10,6 +10,7 @@ import json
 import pytest
 
 from kohakuterrarium.testing.output import OutputRecorder
+from kohakuterrarium.modules.output.widgets import service as widgets_mod
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.studio.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.builtins.tools.view.adjust import (
@@ -480,3 +481,32 @@ async def test_client_strings_cannot_forge_lines(tmp_path):
     assert json.dumps(forged["title"]) in out
     assert not any(line.startswith('- view "evil"') for line in out.splitlines())
     assert tool.tool_name == "adjust_view"
+
+
+async def test_an_apply_landing_as_the_proposal_expires_is_reported_applied(
+    tmp_path, monkeypatch
+):
+    tool, ctx, client, agent = _setup(tmp_path)
+    real_wait_for = asyncio.wait_for
+    armed = [True]
+
+    async def deadline_after_the_reply(aw, timeout=None):
+        if not armed[0]:
+            return await real_wait_for(aw, timeout)
+        armed[0] = False
+        aw.close()
+        (opened,) = client.opened()
+        client.answer(
+            opened.id,
+            "result",
+            {"outcome": "applied", "state": {"errors_only": True}, "revision": 8},
+        )
+        raise asyncio.TimeoutError
+
+    monkeypatch.setattr(widgets_mod.asyncio, "wait_for", deadline_after_the_reply)
+    result = await _run(tool, ctx, dict(PROPOSE))
+    assert [a["status"] for a in client.acks] == ["accepted"]
+    assert result.output.startswith("applied:"), result.output
+    assert "revision 8" in result.output
+    (opened,) = client.opened()
+    assert client.closed_ids() == [opened.id]
