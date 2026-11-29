@@ -11,21 +11,27 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+import kohakuterrarium.terrarium.graph.topology as _topo
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
+from kohakuterrarium.terrarium.resume import resume as resume_mod
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.session.readonly.metadata import (
     read_session_meta as read_meta_strict,
 )
 from kohakuterrarium.session.resume.target import resolve_resume_path
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.drive.config import (
+    DriveRuntimeConfig,
+    default_registrations,
+)
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import (
     GraphManifest,
     ManifestCreature,
     save_manifest,
 )
-from kohakuterrarium.terrarium.resume import resume as resume_mod
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
-from kohakuterrarium.terrarium.config import TerrariumConfig
-from kohakuterrarium.terrarium.creature.host import Creature
 
 # ── _resolve_store_path ───────────────────────────────────────
 
@@ -180,9 +186,13 @@ class TestResumeIntoEngine:
             input_module=None,
             output_module=None,
             mark_conversation_open=True,
+            missing_images="warn",
+            image_repair_confirmation=None,
         ):
             captured["input_module"] = input_module
             captured["mark_conversation_open"] = mark_conversation_open
+            captured["missing_images"] = missing_images
+            captured["image_repair_confirmation"] = image_repair_confirmation
             return fake_agent, fake_store
 
         monkeypatch.setattr(resume_mod, "resume_agent_async", _resume_agent)
@@ -203,6 +213,8 @@ class TestResumeIntoEngine:
             # boots ``input: cli`` with no TTY and wedges the worker.
             assert isinstance(captured["input_module"], NoneInput)
             assert captured["mark_conversation_open"] is False
+            assert captured["missing_images"] == "warn"
+            assert captured["image_repair_confirmation"] is None
             assert captured["final_open"] is True
             assert captured["final_status"] == "running"
         finally:
@@ -211,18 +223,12 @@ class TestResumeIntoEngine:
     async def test_terrarium_path_dispatches(self, monkeypatch, tmp_path):
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
 
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {
-                "config_path": "/tmp/recipe.yaml",
-                "pwd": ".",
-                "agents": ["alice"],
-            },
-            update_status=lambda s: None,
-        )
-
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "/tmp/recipe.yaml", ".", ["alice"])
+        finally:
+            store.close(update_status=False)
 
         fake_config = TerrariumConfig(name="t", creatures=[], channels=[])
         monkeypatch.setattr(resume_mod, "load_terrarium_config", lambda p: fake_config)
@@ -239,30 +245,32 @@ class TestResumeIntoEngine:
 
         t = await TestTerrariumBuilder().build()
         try:
-            t.attach_session = AsyncMock()
-            gid = await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+            gid = await resume_mod.resume_into_engine(t, path)
             assert gid
-            t.attach_session.assert_awaited()
+            attached = t._session_stores.get(gid)
+            assert attached is not None
         finally:
             await t.shutdown()
+        assert attached._closed is True
 
     async def test_terrarium_resume_missing_config_path(self, monkeypatch, tmp_path):
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
 
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {"config_path": ""},
-            update_status=lambda s: None,
-        )
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "", ".", [])
+        finally:
+            store.close(update_status=False)
 
         t = await TestTerrariumBuilder().build()
         try:
             with pytest.raises(ValueError, match="no config_path"):
-                await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+                await resume_mod.resume_into_engine(t, path)
         finally:
             await t.shutdown()
+        reopened = SessionStore(path, writer_lock=True)
+        reopened.close(update_status=False)
 
     async def test_terrarium_resume_with_saved_agents_alignment(
         self, monkeypatch, tmp_path
@@ -270,22 +278,12 @@ class TestResumeIntoEngine:
         # Saved agents list is ["bob"] but the rebuild produces "alice".
         # Positional consumption should rename the rebuilt creature to "bob".
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {
-                "config_path": "/tmp/recipe.yaml",
-                "pwd": ".",
-                "agents": ["bob"],
-            },
-            update_status=lambda s: None,
-        )
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
-
-        from kohakuterrarium.terrarium.config import (
-            CreatureConfig,
-            TerrariumConfig,
-        )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "/tmp/recipe.yaml", ".", ["bob"])
+        finally:
+            store.close(update_status=False)
 
         fake_config = TerrariumConfig(
             name="t",
@@ -307,7 +305,6 @@ class TestResumeIntoEngine:
             t = engine_holder["t"]
             agent = _FakeAgent(name="alice")
             agent.config = SimpleNamespace(name="alice")
-            agent.attach_session_store = lambda s: None
             c = Creature(
                 creature_id="alice",
                 name="alice",
@@ -330,14 +327,16 @@ class TestResumeIntoEngine:
         t = await TestTerrariumBuilder().build()
         engine_holder["t"] = t
         t.apply_recipe = _fake_apply_recipe
-        t.attach_session = AsyncMock()
         try:
-            await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+            gid = await resume_mod.resume_into_engine(t, path)
+            attached = t._session_stores.get(gid)
+            assert attached is not None
             # The creature got renamed positionally to "bob".
             c = t.get_creature("alice")
             assert c.name == "bob"
         finally:
             await t.shutdown()
+        assert attached._closed is True
 
     async def test_saved_state_injected_before_creatures_start(
         self, monkeypatch, tmp_path
@@ -346,17 +345,12 @@ class TestResumeIntoEngine:
         # triggers immediately — injection after start races them
         # against an empty conversation.
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {
-                "config_path": "/tmp/recipe.yaml",
-                "pwd": ".",
-                "agents": ["alice"],
-            },
-            update_status=lambda s: None,
-        )
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "/tmp/recipe.yaml", ".", ["alice"])
+        finally:
+            store.close(update_status=False)
 
         fake_config = TerrariumConfig(name="t", creatures=[], channels=[])
         monkeypatch.setattr(resume_mod, "load_terrarium_config", lambda p: fake_config)
@@ -367,7 +361,6 @@ class TestResumeIntoEngine:
         async def _fake_apply_recipe(config, pwd=None, start=True, **_):
             t = engine_holder["t"]
             agent = _FakeAgent(name="alice")
-            agent.attach_session_store = lambda s: None
             c = Creature(
                 creature_id="alice",
                 name="alice",
@@ -396,9 +389,10 @@ class TestResumeIntoEngine:
         t = await TestTerrariumBuilder().build()
         engine_holder["t"] = t
         t.apply_recipe = _fake_apply_recipe
-        t.attach_session = AsyncMock()
         try:
-            await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+            gid = await resume_mod.resume_into_engine(t, path)
+            attached = t._session_stores.get(gid)
+            assert attached is not None
             assert running_at_inject == [
                 False
             ], "state must be injected BEFORE the creature starts"
@@ -410,6 +404,7 @@ class TestResumeIntoEngine:
             assert t.get_creature("alice").agent.is_running is True
         finally:
             await t.shutdown()
+        assert attached._closed is True
 
     async def test_terrarium_resume_no_autosession_ghost(self, monkeypatch, tmp_path):
         # REGRESSION PIN: resuming a terrarium into an engine that has
@@ -420,20 +415,12 @@ class TestResumeIntoEngine:
         # at ``status="running"`` in the saved-session list, plus a
         # leaked open SQLite handle.
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {
-                "config_path": "/tmp/recipe.yaml",
-                "pwd": ".",
-                "agents": [],
-            },
-            update_status=lambda s: None,
-        )
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
-
-        from kohakuterrarium.terrarium.config import TerrariumConfig
-        from kohakuterrarium.terrarium.engine.engine import Terrarium
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "/tmp/recipe.yaml", ".", [])
+        finally:
+            store.close(update_status=False)
 
         fake_config = TerrariumConfig(name="t", creatures=[], channels=[])
         monkeypatch.setattr(resume_mod, "load_terrarium_config", lambda p: fake_config)
@@ -450,12 +437,9 @@ class TestResumeIntoEngine:
         session_dir.mkdir()
         t = Terrarium(session_dir=str(session_dir))
         try:
-            # Real ``apply_recipe`` (empty recipe) + real autosession
-            # machinery — only ``attach_session`` is stubbed so the
-            # SimpleNamespace store does not have to behave like a
-            # SessionStore.
-            t.attach_session = AsyncMock()
-            await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+            gid = await resume_mod.resume_into_engine(t, path)
+            attached = t._session_stores.get(gid)
+            assert attached is not None
             # No ghost store file was minted next to the saved session.
             assert list(session_dir.glob("*.kohakutr")) == []
             # The engine owns exactly the RESUMED store (it opened the
@@ -464,6 +448,9 @@ class TestResumeIntoEngine:
             assert len(t._owned_sessions) == 1
         finally:
             await t.shutdown()
+        assert attached._closed is True
+        reopened = SessionStore(path, writer_lock=True)
+        reopened.close(update_status=False)
 
     def _write_terrarium_session(self, tmp_path) -> "Path":
         # A real terrarium-typed session file so the resume path opens it
@@ -583,7 +570,6 @@ class TestResumeIntoEngine:
         # must NOT be swept by the failed adoption's rollback. Only the
         # exact ids this adoption created are removed — never a global
         # before/after diff of the engine's creatures.
-        import kohakuterrarium.terrarium.graph.topology as _topo
 
         path = self._write_terrarium_session(tmp_path)
 
@@ -671,11 +657,6 @@ class TestResumeIntoEngine:
     async def test_agent_resume_schedules_drive_reconcile(self, monkeypatch, tmp_path):
         # Resume starts creatures directly (not via add_creature), so it must
         # itself arm the restoration-barrier-gated Drive reconcile (§6.5).
-        from kohakuterrarium.terrarium.drive.config import (
-            DriveRuntimeConfig,
-            default_registrations,
-        )
-        from kohakuterrarium.terrarium.engine.engine import Terrarium
 
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "agent")
         fake_agent = _FakeAgent(name="alice")
@@ -743,8 +724,12 @@ class TestResumeIntoEngine:
             input_module=None,
             output_module=None,
             mark_conversation_open=True,
+            missing_images="warn",
+            image_repair_confirmation=None,
         ):
             captured["mark_conversation_open"] = mark_conversation_open
+            captured["missing_images"] = missing_images
+            captured["image_repair_confirmation"] = image_repair_confirmation
             if mark_conversation_open:
                 store.set_conversation_open(True)
                 store.update_status("running")
@@ -764,6 +749,8 @@ class TestResumeIntoEngine:
             # The store's writer lock was released.
             assert getattr(store, "_closed", False) is True
             assert captured["mark_conversation_open"] is False
+            assert captured["missing_images"] == "warn"
+            assert captured["image_repair_confirmation"] is None
             reopened = SessionStore.open_readonly(path)
             try:
                 meta = reopened.load_meta()

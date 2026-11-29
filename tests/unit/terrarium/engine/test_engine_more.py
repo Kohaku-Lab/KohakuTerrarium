@@ -12,15 +12,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.modules.trigger.base import BaseTrigger
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine import engine as engine_mod
+from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.terrarium import _FakeAgent, TestTerrariumBuilder
+from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.events import EngineEvent, EventKind
-from kohakuterrarium.testing.terrarium import _FakeAgent, TestTerrariumBuilder
-from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 def _creature(cid: str, *, privileged: bool = False) -> Creature:
@@ -147,12 +148,21 @@ class TestConstructionClassmethods:
             return prepared
 
         async def fake_resume(
-            engine, store, *, pwd=None, llm=None, prepared_workspace=None
+            engine,
+            store,
+            *,
+            pwd=None,
+            llm=None,
+            prepared_workspace=None,
+            missing_images="warn",
+            image_repair_confirmation=None,
         ):
             captured["store"] = store
             captured["pwd"] = pwd
             captured["llm"] = llm
             captured["prepared_workspace"] = prepared_workspace
+            captured["missing_images"] = missing_images
+            captured["image_repair_confirmation"] = image_repair_confirmation
             return "graph-1"
 
         monkeypatch.setattr(
@@ -164,10 +174,12 @@ class TestConstructionClassmethods:
             assert isinstance(t, Terrarium)
             assert t._running is True
             assert captured == {
-                "store": "s.kohakutr",
+                "store": Path("s.kohakutr"),
                 "pwd": "/wd",
                 "llm": "gpt",
                 "prepared_workspace": None,
+                "missing_images": "warn",
+                "image_repair_confirmation": None,
             }
         finally:
             await t.shutdown()
@@ -175,8 +187,20 @@ class TestConstructionClassmethods:
     async def test_adopt_session_delegates(self, monkeypatch):
         captured = {}
 
-        async def fake_resume(engine, store, *, pwd=None, llm=None):
+        async def fake_resume(
+            engine,
+            store,
+            *,
+            pwd=None,
+            llm=None,
+            missing_images="warn",
+            image_repair_confirmation=None,
+        ):
             captured["store"] = store
+            captured["pwd"] = pwd
+            captured["llm"] = llm
+            captured["missing_images"] = missing_images
+            captured["image_repair_confirmation"] = image_repair_confirmation
             return "graph-xyz"
 
         monkeypatch.setattr(engine_mod._resume, "resume_into_engine", fake_resume)
@@ -184,7 +208,13 @@ class TestConstructionClassmethods:
         try:
             gid = await t.adopt_session("saved.kohakutr", pwd="/p")
             assert gid == "graph-xyz"
-            assert captured["store"] == "saved.kohakutr"
+            assert captured == {
+                "store": "saved.kohakutr",
+                "pwd": "/p",
+                "llm": None,
+                "missing_images": "warn",
+                "image_repair_confirmation": None,
+            }
         finally:
             await t.shutdown()
 
@@ -475,7 +505,6 @@ class TestSubscribeDefensive:
 
 class TestAttachSessionBranches:
     async def test_retro_wires_channel_persistence(self, tmp_path):
-        from kohakuterrarium.session.store import SessionStore
 
         t = (
             await TestTerrariumBuilder()
@@ -499,7 +528,6 @@ class TestAttachSessionBranches:
             store.close()
 
     async def test_skips_missing_creature_in_topology(self, tmp_path):
-        from kohakuterrarium.session.store import SessionStore
 
         t = await TestTerrariumBuilder().with_creature("alice").build()
         store = SessionStore(str(tmp_path / "s.kohakutr"))
@@ -515,7 +543,6 @@ class TestAttachSessionBranches:
             store.close()
 
     async def test_uses_attach_session_store_when_available(self, tmp_path):
-        from kohakuterrarium.session.store import SessionStore
 
         t = await TestTerrariumBuilder().with_creature("alice").build()
         store = SessionStore(str(tmp_path / "s.kohakutr"))

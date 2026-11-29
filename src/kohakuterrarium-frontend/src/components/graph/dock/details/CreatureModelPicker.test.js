@@ -220,9 +220,13 @@ describe("CreatureModelPicker in the graph sidebar", () => {
       view.select("creature", change === "creature" ? "immutable-b" : "chat-creature")
       await flushPromises()
       expect(wrapper.find(".model-row").exists()).toBe(false)
+      expect(wrapper.get(".model-pill").text()).toContain(
+        change === "creature" ? CURRENT : "codex/chat",
+      )
       await wrapper.get(".model-pill").trigger("click")
       await flushPromises()
-      expect(wrapper.find("code").text()).toBe(change === "creature" ? CURRENT : "codex/current")
+      expect(wrapper.find("code").text()).toBe(change === "creature" ? CURRENT : "—")
+      expect(button(wrapper, "Switch").attributes("disabled")).toBeDefined()
       expect(
         wrapper.findAll(".variation-chip").some((chip) => chip.classes().includes("is-active")),
       ).toBe(false)

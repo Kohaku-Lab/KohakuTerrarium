@@ -321,6 +321,9 @@ class TestApiStudioJourney:
             if entry["provider"] == "google-antigravity"
         }
         assert set(agy_models) == {
+            "gemini-4-hydrogen",
+            "gemini-pro-orchestrator-g1-pro",
+            "gemini-4-carbon",
             "gemini-4-argon",
             "gemini-3.8-flash",
             "claude-opus-5-5",
