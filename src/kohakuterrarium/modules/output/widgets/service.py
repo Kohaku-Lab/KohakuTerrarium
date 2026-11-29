@@ -89,6 +89,13 @@ class _Consumer:
     def accepts(self, name: str) -> bool:
         return self.names is None or name in self.names
 
+    def take_ready(self) -> "WidgetMessage | None":
+        """A message already delivered to this consumer, or ``None``."""
+        try:
+            return self.queue.get_nowait()
+        except asyncio.QueueEmpty:
+            return None
+
 
 def _json_size(value: Any) -> int:
     try:
@@ -223,7 +230,7 @@ class WidgetHandle:
                 return await consumer.queue.get()
             return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
-            return None
+            return consumer.take_ready()
         finally:
             self._service._remove_consumer(self.id, consumer)
             await self._service._set_awaiting(self.id, False)
@@ -334,7 +341,7 @@ class WidgetService(LegacyWidgetsMixin):
                 return await consumer.queue.get()
             return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
-            return None
+            return consumer.take_ready()
         finally:
             self._remove_consumer(widget_id, consumer)
             closing = self._begin_close(record)

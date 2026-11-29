@@ -613,3 +613,103 @@ class TestCancellationLeaks:
         with pytest.raises(asyncio.CancelledError):
             await task
         await handle.close()
+
+
+class _DeadlineRace:
+    """Stands in for ``asyncio.wait_for`` once: a reply lands, then the deadline fires.
+
+    ``submit`` is ``None`` for a deadline with no reply; ``error`` is what the
+    fired deadline raises in the waiting task.
+    """
+
+    def __init__(self, service, submit=None, error=asyncio.TimeoutError):
+        self.service = service
+        self.submit = submit
+        self.error = error
+        self.armed = True
+        self.statuses = []
+        self._real = asyncio.wait_for
+
+    async def __call__(self, aw, timeout=None):
+        if not self.armed:
+            return await self._real(aw, timeout)
+        self.armed = False
+        aw.close()
+        if self.submit is not None:
+            self.statuses.append(self.service.submit_message(self.submit()))
+        raise self.error
+
+
+def _race(monkeypatch, service, **kwargs):
+    race = _DeadlineRace(service, **kwargs)
+    monkeypatch.setattr(widgets_mod.asyncio, "wait_for", race)
+    return race
+
+
+class TestReplyAtTheDeadline:
+    async def test_ask_returns_a_reply_accepted_as_the_deadline_fired(
+        self, monkeypatch
+    ):
+        service, out, agent = _gated()
+        race = _race(
+            monkeypatch,
+            service,
+            submit=lambda: _msg(_only_record(service).widget_id, "x", {"v": 1}),
+        )
+        msg = await service.ask("kt.ui", {}, names={"x"}, timeout_s=9, routing="drop")
+        assert race.statuses == ["accepted"]
+        assert msg is not None and msg.data == {"v": 1}
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
+        later = service.submit_message(_msg(record.widget_id, "x"))
+        assert later == "unknown"
+        assert agent.injected == []
+
+    async def test_ask_without_a_reply_still_times_out(self, monkeypatch):
+        service, out, _ = _gated()
+        _race(monkeypatch, service)
+        assert (
+            await service.ask("kt.ui", {}, names={"x"}, timeout_s=9, routing="drop")
+            is None
+        )
+        record = _only_record(service)
+        assert service.submit_message(_msg(record.widget_id, "x")) == "unknown"
+
+    async def test_wait_returns_a_reply_accepted_as_the_deadline_fired(
+        self, monkeypatch
+    ):
+        service, out, agent = _gated()
+        handle = await service.open("kt.ui", {}, routing="drop")
+        race = _race(
+            monkeypatch, service, submit=lambda: _msg(handle.id, "x", {"v": 2})
+        )
+        msg = await handle.wait({"x"}, timeout_s=9)
+        assert race.statuses == ["accepted"]
+        assert msg is not None and msg.data == {"v": 2}
+        record = service.registry.get(handle.id)
+        assert record.consumers == []
+        assert service.submit_message(_msg(handle.id, "x")) == "dropped"
+        assert agent.injected == []
+        await handle.close()
+
+    async def test_wait_without_a_reply_still_times_out(self, monkeypatch):
+        service, out, _ = _gated()
+        handle = await service.open("kt.ui", {}, routing="drop")
+        _race(monkeypatch, service)
+        assert await handle.wait({"x"}, timeout_s=9) is None
+        assert service.submit_message(_msg(handle.id, "x")) == "dropped"
+        await handle.close()
+
+    async def test_a_cancelled_caller_leaves_no_consumer_behind(self, monkeypatch):
+        service, out, _ = _gated()
+        race = _race(
+            monkeypatch,
+            service,
+            submit=lambda: _msg(_only_record(service).widget_id, "x"),
+            error=asyncio.CancelledError,
+        )
+        with pytest.raises(asyncio.CancelledError):
+            await service.ask("kt.ui", {}, names={"x"}, timeout_s=9, routing="drop")
+        assert race.statuses == ["accepted"]
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
