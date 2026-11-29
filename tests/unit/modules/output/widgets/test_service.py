@@ -5,6 +5,7 @@ drop, limits hold, and the registry rebuilds from recorded events.
 """
 
 import asyncio
+import logging
 
 import pytest
 
@@ -400,3 +401,215 @@ class TestRestore:
         agent = FakeAgent(Broken([]))
         router, _ = _router(agent=agent)
         assert router.widgets.submit_message(_msg("w_old")) == "unknown"
+
+
+class GatedOutput(WidgetOutput):
+    """Blocks ``on_widget`` for the chosen event kinds until released.
+
+    ``block`` holds kinds ``"open"``, ``"awaiting"`` or ``"close"``; ``answer``
+    is a ``(name, data)`` the output submits synchronously when a widget opens.
+    """
+
+    def __init__(self, *, block=(), answer=None):
+        super().__init__()
+        self.block = set(block)
+        self.answer = answer
+        self.entered = {k: asyncio.Event() for k in ("open", "awaiting", "close")}
+        self.release = asyncio.Event()
+        self.service = None
+
+    @staticmethod
+    def _kind(event):
+        if event.type == "widget_close":
+            return "close"
+        if event.update_target is None:
+            return "open"
+        return "awaiting" if "awaiting" in event.payload else "update"
+
+    async def on_widget(self, event):
+        kind = self._kind(event)
+        if kind in self.entered:
+            self.entered[kind].set()
+        if kind == "open" and self.answer is not None:
+            name, data = self.answer
+            self.service.submit_message(_msg(event.id, name, data))
+        if kind in self.block:
+            await self.release.wait()
+        self.widget_events.append(event)
+
+
+def _gated(**kwargs):
+    out = GatedOutput(**kwargs)
+    router = OutputRouter(out)
+    agent = FakeAgent()
+    router.widgets.bind_agent(agent)
+    out.service = router.widgets
+    return router.widgets, out, agent
+
+
+def _only_record(service):
+    (record,) = [service.registry.get(w) for w in list(service.registry._records)]
+    return record
+
+
+def _closes(out):
+    return [e for e in out.widget_events if e.type == "widget_close"]
+
+
+class _Records(logging.Handler):
+    def __init__(self):
+        super().__init__(logging.DEBUG)
+        self.records = []
+
+    def emit(self, record):
+        self.records.append(record)
+
+
+class TestAsk:
+    async def test_an_answer_sent_inside_on_widget_reaches_ask(self):
+        service, out, agent = _gated(answer=("submit", {"ok": 1}))
+        msg = await service.ask(
+            "kt.ui", {}, names={"submit"}, timeout_s=1, routing="drop"
+        )
+        assert msg is not None and msg.data == {"ok": 1}
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
+        assert len(_closes(out)) == 1
+        assert agent.injected == []
+
+    async def test_open_then_wait_misses_that_answer(self):
+        service, out, agent = _gated(answer=("submit", {"ok": 1}))
+        handle = await service.open("kt.ui", {}, routing="drop")
+        assert await handle.wait({"submit"}, timeout_s=0.05) is None
+        await handle.close()
+
+    async def test_timeout_returns_none_and_closes(self):
+        service, out, _ = _gated()
+        assert await service.ask("kt.ui", {}, names={"x"}, timeout_s=0.05) is None
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
+        assert len(_closes(out)) == 1
+        assert service.submit_message(_msg(record.widget_id, "x")) == "unknown"
+
+    async def test_a_close_from_elsewhere_returns_none(self):
+        service, out, _ = _gated()
+        task = asyncio.create_task(
+            service.ask("kt.ui", {}, names={"x"}, timeout_s=None)
+        )
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 1)
+        await service.close(_only_record(service).widget_id)
+        assert await asyncio.wait_for(task, 1) is None
+        assert len(_closes(out)) == 1
+
+    async def test_unsupported_renderer_registers_nothing(self):
+        service, out, _ = _gated()
+        with pytest.raises(RendererUnavailable):
+            await service.ask("kt.nope", {}, names={"x"}, timeout_s=1)
+        assert len(service.registry) == 0 and out.widget_events == []
+
+    async def test_cancel_during_the_emit_closes(self):
+        service, out, _ = _gated(block={"open"})
+        task = asyncio.create_task(service.ask("kt.ui", {}, names={"x"}, timeout_s=9))
+        await asyncio.wait_for(out.entered["open"].wait(), 1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
+        out.release.set()
+        await service.drain()
+        assert len(_closes(out)) == 1
+
+    async def test_a_second_cancel_during_cleanup_still_closes(self):
+        service, out, _ = _gated(block={"close"})
+        task = asyncio.create_task(service.ask("kt.ui", {}, names={"x"}, timeout_s=9))
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 1)
+        task.cancel()
+        await asyncio.wait_for(out.entered["close"].wait(), 1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
+        assert [t for t in service._tasks if not t.done()], "close task is held"
+        assert _closes(out) == []
+        out.release.set()
+        await service.drain()
+        assert len(_closes(out)) == 1
+
+    async def test_a_hung_close_is_bounded(self, monkeypatch):
+        monkeypatch.setattr(widgets_mod, "ASK_CLOSE_BOUND_S", 0.05)
+        service, out, _ = _gated(block={"close"}, answer=("x", {"v": 2}))
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        msg = await asyncio.wait_for(
+            service.ask("kt.ui", {}, names={"x"}, timeout_s=9), 2
+        )
+        assert msg.data == {"v": 2}
+        assert loop.time() - started >= 0.04
+        assert _only_record(service).closed
+        out.release.set()
+        await service.drain()
+        assert len(_closes(out)) == 1
+
+    async def test_a_failing_close_is_logged_and_keeps_the_answer(self):
+        service, out, _ = _gated(answer=("x", {"v": 3}))
+
+        async def boom(widget_id):
+            raise RuntimeError("close exploded")
+
+        service._emit_close = boom
+        records = _Records()
+        log = logging.getLogger(widgets_mod.__name__)
+        log.addHandler(records)
+        try:
+            msg = await service.ask("kt.ui", {}, names={"x"}, timeout_s=9)
+            await service.drain()
+        finally:
+            log.removeHandler(records)
+        assert msg.data == {"v": 3}
+        failed = [r for r in records.records if "close exploded" in str(r.__dict__)]
+        assert len(failed) == 1 and failed[0].levelno == logging.WARNING
+        assert _only_record(service).closed
+
+    async def test_an_exception_while_waiting_closes(self, monkeypatch):
+        service, out, _ = _gated()
+
+        async def broken(widget_id, awaiting):
+            raise RuntimeError("flag failed")
+
+        monkeypatch.setattr(service, "_set_awaiting", broken)
+        with pytest.raises(RuntimeError, match="flag failed"):
+            await service.ask("kt.ui", {}, names={"x"}, timeout_s=9)
+        record = _only_record(service)
+        assert record.closed and record.consumers == []
+        await service.drain()
+        assert len(_closes(out)) == 1
+
+
+class TestCancellationLeaks:
+    async def test_open_cancelled_during_the_emit_closes_the_record(self):
+        service, out, _ = _gated(block={"open"})
+        task = asyncio.create_task(service.open("kt.ui", {}))
+        await asyncio.wait_for(out.entered["open"].wait(), 1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert _only_record(service).closed
+        out.release.set()
+        await service.drain()
+        assert len(_closes(out)) == 1
+
+    async def test_wait_cancelled_while_flagging_leaks_no_consumer(self):
+        service, out, _ = _gated(block={"awaiting"})
+        handle = await service.open("kt.ui", {})
+        task = asyncio.create_task(handle.wait({"x"}))
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 1)
+        out.entered["awaiting"].clear()
+        task.cancel()
+        await asyncio.wait_for(out.entered["awaiting"].wait(), 1)
+        assert service.registry.get(handle.id).consumers == []
+        out.release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await handle.close()
