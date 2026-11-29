@@ -28,7 +28,8 @@ The first cut supports one action: the Trace tab's "Errors only" filter.
 - Session lifecycle actions, opening or moving tabs, layout changes.
 - Arbitrary JavaScript, CSS, DOM access, screenshots, OS input.
 - Controlling another window, or a window that sent no message.
-- Persisting a proposal, or replaying one from history.
+- Keeping any way to apply a proposal later. The widget is recorded in
+  the session like other widgets; replaying it shows and does nothing.
 - A package SDK for registering views. The registry is internal for now.
 - Saved (non-live) sessions: they have no creature to talk to.
 
@@ -57,13 +58,16 @@ The first cut supports one action: the Trace tab's "Errors only" filter.
    stores view state with every message, used or not.
 
 Approach 1 keeps the existing rule that windows of one creature are
-peers: any window may already answer `ask_user`. The claim is made by the
-client, not enforced by the server. A window that claims wrongly can only
-change its own view and tell the creature so.
+peers: any window may already answer `ask_user`. This is a trusted-peer
+design. The claim is made by the client and is not enforced by the
+server: another attached client can see the widget and could answer it.
+What such a client can do is change its own view and tell the creature
+something untrue about it; it cannot change the requesting window.
 
 ## Parts
 
-Three independent changes, each inert without the others.
+Five changes. The two framework ones and the widget hooks stand on their
+own; the plugin and the view UI are each inert without the other.
 
 ### 1. Framework: which inputs are in the running turn
 
@@ -98,9 +102,11 @@ waits for the user.
 With no `view`, the tool lists. With `view`, it proposes; `action` and
 `revision` are then required.
 
-Both forms open a `kt.view` widget (surface `chat`, `routing="drop"` so a
-late message never wakes the creature), wait for one message, and close
-the widget in every case, including cancellation and timeout.
+Both forms ask a `kt.view` widget one question (surface `chat`,
+`routing="drop"` so a late message never wakes the creature) through
+`WidgetService.ask`: the waiter exists before the widget is emitted, so a
+client that answers at once is heard, and the widget is closed on every
+exit, including cancellation at any point and timeout.
 
 - No fresh input in the turn (`turn_input_ids` is empty): the tool
   answers "unavailable" without opening anything.
@@ -108,37 +114,50 @@ the widget in every case, including cancellation and timeout.
 - Listing waits 5 s. Proposing waits `timeout_s`.
 
 Tool results are short text. Data that came from the client is labelled
-as such and bounded (at most 16 views, 16 actions per view, strings cut
-at 200 characters); anything that does not have the expected shape is
-reported as "unavailable".
+as such and bounded: at most 16 views and 16 actions per view are shown,
+and titles, details and state strings are cut at 200 characters. A reply
+is rejected as "unavailable" when it does not have the expected shape,
+when a view id or action name is longer than that, when a view has more
+than 16 state keys or an action more than 8 arguments, when a revision
+is negative or above 2**53, or when an `applied` reply carries the
+revision the proposal was made against.
 
 ### 3. Frontend: view registry, proposal bar, `kt.view`
 
-**Widget hooks.** `registerWidgetRenderer` accepts three more options:
+**Widget hooks.** `registerWidgetRenderer` accepts four more options:
 
-- `onOpen({widget, store, tab})`: called by the chat store when a widget
-  with this renderer arrives on the live socket. Not called for history
-  replay.
-- `onClose({widget, store, tab})`: called when such a widget is closed.
+- `onOpen({widget, store, tab})`: run once for each widget with this
+  renderer that opens on the live socket.
+- `onClose({widget, store, tab, reason})`: run once when it closes, and
+  with `reason: "disconnected"` when the socket is gone for good or the
+  store is unbound while the widget is still open.
+- `onAck({widget, store, tab, status, kind})`: run for each `widget_ack`.
 - `hidden(widget)`: when true, `WidgetBlock` draws nothing for it.
 
-The hooks are for renderers registered inside the app. A package's
-`kind: widget` contribution does not get them: they would hand package
-code the whole chat store.
+The chat store runs them from its own table of live widgets, not from
+the message rows of the chat, so loading or rebuilding history neither
+triggers nor suppresses them. They are for renderers registered inside
+the app. A package's `kind: widget` contribution does not get them: they
+would hand package code the whole chat store.
 
 **Ownership.** The chat store keeps the ids of the inputs it sent (in
 memory, bounded) and answers `ownsInput(ids)`. A reload forgets them.
 
 **View registry.** A view registers
-`{id, kind, owner, title, state(), revision(), actions}` while it is
-mounted, and unregisters on unmount. `owner` is the chat scope the view
-belongs to; a view with no owner is never offered. An action is
-`{title, args, describe(args) -> {from, to}, apply(args)}`.
-`revision()` must already reflect a change when `apply` returns.
+`{id, kind, owner, target(), title, state(), revision(), actions}` while
+it is mounted, and unregisters on unmount. `owner` is the chat scope the
+view belongs to; a view with no owner is never offered. `target()` is
+the creature the view currently shows; a view is offered only to that
+creature's chat tab. An action is
+`{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs}`.
+`revision()` must already reflect a change when `apply` returns, and a
+revision is never reused within a window: a view mounted again starts
+above every revision handed out before.
 
 **Trace.** `TraceTab` registers `session.trace:<owner>` when it is
 mounted inside an inspector for a live creature. State is
-`{errors_only}`; the one action is `set_errors_only {value: boolean}`.
+`{errors_only, agent}`, where `agent` is the creature the Trace shows;
+the one action is `set_errors_only {value: boolean}`.
 The revision moves whenever any of the Trace filters changes or the tab
 binds to another session. Applying goes through the existing filter
 model.
@@ -146,19 +165,29 @@ model.
 **Controller** (`onOpen` / `onClose` of `kt.view`): ignores a widget
 whose `inputs` it does not own. Otherwise:
 
-- `list`: replies with the views whose owner is the chat's scope.
-- `propose`: checks the view, the action, the argument types and the
-  revision, and replies at once when one fails. Otherwise it hands the
-  proposal to the view, which shows the bar. One pending proposal per
-  view; a newer one replaces the older (which is answered `cancelled`).
+- `list`: replies with the views whose owner is the chat's scope and
+  whose target is the creature of the chat tab the widget arrived on.
+- `propose`: a newer proposal for a view first ends the older pending
+  one as `cancelled`, whatever its own outcome. It then checks the view,
+  the action, the argument types and the revision, and replies at once
+  when one fails. Otherwise it hands the proposal to the view, which
+  shows the bar.
+- Each widget is answered at most once, and only a reply that was
+  actually sent counts.
 - While pending: the view's revision moving answers `stale`; the view
   unmounting answers `unavailable`; the widget closing withdraws the bar.
 
 **Proposal bar** (drawn by the view, above its filters):
-`Errors only: Off → On  [Apply] [Cancel]`. Apply re-checks the revision,
-runs the action and answers with the state the view now has. After an
-apply the bar offers `Undo` until the view's state changes again or the
-user dismisses it. Undo is local: it restores the previous value and
+`Errors only: Off → On  [Apply] [Cancel]`. Apply re-checks the revision
+and the target, runs the action and answers with the state the view now
+has. The change stands only when the server acknowledges that reply as
+`accepted`. If the reply cannot be sent, no `accepted` acknowledgement
+arrives within three seconds, or the connection is lost first, the
+change is rolled back and the bar says so. (In a cluster every worker
+acknowledges; `accepted` from any of them decides, and the others never
+do.) After a confirmed change the bar offers `Undo` until the view's
+state changes again or the user dismisses it; a later proposal arriving
+does not take it away. Undo is local: it restores the previous value and
 sends nothing.
 
 **Chat.** A `kt.view` widget draws nothing in the chat, in any window:
@@ -203,7 +232,18 @@ No reply before the wait ends is reported to the model as "expired".
   chat only in a split layout, or after the user switches to the
   inspector; with no Trace view mounted the listing is empty.
 - When inputs from two windows are folded into one turn, both windows own
-  the proposal; the first answer wins.
+  the proposal. The first answer wins; a window that applied and lost
+  rolls its change back when no `accepted` acknowledgement arrives.
+- The tool is offered when any attached client draws `kt.view`. A message
+  sent from a client that does not gets "no window answered" after the
+  listing wait.
+- Rolling back needs the acknowledgement to arrive. If the server accepts
+  a reply and the connection drops before the acknowledgement, the
+  window rolls back although the creature was told `applied`.
+- A close that falls in a reconnect gap is not seen; that bar stays until
+  the user clicks it, and the click is then rolled back.
+- Attached agents and sub-agents are not chat tabs, so a Trace showing
+  one is not offered.
 - Regenerate and edit start a turn with no fresh input, so the tool
   answers "unavailable" there.
 - A graph has one Trace view, which filters the agent its picker shows;
@@ -218,16 +258,18 @@ No reply before the wait ends is reported to the model as "expired".
   so the tool reports that no window answered.
 - The creature is not told about an Undo. Its next proposal carries an
   old revision and is answered `stale` with the current state.
-- The proposal widget is recorded in the session like other widgets. It
-  is hidden wherever it is replayed, because no window owns its inputs
-  after a reload.
+- The proposal widget and the client's reply are recorded in the session
+  like other widgets. Nothing is drawn or run when they are replayed.
 
 ## Delivery
 
-Three pull requests, in this order, each mergeable alone:
+Five pull requests, each small:
 
 1. `feat/turn-input-ids`: the agent probe.
-2. `feat/view-proposal` (on top of 1): plugin, tool, tool doc, plugin
-   reference docs, this document.
-3. `feat/view-proposal-ui`: widget hooks, view registry, Trace
-   registration, proposal bar, renderer, guide docs.
+2. `feat/widget-ask`: `WidgetService.ask`, and two fixes it exposed in
+   `open()` and `wait()`.
+3. `feat/view-proposal` (on top of 1 and 2): plugin, tool, tool doc,
+   plugin reference docs, this document.
+4. `feat/widget-hooks`: the renderer hooks and the live-widget table.
+5. `feat/view-proposal-ui` (on top of 4): view registry, Trace
+   registration, proposal bar, renderer.
