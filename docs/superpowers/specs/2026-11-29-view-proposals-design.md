@@ -122,6 +122,10 @@ reported as "unavailable".
 - `onClose({widget, store, tab})`: called when such a widget is closed.
 - `hidden(widget)`: when true, `WidgetBlock` draws nothing for it.
 
+The hooks are for renderers registered inside the app. A package's
+`kind: widget` contribution does not get them: they would hand package
+code the whole chat store.
+
 **Ownership.** The chat store keeps the ids of the inputs it sent (in
 memory, bounded) and answers `ownsInput(ids)`. A reload forgets them.
 
@@ -157,10 +161,11 @@ apply the bar offers `Undo` until the view's state changes again or the
 user dismisses it. Undo is local: it restores the previous value and
 sends nothing.
 
-**Chat stub.** In the owning window the `kt.view` widget draws one muted
-line in the chat ("Proposed a change to Trace"). It is hidden for a
-listing and in every window that does not own the inputs, including
-after a reload.
+**Chat.** A `kt.view` widget draws nothing in the chat, in any window:
+the bar on the view is the interface, and the tool-call block is the
+chat's record of what was proposed and what came of it. The renderer is
+registered by the dashboard only, so a host without views (the VS Code
+chat) never announces it.
 
 ## Protocol
 
@@ -201,6 +206,16 @@ No reply before the wait ends is reported to the model as "expired".
   the proposal; the first answer wins.
 - Regenerate and edit start a turn with no fresh input, so the tool
   answers "unavailable" there.
+- A graph has one Trace view, which filters the agent its picker shows;
+  that may not be the creature that made the proposal.
+- A client that does not draw `kt.view` but is attached beside one that
+  does shows the proposal's fallback line, and "Unsupported widget
+  (kt.view)" for a listing. The listing's fallback is empty so that a
+  terminal attached to the same creature prints nothing for it.
+- Two proposals made in parallel each open a widget; the client answers
+  the older one `cancelled`.
+- A reply larger than the widget service's message cap is dropped there,
+  so the tool reports that no window answered.
 - The creature is not told about an Undo. Its next proposal carries an
   old revision and is answered `stale` with the current state.
 - The proposal widget is recorded in the session like other widgets. It
