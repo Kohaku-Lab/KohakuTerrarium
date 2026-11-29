@@ -4,15 +4,15 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.builtins.plugin_catalog import is_default_on, lookup_plugin
-from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
-from kohakuterrarium.builtins.tools.view.adjust import AdjustViewTool
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
-from kohakuterrarium.testing.llm import ScriptedLLM
-from kohakuterrarium.testing.output import OutputRecorder
+from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
+from kohakuterrarium.builtins.tools.view.adjust import AdjustViewTool
 
 
 class _Client(OutputRecorder):

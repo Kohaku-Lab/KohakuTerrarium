@@ -6,6 +6,12 @@ client renders ``kt.view``. It is off by default.
 
 from typing import Any
 
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.option_validation import (
+    PluginOptionError,
+    validate_plugin_options,
+)
+from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.builtins.tools.view.adjust import (
     DEFAULT_TIMEOUT_S,
     MAX_TIMEOUT_S,
@@ -13,12 +19,6 @@ from kohakuterrarium.builtins.tools.view.adjust import (
     AdjustViewTool,
     clamp_timeout,
 )
-from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.modules.plugin.option_validation import (
-    PluginOptionError,
-    validate_plugin_options,
-)
-from kohakuterrarium.modules.tool.base import BaseTool
 
 
 class ViewPlugin(BasePlugin):
