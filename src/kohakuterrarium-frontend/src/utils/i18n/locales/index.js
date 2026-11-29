@@ -13,6 +13,7 @@ import lab from "./lab"
 import studioApp from "./studioApp"
 import settingsModels from "./settingsModels"
 import settingsModules from "./settingsModules"
+import viewProposals from "./viewProposals"
 
 // ``media``/``links``/``slash``/``messageActions`` carry genuine
 // ``chat.media.*`` / ``chat.link.*`` / ``chat.slash.error`` / ``chat.copy*``
@@ -31,6 +32,7 @@ export const messages = {
     ...studioApp.en,
     ...settingsModels.en,
     ...settingsModules.en,
+    ...viewProposals.en,
     "settings.imageContext.title": "Codex image context (default 50)",
   },
   "zh-TW": {
@@ -44,6 +46,7 @@ export const messages = {
     ...studioApp["zh-TW"],
     ...settingsModels["zh-TW"],
     ...settingsModules["zh-TW"],
+    ...viewProposals["zh-TW"],
     "settings.imageContext.title": "Codex 圖片上下文數量（預設 50）",
   },
   "zh-CN": {
@@ -57,9 +60,10 @@ export const messages = {
     ...studioApp["zh-CN"],
     ...settingsModels["zh-CN"],
     ...settingsModules["zh-CN"],
+    ...viewProposals["zh-CN"],
     "settings.imageContext.title": "Codex 图片上下文数量（默认 50）",
   },
-  ja: { ...ja, ...overlays.ja, ...settingsModules.ja },
-  de: { ...de, ...overlays.de, ...settingsModules.de },
-  ko: { ...ko, ...overlays.ko, ...settingsModules.ko },
+  ja: { ...ja, ...overlays.ja, ...settingsModules.ja, ...viewProposals.ja },
+  de: { ...de, ...overlays.de, ...settingsModules.de, ...viewProposals.de },
+  ko: { ...ko, ...overlays.ko, ...settingsModules.ko, ...viewProposals.ko },
 }
