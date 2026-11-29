@@ -158,6 +158,7 @@ Runtime extension (each refreshes the live system prompt):
 Other runtime controls:
 
 - `await agent.inject_input(content, source="programmatic") -> bool`: push input without consuming output.
+- `agent.turn_input_ids -> tuple[str, ...]`: pending ids of the fresh user inputs in the running turn, oldest first, including inputs folded in mid-turn; `()` when no turn is running. Reruns (regenerate / edit) are left out.
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
 - `agent.attach_session_store(store)`: wire a `SessionStore` sink.
 - `agent.set_output_handler(handler, replace_default=False)`
