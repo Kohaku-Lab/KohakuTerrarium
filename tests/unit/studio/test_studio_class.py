@@ -6,10 +6,16 @@ heavy ``catalog.packages.install`` etc. functions delegate to
 ``builtins/packages.py`` (3rd-party-blocked) so they stay out of scope.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
-from kohakuterrarium.studio.studio import Studio
+from kohakuterrarium.studio import studio as studio_mod
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.studio.persistence import resume as _persistence_resume
+from kohakuterrarium.studio.sessions import lifecycle as _lifecycle
+from kohakuterrarium.studio.studio import Studio, _SessionsNS
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 # ── constructor branches ───────────────────────────────────────
 
@@ -44,7 +50,6 @@ class TestStudioConstruction:
 
 class TestStudioNamespaces:
     def test_namespaces_are_the_expected_namespace_types(self):
-        from kohakuterrarium.studio import studio as studio_mod
 
         s = Studio()
         # Each public attribute is wired to its dedicated namespace
@@ -72,7 +77,6 @@ class TestStudioNamespaces:
 
 class TestAsyncContextManager:
     async def test_enter_exit_stops_running_creatures(self):
-        from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
         engine = await TestTerrariumBuilder().with_creature("alice").build()
         async with Studio(engine=engine) as out:
@@ -82,7 +86,6 @@ class TestAsyncContextManager:
         assert engine.get_creature("alice").agent.is_running is False
 
     async def test_shutdown_stops_running_creatures(self):
-        from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
         engine = await TestTerrariumBuilder().with_creature("alice").build()
         s = Studio(engine=engine)
@@ -105,7 +108,6 @@ class TestClassmethodConstructors:
             captured["llm"] = llm
 
         # Patch _SessionsNS.start_creature.
-        from kohakuterrarium.studio.studio import _SessionsNS
 
         monkeypatch.setattr(_SessionsNS, "start_creature", fake_start)
         studio = await Studio.with_creature("/some/cfg", pwd="/x", llm="claude")
@@ -115,33 +117,68 @@ class TestClassmethodConstructors:
         assert captured["llm"] == "claude"
         await studio.shutdown()
 
-    async def test_resume_delegates(self, monkeypatch):
-        import kohakuterrarium.studio.studio as studio_mod
-        from kohakuterrarium.studio.studio import _PersistenceNS
-
+    @pytest.mark.parametrize(
+        "resume_kwargs, expected_policy, expected_confirmation",
+        [
+            ({}, "warn", None),
+            (
+                {
+                    "missing_images": "error",
+                    "image_repair_confirmation": "confirm-repair",
+                },
+                "error",
+                "confirm-repair",
+            ),
+        ],
+    )
+    async def test_resume_delegates(
+        self, monkeypatch, resume_kwargs, expected_policy, expected_confirmation
+    ):
         captured = {}
 
         async def fake_resume(
-            self, path, *, pwd_override=None, workspace_overrides=None, llm=None
+            service,
+            path,
+            *,
+            pwd_override=None,
+            workspace_overrides=None,
+            llm=None,
+            missing_images="warn",
+            image_repair_confirmation=None,
         ):
-            captured["path"] = path
+            captured.update(
+                service=service,
+                path=path,
+                pwd_override=pwd_override,
+                workspace_overrides=workspace_overrides,
+                llm=llm,
+                missing_images=missing_images,
+                image_repair_confirmation=image_repair_confirmation,
+            )
 
         monkeypatch.setattr(
             studio_mod, "prepare_resume_workspace", lambda *a, **k: None
         )
-        monkeypatch.setattr(_PersistenceNS, "resume", fake_resume)
-        studio = await Studio.resume("/x.kohakutr")
-        assert isinstance(studio, Studio)
-        assert captured["path"] == "/x.kohakutr"
-        await studio.shutdown()
+        monkeypatch.setattr(_persistence_resume, "resume_session", fake_resume)
+        studio = await Studio.resume("/x.kohakutr", **resume_kwargs)
+        try:
+            assert isinstance(studio, Studio)
+            assert captured == {
+                "service": studio.service,
+                "path": "/x.kohakutr",
+                "pwd_override": None,
+                "workspace_overrides": None,
+                "llm": None,
+                "missing_images": expected_policy,
+                "image_repair_confirmation": expected_confirmation,
+            }
+        finally:
+            await studio.shutdown()
 
     async def test_from_recipe_delegates(self, monkeypatch):
         # from_recipe MUST behave exactly like sessions.start_terrarium
         # (store attach + meta registration) — pin the delegation and the
         # llm/name passthrough.
-        from types import SimpleNamespace
-
-        from kohakuterrarium.studio.sessions import lifecycle as _lifecycle
 
         captured = {}
 
@@ -178,7 +215,6 @@ class TestMultiNodeServiceBranch:
     def test_multi_node_service_attaches_nodes(self, monkeypatch):
         # Patch build_node_map_if_multi_node so we don't need a real
         # MultiNodeTerrariumService.
-        from kohakuterrarium.studio import studio as studio_mod
 
         sentinel = object()
         monkeypatch.setattr(

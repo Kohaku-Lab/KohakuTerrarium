@@ -59,6 +59,28 @@ class _Clock:
         return self.now
 
 
+class _LockWitness:
+    """Tasks that completed an acquisition of the wrapped lock."""
+
+    def __init__(self, lock, expected: int):
+        self._lock = lock
+        self._expected = expected
+        self.tasks: set[asyncio.Task] = set()
+        self.ready = asyncio.Event()
+
+    def __enter__(self):
+        return self._lock.__enter__()
+
+    def __exit__(self, *exc):
+        result = self._lock.__exit__(*exc)
+        task = asyncio.current_task()
+        if task is not None:
+            self.tasks.add(task)
+        if len(self.tasks) == self._expected:
+            self.ready.set()
+        return result
+
+
 @pytest.fixture
 def upstream():
     save_api_key("deepseek", "key-one")
@@ -129,8 +151,10 @@ async def test_refresh_bypasses_and_replaces_the_entry(upstream):
     assert len(upstream.calls) == 2
 
 
-async def test_concurrent_requests_share_one_fetch(upstream):
+async def test_concurrent_requests_share_one_fetch(upstream, monkeypatch):
     cache = DiscoveryCache(clock=_Clock())
+    witness = _LockWitness(cache._lock, expected=4)
+    monkeypatch.setattr(cache, "_lock", witness)
     upstream.gate = asyncio.Event()
     waiters = [
         asyncio.create_task(cache.get("deepseek", transport=upstream.transport))
@@ -141,12 +165,18 @@ async def test_concurrent_requests_share_one_fetch(upstream):
             cache.get("deepseek", refresh=True, transport=upstream.transport)
         )
     )
-    while not upstream.calls:
-        await asyncio.sleep(0)
-    for _ in range(20):
-        await asyncio.sleep(0)
-    upstream.gate.set()
-    results = await asyncio.gather(*waiters)
+    try:
+        await asyncio.wait_for(witness.ready.wait(), timeout=10)
+        assert witness.tasks == set(waiters)
+        while not upstream.calls:
+            await asyncio.sleep(0.005)
+        assert len(upstream.calls) == 1
+        assert len(cache._flights) == 1
+        upstream.gate.set()
+        results = await asyncio.gather(*waiters)
+    finally:
+        upstream.gate.set()
+        await asyncio.gather(*waiters, return_exceptions=True)
     assert len(upstream.calls) == 1
     assert all(result is results[0] for result in results)
     assert not cache._flights
@@ -158,7 +188,7 @@ async def test_cancelled_waiter_does_not_cancel_the_shared_fetch(upstream):
     first = asyncio.create_task(cache.get("deepseek", transport=upstream.transport))
     second = asyncio.create_task(cache.get("deepseek", transport=upstream.transport))
     while not upstream.calls:
-        await asyncio.sleep(0)
+        await asyncio.sleep(0.005)
     first.cancel()
     upstream.gate.set()
     assert [m.id for m in (await second).models] == ["m1"]
@@ -203,7 +233,7 @@ async def test_invalidation_during_fetch_drops_the_late_result(upstream):
     upstream.gate = asyncio.Event()
     stale = asyncio.create_task(cache.get("deepseek", transport=upstream.transport))
     while not upstream.calls:
-        await asyncio.sleep(0)
+        await asyncio.sleep(0.005)
     cache.invalidate("deepseek")
     assert not cache._flights
     upstream.gate.set()

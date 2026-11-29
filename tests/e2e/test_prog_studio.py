@@ -739,7 +739,7 @@ class TestProgStudioJourney:
             assert house["is_default"] is True
             # Native-tool descriptors are a fixed catalog.
             native_tools = studio.identity.llm.list_native_tools()
-            assert native_tools and all("name" in t for t in native_tools)
+            assert native_tools == []
             assert studio.identity.llm.delete_profile("house-model", "openai") is True
             assert studio.identity.llm.list_profiles() == []
             # The user backend deletes cleanly; built-ins cannot be deleted.

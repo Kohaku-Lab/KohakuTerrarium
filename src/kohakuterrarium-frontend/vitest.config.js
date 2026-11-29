@@ -29,6 +29,10 @@ export default defineConfig({
         find: /^@kohakuterrarium\/chat-ui$/,
         replacement: fileURLToPath(new URL("./src/public/chat/index.js", import.meta.url)),
       },
+      {
+        find: /^@popperjs\/core$/,
+        replacement: fileURLToPath(new URL("./src/utils/popperZoom.js", import.meta.url)),
+      },
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
     ],
   },
