@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import os
 import signal
+import socket
 import sys
 
 import pytest
@@ -117,41 +118,50 @@ class TestTerminateProcessTree:
         self, tmp_path, leader_exited
     ):
         pid_file = tmp_path / "child.pid"
-        process = await asyncio.create_subprocess_exec(
-            "/bin/sh",
-            "-c",
-            'trap "exit 0" TERM\n'
-            '/bin/sh -c \'trap "" TERM; echo "$$" > "$1"; exec sleep 60\' sh "$1" &\n'
-            "wait",
-            "sh",
-            str(pid_file),
-            start_new_session=True,
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
+        loop = asyncio.get_running_loop()
+        reader, writer = socket.socketpair()
+        with reader, writer:
+            reader.setblocking(False)
+            process = await asyncio.create_subprocess_exec(
+                "/bin/sh",
+                "-c",
+                'trap "exit 0" TERM\n'
+                '/bin/sh -c \'trap "" TERM; echo "$$" > "$1"; exec sleep 60\' sh "$1" &\n'
+                "wait",
+                "sh",
+                str(pid_file),
+                pass_fds=(writer.fileno(),),
+                start_new_session=True,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            writer.close()
 
-        async def child_pid() -> int:
-            while True:
-                if pid_file.exists():
-                    value = pid_file.read_text(encoding="utf-8").strip()
-                    if value:
-                        return int(value)
-                await asyncio.sleep(0.01)
+            async def child_pid() -> int:
+                while True:
+                    if pid_file.exists():
+                        value = pid_file.read_text(encoding="utf-8").strip()
+                        if value:
+                            return int(value)
+                    await asyncio.sleep(0.01)
 
-        try:
-            child = await asyncio.wait_for(child_pid(), timeout=5)
-            if leader_exited:
-                process.terminate()
-                await asyncio.wait_for(process.wait(), timeout=5)
+            try:
+                await asyncio.wait_for(child_pid(), timeout=5)
+                if leader_exited:
+                    process.terminate()
+                    await asyncio.wait_for(process.wait(), timeout=5)
+                    assert process.returncode == 0
+                with pytest.raises(BlockingIOError):
+                    reader.recv(1)
+                await shell_utils.terminate_process_tree(process)
                 assert process.returncode == 0
-            await shell_utils.terminate_process_tree(process)
-            assert process.returncode == 0
-            with pytest.raises(ProcessLookupError):
-                os.kill(child, 0)
-        finally:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
-            await asyncio.wait_for(process.wait(), timeout=5)
+                assert (
+                    await asyncio.wait_for(loop.sock_recv(reader, 1), timeout=5)
+                ) == b""
+            finally:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+                await asyncio.wait_for(process.wait(), timeout=5)
 
     def test_non_group_child_escalates_to_direct_kill(self, monkeypatch):
         class FakeProcess:
