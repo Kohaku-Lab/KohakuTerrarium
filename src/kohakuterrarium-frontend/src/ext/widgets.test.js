@@ -226,16 +226,24 @@ describe("widget lifecycle hooks and hidden", () => {
   it("keeps onOpen, onClose and hidden and runs them only for that renderer", () => {
     const onOpen = vi.fn()
     const onClose = vi.fn()
-    registerWidgetRenderer("h.one", C, { onOpen, onClose, hidden: (w) => w.spec?.quiet === true })
+    const onAck = vi.fn()
+    registerWidgetRenderer("h.one", C, {
+      onOpen,
+      onClose,
+      onAck,
+      hidden: (w) => w.spec?.quiet === true,
+    })
     registerWidgetRenderer("h.two", D)
     const ctx = { widget: { id: "w1", renderer: "h.one", spec: {} }, store: {}, tab: "main" }
     runWidgetHook("onOpen", ctx)
     runWidgetHook("onClose", ctx)
+    runWidgetHook("onAck", ctx)
     runWidgetHook("onOpen", { ...ctx, widget: { id: "w2", renderer: "h.two" } })
     runWidgetHook("onOpen", { ...ctx, widget: { id: "w3", renderer: "h.missing" } })
     expect(onOpen).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenCalledWith(ctx)
     expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onAck).toHaveBeenCalledWith(ctx)
     expect(widgetHidden({ renderer: "h.one", spec: { quiet: true } })).toBe(true)
     expect(widgetHidden({ renderer: "h.one", spec: {} })).toBe(false)
     expect(widgetHidden({ renderer: "h.two", spec: { quiet: true } })).toBe(false)
@@ -245,7 +253,13 @@ describe("widget lifecycle hooks and hidden", () => {
   it("a renderer without the new options behaves as before", () => {
     registerWidgetRenderer("h.plain", C, { version: 3 })
     const entry = findWidgetRenderer("h.plain")
-    expect(entry).toMatchObject({ onOpen: null, onClose: null, hidden: null, version: 3 })
+    expect(entry).toMatchObject({
+      onOpen: null,
+      onClose: null,
+      onAck: null,
+      hidden: null,
+      version: 3,
+    })
     expect(() =>
       runWidgetHook("onOpen", { widget: { renderer: "h.plain" }, store: {}, tab: "" }),
     ).not.toThrow()

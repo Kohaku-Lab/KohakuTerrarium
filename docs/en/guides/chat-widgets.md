@@ -241,16 +241,26 @@ more release.
   `openInCanvas`, `theme`).
 - **Renderer hooks.** A renderer registered in the app itself
   (`registerWidgetRenderer` from `src/ext/widgets.js`, also exported by the
-  shared chat package) takes three more optional functions.
-  `onOpen({widget, store, tab})` runs when a widget for the renderer
-  arrives on the live connection, and `onClose({widget, store, tab})` when
-  that widget closes; neither runs for widgets rebuilt from history.
-  `store` is the chat store that received the widget; its
-  `submitWidgetMessage(tab, widget.id, name, data)` replies to the
-  creature, and `ownsInput(ids)` says whether that store sent one of the
-  given input ids. `hidden(widget)` returning `true` makes the chat draw
-  nothing for the widget, frame included. A renderer that sets none of
-  them behaves as before. Package `kind: widget` contributions do not take
-  these options.
+  shared chat package) takes four more optional functions, each called
+  with `{widget, store, tab}`. `store` is the chat store whose connection
+  carried the widget; its `submitWidgetMessage(tab, widget.id, name,
+  data)` replies to the creature, and `ownsInput(ids)` says whether that
+  store sent one of the given input ids.
+  - `onOpen` runs once per widget, when its open frame arrives on the live
+    connection, whether or not the chat already shows a row for it.
+  - `onClose` runs once for a widget that opened live: on its close frame
+    (`ctx.reason` is the server's reason), or with `ctx.reason =
+    "disconnected"` when the store gives its connection up (the socket
+    closes with no reconnect, or the store is unbound or rebound). A
+    transient reconnect keeps the widget open.
+  - `onAck` runs for every live `widget_ack` of such a widget, also
+    shortly after it closed; `ctx.status` is `accepted`, `dropped`,
+    `unknown` or `rate_limited` and `ctx.kind` is `message` or `state`.
+  - `hidden(widget)` returning `true` makes the chat draw nothing for the
+    widget, frame included.
+
+  None of them runs for widgets rebuilt from history, and a renderer that
+  sets none of them behaves as before. Package `kind: widget`
+  contributions do not take these options.
 - **Compaction.** A tool can shorten its own old calls by overriding
   `BaseTool.compact_arguments(args)`; the default keeps arguments unchanged.
