@@ -244,6 +244,9 @@ No reply before the wait ends is reported to the model as "expired".
   the user clicks it, and the click is then rolled back.
 - Attached agents and sub-agents are not chat tabs, so a Trace showing
   one is not offered.
+- A message sent to the creature while a proposal is waiting promotes the
+  tool call to the background, as it does for any direct tool. The bar
+  stays; the model hears the outcome as a background completion.
 - Regenerate and edit start a turn with no fresh input, so the tool
   answers "unavailable" there.
 - A graph has one Trace view, which filters the agent its picker shows;
