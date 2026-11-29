@@ -15,6 +15,7 @@ import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
 import { registerBuiltinPanels } from "@/stores/layoutPanels"
 import { useLocaleStore } from "@/stores/locale"
 import { useThemeStore } from "@/stores/theme"
+import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
 import PopoutApp from "@/components/shell/PopoutApp.vue"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { popoutScopeFromSearch } from "@/utils/popout"
@@ -91,6 +92,7 @@ async function bootstrap() {
   app.use(router)
 
   registerBuiltinPanels()
+  registerViewWidgetRenderer()
   registerHud()
   installSharedModules()
 
