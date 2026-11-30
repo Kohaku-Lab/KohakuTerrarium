@@ -6,6 +6,8 @@ import time
 import numpy as np
 import pytest
 
+from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.memory.index import (
     Block,
@@ -397,6 +399,56 @@ class TestSessionMemoryIndexing:
         finally:
             memory.close()
 
+    def test_saved_view_switch_fences_vectors_and_reuses_compatible_prefix(
+        self, tmp_path
+    ):
+        store = SessionStore(tmp_path / "view.kohakutr")
+        encoded = []
+
+        class CountingEmbedder(_FakeEmbedder):
+            def encode(self, texts):
+                encoded.extend(texts)
+                return super().encode(texts)
+
+        memory = SessionMemory(store.path, CountingEmbedder(), store=store)
+        try:
+            for branch, text in ((1, "needle older"), (2, "needle latest")):
+                store.append_event(
+                    "alice",
+                    "user_input",
+                    {"content": text},
+                    turn_index=1,
+                    branch_id=branch,
+                    parent_branch_path=[],
+                )
+            rows = store.get_events("alice")
+            memory.index_events("alice", rows)
+            encoded.clear()
+            persist_branch_view(store, "alice", {1: 2})
+            # Merely recording the same view updates the cursor, not the index.
+            assert memory.index_events("alice", rows) == 0
+            assert encoded == []
+            prepared, blocks = memory._vector_batch("alice", rows)
+            persist_branch_view(store, "alice", {1: 1})
+            assert not memory.search("needle", mode="fts")
+            assert not memory.search("needle", mode="semantic")
+            with pytest.raises(RuntimeError, match="index changed"):
+                memory._commit_vectors("alice", prepared, len(rows), blocks, [])
+            memory.index_events("alice", rows)
+            for mode in ("fts", "semantic", "hybrid"):
+                assert [r.content for r in memory.search("needle", mode=mode)] == [
+                    "needle older"
+                ]
+            persist_branch_view(store, "alice", None)
+            memory.index_events("alice", rows)
+            for mode in ("fts", "semantic", "hybrid"):
+                assert [r.content for r in memory.search("needle", mode=mode)] == [
+                    "needle latest"
+                ]
+        finally:
+            memory.close()
+            store.close(update_status=False)
+
     def test_fts_then_vectors_indexes_every_agent_and_catches_up(self, tmp_path):
         memory = SessionMemory(str(tmp_path / "multi.db"))
         events = {
@@ -630,14 +682,27 @@ class TestSessionMemorySearch:
         # Vector search over-fetches k*2 then caps the output at k.
         assert len(results) == 1
 
-    def test_semantic_search_agent_filter(self, tmp_path):
-        # _search_semantic must drop blocks whose agent != the filter.
+    def test_search_agent_filter_across_modes(self, tmp_path):
         m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        results = m.search("postgres", mode="semantic", agent="alice", k=5)
-        assert all(r.agent == "alice" for r in results)
-        # A filter for a non-existent agent yields nothing.
-        none = m.search("postgres", mode="semantic", agent="ghost", k=5)
-        assert none == []
+        try:
+            m.index_events(
+                "bob",
+                [{"type": "user_input", "content": "postgres evidence from bob"}],
+            )
+            for mode in ("fts", "semantic", "hybrid", "auto"):
+                unfiltered = m.search("postgres", mode=mode, k=10)
+                assert {r.agent for r in unfiltered} == {"alice", "bob"}
+                empty_filter = m.search("postgres", mode=mode, agent="", k=10)
+                assert {(r.agent, r.content) for r in empty_filter} == {
+                    (r.agent, r.content) for r in unfiltered
+                }
+                assert {
+                    r.agent
+                    for r in m.search("postgres", mode=mode, agent="alice", k=10)
+                } == {"alice"}
+                assert not m.search("postgres", mode=mode, agent="ghost", k=10)
+        finally:
+            m.close()
 
     def test_search_semantic_helper_returns_empty_without_vec(self, tmp_path):
         # Calling _search_semantic directly on a NullEmbedder store
@@ -648,12 +713,10 @@ class TestSessionMemorySearch:
 
 class TestSessionMemoryIndexingEdgeCases:
     def test_events_with_no_blocks_advances_indexed_count(self, tmp_path):
-        # Events that never open a round (no user_input / trigger_fired)
-        # produce zero blocks, but the indexed-count still advances so a
-        # later incremental index doesn't re-scan them.
+        # Non-content events advance the cursor without producing blocks.
         m = SessionMemory(str(tmp_path / "mem.db"))
         events = [
-            {"type": "text", "content": "orphan text", "event_id": 1},
+            {"type": "processing_start", "event_id": 1},
             {"type": "processing_end", "event_id": 2},
         ]
         n = m.index_events("alice", events)
