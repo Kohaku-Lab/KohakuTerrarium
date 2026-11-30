@@ -32,6 +32,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/components/graph/canvas/GraphContextMenu.vue"
 import { canExpand, flattenTree, visibleRange } from "@/components/session-v2/model/workspace/treeRows"
+import { contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { actionMenuItems, runActionMenuId } from "@/ext/actions"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useEditorStore } from "@/stores/editor"
@@ -89,7 +90,7 @@ function onRowMenu(event, node) {
   const items = actionMenuItems("file")
   if (!items.length) return
   event.preventDefault()
-  menu.value = { x: event.clientX, y: event.clientY, node, items }
+  menu.value = { ...contextMenuAnchor(event), node, items }
 }
 
 function onMenuPick(id) {

@@ -1,6 +1,6 @@
 <template>
-  <div class="fixed inset-0 z-40" @click.self="$emit('close')" @contextmenu.prevent="$emit('close')">
-    <div class="absolute z-50 w-48 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" :style="{ left: position.x + 'px', top: position.y + 'px' }" @click.stop>
+  <div ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="$emit('close')" @contextmenu.prevent.stop="$emit('close')">
+    <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-48 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" @click.stop @contextmenu.prevent.stop>
       <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ tab.id }}
       </div>
@@ -26,9 +26,10 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import { moveTabToWindow } from "@/composables/useDesktopPopout"
+import { useFloatingMenu } from "@/composables/useFloatingMenu"
 import ActionButtons from "@/ext/ActionButtons.vue"
 import { actionsFor } from "@/ext/actions"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
@@ -46,6 +47,10 @@ const props = defineProps({
   total: { type: Number, default: 0 },
 })
 const emit = defineEmits(["close", "refresh", "closeTab", "closeLeft", "closeRight", "closeOthers", "closeAll"])
+
+const backdropEl = ref(null)
+const menuEl = ref(null)
+useFloatingMenu({ backdropEl, menuEl, anchor: () => props.position, onClose: () => emit("close") })
 
 const hasActions = computed(() => actionsFor("tab").length > 0)
 const actionContext = () => ({ id: props.tab.id, kind: props.tab.kind || "", label: props.tab.label || "" })

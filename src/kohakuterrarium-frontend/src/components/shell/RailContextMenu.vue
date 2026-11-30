@@ -1,6 +1,6 @@
 <template>
   <div ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
-    <div ref="menuEl" class="rail-menu absolute w-48 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" :style="menuStyle" @click.stop @contextmenu.prevent.stop>
+    <div ref="menuEl" class="rail-menu absolute w-48 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" @click.stop @contextmenu.prevent.stop>
       <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ instance.config_name }}
       </div>
@@ -34,9 +34,10 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import { popOutInstance } from "@/composables/useDesktopPopout"
+import { useFloatingMenu } from "@/composables/useFloatingMenu"
 import ActionButtons from "@/ext/ActionButtons.vue"
 import { actionsFor } from "@/ext/actions"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
@@ -56,59 +57,9 @@ const actionContext = () => ({ id: props.instance.id ?? "", name: props.instance
 
 const canPopOut = computed(() => popoutWindowsSupported())
 
-const gap = 4
 const backdropEl = ref(null)
 const menuEl = ref(null)
-const menuStyle = ref(measurePosition())
-let observer
-
-function measurePosition() {
-  const backdrop = backdropEl.value
-  const menu = menuEl.value
-  const bounds = backdrop?.getBoundingClientRect()
-  const zoom = Number.parseFloat(document.documentElement.style.zoom)
-  const cssZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1
-  const scaleX = backdrop?.offsetWidth && bounds.width > 0 ? bounds.width / backdrop.offsetWidth : cssZoom
-  const scaleY = backdrop?.offsetHeight && bounds.height > 0 ? bounds.height / backdrop.offsetHeight : scaleX
-  const x = (props.position.x - (bounds?.left ?? 0)) / scaleX
-  const y = (props.position.y - (bounds?.top ?? 0)) / scaleY
-  const viewportW = backdrop?.clientWidth || window.innerWidth / scaleX
-  const viewportH = backdrop?.clientHeight || window.innerHeight / scaleY
-  const menuW = menu?.offsetWidth || (menu?.getBoundingClientRect().width ?? 0) / scaleX
-  const menuH = menu?.offsetHeight || (menu?.getBoundingClientRect().height ?? 0) / scaleY
-  const left = Math.max(gap, Math.min(x, viewportW - menuW - gap))
-  const top = Math.max(gap, Math.min(y + menuH > viewportH - gap ? y - menuH : y, viewportH - menuH - gap))
-  return { left: `${left}px`, top: `${top}px` }
-}
-
-function updatePosition() {
-  menuStyle.value = measurePosition()
-}
-
-function onKeydown(event) {
-  if (event.key === "Escape") {
-    event.preventDefault()
-    event.stopPropagation()
-    emit("close")
-  }
-}
-
-watch(() => [props.position.x, props.position.y], updatePosition, { flush: "post" })
-onMounted(() => {
-  nextTick(updatePosition)
-  window.addEventListener("resize", updatePosition)
-  window.addEventListener("keydown", onKeydown, true)
-  if (typeof ResizeObserver !== "undefined") {
-    observer = new ResizeObserver(updatePosition)
-    if (menuEl.value) observer.observe(menuEl.value, { box: "border-box" })
-    if (backdropEl.value) observer.observe(backdropEl.value)
-  }
-})
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener("resize", updatePosition)
-  window.removeEventListener("keydown", onKeydown, true)
-})
+useFloatingMenu({ backdropEl, menuEl, anchor: () => props.position, onClose: () => emit("close") })
 
 function openInWindow() {
   void popOutInstance(props.instance)

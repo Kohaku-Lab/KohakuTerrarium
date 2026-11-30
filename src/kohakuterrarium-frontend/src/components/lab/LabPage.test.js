@@ -23,11 +23,17 @@ vi.mock("element-plus", () => ({
 vi.mock("@/utils/i18n", () => ({
   useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
 }))
-vi.mock("@/components/graph/GraphSurface.vue", () => ({
+vi.mock("@/components/graph/GraphSurface.vue", async () => ({
   default: {
     name: "GraphSurface",
     props: ["storeKey", "sessionId", "lockSession"],
-    template: "<div data-test='graph-surface' :data-session='sessionId' />",
+    components: {
+      GraphContextMenu: (await import("@/components/graph/canvas/GraphContextMenu.vue")).default,
+    },
+    data: () => ({ menuOpen: false }),
+    template: `<div data-test="graph-surface" :data-session="sessionId" @contextmenu.prevent="menuOpen = true">
+      <GraphContextMenu v-if="menuOpen" :x="60" :y="80" :items="[]" @close="menuOpen = false" />
+    </div>`,
   },
 }))
 vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
@@ -107,6 +113,8 @@ beforeEach(() => {
 })
 afterEach(() => {
   wrapper?.unmount()
+  document.documentElement.style.zoom = ""
+  vi.restoreAllMocks()
   useDensity().setOverride("auto")
 })
 
@@ -182,6 +190,13 @@ describe("LabPage on a desktop", () => {
     await w.find("[data-test='lab-back']").trigger("click")
     expect(w.find("[data-test='lab-focus']").exists()).toBe(false)
     await w.find("[data-test='lab-tile-g1']").trigger("keydown", { key: "Enter" })
+    await w.get("[data-test='graph-surface']").trigger("contextmenu")
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+    document.querySelector("[role='menu']").dispatchEvent(escape)
+    await flushPromises()
+    expect(escape.defaultPrevented).toBe(true)
+    expect(document.querySelector("[role='menu']")).toBeNull()
+    expect(w.find("[data-test='lab-focus']").exists()).toBe(true)
     const input = document.createElement("input")
     document.body.appendChild(input)
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
@@ -269,6 +284,53 @@ describe("LabPage on a desktop", () => {
     await flushPromises()
     expect(sessionApi.stopActive).toHaveBeenCalledWith("g1")
   })
+
+  it.each([1.05, 1.5])(
+    "keeps the tile menu under its own button at %sx zoom and flips above a bottom-row button",
+    async (zoom) => {
+      const { w } = await mountLab({ graphs: [graph("g1", "A7R2"), graph("g2", "WeLearn")] })
+      document.documentElement.style.zoom = String(zoom)
+      const tile = w.get("[data-test='lab-tile-g1']")
+      const more = tile.get("[data-test='lab-tile-more']")
+      const button = vi.spyOn(more.element, "getBoundingClientRect")
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function () {
+        return this.matches("[role=menu]") ? 192 : 0
+      })
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
+        return this.matches("[role=menu]") ? 140 : 0
+      })
+      const menu = () => document.querySelector("[role=menu]")
+      for (const top of [80, window.innerHeight - 40]) {
+        const rect = new DOMRect(420 * zoom, top, 28 * zoom, 28 * zoom)
+        button.mockReturnValue(rect)
+        await more.trigger("click")
+        expect(menu().textContent).toContain("A7R2")
+        expect((parseFloat(menu().style.left) + 192) * zoom).toBeCloseTo(rect.right)
+        const menuTop = parseFloat(menu().style.top) * zoom
+        if (top === 80) expect(menuTop).toBeCloseTo(rect.bottom + 4)
+        else expect(menuTop + 140 * zoom).toBeCloseTo(rect.top - 4)
+        const inside = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+        expect(menu().querySelector("button").dispatchEvent(inside)).toBe(false)
+        await flushPromises()
+        expect(menu()).not.toBeNull()
+        menu().dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        )
+        await flushPromises()
+        expect(menu()).toBeNull()
+      }
+
+      vi.spyOn(tile.element, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(100, 40, 300, 160),
+      )
+      await tile.trigger("contextmenu")
+      expect(parseFloat(menu().style.left) * zoom).toBeCloseTo(124)
+      expect(parseFloat(menu().style.top) * zoom).toBeCloseTo(200)
+      await tile.trigger("contextmenu", { clientX: 143, clientY: 55 })
+      expect(parseFloat(menu().style.left) * zoom).toBeCloseTo(143)
+      expect(parseFloat(menu().style.top) * zoom).toBeCloseTo(55)
+    },
+  )
 
   it("moves message dots while a channel carries messages", async () => {
     const { w, live } = await mountLab()

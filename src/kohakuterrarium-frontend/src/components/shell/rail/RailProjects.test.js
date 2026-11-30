@@ -17,7 +17,10 @@ vi.mock("@/utils/i18n", () => ({
   useI18n: () => ({ t: (key) => key }),
   translate: (_l, key) => key,
 }))
-vi.mock("@/utils/nativeMenu", () => ({ nativeMenuSupported: () => false, showNativeMenu: vi.fn() }))
+vi.mock("@/utils/nativeMenu", () => ({
+  nativeMenuSupported: vi.fn(() => false),
+  showNativeMenu: vi.fn(),
+}))
 vi.mock("element-plus", () => ({
   ElMessage: { error: messages.error, success: messages.success },
   ElMessageBox: { prompt: messages.prompt },
@@ -41,6 +44,7 @@ vi.mock("@/components/common/DirectoryPickerDialog.vue", () => ({
 }))
 
 import RailProjects from "./RailProjects.vue"
+import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
 
@@ -100,7 +104,12 @@ beforeEach(() => {
   })
   api.sessions.listOpen.mockResolvedValue([])
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  document.documentElement.style.zoom = ""
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe("RailProjects: list", () => {
   it("shows projects in the server's order with counts, path tooltip and the No project bucket", async () => {
@@ -275,6 +284,49 @@ describe("RailProjects: a project's sessions", () => {
 })
 
 describe("RailProjects: actions", () => {
+  it("anchors the keyboard more button above the compact drawer and flips a row menu at the pointer", async () => {
+    const w = mountRail()
+    await flushPromises()
+    document.documentElement.style.zoom = "1.5"
+    vi.stubGlobal("innerHeight", 600)
+    const row = projectRow(w, "busy")
+    expect(row.get('[data-test="project-row"]').classes()).toContain("relative")
+    const more = row.get('[data-test="project-more"]')
+    vi.spyOn(more.element, "getBoundingClientRect").mockReturnValue(new DOMRect(400, 128, 20, 18))
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function () {
+      return this.dataset.test === "project-menu" ? 200 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
+      return this.dataset.test === "project-menu" ? 120 : 0
+    })
+    nativeMenuSupported.mockReturnValueOnce(true)
+    showNativeMenu.mockResolvedValueOnce(false)
+    await more.trigger("click", { clientX: 0, clientY: 0 })
+    await flushPromises()
+    expect(showNativeMenu).toHaveBeenCalledOnce()
+    const menu = row.get('[data-test="project-menu"]')
+    expect(menu.element.parentElement.classList.contains("z-[60]")).toBe(true)
+    expect(menu.element.style.left).toBe("80px")
+    expect(menu.element.style.top).toBe("100px")
+    expect(
+      menu.element.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      ),
+    ).toBe(false)
+    await row
+      .get('[data-test="project-row"]')
+      .trigger("contextmenu", { clientX: 150, clientY: 570 })
+    const atPointer = row.get('[data-test="project-menu"]')
+    expect(atPointer.element.style.left).toBe("100px")
+    expect(atPointer.element.style.top).toBe("260px")
+    const escape = new KeyboardEvent("keydown", { key: "Escape", cancelable: true })
+    window.dispatchEvent(escape)
+    await flushPromises()
+    expect(escape.defaultPrevented).toBe(true)
+    expect(row.find('[data-test="project-menu"]').exists()).toBe(false)
+    w.unmount()
+  })
+
   it("starts a new session in the folder, and not in a missing or remote one", async () => {
     const w = mountRail()
     await flushPromises()

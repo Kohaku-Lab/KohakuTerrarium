@@ -5,6 +5,7 @@ import { nextTick } from "vue"
 
 import RailItem from "@/components/shell/RailItem.vue"
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
+import TabItem from "@/components/shell/TabItem.vue"
 import TabContextMenu from "@/components/shell/TabContextMenu.vue"
 import { useTabsStore } from "@/stores/tabs"
 
@@ -32,6 +33,44 @@ function tauri() {
 
 describe("tab context menu", () => {
   const sessionTab = { id: "attach:graph-1", kind: "attach", target: "graph-1" }
+
+  it("anchors a keyboard menu before native fallback, clamps a pointer at the edge and consumes Escape", async () => {
+    const invoke = tauri().mockResolvedValue(false)
+    document.documentElement.style.zoom = "1.5"
+    vi.stubGlobal("innerWidth", 600)
+    vi.stubGlobal("innerHeight", 450)
+    const wrapper = mount(TabItem, {
+      props: { tab: sessionTab },
+      attachTo: document.body,
+      global: { stubs },
+    })
+    const tab = wrapper.get(".group")
+    vi.spyOn(tab.element, "getBoundingClientRect").mockReturnValue(new DOMRect(180, 30, 90, 30))
+    await tab.get("button").trigger("contextmenu")
+    await flushPromises()
+    expect(invoke).toHaveBeenCalledWith("show_context_menu", expect.anything())
+    const backdrop = wrapper.getComponent(TabContextMenu)
+    expect(backdrop.classes()).toContain("z-[60]")
+    const menu = backdrop.element.firstElementChild
+    expect(menu.style.left).toBe("136px")
+    expect(menu.style.top).toBe("40px")
+
+    vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 180, 150))
+    await tab.trigger("contextmenu", { clientX: 597, clientY: 435 })
+    await flushPromises()
+    expect(menu.style.left).toBe("276px")
+    expect(menu.style.top).toBe("190px")
+    expect(
+      menu.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+    ).toBe(false)
+    await nextTick()
+    expect(wrapper.findComponent(TabContextMenu).exists()).toBe(true)
+    const escape = new KeyboardEvent("keydown", { key: "Escape", cancelable: true, bubbles: true })
+    menu.dispatchEvent(escape)
+    await nextTick()
+    expect(escape.defaultPrevented).toBe(true)
+    expect(wrapper.findComponent(TabContextMenu).exists()).toBe(false)
+  })
 
   it("moves a session tab into a window of its own and closes the tab", async () => {
     const invoke = tauri()

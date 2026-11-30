@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-lab-tile kt-v2-card !rounded-lg flex flex-col overflow-hidden text-left cursor-pointer select-none" :class="session.status === 'error' ? 'kt-lab-tile--error' : ''" role="button" tabindex="0" :aria-label="digest?.summary || name" :data-test="`lab-tile-${session.id}`" @click="$emit('focus', session.id)" @keydown.enter.self="$emit('focus', session.id)" @contextmenu.prevent.stop="menuAt($event.clientX, $event.clientY)">
+  <div class="kt-lab-tile kt-v2-card !rounded-lg flex flex-col overflow-hidden text-left cursor-pointer select-none" :class="session.status === 'error' ? 'kt-lab-tile--error' : ''" role="button" tabindex="0" :aria-label="digest?.summary || name" :data-test="`lab-tile-${session.id}`" @click="$emit('focus', session.id)" @keydown.enter.self="$emit('focus', session.id)" @contextmenu.prevent.stop="openMenu(contextMenuAnchor($event))">
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head}px` }">
       <span v-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
@@ -11,7 +11,7 @@
         <span v-if="session.hosts.length > 1" class="flex items-center gap-0.5"><span class="i-carbon-bare-metal-server text-xs" />{{ session.hosts.length }}</span>
       </span>
       <button type="button" class="shrink-0 h-7 px-2 rounded-md flex items-center gap-1 text-xs text-iolite dark:text-iolite-light hover:bg-iolite/10" :title="t('lab.session.open')" data-test="lab-tile-open" @click.stop="$emit('open', session)"><span class="i-carbon-chat" />{{ t("lab.session.chat") }}</button>
-      <button type="button" class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('lab.session.more')" data-test="lab-tile-more" @click.stop="menuFrom($event)"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      <button type="button" class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('lab.session.more')" data-test="lab-tile-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </header>
     <div class="shrink-0 flex items-start gap-1 pl-1.5 pr-3 min-w-0" :style="{ height: `${level === 'compact' ? TILE.line : TILE.summary}px` }" data-test="lab-tile-summary">
       <button v-if="session.savedName && level !== 'compact'" type="button" class="shrink-0 w-5 h-[18px] flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :aria-expanded="open" :title="open ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="lab-tile-expand" @click.stop="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
@@ -35,6 +35,7 @@ import { statusStyle } from "@/components/graph/graphTheme"
 import { TILE } from "@/components/lab/model/labSessions"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
+import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useI18n } from "@/utils/i18n"
 
 /**
@@ -57,12 +58,8 @@ const open = ref(false)
 const name = computed(() => props.digest?.title || props.session.name)
 const countsTitle = computed(() => [t("lab.count.creatures", { n: props.session.size }), props.session.counts.busy ? t("lab.count.working", { n: props.session.counts.busy }) : "", props.session.hosts.length > 1 ? t("lab.count.machines", { n: props.session.hosts.length }) : ""].filter(Boolean).join(" · "))
 
-function menuAt(x, y) {
-  emit("menu", { id: props.session.id, x, y })
-}
-function menuFrom(event) {
-  const rect = event.currentTarget.getBoundingClientRect()
-  menuAt(rect.left, rect.bottom + 4)
+function openMenu(anchor) {
+  emit("menu", { id: props.session.id, ...anchor })
 }
 </script>
 

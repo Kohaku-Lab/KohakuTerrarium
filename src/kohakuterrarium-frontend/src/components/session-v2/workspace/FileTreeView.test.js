@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { dragState, hostsState, startFileDrag } = vi.hoisted(() => ({
   dragState: { supported: true },
@@ -14,6 +14,7 @@ vi.mock("@/utils/hostBridge", () => ({
 }))
 vi.mock("@/stores/hosts", () => ({ useHostsStore: () => hostsState }))
 
+import { clearActions, registerAction } from "@/ext/actions"
 import { useEditorStore } from "@/stores/editor"
 
 import FileTreeView from "./FileTreeView.vue"
@@ -48,6 +49,22 @@ beforeEach(() => {
   startFileDrag.mockReset()
   dragState.supported = true
   hostsState.activeHost = null
+})
+
+describe("FileTreeView context menu", () => {
+  afterEach(clearActions)
+
+  it("anchors a keyboard context menu to the file row", async () => {
+    registerAction({ key: "open", label: "Open", options: { targets: ["file"] } })
+    const wrapper = mountTree()
+    const [, file] = rows(wrapper)
+    vi.spyOn(file.element, "getBoundingClientRect").mockReturnValue(new DOMRect(40, 60, 100, 24))
+    await file.trigger("contextmenu", { clientX: 0, clientY: 0 })
+    const menu = document.querySelector('[role="menu"]')
+    expect(menu.style.left).toBe("64px")
+    expect(menu.style.top).toBe("84px")
+    wrapper.unmount()
+  })
 })
 
 describe("FileTreeView drag out", () => {

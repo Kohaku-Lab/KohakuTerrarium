@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[60]" @pointerdown.self="$emit('close')" @contextmenu.prevent.self="$emit('close')">
-      <div ref="menuEl" class="absolute min-w-48 max-w-72 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-xl py-1 text-xs" role="menu" :style="position">
+    <div ref="backdropEl" class="fixed inset-0 z-[60]" @pointerdown.self="$emit('close')" @contextmenu.prevent.stop.self="$emit('close')">
+      <div ref="menuEl" class="graph-menu absolute rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-xl py-1 text-xs" role="menu" @contextmenu.prevent.stop>
         <div v-if="title" class="px-3 pt-1 pb-1.5 text-[10px] uppercase tracking-wider text-warm-500 truncate">{{ title }}</div>
         <template v-for="item in items" :key="item.id">
           <div v-if="item.divider" class="my-1 border-t border-warm-200 dark:border-warm-700" />
@@ -16,32 +16,32 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from "vue"
+import { ref, watch } from "vue"
+
+import { useFloatingMenu } from "@/composables/useFloatingMenu"
 
 const props = defineProps({
   x: { type: Number, required: true },
   y: { type: Number, required: true },
+  flipY: { type: Number, default: null },
+  align: { type: String, default: "start" },
   title: { type: String, default: "" },
   items: { type: Array, required: true },
 })
 const emit = defineEmits(["pick", "close"])
 
+const backdropEl = ref(null)
 const menuEl = ref(null)
-const position = ref({ left: `${props.x}px`, top: `${props.y}px` })
-
-function onKey(e) {
-  if (e.key === "Escape") emit("close")
-}
-
-onMounted(async () => {
-  window.addEventListener("keydown", onKey)
-  await nextTick()
-  const rect = menuEl.value?.getBoundingClientRect()
-  if (!rect) return
-  const left = Math.max(8, Math.min(props.x, window.innerWidth - rect.width - 8))
-  const top = props.y + rect.height > window.innerHeight - 8 ? Math.max(8, props.y - rect.height) : props.y
-  position.value = { left: `${left}px`, top: `${top}px` }
-})
-
-onBeforeUnmount(() => window.removeEventListener("keydown", onKey))
+const { updatePosition } = useFloatingMenu({ backdropEl, menuEl, anchor: () => props, gap: 8, onClose: () => emit("close") })
+watch(() => props.items, updatePosition, { flush: "post" })
 </script>
+
+<style scoped>
+.graph-menu {
+  box-sizing: border-box;
+  min-width: min(12rem, calc(100% - 16px));
+  max-width: min(18rem, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow: auto;
+}
+</style>

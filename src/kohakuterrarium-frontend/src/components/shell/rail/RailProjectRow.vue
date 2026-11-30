@@ -1,14 +1,14 @@
 <template>
   <div :data-test="`project-${project.id}`">
-    <div class="group flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu">
+    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
       <span class="shrink-0 text-[10px] text-warm-500" :class="expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <span class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name">{{ project.name }}</span>
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 text-[10px] text-warm-500" data-test="project-pinned" />
       <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 text-[10px] text-iolite" :title="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-iolite" />{{ project.running_count }}</span>
-      <span class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
+      <span class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
       <button v-if="project.hidden" type="button" class="shrink-0 text-[10px] px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
-      <button type="button" class="shrink-0 w-4 h-4 hidden group-hover:flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
 
     <div v-if="expanded" class="flex flex-col pb-1" data-test="project-sessions">
@@ -20,8 +20,8 @@
     </div>
 
     <Teleport to="body">
-      <div v-if="menuAt" class="fixed inset-0 z-40" @click="menuAt = null" @contextmenu.prevent="menuAt = null">
-        <div class="absolute z-50 w-52 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" :style="{ left: `${menuAt.x}px`, top: `${menuAt.y}px` }" data-test="project-menu" @click.stop>
+      <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
+        <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ project.name }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
             <div v-if="item.separator" class="border-t border-warm-200 dark:border-warm-700 my-1" />
@@ -39,6 +39,7 @@ import { ElMessageBox } from "element-plus"
 
 import RailProjectSession from "@/components/shell/rail/RailProjectSession.vue"
 import { newHereBlocker, projectMenuItems } from "@/components/shell/rail/projectMenu"
+import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
 import { isRemoteProject, useProjectsStore } from "@/stores/projects"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
@@ -67,6 +68,9 @@ const { t } = useI18n()
 const projects = useProjectsStore()
 const tabs = useTabsStore()
 const menuAt = ref(null)
+const backdropEl = ref(null)
+const menuEl = ref(null)
+useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () => (menuAt.value = null) })
 
 const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
@@ -91,14 +95,12 @@ watch(
   { immediate: true },
 )
 
-async function openMenu(event) {
+async function openMenu(anchor) {
   if (nativeMenuSupported()) {
     const items = menuItems.value.map((item) => (item.separator ? item : { id: item.id, label: item.label, enabled: item.enabled }))
     if (await showNativeMenu(items, choose)) return
   }
-  const x = Math.min(event?.clientX ?? 60, (window.innerWidth || 1024) - 216)
-  const y = Math.min(event?.clientY ?? 100, (window.innerHeight || 768) - 240)
-  menuAt.value = { x: Math.max(4, x), y: Math.max(4, y) }
+  menuAt.value = anchor
 }
 
 function openHistory() {
@@ -142,3 +144,12 @@ function choose(id) {
   }
 }
 </script>
+
+<style scoped>
+.group:not(:hover):not(:focus-within) > .project-more {
+  position: absolute;
+  right: 0.75rem;
+  opacity: 0;
+  pointer-events: none;
+}
+</style>

@@ -25,6 +25,7 @@ import { ElMessage } from "element-plus"
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
 import { railMenuItems } from "@/components/shell/railMenu"
 import { popOutInstance } from "@/composables/useDesktopPopout"
+import { contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { runActionMenuId } from "@/ext/actions"
 import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
@@ -73,18 +74,8 @@ function runMenuChoice(id) {
   }
 }
 
-function contextMenuPosition(event) {
-  const { clientX: x, clientY: y, detail, pointerType, currentTarget } = event
-  if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0 || Boolean(detail) || pointerType)) {
-    return { x, y }
-  }
-  const rect = currentTarget?.getBoundingClientRect()
-  if (rect?.width > 0 && rect.height > 0) return { x: rect.left + Math.min(24, rect.width / 2), y: rect.bottom }
-  return { x: 0, y: 0 }
-}
-
 async function onContextMenu(event) {
-  const position = contextMenuPosition(event)
+  const position = contextMenuAnchor(event)
   if (nativeMenuSupported()) {
     const items = railMenuItems({
       instance: props.instance,
