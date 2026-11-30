@@ -159,7 +159,8 @@ class TestTerminateProcessTree:
                     await asyncio.wait_for(loop.sock_recv(reader, 1), timeout=5)
                 ) == b""
             finally:
-                with contextlib.suppress(ProcessLookupError):
+                # macOS reports EPERM for a group whose only members are zombies.
+                with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(process.pid, signal.SIGKILL)
                 await asyncio.wait_for(process.wait(), timeout=5)
 
