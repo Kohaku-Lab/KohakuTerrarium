@@ -43,6 +43,10 @@ _PLUGINS: dict[str, dict[str, str]] = {
         "module": "kohakuterrarium.builtins.plugins.ui_declarative.plugin",
         "class": "UiDeclarativePlugin",
     },
+    "ui.view": {
+        "module": "kohakuterrarium.builtins.plugins.view.plugin",
+        "class": "ViewPlugin",
+    },
 }
 
 # Catalog plugins discovered enabled. The ui.* pair gates itself on the attached

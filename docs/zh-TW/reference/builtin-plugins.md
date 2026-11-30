@@ -1,6 +1,6 @@
 ---
 title: 內建外掛
-summary: 框架附帶的執行期外掛參考：sandbox、budget、repeat_guard、permgate、compact.auto、browser。
+summary: 框架附帶的執行期外掛參考：sandbox、budget、repeat_guard、permgate、compact.auto、ui.view、browser。
 tags:
   - reference
   - plugins
@@ -23,6 +23,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
+| [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的順序是預設註冊順序。
@@ -300,6 +301,44 @@ plugins:
     options:
       gated_tools: ["bash", "write", "edit"]
       allowlist: ["read", "grep", "glob"]
+```
+
+## `ui.view`
+
+提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的用戶端會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
+
+此外掛**預設關閉**。在 `plugins:` 中加一項，或在 Plugins 分頁中開啟。
+
+### Options
+
+| Option | 類型 | 預設 | 用途 |
+|---|---|---|---|
+| `timeout_s` | float | 120 | 一個提議等待使用者的秒數，限制在 5-600 秒之間。不是數字的值會讓載入失敗。 |
+
+### 行為
+
+- 工具先列出視窗顯示的檢視（最多等 5 秒回答），再針對列出的 revision 提出一項絕對值修改。
+- 只有在目前回合送出過訊息的視窗會在對應檢視旁顯示提議，附「套用」與「取消」。連線到同一個 creature 的其他視窗什麼都不顯示。
+- 模型得到一個結果：`applied`（附檢視現在的狀態）、`unchanged`、`cancelled`、`stale`（列出之後檢視已改變）、`unavailable`、`invalid`，或無人及時回答時的 `expired`。
+- 文字輸出（Rich CLI、TUI）對一個提議印出一行，對列出檢視不印任何內容。
+
+### 已知限制
+
+- 第一版只支援一個檢視：Trace 分頁的「只顯示錯誤」篩選。Trace 檢視只有在分割版面、或使用者切到 inspector 之後才會與聊天並排；沒有開啟 Trace 檢視時清單為空。
+- 兩個視窗的輸入併入同一回合時，兩個視窗都擁有該提議；先回答的生效。
+- 重新生成與編輯開啟的回合沒有新訊息，工具在那裡回答 `unavailable`。
+- creature 不會得知使用者的「復原」；它的下一個提議會以 `stale` 回答並附上目前狀態。
+- 連線到同一個 creature 的視窗彼此信任。發起請求的視窗由用戶端辨識，伺服器並不強制，所以其他已連線的用戶端也可能回答列出或提議。
+- 只要有任何已連線的用戶端會繪製 `kt.view`，工具就會提供。從不繪製它的用戶端（VS Code 聊天、終端機）送出的訊息，會在 5 秒的列出等待後得到 "no window answered"。
+- 列出、提議與回覆像其他 widget 一樣記錄在 session 中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
+
+### 範例
+
+```yaml
+plugins:
+  - name: ui.view
+    options:
+      timeout_s: 60
 ```
 
 ## `browser`

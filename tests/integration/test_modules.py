@@ -46,6 +46,7 @@ from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.plugins.sandbox.confine import confinement_backend
 from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.builtins.plugins.ui_declarative.plugin import UiDeclarativePlugin
+from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web import search as web_search
@@ -2207,6 +2208,14 @@ class TestModulesIntegration:
                     match="list recursive paths",
                 ),
                 ScriptEntry("recursive listing complete", match="a.txt"),
+                ScriptEntry("[/adjust_view][adjust_view/]", match="only errors here"),
+                ScriptEntry(
+                    "[/adjust_view]\n@@view=session.trace:web\n"
+                    "@@action=set_errors_only\n"
+                    '@@args={"value": true}\n@@revision=7\n[adjust_view/]',
+                    match="Views in the user's window",
+                ),
+                ScriptEntry("errors only is on", match="applied: the user applied"),
             ]
         )
         tool = RecordingTool()
@@ -2461,6 +2470,100 @@ class TestModulesIntegration:
             assert (await agent.executor.wait_for(patch_job)).error is None
             agent.output_router.remove_secondary(web)
             assert "show_app" not in agent.get_system_prompt()
+
+            # ── ui.view: list, then propose, in one turn of the window that asked ──
+            # The fake web client answers each kt.view frame through the WS
+            # handler; the model's tool results carry what it reported.
+            await agent.add_plugin(ViewPlugin())
+            assert "adjust_view" not in agent.get_system_prompt(), "no client yet"
+            view_q: asyncio.Queue = asyncio.Queue()
+            view_web = StreamOutput("web", view_q, deque(maxlen=50), agent)
+            agent.output_router.add_secondary(view_web)
+            view_web.set_client_renderers({"kt.view": 1})
+            assert "adjust_view" in agent.get_system_prompt()
+            trace = {
+                "id": "session.trace:web",
+                "kind": "session.trace",
+                "title": "Trace",
+                "revision": 7,
+                "state": {"errors_only": False},
+                "actions": [
+                    {
+                        "name": "set_errors_only",
+                        "title": "Errors only",
+                        "args": {"value": "boolean"},
+                    }
+                ],
+            }
+            answers = iter(
+                [
+                    ("views", {"views": [trace]}),
+                    (
+                        "result",
+                        {
+                            "outcome": "applied",
+                            "state": {"errors_only": True},
+                            "revision": 8,
+                        },
+                    ),
+                ]
+            )
+            view_specs: list[dict] = []
+            view_ids: list[str] = []
+            view_acks: list[dict] = []
+
+            async def _view_client():
+                while True:
+                    frame = await view_q.get()
+                    payload = frame.get("payload") or {}
+                    if frame.get("type") != "widget" or frame.get("update_target"):
+                        continue
+                    if payload.get("renderer") != "kt.view":
+                        continue
+                    view_specs.append(payload["spec"])
+                    view_ids.append(frame["event_id"])
+                    name, data = next(answers)
+                    handle_widget_msg(
+                        {"event_id": frame["event_id"], "name": name, "data": data},
+                        agent,
+                        "web",
+                        view_acks.append,
+                    )
+
+            client_task = asyncio.create_task(_view_client())
+            activities_before = len(agent._recorder.activities_of_type("widget"))
+            try:
+                ran = await agent.inject_input(
+                    "show only errors here", source="web", pending_id="web-view-1"
+                )
+            finally:
+                client_task.cancel()
+                await asyncio.gather(client_task, return_exceptions=True)
+            assert ran is True
+            assert [s["op"] for s in view_specs] == ["list", "propose"]
+            assert all(s["inputs"] == ["web-view-1"] for s in view_specs)
+            assert view_specs[1]["args"] == {"value": True}
+            assert view_specs[1]["revision"] == 7
+            assert [a["status"] for a in view_acks] == ["accepted", "accepted"]
+            results = [
+                m.get_text_content()
+                for m in agent.controller.conversation.get_messages()
+                if "adjust_view" in m.get_text_content()
+            ]
+            listed = next(r for r in results if "Views in the user's window" in r)
+            assert '"session.trace:web"' in listed and "revision 7" in listed
+            applied = next(r for r in results if "applied: the user applied" in r)
+            assert "revision 8" in applied and '{"errors_only": true}' in applied
+            last = agent.controller.conversation.get_last_assistant_message()
+            assert last.get_text_content() == "errors only is on"
+            fallbacks = agent._recorder.activities_of_type("widget")[activities_before:]
+            assert [a.detail for a in fallbacks] == [
+                "Proposed a view change (apply it in the web UI)"
+            ], "the listing prints nothing on a terminal"
+            widgets = agent.output_router.widgets
+            assert all(widgets.find(wid).closed for wid in view_ids)
+            agent.output_router.remove_secondary(view_web)
+            assert "adjust_view" not in agent.get_system_prompt()
         finally:
             await agent.stop()
             store.close()
