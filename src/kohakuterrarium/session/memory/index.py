@@ -59,7 +59,7 @@ def _without_search_echo(
             hit
             for hit in candidates
             if hit[2].get("tool_name") != "search_memory"
-            and (agent is None or hit[2].get("agent") == agent)
+            and (not agent or hit[2].get("agent") == agent)
             and (eligible is None or eligible(hit[2].get("agent", "")))
         ]
         if len(visible) >= k or len(candidates) < limit:

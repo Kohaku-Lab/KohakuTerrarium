@@ -682,14 +682,27 @@ class TestSessionMemorySearch:
         # Vector search over-fetches k*2 then caps the output at k.
         assert len(results) == 1
 
-    def test_semantic_search_agent_filter(self, tmp_path):
-        # _search_semantic must drop blocks whose agent != the filter.
+    def test_search_agent_filter_across_modes(self, tmp_path):
         m = self._setup(tmp_path, embedder=_FakeEmbedder())
-        results = m.search("postgres", mode="semantic", agent="alice", k=5)
-        assert all(r.agent == "alice" for r in results)
-        # A filter for a non-existent agent yields nothing.
-        none = m.search("postgres", mode="semantic", agent="ghost", k=5)
-        assert none == []
+        try:
+            m.index_events(
+                "bob",
+                [{"type": "user_input", "content": "postgres evidence from bob"}],
+            )
+            for mode in ("fts", "semantic", "hybrid", "auto"):
+                unfiltered = m.search("postgres", mode=mode, k=10)
+                assert {r.agent for r in unfiltered} == {"alice", "bob"}
+                empty_filter = m.search("postgres", mode=mode, agent="", k=10)
+                assert {(r.agent, r.content) for r in empty_filter} == {
+                    (r.agent, r.content) for r in unfiltered
+                }
+                assert {
+                    r.agent
+                    for r in m.search("postgres", mode=mode, agent="alice", k=10)
+                } == {"alice"}
+                assert not m.search("postgres", mode=mode, agent="ghost", k=10)
+        finally:
+            m.close()
 
     def test_search_semantic_helper_returns_empty_without_vec(self, tmp_path):
         # Calling _search_semantic directly on a NullEmbedder store
