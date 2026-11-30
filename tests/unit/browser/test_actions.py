@@ -448,6 +448,7 @@ class TestRunBatch:
         assert [c[0] for c in ctx.page.calls] == ["click"]
 
     async def test_the_batch_deadline_fails_the_running_action(self):
+        limit = 0.5
         ctx = FakeContext()
         started = []
 
@@ -457,27 +458,28 @@ class TestRunBatch:
 
         ctx.page.__dict__["hover"] = hang
         report, _ = await run(
-            [CLICK, {"kind": "hover", "ref": "e6"}, CLICK], ctx, deadline_s=0.05
+            [CLICK, {"kind": "hover", "ref": "e6"}, CLICK], ctx, deadline_s=limit
         )
         assert [o.status for o in report.outcomes] == [DONE, FAILED, SKIPPED]
         assert report.outcomes[1].reason == (
-            "the batch reached its 0.05 s time limit while this action ran"
+            f"the batch reached its {limit:g} s time limit while this action ran"
         )
         assert report.stopped.action.index == 1
         assert len(started) == 1
         assert [c[0] for c in ctx.page.calls] == ["click"]
 
     async def test_an_action_due_after_the_deadline_is_not_started(self):
+        limit = 0.5
         ctx = FakeContext()
 
         async def slow_settle():
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(limit + 0.1)
 
         ctx.settle = slow_settle
-        report, _ = await run([CLICK, CLICK, CLICK], ctx, deadline_s=0.05)
+        report, _ = await run([CLICK, CLICK, CLICK], ctx, deadline_s=limit)
         assert [o.status for o in report.outcomes] == [DONE, FAILED, SKIPPED]
         assert report.outcomes[1].reason == (
-            "not started: the batch reached its 0.05 s time limit"
+            f"not started: the batch reached its {limit:g} s time limit"
         )
         assert [c[0] for c in ctx.page.calls] == ["click"]
 
