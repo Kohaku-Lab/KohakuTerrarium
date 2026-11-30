@@ -1,9 +1,10 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { nextTick } from "vue"
+import { defineComponent, h, nextTick } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import AgentInspectorTab from "./AgentInspectorTab.vue"
+import { injectViewOwner } from "@/components/chat/widgets/view/views"
 import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
@@ -69,6 +70,27 @@ describe("AgentInspectorTab — live viewer auto-refresh (UXI-01)", () => {
     expect(reloadSpy).not.toHaveBeenCalled()
 
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" })
+    wrapper.unmount()
+  })
+})
+
+describe("AgentInspectorTab — view owner", () => {
+  it("makes its chat scope the owner of the views in the embedded viewer", async () => {
+    const seen = []
+    const Viewer = defineComponent({
+      setup() {
+        seen.push(injectViewOwner())
+        return () => h("div")
+      },
+    })
+    useInstancesStore().list = [{ id: "g1", session_id: "s1", creatures: [] }]
+    useChatStore("g1").initForInstance = vi.fn()
+    const wrapper = mount(AgentInspectorTab, {
+      props: { tab: { target: "g1" } },
+      global: { stubs: { SessionViewerPage: Viewer, InspectorHeader: true } },
+    })
+    await flushPromises()
+    expect(seen).toEqual(["g1"])
     wrapper.unmount()
   })
 })

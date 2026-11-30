@@ -17,6 +17,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, watch } from "vue"
 
+import { provideViewOwner } from "@/components/chat/widgets/view/views"
 import InspectorHeader from "@/components/shell/tabs/InspectorHeader.vue"
 import SessionViewerPage from "@/components/sessions/pages/SessionViewerPage.vue"
 import { provideScope } from "@/composables/useScope"
@@ -32,6 +33,8 @@ const instance = computed(() => instances.list.find((i) => i.id === target.value
 
 // Scope so the header + embedded viewer resolve this target's stores.
 provideScope(target.value)
+// Views mounted in this live inspector (the Trace tab) belong to this chat scope.
+provideViewOwner(target.value)
 
 // Open the live feed so the header's jobs / tokens / scratchpad update.
 // Pass the scope explicitly (Vue's inject doesn't see a same-component
