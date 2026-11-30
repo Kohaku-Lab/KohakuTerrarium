@@ -5,7 +5,8 @@
     (shows the fallback text and the error), and shows the fallback when no
     renderer is registered. ``mode="chat"`` honours the widget surface: a
     canvas or side-panel widget leaves a stub in the chat, a modal widget
-    opens a dialog. ``mode="inline"`` always draws the body in place.
+    opens a dialog. ``mode="inline"`` always draws the body in place. A
+    widget its renderer marks ``hidden`` draws nothing at all.
   -->
   <div v-if="placement === 'stub'" class="widget-stub" data-test="widget-stub">
     <span :class="icon" class="text-sm" />
@@ -13,7 +14,7 @@
     <span class="text-[10px] text-warm-400">{{ stubLabel }}</span>
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">Open</el-button>
   </div>
-  <div v-else class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy, 'widget-fill': fill }" :data-widget="widget.renderer">
+  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy, 'widget-fill': fill }" :data-widget="widget.renderer">
     <button v-if="canMoveToCanvas" class="widget-to-canvas" title="Open in canvas" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
@@ -50,7 +51,7 @@
 import { computed, onErrorCaptured, ref, watch } from "vue"
 import { ElButton, ElDialog } from "element-plus"
 
-import { effectiveSurface, findWidgetRenderer } from "../../../ext/widgets.js"
+import { effectiveSurface, findWidgetRenderer, widgetHidden } from "../../../ext/widgets.js"
 import { ensureBuiltinWidgetRenderers } from "./builtin.js"
 import { provideWidget, useWidgetSurfaceOpener } from "./useWidget.js"
 import { legacyKindOf } from "./widgetModel.js"
@@ -73,6 +74,7 @@ const isLegacy = computed(() => legacyKindOf(props.widget.renderer) !== null)
 const surface = computed(() => effectiveSurface(props.widget.renderer, props.widget.surface))
 
 const placement = computed(() => {
+  if (widgetHidden(props.widget)) return "hidden"
   if (props.mode === "inline" || !entry.value) return "inline"
   if (surface.value === "canvas" || surface.value === "side-panel") return "stub"
   if (surface.value === "modal") return "modal"

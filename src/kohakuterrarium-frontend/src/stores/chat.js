@@ -4,6 +4,12 @@ import { snapshotContent } from "@/public/chat/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/utils/chatReasoning"
 import { reduceModelRecovery } from "./chatRecovery"
 import { inlineUiActions } from "./chatInlineUi"
+import {
+  ackLiveWidget,
+  closeAllLiveWidgets,
+  closeLiveWidget,
+  openLiveWidget,
+} from "./chatLiveWidgets"
 
 import {
   injectScope,
@@ -42,7 +48,7 @@ import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { createHistoryPageController } from "@/stores/historyPageController"
 import { translate } from "@/utils/i18n"
 import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
-import { legacyKindOf } from "@/components/chat/widgets/widgetModel"
+import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
 import { wsUrl } from "@/utils/wsUrl"
@@ -148,6 +154,7 @@ function _accumulateAttentionStreamText(accumulated, chunk) {
  * summaries to "" instead of surfacing a stale earlier turn.
  */
 const WIDGET_STATE_DEBOUNCE_MS = 500
+const SENT_INPUT_IDS_MAX = 128
 
 function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
@@ -243,6 +250,14 @@ function _applyWidgetPatch(message, patch) {
   if (typeof patch.title === "string") message.title = patch.title
   if (typeof patch.fallback === "string") message.fallback = patch.fallback
   if (typeof patch.awaiting === "boolean") message.awaiting = patch.awaiting
+}
+
+/** Remember an input id this store sent, keeping the newest ``SENT_INPUT_IDS_MAX``. */
+function _rememberSentInput(store, id) {
+  if (!store._sentInputIds) store._sentInputIds = markRaw(new Set())
+  const ids = store._sentInputIds
+  ids.add(id)
+  if (ids.size > SENT_INPUT_IDS_MAX) ids.delete(ids.values().next().value)
 }
 
 /** Close a widget message; legacy kinds keep their answered / elsewhere / timed-out flags. */
@@ -2541,6 +2556,7 @@ const _chatStoreOptions = {
         // down + re-mounting every panel watching it.
         return
       }
+      if (this._instanceId !== instance.id) this._sentInputIds?.clear()
       this._cleanup()
       const generation = ++this._instanceGeneration
       this._instanceId = instance.id
@@ -2999,6 +3015,7 @@ const _chatStoreOptions = {
         if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
           payload.branch_view = { ...branchView }
         this._ws.send(JSON.stringify(payload))
+        _rememberSentInput(this, eventId)
         this._capturePendingBranchPath(target, payload.branch_view)
         // Flip processing optimistically — the backend's
         // processing_start event will confirm it; this ensures the
@@ -3134,6 +3151,7 @@ const _chatStoreOptions = {
         }
         if (!autoReconnect) {
           this.wsStatus = "closed"
+          closeAllLiveWidgets(this)
           return
         }
         // Exponential backoff, capped at 10s.
@@ -3145,6 +3163,7 @@ const _chatStoreOptions = {
           if (this._instanceHostId !== useHostsStore().activeHostId) {
             this._ws = null
             this.wsStatus = "closed"
+            closeAllLiveWidgets(this)
             return
           }
           reconnect()
@@ -3648,6 +3667,17 @@ const _chatStoreOptions = {
     /** A ``widget`` frame: a new widget, or a patch when it has ``update_target``. */
     _handleWidget(source, data) {
       const tab = source || ""
+      this._addWidgetRow(tab, source, data)
+      if (data.update_target || !data.event_id || !data.payload?.renderer) return
+      const opened = _genericWidgetMessage(tab, data.event_id, {
+        ...data.payload,
+        interactive: !!data.interactive,
+        surface: data.surface || "chat",
+      })
+      openLiveWidget(this, tab, data, widgetFromMessage(opened))
+    },
+
+    _addWidgetRow(tab, source, data) {
       const payload = data.payload || {}
       if (data.update_target) {
         const existing = this._findWidgetMessage(tab, data.update_target)
@@ -3680,19 +3710,24 @@ const _chatStoreOptions = {
         )
         return
       }
-      this._addMsg(
-        tab,
-        _genericWidgetMessage(tab, eventId, {
-          ...payload,
-          interactive: !!data.interactive,
-          surface: data.surface || "chat",
-        }),
-      )
+      const message = _genericWidgetMessage(tab, eventId, {
+        ...payload,
+        interactive: !!data.interactive,
+        surface: data.surface || "chat",
+      })
+      this._addMsg(tab, message)
     },
 
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (target) _closeWidgetMessage(target, data.payload?.reason || data.reason || "")
+      closeLiveWidget(this, data)
+    },
+
+    /** Whether any of ``ids`` is an input this store sent since it was created. */
+    ownsInput(ids) {
+      if (!Array.isArray(ids) || !this._sentInputIds) return false
+      return ids.some((id) => this._sentInputIds.has(id))
     },
 
     _handleWidgetState(source, data) {
@@ -3704,6 +3739,7 @@ const _chatStoreOptions = {
 
     /** ``widget_ack``: legacy kinds map like ``ui_reply_ack``; generic widgets keep the last ack. */
     _handleWidgetAck(source, data) {
+      ackLiveWidget(this, data)
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
@@ -6385,6 +6421,7 @@ const _chatStoreOptions = {
      * new live instance afterwards.
      */
     unbindFromInstance() {
+      this._sentInputIds?.clear()
       this._cleanup()
       this._instanceGeneration++
       this._instanceId = null
@@ -6473,6 +6510,7 @@ const _chatStoreOptions = {
       }
       this._helloWatchStop?.()
       this._helloWatchStop = null
+      closeAllLiveWidgets(this)
       for (const { timer } of this._widgetStateTimers?.values() || []) clearTimeout(timer)
       this._widgetStateTimers?.clear()
       this._clearInlineUiTimers()
@@ -7181,6 +7219,7 @@ function _factoryFor(scope) {
       registerScopeDisposer(scope, (pinia) => {
         try {
           removeAttentionScope(scope)
+          useFn(pinia)._sentInputIds?.clear()
           useFn(pinia)._cleanup?.()
           disposeScopeStore(useFn(pinia), pinia)
         } catch {
