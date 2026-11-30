@@ -14,7 +14,6 @@ from kohakuvault import VectorKVault
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.memory.blocks import extract_batch
 from kohakuterrarium.session.memory.embedding import (
-    BaseEmbedder,
     NullEmbedder,
     create_embedder,
 )
@@ -193,9 +192,7 @@ def _prepare_events(store, names):
     return events
 
 
-def _resolve_embedder(store, provider, model, dimensions, embedder):
-    if embedder is not None:
-        return embedder, None
+def _resolve_embedder(store, provider, model, dimensions):
     saved = store.state.get("embedding_config")
     config = dict(saved) if isinstance(saved, dict) else {}
     for key, value in (
@@ -213,8 +210,7 @@ def _resolve_embedder(store, provider, model, dimensions, embedder):
 def _rebuild_indexes(store, memory, events, dims, policy, embedder, config):
     if policy == "rebuild":
         memory._set_embedder(embedder)
-        if config:
-            store.state["embedding_config"] = config
+        store.state["embedding_config"] = config
     elif policy == "drop":
         store.state["embedding_config"] = {"provider": "none"}
 
@@ -259,16 +255,19 @@ def rebuild_session_memory(
     provider: str | None = None,
     model: str | None = None,
     dimensions: int | None = None,
-    embedder: BaseEmbedder | None = None,
 ) -> RebuildResult:
-    """Rebuild offline; keep the Session stopped until maintenance succeeds."""
+    """Rebuild offline; keep the Session stopped until maintenance succeeds.
+
+    Vector rebuilding uses the saved embedding configuration with explicit
+    overrides, and persists the configuration used to construct the model.
+    """
     source = coerce_fs_path(path)
     if not source.is_file():
         raise FileNotFoundError(source)
     if vectors not in {"auto", "drop", "rebuild"}:
         raise ValueError("vectors must be auto, drop, or rebuild")
     if vectors != "rebuild" and any(
-        item is not None for item in (provider, model, dimensions, embedder)
+        item is not None for item in (provider, model, dimensions)
     ):
         raise ValueError("Embedding settings require --vectors rebuild")
 
@@ -298,11 +297,9 @@ def rebuild_session_memory(
             stack.callback(memory.close)
             names = _source_agents(store, memory, dims)
             events = _prepare_events(store, names)
-            config = None
+            embedder = config = None
             if policy == "rebuild":
-                embedder, config = _resolve_embedder(
-                    store, provider, model, dimensions, embedder
-                )
+                embedder, config = _resolve_embedder(store, provider, model, dimensions)
                 if isinstance(embedder, NullEmbedder) or embedder.dimensions <= 0:
                     raise RebuildRefused("Vector rebuild needs a real embedding model.")
             fts, vec = _rebuild_indexes(

@@ -1637,7 +1637,7 @@ class TestSessionIntegration:
             switched_store.close(update_status=False)
 
     async def test_memory_index_and_search_finds_exact_turn(
-        self, patched_llm, tmp_path
+        self, patched_llm, tmp_path, monkeypatch
     ):
         """Run an agent, then index + search its session memory.
 
@@ -1651,6 +1651,7 @@ class TestSessionIntegration:
         session_path = tmp_path / "seeker.kohakutr.v2"
 
         store = _new_store(session_path, config_path=config_path, agents=["seeker"])
+        store.state["embedding_config"] = {"provider": "model2vec", "model": "old"}
         patched_llm["script"] = [
             "I will note the authentication subsystem.",
             "Understood, the database migration is scheduled.",
@@ -1816,11 +1817,32 @@ class TestSessionIntegration:
         admission = try_fast(session_path, eligible=True)
         assert admission.reason == "ok"
         admission.lease.finish(source_released=True)
+
+        # A same-dimensional replacement uses the normal configuration factory.
+        # Negating the old vectors makes the two model spaces incompatible.
+        class ReplacementEmbedder(_HashEmbedder):
+            def encode(self, texts):
+                return -super().encode(texts)
+
+        replacement_config = {
+            "provider": "sentence-transformer",
+            "model": "replacement",
+            "dimensions": _HashEmbedder.dimensions,
+        }
+
+        def configured_embedder(config):
+            assert config == replacement_config
+            return ReplacementEmbedder()
+
+        monkeypatch.setattr(
+            "kohakuterrarium.session.memory.rebuild.create_embedder",
+            configured_embedder,
+        )
         rebuilt = await asyncio.to_thread(
             rebuild_session_memory,
             session_path,
             vectors="rebuild",
-            embedder=_HashEmbedder(),
+            **replacement_config,
         )
         assert rebuilt.fts_rows == rebuilt.vector_rows > 0
         for path in (session_path, rebuilt.backup):
@@ -1832,7 +1854,10 @@ class TestSessionIntegration:
         store = SessionStore(session_path)
         try:
             # Verify the persisted index before any live refresh can repair it.
-            index = SessionMemory(str(session_path), _HashEmbedder(), store=store)
+            saved_config = store.state["embedding_config"]
+            index = SessionMemory(
+                str(session_path), configured_embedder(saved_config), store=store
+            )
             try:
                 for mode in ("fts", "semantic", "hybrid"):
                     hits = index.search("RESUMED_BRANCH_REPLY", mode=mode)
@@ -1845,7 +1870,14 @@ class TestSessionIntegration:
             finally:
                 index.close()
             live = await store.run(live_memory_for_store, store)
-            hits = await search("RESUMED_BRANCH_REPLY")
+            hits, warning = await live.search(
+                "RESUMED_BRANCH_REPLY",
+                names=["seeker"],
+                config=saved_config,
+                create_embedder=configured_embedder,
+                mode="semantic",
+            )
+            assert warning is None and hits[0].content == "RESUMED_BRANCH_REPLY"
             hits = await live.attach_anchors(hits, "RESUMED_BRANCH_REPLY")
             window = await live.read_context(hits[0].anchor, before=0, after=0)
             assert window.events[0].content == "RESUMED_BRANCH_REPLY"
