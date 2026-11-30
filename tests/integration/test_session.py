@@ -30,56 +30,22 @@ import numpy as np
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.core.agent.history import message_history as _message_history_mod
+from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.conversation.continuation import (
-    persist_branch_view,
-    selected_branch_view,
-)
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
-from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
-from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_key
-from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.message import ImagePart, TextPart
-from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
-from kohakuterrarium.modules.output.widgets.service import WidgetMessage
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.modules.trigger.timer import TimerTrigger
-from kohakuterrarium.session.history import replay as _history_mod
-from kohakuterrarium.session.resume import resume as _resume_mod
-from kohakuterrarium.session.resume import branch as _resume_branch_mod
-from kohakuterrarium.session.attach.service import get_attach_state
-from kohakuterrarium.session.output.output import SessionOutput
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.errors import (
     AlreadyAttachedError,
     ForkNotStableError,
     NotAttachedError,
 )
-from kohakuterrarium.session.session import Session
-from kohakuterrarium.session.history.records import (
-    history_detail,
-    history_page,
-)
-
-from kohakuterrarium.session.history.replay import (
-    collect_branch_metadata,
-    collect_user_groups,
-    normalize_resumable_events,
-    replay_conversation,
-)
-from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.rebuild import rebuild_session_memory
-from kohakuterrarium.session.memory.async_search import live_memory_for_store
-from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
+from kohakuterrarium.session.history import replay as _history_mod
 from kohakuterrarium.session.migrations import (
     discover_versions,
     ensure_latest_version,
@@ -87,22 +53,56 @@ from kohakuterrarium.session.migrations import (
     migration_marker,
     path_for_version,
 )
+from kohakuterrarium.session.resume import async_flow as _resume_async_mod
+from kohakuterrarium.session.resume import branch as _resume_branch_mod
+from kohakuterrarium.session.resume import resume as _resume_mod
+from kohakuterrarium.session.session import Session
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
+from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.core.agent.history import message_history as _message_history_mod
+from kohakuterrarium.core.conversation.continuation import (
+    persist_branch_view,
+    selected_branch_view,
+)
+from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_key
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.session.attach.service import get_attach_state
+from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.session.history.records import (
+    history_detail,
+    history_page,
+)
+from kohakuterrarium.session.history.replay import (
+    collect_branch_metadata,
+    collect_user_groups,
+    normalize_resumable_events,
+    replay_conversation,
+)
+from kohakuterrarium.session.memory.async_search import live_memory_for_store
+from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.memory.rebuild import rebuild_session_memory
+from kohakuterrarium.session.occupancy.gate import try_fast
+from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.occupancy.gate import try_fast
-from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
+from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     detect_format_version,
 )
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -305,6 +305,7 @@ class TestSessionIntegration:
                     "completion_tokens": 45,
                     "total_tokens": 165,
                     "cached_tokens": 30,
+                    "reasoning_tokens": 18,
                 },
             )
             router.notify_activity(
@@ -316,6 +317,7 @@ class TestSessionIntegration:
                     "completion_tokens": 20,
                     "cached_tokens": 10,
                     "total_tokens": 100,
+                    "reasoning_tokens": 7,
                     "cost_usd": 0.0021,
                 },
             )
@@ -464,6 +466,10 @@ class TestSessionIntegration:
             router.remove_secondary(other)
             router.remove_secondary(web)
             assert renderer_changes == [{"kt.ui": 1}, {}]
+
+            # Turning a tool off is saved to the store at once.
+            assert agent.set_tool_enabled("echo", False) is True
+            assert store.state["scribe:disabled_tools"] == '["echo"]'
         finally:
             await agent.stop()
 
@@ -562,11 +568,13 @@ class TestSessionIntegration:
         token_evt = next(e for e in events if e["type"] == "token_usage")
         assert token_evt["prompt_tokens"] == 120
         assert token_evt["cached_tokens"] == 30
+        assert token_evt["reasoning_tokens"] == 18
         # The turn_token_usage payload carries the metadata's turn_index
         # in its body; the event's own ``turn_index`` field is stamped
         # by SessionOutput from the agent's live turn counter.
         turn_tok_evt = next(e for e in events if e["type"] == "turn_token_usage")
         assert turn_tok_evt["prompt_tokens"] == 80
+        assert turn_tok_evt["reasoning_tokens"] == 7
         sa_call = next(e for e in events if e["type"] == "subagent_call")
         assert sa_call["task"] == "dig into auth"
         sa_result = next(e for e in events if e["type"] == "subagent_result")
@@ -863,6 +871,8 @@ class TestSessionIntegration:
             reopened.close()
 
         resumed_agent, resumed_store = resume_agent(session_path)
+        # The saved tool switch is applied before the agent runs anything.
+        assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs
         # it). ``start()`` builds the compact manager, which restores
         # compact_count from the re-attached store.
@@ -935,6 +945,18 @@ class TestSessionIntegration:
             assert widgets.registry.get(widget_id).state == {"tip": 15}
             resumed_turn = str(resumed_agent.controller.conversation.to_messages())
             assert 'name="recalc"' in resumed_turn and '"tip": 18' in resumed_turn
+
+            # The switch is kept by name: an echo tool registered after the
+            # resume stays off and leaves the catalog until turned back on.
+            resumed_agent.add_tool(_EchoTool())
+            assert resumed_agent.is_tool_enabled("echo") is False
+            native_names = {
+                schema.name
+                for schema in resumed_agent.controller._get_native_tool_schemas()
+            }
+            assert "echo" not in native_names
+            assert resumed_agent.set_tool_enabled("echo", True) is True
+            assert resumed_store.state["scribe:disabled_tools"] == "[]"
         finally:
             await resumed_agent.stop()
             resumed_store.close()
@@ -1091,10 +1113,23 @@ class TestSessionIntegration:
         replay_counts = []
         replay_indexes = []
         replaying = False
+        checking_images = False
+        image_preflight_reads = []
+        image_policy = _resume_async_mod.apply_resume_image_policy
         replay = _resume_branch_mod.replay_with_settled_tools
+
+        def observe_image_policy(*args, **kwargs):
+            nonlocal checking_images
+            checking_images = True
+            try:
+                return image_policy(*args, **kwargs)
+            finally:
+                checking_images = False
 
         def observe_replay(events, **kwargs):
             nonlocal replaying
+            if checking_images:
+                return replay(events, **kwargs)
             replay_counts.append(len(events))
             replaying = True
             try:
@@ -1111,13 +1146,16 @@ class TestSessionIntegration:
 
         def observe_event_read(store, namespace, *args, **kwargs):
             if namespace == "scribe":
-                compact_restore_reads.append(namespace)
+                reads = (
+                    image_preflight_reads if checking_images else compact_restore_reads
+                )
+                reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
         def observe_index(events):
-            if preparing:
+            if preparing and not checking_images:
                 preparation_indexes.append([event.get("event_id") for event in events])
-            if replaying:
+            if replaying and not checking_images:
                 replay_indexes.append(tuple(map(id, events)))
             return index(events)
 
@@ -1131,6 +1169,9 @@ class TestSessionIntegration:
 
         with monkeypatch.context() as tracing:
             tracing.setattr(
+                _resume_async_mod, "apply_resume_image_policy", observe_image_policy
+            )
+            tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
             tracing.setattr(_resume_mod, "prepare_saved_snapshot", observe_prepare)
@@ -1140,6 +1181,8 @@ class TestSessionIntegration:
             tracing.setattr(SessionStore, "get_events", observe_event_read)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
+            assert image_preflight_reads == ["scribe"]
+            assert compact_restore_reads == ["scribe"]
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
@@ -1555,9 +1598,43 @@ class TestSessionIntegration:
             await resumed.run("continue after late completion")
             assert "echoed: late-checkpoint-result" in str(resumed_llm.last_messages)
             assert (resumed._turn_index, resumed._branch_id) == (3, 1)
+            resumed.set_tool_enabled("echo", False)
         finally:
             await resumed.stop()
             reopened.close(update_status=False)
+
+        # A tool turned off before a restart is off after it: hidden from
+        # the model, a call refused with a tool error, and back on demand.
+        switch_llm = ScriptedLLM(
+            [
+                "[/echo]while off[echo/]",
+                "the echo tool is off",
+                "[/echo]back on[echo/]",
+                "the echo tool ran again",
+            ]
+        )
+        switched, switched_store = await resume_agent_async(
+            background_path,
+            llm=switch_llm,
+            input_module=NoneInput(),
+            output_module=NoneOutput(),
+        )
+        try:
+            assert switched.disabled_tools == frozenset({"echo"})
+            switched.add_tool(_EchoTool())
+            assert switched.is_tool_enabled("echo") is False
+            await switched.start()
+            await switched.run("call echo while it is off")
+            refusal = str(switch_llm.call_log[1])
+            assert "Tool 'echo' is turned off for this agent" in refusal
+            assert "echoed: while off" not in refusal
+            assert switched.set_tool_enabled("echo", True) is True
+            assert switched_store.state["plain:disabled_tools"] == "[]"
+            await switched.run("call echo again")
+            assert "echoed: back on" in str(switch_llm.last_messages)
+        finally:
+            await switched.stop()
+            switched_store.close(update_status=False)
 
     async def test_memory_index_and_search_finds_exact_turn(
         self, patched_llm, tmp_path

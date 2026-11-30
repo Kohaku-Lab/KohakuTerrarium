@@ -46,6 +46,8 @@ vi.mock("@/components/status/StatusDashboard.vue", () => ({
   default: stub("StatusDashboard"),
 }))
 
+const { DEFAULT_PRESET_ID, registerBuiltinPanels } = await import("./layoutPanels.js")
+
 let storage
 
 beforeEach(() => {
@@ -65,8 +67,7 @@ afterEach(() => {
 })
 
 describe("layoutPanels — registerBuiltinPanels", () => {
-  it("registers every panel id", async () => {
-    const { registerBuiltinPanels } = await import("./layoutPanels.js")
+  it("registers every panel id", () => {
     registerBuiltinPanels()
     const store = useLayoutStore()
     const expected = [
@@ -91,8 +92,7 @@ describe("layoutPanels — registerBuiltinPanels", () => {
     }
   })
 
-  it("registers default presets with tree field", async () => {
-    const { registerBuiltinPanels } = await import("./layoutPanels.js")
+  it("registers default presets with tree field", () => {
     registerBuiltinPanels()
     const store = useLayoutStore()
     for (const id of ["chat-focus", "workspace", "multi-creature", "canvas", "debug", "settings"]) {
@@ -103,8 +103,7 @@ describe("layoutPanels — registerBuiltinPanels", () => {
     }
   })
 
-  it("pairs the session graph with the chat in the team preset", async () => {
-    const { registerBuiltinPanels } = await import("./layoutPanels.js")
+  it("pairs the session graph with the chat in the team preset", () => {
     registerBuiltinPanels()
     const store = useLayoutStore()
     expect(leaves(store.allPresets.team.tree)).toEqual(["graph", "chat"])
@@ -117,8 +116,7 @@ describe("layoutPanels — registerBuiltinPanels", () => {
     return out
   }
 
-  it("chat-focus is the default and pairs the status rail with creature state", async () => {
-    const { DEFAULT_PRESET_ID, registerBuiltinPanels } = await import("./layoutPanels.js")
+  it("chat-focus is the default and pairs the status rail with creature state", () => {
     registerBuiltinPanels()
     const store = useLayoutStore()
     expect(DEFAULT_PRESET_ID).toBe("chat-focus")
@@ -131,8 +129,7 @@ describe("layoutPanels — registerBuiltinPanels", () => {
     expect(right.ratio).toBeLessThan(50)
   })
 
-  it("hides legacy aliases from the picker but keeps them resolvable", async () => {
-    const { registerBuiltinPanels } = await import("./layoutPanels.js")
+  it("hides legacy aliases from the picker but keeps them resolvable", () => {
     registerBuiltinPanels()
     const store = useLayoutStore()
     for (const id of ["file-tree", "editor-status"]) {
@@ -144,8 +141,7 @@ describe("layoutPanels — registerBuiltinPanels", () => {
     expect(visible).toContain("drives")
   })
 
-  it("gives every visible panel a distinct label and a description", async () => {
-    const { registerBuiltinPanels } = await import("./layoutPanels.js")
+  it("gives every visible panel a distinct label and a description", () => {
     registerBuiltinPanels()
     const store = useLayoutStore()
     const labels = store.visiblePanelList.map((p) => p.label)

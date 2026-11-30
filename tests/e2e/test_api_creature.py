@@ -21,7 +21,7 @@ observable state at every milestone. The call sequence mirrors
   ``sessionAPI.listActive`` / ``getActive`` → the
   ``/ws/sessions/.../chat`` attach (multi-turn stream + a tool-call
   turn) → ``terrariumAPI.switchCreatureModel`` /
-  ``moduleAPI.toggle`` (plugin) / ``terrariumAPI.patchScratchpad`` →
+  ``moduleAPI.toggle`` (plugin, then a tool) / ``terrariumAPI.patchScratchpad`` →
   ``terrariumAPI.interruptCreature`` → ``terrariumAPI.getHistory`` →
   ``agentAPI.regenerate`` / ``agentAPI.editMessage`` +
   ``creature_branches`` → ``sessionAPI.stopActive``.
@@ -350,6 +350,33 @@ class TestApiCreatureJourney:
         resp = client.get(f"/api/sessions/{session_id}/creatures/{creature_id}/plugins")
         assert resp.status_code == 200
         assert {p["name"]: p["enabled"] for p in resp.json()}["budget"] is True
+
+        # 5b'. Tool switch (frontend: moduleAPI.list / moduleAPI.toggle).
+        #      Every tool is a module with its origin; toggling one turns
+        #      it off for this creature and drops it from the system prompt.
+        modules_url = f"/api/sessions/{session_id}/creatures/{creature_id}/modules"
+        prompt_url = f"/api/sessions/{session_id}/creatures/{creature_id}/system-prompt"
+        resp = client.get(modules_url)
+        assert resp.status_code == 200
+        tools = {m["name"]: m for m in resp.json()["modules"] if m["type"] == "tool"}
+        assert tools["scratchpad"]["enabled"] is True
+        assert tools["scratchpad"]["origin"] == {
+            "kind": "builtin",
+            "name": "",
+            "label": "builtin",
+        }
+        assert "`scratchpad`" in client.get(prompt_url).json()["text"]
+        resp = client.post(f"{modules_url}/tool/scratchpad/toggle")
+        assert resp.status_code == 200
+        assert resp.json() == {"name": "scratchpad", "enabled": False, "warning": ""}
+        resp = client.get(modules_url)
+        tools = {m["name"]: m for m in resp.json()["modules"] if m["type"] == "tool"}
+        assert tools["scratchpad"]["enabled"] is False
+        assert "`scratchpad`" not in client.get(prompt_url).json()["text"]
+        assert client.post(f"{modules_url}/tool/no_such_tool/toggle").status_code == 404
+        resp = client.post(f"{modules_url}/tool/scratchpad/toggle")
+        assert resp.json()["enabled"] is True
+        assert "`scratchpad`" in client.get(prompt_url).json()["text"]
 
         # 5c. Scratchpad patch (frontend: terrariumAPI.patchScratchpad).
         resp = client.patch(
@@ -842,6 +869,33 @@ class TestApiCreatureJourney:
         saved_name = saved["name"]
         assert "alice" in saved["agents"]
 
+        # Projects (frontend: History rail): found, renamed (saved), used as a
+        # session-list filter and label, then forgotten back to found.
+        assert saved["pwd"]
+        found = client.get("/api/projects").json()["projects"]
+        assert [
+            (p["saved"], p["session_count"], p["running_count"]) for p in found
+        ] == [(False, 1, 1)]
+        project = found[0]
+        assert saved["project"] == {"id": project["id"], "name": project["name"]}
+        resp = client.patch(
+            f"/api/projects/{project['id']}", json={"name": "Journey", "pinned": True}
+        )
+        assert resp.status_code == 200
+        assert (resp.json()["saved"], resp.json()["name"]) == (True, "Journey")
+        scoped = client.get("/api/sessions", params={"project": project["id"]}).json()
+        assert [row["name"] for row in scoped["sessions"]] == [saved_name]
+        assert scoped["sessions"][0]["project"]["name"] == "Journey"
+        assert (
+            client.get("/api/sessions", params={"project": "none"}).json()["total"] == 0
+        )
+        live_rows = [r for r in client.get("/api/sessions/open").json() if r["is_live"]]
+        assert [r["project"]["name"] for r in live_rows] == ["Journey"]
+        resp = client.delete(f"/api/projects/{project['id']}")
+        assert resp.json() == {"status": "forgotten", "id": project["id"]}
+        again = client.get("/api/projects").json()["projects"]
+        assert [(p["id"], p["saved"]) for p in again] == [(project["id"], False)]
+
         assert session_id != saved_name
         resp = client.get(
             f"/api/sessions/{session_id}/memory/search",
@@ -954,7 +1008,10 @@ class TestApiCreatureJourney:
         with closing(SessionStore(saved_path, writer_lock=True)):
             resp = client.post(f"/api/sessions/{saved_name}/resume")
             assert resp.status_code == 409, resp.text
-            assert "already open for writing" in resp.json()["detail"]
+            assert (
+                f"Session is open in this process (pid {os.getpid()}):"
+                in resp.json()["detail"]
+            )
             assert client.get("/api/sessions/active").json() == []
 
         # Resume from disk (frontend: sessionAPI.resume).

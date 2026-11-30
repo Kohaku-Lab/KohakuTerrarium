@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "KohakuTerrarium"
-version = "2.2.3"
+version = "2.2.4"
 description = "A universal agent framework for building self-driven AI agents and multi-agent teams"
 authors = [
     { name = "Shih-Ying Yeh (KohakuBlueLeaf)", email = "apolloyeh0123@gmail.com" },
@@ -28,7 +28,8 @@ classifiers = [
 dependencies = [
     # Core
     "httpx>=0.27.0",
-    "openai>=2.0.0",
+    # 2.32.0 is the first SDK whose responses.connect() takes max_retries.
+    "openai>=2.32.0",
     "anthropic>=1.0.0,<2",
     # Pinned <2.13 to match the pydantic-core Android wheel we ship.
     "pydantic>=2.12.0,<2.13",
@@ -148,6 +149,11 @@ browser = [
     "crawl4ai>=0.8.0",
 ]
 
+# The browser plugin's interactive Chromium (then: playwright install chromium).
+browser-use = [
+    "playwright>=1.64",
+]
+
 # Everything, including pytorch-based embeddings.
 embeddings-heavy = [
     "sentence-transformers>=5.0.0",
@@ -165,7 +171,7 @@ ktui = [
 ]
 
 full = [
-    "KohakuTerrarium[demo,browser,embeddings-heavy,desktop,litellm,ktui,antigravity]",
+    "KohakuTerrarium[demo,browser,browser-use,embeddings-heavy,desktop,litellm,ktui,antigravity]",
 ]
 
 # Testing and linting.
@@ -220,7 +226,7 @@ select = ["F401", "F841", "PLW1514"]
 [tool.briefcase]
 project_name = "KohakuTerrarium"
 bundle = "com.kohaku.terrarium"
-version = "2.2.3"
+version = "2.2.4"
 url = "https://github.com/Kohaku-Lab/KohakuTerrarium"
 author = "Shih-Ying Yeh (KohakuBlueLeaf)"
 author_email = "apolloyeh0123@gmail.com"
@@ -291,7 +297,7 @@ min_os_version = "26"
 target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
-version_code = "20203000"
+version_code = "20204000"
 # arm64-v8a only — covers ~99% of physical devices; x86_64 also tripped a
 # Chaquopy cross-ABI URL-ref resolution quirk.
 android_abis = ["arm64-v8a"]

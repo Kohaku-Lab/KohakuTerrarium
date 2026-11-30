@@ -77,6 +77,10 @@ from kohakuterrarium.session.resume import branch as resume_branch
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.resume.images import (
+    MissingResumeImagesError,
+    MissingResumeImagesWarning,
+)
 from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.session.resume.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
@@ -1064,6 +1068,34 @@ async def _exercise_direct_media_history(tmp_path, monkeypatch):
                 await restored.stop()
                 store.close()
 
+            next(
+                path
+                for path in Path(saved_path).with_suffix(".artifacts").rglob("*.png")
+            ).unlink()
+            with pytest.raises(MissingResumeImagesError) as blocked:
+                await Terrarium.resume(saved_path, missing_images="error")
+            report = blocked.value.report
+            assert report.detail()["artifacts"] == report.detail()["repairable"] == 1
+            with pytest.warns(MissingResumeImagesWarning):
+                warned = await Terrarium.resume(saved_path, missing_images="warn")
+            await warned.shutdown()
+            with pytest.raises(MissingResumeImagesError) as still_missing:
+                await Terrarium.resume(saved_path, missing_images="error")
+            continued_llm = ScriptedLLM(["continued after repair"])
+            async with await Terrarium.resume(
+                saved_path,
+                llm=continued_llm,
+                missing_images="error",
+                image_repair_confirmation=still_missing.value.report.confirmation,
+            ) as repaired:
+                (creature,) = repaired.list_creatures()
+                assert (
+                    await creature.run("continue with the surviving image")
+                ).text == "continued after repair"
+                assert "Historical image unavailable" in str(
+                    continued_llm.last_messages
+                )
+
 
 async def _exercise_assistant_media_history(tmp_path):
     """Replay assistant-generated media, including post-LLM rewrite, across branches."""
@@ -1619,6 +1651,9 @@ class TestCoreIntegration:
                         match="snapshot and blob",
                     ),
                     ScriptEntry("processed media", match="caption-for-the-snapshot"),
+                    # Turn 7b: the model calls a tool that is turned off.
+                    ScriptEntry("[/fail][fail/]", match="fail while off"),
+                    ScriptEntry("fail is off", match="is turned off for this agent"),
                     # Turn 8: framework commands — ##jobs## lists jobs,
                     # ##info## fetches a tool's docs, ##read_job## on a
                     # ghost id errors, ##info## on an unknown tool errors.
@@ -1788,6 +1823,34 @@ class TestCoreIntegration:
                 if j.job_id.startswith("huge_")
             )
             assert huge_status.state.value == "done"
+
+            # --- Turn 7b: a tool turned off is hidden and refused -------
+            # ``/module disable`` through the service (the web / Lab path)
+            # turns the tool off: it leaves the schemas the model gets, a
+            # call is refused with a tool error, and toggling turns it on.
+            service = LocalTerrariumService(engine)
+            off = await service.execute_command("solo", "module", "disable fail")
+            assert off["output"] == "Tool 'fail' turned off."
+            assert agent.disabled_tools == frozenset({"fail"})
+            schema_names = {s.name for s in agent.controller._get_native_tool_schemas()}
+            assert "fail" not in schema_names and "echo" in schema_names
+            listed = {
+                (m["type"], m["name"]): m for m in await service.list_modules("solo")
+            }
+            assert listed[("tool", "fail")]["enabled"] is False
+            assert listed[("tool", "fail")]["origin"]["label"] == "builtin"
+            failures_before = convo7.count("deliberate failure")
+            out7b = await _drain_chat(creature, "call fail while off")
+            assert "fail is off" in out7b
+            convo7b = " ".join(
+                m.get_text_content()
+                for m in agent.controller.conversation.get_messages()
+            )
+            assert "Tool 'fail' is turned off for this agent" in convo7b
+            assert convo7b.count("deliberate failure") == failures_before
+            on = await service.toggle_module("solo", "tool", "fail")
+            assert on == {"name": "fail", "enabled": True, "warning": ""}
+            assert agent.is_tool_enabled("fail") is True
 
             # --- Turn 8: framework commands resolve inline --------------
             # ``[/jobs]`` / ``[/info]`` / ``[/read_job]`` are framework
@@ -2400,6 +2463,82 @@ class TestCoreIntegration:
             await _drain_chat(budget_creature, "beta request")
             assert b_agent.is_running is False
         assert budget_creature.is_running is False
+
+        # --- A fourth creature: compaction abandoned by a bounded stop ---
+        # The summarizer swallows the stop's cancellation and finishes after
+        # the deadline sealed the conversation: nothing may splice or persist.
+        sealed_creature, _ = make_creature(
+            script=[
+                ScriptEntry(f"sealed answer {word}", match=word)
+                for word in ("one", "two", "three", "four", "five")
+            ],
+            compact={
+                "max_tokens": 100,
+                "threshold": 0.5,
+                "target": 0.2,
+                "keep_recent_turns": 1,
+                "cooldown_seconds": 0.0,
+            },
+            creature_id="sealed_compact",
+        )
+        s_agent = sealed_creature.agent
+        sealed_dir = s_agent.config.agent_path / "sealed-runs"
+        async with Terrarium(session_dir=sealed_dir) as engine_s:
+            await engine_s.add_creature(sealed_creature)
+            for word in ("one", "two", "three", "four"):
+                await _drain_chat(sealed_creature, f"turn {word}")
+            s_manager = s_agent.compact_manager
+            s_store = s_agent.session_store
+            s_conversation = s_agent.controller.conversation
+            entered, release = asyncio.Event(), asyncio.Event()
+
+            async def stubborn_summarize(text):
+                entered.set()
+                while not release.is_set():
+                    try:
+                        await release.wait()
+                    except asyncio.CancelledError:
+                        continue
+                return "ABANDONED_SUMMARY"
+
+            s_manager._summarize = stubborn_summarize
+            await s_store.run(lambda: None)
+            persisted_before = s_store.load_conversation(s_agent.config.name)
+            history_before = s_conversation.snapshot_messages()
+            assert persisted_before
+            s_agent.controller._last_usage = {"prompt_tokens": 5000}
+            s_agent._maybe_trigger_compact(s_agent.controller)
+            stubborn_task = s_manager._compact_task
+            assert stubborn_task is not None
+            await asyncio.wait_for(entered.wait(), 5)
+            with pytest.raises(ShutdownIncompleteError) as sealed_info:
+                await s_agent.stop(grace=0.3)
+            assert sealed_info.value.report.abandoned
+            assert s_conversation.sealed
+            assert s_agent.output_router.revoked
+            release.set()
+            await asyncio.wait_for(
+                asyncio.gather(stubborn_task, return_exceptions=True), 5
+            )
+            await wait_until(
+                lambda: not s_agent._shutdown_state.live_abandoned(), timeout=5
+            )
+            await s_store.run(lambda: None)
+            assert s_conversation.snapshot_messages() == history_before
+            assert s_store.load_conversation(s_agent.config.name) == persisted_before
+            assert "ABANDONED_SUMMARY" not in str(
+                s_store.load_conversation(s_agent.config.name)
+            )
+            assert not any(
+                event["type"] == "compact_complete"
+                for event in s_store.get_events(s_agent.config.name)
+            )
+            assert s_manager._compact_count == 0
+            assert not s_manager.is_compacting
+            assert s_manager._compact_task is None
+            with pytest.raises(ShutdownIncompleteError) as settled:
+                await s_agent.stop()
+            assert settled.value.report.terminated
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is

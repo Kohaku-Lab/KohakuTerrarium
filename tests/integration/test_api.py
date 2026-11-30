@@ -68,6 +68,7 @@ from kohakuterrarium.studio.sessions.memory import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.testing.mcp_http import bearer_mcp_server
 from tests.helpers.kt_biome import find_kt_biome_source
 from tests.helpers.pet_archive import pet_archive
 from tests.helpers.resume_metadata_contention import resume_with_metadata_contention
@@ -673,6 +674,42 @@ class TestApiIntegration:
         )
         assert resp.status_code == 404
 
+        # Repair duplicate provider keys through the raw editor. Inventory
+        # and default selection must surface the error without changing the file.
+        raw_profiles = "/api/settings/config-files/llm_profiles/content"
+        first = "presets:\n  openai:\n    manual-a: {model: a}\n"
+        second = "    manual-b: {model: b}\n"
+        uploaded = client.put(
+            raw_profiles, json={"content": first + "  openai:\n" + second}
+        )
+        assert uploaded.status_code == 200
+        choose_b = {"name": "openai/manual-b"}
+        for response in (
+            client.get("/api/configs/models"),
+            client.post("/api/settings/default-model", json=choose_b),
+        ):
+            assert response.status_code == 400
+            assert (
+                response.json()["detail"]
+                == "Duplicate mapping key in llm_profiles.yaml on line 4."
+            )
+        assert client.get(raw_profiles).json()["sha256"] == uploaded.json()["sha256"]
+
+        assert (
+            client.put(raw_profiles, json={"content": first + second}).status_code
+            == 200
+        )
+        assert (
+            client.post("/api/settings/default-model", json=choose_b).status_code == 200
+        )
+        inventory = client.get("/api/configs/models")
+        assert inventory.status_code == 200
+        assert {
+            row["name"]: (row["model"], row["is_default"])
+            for row in inventory.json()
+            if row["source"] == "user"
+        } == {"manual-a": ("a", False), "manual-b": ("b", True)}
+
         # Identity write round-trip the Settings → Models pane commits:
         # register a backend, add a profile under it, then click a row to
         # make it the default.
@@ -722,6 +759,77 @@ class TestApiIntegration:
         resp = client.get("/api/settings/mcp")
         assert resp.status_code == 200
         assert "servers" in resp.json()
+
+        # The Settings > MCP flow against a real token-protected
+        # streamable-HTTP server: add with ``${VAR}`` in the header, Test,
+        # switch transports through the edit dialog's PATCH, Test again.
+        mcp_token = "it-api-s3cret"
+        monkeypatch.setenv("KT_IT_API_MCP_TOKEN", mcp_token)
+        with bearer_mcp_server(mcp_token) as mcp_base:
+            mcp_url = f"{mcp_base}/mcp"
+            resp = client.post(
+                "/api/settings/mcp",
+                json={
+                    "name": "sandbox",
+                    "transport": "streamable_http",
+                    "url": mcp_url,
+                    "headers": {"Authorization": "Bearer ${KT_IT_API_MCP_TOKEN}"},
+                },
+            )
+            assert resp.status_code == 200, resp.text
+            listed = client.get("/api/settings/mcp")
+            assert mcp_token not in listed.text
+            sandbox = next(
+                s for s in listed.json()["servers"] if s["name"] == "sandbox"
+            )
+            assert sandbox["headers"] == {
+                "Authorization": "Bearer ${KT_IT_API_MCP_TOKEN}"
+            }
+            probe = client.post("/api/settings/mcp/sandbox/test").json()
+            assert probe["ok"] is True, probe
+            assert probe["tool_count"] == 1
+
+            resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
+            assert resp.status_code == 200, resp.text
+            probe = client.post("/api/settings/mcp/sandbox/test").json()
+            assert probe["ok"] is False
+            assert probe["error"] == (
+                f"MCP server sandbox: HTTP 400 Bad Request from {mcp_url}; the server "
+                "may speak streamable HTTP: try the streamable_http transport"
+            )
+            assert probe["elapsed_ms"] < 5000
+
+            resp = client.patch(
+                "/api/settings/mcp/sandbox",
+                json={
+                    "transport": "streamable_http",
+                    "headers": {"Authorization": "Bearer wrong"},
+                },
+            )
+            assert resp.status_code == 200, resp.text
+            probe = client.post("/api/settings/mcp/sandbox/test").json()
+            assert probe["error"] == (
+                f"MCP server sandbox: HTTP 401 Unauthorized from {mcp_url}; "
+                "check the headers/token"
+            )
+            assert probe["elapsed_ms"] < 5000
+
+            resp = client.patch(
+                "/api/settings/mcp/sandbox",
+                json={"headers": {"Authorization": "Bearer ${KT_IT_API_MCP_UNSET}"}},
+            )
+            monkeypatch.delenv("KT_IT_API_MCP_UNSET", raising=False)
+            probe = client.post("/api/settings/mcp/sandbox/test").json()
+            assert probe["error"] == (
+                "environment variable KT_IT_API_MCP_UNSET is not set "
+                "(used in headers of server sandbox)"
+            )
+            resp = client.patch(
+                "/api/settings/mcp/sandbox", json={"transport": "websocket"}
+            )
+            assert resp.status_code == 422
+            resp = client.delete("/api/settings/mcp/sandbox")
+            assert resp.status_code == 200
 
         # Drive settings endpoints (Phase H). Local target (no ``node``) resolves
         # against the host's own config home + engine.
@@ -2244,6 +2352,37 @@ class TestApiIntegration:
         assert "historic source only" in str(historical.json())
         assert "second turn please" not in str(historical.json())
         assert client.delete("/api/sessions/retired-source").status_code == 200
+
+        assert client.delete(f"/api/sessions/active/{resumed_id}").status_code == 200
+        image_url = (tmp_path / "missing-photo.png").as_uri()
+        saved_store = SessionStore(target_path, writer_lock=True)
+        try:
+            saved_store.append_event(
+                "alice",
+                "user_message",
+                {"content": [{"type": "image_url", "image_url": {"url": image_url}}]},
+                turn_index=3,
+                branch_id=1,
+                parent_branch_path=[(1, 1), (2, 1)],
+            )
+            saved_store.append_event(
+                "alice", "processing_end", {}, turn_index=3, branch_id=1
+            )
+        finally:
+            saved_store.close(update_status=False)
+        resume_url = f"/api/sessions/{saved_name}/resume"
+        blocked = client.post(resume_url)
+        assert blocked.status_code == 409, blocked.text
+        issue = blocked.json()["detail"]
+        assert issue["code"] == "missing_resume_images"
+        assert issue["total"] == issue["files"] == issue["repairable"] == 1
+        assert issue["examples"][0]["url"] == image_url
+        assert client.get("/api/sessions/active").json() == []
+        accepted = client.post(
+            resume_url, json={"image_repair_confirmation": issue["confirmation"]}
+        )
+        assert accepted.status_code == 200, accepted.text
+        resumed_id = accepted.json()["instance_id"]
 
         # Resuming a session that does not exist on disk → 404.
         resp = client.post("/api/sessions/no-such-session/resume")

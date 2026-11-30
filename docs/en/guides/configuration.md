@@ -73,11 +73,21 @@ one page at a time. If the endpoint rejects listing, the picker shows the error.
 Saved presets stay local and can be selected by their full `provider/name`
 even when the catalog is offline.
 
-In the desktop or web chat model switcher, select a provider to see its
-current catalog by display name and API model ID. **Refresh** checks that
-provider again. **Save & switch** creates a preset for the chosen model and
-applies it to the selected creature. **Saved presets** includes your existing
-profiles and their custom settings, including when the provider is offline.
+In the desktop or web chat switcher, a provider with user presets opens on
+**Saved presets**. Choose **Provider models** to browse the endpoint, or
+**Saved presets** to choose a local configuration. The switcher keeps your
+explicit choice when you move to another provider that supports it.
+Saved presets remain visible when discovery is offline.
+
+A saved preset is identified by `provider/name`. When a catalog suggestion
+has the same name as your preset, switching uses your preset's model and
+settings. Multiple names can point to the same model ID with different
+context limits or variations. Choose the desired name in **Saved presets**.
+**Save & switch** creates a preset when you select a new model.
+To keep both targets after a name collision, open **Settings → Models → New →
+Blank preset**. Choose the same provider, enter a different preset name and
+the model ID from the catalog, then save. You can now switch between the two
+names in **Saved presets**.
 
 In `kt-cli` or `kt-tui`, open `/config`, choose **Browse provider models**,
 filter the provider’s catalog, and confirm the preset. Open `/model` to select it.
@@ -93,7 +103,8 @@ kt config llm show deepseek/MODEL_ID
 
 ### GPT-6 through Codex OAuth
 
-After `kt login codex`, select `codex/gpt-6.1-sol`, `codex/gpt-6-sol`,
+After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
+`codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`, `codex/gpt-6-sol`,
 `codex/gpt-6-luna`, or `codex/gpt-6-astra`. Model availability still depends
 on the account and rollout; a local preset does not grant access. See the
 [official Codex model documentation](https://learn.chatgpt.com/docs/models).
@@ -103,10 +114,12 @@ controller:
   llm: codex/gpt-6.1-sol@reasoning=high,speed=fast
 ```
 
-The added Sol and Luna presets default to medium reasoning and a conservative
-272K operating context. `context=1m` opts into the existing larger-context
-variation. This operating limit controls KT's compaction threshold, not the
-model's advertised API context size. Astra's existing defaults are unchanged.
+The GPT-6 and GPT-6.1 Sol and Luna presets default to medium reasoning and a
+conservative 272K operating context; GPT-6.2 Sol and GPT-6.1 Terra use the
+catalog's 500K, GPT-6.2 Astra its 272K. `context=<size>` (for example
+`context=1m` or `context=700000`) picks any other budget. This operating limit
+controls KT's compaction threshold, not the model's advertised API context
+size; the presets record the 1M window as `context_window`. Astra's existing defaults are unchanged.
 GPT-6 Sol and GPT-6.1 Sol expose low through ultra reasoning; Luna stops at max.
 These are subscription controls, separate from direct OpenAI API settings.
 Existing aliases such as `sol` continue to resolve to their previous models;

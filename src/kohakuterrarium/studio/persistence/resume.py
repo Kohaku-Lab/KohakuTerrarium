@@ -16,6 +16,7 @@ from kohakuterrarium.session.migrations import (
     path_for_version,
 )
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
+from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
@@ -70,6 +71,8 @@ async def resume_session(
     workspace_overrides: dict[str, str] | None = None,
     llm: str | None = None,
     restore_runs: bool = True,
+    missing_images: MissingImagesPolicy = "warn",
+    image_repair_confirmation: str | None = None,
 ) -> Session:
     """Adopt a saved session and register it with Studio lifecycle state.
 
@@ -92,6 +95,8 @@ async def resume_session(
         pwd=pwd_override,
         workspace_overrides=workspace_overrides,
         llm=llm,
+        missing_images=missing_images,
+        image_repair_confirmation=image_repair_confirmation,
     )
 
     # Lifecycle registries must contain resumed graphs so listing and lookup
@@ -108,7 +113,7 @@ async def resume_session(
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),
-        "has_root": kind == "terrarium" and bool(meta.get("terrarium_creatures")),
+        "has_root": kind == "terrarium" and _graph_has_recipe_root(engine, sid),
         "resumed_from": str(path),
     }
     if store is not None:
@@ -144,6 +149,18 @@ def _read_classes_or_empty(path: Path) -> dict[str, str]:
             error=str(exc),
         )
         return {}
+
+
+def _graph_has_recipe_root(engine, sid: str) -> bool:
+    """Whether the resumed graph holds the privileged creature a recipe ``root:`` builds."""
+    for cid in engine.get_graph(sid).creature_ids:
+        try:
+            creature = engine.get_creature(cid)
+        except KeyError:
+            continue
+        if creature.name == "root" and getattr(creature, "is_privileged", False):
+            return True
+    return False
 
 
 def _first_agent_name(meta: dict) -> str | None:

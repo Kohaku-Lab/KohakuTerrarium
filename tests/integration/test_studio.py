@@ -43,39 +43,46 @@ import numpy as np
 import pytest
 import yaml
 from kohakuvault import KVault
+from PIL import Image
 
 import kohakuterrarium.session.vault.io as vault_io
-from kohakuterrarium.studio.identity.module_defaults import patch_defaults
+from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
+from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
     SessionError,
     SessionNotFoundError,
 )
-from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
-from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
+from kohakuterrarium.session import job_reaper, run_state
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.packages.locations import ensure_local_project
-from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.occupancy.gate import GATE, try_fast
-from kohakuterrarium.studio.identity.grok import subscription as grok_subscription
+from kohakuterrarium.studio.identity import antigravity
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
-from kohakuterrarium.studio.persistence.session_index import close_session_index
-from kohakuterrarium.studio.sessions.memory import search as _session_memory_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
-from kohakuterrarium.utils.file.lock import FileLock
-from kohakuterrarium.session import job_reaper, run_state
+from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.resume.images import (
+    MissingResumeImagesError,
+    inspect_resume_images,
+)
+from kohakuterrarium.studio.identity.grok import subscription as grok_subscription
+from kohakuterrarium.studio.identity.module_defaults import patch_defaults
+from kohakuterrarium.studio.persistence.projects import normalize_path, project_id
+from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.studio.sessions.memory import search as _session_memory_mod
+from kohakuterrarium.utils.file.lock import FileLock
+from kohakuterrarium.studio.catalog.packages.scan import scan_creatures_in_dirs
+from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
 
 from tests.helpers.antigravity_usage import install_quota_script, assert_quota
 from tests.helpers.kt_biome import find_kt_biome_source
-from kohakuterrarium.studio.identity import antigravity
 
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
@@ -173,7 +180,7 @@ def isolated_paths(tmp_path, monkeypatch):
 
 
 async def _drain_chat(
-    studio: Studio, session_id: str, creature_id: str, msg: str
+    studio: Studio, session_id: str, creature_id: str, msg: str | list[dict]
 ) -> str:
     """Consume ``sessions.chat.chat`` to completion — the documented drive."""
     chunks: list[str] = []
@@ -229,8 +236,6 @@ class TestStudioIntegration:
         workspace_root = isolated_paths["tmp_path"] / "workspace"
         workspace_root.mkdir()
         session_dir = isolated_paths["session_dir"]
-
-        from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 
         async with Studio() as studio:
             # --- editors: scaffold + edit a workspace creature ----------
@@ -468,7 +473,12 @@ class TestStudioIntegration:
                 "tool", "web_search", {"fallback": "duckduckgo", "need_content": True}
             )
             patch_defaults("plugin", "budget", {"walltime_budget": {"hard": 300}})
-            session = await studio.sessions.start_creature(str(creature_dir))
+            project_root = (isolated_paths["tmp_path"] / "repo-x").resolve()
+            app_dir = project_root / "app"
+            app_dir.mkdir(parents=True)
+            session = await studio.sessions.start_creature(
+                str(creature_dir), pwd=str(app_dir)
+            )
             initialized = studio.sessions.find_creature(
                 session.session_id, "scout"
             ).agent
@@ -553,6 +563,14 @@ class TestStudioIntegration:
                 )
                 is False
             )
+
+            # --- persistence.projects: the running session's folder is a
+            # found project before anything is saved.
+            live_projects = studio.persistence.projects.list()
+            assert [
+                (p["path"], p["saved"], p["running_count"])
+                for p in live_projects["projects"]
+            ] == [(str(app_dir), False, 1)]
 
             # Stop the session — flushes + closes the .kohakutr file.
             await studio.sessions.stop(session_id)
@@ -876,6 +894,41 @@ class TestStudioIntegration:
             both = studio.persistence.list(refresh=True)
             assert {saved_stem, fork_stem} <= {e["name"] for e in both}
 
+            # --- persistence.projects: group, save, filter, forget ------
+            projects_ns = studio.persistence.projects
+            app_id = project_id("", normalize_path(str(app_dir), "")[1])
+            found = projects_ns.list()
+            assert [
+                (p["id"], p["saved"], p["session_count"], p["running_count"])
+                for p in found["projects"]
+            ] == [(app_id, False, 2, 0)]
+            assert found["unassigned"]["session_count"] == 0
+            # Saving the parent folds the app sessions into it (deepest wins).
+            parent = projects_ns.add(str(project_root) + "/", name="Repo X")
+            assert (parent["path"], parent["session_count"]) == (str(project_root), 2)
+            assert [p["id"] for p in projects_ns.list()["projects"]] == [parent["id"]]
+            pinned = projects_ns.update(parent["id"], pinned=True)
+            assert (pinned["pinned"], pinned["name"]) == (True, "Repo X")
+            in_project = studio.persistence.list(project=parent["id"])
+            assert {e["name"] for e in in_project} == {saved_stem, fork_stem}
+            assert {e["project"]["name"] for e in in_project} == {"Repo X"}
+            assert studio.persistence.list(project="none") == []
+            projects_ns.update(parent["id"], hidden=True)
+            assert projects_ns.list()["projects"] == []
+            hidden = projects_ns.list(include_hidden=True)["projects"]
+            assert [(p["id"], p["hidden"]) for p in hidden] == [(parent["id"], True)]
+            # Forgetting removes the record only: the folder is found again.
+            assert projects_ns.forget(parent["id"])["status"] == "forgotten"
+            again = projects_ns.list()["projects"]
+            assert [(p["id"], p["saved"], p["session_count"]) for p in again] == [
+                (app_id, False, 2)
+            ]
+            assert {e["project"]["id"] for e in studio.persistence.list()} == {app_id}
+            with pytest.raises(NotFoundError):
+                projects_ns.forget(parent["id"])
+            with pytest.raises(InvalidRequestError):
+                projects_ns.add(str(project_root / "missing"))
+
             # --- sessions.search_memory: FTS over the saved session ----
             # The session is not live in this engine, so the search
             # opens the .kohakutr off disk. ``ping one`` was a recorded
@@ -926,6 +979,67 @@ class TestStudioIntegration:
             with pytest.raises(SessionNotFoundError):
                 await studio.sessions.search_memory("no-such-session", "x")
             assert sorted(isolated_paths["session_dir"].glob("*.kohakutr*")) == before
+
+            image_path = isolated_paths["tmp_path"] / "resume-image.png"
+            Image.new("RGB", (2, 2), "blue").save(image_path)
+            scripted_llm["script"] = ["Image recorded."]
+            media_session = await studio.persistence.resume(saved_path)
+            media_cid = media_session.creatures[0]["creature_id"]
+            await studio.engine.start(media_cid)
+            assert (
+                await _drain_chat(
+                    studio,
+                    media_session.session_id,
+                    media_cid,
+                    [
+                        {"type": "text", "text": "Inspect this saved image."},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": image_path.as_uri()},
+                        },
+                    ],
+                )
+            ) == "Image recorded."
+            await studio.sessions.stop(media_session.session_id)
+            image_path.unlink()
+
+            with pytest.raises(MissingResumeImagesError) as blocked:
+                await studio.persistence.resume(saved_path, missing_images="error")
+            report = blocked.value.report
+            assert report.detail()["files"] == report.detail()["repairable"] == 1
+            with pytest.raises(MissingResumeImagesError):
+                await Studio.resume(
+                    saved_path,
+                    missing_images="error",
+                    image_repair_confirmation="stale-confirmation",
+                )
+            assert inspect_resume_images(saved_path) == report
+
+            scripted_llm["script"] = ["Continued after image repair."]
+            async with await Studio.resume(
+                saved_path,
+                missing_images="error",
+                image_repair_confirmation=report.confirmation,
+            ) as repaired:
+                (repaired_listing,) = repaired.sessions.list()
+                repaired_session = repaired.sessions.get(repaired_listing.session_id)
+                repaired_cid = repaired_session.creatures[0]["creature_id"]
+                await repaired.engine.start(repaired_cid)
+                assert (
+                    await _drain_chat(
+                        repaired,
+                        repaired_session.session_id,
+                        repaired_cid,
+                        "Continue after repairing the image.",
+                    )
+                ) == "Continued after image repair."
+                repaired_history = await repaired.sessions.chat.history(
+                    repaired_session.session_id, repaired_cid
+                )
+                assert "Historical image unavailable" in str(
+                    repaired_history["messages"]
+                )
+            assert inspect_resume_images(saved_path).issues == ()
 
     @pytest.mark.timeout(120)
     async def test_server_restart_restores_live_sessions(
@@ -1188,6 +1302,8 @@ class TestStudioIntegration:
                 for cid in g.creature_ids
             }
             assert running == {"gamma": True, "delta": False}
+            # A recipe without ``root:`` must not claim a root after restore.
+            assert studio.sessions.get(pair_sid).has_root is False
 
             beta_sid = by_name["beta"]["session_id"]
             beta_cid2 = studio.sessions.get(beta_sid).creatures[0]["creature_id"]
@@ -1300,8 +1416,14 @@ class TestStudioIntegration:
             assert any(p["name"] == "sandbox" for p in plugins)
             assert any(p["name"] == "goal" and p["enabled"] for p in plugins)
             assert any(p["name"] == "drive_runtime" and p["enabled"] for p in plugins)
-            # The renderer-gated UI plugins are on by default; policy plugins are off.
-            on_by_default = {"goal", "drive_runtime", "ui.apps", "ui.declarative"}
+            # The UI plugins and repeat_guard are on by default; policy plugins are off.
+            on_by_default = {
+                "goal",
+                "drive_runtime",
+                "repeat_guard",
+                "ui.apps",
+                "ui.declarative",
+            }
             assert {p["name"] for p in plugins if p["enabled"]} == on_by_default
             assert all(
                 p["enabled"] is False for p in plugins if p["name"] not in on_by_default
