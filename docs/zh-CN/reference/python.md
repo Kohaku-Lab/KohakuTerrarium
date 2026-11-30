@@ -150,6 +150,7 @@ except kt.errors.KTError as e:
 其他运行时控制：
 
 - `await agent.inject_input(content, source="programmatic") -> bool`：只推入输入、不消费输出。
+- `agent.turn_input_ids -> tuple[str, ...]`：当前回合已领取的新用户输入的 pending id，按从旧到新排列；回合中途并入的输入从被领取起就列出，即使它最后是空的。没有回合在运行时为 `()`。重跑（regenerate / edit）与没有字符串 id 的输入不计入。
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
 - `agent.attach_session_store(store)`：接上一个 `SessionStore` 落盘端。
 - `agent.set_output_handler(handler, replace_default=False)`

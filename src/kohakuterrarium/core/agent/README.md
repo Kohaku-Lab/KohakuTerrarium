@@ -25,7 +25,7 @@ agent/
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
 │   ├── drive.py           AgentDriveMixin       run_forever, inject_input / inject_event
 │   ├── interrupt.py       AgentInterruptMixin   interrupt, cancel job, promote to background
-│   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching
+│   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── mid_turn.py        mid-turn user input
 │   ├── input.py           input polling + startup trigger
