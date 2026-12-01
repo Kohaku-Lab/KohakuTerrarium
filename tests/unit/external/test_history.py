@@ -1,0 +1,93 @@
+"""``external/history.py``: history edits refused; prompt refreshes forwarded."""
+
+import pytest
+
+from kohakuterrarium.builtins.user_commands.regen import RegenCommand
+from kohakuterrarium.errors import ConflictError, ExternalCreatureUnsupportedError
+from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.testing.external import ScriptedExternalCreature
+
+from tests.unit.external.conftest import build
+
+
+class Plain(ScriptedExternalCreature):
+    interfaces = frozenset({"converse", "tools"})
+
+
+class EditsHistory(ScriptedExternalCreature):
+    interfaces = ScriptedExternalCreature.interfaces | {"history_edit"}
+
+    async def regenerate_last_response(self, **kwargs):
+        self.calls.append("regen")
+
+    async def edit_and_rerun(self, *args, **kwargs):
+        self.calls.append("edit")
+        return True
+
+    async def rewind_to(self, message_idx):
+        self.calls.append("rewind")
+
+
+class TestHistoryEdits:
+    async def test_regen_edit_rewind_are_refused_with_a_conflict(self):
+        creature, _ = build()
+        async with creature:
+            await creature.run("x")
+            for call in (
+                creature.regenerate_last_response(),
+                creature.edit_and_rerun(0, "y"),
+                creature.rewind_to(0),
+            ):
+                with pytest.raises(ExternalCreatureUnsupportedError) as info:
+                    await call
+                assert isinstance(info.value, ConflictError)
+                assert isinstance(info.value, ValueError)
+                assert "not supported by this creature" in str(info.value)
+        assert len(creature.received) == 1
+        assert len(creature.conversation_history) == 3
+
+    async def test_regen_command_answers_unsupported(self):
+        creature, _ = build()
+        async with creature:
+            result = await RegenCommand().execute(
+                "", UserCommandContext(agent=creature)
+            )
+        assert "not supported by this creature" in result.error
+
+    async def test_declared_history_edit_uses_the_subclass(self):
+        creature, _ = build(EditsHistory)
+        await creature.regenerate_last_response()
+        assert await creature.edit_and_rerun(0, "y") is True
+        await creature.rewind_to(0)
+        assert creature.calls == ["regen", "edit", "rewind"]
+
+    async def test_input_on_another_branch_is_refused_on_the_live_one_accepted(self):
+        creature, _ = build()
+        async with creature:
+            await creature.run("first")
+            assert await creature.inject_input("again", branch_view={1: 1})
+            with pytest.raises(ExternalCreatureUnsupportedError, match="branch"):
+                await creature.inject_input("other", branch_view={1: 2})
+        assert [t[0].text for t in creature.received] == ["first", "again"]
+
+
+class TestPromptRefresh:
+    async def test_declared_system_prompt_hears_about_changes(self):
+        creature, _ = build()
+        async with creature:
+            creature.set_system_prompt_section(
+                "runtime-graph", "## Working with the group"
+            )
+            creature.set_system_prompt_section(
+                "runtime-graph", "## Working with the group"
+            )
+            await creature.run("x")
+        assert len(creature.prompts) == 1
+        assert creature.prompts[0].endswith("## Working with the group")
+
+    async def test_undeclared_system_prompt_is_not_notified(self):
+        creature, _ = build(Plain)
+        async with creature:
+            creature.set_system_prompt_section("runtime-graph", "## Group")
+            await creature.run("x")
+        assert creature.prompts == []

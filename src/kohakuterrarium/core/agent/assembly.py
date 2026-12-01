@@ -29,10 +29,12 @@ from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.session import Session
+from kohakuterrarium.errors import ExternalBackendBindingError
+from kohakuterrarium.external.binding import bound_creature_class
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN
-from kohakuterrarium.packages.walk import package_snapshot
+from kohakuterrarium.packages.walk import active_package_snapshot, package_snapshot
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -68,6 +70,39 @@ class Agent(
     extension injection (``add_tool`` / ``add_plugin``) in
     :class:`AgentExtensionsMixin`.
     """
+
+    def __new__(cls, config: Any = None, *args: Any, **kwargs: Any) -> "Agent":
+        """Allocate ``cls``, or the external creature class the selected model binds.
+
+        Only a plain ``Agent(...)`` is redirected; an explicit subclass is
+        always built as itself. A lenient build whose bound class cannot be
+        imported stays a plain ``Agent`` with a deferred model.
+        """
+        target: type = cls
+        seed = None
+        if cls is Agent and isinstance(config, AgentConfig):
+            with package_snapshot():
+                seed = active_package_snapshot()
+                try:
+                    bound = bound_creature_class(config, kwargs.get("llm"))
+                except ExternalBackendBindingError as exc:
+                    if kwargs.get("strict", True):
+                        raise
+                    logger.warning("Bound creature class unavailable", error=str(exc))
+                    bound = None
+            if bound is not None:
+                if not (
+                    issubclass(bound, Agent)
+                    and getattr(bound, "is_external_creature", False)
+                ):
+                    raise ExternalBackendBindingError(
+                        f"{bound.__module__}.{bound.__qualname__} is bound to a "
+                        "backend but is not an ExternalCreature subclass"
+                    )
+                target = bound
+        instance = super().__new__(target)
+        instance._package_seed = seed
+        return instance
 
     def __init__(
         self,
@@ -146,7 +181,7 @@ class Agent(
 
         # Initialize components (methods from AgentInitMixin)
         # Order matters: output before controller (need known_outputs for parser)
-        with package_snapshot():
+        with package_snapshot(seed=self.__dict__.pop("_package_seed", None)):
             self._init_llm()
             attach_recovery_hooks(self, self.llm)
             self._init_registry()

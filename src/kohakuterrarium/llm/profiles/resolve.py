@@ -13,7 +13,10 @@ from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_K
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.llm.profiles.backend_registry import package_backend
+from kohakuterrarium.llm.profiles.backend_registry import (
+    exclusive_to,
+    package_backend,
+)
 from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
 )
@@ -681,6 +684,12 @@ def list_all() -> list[dict[str, Any]]:
     saved = load_presets()
     backends = load_backends()
     availability: dict[str, bool] = {}
+    owners: dict[str, str | None] = {}
+
+    def _exclusive_to(backend_type: str) -> str | None:
+        if backend_type not in owners:
+            owners[backend_type] = exclusive_to(backend_type)
+        return owners[backend_type]
 
     def _available(provider: str) -> bool:
         if provider not in availability:
@@ -696,6 +705,7 @@ def list_all() -> list[dict[str, Any]]:
             "provider": profile.provider,
             "login_provider": profile.provider,
             "backend_type": profile.backend_type,
+            "exclusive_to": _exclusive_to(profile.backend_type),
             "available": _available(profile.provider),
             "source": source,
             "max_context": profile.max_context,

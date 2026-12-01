@@ -187,6 +187,7 @@ class MyProvider(BaseLLMProvider):
         return "ready"
 ```
 
+- `creature_class: "module:Class"`（或 `module` 中的类名）把后端绑定到外部 Creature 类：选择它的模型会构建该 Creature，后端从不被当作模型使用；此时 `class` 可省略。已绑定条目的两个可选标志限制模型选择：`exclusive_models: true`（只有该类的 Creature 可以选择它的模型）与 `locked_creature: true`（该类的 Creature 只能选择它的模型）。参见[外部 Creature](external-creatures.md)。
 - 所有构建模型的路径都会使用它：`kt run`、YAML 配置、设置页、`/model`
   切换、压缩模型以及子代理。
 - 已安装的包会提供一个同名的 provider 记录。它不会写入你的

@@ -17,6 +17,7 @@ and `EventRecorder` capture all output and events for test assertions.
 | `output.py`   | `OutputRecorder`: captures writes, streaming chunks, and activity notifications for assertions |
 | `events.py`   | `EventRecorder`, `RecordedEvent`: records events with timing and source information            |
 | `mcp_http.py` | `bearer_mcp_server`, `closed_loopback_port`: local token-protected streamable-HTTP MCP server   |
+| `external.py` | `ScriptedExternalCreature`: scripted external-creature harness for testing bindings and hooks   |
 
 ## Dependencies
 

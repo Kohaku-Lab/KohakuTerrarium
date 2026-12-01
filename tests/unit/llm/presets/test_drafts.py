@@ -23,8 +23,14 @@ from kohakuterrarium.llm.presets.groups import (
     _OR_REASONING_GROUP_TOP_TOGGLE,
     _OR_REASONING_TOGGLE_GROUP,
 )
+from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+
+from tests.unit._fakes.package_backend import (
+    install_harness_package,
+    kt_home,  # noqa: F401
+)
 
 CODEX_LEVELS = ("low", "medium", "high", "xhigh", "max", "ultra")
 
@@ -433,6 +439,16 @@ class TestCatalogRowsAndSaved:
             "name": "brand-new",
             "model": "brand-new",
         }
+
+    def test_rows_carry_the_backend_exclusivity(self, kt_home):
+        install_harness_package(
+            kt_home, with_provider=True, exclusive_models=True, model_discovery=True
+        )
+        class_id = package_backend("fakeh").creature_class
+        [row] = catalog_rows("fakeh", [DiscoveredModel("m7")])
+        assert row["exclusive_to"] == class_id
+        [plain] = catalog_rows("codex", [_codex("gpt-6.1-sol")])
+        assert plain["exclusive_to"] is None
 
     def test_suggest_drafts_uses_the_backend_kind(self):
         save_backend(

@@ -261,3 +261,33 @@ class ConversationSealedError(KTError, RuntimeError):
 
 class RendererUnavailable(KTError, RuntimeError):
     """No attached output can render the requested widget renderer."""
+
+
+# ---------------------------------------------------------------------------
+# External creatures
+# ---------------------------------------------------------------------------
+
+
+class ExternalCreatureError(KTError):
+    """Base class for failures specific to externally driven creatures."""
+
+
+class ExternalCreatureUnsupportedError(
+    ExternalCreatureError, ConflictError, ValueError
+):
+    """The operation needs an interface this external creature does not implement."""
+
+
+class ExternalBackendBindingError(ExternalCreatureError, LLMNotConfiguredError):
+    """A backend bound to an external creature class was used outside that binding.
+
+    Raised when a bound backend is asked to act as a model, or when a creature
+    is built with a model its class cannot run.
+    """
+
+
+class ModelSelectionRestrictedError(ExternalBackendBindingError):
+    """A backend's ``exclusive_models`` or ``locked_creature`` flag refuses a model.
+
+    Raised by every model switch before anything changes.
+    """

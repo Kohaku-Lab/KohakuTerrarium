@@ -6,6 +6,8 @@ covered by the 3rd-party-provider exception in the coverage policy
 since each requires live API keys.
 """
 
+import sys
+
 import pytest
 
 from kohakuterrarium.llm.antigravity.provider import AntigravityProvider
@@ -22,7 +24,7 @@ from kohakuterrarium.bootstrap.llm import (
     create_llm_from_profile_name,
 )
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.errors import ExternalBackendBindingError, LLMNotConfiguredError
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.antigravity.presets import MODELS
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
@@ -34,6 +36,7 @@ from kohakuterrarium.llm.profiles.types import LLMProfile
 from tests.unit._fakes.package_backend import (
     echo_backend,
     install_backend_package,
+    install_harness_package,
     kt_home,  # noqa: F401
 )
 
@@ -276,6 +279,17 @@ class TestCreateFromProfile:
         assert provider._profile_max_context == 4321
         assert provider.provider_name == "echo"
         assert provider._llm_identifier == "echo/echo-1"
+
+    def test_bound_backend_is_never_built_as_a_model(self, kt_home):
+        module = install_harness_package(kt_home)
+        profile = LLMProfile(
+            name="h-1", model="m1", provider="fakeh", backend_type="fakeh"
+        )
+        with pytest.raises(ExternalBackendBindingError, match="runs its own creature"):
+            _create_from_profile(profile)
+        with pytest.raises(ExternalBackendBindingError):
+            create_llm_from_profile_name("fakeh/h-1")
+        assert module not in sys.modules
 
     def test_uninstalled_package_backend_raises_typed_error(self, kt_home):
         profile = LLMProfile(

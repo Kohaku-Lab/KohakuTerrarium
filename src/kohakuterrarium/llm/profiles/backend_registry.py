@@ -1,15 +1,25 @@
 """Package-provided LLM backend types declared under ``llm_backends:``.
 
 A package entry names a provider class; its ``name`` becomes a valid
-``backend_type``. Scanning reads manifests only; the implementation module is
-imported on first use by :func:`load_backend_class`.
+``backend_type``. An entry may also bind the backend to an external creature
+class (``creature_class: "module:Class"``): selecting one of its models then
+builds that creature, and the backend is never used as a model. Two optional
+flags of a bound entry restrict model selection: ``exclusive_models`` (only
+creatures of that class may select its models) and ``locked_creature``
+(creatures of that class may select only its models). Scanning reads
+manifests only; implementation modules are imported on first use by
+:func:`load_backend_class` and :func:`load_creature_class`.
 """
 
 import importlib
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.errors import ConfigError, LLMNotConfiguredError
+from kohakuterrarium.errors import (
+    ConfigError,
+    ExternalBackendBindingError,
+    LLMNotConfiguredError,
+)
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.slots import iter_package_llm_backend_entries
@@ -24,6 +34,7 @@ BUILTIN_BACKEND_TYPES = frozenset(
 # Types bootstrap builds that are not offered for new backend records.
 INTERNAL_BACKEND_TYPES = frozenset({"litellm", "fake_test", "codex-oauth"})
 CREDENTIAL_MODES = ("api_key", "external", "none")
+SELECTION_FLAGS = ("exclusive_models", "locked_creature")
 
 
 class PackageBackendError(LLMNotConfiguredError):
@@ -43,6 +54,9 @@ class PackageBackendDescriptor:
     credentials: str = "api_key"
     provider_native_tools: tuple[str, ...] = ()
     model_discovery: bool = False
+    creature_class: str = ""
+    exclusive_models: bool = False
+    locked_creature: bool = False
 
     @classmethod
     def from_manifest(
@@ -55,30 +69,53 @@ class PackageBackendDescriptor:
         where = f"llm_backends entry {name!r} in package {package!r}"
         if not isinstance(name, str) or not name:
             raise ConfigError(f"{where} needs a 'name'")
-        if not isinstance(module, str) or not module:
+        creature_class = _creature_class_path(entry.get("creature_class"), module)
+        if entry.get("creature_class") is not None and not creature_class:
+            raise ConfigError(
+                f"{where} has creature_class={entry.get('creature_class')!r}; "
+                "expected 'module:Class'"
+            )
+        has_module = isinstance(module, str) and bool(module)
+        has_class = isinstance(class_name, str) and bool(class_name)
+        if (has_class or not creature_class) and not has_module:
             raise ConfigError(f"{where} needs a 'module'")
-        if not isinstance(class_name, str) or not class_name:
+        if not creature_class and not has_class:
             raise ConfigError(f"{where} needs a 'class'")
+        if entry.get("model_discovery") is True and not has_class:
+            raise ConfigError(f"{where} needs a 'class' for model_discovery")
         credentials = entry.get("credentials") or "api_key"
         if credentials not in CREDENTIAL_MODES:
             raise ConfigError(
                 f"{where} has credentials={credentials!r}; "
                 f"expected one of {CREDENTIAL_MODES}"
             )
+        flags = _selection_flags(entry, where, creature_class)
         native = entry.get("provider_native_tools") or []
         if not isinstance(native, list):
             raise ConfigError(f"{where} provider_native_tools must be a list")
         return cls(
             name=name,
-            module=module,
-            class_name=class_name,
+            module=module if isinstance(module, str) else "",
+            class_name=class_name if isinstance(class_name, str) else "",
             package=package,
             display_name=str(entry.get("display_name") or ""),
             description=str(entry.get("description") or ""),
             credentials=credentials,
             model_discovery=entry.get("model_discovery") is True,
             provider_native_tools=tuple(str(t) for t in native if t),
+            creature_class=creature_class,
+            **flags,
         )
+
+    @property
+    def is_bound(self) -> bool:
+        """True when selecting this backend builds an external creature class."""
+        return bool(self.creature_class)
+
+    @property
+    def exclusive_to(self) -> str | None:
+        """The creature class id that alone may select this backend's models."""
+        return self.creature_class if self.exclusive_models else None
 
     @property
     def manages_own_credentials(self) -> bool:
@@ -93,6 +130,37 @@ class PackageBackendDescriptor:
             provider_name=self.name,
             provider_native_tools=list(self.provider_native_tools),
         )
+
+
+def _selection_flags(
+    entry: dict[str, Any], where: str, creature_class: str
+) -> dict[str, bool]:
+    """``exclusive_models`` / ``locked_creature``; a set flag needs ``creature_class``."""
+    flags: dict[str, bool] = {}
+    for flag in SELECTION_FLAGS:
+        value = entry.get(flag, False)
+        if value is None:
+            value = False
+        if not isinstance(value, bool):
+            raise ConfigError(f"{where} {flag} must be true or false")
+        if value and not creature_class:
+            raise ConfigError(f"{where} sets {flag} but has no creature_class")
+        flags[flag] = value
+    return flags
+
+
+def _creature_class_path(raw: Any, module: Any) -> str:
+    """Normalise ``creature_class`` to ``module:Class``; ``""`` when absent or malformed.
+
+    A bare ``Class`` names a class in the entry's own ``module``.
+    """
+    if raw is None or not isinstance(raw, str) or not raw.strip():
+        return ""
+    raw = raw.strip()
+    if ":" not in raw:
+        return f"{module}:{raw}" if isinstance(module, str) and module else ""
+    mod, _, cls_name = raw.partition(":")
+    return raw if mod and cls_name and ":" not in cls_name else ""
 
 
 _ScanResult = tuple[dict[str, PackageBackendDescriptor], dict[str, list[str]]]
@@ -175,30 +243,110 @@ def load_backend_class(name: str) -> type:
     descriptor = package_backend(name)
     if descriptor is None:
         raise PackageBackendError(f"No installed package provides backend {name!r}")
+    if not descriptor.class_name:
+        raise PackageBackendError(
+            f"backend {name!r} (package {descriptor.package!r}) has no provider class"
+        )
     where = (
         f"backend {name!r} (package {descriptor.package!r}, "
         f"{descriptor.module}.{descriptor.class_name})"
     )
-    ensure_package_importable(descriptor.package)
-    try:
-        module = importlib.import_module(descriptor.module)
-    except Exception as exc:
-        raise PackageBackendError(f"Cannot import {where}: {exc}") from exc
-    cls = getattr(module, descriptor.class_name, None)
-    if not isinstance(cls, type):
-        raise PackageBackendError(f"Class not found for {where}")
-    if not callable(getattr(cls, "from_profile", None)):
+    cls = _import_class(descriptor, descriptor.module, descriptor.class_name, where)
+    if not descriptor.is_bound and not callable(getattr(cls, "from_profile", None)):
         raise PackageBackendError(f"{where} has no from_profile(profile) classmethod")
     return cls
+
+
+def load_creature_class(name: str) -> type:
+    """Import the external creature class a bound backend names.
+
+    Only the import is checked here; the caller confirms it is an
+    ``ExternalCreature`` subclass.
+
+    Raises:
+        PackageBackendError: Unknown or unbound name, import failure, missing class.
+    """
+    descriptor = package_backend(name)
+    if descriptor is None or not descriptor.is_bound:
+        raise PackageBackendError(
+            f"No installed package binds backend {name!r} to a creature class"
+        )
+    module_name, _, class_name = descriptor.creature_class.partition(":")
+    where = (
+        f"creature class of backend {name!r} (package {descriptor.package!r}, "
+        f"{descriptor.creature_class})"
+    )
+    return _import_class(descriptor, module_name, class_name, where)
+
+
+def _import_class(
+    descriptor: PackageBackendDescriptor, module_name: str, class_name: str, where: str
+) -> type:
+    ensure_package_importable(descriptor.package)
+    try:
+        module = importlib.import_module(module_name)
+    except Exception as exc:
+        raise PackageBackendError(f"Cannot import {where}: {exc}") from exc
+    cls = getattr(module, class_name, None)
+    if not isinstance(cls, type):
+        raise PackageBackendError(f"Class not found for {where}")
+    return cls
+
+
+def bound_backend(backend_type: str) -> PackageBackendDescriptor | None:
+    """The descriptor when ``backend_type`` is bound to a creature class, else ``None``."""
+    try:
+        descriptor = package_backend(backend_type)
+    except ConfigError:
+        return None
+    return descriptor if descriptor is not None and descriptor.is_bound else None
+
+
+def exclusive_to(backend_type: str) -> str | None:
+    """The creature class id ``backend_type``'s models are exclusive to, else ``None``."""
+    descriptor = bound_backend(backend_type)
+    return descriptor.exclusive_to if descriptor is not None else None
+
+
+def locked_backends() -> dict[str, PackageBackendDescriptor]:
+    """Bound backends whose creature class may select only their models."""
+    return {name: d for name, d in sorted(_scan()[0].items()) if d.locked_creature}
+
+
+def any_bound_backend() -> bool:
+    """Whether any installed package binds a backend to a creature class."""
+    return any(d.is_bound for d in _scan()[0].values())
+
+
+def ensure_unbound(backend_type: str, purpose: str = "a model") -> None:
+    """Refuse to use a bound backend as a model.
+
+    Raises:
+        ExternalBackendBindingError: ``backend_type`` is bound to a creature class.
+    """
+    descriptor = bound_backend(backend_type)
+    if descriptor is None:
+        return
+    raise ExternalBackendBindingError(
+        f"Backend {backend_type!r} (package {descriptor.package!r}) runs its own "
+        f"creature ({descriptor.creature_class}) and cannot be used as {purpose}. "
+        "Create a creature with one of its models instead."
+    )
 
 
 def backend_doctor(name: str) -> str | None:
     """Run the provider class's optional ``doctor()`` status check.
 
+    A bound backend without a provider class runs its creature class's check.
     Returns its status line, or ``None`` when the class defines no check.
     Exceptions from the check propagate as the failure detail.
     """
-    check = getattr(load_backend_class(name), "doctor", None)
+    descriptor = package_backend(name)
+    if descriptor is not None and not descriptor.class_name:
+        owner = load_creature_class(name)
+    else:
+        owner = load_backend_class(name)
+    check = getattr(owner, "doctor", None)
     if not callable(check):
         return None
     result = check()

@@ -40,6 +40,7 @@ const sidebarStructure = {
     "guides/memory.md",
     "guides/plugins.md",
     "guides/sub-agents.md",
+    "guides/external-creatures.md",
     "guides/custom-modules.md",
     "guides/mcp.md",
     "guides/mcp-server.md",

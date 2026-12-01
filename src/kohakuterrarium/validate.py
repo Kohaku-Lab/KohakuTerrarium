@@ -22,8 +22,18 @@ from kohakuterrarium.bootstrap.llm import _create_from_profile, coerce_llm_provi
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.errors import ConfigError, LLMNotConfiguredError
+from kohakuterrarium.errors import (
+    ConfigError,
+    ExternalBackendBindingError,
+    LLMNotConfiguredError,
+)
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
+from kohakuterrarium.external.assembly import ExternalCreature
+from kohakuterrarium.llm.profiles.backend_registry import (
+    bound_backend,
+    ensure_unbound,
+    load_creature_class,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
@@ -66,9 +76,13 @@ def llm(selector: str | None = None) -> str:
     Returns:
         The canonical ``provider/name[@variations]`` identifier.
 
+    A backend bound to an external creature class is checked by importing
+    that class instead; no provider is built for it.
+
     Raises:
         LLMNotConfiguredError: No profile resolves for the selector.
         ValueError: The profile resolves but credentials are missing.
+        ExternalBackendBindingError: The bound creature class is invalid.
     """
     profile = resolve_controller_llm({}, llm=selector)
     if profile is None:
@@ -77,7 +91,16 @@ def llm(selector: str | None = None) -> str:
             if selector
             else "No default model configured — run: kt model default <name>"
         )
-    _create_from_profile(profile)
+    if bound_backend(profile.backend_type) is not None:
+        cls = load_creature_class(profile.backend_type)
+        if not (isinstance(cls, type) and issubclass(cls, ExternalCreature)):
+            raise ExternalBackendBindingError(
+                f"Backend {profile.backend_type!r} is bound to "
+                f"{cls.__module__}.{cls.__qualname__}, which is not an "
+                "ExternalCreature subclass"
+            )
+    else:
+        _create_from_profile(profile)
     return profile_to_identifier(profile)
 
 
@@ -142,9 +165,14 @@ async def ping(selector_or_provider: Any = None, *, timeout: float = 30.0) -> st
     """Make one real LLM round trip and return its text response.
 
     This is the only validator that accesses the network; provider, transport,
-    and credential failures propagate.
+    and credential failures propagate. A backend bound to an external creature
+    has no model round trip and raises ``ExternalBackendBindingError``.
     """
     cfg = AgentConfig(name="_kt_ping")
+    if selector_or_provider is None or isinstance(selector_or_provider, str):
+        profile = resolve_controller_llm({}, llm=selector_or_provider)
+        if profile is not None:
+            ensure_unbound(profile.backend_type, "a ping target")
     provider = coerce_llm_provider(selector_or_provider, cfg)
     reply = await asyncio.wait_for(
         provider.chat_complete(

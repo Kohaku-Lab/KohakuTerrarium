@@ -35,6 +35,7 @@ from kohakuterrarium.core.token_ledger import (
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, TurnResult
+from kohakuterrarium.external.access import selection_status
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.terrarium.config import CreatureConfig
@@ -650,6 +651,7 @@ class Creature:
             "is_privileged": self.is_privileged,
             "parent_creature_id": self.parent_creature_id,
             "recipe_root_id": self.recipe_root_id,
+            **selection_status(agent),
         }
 
     # ------------------------------------------------------------------

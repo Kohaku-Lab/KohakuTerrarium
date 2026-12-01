@@ -16,16 +16,25 @@ _PACKAGE_SNAPSHOT = local()
 
 
 @contextmanager
-def package_snapshot():
-    """Reuse one package enumeration within a bounded construction scope."""
+def package_snapshot(seed: list[dict] | None = None):
+    """Reuse one package enumeration within a bounded construction scope.
+
+    ``seed`` is a listing the same construction took moments earlier (see
+    :func:`active_package_snapshot`); it is used instead of listing again.
+    """
     if getattr(_PACKAGE_SNAPSHOT, "packages", None) is not None:
         yield
         return
-    _PACKAGE_SNAPSHOT.packages = _list_packages_uncached()
+    _PACKAGE_SNAPSHOT.packages = seed if seed is not None else _list_packages_uncached()
     try:
         yield
     finally:
         del _PACKAGE_SNAPSHOT.packages
+
+
+def active_package_snapshot() -> list[dict] | None:
+    """The listing of the enclosing :func:`package_snapshot`, or ``None``."""
+    return getattr(_PACKAGE_SNAPSHOT, "packages", None)
 
 
 def list_packages() -> list[dict]:

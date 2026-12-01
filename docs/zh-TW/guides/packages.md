@@ -178,6 +178,7 @@ class MyProvider(BaseLLMProvider):
         return "ready"
 ```
 
+- `creature_class: "module:Class"`（或 `module` 中的類別名稱）把後端綁定到外部生物類別：選擇它的模型會建構該生物，後端從不被當作模型使用；此時 `class` 可省略。已綁定條目的兩個可選旗標限制模型選擇：`exclusive_models: true`（只有該類別的生物可以選擇它的模型）與 `locked_creature: true`（該類別的生物只能選擇它的模型）。參見[外部生物](external-creatures.md)。
 - 所有建立模型的路徑都會使用它：`kt run`、YAML 設定、設定頁、`/model`
   切換、壓縮模型以及子代理。
 - 已安裝的套件會提供一筆同名的 provider 記錄。它不會寫入你的

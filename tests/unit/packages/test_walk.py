@@ -13,6 +13,7 @@ import pytest
 
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.packages.walk import (
+    active_package_snapshot,
     get_package_modules,
     list_packages,
     package_snapshot,
@@ -214,6 +215,26 @@ class TestPackageSnapshot:
                 list_packages()
 
         assert calls == 1
+
+    def test_seed_from_an_earlier_scope_replaces_the_walk(self, pkg_dir, monkeypatch):
+        _make_pkg(pkg_dir, "alpha", "version: '1.0'")
+        from kohakuterrarium.packages import walk
+
+        assert active_package_snapshot() is None
+        with package_snapshot():
+            seed = active_package_snapshot()
+        assert active_package_snapshot() is None
+        (pkg_dir / "alpha" / "kohaku.yaml").write_text("name: alpha\nversion: '2.0'")
+
+        def forbidden():
+            raise AssertionError("a seeded scope must not walk again")
+
+        original = walk._list_packages_uncached
+        monkeypatch.setattr(walk, "_list_packages_uncached", forbidden)
+        with package_snapshot(seed=seed):
+            assert list_packages()[0]["version"] == "1.0"
+        monkeypatch.setattr(walk, "_list_packages_uncached", original)
+        assert list_packages()[0]["version"] == "2.0"
 
 
 class TestGetPackageModules:

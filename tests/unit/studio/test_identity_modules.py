@@ -15,9 +15,12 @@ from kohakuterrarium.studio.identity.llm import default as default_mod
 from kohakuterrarium.studio.identity.llm import native_tools as native_mod
 from kohakuterrarium.studio.identity.llm import profiles as profiles_mod
 
+from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
+
 from tests.unit._fakes.package_backend import (
     echo_backend,
     install_backend_package,
+    install_harness_package,
     kt_home,  # noqa: F401
 )
 
@@ -106,6 +109,10 @@ class TestPackageBackendRecords:
             "source": "package",
             "package": "pkg-x",
             "credentials": "external",
+            "creature_class": "",
+            "exclusive_models": False,
+            "locked_creature": False,
+            "exclusive_to": None,
         }
 
     def test_list_backends_marks_package_and_user_records(self, kt_home):
@@ -123,6 +130,44 @@ class TestPackageBackendRecords:
         rows = {r["name"]: r for r in backends_mod.list_backends()}
         assert rows["echo-2"]["source"] == "user"
         assert rows["echo-2"]["package"] == "pkg-x"
+
+    def test_selection_flags_reach_every_model_listing(self, kt_home):
+        install_harness_package(kt_home, exclusive_models=True, locked_creature=True)
+        install_backend_package(kt_home, "pkg-e", [echo_backend()])
+        save_profile(LLMPreset(name="mine", model="m9", provider="fakeh"))
+        class_id = backends_mod.package_backend("fakeh").creature_class
+
+        types = {r["name"]: r for r in backends_mod.list_backend_types()}
+        assert types["fakeh"]["exclusive_to"] == class_id
+        assert types["fakeh"]["locked_creature"] is True
+        assert types["fakeh"]["creature_class"] == class_id
+        assert types["echo"]["exclusive_to"] is None
+        assert types["openai"]["exclusive_to"] is None
+
+        records = {r["name"]: r for r in backends_mod.list_backends()}
+        assert records["fakeh"]["exclusive_to"] == class_id
+        assert records["echo"]["exclusive_to"] is None
+        assert records["openai"]["exclusive_to"] is None
+
+        models = {(m["provider"], m["name"]): m for m in profiles_mod.list_all_models()}
+        assert models[("fakeh", "h-1")]["exclusive_to"] == class_id
+        assert models[("fakeh", "mine")]["exclusive_to"] == class_id
+        assert all(
+            m["exclusive_to"] is None
+            for (provider, _), m in models.items()
+            if provider != "fakeh"
+        )
+
+        [profile] = profiles_mod.list_profiles_payload()
+        assert profile["exclusive_to"] == class_id
+
+    def test_unflagged_backends_list_no_exclusivity(self, kt_home):
+        install_harness_package(kt_home)
+        types = {r["name"]: r for r in backends_mod.list_backend_types()}
+        assert types["fakeh"]["exclusive_to"] is None
+        assert types["fakeh"]["creature_class"]
+        models = profiles_mod.list_all_models()
+        assert {m["exclusive_to"] for m in models} == {None}
 
     def test_saving_a_record_never_persists_the_package_record(self, kt_home):
         install_backend_package(kt_home, "pkg-x", [echo_backend()])
@@ -335,6 +380,7 @@ class TestLlmProfiles:
                 "model": "gpt-4o",
                 "provider": "openai",
                 "backend_type": "openai",
+                "exclusive_to": None,
                 "base_url": "https://x",
                 "api_key_env": "K",
                 "max_context": 128000,

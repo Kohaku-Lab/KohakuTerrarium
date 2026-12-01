@@ -89,3 +89,77 @@ def install_backend_package(
 def echo_backend(name: str = "echo", **extra) -> dict:
     """A valid ``llm_backends:`` entry pointing at ``EchoProvider``."""
     return {"name": name, "module": "{module}", "class": "EchoProvider", **extra}
+
+
+HARNESS_SOURCE = '''
+from kohakuterrarium.llm.base import BaseLLMProvider, ChatResponse, LLMConfig
+from kohakuterrarium.testing.external import ScriptedExternalCreature
+
+
+class FakeHarness(ScriptedExternalCreature):
+    """External creature bound to the test backend."""
+
+
+class NarrowHarness(ScriptedExternalCreature):
+    """Declares only ``converse``."""
+
+    interfaces = frozenset({"converse"})
+
+
+class NotACreature:
+    """Bound by mistake: not an ExternalCreature."""
+
+
+class HarnessProvider(BaseLLMProvider):
+    """The bound backend's provider class; KT must never build it as a model."""
+
+    built = []
+
+    @classmethod
+    def from_profile(cls, profile):
+        cls.built.append(profile)
+        return cls(LLMConfig(model=profile.model))
+
+    @classmethod
+    def doctor(cls):
+        return "harness ready"
+
+    async def _stream_chat(self, messages, *, tools=None, **kwargs):
+        yield "provider was called"
+
+    async def _complete_chat(self, messages, **kwargs):
+        return ChatResponse("provider was called", "stop", {}, self.config.model)
+'''
+
+
+def install_harness_package(
+    home: Path,
+    *,
+    package: str = "harness-pkg",
+    name: str = "fakeh",
+    creature_class: str = "FakeHarness",
+    with_provider: bool = True,
+    source: str = HARNESS_SOURCE,
+    **flags: bool,
+) -> str:
+    """Install a package whose backend ``name`` is bound to ``creature_class``.
+
+    Declares presets ``<name>/h-1`` (model ``m1``) and ``<name>/h-2`` (``m2``).
+    ``flags`` are extra entry keys (``exclusive_models``, ``locked_creature``).
+    Returns the module name.
+    """
+    entry = {"name": name, "creature_class": creature_class, "credentials": "none"}
+    entry.update(flags)
+    entry["module"] = "{module}"
+    if with_provider:
+        entry["class"] = "HarnessProvider"
+    return install_backend_package(
+        home,
+        package,
+        [entry],
+        source=source,
+        presets=[
+            {"name": "h-1", "provider": name, "model": "m1"},
+            {"name": "h-2", "provider": name, "model": "m2"},
+        ],
+    )

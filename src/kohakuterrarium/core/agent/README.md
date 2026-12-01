@@ -75,6 +75,11 @@ active conversation and the configuration used for new controllers stay in sync.
 
 ## Constructor order
 
+`Agent.__new__` first picks the class: a plain `Agent(...)` whose selected
+model belongs to a backend bound to an external creature class builds that
+class (`external/binding.py`, `external/README.md`). The package listing it
+reads is reused by `__init__`.
+
 `config, strict` → `_init_event_state` → `_init_model_state` → `_init_session_state`
 → `_init_interrupt_state` → session helpers and branch state → loader and
 termination checker → component construction from `AgentInitMixin`.

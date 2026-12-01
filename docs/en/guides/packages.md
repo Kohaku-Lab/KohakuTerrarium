@@ -199,6 +199,13 @@ class MyProvider(BaseLLMProvider):
 - The installed package adds a provider record with the same name. It is not
   written to your `llm_profiles.yaml`, and it goes away when the package is
   uninstalled.
+- `creature_class: "module:Class"` (or a bare class name in `module`) binds the
+  backend to an external creature class: selecting one of its models builds that
+  creature, and the backend is never used as a model. `class` is then optional.
+  Two optional flags of a bound entry restrict model selection:
+  `exclusive_models: true` (only creatures of that class may select its
+  models) and `locked_creature: true` (creatures of that class may select only
+  its models). See [External creatures](external-creatures.md).
 - `credentials: external` (or `none`) means the backend handles its own
   sign-in: KohakuTerrarium never asks for, stores or checks an API key for
   it, and `kt login <name>` only prints a notice.

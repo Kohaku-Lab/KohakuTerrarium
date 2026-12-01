@@ -8,6 +8,7 @@ canonical profile identity is ``(provider, name)``.
 from typing import Any
 
 from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
     LLMPreset,
@@ -35,6 +36,7 @@ def list_profiles_payload() -> list[dict[str, Any]]:
             "model": p.model,
             "provider": p.provider,
             "backend_type": p.backend_type,
+            "exclusive_to": exclusive_to(p.backend_type),
             "base_url": p.base_url or "",
             "api_key_env": p.api_key_env or "",
             "max_context": p.max_context,

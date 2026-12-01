@@ -70,6 +70,7 @@ from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
 )
+from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.utils.logging import get_logger
@@ -884,7 +885,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
     def _load_presets_for_picker(self) -> list[dict[str, Any]]:
         """Load the list of presets for the model picker."""
         try:
-            return list_all_presets()
+            return selectable_entries(self.agent, list_all_presets())
         except Exception as e:
             logger.warning("Model picker: failed to load presets", error=str(e))
             return []

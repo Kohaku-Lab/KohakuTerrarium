@@ -2,20 +2,28 @@
 
 import pytest
 
-from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.errors import ConfigError, ExternalBackendBindingError
 from kohakuterrarium.llm.profiles.backend_registry import (
     PackageBackendDescriptor,
     PackageBackendError,
+    any_bound_backend,
     backend_doctor,
+    bound_backend,
+    ensure_unbound,
+    exclusive_to,
     load_backend_class,
+    load_creature_class,
+    locked_backends,
     package_backend,
     package_backends,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
 
 from tests.unit._fakes.package_backend import (
+    HARNESS_SOURCE,
     echo_backend,
     install_backend_package,
+    install_harness_package,
     kt_home,  # noqa: F401
 )
 
@@ -187,3 +195,139 @@ class TestBackendDoctor:
         )
         with pytest.raises(RuntimeError, match="not logged in"):
             backend_doctor("x")
+
+
+class TestCreatureBinding:
+    """``creature_class`` binds a backend to an external creature class."""
+
+    def test_forms_of_creature_class(self):
+        bare = PackageBackendDescriptor.from_manifest(
+            "pkg", {"name": "h", "module": "m", "class": "C", "creature_class": "H"}
+        )
+        assert bare.creature_class == "m:H" and bare.is_bound
+        full = PackageBackendDescriptor.from_manifest(
+            "pkg", {"name": "h", "creature_class": "other.mod:H"}
+        )
+        assert full.creature_class == "other.mod:H"
+        assert (full.module, full.class_name) == ("", "")
+        plain = PackageBackendDescriptor.from_manifest(
+            "pkg", {"name": "h", "module": "m", "class": "C"}
+        )
+        assert not plain.is_bound
+
+    @pytest.mark.parametrize(
+        "entry, needle",
+        [
+            ({"name": "h", "creature_class": "H"}, "creature_class"),
+            ({"name": "h", "creature_class": "a:b:c"}, "creature_class"),
+            ({"name": "h", "creature_class": "m:H", "class": "C"}, "'module'"),
+            (
+                {"name": "h", "creature_class": "m:H", "model_discovery": True},
+                "model_discovery",
+            ),
+        ],
+    )
+    def test_bad_binding_entries(self, entry, needle):
+        with pytest.raises(ConfigError, match=needle):
+            PackageBackendDescriptor.from_manifest("pkg", entry)
+
+    def test_load_creature_class_and_bound_lookup(self, kt_home):
+        module = install_harness_package(kt_home)
+        assert any_bound_backend()
+        assert bound_backend("fakeh").package == "harness-pkg"
+        cls = load_creature_class("fakeh")
+        assert cls.__module__ == module and cls.__name__ == "FakeHarness"
+        assert bound_backend("ghost") is None
+
+    def test_unbound_backend_has_no_creature_class(self, kt_home):
+        install_backend_package(kt_home, "p", [echo_backend()])
+        assert not any_bound_backend()
+        with pytest.raises(PackageBackendError, match="binds"):
+            load_creature_class("echo")
+        ensure_unbound("echo")
+
+    def test_ensure_unbound_refuses_a_bound_backend(self, kt_home):
+        install_harness_package(kt_home)
+        with pytest.raises(ExternalBackendBindingError) as info:
+            ensure_unbound("fakeh", "a summary model")
+        assert "a summary model" in str(info.value)
+        assert isinstance(info.value, ValueError)
+
+    def test_bound_provider_class_needs_no_from_profile(self, kt_home):
+        source = HARNESS_SOURCE.replace("def from_profile", "def _no_factory")
+        install_harness_package(kt_home, source=source)
+        assert load_backend_class("fakeh").__name__ == "HarnessProvider"
+
+    def test_doctor_uses_the_creature_class_without_a_provider(self, kt_home):
+        source = HARNESS_SOURCE.replace(
+            "class FakeHarness(ScriptedExternalCreature):",
+            "class FakeHarness(ScriptedExternalCreature):\n"
+            "    @classmethod\n    def doctor(cls):\n        return 'creature ready'\n",
+        )
+        install_harness_package(kt_home, source=source, with_provider=False)
+        with pytest.raises(PackageBackendError, match="no provider class"):
+            load_backend_class("fakeh")
+        assert backend_doctor("fakeh") == "creature ready"
+
+
+class TestSelectionFlags:
+    """``exclusive_models`` / ``locked_creature`` restrict model selection."""
+
+    def test_flags_default_to_false(self):
+        d = PackageBackendDescriptor.from_manifest(
+            "pkg", {"name": "h", "creature_class": "m:H"}
+        )
+        assert (d.exclusive_models, d.locked_creature) == (False, False)
+        assert d.exclusive_to is None
+
+    def test_flags_are_read_and_exclusive_to_names_the_class(self):
+        d = PackageBackendDescriptor.from_manifest(
+            "pkg",
+            {
+                "name": "h",
+                "creature_class": "m:H",
+                "exclusive_models": True,
+                "locked_creature": True,
+            },
+        )
+        assert (d.exclusive_models, d.locked_creature) == (True, True)
+        assert d.exclusive_to == "m:H"
+
+    @pytest.mark.parametrize("flag", ["exclusive_models", "locked_creature"])
+    def test_a_flag_needs_a_creature_class(self, flag):
+        entry = {"name": "h", "module": "m", "class": "C", flag: True}
+        with pytest.raises(ConfigError, match=f"{flag}.*creature_class"):
+            PackageBackendDescriptor.from_manifest("pkg", entry)
+
+    @pytest.mark.parametrize("flag", ["exclusive_models", "locked_creature"])
+    def test_a_flag_must_be_a_boolean(self, flag):
+        entry = {"name": "h", "creature_class": "m:H", flag: "yes"}
+        with pytest.raises(ConfigError, match=f"{flag} must be true or false"):
+            PackageBackendDescriptor.from_manifest("pkg", entry)
+
+    def test_false_flags_need_no_creature_class(self):
+        d = PackageBackendDescriptor.from_manifest(
+            "pkg",
+            {
+                "name": "e",
+                "module": "m",
+                "class": "C",
+                "exclusive_models": False,
+                "locked_creature": False,
+            },
+        )
+        assert not d.is_bound and d.exclusive_to is None
+
+    def test_installed_flags_reach_the_lookups(self, kt_home):
+        install_harness_package(kt_home, exclusive_models=True, locked_creature=True)
+        install_backend_package(kt_home, "p", [echo_backend()])
+        assert exclusive_to("fakeh") == package_backend("fakeh").creature_class
+        assert exclusive_to("echo") is None
+        assert exclusive_to("openai") is None
+        assert exclusive_to("") is None
+        assert list(locked_backends()) == ["fakeh"]
+
+    def test_unflagged_bound_backend_restricts_nothing(self, kt_home):
+        install_harness_package(kt_home)
+        assert exclusive_to("fakeh") is None
+        assert locked_backends() == {}

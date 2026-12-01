@@ -24,7 +24,9 @@ observable state at every milestone. The call sequence mirrors
   ``moduleAPI.toggle`` (plugin, then a tool) / ``terrariumAPI.patchScratchpad`` →
   ``terrariumAPI.interruptCreature`` → ``terrariumAPI.getHistory`` →
   ``agentAPI.regenerate`` / ``agentAPI.editMessage`` +
-  ``creature_branches`` → ``sessionAPI.stopActive``.
+  ``creature_branches`` → ``sessionAPI.stopActive`` → an external
+  creature (a package-bound harness) chatting over WS, switching within
+  its bound backend, refusing another provider and refusing regenerate.
 * :meth:`test_persistence_and_resume_journey` — run a turn so the
   ``.kohakutr`` fills → ``sessionAPI.list`` → ``getHistoryIndex`` /
   ``getHistory`` → ``sessionAPI.getTurns`` / ``getEvents`` →
@@ -50,6 +52,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
+
+from tests.unit._fakes.package_backend import HARNESS_SOURCE, install_harness_package
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -86,6 +90,40 @@ output:
 tools:
   - name: scratchpad
     type: builtin
+"""
+
+
+_EXTERNAL_CONFIG = """\
+name: harness
+system_prompt: "You are driven by an external harness."
+llm_profile: fakeh/h-1
+input:
+  type: none
+output:
+  type: stdout
+"""
+
+# A harness that thinks, runs one built-in tool, then answers with its model.
+_E2E_HARNESS_SOURCE = HARNESS_SOURCE + """
+
+class E2EHarness(ScriptedExternalCreature):
+    async def open_harness(self):
+        self.current_model = self.llm.model
+
+    async def set_model(self, model, options):
+        self.current_model = model
+
+    async def run_turn(self, inputs):
+        self.received.append(list(inputs))
+        text = " ".join(item.text for item in inputs)
+        await self.host.emit_thought("considering")
+        await self.host.emit_activity(
+            "tool_start", {"id": "1", "name": "web_search", "args": {"q": text}}
+        )
+        await self.host.emit_activity(
+            "tool_done", {"id": "1", "name": "web_search", "output": "3 results"}
+        )
+        await self.host.emit_text(f"harness[{self.current_model}]: {text}")
 """
 
 
@@ -791,6 +829,76 @@ class TestApiCreatureJourney:
         assert any(
             s.get("filename", "").startswith(creature_id) for s in saved
         ), f"closed session missing from saved list: {saved!r}"
+
+        # 9b. External creature — a package binds its backend to an
+        #     external harness class; choosing that backend's model builds
+        #     the harness creature, which the same UI surface drives.
+        install_harness_package(
+            Path(os.environ["KT_CONFIG_DIR"]),
+            source=_E2E_HARNESS_SOURCE,
+            creature_class="E2EHarness",
+            exclusive_models=True,
+            locked_creature=True,
+        )
+        rows = client.get("/api/settings/models").json()
+        owners = {r["exclusive_to"] for r in rows if r["provider"] == "fakeh"}
+        assert len(owners) == 1 and owners.pop().endswith(":E2EHarness")
+        assert all(r["exclusive_to"] is None for r in rows if r["provider"] != "fakeh")
+        ext_dir = creature_dir.parent / "harness"
+        ext_dir.mkdir()
+        (ext_dir / "config.yaml").write_text(_EXTERNAL_CONFIG, encoding="utf-8")
+        resp = client.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(ext_dir), "name": "far-harness"},
+        )
+        assert resp.status_code == 200, resp.text
+        ext_sid = resp.json()["session_id"]
+        ext_cid = resp.json()["agent_id"]
+        ext_base = f"/api/sessions/{ext_sid}/creatures/{ext_cid}"
+        with client.websocket_connect(
+            f"/ws/sessions/{ext_sid}/creatures/{ext_cid}/chat"
+        ) as ws:
+            info = ws.receive_json()
+            assert info["llm_name"] == "fakeh/h-1"
+            reply, activities = _stream_turn(ws, "hello harness")
+            assert reply == "harness[m1]: hello harness"
+            kinds = [a.get("activity_type") for a in activities]
+            assert "assistant_reasoning" in kinds
+            done = [a for a in activities if a.get("activity_type") == "tool_done"]
+            assert done and done[0]["name"].startswith("web_search")
+
+            # Switch within the bound backend: applied before the next turn.
+            resp = client.post(f"{ext_base}/model", json={"model": "fakeh/h-2"})
+            assert resp.status_code == 200
+            assert resp.json() == {"status": "switched", "model": "fakeh/h-2"}
+            reply, _ = _stream_turn(ws, "after switch")
+            assert reply == "harness[m2]: after switch"
+
+        # locked_creature: another backend's model is refused.
+        resp = client.post(f"{ext_base}/model", json={"model": "openai/gpt-5.4-nano"})
+        assert resp.status_code == 400
+        assert "can only use models of backend 'fakeh'" in resp.json()["detail"]
+        resp = client.get(f"/api/sessions/active/{ext_sid}")
+        [ext_status] = resp.json()["creatures"]
+        assert ext_status["llm_name"] == "fakeh/h-2"
+        assert ext_status["locked_backend"] == "fakeh"
+        assert ext_status["creature_class"].endswith(":E2EHarness")
+
+        # History edits belong to the harness: regenerate answers unsupported.
+        resp = client.post(f"{ext_base}/regenerate", json={})
+        assert resp.status_code == 409
+        assert "not supported by this creature" in resp.json()["detail"]
+
+        user_turns = [
+            m["content"]
+            for m in _snapshot_messages(client, ext_sid, ext_cid)
+            if m.get("role") == "user"
+        ]
+        assert user_turns == ["hello harness", "after switch"]
+        events = client.get(f"{ext_base}/history").json()["events"]
+        assert "tool_call" in {e.get("type") for e in events}
+        resp = client.delete(f"/api/sessions/active/{ext_sid}")
+        assert resp.status_code == 200
 
         # 10. "Server restart" — a SECOND app over the same session dir
         #     (the saved-index sidecar now pre-exists, like any real

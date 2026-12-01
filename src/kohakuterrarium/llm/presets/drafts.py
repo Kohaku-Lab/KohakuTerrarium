@@ -23,6 +23,7 @@ from kohakuterrarium.llm.presets.groups import (
     _OR_REASONING_GROUP_TOP,
 )
 from kohakuterrarium.llm.presets.store import load_presets
+from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.context import fold_preset_fields
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
@@ -331,7 +332,9 @@ def suggest_drafts(provider: str, models: list[Any]) -> list[dict[str, Any]]:
 
 def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
     """Discovery rows for the Settings picker: model metadata plus its draft."""
-    kind = draft_kind(load_backends().get(provider))
+    backend = load_backends().get(provider)
+    kind = draft_kind(backend)
+    owner = exclusive_to(backend.backend_type if backend else provider)
     catalog = get_all_presets()
     saved = load_presets()
     rows = []
@@ -343,6 +346,7 @@ def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
             "context_window": model.max_context,
             "has_preset": bool(matches),
             "preset": draft,
+            "exclusive_to": owner,
         }
         if len(matches) > 1:
             row["preset_choices"] = matches

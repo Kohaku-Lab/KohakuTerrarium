@@ -11,6 +11,7 @@ from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hook
 from kohakuterrarium.core.agent.history.selection import persist_model_selection
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
@@ -73,10 +74,15 @@ class AgentModelMixin:
             The canonical ``provider/name[@variations]`` identifier —
             the same string the pickers emit, so a round-trip
             ``switch_model(picker_output) == picker_output`` is safe.
+
+        Raises:
+            ModelSelectionRestrictedError: A backend flag forbids this selection.
+            ExternalBackendBindingError: The profile's backend runs its own creature.
         """
         profile = resolve_controller_llm({}, llm=profile_name)
         if profile is None:
             raise ValueError(f"Model profile not found: {profile_name}")
+        check_model_selection(self, profile)
         new_llm = create_llm_from_profile_name(profile_name)
         identifier = profile_to_identifier(profile)
         session_id = self._bind_model_session(new_llm)
