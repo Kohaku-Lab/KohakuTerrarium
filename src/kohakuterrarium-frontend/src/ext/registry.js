@@ -232,6 +232,8 @@ export function registerContribution(pkg, contribution, record = null) {
       registerSettingsSection({
         id: key,
         label: contribution.label,
+        description: contribution.description || "",
+        icon: contribution.icon || undefined,
         order: contribution.order ?? 100,
         component: host,
       })

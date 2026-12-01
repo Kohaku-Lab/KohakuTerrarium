@@ -1,6 +1,6 @@
 <template>
   <div v-if="hidden" class="hidden" data-test="ext-owner-absent" :data-ext="key" />
-  <div v-else class="kt-ext-contribution" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
+  <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
     <FrameHost v-if="contribution.isolation === 'frame'" :pkg="pkg" :contribution="contribution" :owner="owner" :inline="inline" />
     <div v-else-if="failure" class="kt-ext-notice !text-coral" data-test="ext-error">
       <span class="i-carbon-warning-alt" />

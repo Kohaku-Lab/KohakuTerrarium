@@ -35,7 +35,15 @@ describe("extension registry", () => {
       { kind: "tab", id: "t", label: "Tab", icon: "i-x", owner: "package:alpha" },
       { kind: "panel", id: "p", label: "Panel", owner: "plugin:counter" },
       { kind: "rail", id: "r", label: "Rail", order: 5, owner: "package:alpha" },
-      { kind: "settings", id: "s", label: "Sect", order: 15, owner: "package:alpha" },
+      {
+        kind: "settings",
+        id: "s",
+        label: "Sect",
+        description: "What it sets",
+        icon: "i-carbon-bot",
+        order: 15,
+        owner: "package:alpha",
+      },
       { kind: "tool-renderer", id: "tr", label: "TR", owner: "tool:send" },
       { kind: "trigger-renderer", id: "gr", label: "GR", owner: "trigger:feed" },
     ])
@@ -45,6 +53,8 @@ describe("extension registry", () => {
     expect(useLayoutStore().getPanel("ext:alpha/p").label).toBe("Panel")
     expect(railGroups.get("ext:alpha/r").order).toBe(5)
     expect(settingsSections.get("ext:alpha/s").label).toBe("Sect")
+    expect(settingsSections.get("ext:alpha/s").description).toBe("What it sets")
+    expect(settingsSections.get("ext:alpha/s").icon).toBe("i-carbon-bot")
     expect(toolRenderers.get("send").key).toBe("ext:alpha/tr")
     expect(triggerRenderers.get("feed").key).toBe("ext:alpha/gr")
     expect(registeredContributionKeys()).toHaveLength(6)

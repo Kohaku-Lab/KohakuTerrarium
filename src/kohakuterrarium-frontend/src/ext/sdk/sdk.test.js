@@ -161,6 +161,22 @@ describe("UI SDK surface", () => {
     expect(ELEMENT_PLUS_SOURCE).toContain('export * from "./vendor/element-plus.mjs"')
   })
 
+  it("puts the shared Element Plus stylesheet before the host's own styles", () => {
+    document.head.innerHTML = '<style id="host">.el-select{width:auto}</style>'
+    const run = new Function(
+      "document",
+      ELEMENT_PLUS_SOURCE.split("export ")[0].replace(
+        "import.meta.url",
+        '"http://h/ext-shared/element-plus.js"',
+      ),
+    )
+    run(document)
+    run(document)
+    const links = document.head.querySelectorAll("link[data-kt-shared=element-plus]")
+    expect(links).toHaveLength(1)
+    expect(document.head.firstElementChild).toBe(links[0])
+  })
+
   it("mock host records registrations, owner calls and pushes", async () => {
     const host = Mock.createMockHost({
       package: "p",
