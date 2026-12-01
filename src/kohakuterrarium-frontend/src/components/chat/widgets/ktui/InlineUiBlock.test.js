@@ -59,18 +59,23 @@ describe("InlineUiBlock", () => {
     expect(w.emitted("say")).toEqual([["Order 2 cups"]])
   })
 
-  it("shows an error box with the source for a block that does not convert or validate", () => {
+  it("shows an error box with the source only for a block that cannot be drawn at all", () => {
     const broken = mountBlock({ source: "<ui><card><text>x</card></ui>" })
     expect(broken.get('[data-test="inline-ui-error"]').text()).toContain("mismatched </card>")
     expect(broken.get("details pre").text()).toContain("<card><text>x</card>")
-    const invalid = mountBlock({ source: "<ui><stack gap={12}><text>x</text></stack></ui>" })
-    expect(invalid.get('[data-test="inline-ui-error"]').text()).toContain(
-      "root.gap: must be one of none, sm, md, lg",
-    )
-    expect(invalid.find('[data-test="ktui"]').exists()).toBe(false)
   })
 
-  it("while streaming keeps the last good render and shows no error until the block ends", async () => {
+  it("draws a block with a bad prop, dropping only that prop, and notes what was skipped", () => {
+    const invalid = mountBlock({ source: "<ui><stack gap={12}><text>x</text></stack></ui>" })
+    expect(invalid.find('[data-test="inline-ui-error"]').exists()).toBe(false)
+    expect(invalid.find('[data-test="ktui"]').exists()).toBe(true)
+    expect(invalid.text()).toContain("x")
+    expect(invalid.get('[data-test="inline-ui-skipped"]').text()).toContain(
+      "root.gap: must be one of none, sm, md, lg",
+    )
+  })
+
+  it("while streaming keeps drawing and notes skipped parts only when the block ends", async () => {
     const w = mountBlock({
       source: '<ui><state n={1}/><stat label="N">{n}</stat>',
       closed: false,
@@ -90,7 +95,10 @@ describe("InlineUiBlock", () => {
       source: '<ui><state n={1}/><stat label="N">{n}</stat><stat label="M">{ghost}</stat></ui>',
       closed: true,
     })
-    expect(w.get('[data-test="inline-ui-error"]').text()).toContain("unknown name 'ghost'")
+    expect(w.find('[data-test="inline-ui-error"]').exists()).toBe(false)
+    expect(w.findAll('[data-test="ktui-stat-value"]').map((s) => s.text())).toEqual(["1"])
+    expect(w.text()).toContain("This part could not be shown")
+    expect(w.get('[data-test="inline-ui-skipped"]').text()).toContain("unknown name 'ghost'")
   })
 
   it("an empty streaming block shows a building placeholder, not an error", () => {

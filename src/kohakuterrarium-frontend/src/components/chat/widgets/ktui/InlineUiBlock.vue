@@ -2,8 +2,10 @@
   <!--
     InlineUiBlock: one <ui> block from an assistant reply, drawn with the kt.ui
     tree. While the reply streams it shows the last version that converted and
-    validated; a block that fails shows an error box with its source, never
-    breaking the rest of the message.
+    validated. Local problems (a bad prop, a bad node) are repaired so the rest
+    still draws, with a short note of what was skipped; only a block that cannot
+    be drawn at all shows an error box with its source, never breaking the rest
+    of the message.
   -->
   <div class="kt-inline-ui" :class="{ 'kt-inline-ui-page': page, 'kt-inline-ui-fill': fill }" data-test="inline-ui">
     <div v-if="failure" class="kt-inline-ui-error" data-test="inline-ui-error">
@@ -17,6 +19,7 @@
       <div v-if="page && canOpenCanvas" class="kt-inline-ui-actions">
         <el-button size="small" link type="primary" data-test="inline-ui-open-canvas" @click="openCanvas">Open in canvas</el-button>
       </div>
+      <div v-if="skippedNote" class="text-[11px] text-amber px-1" data-test="inline-ui-skipped">Some parts of this UI block were skipped: {{ skippedNote }}</div>
       <UiTree :widget="widget" :host="host" />
     </template>
     <div v-else class="text-[11px] text-warm-400 px-1" data-test="inline-ui-pending">Building UI…</div>
@@ -29,7 +32,7 @@ import { ElButton } from "element-plus"
 
 import { MarkupError, convertMarkup } from "./markup.js"
 import UiTree from "./UiTree.vue"
-import { validateSpec } from "./validate.js"
+import { repairSpec } from "./repair.js"
 
 const MAX_SHOWN_ERRORS = 3
 
@@ -47,12 +50,21 @@ const props = defineProps({
 const emit = defineEmits(["say", "open-canvas"])
 
 const good = shallowRef(null)
+const skipped = shallowRef([])
 const problem = ref("")
 const renderError = ref("")
 
 const final = computed(() => props.closed || !props.streaming)
 const page = computed(() => good.value?.layout === "page")
 const failure = computed(() => renderError.value || (final.value ? problem.value : ""))
+const skippedNote = computed(() => (final.value ? describe(skipped.value) : ""))
+
+function describe(errors) {
+  return errors
+    .slice(0, MAX_SHOWN_ERRORS)
+    .map(([path, message]) => `${path}: ${message}`)
+    .join("; ")
+}
 
 function attempt(source, streaming) {
   let spec
@@ -61,14 +73,9 @@ function attempt(source, streaming) {
   } catch (err) {
     return { error: err instanceof MarkupError ? err.message : String(err?.message || err) }
   }
-  const errors = validateSpec(spec)
-  if (!errors.length) return { spec }
-  return {
-    error: errors
-      .slice(0, MAX_SHOWN_ERRORS)
-      .map(([path, message]) => `${path}: ${message}`)
-      .join("; "),
-  }
+  const repaired = repairSpec(spec)
+  if (!repaired.fatal.length) return { spec: repaired.spec, skipped: repaired.skipped }
+  return { error: describe(repaired.fatal) }
 }
 
 watch(
@@ -77,6 +84,7 @@ watch(
     const result = attempt(props.source, !final.value)
     if (result.spec) {
       good.value = result.spec
+      skipped.value = result.skipped
       problem.value = ""
       renderError.value = ""
     } else {
