@@ -5,16 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.core.agent.history.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay,
-)
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.core.conversation.settled_identity import (
     delivered_jobs,
     result_identities,
 )
 from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.core.agent.history.message_history import (
+    replay_with_settled_tools,
+    snapshot_needs_settled_tool_replay,
+)
 
 _SUMMARY = {
     "role": "assistant",
@@ -269,23 +269,37 @@ def test_existing_final_result_prevents_duplicate_checkpoint_repair(
     assert store.load_conversation("alice") == messages
 
 
-@pytest.mark.parametrize("other_state", ["settled", "pending", "provider_only"])
+@pytest.mark.parametrize(
+    "other_state", ["settled", "legacy", "feedback", "pending", "provider_only"]
+)
 def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store, other_state):
     messages = [_SUMMARY, *_background_messages(False)]
     messages[2]["tool_calls"][0]["id"] = "provider-bg"
     messages[3]["tool_call_id"] = "provider-bg"
     other = copy.deepcopy(messages[3])
+    other["metadata"]["job_id"] = "other"
     if other_state == "provider_only":
         other["metadata"].pop("job_id")
-    else:
-        other["metadata"]["job_id"] = "other"
+    elif other_state == "feedback":
+        other = _user(
+            "[Tool other completed]\nother result",
+            kind="tool_results",
+            job_ids=["other"],
+            tool_result_phase="final",
+        )
+    elif other_state in {"settled", "legacy"}:
+        other["content"] = "other result"
+        other["metadata"]["tool_result_phase"] = "final"
+        if other_state == "legacy":
+            del other["metadata"]["tool_result_phase"]
     messages.insert(4, other)
     events = copy.deepcopy(_BACKGROUND_EVENTS)
     for event in events[1:3]:
         event["tool_call_id"] = "provider-bg"
     events[-1]["event_id"] = 6
-    events.insert(3, {**events[1], "event_id": 4, "call_id": "other"})
-    if other_state == "settled":
+    if other_state != "legacy":
+        events.insert(3, {**events[1], "event_id": 4, "call_id": "other"})
+    if other_state in {"settled", "feedback"}:
         events.insert(
             4,
             {**events[2], "event_id": 5, "call_id": "other", "output": "other result"},
@@ -301,6 +315,85 @@ def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store, other_sta
     assert _prepare(store, events, {1: 1}) is None
     assert store.load_conversation("alice") == messages
     assert store.state["alice:branch_snapshots"] == saved_records
+
+
+@pytest.mark.parametrize("event_type", ["tool_call", "tool_result"])
+@pytest.mark.parametrize("other_job", ["other", None])
+@pytest.mark.parametrize("branch", [1, 2])
+def test_checkpoint_repair_checks_provider_claims_on_selected_branch(
+    store, event_type, other_job, branch
+):
+    messages = [_SUMMARY, *_background_messages(False)]
+    messages[2]["tool_calls"][0]["id"] = "provider-bg"
+    messages[3]["tool_call_id"] = "provider-bg"
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    events[1]["tool_call_id"] = "provider-bg"
+    claim = _event(5, event_type, 1, branch_id=branch, tool_call_id="provider-bg")
+    if other_job:
+        claim["call_id"] = other_job
+    events.append(claim)
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=5,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    if branch == 1:
+        assert prepared is None
+    else:
+        assert prepared is not None
+        assert prepared["messages"][3]["content"] == "tunnel up"
+        assert prepared["messages"][3]["metadata"]["result_event_id"] == 3
+    assert store.load_conversation("alice") == messages
+
+
+def test_checkpoint_repair_keeps_provider_id_reused_after_clear(store):
+    messages = [_user("post-clear peer task"), *_background_messages(False)]
+    messages[1]["metadata"]["turn_index"] = 2
+    messages[2]["tool_calls"][0]["id"] = "provider-bg"
+    messages[3]["tool_call_id"] = "provider-bg"
+    events = [
+        _event(1, "user_message", 1, content="old task"),
+        _event(2, "tool_call", 1, call_id="old", tool_call_id="provider-bg"),
+        _event(3, "context_cleared", 1),
+        _event(4, "user_message", 2, [[1, 1]], content="run the tunnel"),
+        _event(
+            5,
+            "tool_call",
+            2,
+            [[1, 1]],
+            call_id="bg",
+            tool_call_id="provider-bg",
+            name="bash",
+            args={},
+        ),
+        _event(6, "tool_result", 2, [[1, 1]], call_id="bg", output="tunnel up"),
+        _event(7, "text", 2, [[1, 1]], content="tunnel is up"),
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={
+            "turn_index": 2,
+            "branch_id": 1,
+            "parent_branch_path": [[1, 1]],
+            "context_cutoff_event_id": 3,
+        },
+        watermark=7,
+    )
+
+    prepared = _prepare(store, events, {1: 1, 2: 1})
+
+    assert prepared["context_cutoff_event_id"] == 3
+    assert prepared["messages"][:3] == messages[:3]
+    result = prepared["messages"][3]
+    assert result["content"] == "tunnel up"
+    assert result["metadata"]["result_event_id"] == 6
+    assert result["metadata"]["tool_result_phase"] == "final"
+    assert prepared["messages"][4:] == messages[4:]
 
 
 @pytest.mark.parametrize("mode", ["truncate", "fork", "cut_exact", "cut_continued"])

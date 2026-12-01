@@ -225,7 +225,7 @@ def _repair_checkpoint_results(
 ) -> None:
     """Replace unique pending slots with checkpointed results outside the replay tail."""
     calls, results, slots, announcements = {}, {}, {}, {}
-    pending_counts = {}
+    tool_counts = {}
     delivered = delivered_jobs(messages)
     for message in messages:
         if message.get("role") != "assistant":
@@ -234,27 +234,36 @@ def _repair_checkpoint_results(
             identity = str(call.get("id") or "")
             announcements[identity] = announcements.get(identity, 0) + 1
     for index, message in enumerate(messages):
-        metadata = message.get("metadata") or {}
-        if (
-            message.get("role") != "tool"
-            or metadata.get("tool_result_phase") != "pending"
-        ):
+        if message.get("role") != "tool":
             continue
         provider_id = str(message.get("tool_call_id") or "")
-        pending_counts[provider_id] = pending_counts.get(provider_id, 0) + 1
+        tool_counts[provider_id] = tool_counts.get(provider_id, 0) + 1
+        metadata = message.get("metadata") or {}
+        if metadata.get("tool_result_phase") != "pending":
+            continue
         job = str(metadata.get("job_id") or metadata.get("call_id") or "")
         if job and job not in delivered and provider_id not in delivered:
             slots.setdefault(job, []).append(index)
     if not slots:
         return
+    provider_owners: dict[str, set[str]] = {}
     for event in events:
-        job = str(event.get("call_id") or event.get("job_id") or "")
-        if job not in slots:
+        kind = event.get("type")
+        if kind not in {"tool_call", "tool_result"}:
             continue
-        if event.get("type") == "tool_call":
-            calls.setdefault(job, []).append(event)
-        elif event.get("type") == "tool_result":
-            results.setdefault(job, []).append(event)
+        job = str(event.get("call_id") or event.get("job_id") or "")
+        event_id = event.get("event_id")
+        if (
+            type(event_id) is int
+            and event_id > cutoff
+            and event_id in live_ids
+            and event_id not in covered
+        ):
+            provider_id = str(event.get("tool_call_id") or job)
+            provider_owners.setdefault(provider_id, set()).add(job)
+        if job in slots:
+            evidence = calls if kind == "tool_call" else results
+            evidence.setdefault(job, []).append(event)
     for job, indices in slots.items():
         if (
             len(indices) != 1
@@ -282,7 +291,8 @@ def _repair_checkpoint_results(
             or provider_id in delivered
             or str(messages[index].get("tool_call_id") or "") != provider_id
             or announcements.get(provider_id) != 1
-            or pending_counts.get(provider_id) != 1
+            or tool_counts.get(provider_id) != 1
+            or provider_owners.get(provider_id) != {job}
         ):
             continue
         settled = [
