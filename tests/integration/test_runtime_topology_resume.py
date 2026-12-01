@@ -23,15 +23,19 @@ import yaml
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.core.agent.history import compact as _agent_compact
 from kohakuterrarium.core.agent import model as _agent_model
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.studio import Studio
+from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.core.agent.history import compact as _agent_compact
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
-from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
@@ -42,14 +46,10 @@ from kohakuterrarium.terrarium.drive.requests import (
     DrivePatch,
     DriveQuery,
 )
-from kohakuterrarium.studio.studio import Studio
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.lifecycle import GroupSpawnChildTool
-from kohakuterrarium.testing.llm import ScriptedLLM
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -135,14 +135,12 @@ async def _has_acked_delivery(manager, drive_id):
 def _write_creature_dir(root: Path, name: str) -> Path:
     cdir = root / f"creature_{name}"
     cdir.mkdir(parents=True, exist_ok=True)
-    (cdir / "agent.yaml").write_text(
+    (cdir / "config.yaml").write_text(
         yaml.safe_dump(
             {
                 "name": name,
                 "system_prompt": f"You are {name}.",
-                "llm_profile": "test/scripted",
-                "model": "scripted-model",
-                "provider": "test",
+                "llm_profile": "codex/gpt-6-astra",
                 "input": {"type": "none"},
                 "output": {"type": "stdout"},
                 "tool_format": "bracket",
@@ -213,8 +211,6 @@ class TestRuntimeTopologyResume:
         sess_dir.mkdir()
 
         # --- phase 1: apply recipe, runtime-mutate, save, shutdown -------
-        from kohakuterrarium.session.store import SessionStore
-
         engine1 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
         graph = await engine1.apply_recipe(recipe, pwd=str(tmp_path))
         gid = graph.graph_id
@@ -404,6 +400,45 @@ class TestRuntimeTopologyResume:
         finally:
             await engine5.shutdown()
 
+        for override, expected in (
+            (None, selector),
+            (temporary_selector, "codex/gpt-6-astra"),
+        ):
+            agent_path = sess_dir / f"standalone-{bool(override)}.kohakutr"
+            standalone = SessionStore(agent_path)
+            standalone.init_meta(
+                session_id="standalone",
+                config_type="agent",
+                config_path=str(tmp_path / "creature_alice"),
+                pwd=str(tmp_path),
+                agents=["alice"],
+            )
+            standalone.state["alice:llm_profile"] = selector
+            standalone.close(update_status=False)
+            async with Terrarium() as resumed:
+                await resumed.adopt_session(agent_path, llm=override)
+                (creature,) = resumed.list_creatures()
+                assert creature.agent.llm_identifier() == (override or selector)
+                assert list(_saved_model_selectors(agent_path).values()) == [expected]
+
+        for override in (temporary_selector, ScriptedLLM(["ack"])):
+            tomb = SessionStore(store_path)
+            tomb.meta[MANIFEST_KEY] = None
+            tomb.close(update_status=False)
+            resumed = await Terrarium.resume(store_path, llm=override)
+            try:
+                for creature in resumed.list_creatures():
+                    if isinstance(override, str):
+                        assert creature.agent.llm_identifier() == override
+                    else:
+                        assert creature.agent.llm is override
+                assert list(_saved_model_selectors(store_path).values()) == [
+                    "codex/gpt-6-astra",
+                    "codex/gpt-6-astra",
+                ]
+            finally:
+                await resumed.shutdown()
+
     async def test_live_drive_redelivers_after_creature_restart(
         self, patched_llm_drive, tmp_path
     ):
@@ -532,7 +567,7 @@ class TestRuntimeTopologyResume:
         remapped to the resumed creature — else reconcile runs for the new id
         and the saved assignment never redelivers (a silent failure)."""
         _write_creature_dir(tmp_path, "solo")
-        agent_yaml = str(tmp_path / "creature_solo" / "agent.yaml")
+        agent_yaml = str(tmp_path / "creature_solo" / "config.yaml")
         store_path = str(tmp_path / "solo.kohakutr")
 
         engine1 = Terrarium(pwd=str(tmp_path), **_drive_kwargs())
@@ -742,10 +777,10 @@ class TestRuntimeTopologyResume:
 
         async with engine:
             alice = await engine.add_creature(
-                str(tmp_path / "creature_alice" / "agent.yaml"), start=False
+                str(tmp_path / "creature_alice" / "config.yaml"), start=False
             )
             bob = await engine.add_creature(
-                str(tmp_path / "creature_bob" / "agent.yaml"), start=False
+                str(tmp_path / "creature_bob" / "config.yaml"), start=False
             )
             assert alice.graph_id != bob.graph_id  # two disconnected graphs
             a_gid, b_gid = alice.graph_id, bob.graph_id

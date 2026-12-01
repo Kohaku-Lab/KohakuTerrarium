@@ -328,6 +328,8 @@ async def _resume_agent_into_engine(
     original_workspace = _legacy_workspace_snapshot(store)
     workspace_publish_started = False
     try:
+        if llm:
+            agent._llm_spec = None
         meta = getattr(store, "meta", {})
         snapshot = meta.get("config_snapshot") if hasattr(meta, "get") else None
         if snapshot is None:
@@ -501,6 +503,11 @@ async def _resume_terrarium_body(
         **({"io": io} if io == "headless" else {}),
     )
     sid = graph.graph_id
+    if llm is not None:
+        for cid in created:
+            creature = engine.get_creature(cid)
+            creature.agent._llm_spec = None
+            creature.injected_runtime = ()
 
     # Per-creature state injection.
     #
