@@ -5,16 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.core.agent.history.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay,
-)
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.core.conversation.settled_identity import (
     delivered_jobs,
     result_identities,
 )
 from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.core.agent.history.message_history import (
+    replay_with_settled_tools,
+    snapshot_needs_settled_tool_replay,
+)
 
 _SUMMARY = {
     "role": "assistant",
@@ -38,6 +38,7 @@ def _prepare(
     selected: dict[int, int],
     *,
     resume: bool = True,
+    before_turn: int | None = None,
 ):
     return prepare_snapshot(
         store,
@@ -47,6 +48,7 @@ def _prepare(
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
         keep_delivered_pending=resume,
+        before_turn=before_turn,
     )
 
 
@@ -100,7 +102,12 @@ def _background_messages(delivered: bool) -> list[dict]:
 
 @pytest.mark.parametrize(
     ("delivered", "resume", "accepted"),
-    [(True, True, True), (False, True, False), (True, False, False)],
+    [
+        (True, True, True),
+        (False, True, True),
+        (True, False, False),
+        (False, False, False),
+    ],
 )
 def test_background_result_delivered_in_checkpoint_keeps_it(
     store: SessionStore, delivered: bool, resume: bool, accepted: bool
@@ -116,13 +123,486 @@ def test_background_result_delivered_in_checkpoint_keeps_it(
     prepared = _prepare(store, copy.deepcopy(_BACKGROUND_EVENTS), {1: 1}, resume=resume)
 
     if not accepted:
-        # Without the delivery the checkpoint lacks the result; a truncating
-        # caller could cut the delivery and keep only the placeholder.
+        # Mutation callers replay checkpoints containing pending result slots.
         assert prepared is None
+        return
+    if not delivered:
+        assert prepared["messages"][2]["content"] == "tunnel up"
+        assert prepared["messages"][2]["metadata"]["tool_result_phase"] == "final"
+        assert prepared["messages"][:2] == messages[:2]
+        assert prepared["messages"][3:] == messages[3:]
+        assert store.load_conversation("alice") == messages
         return
     assert [m["content"] for m in prepared["messages"]] == [
         m["content"] for m in messages
     ]
+
+
+@pytest.mark.parametrize("result_in_checkpoint", [True, False])
+def test_continued_checkpoint_repairs_settled_slot_and_keeps_pre_turn_context(
+    store, result_in_checkpoint
+):
+    messages = [
+        _SUMMARY,
+        _user("peer task", 0, branch_id=0, origin_known=True),
+        *_background_messages(False),
+    ]
+    state = {"compact_count": 1, "last_compact_time": 12.5}
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=4,
+        compact_state=state,
+    )
+    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    events.extend(
+        [
+            _event(5, "user_message", 2, [[1, 1]], content="continue work"),
+            _event(6, "text", 2, [[1, 1]], content="unfinished second turn"),
+        ]
+    )
+    if not result_in_checkpoint:
+        result = events.pop(2)
+        result["event_id"] = 7
+        events.append(result)
+
+    prepared = _prepare(store, events, {1: 1, 2: 1})
+
+    if result_in_checkpoint:
+        assert prepared is not None
+        assert prepared["messages"][:4] == messages[:4]
+        result = prepared["messages"][4]
+        assert result["content"] == "tunnel up"
+        assert result["metadata"]["tool_result_phase"] == "final"
+        assert result["metadata"]["result_event_id"] == 3
+        assert prepared["messages"][5:6] == messages[5:]
+        assert [
+            (message["role"], message["content"])
+            for message in prepared["messages"][6:]
+        ] == [("user", "continue work"), ("assistant", "unfinished second turn")]
+        assert prepared["messages"][6]["metadata"]["turn_index"] == 2
+        assert prepared["compact_state"] == state
+    else:
+        assert prepared is None
+    assert store.load_conversation("alice") == messages
+    assert store.state["alice:branch_snapshots"] == saved_records
+
+
+@pytest.mark.parametrize("tail_event", ["tool_call", "tool_result"])
+def test_continued_checkpoint_rejects_repair_evidence_in_replayed_tail(
+    store, tail_event
+):
+    messages = [
+        _SUMMARY,
+        _user("peer task", 0, branch_id=0, origin_known=True),
+        *_background_messages(False),
+    ]
+    call = copy.deepcopy(_BACKGROUND_EVENTS[1])
+    result = {**_BACKGROUND_EVENTS[2], "event_id": 5}
+    overlapping = call if tail_event == "tool_call" else result
+    overlapping.update(turn_index=2, parent_branch_path=[[1, 1]])
+    events = [
+        copy.deepcopy(_BACKGROUND_EVENTS[0]),
+        call,
+        {**_BACKGROUND_EVENTS[3], "event_id": 3},
+        _event(4, "user_message", 2, [[1, 1]], content="continue work"),
+        result,
+        _event(6, "text", 2, [[1, 1]], content="unfinished second turn"),
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=5,
+    )
+    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+
+    assert _prepare(store, events, {1: 1, 2: 1}) is None
+    assert store.load_conversation("alice") == messages
+    assert store.state["alice:branch_snapshots"] == saved_records
+
+
+@pytest.mark.parametrize(
+    ("job", "delivery_key"),
+    [("bg", "provider_id"), (17, "provider_id"), (17, "job_id")],
+)
+def test_existing_final_result_prevents_duplicate_checkpoint_repair(
+    store, job, delivery_key
+):
+    messages = [_SUMMARY, *_background_messages(False)]
+    messages[2]["tool_calls"][0]["id"] = "provider-bg"
+    messages[3]["tool_call_id"] = "provider-bg"
+    messages[3]["metadata"]["job_id"] = job
+    final = {
+        "role": "tool",
+        "tool_call_id": "provider-bg",
+        "name": "bash",
+        "content": "tunnel up",
+        "metadata": {"tool_result_phase": "final"},
+    }
+    if delivery_key == "job_id":
+        final["metadata"]["job_id"] = str(job)
+    messages.insert(4, final)
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    for event in events[1:3]:
+        event["call_id"] = job
+        event["tool_call_id"] = "provider-bg"
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=4,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    assert prepared is not None
+    assert prepared["messages"] == messages
+    assert [
+        message
+        for message in prepared["messages"]
+        if message.get("role") == "tool"
+        and (message.get("metadata") or {}).get("tool_result_phase") == "final"
+    ] == [final]
+    assert store.load_conversation("alice") == messages
+
+
+@pytest.mark.parametrize(
+    "other_state", ["settled", "legacy", "feedback", "pending", "provider_only"]
+)
+def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store, other_state):
+    messages = [_SUMMARY, *_background_messages(False)]
+    messages[2]["tool_calls"][0]["id"] = "provider-bg"
+    messages[3]["tool_call_id"] = "provider-bg"
+    other = copy.deepcopy(messages[3])
+    other["metadata"]["job_id"] = "other"
+    if other_state == "provider_only":
+        other["metadata"].pop("job_id")
+    elif other_state == "feedback":
+        other = _user(
+            "[Tool other completed]\nother result",
+            kind="tool_results",
+            job_ids=["other"],
+            tool_result_phase="final",
+        )
+    elif other_state in {"settled", "legacy"}:
+        other["content"] = "other result"
+        other["metadata"]["tool_result_phase"] = "final"
+        if other_state == "legacy":
+            del other["metadata"]["tool_result_phase"]
+    messages.insert(4, other)
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    for event in events[1:3]:
+        event["tool_call_id"] = "provider-bg"
+    events[-1]["event_id"] = 6
+    if other_state != "legacy":
+        events.insert(3, {**events[1], "event_id": 4, "call_id": "other"})
+    if other_state in {"settled", "feedback"}:
+        events.insert(
+            4,
+            {**events[2], "event_id": 5, "call_id": "other", "output": "other result"},
+        )
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=6,
+    )
+    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+
+    assert _prepare(store, events, {1: 1}) is None
+    assert store.load_conversation("alice") == messages
+    assert store.state["alice:branch_snapshots"] == saved_records
+
+
+@pytest.mark.parametrize("event_type", ["tool_call", "tool_result"])
+@pytest.mark.parametrize("other_job", ["other", None])
+@pytest.mark.parametrize("branch", [1, 2])
+def test_checkpoint_repair_checks_provider_claims_on_selected_branch(
+    store, event_type, other_job, branch
+):
+    messages = [_SUMMARY, *_background_messages(False)]
+    messages[2]["tool_calls"][0]["id"] = "provider-bg"
+    messages[3]["tool_call_id"] = "provider-bg"
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    events[1]["tool_call_id"] = "provider-bg"
+    claim = _event(5, event_type, 1, branch_id=branch, tool_call_id="provider-bg")
+    if other_job:
+        claim["call_id"] = other_job
+    events.append(claim)
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=5,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    if branch == 1:
+        assert prepared is None
+    else:
+        assert prepared is not None
+        assert prepared["messages"][3]["content"] == "tunnel up"
+        assert prepared["messages"][3]["metadata"]["result_event_id"] == 3
+    assert store.load_conversation("alice") == messages
+
+
+def test_checkpoint_repair_keeps_provider_id_reused_after_clear(store):
+    messages = [_user("post-clear peer task"), *_background_messages(False)]
+    messages[1]["metadata"]["turn_index"] = 2
+    messages[2]["tool_calls"][0]["id"] = "provider-bg"
+    messages[3]["tool_call_id"] = "provider-bg"
+    events = [
+        _event(1, "user_message", 1, content="old task"),
+        _event(2, "tool_call", 1, call_id="old", tool_call_id="provider-bg"),
+        _event(3, "context_cleared", 1),
+        _event(4, "user_message", 2, [[1, 1]], content="run the tunnel"),
+        _event(
+            5,
+            "tool_call",
+            2,
+            [[1, 1]],
+            call_id="bg",
+            tool_call_id="provider-bg",
+            name="bash",
+            args={},
+        ),
+        _event(6, "tool_result", 2, [[1, 1]], call_id="bg", output="tunnel up"),
+        _event(7, "text", 2, [[1, 1]], content="tunnel is up"),
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={
+            "turn_index": 2,
+            "branch_id": 1,
+            "parent_branch_path": [[1, 1]],
+            "context_cutoff_event_id": 3,
+        },
+        watermark=7,
+    )
+
+    prepared = _prepare(store, events, {1: 1, 2: 1})
+
+    assert prepared["context_cutoff_event_id"] == 3
+    assert prepared["messages"][:3] == messages[:3]
+    result = prepared["messages"][3]
+    assert result["content"] == "tunnel up"
+    assert result["metadata"]["result_event_id"] == 6
+    assert result["metadata"]["tool_result_phase"] == "final"
+    assert prepared["messages"][4:] == messages[4:]
+
+
+@pytest.mark.parametrize("mode", ["truncate", "fork", "cut_exact", "cut_continued"])
+def test_pending_repair_requires_complete_untruncated_lineage(store, mode):
+    messages = _background_messages(False)
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    selected = {1: 1}
+    before_turn = None
+    checkpoint_turn = 1
+    watermark = 4
+    if mode == "truncate":
+        before_turn = 2
+    elif mode == "fork":
+        checkpoint_turn = 2
+        watermark = 5
+        selected[2] = 2
+        events.extend(
+            [
+                _event(5, "user_message", 2, [[1, 1]], content="original second turn"),
+                _event(
+                    6,
+                    "user_message",
+                    2,
+                    [[1, 1]],
+                    content="edited second turn",
+                    branch_id=2,
+                ),
+            ]
+        )
+    else:
+        messages.append(_user("unselected checkpoint suffix", 2, branch_id=2))
+        if mode == "cut_continued":
+            selected[2] = 1
+            events.append(
+                _event(5, "user_message", 2, [[1, 1]], content="continued second turn")
+            )
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={
+            "turn_index": checkpoint_turn,
+            "branch_id": 1,
+            "parent_branch_path": [[1, 1]] if checkpoint_turn == 2 else [],
+        },
+        watermark=watermark,
+    )
+
+    prepared = _prepare(store, events, selected, before_turn=before_turn)
+
+    assert prepared is None
+    assert store.load_conversation("alice") == messages
+
+
+@pytest.mark.parametrize("marker", [(0, 0), (0, 1), (1, 0), (-1, 1)])
+def test_exact_checkpoint_keeps_pre_turn_peer_messages(store, marker):
+    messages = [
+        _SUMMARY,
+        _user("peer task", marker[0], branch_id=marker[1], origin_known=True),
+        {"role": "assistant", "content": "peer task finished"},
+        _user("resume work", 1),
+        {"role": "assistant", "content": "latest work"},
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=2,
+    )
+    events = [
+        _event(1, "user_message", 1, content="resume work"),
+        _event(2, "text", 1, content="latest work"),
+    ]
+    prepared = _prepare(store, events, {1: 1})
+    assert prepared["messages"] == messages
+    assert store.load_conversation("alice") == messages
+
+
+def test_completed_slot_in_a_later_turn_keeps_its_checkpoint(store):
+    later = _background_messages(False)
+    later[0]["metadata"]["turn_index"] = 2
+    messages = [
+        _user("first task", 1),
+        {"role": "assistant", "content": "first done"},
+        *later,
+    ]
+    events = [
+        _event(1, "user_message", 1, content="first task"),
+        _event(2, "text", 1, content="first done"),
+    ]
+    events.extend(
+        {
+            **event,
+            "event_id": event["event_id"] + 2,
+            "turn_index": 2,
+            "parent_branch_path": [[1, 1]],
+        }
+        for event in _BACKGROUND_EVENTS
+    )
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": [[1, 1]]},
+        watermark=6,
+    )
+    prepared = _prepare(store, events, {1: 1, 2: 1})
+    assert prepared is not None
+    assert len(prepared["messages"]) == len(messages)
+    assert prepared["messages"][4]["content"] == "tunnel up"
+    assert prepared["messages"][4]["metadata"]["result_event_id"] == 5
+
+
+@pytest.mark.parametrize("mode", ["other_branch", "truncate"])
+def test_unknown_origin_checkpoint_is_not_reused_on_divergence(store, mode):
+    messages = [
+        _SUMMARY,
+        _user("private peer work", 0, branch_id=0),
+        _user("original input", 1),
+        {"role": "assistant", "content": "original answer"},
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=2,
+    )
+    events = [
+        _event(1, "user_message", 1, content="original input"),
+        _event(2, "text", 1, content="original answer"),
+        {**_event(3, "user_message", 1, content="edited input"), "branch_id": 2},
+    ]
+    prepared = prepare_snapshot(
+        store,
+        "alice",
+        events,
+        {1: 2} if mode == "other_branch" else {1: 1},
+        before_turn=1 if mode == "truncate" else None,
+        replay=replay_with_settled_tools,
+        needs_replay=snapshot_needs_settled_tool_replay,
+        keep_delivered_pending=True,
+    )
+    assert prepared is None
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    [
+        "unselected_call",
+        "missing_call",
+        "wrong_provider_id",
+        "non_assistant_announcement",
+        "duplicate_call",
+        "duplicate_result",
+        "after_watermark",
+        "same_event_id",
+        "covered_result",
+    ],
+)
+@pytest.mark.parametrize("identity_key", ["job_id", "call_id"])
+def test_pending_result_repair_requires_unambiguous_checkpoint_evidence(
+    store, unsafe, identity_key
+):
+    messages = [_SUMMARY, *_background_messages(False)]
+    if identity_key == "call_id":
+        messages[3]["metadata"]["call_id"] = messages[3]["metadata"].pop("job_id")
+    events = copy.deepcopy(_BACKGROUND_EVENTS)
+    if unsafe == "unselected_call":
+        events[1]["branch_id"] = 2
+    elif unsafe == "missing_call":
+        events.pop(1)
+    elif unsafe == "wrong_provider_id":
+        messages[3]["tool_call_id"] = "wrong"
+    elif unsafe == "non_assistant_announcement":
+        messages[2]["role"] = "user"
+    elif unsafe == "duplicate_call":
+        events.insert(2, {**events[1], "event_id": 5})
+    elif unsafe == "duplicate_result":
+        events.insert(3, {**events[2], "event_id": 5})
+    elif unsafe == "after_watermark":
+        events[2]["event_id"] = 6
+    elif unsafe == "same_event_id":
+        events[2]["event_id"] = events[1]["event_id"]
+    elif unsafe == "covered_result":
+        events.append(
+            _event(
+                5,
+                "compact_complete",
+                1,
+                summary="older work",
+                round=1,
+                replaced_from_event_id=3,
+                replaced_to_event_id=3,
+                compact_path=[[1, 1]],
+                compact_result_event_ids=[3],
+            )
+        )
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=(
+            5
+            if unsafe in {"duplicate_call", "duplicate_result", "covered_result"}
+            else 4
+        ),
+    )
+    prepared = _prepare(store, events, {1: 1})
+    if prepared is not None:
+        assert prepared["messages"][3] == messages[3]
+    assert store.load_conversation("alice") == messages
 
 
 def _userless_events(turn_two: str) -> list[dict]:
