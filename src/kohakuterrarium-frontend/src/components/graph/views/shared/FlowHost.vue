@@ -25,6 +25,7 @@ import { MiniMap } from "@vue-flow/minimap"
 import GraphEdge from "@/components/graph/canvas/edges/GraphEdge.vue"
 import { connectionIntent } from "@/composables/graph/useGraphActions"
 import { useThemeStore } from "@/stores/theme"
+import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useI18n } from "@/utils/i18n"
 import { GEM } from "@/utils/colors"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/utils/graph/views/fit"
@@ -156,7 +157,8 @@ function openMenuFor(event, id) {
   const target = targetOf(id)
   if (!target) return
   props.view.select(target.kind, target.selectId || id)
-  emit("menu", { x: event.clientX, y: event.clientY, target })
+  const anchor = event.type === "click" ? buttonMenuAnchor(event) : contextMenuAnchor(event)
+  emit("menu", { ...anchor, target })
 }
 provide("ktGraphMenu", openMenuFor)
 

@@ -18,6 +18,7 @@ import { tabMenuItems } from "@/components/shell/tabMenu"
 import { runActionMenuId } from "@/ext/actions"
 import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 import { dragOutPosition, endedOutsideWindow, moveTabToWindow } from "@/composables/useDesktopPopout"
+import { contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useSplitDrag } from "@/composables/useSplitDrag"
 import { extensionTabMeta } from "@/ext/registry"
 import { attentionForScope, subscribeAttention } from "@/stores/attention"
@@ -104,6 +105,7 @@ function runMenuChoice(id) {
 }
 
 async function onContextMenu(ev) {
+  const position = contextMenuAnchor(ev)
   if (nativeMenuSupported()) {
     const items = tabMenuItems({
       tab: props.tab,
@@ -114,7 +116,7 @@ async function onContextMenu(ev) {
     })
     if (await showNativeMenu(items, runMenuChoice)) return
   }
-  menuPos.value = { x: ev.clientX, y: ev.clientY }
+  menuPos.value = position
   menuOpen.value = true
 }
 
