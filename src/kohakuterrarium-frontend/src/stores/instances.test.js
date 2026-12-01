@@ -311,6 +311,20 @@ describe("session summary/detail ownership", () => {
   function summary(id = "a", count = 1) {
     return { session_id: id, name: `${id}-renamed`, creatures: count, node_id: "_host" }
   }
+  it("keeps the model-selection flags of each creature", async () => {
+    const store = useInstancesStore()
+    const raw = detail("a", ["alice", "bob"])
+    raw.creatures[0] = {
+      ...raw.creatures[0],
+      creature_class: "pkg.mod:Alice",
+      locked_backend: "alpha",
+    }
+    sessionAPI.getActive.mockImplementation(async () => raw)
+    await store.fetchOne("a")
+    const [alice, bob] = store.current.creatures
+    expect([alice.creature_class, alice.locked_backend]).toEqual(["pkg.mod:Alice", "alpha"])
+    expect([bob.creature_class, bob.locked_backend]).toEqual([null, null])
+  })
   it("preserves loaded details for every session through list polling", async () => {
     const store = useInstancesStore()
     sessionAPI.getActive.mockImplementation(async (id) => detail(id))

@@ -849,3 +849,97 @@ describe("shared ModelSwitcher host context", () => {
     wrapper.unmount()
   })
 })
+
+describe("shared ModelSwitcher backend selection flags", () => {
+  const FLAGGED = [
+    {
+      provider: "codex",
+      backend_type: "codex",
+      exclusive_to: null,
+      name: "current",
+      model: "current",
+      available: true,
+    },
+    {
+      provider: "ext",
+      backend_type: "ext",
+      exclusive_to: "pkg.mod:Ext",
+      name: "e-1",
+      model: "e-1",
+      available: true,
+    },
+  ]
+  const CATALOG = {
+    getBackends: async () => ({
+      backends: [
+        {
+          name: "codex",
+          backend_type: "codex",
+          exclusive_to: null,
+          available: true,
+          model_discovery: true,
+        },
+        {
+          name: "ext",
+          backend_type: "ext",
+          exclusive_to: "pkg.mod:Ext",
+          available: true,
+          model_discovery: true,
+        },
+        {
+          name: "disc",
+          backend_type: "disc",
+          exclusive_to: null,
+          available: true,
+          model_discovery: true,
+        },
+      ],
+    }),
+    discoverModels: async () => ({ models: [] }),
+  }
+  const tabs = (wrapper) =>
+    wrapper.findAll('[data-test="model-provider-tabs"] [role="tab"]').map((tab) => tab.text())
+
+  async function open(models, access, current = "codex/current", catalog = CATALOG) {
+    const context = makeContext({ hostKey: ref(`flags-${Math.random()}`), models })
+    context.currentModel.value = current
+    context.inventory.catalog = catalog
+    if (access !== undefined) context.modelAccess = ref(access)
+    const wrapper = mountShared(context)
+    await flushPromises()
+    await openDrawer(wrapper)
+    return wrapper
+  }
+
+  it("hides an exclusive backend from a creature of another class", async () => {
+    for (const creatureClass of [null, "pkg.mod:Other"]) {
+      const wrapper = await open(FLAGGED, { creatureClass, lockedBackend: null })
+      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["codex", "disc"])
+    }
+  })
+
+  it("shows the exclusive backend to its class and only the locked backend to a locked creature", async () => {
+    const free = await open(
+      FLAGGED,
+      { creatureClass: "pkg.mod:Ext", lockedBackend: null },
+      "ext/e-1",
+    )
+    expect(tabs(free).map((t) => t.replace(/\d+$/, ""))).toEqual(["codex", "disc", "ext"])
+    const locked = await open(
+      FLAGGED,
+      { creatureClass: "pkg.mod:Ext", lockedBackend: "ext" },
+      "ext/e-1",
+    )
+    expect(tabs(locked)).toEqual(["ext"])
+  })
+
+  it("filters nothing without flags or without a host access value", async () => {
+    const strip = (row) => ({ ...row, exclusive_to: null })
+    const backends = (await CATALOG.getBackends()).backends.map(strip)
+    const catalog = { ...CATALOG, getBackends: async () => ({ backends }) }
+    for (const access of [undefined, { creatureClass: null, lockedBackend: null }]) {
+      const wrapper = await open(FLAGGED.map(strip), access, "codex/current", catalog)
+      expect(tabs(wrapper).map((t) => t.replace(/\d+$/, ""))).toEqual(["codex", "disc", "ext"])
+    }
+  })
+})

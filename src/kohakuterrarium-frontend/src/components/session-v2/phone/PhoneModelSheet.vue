@@ -90,6 +90,7 @@ import { switchCreatureModel } from "@/components/session-v2/phone/switchCreatur
 import { useContextDraft } from "@/composables/useContextDraft"
 import { useModelInventory } from "@/composables/useModelInventory"
 import { formatContext, takeContext, withContext } from "@/utils/contextLength"
+import { accessOf, selectableRows } from "@/utils/modelAccess"
 
 /**
  * The phone model picker: which agent (starting on `agent`, or none in a
@@ -113,7 +114,9 @@ const selections = ref({})
 const applying = ref(false)
 const error = ref("")
 
-const models = computed(() => inventory.models.value || [])
+// Only the models the chosen agent may select (backend flags of its class).
+const access = computed(() => accessOf((ctx.instance.value?.creatures || []).find((c) => c.name === agent.value)))
+const models = computed(() => selectableRows(inventory.models.value || [], access.value))
 const providers = computed(() => providerList(models.value, query.value))
 const presets = computed(() => presetsFor(models.value, provider.value, query.value))
 const entry = computed(() => models.value.find((m) => providerOf(m) === provider.value && m.name === preset.value) || null)

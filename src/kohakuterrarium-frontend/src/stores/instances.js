@@ -249,6 +249,9 @@ function _mapSession(data) {
     is_privileged: !!c.is_privileged,
     model: c.model || "",
     llm_name: c.llm_name || "",
+    // Model-selection flags of a package backend bound to the creature's class.
+    creature_class: c.creature_class || null,
+    locked_backend: c.locked_backend || null,
     max_context: c.max_context || 0,
     context_window: c.context_window || null,
     compact_threshold: c.compact_threshold || 0,

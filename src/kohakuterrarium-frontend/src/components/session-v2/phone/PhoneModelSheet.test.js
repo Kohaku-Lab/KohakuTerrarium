@@ -107,6 +107,59 @@ describe("PhoneModelSheet", () => {
     expect(switchBtn(wrapper).attributes("disabled")).toBeUndefined()
   })
 
+  it("filters providers by the backend flags of the chosen agent's class", async () => {
+    __inventory.models.value = [
+      ...MODELS.map((m) => ({ ...m, backend_type: m.provider, exclusive_to: null })),
+      {
+        provider: "ext",
+        backend_type: "ext",
+        exclusive_to: "pkg.mod:Ext",
+        name: "e-1",
+        model: "e-1",
+        available: true,
+      },
+    ]
+    const instance = {
+      ...PHONE_INSTANCE,
+      creatures: [
+        { name: "worker", llm_name: "codex/gpt-5" },
+        {
+          name: "harness",
+          llm_name: "ext/e-1",
+          creature_class: "pkg.mod:Ext",
+          locked_backend: "ext",
+        },
+        { name: "free", llm_name: "ext/e-1", creature_class: "pkg.mod:Ext", locked_backend: null },
+      ],
+    }
+    const providers = (w) =>
+      w
+        .findAll("[data-test^='phone-provider-']")
+        .map((b) => b.attributes("data-test").slice("phone-provider-".length))
+    const { wrapper } = mountInSession(PhoneModelSheet, {
+      props: { initialAgent: "worker" },
+      instance,
+    })
+    await flushPromises()
+    expect(providers(wrapper)).toEqual(["codex", "openai"])
+    await agentSelect(wrapper).setValue("harness")
+    await flushPromises()
+    expect(providers(wrapper)).toEqual(["ext"])
+    expect(selector(wrapper)).toBe("ext/e-1")
+    await agentSelect(wrapper).setValue("free")
+    await flushPromises()
+    expect(providers(wrapper)).toEqual(["codex", "ext", "openai"])
+  })
+
+  it("filters nothing when no backend declares a flag", async () => {
+    const { wrapper } = mountInSession(PhoneModelSheet, { props: { initialAgent: "worker" } })
+    await flushPromises()
+    const shown = wrapper
+      .findAll("[data-test^='phone-provider-']")
+      .map((b) => b.attributes("data-test"))
+    expect(shown).toEqual(["phone-provider-codex", "phone-provider-openai"])
+  })
+
   it("keeps the sheet open with the error when the switch fails", async () => {
     terrariumAPI.switchCreatureModel.mockRejectedValue({
       response: { data: { detail: "no such model" } },

@@ -16,6 +16,7 @@ import { useModelInventory } from "@/composables/useModelInventory"
 import { useHostsStore } from "@/stores/hosts"
 import { terrariumAPI } from "@/utils/api"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/utils/layoutEvents"
+import { accessOf } from "@/utils/modelAccess"
 
 /**
  * The composer's model pill: the shared model picker bound to the creature
@@ -62,6 +63,7 @@ provideModelSwitcherContext({
   currentModel,
   currentMaxContext,
   currentContextWindow,
+  modelAccess: computed(() => accessOf(creature.value)),
   selectTarget: () => {},
   switchModel,
   inventory: useModelInventory(),

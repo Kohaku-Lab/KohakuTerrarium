@@ -73,6 +73,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     llmName: raw.llm_name || "",
     provider: raw.provider || "",
     configName: raw.config_name || "",
+    creatureClass: raw.creature_class || null,
+    lockedBackend: raw.locked_backend || null,
     maxContext: raw.max_context || 0,
     tokens: Number(raw.token_usage?.total) || 0,
     contextTokens: Number(raw.context_tokens) || 0,

@@ -134,6 +134,7 @@ import { ArrowDown } from "@element-plus/icons-vue"
 import { useContextDraft } from "@/composables/useContextDraft"
 import { useDensity } from "@/composables/useDensity"
 import { formatContext, takeContext, withContext } from "@/utils/contextLength"
+import { rowSelectable, selectableRows } from "@/utils/modelAccess"
 
 import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "./tabFocus"
@@ -154,6 +155,9 @@ const isTerrarium = ctx.isTerrarium
 const targetOptions = ctx.targetOptions
 const selectedTarget = ctx.selectedTarget
 const currentModel = ctx.currentModel
+// The creature's {creatureClass, lockedBackend}; hosts without it filter nothing.
+const access = computed(() => toValue(ctx.modelAccess) || null)
+const selectableModels = computed(() => selectableRows(models.value, access.value))
 const activeInstanceId = computed(() => ctx.instance.value?.id || null)
 const canPickModel = computed(() => !!activeInstanceId.value && !!selectedTarget.value)
 
@@ -179,10 +183,13 @@ const catalogLimit = ref(50)
 watch([draftProvider, searchQuery, popoverVisible], () => {
   catalogLimit.value = 50
 })
-const { backend: catalogBackend, visible: showCatalog, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
+const { visible: catalogVisible, showSaved, selectedId, busy: catalogBusy, error: catalogError, providersError } = catalog
+const catalogBackend = computed(() => (catalog.backend.value && rowSelectable(catalog.backend.value, access.value) ? catalog.backend.value : undefined))
+const showCatalog = computed(() => catalogVisible.value && !!catalogBackend.value)
 const filteredCatalog = computed(() => {
   const q = searchQuery.value.toLowerCase().trim()
-  return catalog.rows.value.filter((row) => [row.name, row.id, row.preset?.name, row.preset?.model, ...(row.preset_choices || []), draftProvider.value].some((s) => s?.toLowerCase().includes(q)))
+  const backendType = catalogBackend.value?.backend_type
+  return catalog.rows.value.filter((row) => rowSelectable({ ...row, backend_type: backendType }, access.value)).filter((row) => [row.name, row.id, row.preset?.name, row.preset?.model, ...(row.preset_choices || []), draftProvider.value].some((s) => s?.toLowerCase().includes(q)))
 })
 const needsSave = computed(() => showCatalog.value && catalog.selected.value && !catalog.selected.value.has_preset)
 async function selectSavedAlias(name) {
@@ -217,7 +224,7 @@ const currentVariationSummary = computed(() => {
 const providerOptions = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   const map = new Map()
-  for (const model of models.value) {
+  for (const model of selectableModels.value) {
     const provider = model.provider || model.login_provider || "unknown"
     if (query) {
       const hay = `${model.name} ${model.model} ${provider}`.toLowerCase()
@@ -230,8 +237,8 @@ const providerOptions = computed(() => {
     entry.count += 1
     if (model.available) entry.available = true
   }
-  for (const { name, available } of catalog.providers.value) {
-    map.set(name, { name, available, discoverable: true })
+  for (const backend of catalog.providers.value) {
+    if (rowSelectable(backend, access.value)) map.set(backend.name, { name: backend.name, available: backend.available, discoverable: true })
   }
   return Array.from(map.values()).sort((a, b) => {
     if (a.available !== b.available) return a.available ? -1 : 1
@@ -247,7 +254,7 @@ function providerTabIndex(name, index) {
 
 const filteredPresets = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return models.value
+  return selectableModels.value
     .filter((m) => (m.provider || m.login_provider) === draftProvider.value)
     .filter((m) => {
       if (!query) return true
@@ -278,7 +285,7 @@ const draftPresetData = computed(() => {
   const provider = draftProvider.value
   const name = draftPreset.value
   if (!name) return null
-  return filteredPresets.value.find((m) => m.name === name) || models.value.find((m) => m.name === name && (m.provider || m.login_provider) === provider) || null
+  return filteredPresets.value.find((m) => m.name === name) || selectableModels.value.find((m) => m.name === name && (m.provider || m.login_provider) === provider) || null
 })
 
 const draftVariationGroups = computed(() => {

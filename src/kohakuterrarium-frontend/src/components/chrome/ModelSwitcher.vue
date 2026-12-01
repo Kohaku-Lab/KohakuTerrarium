@@ -16,6 +16,7 @@ import { getRuntimeScope } from "@/stores/runtimeScope"
 import { terrariumAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/utils/layoutEvents"
+import { accessOf } from "@/utils/modelAccess"
 
 import ModelSwitcherShared from "./ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "./modelSwitcherContext"
@@ -167,6 +168,7 @@ provideModelSwitcherContext({
   currentModel,
   currentMaxContext,
   currentContextWindow,
+  modelAccess: computed(() => accessOf(creatureForTarget(instance.value, selectedTarget.value))),
   selectTarget,
   switchModel,
   inventory,
