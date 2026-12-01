@@ -166,6 +166,7 @@ async def _resume_reserved_manifest(
                 parent_creature_id=item.parent_creature_id,
                 _identity_reserved=True,
             )
+            creature.agent._llm_spec = None
             creature.config_name = item.config_name
             creature.config_ref = item.config_ref
             creature.source_ref = item.source_ref
