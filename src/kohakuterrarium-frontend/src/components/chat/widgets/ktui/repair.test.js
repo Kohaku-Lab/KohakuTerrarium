@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest"
+import { reactive } from "vue"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { pathSegments, repairSpec } from "./repair.js"
 import { validateSpec } from "./validate.js"
@@ -113,6 +114,17 @@ describe("repairSpec", () => {
     const { spec } = repairSpec({ root: stack([{ type: "badge", value: "{{ missing }}" }]) })
     expect(validateSpec(spec)).toEqual([])
     expect(spec.root.children[0].value).not.toContain("{{")
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("repairs a reactive spec where structuredClone is missing, without touching it", () => {
+    vi.stubGlobal("structuredClone", undefined)
+    const spec = reactive({ root: stack([{ type: "badge", value: "x", tone: "error" }]) })
+    const { spec: fixed, fatal } = repairSpec(spec)
+    expect(fatal).toEqual([])
+    expect(fixed.root.children[0]).toEqual({ type: "badge", value: "x" })
+    expect(spec.root.children[0].tone).toBe("error")
   })
 
   it("is fatal only when the root itself cannot be drawn", () => {

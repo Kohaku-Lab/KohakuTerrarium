@@ -142,7 +142,8 @@ function locateParentIsTabs(spec, nodeSegs) {
  */
 export function repairSpec(spec) {
   if (!spec || typeof spec !== "object") return { spec, skipped: [], fatal: validateSpec(spec) }
-  const work = structuredClone(spec)
+  // A spec is JSON data; a JSON copy also reads through reactive proxies.
+  const work = JSON.parse(JSON.stringify(spec))
   const skipped = []
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const errors = validateSpec(work)
