@@ -11,19 +11,22 @@ import asyncio
 from dataclasses import is_dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
+from kohakuterrarium.terrarium import root as root_mod
+from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.channels import lifecycle as cl
+from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature import ops as co
-from kohakuterrarium.terrarium.recipe import loader as recipe_mod
-from kohakuterrarium.terrarium.recipe import apply as recipe_apply_mod
-from kohakuterrarium.terrarium.resume import resume as resume_mod
-from kohakuterrarium.terrarium import root as root_mod
-from kohakuterrarium.terrarium.service import wire as wire_mod
-from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.events import EventKind
+from kohakuterrarium.terrarium.recipe import apply as recipe_apply_mod
+from kohakuterrarium.terrarium.recipe import loader as recipe_mod
+from kohakuterrarium.terrarium.resume import resume as resume_mod
+from kohakuterrarium.terrarium.service import wire as wire_mod
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from kohakuterrarium.terrarium.creature.host import Creature
 
@@ -65,24 +68,15 @@ class TestTerrariumResumeNameMatch:
         """When the rebuilt creature's name is already in the saved
         agents list, that name is used directly (no positional pull)."""
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {
-                "config_path": "/tmp/recipe.yaml",
-                "pwd": ".",
-                "agents": ["alice"],
-            },
-            update_status=lambda s: None,
-        )
-        monkeypatch.setattr(
-            resume_mod, "read_session_meta", lambda _path: fake_store.load_meta()
-        )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "/tmp/recipe.yaml", ".", ["alice"])
+        finally:
+            store.close(update_status=False)
         monkeypatch.setattr(
             resume_mod, "preflight_legacy_workspace", lambda _path, _pwd: None
         )
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
-        from kohakuterrarium.terrarium.config import TerrariumConfig
 
         monkeypatch.setattr(
             resume_mod,
@@ -102,7 +96,6 @@ class TestTerrariumResumeNameMatch:
             t = engine_holder["t"]
             agent = _FakeAgent(name="alice")
             agent.config = SimpleNamespace(name="alice")
-            agent.attach_session_store = lambda s: None
             c = Creature(
                 creature_id="alice", name="alice", agent=agent, config=agent.config
             )
@@ -112,43 +105,35 @@ class TestTerrariumResumeNameMatch:
         t = await TestTerrariumBuilder().build()
         engine_holder["t"] = t
         t.apply_recipe = _fake_apply_recipe
-        from unittest.mock import AsyncMock
 
-        t.attach_session = AsyncMock()
         monkeypatch.setattr(
             resume_mod._checkpoint, "checkpoint", AsyncMock(return_value=True)
         )
         try:
-            await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+            gid = await resume_mod.resume_into_engine(t, path)
+            attached = t._session_stores.get(gid)
+            assert attached is not None
             # ``alice`` matched the saved set → injected under "alice".
             assert injected == ["alice"]
             assert t.get_creature("alice").name == "alice"
         finally:
             await t.shutdown()
+        assert attached._closed is True
 
     async def test_missing_creature_in_graph_is_skipped(self, monkeypatch, tmp_path):
         """A creature_id present in the graph but absent from
         ``engine._creatures`` is skipped during per-creature injection
         rather than crashing the resume."""
         monkeypatch.setattr(resume_mod, "detect_session_type", lambda p: "terrarium")
-        fake_store = SimpleNamespace(
-            load_meta=lambda: {
-                "config_path": "/tmp/recipe.yaml",
-                "pwd": ".",
-                "agents": ["alice"],
-            },
-            update_status=lambda s: None,
-        )
-        monkeypatch.setattr(
-            resume_mod, "read_session_meta", lambda _path: fake_store.load_meta()
-        )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        try:
+            store.init_meta("saved", "terrarium", "/tmp/recipe.yaml", ".", ["alice"])
+        finally:
+            store.close(update_status=False)
         monkeypatch.setattr(
             resume_mod, "preflight_legacy_workspace", lambda _path, _pwd: None
         )
-        monkeypatch.setattr(
-            resume_mod, "_open_store_with_migration", lambda p, **_kw: fake_store
-        )
-        from kohakuterrarium.terrarium.config import TerrariumConfig
 
         monkeypatch.setattr(
             resume_mod,
@@ -163,7 +148,6 @@ class TestTerrariumResumeNameMatch:
             t = engine_holder["t"]
             agent = _FakeAgent(name="alice")
             agent.config = SimpleNamespace(name="alice")
-            agent.attach_session_store = lambda s: None
             c = Creature(
                 creature_id="alice", name="alice", agent=agent, config=agent.config
             )
@@ -177,18 +161,19 @@ class TestTerrariumResumeNameMatch:
         t = await TestTerrariumBuilder().build()
         engine_holder["t"] = t
         t.apply_recipe = _fake_apply_recipe
-        from unittest.mock import AsyncMock
 
-        t.attach_session = AsyncMock()
         monkeypatch.setattr(
             resume_mod._checkpoint, "checkpoint", AsyncMock(return_value=True)
         )
         try:
             # Must not raise despite the phantom membership entry.
-            gid = await resume_mod.resume_into_engine(t, tmp_path / "saved.kohakutr")
+            gid = await resume_mod.resume_into_engine(t, path)
+            attached = t._session_stores.get(gid)
+            assert attached is not None
             assert gid
         finally:
             await t.shutdown()
+        assert attached._closed is True
 
 
 # ---------------------------------------------------------------------------
@@ -240,7 +225,6 @@ class TestRecipeBranches:
     def test_build_recipe_creature_custom_builder_binds_env(self):
         """A custom builder's creature has its agent + executor
         repointed at the graph environment."""
-        from kohakuterrarium.core.environment import Environment
 
         env = Environment(env_id="env-x")
         executor = SimpleNamespace(_environment=None)
@@ -272,7 +256,6 @@ class TestRecipeBranches:
         """A recipe creature whose ``send_channels`` names a channel
         that was never declared is wired skipping that channel — no
         crash, the creature still lands in the graph."""
-        from kohakuterrarium.terrarium.config import TerrariumConfig
 
         cfg = TerrariumConfig(
             name="t",
@@ -541,7 +524,6 @@ class TestChannelsForGraph:
             .build()
         )
         try:
-            from kohakuterrarium.core.channel import ChannelMessage
 
             alice = t.get_creature("alice")
             env = t._environments[alice.graph_id]

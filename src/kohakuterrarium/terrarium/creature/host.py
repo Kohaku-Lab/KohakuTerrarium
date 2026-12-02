@@ -29,8 +29,13 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.token_ledger import context_window, token_snapshot
+from kohakuterrarium.core.token_ledger import (
+    context_window,
+    model_context_window,
+    token_snapshot,
+)
 from kohakuterrarium.core.turn import AgentEventStream, TurnResult
+from kohakuterrarium.external.access import selection_status
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.terrarium.config import CreatureConfig
@@ -630,6 +635,7 @@ class Creature:
             "provider": provider,
             "session_id": session_id,
             "max_context": max_context,
+            "context_window": model_context_window(agent),
             "compact_threshold": compact_threshold,
             "token_usage": tokens["token_usage"],
             "context_tokens": tokens["context_tokens"],
@@ -645,6 +651,7 @@ class Creature:
             "is_privileged": self.is_privileged,
             "parent_creature_id": self.parent_creature_id,
             "recipe_root_id": self.recipe_root_id,
+            **selection_status(agent),
         }
 
     # ------------------------------------------------------------------

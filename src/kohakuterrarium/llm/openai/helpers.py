@@ -20,13 +20,18 @@ def extract_usage(usage: Any) -> dict[str, int]:
     if details:
         cached = getattr(details, "cached_tokens", 0) or 0
         cache_write = getattr(details, "cache_write_tokens", 0) or 0
-    return {
+    result = {
         "prompt_tokens": usage.prompt_tokens or 0,
         "completion_tokens": usage.completion_tokens or 0,
         "total_tokens": usage.total_tokens or 0,
         "cached_tokens": cached,
         "cache_write_tokens": cache_write,
     }
+    completion_details = getattr(usage, "completion_tokens_details", None)
+    reasoning = getattr(completion_details, "reasoning_tokens", None)
+    if reasoning is not None:
+        result["reasoning_tokens"] = reasoning
+    return result
 
 
 def delta_field(obj: Any, name: str) -> Any:
@@ -187,6 +192,48 @@ def restore_tool_call_extra(messages: list[dict[str, Any]]) -> list[dict[str, An
         ]
         out.append({**msg, "tool_calls": calls})
         changed = True
+    return out if changed else messages
+
+
+def _split_tool_images(msg: dict[str, Any]) -> tuple[dict[str, Any], list[dict]]:
+    """Return a tool message without its image parts, and those parts."""
+    content = msg.get("content")
+    if msg.get("role") != "tool" or not isinstance(content, list):
+        return msg, []
+    images = [
+        part
+        for part in content
+        if isinstance(part, dict) and part.get("type") == "image_url"
+    ]
+    if not images:
+        return msg, []
+    texts = [
+        part.get("text", "")
+        for part in content
+        if isinstance(part, dict) and part.get("type") == "text"
+    ]
+    note = f"[{len(images)} image(s) attached in the next user message]"
+    text = "\n".join([*(t for t in texts if t.strip()), note])
+    return {**msg, "content": text}, images
+
+
+def move_tool_result_images(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Carry tool-result images in a user message after each tool round."""
+    out: list[dict[str, Any]] = []
+    pending: list[dict] = []
+    changed = False
+    for msg in messages:
+        if pending and msg.get("role") != "tool":
+            out.append({"role": "user", "content": pending})
+            pending = []
+        stripped, images = _split_tool_images(msg)
+        out.append(stripped)
+        if images:
+            changed = True
+            label = f"Image(s) returned by tool call {msg.get('tool_call_id', '')}:"
+            pending.extend([{"type": "text", "text": label}, *images])
+    if pending:
+        out.append({"role": "user", "content": pending})
     return out if changed else messages
 
 

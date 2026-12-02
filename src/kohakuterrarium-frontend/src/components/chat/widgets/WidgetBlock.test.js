@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { defineComponent, h, nextTick } from "vue"
+import { defineComponent, h, nextTick, ref } from "vue"
 
 import WidgetBlock from "./WidgetBlock.vue"
 import { WIDGET_SURFACE_KEY, useWidget } from "./useWidget.js"
@@ -195,6 +195,37 @@ describe("WidgetBlock", () => {
       expect(chatOnly.find('[data-test="widget-open-in-canvas"]').exists()).toBe(false)
     } finally {
       unregisterWidgetRenderer("t.chatonly")
+    }
+  })
+
+  it("draws nothing, chrome included, while the renderer says hidden", async () => {
+    const show = ref(false)
+    registerWidgetRenderer("t.quiet", Echo, {
+      surfaces: ["chat", "canvas"],
+      hidden: (w) => !show.value || w.spec?.quiet === true,
+    })
+    try {
+      for (const props of [
+        { widget: widget({ renderer: "t.quiet" }), host: host() },
+        { widget: widget({ renderer: "t.quiet" }), host: host(), mode: "inline" },
+        { widget: widget({ renderer: "t.quiet", surface: "canvas" }), host: host() },
+        { widget: widget({ renderer: "t.quiet", surface: "modal" }), host: host() },
+      ]) {
+        const w = mount(WidgetBlock, { props })
+        expect(w.find("*").exists()).toBe(false)
+        expect(w.text()).toBe("")
+      }
+      const w = mount(WidgetBlock, {
+        props: { widget: widget({ renderer: "t.quiet" }), host: host() },
+      })
+      show.value = true
+      await nextTick()
+      expect(w.find(".spec").exists()).toBe(true)
+      expect(w.find(".ui-event-minimize").exists()).toBe(true)
+      await w.setProps({ widget: widget({ renderer: "t.quiet", spec: { quiet: true } }) })
+      expect(w.find("*").exists()).toBe(false)
+    } finally {
+      unregisterWidgetRenderer("t.quiet")
     }
   })
 })

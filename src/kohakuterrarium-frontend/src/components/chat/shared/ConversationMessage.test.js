@@ -507,4 +507,21 @@ describe("ConversationMessage", () => {
     expect(wrapper.emitted("widget-state")).toEqual([[{ eventId: "w_9", state: { seen: true } }]])
     unregisterWidgetRenderer("probe.widget")
   })
+
+  it("renders no article for a widget its renderer hides", () => {
+    registerWidgetRenderer(
+      "probe.hidden",
+      { render: () => h("b", "drawn") },
+      { hidden: () => true },
+    )
+    try {
+      const wrapper = mount(ConversationMessage, {
+        props: { message: { role: "widget", eventId: "w_h", renderer: "probe.hidden", spec: {} } },
+      })
+      expect(wrapper.find("article").exists()).toBe(false)
+      expect(wrapper.text()).toBe("")
+    } finally {
+      unregisterWidgetRenderer("probe.hidden")
+    }
+  })
 })

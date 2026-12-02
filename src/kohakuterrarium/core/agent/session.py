@@ -5,6 +5,7 @@ from typing import Any
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
+from kohakuterrarium.core.agent.history.selection import persist_tool_selection
 from kohakuterrarium.core.agent.observability import (
     build_session_info as _build_session_info,
     wire_plugin_hook_timing,
@@ -17,7 +18,7 @@ from kohakuterrarium.core.conversation.context_snapshot import (
 from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
-from kohakuterrarium.core.token_ledger import context_window
+from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
     detach_from_session as _detach_from_session,
@@ -87,6 +88,7 @@ class AgentSessionMixin:
                 "llm_name": llm_identifier,
                 "agent_name": self.config.name,
                 "max_context": max_context,
+                "context_window": model_context_window(self),
                 "compact_threshold": compact_at,
             },
         )
@@ -175,6 +177,11 @@ class AgentSessionMixin:
                     error=str(e),
                     exc_info=True,
                 )
+        disabled_tools = getattr(
+            getattr(self, "registry", None), "disabled_tools", None
+        )
+        if isinstance(disabled_tools, frozenset) and disabled_tools:
+            persist_tool_selection(self, sorted(disabled_tools))
         # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)

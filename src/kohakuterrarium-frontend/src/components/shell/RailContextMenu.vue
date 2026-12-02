@@ -1,6 +1,6 @@
 <template>
-  <div class="fixed inset-0 z-40" @click="$emit('close')" @contextmenu.prevent="$emit('close')">
-    <div class="absolute z-50 w-48 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" :style="{ left: '60px', top: '100px' }" @click.stop>
+  <div ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="emit('close')" @contextmenu.prevent.stop="emit('close')">
+    <div ref="menuEl" class="rail-menu absolute w-48 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" @click.stop @contextmenu.prevent.stop>
       <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ instance.config_name }}
       </div>
@@ -34,9 +34,10 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import { popOutInstance } from "@/composables/useDesktopPopout"
+import { useFloatingMenu } from "@/composables/useFloatingMenu"
 import ActionButtons from "@/ext/ActionButtons.vue"
 import { actionsFor } from "@/ext/actions"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
@@ -44,6 +45,7 @@ import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   instance: { type: Object, required: true },
+  position: { type: Object, default: () => ({ x: 0, y: 0 }) },
   chatOpen: { type: Boolean, default: false },
   inspectorOpen: { type: Boolean, default: false },
 })
@@ -55,6 +57,10 @@ const actionContext = () => ({ id: props.instance.id ?? "", name: props.instance
 
 const canPopOut = computed(() => popoutWindowsSupported())
 
+const backdropEl = ref(null)
+const menuEl = ref(null)
+useFloatingMenu({ backdropEl, menuEl, anchor: () => props.position, onClose: () => emit("close") })
+
 function openInWindow() {
   void popOutInstance(props.instance)
   emit("close")
@@ -65,3 +71,12 @@ function emitAndClose(name) {
   emit("close")
 }
 </script>
+
+<style scoped>
+.rail-menu {
+  box-sizing: border-box;
+  max-width: calc(100% - 8px);
+  max-height: calc(100% - 8px);
+  overflow: auto;
+}
+</style>

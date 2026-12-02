@@ -1,6 +1,7 @@
 """List available LLM profiles or switch the focused agent's model."""
 
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -27,7 +28,7 @@ class ModelCommand(BaseUserCommand):
         return self._switch_model(args.strip(), context)
 
     def _list_models(self, context: UserCommandContext) -> UserCommandResult:
-        entries = list_all()
+        entries = selectable_entries(context.agent, list_all())
         current = ""
         current_identifier = ""
         if context.agent:

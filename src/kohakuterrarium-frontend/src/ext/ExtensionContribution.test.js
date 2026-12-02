@@ -69,6 +69,7 @@ describe("ExtensionContribution", () => {
     const wrapper = mountIn({ kind: "panel", id: "p", label: "P", owner: "plugin:counter" })
     await flushPromises()
     expect(wrapper.find(".real").text()).toBe("turns 4")
+    expect(wrapper.find(".kt-ext-contribution").classes()).toContain("kt-v2")
   })
 
   it("draws a frame contribution in a sandboxed iframe without loading the entry", async () => {

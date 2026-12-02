@@ -46,6 +46,7 @@ import axios from "axios"
 
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
+import { invalidateProviderModels } from "@/utils/providerModels"
 import { wsUrl } from "@/utils/wsUrl"
 
 function encodeTarget(target) {
@@ -704,7 +705,7 @@ export const moduleAPI = {
     return data
   },
 
-  /** Toggle a module's enabled state (only supported for some types — plugin today). */
+  /** Toggle a plugin, tool or native tool on or off; tool responses carry a `warning` string. */
   async toggle(sessionId, creatureId, moduleType, name) {
     const { data } = await api.post(
       `/sessions/${encodeTarget(sessionId)}/creatures/${encodeTarget(creatureId)}/modules/${encodeURIComponent(moduleType)}/${encodeURIComponent(name)}/toggle`,
@@ -852,12 +853,16 @@ export const sessionAPI = {
     refresh = false,
     configType = "",
     sort = "last_active",
+    order = "",
+    project = "",
   } = {}) {
     const params = { limit, offset }
     if (search) params.search = search
     if (refresh) params.refresh = true
     if (configType) params.config_type = configType
-    if (sort !== "last_active") params.sort = sort
+    if (sort !== "last_active" || order) params.sort = sort
+    if (order) params.order = order
+    if (project) params.project = project
     const { data } = await api.get("/sessions", { params })
     return data
   },
@@ -895,6 +900,10 @@ export const sessionAPI = {
     }
     if (opts.memberPwdOverrides) {
       body.member_pwd_overrides = opts.memberPwdOverrides
+    }
+    if (opts.imageRepairConfirmation) body.image_repair_confirmation = opts.imageRepairConfirmation
+    if (Object.keys(opts.memberImageRepairConfirmations || {}).length) {
+      body.member_image_repair_confirmations = opts.memberImageRepairConfirmations
     }
     const { data } = await api.post(`/sessions/${sessionName}/resume`, body)
     return data
@@ -1186,19 +1195,34 @@ export const settingsAPI = {
   async saveKey(provider, key, node = "_host") {
     const cfg = _nodeQuery(node) || {}
     const { data } = await api.post("/settings/keys", { provider, key }, cfg)
+    invalidateProviderModels(provider)
     return data
   },
   async removeKey(provider, node = "_host") {
     const { data } = await api.delete(`/settings/keys/${provider}`, _nodeQuery(node))
+    invalidateProviderModels(provider)
     return data
   },
   async getBackends() {
     const { data } = await api.get("/settings/backends")
     return data
   },
-  async discoverModels(name) {
-    const { data } = await api.post(`/settings/backends/${encodeURIComponent(name)}/models`)
+  async discoverModels(name, { refresh = false } = {}) {
+    const url = `/settings/backends/${encodeURIComponent(name)}/models`
+    const { data } = await api.post(
+      url,
+      undefined,
+      refresh ? { params: { refresh: true } } : undefined,
+    )
     return data
+  },
+  /** Cache scope for discovered catalogs: the host these calls reach. */
+  discoveryScope() {
+    try {
+      return useHostsStore().activeHostId || ""
+    } catch (_err) {
+      return ""
+    }
   },
   async getBackendTypes() {
     const { data } = await api.get("/settings/backend-types")
@@ -1206,10 +1230,12 @@ export const settingsAPI = {
   },
   async saveBackend(backend) {
     const { data } = await api.post("/settings/backends", backend)
+    invalidateProviderModels(backend?.name)
     return data
   },
   async deleteBackend(name) {
     const { data } = await api.delete(`/settings/backends/${name}`)
+    invalidateProviderModels(name)
     return data
   },
   async getNativeTools() {
@@ -1222,6 +1248,7 @@ export const settingsAPI = {
   },
   async saveProfile(profile) {
     const { data } = await api.post("/settings/profiles", profile)
+    invalidateProviderModels(profile.provider)
     return data
   },
   async deleteProfile(name, provider) {
@@ -1230,6 +1257,7 @@ export const settingsAPI = {
     }
     const target = `/settings/profiles/${encodeURIComponent(provider)}/${encodeURIComponent(name)}`
     const { data } = await api.delete(target)
+    invalidateProviderModels(provider)
     return data
   },
   async getDefaultModel() {
@@ -1342,6 +1370,7 @@ export const settingsAPI = {
   async codexLogin(node = "_host") {
     const cfg = { timeout: 300000, ..._nodeQuery(node) }
     const { data } = await api.post("/settings/codex-login", {}, cfg)
+    invalidateProviderModels()
     return data
   },
   async getUIPrefs() {
@@ -1522,6 +1551,40 @@ export const attachAPI = {
   /** @returns {Promise<{policies: string[]}>} */
   async getSessionPolicies(sessionId) {
     const { data } = await api.get(`/attach/session_policies/${encodeURIComponent(sessionId)}`)
+    return data
+  },
+}
+
+/**
+ * Projects: working folders (plus the node for remote workers) that group
+ * saved sessions. `id` is the server's; `project=none` on the session list
+ * selects sessions in no project.
+ */
+export const projectsAPI = {
+  /** GET /api/projects → `{projects, unassigned}`, in the server's order. */
+  async list({ includeHidden = false } = {}) {
+    const { data } = await api.get("/projects", { params: { include_hidden: includeHidden } })
+    return data
+  },
+
+  /** POST /api/projects: adopt a folder; a missing local path is a 400. */
+  async add({ path, node = null, name = null }) {
+    const body = { path }
+    if (node) body.node = node
+    if (name) body.name = name
+    const { data } = await api.post("/projects", body)
+    return data
+  },
+
+  /** PATCH /api/projects/{id} with any of `name` (null resets), `pinned`, `hidden`. */
+  async update(id, patch) {
+    const { data } = await api.patch(`/projects/${encodeURIComponent(id)}`, patch)
+    return data
+  },
+
+  /** DELETE /api/projects/{id}: drop what was saved about the folder. */
+  async forget(id) {
+    const { data } = await api.delete(`/projects/${encodeURIComponent(id)}`)
     return data
   },
 }

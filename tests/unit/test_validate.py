@@ -5,11 +5,14 @@ logic (E4) — every test pins that failures RAISE typed errors and that
 successes return real data.
 """
 
+import sys
+
 import pytest
 
 from kohakuterrarium import validate
 from kohakuterrarium.errors import (
     ConfigNotFoundError,
+    ExternalBackendBindingError,
     LLMNotConfiguredError,
     PackageNotInstalledError,
 )
@@ -21,6 +24,7 @@ from tests.unit._fakes.package_backend import (
     PROVIDER_SOURCE,
     echo_backend,
     install_backend_package,
+    install_harness_package,
     kt_home,  # noqa: F401
 )
 
@@ -199,3 +203,36 @@ class TestDoctorCli:
         out = capsys.readouterr().out
         assert rc == 0
         assert "doc-agent" in out
+
+
+class TestBoundBackends:
+    """A backend bound to an external creature is checked without building a model."""
+
+    def test_llm_validates_the_creature_class_not_a_provider(self, kt_home):
+        module = install_harness_package(kt_home)
+        assert validate.llm("fakeh/h-1") == "fakeh/h-1"
+        assert sys.modules[module].HarnessProvider.built == []
+
+    def test_llm_rejects_a_binding_to_a_non_creature(self, kt_home):
+        install_harness_package(kt_home, creature_class="NotACreature")
+        with pytest.raises(
+            ExternalBackendBindingError, match="not an ExternalCreature"
+        ):
+            validate.llm("fakeh/h-1")
+
+    async def test_ping_refuses_a_bound_backend(self, kt_home):
+        install_harness_package(kt_home)
+        with pytest.raises(ExternalBackendBindingError, match="a ping target"):
+            await validate.ping("fakeh/h-1")
+
+    def test_creature_dry_run_builds_the_bound_class(self, kt_home, tmp_path):
+        install_harness_package(kt_home)
+        report = validate.creature(_write_creature(tmp_path), llm_binding="fakeh/h-1")
+        assert report.model_identifier == "fakeh/h-1"
+
+    def test_doctor_reports_the_bound_backend(self, kt_home, capsys):
+        install_harness_package(kt_home)
+        rc = doctor_cli(llm="fakeh/h-1")
+        out = capsys.readouterr().out
+        assert rc == 0, out
+        assert "harness ready" in out

@@ -190,6 +190,56 @@ class SessionLockedError(SessionError, ConflictError, RuntimeError):
         self.holder_pid = holder_pid
 
 
+class ProjectsFileError(KTError, RuntimeError):
+    """The saved projects file cannot be read; it is left untouched."""
+
+    def __init__(self, message: str, *, path: str = "") -> None:
+        super().__init__(message)
+        self.path = path
+
+
+# ---------------------------------------------------------------------------
+# MCP
+# ---------------------------------------------------------------------------
+
+
+class MCPError(KTError):
+    """An MCP server entry or connection failed."""
+
+
+class MCPConfigError(MCPError, ConfigError):
+    """An MCP server entry is invalid or names an unset environment variable."""
+
+
+class MCPConnectionError(MCPError, ConnectionError):
+    """An MCP server could not be reached or rejected the handshake.
+
+    ``server``, ``url`` and ``status`` identify the failing server, its
+    displayed URL (no query string or credentials) and the HTTP status.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        server: str = "",
+        url: str = "",
+        status: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.server = server
+        self.url = url
+        self.status = status
+
+
+class MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError):
+    """A stdio MCP server's command could not be started."""
+
+
+class MCPTimeoutError(MCPConnectionError, TimeoutError):
+    """An MCP server did not finish the handshake within its connect timeout."""
+
+
 # ---------------------------------------------------------------------------
 # Turn execution
 # ---------------------------------------------------------------------------
@@ -207,6 +257,28 @@ class AgentNotRunningError(KTError, RuntimeError):
     """An operation needed a started agent but it isn't running."""
 
 
+class ShutdownIncompleteError(KTError, TimeoutError):
+    """``Agent.stop`` returned before every tracked task settled cooperatively.
+
+    ``report`` is the ``ShutdownReport`` describing forced and abandoned work.
+    """
+
+    def __init__(self, report: object) -> None:
+        self.report = report
+        abandoned = getattr(report, "abandoned", ())
+        forced = getattr(report, "forced", False)
+        stage = getattr(report, "expired_stage", None)
+        super().__init__(
+            "Agent shutdown did not settle"
+            f" (deadline expired at {stage or 'n/a'}, forced={forced},"
+            f" abandoned={list(abandoned)})"
+        )
+
+
+class ConversationSealedError(KTError, RuntimeError):
+    """A write reached a conversation that an incomplete shutdown sealed."""
+
+
 # ---------------------------------------------------------------------------
 # Output
 # ---------------------------------------------------------------------------
@@ -214,3 +286,33 @@ class AgentNotRunningError(KTError, RuntimeError):
 
 class RendererUnavailable(KTError, RuntimeError):
     """No attached output can render the requested widget renderer."""
+
+
+# ---------------------------------------------------------------------------
+# External creatures
+# ---------------------------------------------------------------------------
+
+
+class ExternalCreatureError(KTError):
+    """Base class for failures specific to externally driven creatures."""
+
+
+class ExternalCreatureUnsupportedError(
+    ExternalCreatureError, ConflictError, ValueError
+):
+    """The operation needs an interface this external creature does not implement."""
+
+
+class ExternalBackendBindingError(ExternalCreatureError, LLMNotConfiguredError):
+    """A backend bound to an external creature class was used outside that binding.
+
+    Raised when a bound backend is asked to act as a model, or when a creature
+    is built with a model its class cannot run.
+    """
+
+
+class ModelSelectionRestrictedError(ExternalBackendBindingError):
+    """A backend's ``exclusive_models`` or ``locked_creature`` flag refuses a model.
+
+    Raised by every model switch before anything changes.
+    """

@@ -3,6 +3,7 @@ import { computed, defineComponent, h, reactive, ref } from "vue"
 import "./conversation-message.css"
 
 import { triggerRenderers } from "../../../ext/renderers.js"
+import { widgetHidden } from "../../../ext/widgets.js"
 
 import { MediaImage } from "../../../public/chat/MediaPreview.js"
 import { computeRenderGroups } from "../../../public/chat/chatToolGrouping.js"
@@ -222,8 +223,10 @@ export default defineComponent({
       } else if (role === "widget") {
         // A host without its own widget transport gets the messages and
         // state changes as ``widget-message`` / ``widget-state`` events.
+        const widget = widgetFromMessage(message)
+        if (widgetHidden(widget)) return null
         content = h(WidgetBlock, {
-          widget: widgetFromMessage(message),
+          widget,
           host: {
             send: (name, data) =>
               emit("widget-message", { eventId: message.eventId, name, data: data || {} }),

@@ -14,6 +14,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     INTERNAL_BACKEND_TYPES,
     PackageBackendError,
+    ensure_unbound,
     load_backend_class,
     package_backend,
 )
@@ -149,7 +150,12 @@ def config_names_llm(config: AgentConfig) -> bool:
 
 
 def _create_from_profile(profile: LLMProfile) -> LLMProvider:
-    """Instantiate the provider described by a resolved profile."""
+    """Instantiate the provider described by a resolved profile.
+
+    Raises:
+        ExternalBackendBindingError: The profile's backend runs its own creature.
+    """
+    ensure_unbound(profile.backend_type)
     logger.info(
         "Using LLM profile",
         profile=profile.name,
@@ -330,9 +336,10 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
 
 
 def _apply_backend_native_identity(provider: LLMProvider, profile: LLMProfile) -> None:
-    """Apply canonical selector, backend identity, and tool capabilities."""
+    """Apply canonical selector, known window, backend identity, and tool capabilities."""
     if isinstance(profile, LLMProfile):
         provider._llm_identifier = profile_to_identifier(profile)
+        provider._profile_context_window = profile.context_window
     backend_name = getattr(profile, "backend_provider_name", "")
     if backend_name:
         provider.provider_name = backend_name

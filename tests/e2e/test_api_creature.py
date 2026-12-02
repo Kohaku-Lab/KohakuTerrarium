@@ -21,10 +21,12 @@ observable state at every milestone. The call sequence mirrors
   ``sessionAPI.listActive`` / ``getActive`` → the
   ``/ws/sessions/.../chat`` attach (multi-turn stream + a tool-call
   turn) → ``terrariumAPI.switchCreatureModel`` /
-  ``moduleAPI.toggle`` (plugin) / ``terrariumAPI.patchScratchpad`` →
+  ``moduleAPI.toggle`` (plugin, then a tool) / ``terrariumAPI.patchScratchpad`` →
   ``terrariumAPI.interruptCreature`` → ``terrariumAPI.getHistory`` →
   ``agentAPI.regenerate`` / ``agentAPI.editMessage`` +
-  ``creature_branches`` → ``sessionAPI.stopActive``.
+  ``creature_branches`` → ``sessionAPI.stopActive`` → an external
+  creature (a package-bound harness) chatting over WS, switching within
+  its bound backend, refusing another provider and refusing regenerate.
 * :meth:`test_persistence_and_resume_journey` — run a turn so the
   ``.kohakutr`` fills → ``sessionAPI.list`` → ``getHistoryIndex`` /
   ``getHistory`` → ``sessionAPI.getTurns`` / ``getEvents`` →
@@ -50,6 +52,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
+
+from tests.unit._fakes.package_backend import HARNESS_SOURCE, install_harness_package
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -86,6 +90,40 @@ output:
 tools:
   - name: scratchpad
     type: builtin
+"""
+
+
+_EXTERNAL_CONFIG = """\
+name: harness
+system_prompt: "You are driven by an external harness."
+llm_profile: fakeh/h-1
+input:
+  type: none
+output:
+  type: stdout
+"""
+
+# A harness that thinks, runs one built-in tool, then answers with its model.
+_E2E_HARNESS_SOURCE = HARNESS_SOURCE + """
+
+class E2EHarness(ScriptedExternalCreature):
+    async def open_harness(self):
+        self.current_model = self.llm.model
+
+    async def set_model(self, model, options):
+        self.current_model = model
+
+    async def run_turn(self, inputs):
+        self.received.append(list(inputs))
+        text = " ".join(item.text for item in inputs)
+        await self.host.emit_thought("considering")
+        await self.host.emit_activity(
+            "tool_start", {"id": "1", "name": "web_search", "args": {"q": text}}
+        )
+        await self.host.emit_activity(
+            "tool_done", {"id": "1", "name": "web_search", "output": "3 results"}
+        )
+        await self.host.emit_text(f"harness[{self.current_model}]: {text}")
 """
 
 
@@ -350,6 +388,33 @@ class TestApiCreatureJourney:
         resp = client.get(f"/api/sessions/{session_id}/creatures/{creature_id}/plugins")
         assert resp.status_code == 200
         assert {p["name"]: p["enabled"] for p in resp.json()}["budget"] is True
+
+        # 5b'. Tool switch (frontend: moduleAPI.list / moduleAPI.toggle).
+        #      Every tool is a module with its origin; toggling one turns
+        #      it off for this creature and drops it from the system prompt.
+        modules_url = f"/api/sessions/{session_id}/creatures/{creature_id}/modules"
+        prompt_url = f"/api/sessions/{session_id}/creatures/{creature_id}/system-prompt"
+        resp = client.get(modules_url)
+        assert resp.status_code == 200
+        tools = {m["name"]: m for m in resp.json()["modules"] if m["type"] == "tool"}
+        assert tools["scratchpad"]["enabled"] is True
+        assert tools["scratchpad"]["origin"] == {
+            "kind": "builtin",
+            "name": "",
+            "label": "builtin",
+        }
+        assert "`scratchpad`" in client.get(prompt_url).json()["text"]
+        resp = client.post(f"{modules_url}/tool/scratchpad/toggle")
+        assert resp.status_code == 200
+        assert resp.json() == {"name": "scratchpad", "enabled": False, "warning": ""}
+        resp = client.get(modules_url)
+        tools = {m["name"]: m for m in resp.json()["modules"] if m["type"] == "tool"}
+        assert tools["scratchpad"]["enabled"] is False
+        assert "`scratchpad`" not in client.get(prompt_url).json()["text"]
+        assert client.post(f"{modules_url}/tool/no_such_tool/toggle").status_code == 404
+        resp = client.post(f"{modules_url}/tool/scratchpad/toggle")
+        assert resp.json()["enabled"] is True
+        assert "`scratchpad`" in client.get(prompt_url).json()["text"]
 
         # 5c. Scratchpad patch (frontend: terrariumAPI.patchScratchpad).
         resp = client.patch(
@@ -765,6 +830,76 @@ class TestApiCreatureJourney:
             s.get("filename", "").startswith(creature_id) for s in saved
         ), f"closed session missing from saved list: {saved!r}"
 
+        # 9b. External creature — a package binds its backend to an
+        #     external harness class; choosing that backend's model builds
+        #     the harness creature, which the same UI surface drives.
+        install_harness_package(
+            Path(os.environ["KT_CONFIG_DIR"]),
+            source=_E2E_HARNESS_SOURCE,
+            creature_class="E2EHarness",
+            exclusive_models=True,
+            locked_creature=True,
+        )
+        rows = client.get("/api/settings/models").json()
+        owners = {r["exclusive_to"] for r in rows if r["provider"] == "fakeh"}
+        assert len(owners) == 1 and owners.pop().endswith(":E2EHarness")
+        assert all(r["exclusive_to"] is None for r in rows if r["provider"] != "fakeh")
+        ext_dir = creature_dir.parent / "harness"
+        ext_dir.mkdir()
+        (ext_dir / "config.yaml").write_text(_EXTERNAL_CONFIG, encoding="utf-8")
+        resp = client.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(ext_dir), "name": "far-harness"},
+        )
+        assert resp.status_code == 200, resp.text
+        ext_sid = resp.json()["session_id"]
+        ext_cid = resp.json()["agent_id"]
+        ext_base = f"/api/sessions/{ext_sid}/creatures/{ext_cid}"
+        with client.websocket_connect(
+            f"/ws/sessions/{ext_sid}/creatures/{ext_cid}/chat"
+        ) as ws:
+            info = ws.receive_json()
+            assert info["llm_name"] == "fakeh/h-1"
+            reply, activities = _stream_turn(ws, "hello harness")
+            assert reply == "harness[m1]: hello harness"
+            kinds = [a.get("activity_type") for a in activities]
+            assert "assistant_reasoning" in kinds
+            done = [a for a in activities if a.get("activity_type") == "tool_done"]
+            assert done and done[0]["name"].startswith("web_search")
+
+            # Switch within the bound backend: applied before the next turn.
+            resp = client.post(f"{ext_base}/model", json={"model": "fakeh/h-2"})
+            assert resp.status_code == 200
+            assert resp.json() == {"status": "switched", "model": "fakeh/h-2"}
+            reply, _ = _stream_turn(ws, "after switch")
+            assert reply == "harness[m2]: after switch"
+
+        # locked_creature: another backend's model is refused.
+        resp = client.post(f"{ext_base}/model", json={"model": "openai/gpt-5.4-nano"})
+        assert resp.status_code == 400
+        assert "can only use models of backend 'fakeh'" in resp.json()["detail"]
+        resp = client.get(f"/api/sessions/active/{ext_sid}")
+        [ext_status] = resp.json()["creatures"]
+        assert ext_status["llm_name"] == "fakeh/h-2"
+        assert ext_status["locked_backend"] == "fakeh"
+        assert ext_status["creature_class"].endswith(":E2EHarness")
+
+        # History edits belong to the harness: regenerate answers unsupported.
+        resp = client.post(f"{ext_base}/regenerate", json={})
+        assert resp.status_code == 409
+        assert "not supported by this creature" in resp.json()["detail"]
+
+        user_turns = [
+            m["content"]
+            for m in _snapshot_messages(client, ext_sid, ext_cid)
+            if m.get("role") == "user"
+        ]
+        assert user_turns == ["hello harness", "after switch"]
+        events = client.get(f"{ext_base}/history").json()["events"]
+        assert "tool_call" in {e.get("type") for e in events}
+        resp = client.delete(f"/api/sessions/active/{ext_sid}")
+        assert resp.status_code == 200
+
         # 10. "Server restart" — a SECOND app over the same session dir
         #     (the saved-index sidecar now pre-exists, like any real
         #     deployment after its first boot). A new named session must
@@ -841,6 +976,33 @@ class TestApiCreatureJourney:
         saved = listing["sessions"][0]
         saved_name = saved["name"]
         assert "alice" in saved["agents"]
+
+        # Projects (frontend: History rail): found, renamed (saved), used as a
+        # session-list filter and label, then forgotten back to found.
+        assert saved["pwd"]
+        found = client.get("/api/projects").json()["projects"]
+        assert [
+            (p["saved"], p["session_count"], p["running_count"]) for p in found
+        ] == [(False, 1, 1)]
+        project = found[0]
+        assert saved["project"] == {"id": project["id"], "name": project["name"]}
+        resp = client.patch(
+            f"/api/projects/{project['id']}", json={"name": "Journey", "pinned": True}
+        )
+        assert resp.status_code == 200
+        assert (resp.json()["saved"], resp.json()["name"]) == (True, "Journey")
+        scoped = client.get("/api/sessions", params={"project": project["id"]}).json()
+        assert [row["name"] for row in scoped["sessions"]] == [saved_name]
+        assert scoped["sessions"][0]["project"]["name"] == "Journey"
+        assert (
+            client.get("/api/sessions", params={"project": "none"}).json()["total"] == 0
+        )
+        live_rows = [r for r in client.get("/api/sessions/open").json() if r["is_live"]]
+        assert [r["project"]["name"] for r in live_rows] == ["Journey"]
+        resp = client.delete(f"/api/projects/{project['id']}")
+        assert resp.json() == {"status": "forgotten", "id": project["id"]}
+        again = client.get("/api/projects").json()["projects"]
+        assert [(p["id"], p["saved"]) for p in again] == [(project["id"], False)]
 
         assert session_id != saved_name
         resp = client.get(
@@ -954,7 +1116,10 @@ class TestApiCreatureJourney:
         with closing(SessionStore(saved_path, writer_lock=True)):
             resp = client.post(f"/api/sessions/{saved_name}/resume")
             assert resp.status_code == 409, resp.text
-            assert "already open for writing" in resp.json()["detail"]
+            assert (
+                f"Session is open in this process (pid {os.getpid()}):"
+                in resp.json()["detail"]
+            )
             assert client.get("/api/sessions/active").json() == []
 
         # Resume from disk (frontend: sessionAPI.resume).

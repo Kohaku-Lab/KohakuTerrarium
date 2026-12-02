@@ -16,6 +16,7 @@ import { useModelInventory } from "@/composables/useModelInventory"
 import { useHostsStore } from "@/stores/hosts"
 import { terrariumAPI } from "@/utils/api"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/utils/layoutEvents"
+import { accessOf } from "@/utils/modelAccess"
 
 /**
  * The composer's model pill: the shared model picker bound to the creature
@@ -37,6 +38,10 @@ const currentModel = computed(() => {
   return live?.llmName || live?.model || creature.value?.llm_name || creature.value?.model || ""
 })
 
+const liveInfo = computed(() => chat.modelByTab?.[tab.value] || {})
+const currentMaxContext = computed(() => liveInfo.value.maxContext || creature.value?.max_context || 0)
+const currentContextWindow = computed(() => liveInfo.value.contextWindow || creature.value?.context_window || null)
+
 async function switchModel({ selector }) {
   const sid = session.sessionId.value
   const name = creatureName.value
@@ -56,6 +61,9 @@ provideModelSwitcherContext({
   targetOptions: computed(() => []),
   selectedTarget: computed(() => (creature.value ? creatureName.value : null)),
   currentModel,
+  currentMaxContext,
+  currentContextWindow,
+  modelAccess: computed(() => accessOf(creature.value)),
   selectTarget: () => {},
   switchModel,
   inventory: useModelInventory(),

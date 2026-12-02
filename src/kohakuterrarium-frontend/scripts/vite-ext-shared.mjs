@@ -45,7 +45,11 @@ export function proxySource(specifier, names) {
   ].join("\n")
 }
 
-/** ``/ext-shared/element-plus.js``: add the stylesheet once, re-export the vendor build. */
+/**
+ * ``/ext-shared/element-plus.js``: add the stylesheet once, first in ``<head>``
+ * so the host's own styles and an extension's styles both override it, and
+ * re-export the vendor build.
+ */
 export const ELEMENT_PLUS_SOURCE = [
   'const href = new URL("./vendor/element-plus.css", import.meta.url).href',
   'if (typeof document !== "undefined" && !document.querySelector("link[data-kt-shared=element-plus]")) {',
@@ -53,7 +57,7 @@ export const ELEMENT_PLUS_SOURCE = [
   '  link.rel = "stylesheet"',
   "  link.href = href",
   '  link.dataset.ktShared = "element-plus"',
-  "  document.head.appendChild(link)",
+  "  document.head.prepend(link)",
   "}",
   'export * from "./vendor/element-plus.mjs"',
   'export { default } from "./vendor/element-plus.mjs"',

@@ -13,12 +13,15 @@ from typing import Any, Callable
 import yaml
 
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
+from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, parse_transport
 from kohakuterrarium.utils.config_dir import config_dir
 
 # Retain legacy display constants; live persistence resolves through
 # :func:`mcp_config_path` so configuration-directory changes remain visible.
 KT_DIR = Path.home() / ".kohakuterrarium"
 MCP_SERVERS_PATH = KT_DIR / "mcp_servers.yaml"
+
+TRANSPORT_LABEL = f"Transport ({', '.join(MCP_TRANSPORT_CHOICES)})"
 
 
 def mcp_config_path() -> Path:
@@ -78,11 +81,14 @@ def prompt_server_dict(
     """Build and validate an MCP server record through a prompt callback.
 
     ``prompt(label, default)`` supplies each raw field. Invalid JSON, field
-    shapes, names, and timeouts raise ``ValueError`` for the caller to present.
+    shapes, names, transports and timeouts raise ``ValueError`` for the caller
+    to present; an unknown transport is rejected before the remaining prompts.
     """
     existing = existing or {}
     name = prompt("Name", existing.get("name", ""))
-    transport = prompt("Transport", existing.get("transport", "stdio"))
+    transport = parse_transport(
+        prompt(TRANSPORT_LABEL, existing.get("transport") or "stdio")
+    )
     command = prompt("Command", existing.get("command", ""))
     args_raw = prompt(
         "Args JSON array",
@@ -93,6 +99,10 @@ def prompt_server_dict(
         json.dumps(existing.get("env", {}), ensure_ascii=False),
     )
     url = prompt("URL", existing.get("url", ""))
+    headers_raw = prompt(
+        "Headers JSON object",
+        json.dumps(existing.get("headers", {}), ensure_ascii=False),
+    )
     timeout_raw = prompt(
         "Connect timeout (seconds)",
         (
@@ -115,6 +125,12 @@ def prompt_server_dict(
         raise ValueError(f"Invalid env JSON: {e}") from e
     if not isinstance(env, dict):
         raise ValueError("Env must be a JSON object")
+    try:
+        headers = json.loads(headers_raw) if headers_raw else {}
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Invalid headers JSON: {e}") from e
+    if not isinstance(headers, dict):
+        raise ValueError("Headers must be a JSON object")
     if not name:
         raise ValueError("Name is required")
 
@@ -133,6 +149,7 @@ def prompt_server_dict(
         "args": args,
         "env": env,
         "url": url,
+        "headers": headers,
         "connect_timeout": connect_timeout,
     }
 

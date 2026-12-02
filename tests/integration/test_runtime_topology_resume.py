@@ -13,6 +13,8 @@ survive resume.
 """
 
 import asyncio
+import json
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -21,10 +23,19 @@ import yaml
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.core.agent.history import compact as _agent_compact
 from kohakuterrarium.core.agent import model as _agent_model
-from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.core.agent.history import compact as _agent_compact
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.presets.catalog import get_all_presets
+from kohakuterrarium.llm.profiles.backends import save_yaml_store
+from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
+from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
@@ -35,13 +46,10 @@ from kohakuterrarium.terrarium.drive.requests import (
     DrivePatch,
     DriveQuery,
 )
-from kohakuterrarium.studio.studio import Studio
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.terrarium.tools.lifecycle import GroupSpawnChildTool
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -127,14 +135,12 @@ async def _has_acked_delivery(manager, drive_id):
 def _write_creature_dir(root: Path, name: str) -> Path:
     cdir = root / f"creature_{name}"
     cdir.mkdir(parents=True, exist_ok=True)
-    (cdir / "agent.yaml").write_text(
+    (cdir / "config.yaml").write_text(
         yaml.safe_dump(
             {
                 "name": name,
                 "system_prompt": f"You are {name}.",
-                "llm_profile": "test/scripted",
-                "model": "scripted-model",
-                "provider": "test",
+                "llm_profile": "codex/gpt-6-astra",
                 "input": {"type": "none"},
                 "output": {"type": "stdout"},
                 "tool_format": "bracket",
@@ -171,21 +177,40 @@ def _write_recipe(root: Path) -> Path:
     return rpath
 
 
+def _saved_model_selectors(path: Path) -> dict[str, str]:
+    manifest = read_session_meta(path)[MANIFEST_KEY]
+    return {
+        item["creature_id"]: item["config_snapshot"]["llm_profile"]
+        for item in manifest["creatures"]
+    }
+
+
 class TestRuntimeTopologyResume:
     """One workflow: apply recipe → runtime add_channel + connect →
     close → cold-reopen + adopt_session → verify channel + wiring."""
 
+    @pytest.mark.parametrize("resume_entrypoint", ["adopt_session", "resume"])
     async def test_runtime_added_channel_and_wiring_survive_resume(
-        self, patched_llm, tmp_path
+        self, patched_llm, tmp_path, monkeypatch, resume_entrypoint
     ):
+        def profiled_llm(config, llm=None):
+            provider = ScriptedLLM(["ack"])
+            profile = resolve_controller_llm(
+                _bootstrap_llm._extract_controller_data(config), llm
+            )
+            if profile:
+                provider._profile_max_context = profile.max_context
+                provider.reasoning_effort = profile.reasoning_effort
+            return provider
+
+        monkeypatch.setattr(_bootstrap_llm, "create_llm_provider", profiled_llm)
+        monkeypatch.setattr(_agent_init, "create_llm_provider", profiled_llm)
         recipe_path = _write_recipe(tmp_path)
         recipe = load_terrarium_config(str(recipe_path))
         sess_dir = tmp_path / "sessions"
         sess_dir.mkdir()
 
         # --- phase 1: apply recipe, runtime-mutate, save, shutdown -------
-        from kohakuterrarium.session.store import SessionStore
-
         engine1 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
         graph = await engine1.apply_recipe(recipe, pwd=str(tmp_path))
         gid = graph.graph_id
@@ -208,6 +233,39 @@ class TestRuntimeTopologyResume:
         await engine1.attach_session(gid, store)
 
         service = LocalTerrariumService(engine1)
+
+        selector = "codex/gpt-6-astra@context=400k,reasoning=low,speed=normal"
+        parent = await engine1.add_creature(
+            AgentConfig(name="selector-root"),
+            graph=gid,
+            llm=selector,
+            pwd=str(tmp_path),
+            is_privileged=True,
+            io="headless",
+        )
+        child_path = tmp_path / "inheriting.yaml"
+        child_path.write_text(
+            "name: inheriting\ninput: {type: none}\noutput: {type: none}\n",
+            encoding="utf-8",
+        )
+        result = await GroupSpawnChildTool()._execute(
+            {"config_ref": str(child_path), "name": "inherited-worker"},
+            context=ToolContext(
+                agent_name=parent.name,
+                session=parent.agent.session,
+                working_dir=str(tmp_path),
+                environment=engine1.environment(gid),
+                creature_id=parent.creature_id,
+            ),
+        )
+        assert result.error is None, result.error
+        child_id = json.loads(result.output)["creature_id"]
+        child = engine1.get_creature(child_id)
+        assert child.agent.llm_identifier() == selector
+        assert child.agent.llm.reasoning_effort == "low"
+        assert child.agent.compact_manager.config.max_tokens == 400000
+        assert not child.is_privileged
+        assert store.state.get("inherited-worker:model_selection") is None
 
         # Runtime mutation — the thing the user is asking about.
         await service.add_channel(gid, "manual_chat", "user-added at runtime")
@@ -236,6 +294,12 @@ class TestRuntimeTopologyResume:
         info_alice2 = await service2.get_creature_info("alice")
         info_bob2 = await service2.get_creature_info("bob")
 
+        for cid in (parent.creature_id, child_id):
+            restored = engine2.get_creature(cid).agent
+            assert restored.llm_identifier() == selector
+            assert restored.llm.reasoning_effort == "low"
+            assert restored.compact_manager.config.max_tokens == 400000
+
         await engine2.shutdown()
 
         # THE GAP: pre-fix, "manual_chat" disappears and alice / bob
@@ -254,6 +318,11 @@ class TestRuntimeTopologyResume:
             f"{info_bob2.listen_channels!r}"
         )
 
+        preset = deepcopy(get_all_presets()[("codex", "gpt-6-astra")])
+        preset["variation_groups"]["reasoning"]["low"]["reasoning_effort"] = "medium"
+        preset["max_context"] = 450000
+        save_yaml_store({"version": 2, "presets": {"codex": {"gpt-6-astra": preset}}})
+
         # --- phase 3: SECOND cold resume off the same store -------------
         # The first replay used to overwrite the saved snapshot mid-
         # restore (channels written while edges were still empty), so
@@ -265,6 +334,12 @@ class TestRuntimeTopologyResume:
         chans3 = {c.name for c in await service3.list_channels(sid3)}
         info_alice3 = await service3.get_creature_info("alice")
         info_bob3 = await service3.get_creature_info("bob")
+
+        for cid in (parent.creature_id, child_id):
+            restored = engine3.get_creature(cid).agent
+            assert restored.llm_identifier() == selector
+            assert restored.llm.reasoning_effort == "medium"
+            assert restored.compact_manager.config.max_tokens == 400000
 
         await engine3.shutdown()
 
@@ -279,6 +354,90 @@ class TestRuntimeTopologyResume:
             f"bob wiring lost on SECOND resume; listen_channels = "
             f"{info_bob3.listen_channels!r}"
         )
+
+        saved_selectors = _saved_model_selectors(store_path)
+        assert saved_selectors[parent.creature_id] == selector
+        assert saved_selectors[child_id] == selector
+
+        temporary_selector = "anthropic/claude-opus-4.8"
+        if resume_entrypoint == "resume":
+            engine4 = await Terrarium.resume(
+                store_path, pwd=str(tmp_path), llm=temporary_selector
+            )
+        else:
+            engine4 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
+            await engine4.adopt_session(
+                store_path, pwd=str(tmp_path), llm=temporary_selector
+            )
+        try:
+            for cid in (parent.creature_id, child_id):
+                restored = engine4.get_creature(cid).agent
+                assert restored.llm_identifier() == temporary_selector
+                assert restored.compact_manager.config.max_tokens == 1000000
+            assert _saved_model_selectors(store_path) == saved_selectors
+
+            service4 = LocalTerrariumService(engine4)
+            await service4.add_channel(
+                gid, "override_checkpoint", "Added during a temporary model override"
+            )
+            assert _saved_model_selectors(store_path) == saved_selectors
+        finally:
+            await engine4.shutdown()
+        assert _saved_model_selectors(store_path) == saved_selectors
+
+        engine5 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
+        sid5 = await engine5.adopt_session(store_path, pwd=str(tmp_path))
+        try:
+            for cid in (parent.creature_id, child_id):
+                restored = engine5.get_creature(cid).agent
+                assert restored.llm_identifier() == selector
+                assert restored.llm.reasoning_effort == "medium"
+                assert restored.compact_manager.config.max_tokens == 400000
+            service5 = LocalTerrariumService(engine5)
+            channels5 = {channel.name for channel in await service5.list_channels(sid5)}
+            assert "override_checkpoint" in channels5
+            assert _saved_model_selectors(store_path) == saved_selectors
+        finally:
+            await engine5.shutdown()
+
+        for override, expected in (
+            (None, selector),
+            (temporary_selector, "codex/gpt-6-astra"),
+        ):
+            agent_path = sess_dir / f"standalone-{bool(override)}.kohakutr"
+            standalone = SessionStore(agent_path)
+            standalone.init_meta(
+                session_id="standalone",
+                config_type="agent",
+                config_path=str(tmp_path / "creature_alice"),
+                pwd=str(tmp_path),
+                agents=["alice"],
+            )
+            standalone.state["alice:llm_profile"] = selector
+            standalone.close(update_status=False)
+            async with Terrarium() as resumed:
+                await resumed.adopt_session(agent_path, llm=override)
+                (creature,) = resumed.list_creatures()
+                assert creature.agent.llm_identifier() == (override or selector)
+                assert list(_saved_model_selectors(agent_path).values()) == [expected]
+
+        for override in (temporary_selector, ScriptedLLM(["ack"])):
+            tomb = SessionStore(store_path)
+            tomb.meta[MANIFEST_KEY] = None
+            tomb.close(update_status=False)
+            resumed = await Terrarium.resume(store_path, llm=override)
+            try:
+                for creature in resumed.list_creatures():
+                    if isinstance(override, str):
+                        assert creature.agent.llm_identifier() == override
+                    else:
+                        assert creature.agent.llm is override
+                assert list(_saved_model_selectors(store_path).values()) == [
+                    "codex/gpt-6-astra",
+                    "codex/gpt-6-astra",
+                ]
+            finally:
+                await resumed.shutdown()
 
     async def test_live_drive_redelivers_after_creature_restart(
         self, patched_llm_drive, tmp_path
@@ -408,7 +567,7 @@ class TestRuntimeTopologyResume:
         remapped to the resumed creature — else reconcile runs for the new id
         and the saved assignment never redelivers (a silent failure)."""
         _write_creature_dir(tmp_path, "solo")
-        agent_yaml = str(tmp_path / "creature_solo" / "agent.yaml")
+        agent_yaml = str(tmp_path / "creature_solo" / "config.yaml")
         store_path = str(tmp_path / "solo.kohakutr")
 
         engine1 = Terrarium(pwd=str(tmp_path), **_drive_kwargs())
@@ -618,10 +777,10 @@ class TestRuntimeTopologyResume:
 
         async with engine:
             alice = await engine.add_creature(
-                str(tmp_path / "creature_alice" / "agent.yaml"), start=False
+                str(tmp_path / "creature_alice" / "config.yaml"), start=False
             )
             bob = await engine.add_creature(
-                str(tmp_path / "creature_bob" / "agent.yaml"), start=False
+                str(tmp_path / "creature_bob" / "config.yaml"), start=False
             )
             assert alice.graph_id != bob.graph_id  # two disconnected graphs
             a_gid, b_gid = alice.graph_id, bob.graph_id

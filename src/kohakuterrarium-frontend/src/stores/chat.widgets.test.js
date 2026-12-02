@@ -477,3 +477,313 @@ describe("history replay: old and new widget rows", () => {
     expect(messages).toHaveLength(0)
   })
 })
+
+describe("chat store: widget hooks and input ownership", () => {
+  const hooks = { onOpen: vi.fn(), onClose: vi.fn() }
+  const frame = {
+    type: "widget",
+    source: "main",
+    event_id: "w_h",
+    surface: "chat",
+    interactive: false,
+    payload: { renderer: "test.hooked", version: 1, spec: { op: "list" }, routing: "drop" },
+  }
+
+  beforeEach(() => {
+    hooks.onOpen = vi.fn()
+    hooks.onClose = vi.fn()
+    registerWidgetRenderer("test.hooked", { render: () => null }, hooks)
+  })
+  afterEach(() => unregisterWidgetRenderer("test.hooked"))
+
+  it("calls onOpen once for a live open with the widget, store and tab", () => {
+    const { chat } = store()
+    chat._onMessage(frame)
+    chat._onMessage(frame)
+    chat._onMessage({ ...frame, update_target: "w_h", payload: { state: { a: 1 } } })
+    expect(hooks.onOpen).toHaveBeenCalledTimes(1)
+    const [ctx] = hooks.onOpen.mock.calls[0]
+    expect(ctx.store).toBe(chat)
+    expect(ctx.tab).toBe("main")
+    expect(ctx.widget).toMatchObject({ id: "w_h", renderer: "test.hooked", spec: { op: "list" } })
+  })
+
+  it("calls onClose once when the open widget closes, never for an unknown one", () => {
+    const { chat } = store()
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_h" })
+    expect(hooks.onClose).not.toHaveBeenCalled()
+    chat._onMessage(frame)
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_h" })
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_h" })
+    expect(hooks.onClose).toHaveBeenCalledTimes(1)
+    expect(hooks.onClose.mock.calls[0][0]).toMatchObject({ tab: "main", store: chat })
+    expect(hooks.onClose.mock.calls[0][0].widget).toMatchObject({ id: "w_h", closed: true })
+  })
+
+  it("does not call hooks for replayed or history frames, or for other renderers", () => {
+    const { chat } = store()
+    chat._onMessage({ ...frame, event_id: "w_r", replay: true })
+    chat._onMessage({ ...frame, event_id: "w_y", history: true })
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_r", replay: true })
+    chat._onMessage({ ...frame, event_id: "w_o", payload: { ...frame.payload, renderer: "x.y" } })
+    expect(chat.messagesByTab.main).toHaveLength(3)
+    expect(hooks.onOpen).not.toHaveBeenCalled()
+    expect(hooks.onClose).not.toHaveBeenCalled()
+  })
+
+  it("history replay of a recorded widget calls no hook", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "widget", widget_id: "w_old", renderer: "test.hooked", spec: { op: "list" } },
+        { type: "widget_close", widget_id: "w_old" },
+      ],
+      null,
+      "main",
+    )
+    expect(messages).toHaveLength(1)
+    expect(hooks.onOpen).not.toHaveBeenCalled()
+    expect(hooks.onClose).not.toHaveBeenCalled()
+  })
+
+  it("owns exactly the inputs it sent, bounded, and a new store owns none", async () => {
+    const { chat, sent } = store()
+    chat.activeTab = "main"
+    expect(chat.ownsInput(["c_1"])).toBe(false)
+    await chat.send("hello")
+    const id = sent.find((f) => f.type === "input").event_id
+    expect(chat.ownsInput([id])).toBe(true)
+    expect(chat.ownsInput(["c_other", id])).toBe(true)
+    expect(chat.ownsInput(["c_other"])).toBe(false)
+    expect(chat.ownsInput([])).toBe(false)
+    expect(chat.ownsInput("not-a-list")).toBe(false)
+    expect(chat.ownsInput(null)).toBe(false)
+    expect(useChatStore("elsewhere").ownsInput([id])).toBe(false)
+
+    for (let i = 0; i < 200; i++) {
+      chat.processingByTab.main = false
+      await chat.send(`m${i}`)
+    }
+    expect(chat.ownsInput([id])).toBe(false)
+    const last = sent.filter((f) => f.type === "input").at(-1).event_id
+    expect(chat.ownsInput([last])).toBe(true)
+
+    setActivePinia(createPinia())
+    expect(useChatStore().ownsInput([last])).toBe(false)
+  })
+})
+
+describe("chat store: live widget table", () => {
+  const hooks = { onOpen: vi.fn(), onClose: vi.fn(), onAck: vi.fn() }
+  const open = (id = "w_t") => ({
+    type: "widget",
+    source: "main",
+    event_id: id,
+    surface: "chat",
+    interactive: true,
+    payload: { renderer: "test.live", version: 1, spec: { n: 1 }, routing: "drop" },
+  })
+  const close = (id = "w_t", reason = "timeout") => ({
+    type: "widget_close",
+    source: "main",
+    event_id: id,
+    payload: { reason },
+  })
+  const ack = (status, id = "w_t") => ({
+    type: "widget_ack",
+    source: "main",
+    event_id: id,
+    kind: "message",
+    status,
+  })
+
+  function fakeSockets() {
+    const sockets = []
+    class FakeWebSocket {
+      static OPEN = 1
+      constructor(url) {
+        this.url = url
+        this.readyState = 0
+        this.sent = []
+        this.send = (raw) => this.sent.push(JSON.parse(raw))
+        this.close = vi.fn()
+        sockets.push(this)
+      }
+    }
+    vi.stubGlobal("WebSocket", FakeWebSocket)
+    return sockets
+  }
+
+  function connected(chat, autoReconnect) {
+    const sockets = fakeSockets()
+    chat._ws = null
+    chat._openWs({
+      generation: chat._instanceGeneration,
+      url: "ws://x",
+      onOpen: () => chat._flushWsBuffer(chat._instanceGeneration),
+      reconnect: vi.fn(),
+      autoReconnect,
+    })
+    const ws = sockets[0]
+    ws.readyState = 1
+    ws.onopen()
+    return ws
+  }
+
+  beforeEach(() => {
+    hooks.onOpen = vi.fn()
+    hooks.onClose = vi.fn()
+    hooks.onAck = vi.fn()
+    registerWidgetRenderer("test.live", { render: () => null }, hooks)
+  })
+  afterEach(() => {
+    unregisterWidgetRenderer("test.live")
+    vi.unstubAllGlobals()
+  })
+
+  it("runs onOpen for a live open frame even when history already drew the row", () => {
+    const { chat } = store()
+    chat.messagesByTab.main = _replayEvents(
+      [],
+      [{ type: "widget", widget_id: "w_t", renderer: "test.live", spec: { n: 1 } }],
+      null,
+      "main",
+    ).messages
+    chat._onMessage(open())
+    chat._onMessage(open())
+    expect(chat.messagesByTab.main).toHaveLength(1)
+    expect(hooks.onOpen).toHaveBeenCalledTimes(1)
+    expect(hooks.onOpen.mock.calls[0][0].widget).toMatchObject({ id: "w_t", spec: { n: 1 } })
+  })
+
+  it("runs onClose for a live close whose row a history rebuild dropped", () => {
+    const { chat } = store()
+    chat._onMessage(open())
+    chat.messagesByTab.main = []
+    chat._onMessage(close())
+    chat._onMessage(close())
+    expect(hooks.onClose).toHaveBeenCalledTimes(1)
+    const [ctx] = hooks.onClose.mock.calls[0]
+    expect(ctx).toMatchObject({ tab: "main", store: chat, reason: "timeout" })
+    expect(ctx.widget).toMatchObject({ id: "w_t", renderer: "test.live", closed: true })
+  })
+
+  it("a close for a widget that never opened live runs no onClose", () => {
+    const { chat } = store()
+    chat.messagesByTab.main = _replayEvents(
+      [],
+      [{ type: "widget", widget_id: "w_t", renderer: "test.live", spec: {} }],
+      null,
+      "main",
+    ).messages
+    chat._onMessage(close())
+    expect(hooks.onClose).not.toHaveBeenCalled()
+    expect(chat.messagesByTab.main[0].closed).toBe(true)
+  })
+
+  it("runs onAck for every live ack of a hooked widget, including one after its close", () => {
+    const { chat } = store()
+    chat._onMessage(ack("accepted"))
+    chat._onMessage(open())
+    chat._onMessage(ack("dropped"))
+    chat._onMessage({ ...ack("accepted"), kind: "state" })
+    chat._onMessage(close())
+    chat._onMessage(ack("accepted"))
+    chat._onMessage({ ...ack("accepted"), replay: true })
+    expect(hooks.onAck.mock.calls.map(([c]) => [c.status, c.kind])).toEqual([
+      ["dropped", "message"],
+      ["accepted", "state"],
+      ["accepted", "message"],
+    ])
+    const [ctx] = hooks.onAck.mock.calls[0]
+    expect(ctx).toMatchObject({ tab: "main", store: chat })
+    expect(ctx.widget).toMatchObject({ id: "w_t", renderer: "test.live" })
+  })
+
+  it("a renderer without hooks keeps no table entry and gets no calls", () => {
+    const { chat } = store()
+    chat._onMessage({ ...open("w_p"), payload: { ...open().payload, renderer: "pkg.plain" } })
+    chat._onMessage(ack("accepted", "w_p"))
+    chat._onMessage(close("w_p"))
+    expect(chat._liveWidgets?.size || 0).toBe(0)
+  })
+
+  it("closing the socket for good closes every live widget with reason disconnected", () => {
+    const { chat } = store()
+    const ws = connected(chat, false)
+    chat._onMessage(open("w_1"))
+    chat._onMessage(open("w_2"))
+    chat._onMessage(close("w_2"))
+    ws.onclose()
+    expect(chat.wsStatus).toBe("closed")
+    expect(hooks.onClose.mock.calls.map(([c]) => [c.widget.id, c.reason])).toEqual([
+      ["w_2", "timeout"],
+      ["w_1", "disconnected"],
+    ])
+    chat._onMessage(close("w_1"))
+    expect(hooks.onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it("a transient reconnect keeps live widgets; giving up on it closes them", () => {
+    vi.useFakeTimers()
+    const { chat } = store()
+    const ws = connected(chat, true)
+    chat._onMessage(open("w_1"))
+    ws.onclose()
+    expect(chat.wsStatus).toBe("reconnecting")
+    expect(hooks.onClose).not.toHaveBeenCalled()
+    chat._instanceHostId = "another-host"
+    vi.advanceTimersByTime(600)
+    expect(chat.wsStatus).toBe("closed")
+    expect(hooks.onClose.mock.calls.map(([c]) => c.reason)).toEqual(["disconnected"])
+  })
+
+  it("unbinding the store closes live widgets and forgets sent inputs", async () => {
+    const { chat, sent } = store()
+    chat.activeTab = "main"
+    chat._onMessage(open("w_1"))
+    await chat.send("hi")
+    const id = sent.find((f) => f.type === "input").event_id
+    chat.unbindFromInstance()
+    expect(hooks.onClose.mock.calls.map(([c]) => [c.widget.id, c.reason])).toEqual([
+      ["w_1", "disconnected"],
+    ])
+    expect(chat.ownsInput([id])).toBe(false)
+  })
+
+  it("sent inputs survive a transient reconnect and a same-instance init, not a rebind", async () => {
+    vi.useFakeTimers()
+    fakeSockets()
+    const chat = useChatStore("scope_a")
+    const instance = { id: "g1", type: "creature", creatures: [{ name: "main" }] }
+    chat.initForInstance(instance)
+    const ws = chat._ws
+    ws.readyState = 1
+    ws.onopen()
+    chat.activeTab = "main"
+    await chat.send("hi")
+    const id = ws.sent.find((f) => f.type === "input").event_id
+    ws.onclose()
+    expect(chat.ownsInput([id])).toBe(true)
+    vi.advanceTimersByTime(600)
+    const again = chat._ws
+    again.readyState = 1
+    again.onopen()
+    expect(chat.ownsInput([id])).toBe(true)
+    chat.initForInstance(instance)
+    expect(chat.ownsInput([id])).toBe(true)
+    chat.initForInstance({ ...instance, id: "g2" })
+    expect(chat.ownsInput([id])).toBe(false)
+  })
+})
+
+describe("chat store: creatureForTab", () => {
+  it("maps the root alias to the privileged creature and leaves other tabs alone", () => {
+    const chat = useChatStore()
+    expect(chat.creatureForTab("root")).toBe("root")
+    chat._rootSourceName = "alice"
+    expect(chat.creatureForTab("root")).toBe("alice")
+    expect(chat.creatureForTab("bob")).toBe("bob")
+    expect(chat.creatureForTab("ch:team")).toBe("ch:team")
+  })
+})

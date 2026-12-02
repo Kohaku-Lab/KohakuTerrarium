@@ -55,7 +55,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     fresh_recovery,
     server_rejected,
 )
-from kohakuterrarium.llm.responses.tools import prepare_request_tools
+from kohakuterrarium.llm.responses.tools import function_tool, prepare_request_tools
 from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 from kohakuterrarium.utils.logging import get_logger
 
@@ -463,15 +463,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         # Function tools precede provider-native tools in the outbound list.
         api_tools: list[dict[str, Any]] | None = None
         if tools:
-            api_tools = [
-                {
-                    "type": "function",
-                    "name": t.name,
-                    "description": t.description,
-                    "parameters": t.parameters,
-                }
-                for t in tools
-            ]
+            api_tools = [function_tool(t) for t in tools]
 
         if provider_native_tools:
             for native in provider_native_tools:
@@ -558,6 +550,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         if wire_extra:
             extra_params["extra_body"] = prepare_request_tools(wire_extra)[0]
         api_tools = prepare_request_tools({"tools": api_tools})[0]["tools"]
+        if api_tools:
+            extra_params["tools"] = api_tools
 
         client = self._client
         if recovery is not None:
@@ -569,7 +563,6 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                 instructions=instr_text,
                 # Keep parallel calls together with their matching outputs.
                 input=fix_tool_call_pairing(api_input),
-                tools=api_tools,
                 store=False,
                 stream=True,
                 prompt_cache_key=cache_key,

@@ -119,6 +119,28 @@ describe("graph model", () => {
     ).toEqual([["lead", "coder"]])
   })
 
+  it("marks a creature as the chat root only in a session that has a root", () => {
+    const graph = (id, hasRoot) => ({
+      graph_id: id,
+      has_root: hasRoot,
+      creatures: [
+        creature(`${id}-boss`, { is_privileged: true, is_root: true }),
+        creature(`${id}-peer`),
+      ],
+      channels: [],
+      output_edges: [],
+    })
+    const model = buildGraphModel({
+      version: 1,
+      graphs: [graph("rooted", true), graph("peers", false)],
+    })
+    const byName = Object.fromEntries(model.creatures.map((c) => [c.name, c]))
+    expect(byName["rooted-boss"].root).toBe(true)
+    expect(byName["rooted-peer"].root).toBe(false)
+    expect(byName["peers-boss"].root).toBe(false)
+    expect(byName["peers-boss"].privileged).toBe(true)
+  })
+
   it("prefers the canonical llm_name and carries backend token usage", () => {
     const model = buildGraphModel({
       version: 1,
@@ -129,6 +151,8 @@ describe("graph model", () => {
             creature("worker", {
               model: "gpt-5",
               llm_name: "openai/gpt-5",
+              creature_class: "pkg.mod:Worker",
+              locked_backend: "alpha",
               max_context: 200000,
               token_usage: { prompt: 9000, completion: 1000, cached: 0, total: 10000 },
               context_tokens: 4500,
@@ -145,6 +169,11 @@ describe("graph model", () => {
     expect(byName.worker.tokens).toBe(10000)
     expect(byName.worker.contextTokens).toBe(4500)
     expect(byName.fresh.model).toBe("raw-only")
+    expect([byName.worker.creatureClass, byName.worker.lockedBackend]).toEqual([
+      "pkg.mod:Worker",
+      "alpha",
+    ])
+    expect([byName.fresh.creatureClass, byName.fresh.lockedBackend]).toEqual([null, null])
     expect(byName.fresh.tokens).toBe(0)
   })
 

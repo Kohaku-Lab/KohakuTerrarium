@@ -237,6 +237,58 @@ job IDs identify publications across live/replayed messages and relative versus
 resolved path spellings. Message-derived images and text blocks still use
 message IDs, so their dismissal across live-to-history rekeying is best effort.
 
+## Adjustable views (`kt.view`)
+
+A creature with the `ui.view` plugin can propose a change to a view the
+user has open (issue #626). The pieces live in
+`components/chat/widgets/view/`:
+
+- `views.js` is the view registry, internal for now. A view registers
+  `{id, kind, owner, title, state(), revision(), actions}`, and optionally
+  `target()` (the creature it currently shows), while it is mounted and
+  unregisters on unmount. `owner` is the chat scope the view belongs to; a
+  live inspector provides it with `provideViewOwner`, and a view without
+  one is never registered. Revisions come from `nextViewRevision()`, one
+  increasing counter per window, so a remounted view never repeats an old
+  revision. An action is `{title, args, describe(args) -> {from, to},
+  apply(args) -> undoArgs | null}`; `revision()` must already reflect a
+  change when `apply` returns.
+- `viewController.js` is the `kt.view` renderer's `onOpen` / `onClose` /
+  `onAck`. It answers only widgets whose `inputs` the chat store sent
+  (`store.ownsInput(ids)`), and offers a view with a `target()` only to
+  the chat tab of that creature (`store.creatureForTab(tab)` maps the
+  `root` alias). Each owned widget has one lifecycle record (open, then
+  replied once a send went out) until it closes, then a tombstone, so it
+  gets at most one reply. A view keeps at most one pending proposal; a
+  newer one cancels it first.
+- Apply changes the view at once and replies `applied`. The change is
+  confirmed by a `widget_ack` with status `accepted` for that reply
+  (`dropped` / `unknown` / `rate_limited` acks never decide on their own,
+  since a cluster can ack once per worker). A failed send, no `accepted`
+  ack within `CONFIRM_GRACE_MS` (3 s), or the store disconnecting first
+  rolls the change back, if the view still shows it, and the bar says so
+  in one line. Undo is offered only for a confirmed change and goes away
+  when the revision moves, on dismiss, or when a later proposal is
+  applied. A store that gives its connection up withdraws its pending
+  proposals without replying.
+- `ViewProposalBar.vue` draws the pending proposal (Apply / Cancel), the
+  confirmed change with its Undo, and the rollback line. The view places
+  it above its controls.
+- `register.js` registers the renderer. `main.js` calls it, so the
+  dashboard announces `kt.view` and the shared chat package does not.
+  The renderer is `hidden` in every window: the bar on the view is the UI
+  and the tool-call block is the chat's record.
+
+The Trace tab is the one view today (`components/sessions/trace/traceView.js`):
+`session.trace:<owner>`, state `{errors_only, agent}`, target the agent
+its picker shows, action `set_errors_only`. Its revision moves on every
+Trace filter change (the picker included) or rebinding. Picker values are
+session namespaces, which equal the creature names used as chat tabs;
+attached-agent namespaces never match a tab, so they are never offered. A new view
+follows the same shape: register in setup, unregister on unmount, apply
+through the view's own state so the user and the creature change it the
+same way.
+
 ## Theme
 
 `stores/theme.js` manages dark/light mode. Components use

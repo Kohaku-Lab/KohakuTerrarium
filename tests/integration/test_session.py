@@ -30,49 +30,22 @@ import numpy as np
 import pytest
 from kohakuvault import KVault
 
-from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.core.agent.history import message_history as _message_history_mod
-from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
-from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_key
 from kohakuterrarium.errors import RendererUnavailable
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.events import (
+    create_tool_complete_event,
+    create_user_input_event,
+)
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.message import ImagePart, TextPart
-from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
-from kohakuterrarium.modules.output.widgets.service import WidgetMessage
-from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.modules.trigger.timer import TimerTrigger
-from kohakuterrarium.session.history import replay as _history_mod
-from kohakuterrarium.session.resume import resume as _resume_mod
-from kohakuterrarium.session.resume import branch as _resume_branch_mod
-from kohakuterrarium.session.attach.service import get_attach_state
-from kohakuterrarium.session.output.output import SessionOutput
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.errors import (
     AlreadyAttachedError,
     ForkNotStableError,
     NotAttachedError,
 )
-from kohakuterrarium.session.session import Session
-from kohakuterrarium.session.history.records import (
-    history_detail,
-    history_page,
-)
-
-from kohakuterrarium.session.history.replay import (
-    collect_branch_metadata,
-    collect_user_groups,
-    normalize_resumable_events,
-    replay_conversation,
-)
-from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.async_search import live_memory_for_store
-from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
+from kohakuterrarium.session.history import replay as _history_mod
 from kohakuterrarium.session.migrations import (
     discover_versions,
     ensure_latest_version,
@@ -80,22 +53,56 @@ from kohakuterrarium.session.migrations import (
     migration_marker,
     path_for_version,
 )
+from kohakuterrarium.session.resume import async_flow as _resume_async_mod
+from kohakuterrarium.session.resume import branch as _resume_branch_mod
+from kohakuterrarium.session.resume import resume as _resume_mod
+from kohakuterrarium.session.session import Session
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
+from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.core.agent.history import message_history as _message_history_mod
+from kohakuterrarium.core.conversation.continuation import (
+    persist_branch_view,
+    selected_branch_view,
+)
+from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.core.conversation.pinned import state_key as pinned_state_key
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.session.attach.service import get_attach_state
+from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.session.history.records import (
+    history_detail,
+    history_page,
+)
+from kohakuterrarium.session.history.replay import (
+    collect_branch_metadata,
+    collect_user_groups,
+    normalize_resumable_events,
+    replay_conversation,
+)
+from kohakuterrarium.session.memory.async_search import live_memory_for_store
+from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.memory.rebuild import rebuild_session_memory
+from kohakuterrarium.session.occupancy.gate import try_fast
+from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.occupancy.gate import try_fast
-from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
-from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
+from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     detect_format_version,
 )
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -298,6 +305,7 @@ class TestSessionIntegration:
                     "completion_tokens": 45,
                     "total_tokens": 165,
                     "cached_tokens": 30,
+                    "reasoning_tokens": 18,
                 },
             )
             router.notify_activity(
@@ -309,6 +317,7 @@ class TestSessionIntegration:
                     "completion_tokens": 20,
                     "cached_tokens": 10,
                     "total_tokens": 100,
+                    "reasoning_tokens": 7,
                     "cost_usd": 0.0021,
                 },
             )
@@ -457,6 +466,10 @@ class TestSessionIntegration:
             router.remove_secondary(other)
             router.remove_secondary(web)
             assert renderer_changes == [{"kt.ui": 1}, {}]
+
+            # Turning a tool off is saved to the store at once.
+            assert agent.set_tool_enabled("echo", False) is True
+            assert store.state["scribe:disabled_tools"] == '["echo"]'
         finally:
             await agent.stop()
 
@@ -555,11 +568,13 @@ class TestSessionIntegration:
         token_evt = next(e for e in events if e["type"] == "token_usage")
         assert token_evt["prompt_tokens"] == 120
         assert token_evt["cached_tokens"] == 30
+        assert token_evt["reasoning_tokens"] == 18
         # The turn_token_usage payload carries the metadata's turn_index
         # in its body; the event's own ``turn_index`` field is stamped
         # by SessionOutput from the agent's live turn counter.
         turn_tok_evt = next(e for e in events if e["type"] == "turn_token_usage")
         assert turn_tok_evt["prompt_tokens"] == 80
+        assert turn_tok_evt["reasoning_tokens"] == 7
         sa_call = next(e for e in events if e["type"] == "subagent_call")
         assert sa_call["task"] == "dig into auth"
         sa_result = next(e for e in events if e["type"] == "subagent_result")
@@ -856,6 +871,8 @@ class TestSessionIntegration:
             reopened.close()
 
         resumed_agent, resumed_store = resume_agent(session_path)
+        # The saved tool switch is applied before the agent runs anything.
+        assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs
         # it). ``start()`` builds the compact manager, which restores
         # compact_count from the re-attached store.
@@ -928,6 +945,18 @@ class TestSessionIntegration:
             assert widgets.registry.get(widget_id).state == {"tip": 15}
             resumed_turn = str(resumed_agent.controller.conversation.to_messages())
             assert 'name="recalc"' in resumed_turn and '"tip": 18' in resumed_turn
+
+            # The switch is kept by name: an echo tool registered after the
+            # resume stays off and leaves the catalog until turned back on.
+            resumed_agent.add_tool(_EchoTool())
+            assert resumed_agent.is_tool_enabled("echo") is False
+            native_names = {
+                schema.name
+                for schema in resumed_agent.controller._get_native_tool_schemas()
+            }
+            assert "echo" not in native_names
+            assert resumed_agent.set_tool_enabled("echo", True) is True
+            assert resumed_store.state["scribe:disabled_tools"] == "[]"
         finally:
             await resumed_agent.stop()
             resumed_store.close()
@@ -1084,10 +1113,23 @@ class TestSessionIntegration:
         replay_counts = []
         replay_indexes = []
         replaying = False
+        checking_images = False
+        image_preflight_reads = []
+        image_policy = _resume_async_mod.apply_resume_image_policy
         replay = _resume_branch_mod.replay_with_settled_tools
+
+        def observe_image_policy(*args, **kwargs):
+            nonlocal checking_images
+            checking_images = True
+            try:
+                return image_policy(*args, **kwargs)
+            finally:
+                checking_images = False
 
         def observe_replay(events, **kwargs):
             nonlocal replaying
+            if checking_images:
+                return replay(events, **kwargs)
             replay_counts.append(len(events))
             replaying = True
             try:
@@ -1104,13 +1146,16 @@ class TestSessionIntegration:
 
         def observe_event_read(store, namespace, *args, **kwargs):
             if namespace == "scribe":
-                compact_restore_reads.append(namespace)
+                reads = (
+                    image_preflight_reads if checking_images else compact_restore_reads
+                )
+                reads.append(namespace)
             return get_events(store, namespace, *args, **kwargs)
 
         def observe_index(events):
-            if preparing:
+            if preparing and not checking_images:
                 preparation_indexes.append([event.get("event_id") for event in events])
-            if replaying:
+            if replaying and not checking_images:
                 replay_indexes.append(tuple(map(id, events)))
             return index(events)
 
@@ -1124,6 +1169,9 @@ class TestSessionIntegration:
 
         with monkeypatch.context() as tracing:
             tracing.setattr(
+                _resume_async_mod, "apply_resume_image_policy", observe_image_policy
+            )
+            tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
             tracing.setattr(_resume_mod, "prepare_saved_snapshot", observe_prepare)
@@ -1133,6 +1181,8 @@ class TestSessionIntegration:
             tracing.setattr(SessionStore, "get_events", observe_event_read)
             fallback_agent, fallback_store = await resume_agent_async(session_path)
         try:
+            assert image_preflight_reads == ["scribe"]
+            assert compact_restore_reads == ["scribe"]
             with monkeypatch.context() as tracing:
                 tracing.setattr(SessionStore, "get_events", observe_event_read)
                 fallback_agent.attach_session_store(None)
@@ -1548,12 +1598,175 @@ class TestSessionIntegration:
             await resumed.run("continue after late completion")
             assert "echoed: late-checkpoint-result" in str(resumed_llm.last_messages)
             assert (resumed._turn_index, resumed._branch_id) == (3, 1)
+            resumed.set_tool_enabled("echo", False)
         finally:
             await resumed.stop()
             reopened.close(update_status=False)
 
+        # A tool turned off before a restart is off after it: hidden from
+        # the model, a call refused with a tool error, and back on demand.
+        switch_llm = ScriptedLLM(
+            [
+                "[/echo]while off[echo/]",
+                "the echo tool is off",
+                "[/echo]back on[echo/]",
+                "the echo tool ran again",
+            ]
+        )
+        switched, switched_store = await resume_agent_async(
+            background_path,
+            llm=switch_llm,
+            input_module=NoneInput(),
+            output_module=NoneOutput(),
+        )
+        try:
+            assert switched.disabled_tools == frozenset({"echo"})
+            switched.add_tool(_EchoTool())
+            assert switched.is_tool_enabled("echo") is False
+            await switched.start()
+            await switched.run("call echo while it is off")
+            refusal = str(switch_llm.call_log[1])
+            assert "Tool 'echo' is turned off for this agent" in refusal
+            assert "echoed: while off" not in refusal
+            assert switched.set_tool_enabled("echo", True) is True
+            assert switched_store.state["plain:disabled_tools"] == "[]"
+            await switched.run("call echo again")
+            assert "echoed: back on" in str(switch_llm.last_messages)
+        finally:
+            await switched.stop()
+            switched_store.close(update_status=False)
+
+        peer_path = tmp_path / "peer-resume.kohakutr"
+        peer_store = _new_store(peer_path, config_path=config_path, agents=["scribe"])
+        peer_messages = [
+            {"role": "system", "content": "Preserve the peer workspace."},
+            {
+                "role": "assistant",
+                "content": "[Previous context summary (compact round 1)] earlier peer work",
+                "metadata": {"compact_summary": True},
+            },
+            {
+                "role": "user",
+                "content": "peer export task",
+                "metadata": {"turn_index": 0, "branch_id": 0, "origin_known": True},
+            },
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "provider-bg",
+                        "type": "function",
+                        "function": {"name": "bash", "arguments": "{}"},
+                    }
+                ],
+            },
+            {
+                "role": "tool",
+                "tool_call_id": "provider-bg",
+                "name": "bash",
+                "content": "[bash] Running in background — task delegated.",
+                "metadata": {"job_id": "bg", "tool_result_phase": "pending"},
+            },
+            {
+                "role": "user",
+                "content": "resume after restart",
+                "metadata": {"turn_index": 1, "branch_id": 1},
+            },
+            {"role": "assistant", "content": "latest export changes"},
+        ]
+        try:
+            peer_store.append_event(
+                "scribe",
+                "tool_call",
+                {
+                    "name": "bash",
+                    "call_id": "bg",
+                    "tool_call_id": "provider-bg",
+                    "args": {},
+                },
+            )
+            peer_store.append_event(
+                "scribe",
+                "tool_result",
+                {
+                    "name": "bash",
+                    "call_id": "bg",
+                    "output": "export test failed",
+                    "exit_code": 1,
+                },
+            )
+            peer_store.append_event(
+                "scribe",
+                "user_message",
+                {"content": "resume after restart"},
+                turn_index=1,
+                branch_id=1,
+                parent_branch_path=[],
+            )
+            peer_store.append_event(
+                "scribe",
+                "assistant_message",
+                {"content": "latest export changes"},
+                turn_index=1,
+                branch_id=1,
+                parent_branch_path=[],
+            )
+            peer_store.save_branch_snapshot(
+                "scribe",
+                peer_messages,
+                branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+                watermark=peer_store.max_event_id("scribe"),
+                compact_state={"compact_count": 1, "last_compact_time": 0.0},
+            )
+        finally:
+            peer_store.close(update_status=False)
+        for cycle in range(2):
+            peer_agent, peer_store = await resume_agent_async(
+                peer_path, llm=ScriptedLLM(["continued peer work"])
+            )
+            try:
+                messages = peer_agent.controller.conversation.to_messages(
+                    include_metadata=True
+                )
+                contents = [m.get("content") for m in messages]
+                assert "peer export task" in contents
+                assert "latest export changes" in contents
+                assert peer_messages[1]["content"] in contents
+                settled = [
+                    m
+                    for m in messages
+                    if m.get("role") == "tool"
+                    and m.get("tool_call_id") == "provider-bg"
+                ]
+                assert len(settled) == 1
+                assert settled[0]["content"] == "export test failed"
+                assert settled[0]["metadata"]["tool_result_phase"] == "final"
+                await peer_agent.start()
+                assert peer_agent.compact_manager._compact_count == 1
+                if cycle == 0:
+                    result = await peer_agent.run(
+                        "continue without re-running export", timeout=10
+                    )
+                    assert result.text == "continued peer work"
+                else:
+                    assert "continued peer work" in contents
+                assert (
+                    len(
+                        [
+                            e
+                            for e in peer_store.get_events("scribe")
+                            if e["type"] == "tool_call" and e.get("call_id") == "bg"
+                        ]
+                    )
+                    == 1
+                )
+            finally:
+                await peer_agent.stop()
+                peer_store.close(update_status=False)
+
     async def test_memory_index_and_search_finds_exact_turn(
-        self, patched_llm, tmp_path
+        self, patched_llm, tmp_path, monkeypatch
     ):
         """Run an agent, then index + search its session memory.
 
@@ -1567,6 +1780,7 @@ class TestSessionIntegration:
         session_path = tmp_path / "seeker.kohakutr.v2"
 
         store = _new_store(session_path, config_path=config_path, agents=["seeker"])
+        store.state["embedding_config"] = {"provider": "model2vec", "model": "old"}
         patched_llm["script"] = [
             "I will note the authentication subsystem.",
             "Understood, the database migration is scheduled.",
@@ -1638,119 +1852,166 @@ class TestSessionIntegration:
         assert scoped and all(h.agent == "seeker" for h in scoped)
         assert sem_memory.search("authentication", mode="fts", k=5, agent="ghost") == []
 
-        # Run a third turn that calls a tool, then incrementally index
-        # ONLY the new events — _extract_blocks emits a tool block and
-        # the indexed counter advances past the original two turns.
-        patched_llm["script"] = ["[/echo]search-target-token[echo/]", "noted."]
-        assert try_fast(session_path).reason == "not_eligible"
+        # Preserve the existing mode and reopen contracts before closing for Resume.
+        with pytest.raises(ValueError, match="embedding model"):
+            fts_memory.search("authentication", mode="semantic")
+        assert fts_memory.search("authentication", mode="auto")
+        with pytest.raises(ValueError, match="Unknown search mode"):
+            fts_memory.search("authentication", mode="not-a-mode")
+        vector_count = sem_memory.get_stats()["vec_blocks"]
+        sem_memory.close()
+        fts_memory.close()
+        reopened_mem = SessionMemory(str(session_path))
+        try:
+            assert reopened_mem.has_vectors
+            assert reopened_mem.get_stats()["vec_blocks"] == vector_count > 0
+        finally:
+            reopened_mem.close()
+
+        # Resume a nonlatest branch, including an old sibling without explicit ancestry.
+        for kind in ("user_input", "user_message"):
+            store.append_event(
+                "seeker",
+                kind,
+                {"content": "UNSELECTED_SIBLING_MARKER"},
+                turn_index=2,
+                branch_id=2,
+            )
+        store.append_event("seeker", "processing_end", {}, turn_index=2, branch_id=2)
+        persist_branch_view(store, "seeker", {1: 1, 2: 1})
         assert try_fast(session_path, eligible=True).reason == "legacy_enrolled"
         store.close()
-        assert try_fast(session_path, eligible=True).reason == "legacy_enrolled"
+
+        patched_llm["script"] = [
+            "[/echo]search-target-token[echo/]",
+            "RESUMED_BRANCH_REPLY",
+            "[/echo]FOLLOWUP_SYNCHRONOUS_TOKEN[echo/]",
+            "followup done.",
+        ]
         agent2, store = resume_agent(session_path)
-        echo2 = _EchoTool()
-        agent2.registry.register_tool(echo2)
-        agent2.executor.register_tool(echo2)
+        agent2.add_tool(_EchoTool())
         await agent2.start()
         try:
-            await agent2._process_event(
-                create_user_input_event("echo the search target now")
+            assert selected_branch_view(agent2)[2] == 1
+            assert (await agent2.run("RESUMED_BRANCH_REQUEST")).status == "ok"
+            live = await store.run(live_memory_for_store, store)
+
+            async def search(query, mode="fts", k=5):
+                hits, warning = await live.search(
+                    query,
+                    names=["seeker"],
+                    config={},
+                    create_embedder=lambda _: _HashEmbedder(),
+                    mode=mode,
+                    k=k,
+                )
+                assert warning is None
+                return hits
+
+            for marker in ("RESUMED_BRANCH_REQUEST", "RESUMED_BRANCH_REPLY"):
+                assert [h.content for h in await search(marker)] == [marker]
+            assert not await search("UNSELECTED_SIBLING_MARKER")
+            assert await search("search-target-token")
+
+            # Refresh before a processing cycle with no new user input.
+            assert (
+                await agent2.run_event(
+                    create_tool_complete_event(
+                        "earlier-job", "follow-up work", exit_code=0
+                    )
+                )
+            ).status == "ok"
+            expected = {
+                "[tool:echo] content=FOLLOWUP_SYNCHRONOUS_TOKEN",
+                "[result:echo] echoed: FOLLOWUP_SYNCHRONOUS_TOKEN",
+            }
+            for mode in ("fts", "semantic", "hybrid"):
+                hits = await search("FOLLOWUP_SYNCHRONOUS_TOKEN", mode, k=100)
+                assert expected <= {h.content for h in hits}
+            hits = await live.attach_anchors(
+                await search("FOLLOWUP_SYNCHRONOUS_TOKEN"), "FOLLOWUP_SYNCHRONOUS_TOKEN"
+            )
+            call = next(h for h in hits if h.content.startswith("[tool:echo]"))
+            window = await live.read_context(call.anchor, before=0, after=3)
+            assert any(
+                e.kind == "tool_result"
+                and "echoed: FOLLOWUP_SYNCHRONOUS_TOKEN" in e.content
+                for e in window.events
             )
         finally:
             await agent2.stop()
-        store.flush()
-        all_events = store.get_events("seeker")
-        assert len(all_events) > len(events)
-        new_blocks = fts_memory.index_events("seeker", all_events)
-        assert new_blocks > 0
-        tool_hits = fts_memory.search("echo", mode="fts", k=10)
-        assert any(h.block_type == "tool" for h in tool_hits)
+            saved_events = store.get_events("seeker")
+            store.close(update_status=False)
 
-        # E4: an embedder-less memory asked for EXPLICIT "semantic"
-        # mode raises (it used to silently degrade to FTS); "auto"
-        # remains the graceful-fallback spelling.
-        with pytest.raises(ValueError, match="embedding model"):
-            fts_memory.search("authentication", mode="semantic", k=5)
-        graceful = fts_memory.search("authentication", mode="auto", k=5)
-        assert graceful and graceful[0].block_type == "user"
-        # An unknown mode is a loud error, not a silent FTS fallback.
-        with pytest.raises(ValueError, match="Unknown search mode"):
-            fts_memory.search("authentication", mode="not-a-mode", k=5)
-
-        # close() releases the native handles SessionMemory opened.
-        # Re-opening the same file embedder-less must rediscover the
-        # vector table the semantic memory persisted (vec_dimensions in
-        # memory_state) so search-only consumers still see vectors.
-        sem_stat_before = sem_memory.get_stats()
-        sem_memory.close()
-        fts_memory.close()
-        reopened_mem = SessionMemory(str(session_path), embedder=None)
-        try:
-            # The ``has_vectors`` property tracks the reopened vec table
-            # even though the embedder-less stats row reports the
-            # NullEmbedder (no live model attached).
-            assert reopened_mem.has_vectors is True
-            reopened_stats = reopened_mem.get_stats()
-            assert reopened_stats["has_vectors"] is False
-            # The persisted vec table carries the blocks the semantic
-            # memory wrote — the count survived the close + reopen.
-            assert reopened_stats["vec_blocks"] == sem_stat_before["vec_blocks"]
-            assert reopened_stats["vec_blocks"] > 0
-        finally:
-            reopened_mem.close()
-        live_memory = await store.run(live_memory_for_store, store)
-        for mode in ("fts", "semantic", "hybrid"):
-            hits, warning = await live_memory.search(
-                "plan the database migration carefully",
-                names=["seeker"],
-                config={},
-                create_embedder=lambda _: _HashEmbedder(),
-                mode=mode,
-            )
-            assert warning is None
-            assert any(
-                h.content == "plan the database migration carefully" for h in hits
-            )
-        await store.run(
-            store.append_event,
-            "seeker",
-            "user_input",
-            {"content": "continuityneedle question"},
-        )
-        hits, warning = await live_memory.search(
-            "continuityneedle",
-            names=["seeker"],
-            config={},
-            create_embedder=lambda _: _HashEmbedder(),
-            mode="fts",
-        )
-        assert warning is None
-        assert [hit.content for hit in hits] == ["continuityneedle question"]
-        await store.run(
-            store.append_event, "seeker", "text", {"content": "continuityneedle answer"}
-        )
-        for mode in ("fts", "semantic", "hybrid"):
-            hits, warning = await live_memory.search(
-                "continuityneedle",
-                names=["seeker"],
-                config={},
-                create_embedder=lambda _: _HashEmbedder(),
-                mode=mode,
-                k=100,
-            )
-            assert warning is None
-            assert {"continuityneedle question", "continuityneedle answer"} <= {
-                h.content for h in hits
-            }
-        store.close()
         admission = try_fast(session_path, eligible=True)
         assert admission.reason == "ok"
         admission.lease.finish(source_released=True)
-        reopened = SessionStore.open_readonly(session_path)
+
+        # A same-dimensional replacement uses the normal configuration factory.
+        # Negating the old vectors makes the two model spaces incompatible.
+        class ReplacementEmbedder(_HashEmbedder):
+            def encode(self, texts):
+                return -super().encode(texts)
+
+        replacement_config = {
+            "provider": "sentence-transformer",
+            "model": "replacement",
+            "dimensions": _HashEmbedder.dimensions,
+        }
+
+        def configured_embedder(config):
+            assert config == replacement_config
+            return ReplacementEmbedder()
+
+        monkeypatch.setattr(
+            "kohakuterrarium.session.memory.rebuild.create_embedder",
+            configured_embedder,
+        )
+        rebuilt = await asyncio.to_thread(
+            rebuild_session_memory,
+            session_path,
+            vectors="rebuild",
+            **replacement_config,
+        )
+        assert rebuilt.fts_rows == rebuilt.vector_rows > 0
+        for path in (session_path, rebuilt.backup):
+            reader = SessionStore.open_readonly(path)
+            try:
+                assert reader.get_events("seeker") == saved_events
+            finally:
+                reader.close()
+        store = SessionStore(session_path)
         try:
-            assert try_fast(session_path, eligible=True).reason == "legacy_enrolled"
-            assert reopened.get_events("seeker")
+            # Verify the persisted index before any live refresh can repair it.
+            saved_config = store.state["embedding_config"]
+            index = SessionMemory(
+                str(session_path), configured_embedder(saved_config), store=store
+            )
+            try:
+                for mode in ("fts", "semantic", "hybrid"):
+                    hits = index.search("RESUMED_BRANCH_REPLY", mode=mode)
+                    assert hits[0].content == "RESUMED_BRANCH_REPLY"
+                assert not index.search("UNSELECTED_SIBLING_MARKER", mode="fts")
+                assert expected == {
+                    h.content
+                    for h in index.search("FOLLOWUP_SYNCHRONOUS_TOKEN", mode="fts")
+                }
+            finally:
+                index.close()
+            live = await store.run(live_memory_for_store, store)
+            hits, warning = await live.search(
+                "RESUMED_BRANCH_REPLY",
+                names=["seeker"],
+                config=saved_config,
+                create_embedder=configured_embedder,
+                mode="semantic",
+            )
+            assert warning is None and hits[0].content == "RESUMED_BRANCH_REPLY"
+            hits = await live.attach_anchors(hits, "RESUMED_BRANCH_REPLY")
+            window = await live.read_context(hits[0].anchor, before=0, after=0)
+            assert window.events[0].content == "RESUMED_BRANCH_REPLY"
         finally:
-            reopened.close()
+            store.close(update_status=False)
 
     async def test_fork_at_event_copies_lineage(
         self, patched_llm, tmp_path, monkeypatch

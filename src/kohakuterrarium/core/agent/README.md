@@ -25,7 +25,7 @@ agent/
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
 │   ├── drive.py           AgentDriveMixin       run_forever, inject_input / inject_event
 │   ├── interrupt.py       AgentInterruptMixin   interrupt, cancel job, promote to background
-│   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching
+│   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── mid_turn.py        mid-turn user input
 │   ├── input.py           input polling + startup trigger
@@ -74,6 +74,11 @@ active conversation and the configuration used for new controllers stay in sync.
    the facade.
 
 ## Constructor order
+
+`Agent.__new__` first picks the class: a plain `Agent(...)` whose selected
+model belongs to a backend bound to an external creature class builds that
+class (`external/binding.py`, `external/README.md`). The package listing it
+reads is reused by `__init__`.
 
 `config, strict` → `_init_event_state` → `_init_model_state` → `_init_session_state`
 → `_init_interrupt_state` → session helpers and branch state → loader and

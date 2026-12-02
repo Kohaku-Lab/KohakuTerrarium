@@ -36,9 +36,11 @@ tags:
 
 - [外掛](plugins.md)：lifecycle hook 與 prompt 貢獻的用法、組合、時機。
 - [子代理](sub-agents.md)：內建與內聯專家、執行期預算外掛和自動壓縮。
+- [外部生物](external-creatures.md)：把外部 agent harness 當作生物執行；介面、host 服務、後端綁定。
 - [自訂模組](custom-modules.md)：自訂輸入、觸發器、工具、輸出、子代理的寫法與註冊。
 - [MCP](mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具暴露給生物。
 - [MCP 伺服器](mcp-server.md)：向外部 MCP 用戶端提供 KT 工具與本機任務委派。
+- [瀏覽器](browser.md)：`browser` 外掛：真正的 Chromium、六個工具、網路政策、sandbox 與 permgate。
 
 ## 發佈與部署
 

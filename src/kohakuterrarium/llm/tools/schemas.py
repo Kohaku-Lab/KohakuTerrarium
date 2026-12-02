@@ -330,7 +330,23 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "query": {
                 "type": "string",
-                "description": "Search query (keywords or natural language)",
+                "description": "Search query; provide this or anchor, not both",
+            },
+            "anchor": {
+                "type": "string",
+                "description": "Opaque handle returned by search_memory",
+            },
+            "before": {"type": "integer", "minimum": 0, "maximum": 10},
+            "after": {"type": "integer", "minimum": 0, "maximum": 10},
+            "offset": {"type": "integer", "minimum": 0},
+            "scope": {
+                "type": "string",
+                "enum": ["selected", "raw"],
+                "description": (
+                    "Anchor context only: selected (default) follows the pinned "
+                    "branch view; raw reads physical neighbors across branches "
+                    "or unknown lineage."
+                ),
             },
             "mode": {
                 "type": "string",
@@ -342,7 +358,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "description": "Max results (default: 5)",
             },
         },
-        "required": ["query"],
+        "required": [],
     },
     "web_fetch": {
         "type": "object",
@@ -446,6 +462,27 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "description": "Message names to wait for; returns the first",
             },
             "timeout_s": {"type": "number", "description": "Bound the wait"},
+        },
+    },
+    "adjust_view": {
+        "type": "object",
+        "properties": {
+            "view": {
+                "type": "string",
+                "description": "View id from a listing; omit to list the views",
+            },
+            "action": {
+                "type": "string",
+                "description": "With view: one of that view's actions",
+            },
+            "args": {
+                "type": "object",
+                "description": "The action's arguments, as absolute values",
+            },
+            "revision": {
+                "type": "integer",
+                "description": "With view: the revision from the listing",
+            },
         },
     },
     "show_card": {
@@ -752,6 +789,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "env": {
                 "type": "object",
                 "description": "Extra environment variables for stdio transport.",
+            },
+            "headers": {
+                "type": "object",
+                "description": "HTTP headers for sse / streamable-http transport.",
             },
             "connect_timeout": {
                 "type": "number",

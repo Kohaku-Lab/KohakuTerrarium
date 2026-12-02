@@ -435,6 +435,9 @@ export default {
   "settings.mcp.argsHint": "Mit Leerzeichen getrennte Argumente, wie in der Shell.",
   "settings.mcp.env": "Umgebungsvariablen",
   "settings.mcp.envHint": "Eine KEY=Wert pro Zeile.",
+  "settings.mcp.headers": "HTTP-Header",
+  "settings.mcp.headersHint":
+    "Ein Name: Wert pro Zeile, zum Beispiel Authorization: Bearer your-token.",
   "settings.mcp.connectTimeout": "Verbindungs-Timeout (Sekunden)",
   "settings.mcp.connectTimeoutPlaceholder": "(optional)",
   "settings.mcp.testConnection": "Verbindung testen",
@@ -447,7 +450,13 @@ export default {
   "settings.mcp.saveFailed": "Speichern des MCP-Servers fehlgeschlagen",
   "settings.mcp.removeFailed": "Entfernen fehlgeschlagen",
   "settings.mcp.transportStdio": "stdio (Subprozess)",
-  "settings.mcp.transportHttp": "HTTP/SSE (remote)",
+  "settings.mcp.transportStreamableHttp": "Streamable HTTP (empfohlen für Remote)",
+  "settings.mcp.transportSse": "SSE (veraltet)",
+  "settings.mcp.transportStdioHint": "Startet den Server als lokalen Subprozess (command + args).",
+  "settings.mcp.transportStreamableHttpHint":
+    "Für einen Remote-Server unter einer URL wie https://host/mcp. Die meisten aktuellen Server nutzen dies.",
+  "settings.mcp.transportSseHint":
+    "Nur für ältere Server mit einem SSE-Endpunkt wie https://host/sse.",
   "settings.account.loadFailed": "Codex-Nutzung konnte nicht geladen werden",
   "settings.account.loginHint": "Fuehre `kt login codex` aus, um dich anzumelden.",
   "settings.account.unknownPlan": "Unbekannter Plan",

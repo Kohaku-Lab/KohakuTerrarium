@@ -149,6 +149,12 @@ function kindOf(spec) {
   return { kind: head.replace(/!$/, ""), required: head.endsWith("!"), choices }
 }
 
+/** ``{kind, required}`` of ``prop`` on a ``type`` node, or null when the prop is unknown. */
+export function propKind(type, prop) {
+  const spec = { ...COMMON, ...(COMPONENTS[type] || {}) }[prop]
+  return spec ? kindOf(spec) : null
+}
+
 class Checker {
   constructor(state, computed) {
     this.errors = []

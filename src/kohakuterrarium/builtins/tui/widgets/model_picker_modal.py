@@ -19,6 +19,7 @@ from textual.widgets import (
     TabPane,
 )
 
+from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.utils.logging import get_logger
 
@@ -159,7 +160,8 @@ class ModelPickerModal(ModalScreen[bool]):
 
     def _load_entries(self) -> list[dict[str, Any]]:
         try:
-            return [e for e in list_all() if e.get("available")]
+            entries = selectable_entries(self._agent, list_all())
+            return [e for e in entries if e.get("available")]
         except Exception as exc:  # pragma: no cover - defensive boundary
             logger.warning("model picker list_all failed", error=str(exc))
             return []

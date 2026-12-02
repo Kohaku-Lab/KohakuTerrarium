@@ -1,5 +1,7 @@
 <template>
   <div class="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
+    <ViewProposalBar v-if="traceView" :view="traceView" />
+
     <!-- Filters (V3) + Live attach toggle (V4) -->
     <TraceFilters v-model="filterModel" :agents="agents" :live-status="liveStatus" />
 
@@ -57,6 +59,8 @@ import { useVirtualizer } from "@tanstack/vue-virtual"
 import { computed, nextTick, onUnmounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import ViewProposalBar from "@/components/chat/widgets/view/ViewProposalBar.vue"
+import { injectViewOwner } from "@/components/chat/widgets/view/views"
 import TraceEventDetail from "@/components/sessions/trace/TraceEventDetail.vue"
 import SubagentConversationPanel from "@/components/subagents/SubagentConversationPanel.vue"
 import TraceTab_TraceFilters from "@/components/sessions/trace/TraceFilters.vue"
@@ -64,6 +68,7 @@ import TraceTab_TraceTimeline from "@/components/sessions/trace/TraceTimeline.vu
 import TraceTab_TraceTurnGroup from "@/components/sessions/trace/TraceTurnGroup.vue"
 import { isTraceErrorEvent } from "@/components/sessions/trace/traceErrors"
 import { parseSearchTerms } from "@/components/sessions/trace/traceSearch"
+import { useTraceView } from "@/components/sessions/trace/traceView"
 import { deriveTraceTimeline, traceTimelineFocus } from "@/components/sessions/trace/traceTimeline"
 import { useSessionEventStream } from "@/composables/useSessionEventStream"
 import { useEventStreamStore } from "@/stores/eventStream"
@@ -103,6 +108,7 @@ const filterModel = computed({
     filters.value = { ...value, agent: explicitAgent.value || defaultAgent.value }
   },
 })
+const traceView = useTraceView({ owner: injectViewOwner(), filters, filterModel, detail, t })
 const retryGeneration = ref(0)
 const dispatchedKey = ref("")
 let bindingKey = ""

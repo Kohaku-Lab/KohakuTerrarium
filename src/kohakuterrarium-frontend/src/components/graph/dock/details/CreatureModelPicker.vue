@@ -15,6 +15,7 @@ import { useGraphLiveStore } from "@/stores/graph/live"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { terrariumAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
+import { accessOf } from "@/utils/modelAccess"
 
 const props = defineProps({
   creature: { type: Object, required: true },
@@ -84,6 +85,7 @@ provideModelSwitcherContext({
   targetOptions: computed(() => []),
   selectedTarget,
   currentModel,
+  modelAccess: computed(() => accessOf({ creature_class: props.creature.creatureClass, locked_backend: props.creature.lockedBackend })),
   selectTarget: () => {},
   switchModel,
   inventory: useModelInventory(),

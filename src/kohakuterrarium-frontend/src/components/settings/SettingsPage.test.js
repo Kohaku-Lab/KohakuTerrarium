@@ -1,7 +1,7 @@
 import { flushPromises, shallowMount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import ElementPlus, { ElMessage } from "element-plus"
+import ElementPlus, { ElMessage, ElMessageBox } from "element-plus"
 
 vi.mock("@/utils/api", () => {
   const settingsAPI = {
@@ -9,11 +9,13 @@ vi.mock("@/utils/api", () => {
     writeConfigFile: vi.fn(),
     getKeys: vi.fn(),
     saveKey: vi.fn(),
+    deleteProfile: vi.fn(),
     getAntigravityStatus: vi.fn(),
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
     getNativeTools: vi.fn(),
     listMCP: vi.fn(),
+    addMCP: vi.fn(),
     setDefaultModel: vi.fn(),
   }
   const configAPI = { getModels: vi.fn() }
@@ -39,6 +41,8 @@ vi.mock("@/utils/i18n", () => ({
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/components/shell/tabs/SettingsTab.vue"
 import { useTabsStore } from "@/stores/tabs"
+import { useHostsStore } from "@/stores/hosts"
+import ModelsSection from "./sections/ModelsSection.vue"
 import { useDensity } from "@/composables/useDensity"
 import {
   registerSettingsSection,
@@ -104,6 +108,48 @@ describe("SettingsPage model presets", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it("isolates saved presets, drafts and pending deletes when switching hosts", async () => {
+    const hosts = useHostsStore()
+    const first = hosts.addHost({ name: "First", url: "https://first.example" })
+    const second = hosts.addHost({ name: "Second", url: "https://second.example" })
+    hosts.setActive(first)
+    const preset = { source: "user", name: "fast", provider: "gateway", model: "first-model" }
+    configAPI.getModels.mockImplementation(async () => {
+      if (hosts.activeHostId === second) throw new Error("second host offline")
+      return [preset]
+    })
+    vi.spyOn(ElMessage, "error").mockImplementation(() => {})
+    const confirmation = Promise.withResolvers()
+    vi.spyOn(ElMessageBox, "confirm").mockReturnValue(confirmation.promise)
+    selectSection("models")
+    const wrapper = shallowMount(SettingsTab, {
+      props: { tab: { id: "settings", kind: "settings" } },
+      global: {
+        stubs: {
+          SettingsPage: false,
+          SettingsLayout: { template: "<div><slot /></div>" },
+          SectionShell: { template: "<section><slot /></section>" },
+          ModelsSection: false,
+        },
+      },
+    })
+    await flushPromises()
+    const firstModels = wrapper.getComponent(ModelsSection).vm.models
+    expect(firstModels.presets.value).toEqual([preset])
+    firstModels.select(preset)
+    const pendingDelete = firstModels.remove(preset)
+    hosts.setActive(second)
+    await flushPromises()
+    const secondModels = wrapper.getComponent(ModelsSection).vm.models
+    expect(secondModels.presets.value).toEqual([])
+    expect(secondModels.editing.value).toBeNull()
+    expect(secondModels.open.value).toBe(false)
+    confirmation.resolve("confirm")
+    await pendingDelete
+    expect(settingsAPI.deleteProfile).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it("requires a successful image-context load before saving an edited count", async () => {
@@ -291,5 +337,49 @@ describe("SettingsPage model presets", () => {
       unregisterSettingsSection("ext:demo/s")
       unregisterSettingsSection("ext:other/s")
     }
+  })
+})
+
+describe("SettingsPage MCP add form", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    settingsAPI.listMCP.mockResolvedValue({ servers: [] })
+    settingsAPI.addMCP.mockResolvedValue({ status: "saved" })
+  })
+
+  it("adds a streamable HTTP server with its URL", async () => {
+    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
+    const wrapper = mountSettingsPage("mcp")
+    await flushPromises()
+    wrapper.vm.mcpForm.name = "sandbox"
+    wrapper.vm.mcpForm.transport = "streamable_http"
+    wrapper.vm.mcpForm.url = "http://127.0.0.1:8765/mcp"
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find("[data-test=mcp-add-url]").exists()).toBe(true)
+    expect(wrapper.find("[data-test=mcp-add-transport-hint]").text()).toBe(
+      "settings.mcp.transportStreamableHttpHint",
+    )
+    await wrapper.vm.addMCPServer()
+    expect(settingsAPI.addMCP).toHaveBeenCalledWith({
+      name: "sandbox",
+      transport: "streamable_http",
+      command: "",
+      args: [],
+      url: "http://127.0.0.1:8765/mcp",
+    })
+    wrapper.unmount()
+  })
+
+  it("keeps the URL field for legacy SSE and hides it for stdio", async () => {
+    const wrapper = mountSettingsPage("mcp")
+    await flushPromises()
+    wrapper.vm.mcpForm.transport = "sse"
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find("[data-test=mcp-add-url]").exists()).toBe(true)
+    wrapper.vm.mcpForm.transport = "stdio"
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find("[data-test=mcp-add-url]").exists()).toBe(false)
+    wrapper.unmount()
   })
 })

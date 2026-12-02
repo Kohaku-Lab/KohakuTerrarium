@@ -25,7 +25,7 @@
       <span class="hidden xl:inline shrink-0">{{ t("graph.summary.keys") }}</span>
     </footer>
 
-    <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
+    <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
     <GraphQuickAdd v-if="quickAdd" :view="view" :actions="actions" :initial-kind="quickAdd.kind" :context="quickAdd.context" @close="quickAdd = null" />
     <NewSessionDialog v-if="newSessionOpen" silent @close="newSessionOpen = false" />
   </div>
@@ -155,11 +155,11 @@ function actionTarget(target) {
 // Read-only description of the clicked node or edge handed to extension actions.
 const actionContext = (target) => graphNodeInfo(target.kind, target.item)
 
-function openMenu({ x, y, target }) {
+function openMenu({ target, ...anchor }) {
   const own = menuItemsFor(target, view, t)
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
-  if (items.length) menu.value = { x, y, target, items, title: menuTitle(target) }
+  if (items.length) menu.value = { ...anchor, target, items, title: menuTitle(target) }
 }
 
 function creatureTabKey(c) {

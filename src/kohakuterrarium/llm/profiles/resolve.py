@@ -13,7 +13,10 @@ from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_K
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.llm.profiles.backend_registry import package_backend
+from kohakuterrarium.llm.profiles.backend_registry import (
+    exclusive_to,
+    package_backend,
+)
 from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
 )
@@ -33,7 +36,8 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.profiles.backends import load_yaml_store as _load_yaml
 from kohakuterrarium.llm.profiles.backends import (
-    profile_transaction,
+    profile_snapshot,
+    profile_update,
     write_yaml_locked as _save_yaml,
 )
 from kohakuterrarium.llm.profiles.backends import (
@@ -42,6 +46,12 @@ from kohakuterrarium.llm.profiles.backends import (
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.antigravity.auth import AgyCredentials
+from kohakuterrarium.llm.discovery import DiscoveredModel
+from kohakuterrarium.llm.presets.drafts import (
+    draft_kind,
+    draft_with_matches,
+    matching_presets,
+)
 from kohakuterrarium.llm.presets.store import (
     get_child_models,
     get_subagent_models,
@@ -59,6 +69,7 @@ from kohakuterrarium.llm.presets.catalog import (
     resolve_deprecated,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
+from kohakuterrarium.llm.profiles.validation import check_preset
 from kohakuterrarium.llm.profiles.variations import (
     _SHORTHAND_SELECTION_KEY,
 )
@@ -74,7 +85,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-@profile_transaction()
+@profile_update()
 def save_backend(backend: LLMBackend) -> None:
     """Persist a user provider after normalizing its backend type."""
     backend.backend_type = validate_backend_type(backend.backend_type)
@@ -98,7 +109,7 @@ def save_backend(backend: LLMBackend) -> None:
     )
 
 
-@profile_transaction()
+@profile_update()
 def delete_backend(name: str) -> bool:
     backend = load_backends(include_remote=False).get(name)
     if backend and is_builtin_backend(backend):
@@ -134,6 +145,15 @@ def _resolve_preset(
     if preset.provider and provider is None:
         return None
 
+    return _profile_with_backend(preset, provider, selections)
+
+
+def _profile_with_backend(
+    preset: LLMPreset,
+    provider: LLMBackend | None,
+    selections: dict[str, str] | None = None,
+) -> LLMProfile:
+    """Build profile fields; inventory may show presets whose backend is missing."""
     normalized = normalize_variation_selections(selections or {}, preset)
     resolved_dict = apply_variation_groups(
         preset.to_dict(), preset.variation_groups, normalized
@@ -157,6 +177,7 @@ def _resolve_preset(
         extra_body=deepcopy(resolved_preset.extra_body),
         retry_policy=deepcopy(resolved_preset.retry_policy),
         selected_variations=normalized,
+        context_window=preset.context_window,
         backend_provider_name=provider.provider_name if provider else "",
         backend_native_tools=(
             list(provider.provider_native_tools)
@@ -167,13 +188,12 @@ def _resolve_preset(
 
 
 def load_profiles() -> dict[tuple[str, str], LLMProfile]:
+    """Return the user preset inventory including unavailable providers."""
     backends = load_backends()
-    profiles: dict[tuple[str, str], LLMProfile] = {}
-    for key, preset in load_presets().items():
-        resolved = _resolve_preset(preset, backends)
-        if resolved is not None:
-            profiles[key] = resolved
-    return profiles
+    return {
+        key: _profile_with_backend(preset, backends.get(preset.provider))
+        for key, preset in load_presets().items()
+    }
 
 
 # The first available provider supplies the implicit default model — this is
@@ -233,7 +253,7 @@ def _upgrade_bare_default(bare: str) -> str:
     return f"{sorted(hits)[0]}/{bare}"
 
 
-@profile_transaction()
+@profile_update()
 def set_default_model(model_name: str) -> None:
     _save_yaml(
         _serialize_user_data(
@@ -246,7 +266,7 @@ def set_default_model(model_name: str) -> None:
     )
 
 
-@profile_transaction()
+@profile_update()
 def save_profile(profile: LLMProfile | LLMPreset) -> None:
     """Persist a provider-scoped preset while preserving existing variations."""
     _write_profile(profile)
@@ -256,24 +276,36 @@ class PresetAlreadyExists(ValueError):
     """A create-only operation collided with a provider-scoped preset."""
 
 
-@profile_transaction()
+@profile_update()
 def create_preset(
-    preset: LLMPreset, *, reuse_model: bool = False
+    preset: LLMPreset | DiscoveredModel,
+    *,
+    provider: str = "",
+    reuse_model: bool = False,
 ) -> tuple[LLMPreset, bool]:
-    definitions = _all_preset_definitions()
-    if reuse_model:
-        matches = [
-            p
-            for (owner, _), p in definitions.items()
-            if owner == preset.provider and p.model == preset.model
-        ]
-        if matches:
-            user = load_presets()
-            return (
-                next((p for p in matches if (p.provider, p.name) in user), matches[0]),
-                False,
+    """Create a named preset, or reuse the configured match for a discovered model."""
+    if isinstance(preset, DiscoveredModel) or reuse_model:
+        saved = load_presets()
+        catalog = get_all_presets()
+        if isinstance(preset, DiscoveredModel):
+            model_id = preset.id
+            kind = draft_kind(load_backends().get(provider))
+            draft, matches = draft_with_matches(provider, preset, kind, catalog, saved)
+            preset = LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft})
+        else:
+            provider, model_id = preset.provider, preset.model
+            matches = matching_presets(provider, model_id, catalog, saved)
+        if len(matches) > 1:
+            choices = ", ".join(f"{provider}/{name}" for name in matches)
+            raise PresetAlreadyExists(
+                f"Choose a saved preset for {model_id}: {choices}"
             )
-    if _get_preset_definition(preset.name, preset.provider, definitions=definitions):
+        if matches:
+            key = (provider, matches[0])
+            if key in saved:
+                return saved[key], False
+            return _preset_from_data(matches[0], catalog[key], provider), False
+    if _get_preset_definition(preset.name, preset.provider):
         raise PresetAlreadyExists(
             "A preset with this name already exists. Choose another name or open the existing preset."
         )
@@ -307,10 +339,17 @@ def _write_profile(profile: LLMProfile | LLMPreset) -> None:
             variation_groups=(
                 deepcopy(existing_preset.variation_groups) if existing_preset else {}
             ),
+            context_window=(
+                existing_preset.context_window
+                if existing_preset
+                else profile.context_window
+            ),
         )
+        preset.inherit_context_fold(existing_preset)
 
     if not preset.provider:
         raise ValueError("Preset provider is required")
+    check_preset(preset)
 
     data = _load_yaml()
     backends = load_backends(include_remote=False)
@@ -329,7 +368,7 @@ def _write_profile(profile: LLMProfile | LLMPreset) -> None:
     )
 
 
-@profile_transaction()
+@profile_update()
 def delete_profile(name: str, provider: str = "") -> bool:
     """Delete one user preset, refusing ambiguous bare-name matches."""
     data = _load_yaml()
@@ -638,12 +677,19 @@ def _is_available(
     return False
 
 
+@profile_snapshot()
 def list_all() -> list[dict[str, Any]]:
     """List resolved presets, with user entries overriding exact built-in keys."""
     result: list[dict[str, Any]] = []
-    definitions = _all_preset_definitions()
+    saved = load_presets()
     backends = load_backends()
     availability: dict[str, bool] = {}
+    owners: dict[str, str | None] = {}
+
+    def _exclusive_to(backend_type: str) -> str | None:
+        if backend_type not in owners:
+            owners[backend_type] = exclusive_to(backend_type)
+        return owners[backend_type]
 
     def _available(provider: str) -> bool:
         if provider not in availability:
@@ -659,9 +705,11 @@ def list_all() -> list[dict[str, Any]]:
             "provider": profile.provider,
             "login_provider": profile.provider,
             "backend_type": profile.backend_type,
+            "exclusive_to": _exclusive_to(profile.backend_type),
             "available": _available(profile.provider),
             "source": source,
             "max_context": profile.max_context,
+            "context_window": profile.context_window,
             "max_output": profile.max_output,
             "temperature": profile.temperature,
             "reasoning_effort": profile.reasoning_effort or "",
@@ -673,20 +721,21 @@ def list_all() -> list[dict[str, Any]]:
             "selected_variations": dict(profile.selected_variations or {}),
         }
 
-    seen: set[tuple[str, str]] = set()
-    for (provider, name), preset in load_presets().items():
-        profile = _resolve_preset(preset, backends)
-        if profile is not None:
-            seen.add((provider, name))
-            result.append(_entry(profile, definitions.get((provider, name)), "user"))
+    for (provider, _), preset in saved.items():
+        backend = backends.get(provider)
+        profile = _profile_with_backend(preset, backend)
+        entry = _entry(profile, preset, "user")
+        if backend is None:
+            entry.update(provider_missing=True, available=False)
+        result.append(entry)
 
     for (provider, name), data in get_all_presets().items():
-        if (provider, name) in seen:
+        if (provider, name) in saved:
             continue
-        profile = _resolve_preset(_preset_from_data(name, data, provider), backends)
-        if profile is None:
-            continue
-        result.append(_entry(profile, definitions.get((provider, name)), "preset"))
+        preset = _preset_from_data(name, data, provider)
+        profile = _resolve_preset(preset, backends)
+        if profile is not None:
+            result.append(_entry(profile, preset, "preset"))
 
     default = _default_model(_available)
     default_provider, default_bare = _split_provider_prefix(default)

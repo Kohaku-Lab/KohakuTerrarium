@@ -193,6 +193,18 @@ agent 工作目录下的 PTY shell。消息格式如下：
    ```
 4. 如果这个 panel 需要运行时 props，例如 `instance`，就在路由页面的 `panelProps` computed 中加上一项。
 
+## 可调整的视图（`kt.view`）
+
+启用 `ui.view` 插件的 creature 可以对用户打开着的视图提出修改（issue #626）。相关代码在 `components/chat/widgets/view/`：
+
+- `views.js` 是视图注册表，目前仅供内部使用。视图在挂载期间注册 `{id, kind, owner, title, state(), revision(), actions}`，卸载时注销。`owner` 是视图所属的 chat scope；live inspector 通过 `provideViewOwner` 提供它，没有 owner 的视图不会注册。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 返回时 `revision()` 必须已经反映这次修改。
+- `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只处理 `inputs` 由本 chat store 发出的 widget（`store.ownsInput(ids)`）；带 `target()` 的视图只提供给该 creature 的 chat 标签页（`store.creatureForTab(tab)` 会把 `root` 别名映射过去）。每个 widget 有一条生命周期记录（open，发送成功后为 replied），关闭后留下墓碑，因此最多回复一次。每个视图最多一个待处理提议，新的提议会先取消旧的。
+- 应用会立即修改视图并回复 `applied`；收到该回复的 `widget_ack`（状态 `accepted`）才算确认。发送失败、`CONFIRM_GRACE_MS`（3 秒）内没有 `accepted`、或 store 先断开时，若视图仍是应用后的状态就回滚，提议条用一行说明。只有确认的修改才提供撤销；revision 变化、关闭提示或应用下一个提议时撤销消失。视图 revision 来自 `nextViewRevision()`，同一窗口内只增不减。
+- `ViewProposalBar.vue` 显示待处理的提议（应用 / 取消），应用后提供本地撤销。视图把它放在自己的控件上方。
+- `register.js` 注册 renderer。由 `main.js` 调用，所以 dashboard 会声明 `kt.view`，共享 chat 包不会。renderer 在所有窗口中都是 `hidden`：视图上的提议条就是界面，工具调用块是聊天中的记录。
+
+目前唯一的视图是 Trace 标签页（`components/sessions/trace/traceView.js`）：`session.trace:<owner>`，状态 `{errors_only, agent}`，target 是选择器当前显示的 agent，action `set_errors_only`。任何 Trace 筛选条件（包括选择器）变化或重新绑定会话时 revision 都会前进。新增视图照同样的方式：在 setup 中注册、卸载时注销，并通过视图自身的状态应用修改，让用户和 creature 走同一条路径。
+
 ## 主题
 
 `stores/theme.js` 负责管理深浅色模式。组件中直接使用 `useThemeStore().dark`。CSS 侧使用 `html.dark` 进行深色覆盖，UnoCSS 的 `dark:` 前缀也可以继续使用。

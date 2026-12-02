@@ -70,6 +70,7 @@ import { computed } from "vue"
 import { groupIcon, groupTitle, statusStyle } from "@/components/graph/graphTheme"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { busModel, nextMembership } from "@/utils/graph/layout/place/bus"
+import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -104,7 +105,8 @@ function openChat(kind, id) {
 
 function menu(event, target, id) {
   props.view.select(target.kind, id)
-  emit("menu", { x: event.clientX, y: event.clientY, target })
+  const anchor = event.type === "click" ? buttonMenuAnchor(event) : contextMenuAnchor(event)
+  emit("menu", { ...anchor, target })
 }
 
 function nameAt(index) {

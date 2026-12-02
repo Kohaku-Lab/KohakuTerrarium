@@ -9,13 +9,20 @@ import kohakuterrarium.bootstrap.agent_init as agent_init
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.builtins.outputs.stdout import StdoutOutput
-from kohakuterrarium.core.config.load import build_agent_config
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
+from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.creature.host import Creature, build_creature
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
+
+from tests.unit._fakes.package_backend import (
+    install_harness_package,
+    kt_home,  # noqa: F401
+)
 
 
 def _creature(*, name="alice", agent=None, **kw):
@@ -168,6 +175,17 @@ class TestCreatureLifecycleMarkers:
         status = c.get_status()
         assert status["paused"] is True
         assert status["killed"] is True
+
+    def test_get_status_reports_model_selection_flags(self, kt_home):
+        install_harness_package(kt_home, locked_creature=True)
+        io = {"input_module": NoneInput(), "output_module": NoneOutput()}
+        external = Agent(AgentConfig(name="ext"), llm="fakeh/h-1", **io)
+        status = _creature(name="ext", agent=external).get_status()
+        assert status["creature_class"] == package_backend("fakeh").creature_class
+        assert status["locked_backend"] == "fakeh"
+        plain = Agent(AgentConfig(name="p"), llm=ScriptedLLM(["x"]), **io)
+        status = _creature(name="p", agent=plain).get_status()
+        assert (status["creature_class"], status["locked_backend"]) == (None, None)
 
 
 # ── typed turn drivers on Creature (E3) ────────────────────────

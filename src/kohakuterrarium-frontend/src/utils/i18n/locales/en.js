@@ -62,6 +62,18 @@ export default {
   "common.cached": "Cached",
   "common.cancel": "Cancel",
   "common.back": "Back",
+  "resumeImages.title": "Historical images unavailable",
+  "resumeImages.summary":
+    "{total} unavailable references: {files} original files and {artifacts} session artifacts. {repairable} can be replaced with notes.",
+  "resumeImages.worker": "Checked on worker: {node}",
+  "resumeImages.turn": "Turn {turn_index}",
+  "resumeImages.more": "{count} more not shown.",
+  "resumeImages.replaceHelp":
+    "Restore the files and retry to keep the images. Replacing them changes what the model sees in this branch, not the original session events.",
+  "resumeImages.restoreHelp":
+    "Some references cannot safely be replaced. Restore the unavailable files, then retry.",
+  "resumeImages.retry": "Retry",
+  "resumeImages.replace": "Replace with notes and resume",
   "workspaceResume.title": "Workspace unavailable",
   "workspaceResume.body":
     "The saved workspace is unavailable. Choose an existing folder to replace only this missing workspace group, view the saved history, or cancel without resuming.",
@@ -621,6 +633,9 @@ export default {
   "settings.mcp.argsHint": "Whitespace-separated args, same as on a shell.",
   "settings.mcp.env": "Environment variables",
   "settings.mcp.envHint": "One KEY=value per line.",
+  "settings.mcp.headers": "HTTP headers",
+  "settings.mcp.headersHint":
+    "One Name: value per line, for example Authorization: Bearer your-token.",
   "settings.mcp.connectTimeout": "Connect timeout (seconds)",
   "settings.mcp.connectTimeoutPlaceholder": "(optional)",
   "settings.mcp.testConnection": "Test connection",
@@ -633,7 +648,13 @@ export default {
   "settings.mcp.saveFailed": "Failed to save MCP server",
   "settings.mcp.removeFailed": "Failed to remove",
   "settings.mcp.transportStdio": "stdio (subprocess)",
-  "settings.mcp.transportHttp": "HTTP/SSE (remote)",
+  "settings.mcp.transportStreamableHttp": "Streamable HTTP (recommended for remote)",
+  "settings.mcp.transportSse": "SSE (legacy)",
+  "settings.mcp.transportStdioHint": "Runs the server as a local subprocess (command + args).",
+  "settings.mcp.transportStreamableHttpHint":
+    "For a remote server at a URL such as https://host/mcp. Most current servers use this.",
+  "settings.mcp.transportSseHint":
+    "Only for older servers with an SSE endpoint such as https://host/sse.",
   "settings.account.loadFailed": "Failed to load Codex usage",
   "settings.account.loginHint": "Run `kt login codex` to authenticate.",
   "settings.account.unknownPlan": "Unknown plan",

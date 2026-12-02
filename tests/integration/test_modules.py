@@ -46,12 +46,14 @@ from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.plugins.sandbox.confine import confinement_backend
 from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.builtins.plugins.ui_declarative.plugin import UiDeclarativePlugin
+from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web import search as web_search
 from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
 from kohakuterrarium.builtins.tools.files.edit import EditTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.bash.bash import ShellTool
 from kohakuterrarium.builtins.tools.files.glob import GlobTool
 from kohakuterrarium.builtins.tools.files.grep import GrepTool
@@ -85,6 +87,7 @@ from kohakuterrarium.modules.subagent.config import (
     OutputTarget,
     SubAgentConfig,
 )
+from kohakuterrarium.modules.subagent.runtime_builders import fork_tool_context
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool
 from kohakuterrarium.modules.trigger.scheduler import SchedulerTrigger
@@ -94,6 +97,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.modules.tool.function import tool as kt_tool
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
@@ -398,6 +402,20 @@ class ToolVisibilityPlugin(BasePlugin):
             allowed_tools=frozenset({"recorder"}),
             allowed_subagents=frozenset(),
         )
+
+
+class NetworkProbePlugin(BasePlugin):
+    """Contribute a ``@tool`` function that declares a URL argument."""
+
+    name = "net_probe"
+
+    def contribute_tools(self) -> list[BaseTool]:
+        @kt_tool(url_arguments="target")
+        def net_probe(target: str) -> str:
+            """Pretend to fetch target."""
+            return f"probed {target}"
+
+        return [net_probe]
 
 
 class PingCommand(BaseUserCommand):
@@ -824,6 +842,90 @@ class TestModulesIntegration:
             denied = await agent.executor.wait_for(denied_job)
             assert "SandboxViolation[fs_read]" in denied.error
             assert "blocked.txt" not in denied.output
+
+            async def run(name: str, args: dict[str, Any]) -> Any:
+                job = await agent.executor.submit(name, args, is_direct=True)
+                return await agent.executor.wait_for(job)
+
+            # Declared network use is gated live: a plugin-contributed function
+            # tool and web_fetch both, and a held network_policy follows edits.
+            mgr.register(NetworkProbePlugin())
+            agent.refresh_plugin_tools()
+            agent.executor.register_tool(WebFetchTool())
+            policy = mgr.collect_runtime_services(ctx)["network_policy"]
+            assert policy.mode == "allow" and policy.check("evil.test", 443) is None
+            mgr.set_plugin_options("sandbox", {"network_allowlist": ["ok.test"]})
+            probed = await run("net_probe", {"target": "https://ok.test/a"})
+            assert probed.error is None
+            assert probed.output.startswith("probed https://ok.test/a")
+            for name, key in (("net_probe", "target"), ("web_fetch", "url")):
+                refused = await run(name, {key: "https://evil.test/a"})
+                assert refused.error == (
+                    f"SandboxViolation[network]: {name}: host 'evil.test' not "
+                    "allowlisted (https://evil.test/a)"
+                )
+            assert policy.check("evil.test", 443) == "host 'evil.test' not allowlisted"
+            unparseable = await run("net_probe", {"target": "http://[::1"})
+            assert unparseable.error == (
+                "SandboxViolation[network]: net_probe: unparseable URL (http://[::1)"
+            )
+            mgr.set_plugin_options("sandbox", {"network": "deny"})
+            assert policy.mode == "deny"
+            assert policy.check("ok.test", 443) == "network access denied"
+            refused = await run("net_probe", {"target": "https://ok.test/a"})
+            assert "net_probe: network access denied" in refused.error
+            mgr.set_plugin_options(
+                "sandbox", {"network": "default", "network_allowlist": []}
+            )
+            assert policy.check("evil.test", 443) is None
+            assert mgr.unregister("net_probe") is True
+
+            # A held write_policy gives a write outside a tool call the write
+            # tool's decision, against the agent's current directory.
+            monkeypatch.setattr(roots, "temp_roots", lambda: [])
+            await sandbox.on_load(ctx)
+            writes = mgr.collect_runtime_services(ctx)["write_policy"]
+            agent.executor.register_tool(WriteTool())
+            assert writes.check("downloads/page.pdf") is None
+            assert writes.check(work / "downloads" / "page.pdf") is None
+            refused = await run("write", {"path": str(outside / "x"), "content": "x"})
+            assert "outside working directory" in refused.error
+            assert "outside working directory" in writes.check(outside / "x")
+            assert not (outside / "x").exists()
+            mgr.set_plugin_options("sandbox", {"fs_write": "deny"})
+            assert "fs_write=deny" in writes.check("downloads/page.pdf")
+            mgr.set_plugin_options("sandbox", {"fs_write": "default"})
+            assert writes.check("downloads/page.pdf") is None
+
+            # A relative write follows the agent's working directory as it moves.
+            agent.workspace.set(outside)
+            assert writes.check("x") is None
+            assert "outside working directory" in writes.check(work / "x")
+            agent.workspace.set(work)
+
+            # Every tool call, a fork's included, carries the held services
+            # themselves; a disabled sandbox publishes none, and a held one
+            # keeps the last options until the same objects come back.
+            def services(build=agent.executor._build_tool_context) -> dict:
+                return build().runtime_services
+
+            fork = SimpleNamespace(config=SimpleNamespace(name="fork"))
+            for build in (
+                agent.executor._build_tool_context,
+                fork_tool_context(agent.executor._build_tool_context, fork),
+            ):
+                assert services(build)["network_policy"] is policy
+                assert services(build)["write_policy"] is writes
+            mgr.set_plugin_options("sandbox", {"network_allowlist": ["ok.test"]})
+            assert mgr.disable("sandbox") is True
+            assert "network_policy" not in services()
+            assert "write_policy" not in services()
+            assert policy.check("evil.test", 443) == "host 'evil.test' not allowlisted"
+            assert mgr.enable("sandbox") is True
+            await mgr.load_pending()
+            assert services()["network_policy"] is policy
+            assert services()["write_policy"] is writes
+            mgr.set_plugin_options("sandbox", {"network_allowlist": []})
             if confinement_backend() is not None:
                 # pytest's base temp lies under /tmp on Linux, a writable root.
                 monkeypatch.setattr(roots, "temp_roots", lambda: [])
@@ -886,6 +988,67 @@ class TestModulesIntegration:
             other.attach_session_store(reopened)
             assert ctx.get_state("turns") == 7
             assert peer.get_state("turns") == 2
+
+        # ── repeat_guard: on by default, stops a model that repeats a failing call ──
+        fail = "[/recorder]@@msg=explode\n[recorder/]"
+        looper = make_agent(
+            script=[
+                ScriptEntry(fail, match="loop explode"),
+                *[ScriptEntry(fail, match="deliberate explosion") for _ in range(4)],
+                ScriptEntry(
+                    "[/recorder]@@msg=calm\n[recorder/]",
+                    match="repeating it will fail the same way",
+                ),
+                ScriptEntry("gave up looping", match="recorder saw: calm"),
+                ScriptEntry(fail, match="explode again"),
+                ScriptEntry("fresh turn done", match="deliberate explosion"),
+            ]
+        )
+        assert looper.plugins.is_enabled("repeat_guard")
+        assert "repeat_guard" in looper.plugins.default_on_names()
+        looped = RecordingTool()
+        looper.registry.register_tool(looped)
+        looper.executor.register_tool(looped)
+        await looper.start()
+        try:
+            await looper._process_event(create_user_input_event("loop explode"))
+            # The model asked five times; only the first three reached the tool.
+            assert looped.executed_with == [{"msg": "explode"}] * 3 + [{"msg": "calm"}]
+            convo_text = " ".join(
+                m.get_text_content()
+                for m in looper.controller.conversation.get_messages()
+            )
+            block = (
+                "This exact call to recorder failed 3 times in a row with the same "
+                "arguments: recorder failed: deliberate explosion. Change the "
+                "arguments or take another approach; repeating it will fail the "
+                "same way."
+            )
+            assert convo_text.count(block) == 2
+            assert "gave up looping" in convo_text
+
+            # A new user turn starts clean: the same call runs again.
+            await looper._process_event(create_user_input_event("explode again"))
+            assert looped.executed_with[-1] == {"msg": "explode"}
+            assert len(looped.executed_with) == 5
+
+            # A lower limit applies to the open streak; option 0 turns the guard off.
+            looper.plugins.set_plugin_options("repeat_guard", {"repeat_failures": 1})
+            job = await looper.executor.submit(
+                "recorder", {"msg": "explode"}, is_direct=True
+            )
+            assert "failed 1 times" in (await looper.executor.wait_for(job)).error
+            assert len(looped.executed_with) == 5
+            looper.plugins.set_plugin_options("repeat_guard", {"repeat_failures": 0})
+            for runs in (6, 7):
+                job = await looper.executor.submit(
+                    "recorder", {"msg": "explode"}, is_direct=True
+                )
+                result = await looper.executor.wait_for(job)
+                assert "deliberate explosion" in result.error
+                assert len(looped.executed_with) == runs
+        finally:
+            await looper.stop()
 
     async def test_trigger_produces_event_and_drives_a_turn(self, make_agent):
         """trigger protocol — a real :class:`TimerTrigger` is hot-plugged
@@ -2045,6 +2208,14 @@ class TestModulesIntegration:
                     match="list recursive paths",
                 ),
                 ScriptEntry("recursive listing complete", match="a.txt"),
+                ScriptEntry("[/adjust_view][adjust_view/]", match="only errors here"),
+                ScriptEntry(
+                    "[/adjust_view]\n@@view=session.trace:web\n"
+                    "@@action=set_errors_only\n"
+                    '@@args={"value": true}\n@@revision=7\n[adjust_view/]',
+                    match="Views in the user's window",
+                ),
+                ScriptEntry("errors only is on", match="applied: the user applied"),
             ]
         )
         tool = RecordingTool()
@@ -2299,6 +2470,100 @@ class TestModulesIntegration:
             assert (await agent.executor.wait_for(patch_job)).error is None
             agent.output_router.remove_secondary(web)
             assert "show_app" not in agent.get_system_prompt()
+
+            # ── ui.view: list, then propose, in one turn of the window that asked ──
+            # The fake web client answers each kt.view frame through the WS
+            # handler; the model's tool results carry what it reported.
+            await agent.add_plugin(ViewPlugin())
+            assert "adjust_view" not in agent.get_system_prompt(), "no client yet"
+            view_q: asyncio.Queue = asyncio.Queue()
+            view_web = StreamOutput("web", view_q, deque(maxlen=50), agent)
+            agent.output_router.add_secondary(view_web)
+            view_web.set_client_renderers({"kt.view": 1})
+            assert "adjust_view" in agent.get_system_prompt()
+            trace = {
+                "id": "session.trace:web",
+                "kind": "session.trace",
+                "title": "Trace",
+                "revision": 7,
+                "state": {"errors_only": False},
+                "actions": [
+                    {
+                        "name": "set_errors_only",
+                        "title": "Errors only",
+                        "args": {"value": "boolean"},
+                    }
+                ],
+            }
+            answers = iter(
+                [
+                    ("views", {"views": [trace]}),
+                    (
+                        "result",
+                        {
+                            "outcome": "applied",
+                            "state": {"errors_only": True},
+                            "revision": 8,
+                        },
+                    ),
+                ]
+            )
+            view_specs: list[dict] = []
+            view_ids: list[str] = []
+            view_acks: list[dict] = []
+
+            async def _view_client():
+                while True:
+                    frame = await view_q.get()
+                    payload = frame.get("payload") or {}
+                    if frame.get("type") != "widget" or frame.get("update_target"):
+                        continue
+                    if payload.get("renderer") != "kt.view":
+                        continue
+                    view_specs.append(payload["spec"])
+                    view_ids.append(frame["event_id"])
+                    name, data = next(answers)
+                    handle_widget_msg(
+                        {"event_id": frame["event_id"], "name": name, "data": data},
+                        agent,
+                        "web",
+                        view_acks.append,
+                    )
+
+            client_task = asyncio.create_task(_view_client())
+            activities_before = len(agent._recorder.activities_of_type("widget"))
+            try:
+                ran = await agent.inject_input(
+                    "show only errors here", source="web", pending_id="web-view-1"
+                )
+            finally:
+                client_task.cancel()
+                await asyncio.gather(client_task, return_exceptions=True)
+            assert ran is True
+            assert [s["op"] for s in view_specs] == ["list", "propose"]
+            assert all(s["inputs"] == ["web-view-1"] for s in view_specs)
+            assert view_specs[1]["args"] == {"value": True}
+            assert view_specs[1]["revision"] == 7
+            assert [a["status"] for a in view_acks] == ["accepted", "accepted"]
+            results = [
+                m.get_text_content()
+                for m in agent.controller.conversation.get_messages()
+                if "adjust_view" in m.get_text_content()
+            ]
+            listed = next(r for r in results if "Views in the user's window" in r)
+            assert '"session.trace:web"' in listed and "revision 7" in listed
+            applied = next(r for r in results if "applied: the user applied" in r)
+            assert "revision 8" in applied and '{"errors_only": true}' in applied
+            last = agent.controller.conversation.get_last_assistant_message()
+            assert last.get_text_content() == "errors only is on"
+            fallbacks = agent._recorder.activities_of_type("widget")[activities_before:]
+            assert [a.detail for a in fallbacks] == [
+                "Proposed a view change (apply it in the web UI)"
+            ], "the listing prints nothing on a terminal"
+            widgets = agent.output_router.widgets
+            assert all(widgets.find(wid).closed for wid in view_ids)
+            agent.output_router.remove_secondary(view_web)
+            assert "adjust_view" not in agent.get_system_prompt()
         finally:
             await agent.stop()
             store.close()

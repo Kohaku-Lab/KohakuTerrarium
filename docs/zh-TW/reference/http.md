@@ -350,6 +350,7 @@ Query 參數：
 | `offset` | int | `0` | 跳過 N 個。 |
 | `search` | str |（無）| 依名字、config、代理、preview 過濾 (不分大小寫)。 |
 | `refresh` | bool | `false` | 強制重建索引。 |
+| `project` | str | （無） | 只列這個專案 id 的工作階段（見 [專案](#專案-projects)）；`none` = 沒有工作資料夾的工作階段。 |
 
 Response：
 
@@ -360,7 +361,8 @@ Response：
       "name": "...", "filename": "...", "config_type": "agent|terrarium",
       "config_path": "...", "agents": [...], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
-      "preview": "...", "pwd": "..."
+      "preview": "...", "pwd": "...",
+      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
     }
   ],
   "total": 123,
@@ -370,6 +372,16 @@ Response：
 ```
 
 Side effect：索引在第一次請求或 30 秒過後會重建。
+
+每一列還帶 `"project": {"id", "name"}`（該工作階段所屬的專案，見 [專案](#專案-projects)）
+或 `null`。啟用多使用者驗證時，列表只讀取目前使用者自己的工作階段目錄。
+
+### `GET /api/sessions/open`
+
+對話欄：正在執行的 runtime，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
+`id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
+`status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
+（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同）。
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -410,6 +422,101 @@ Query 參數：
 Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 
 Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
+
+---
+
+### 執行中 creature 的模組
+
+模組是執行中 creature 可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
+`{creature_id}` 接受 creature id 或其顯示名稱。
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
+
+回傳 `{"modules": [...]}`。每個已註冊的工具都會列出，包括沒有執行時選項的工具。項目格式：
+
+```json
+{
+  "type": "tool",
+  "name": "lab_query",
+  "description": "...",
+  "schema": {},
+  "options": {},
+  "enabled": true,
+  "origin": {"kind": "mcp", "name": "sandbox-lab", "label": "mcp:sandbox-lab"},
+  "configured_options": {}
+}
+```
+
+- `tool` 與 `native_tool` 項目帶有 `origin`。`kind` 為 `builtin`、`package`、`custom`、
+  `plugin`、`mcp`、`runtime` 之一；`label` 是顯示用格式（`builtin`、`package:kt-biome`、`plugin:ui.apps` 等）。
+- 外掛、工具與原生工具的 `enabled` 都是布林值。
+- 外掛項目另外帶有 `priority` 與 `configured_enabled`。
+
+#### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
+
+切換模組。外掛的回應為 `{"name", "enabled"}`。對 `tool` / `native_tool`，會為此 creature
+關閉或開啟該工具（對模型隱藏、呼叫時拒絕、隨工作階段儲存），並回傳
+`{"name": "lab_query", "enabled": false, "warning": ""}`；關閉框架工具（`info`、`skill`、
+`send_channel`、`group_send`）時 `warning` 不為空。找不到該類型與名稱的模組時回傳 404
+（provider 原生工具必須使用 `native_tool`）。
+
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
+
+讀取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。沒有執行時選項的工具，其 `schema` 為空。
+
+---
+
+## 專案 (Projects)
+
+專案是某個節點上的一個工作資料夾。工作階段屬於最深的那個專案：專案資料夾等於工作
+階段的 `pwd`，或是它在同一節點上的上層資料夾；沒有 `pwd` 的工作階段是 *未分類*
+(unassigned)。**發現的**專案來自工作階段歷史（每個不在已存專案裡、也不在其他工作
+階段資料夾裡的不同 `pwd`）。**已存的**專案是使用者新增或修改過的，存在設定目錄的
+`projects.json`（啟用多使用者驗證時，每位使用者一份 `users/<id>/projects.json`）。
+專案 `id` 是穩定的：發現的專案被儲存後 id 不變。
+
+專案物件 (`P`)：
+
+```json
+{
+  "id": "p_1a2b3c4d5e6f", "path": "/home/me/repo-x", "node": null,
+  "name": "repo-x", "pinned": false, "hidden": false, "saved": false,
+  "exists": true, "session_count": 12, "running_count": 1,
+  "last_active": "2026-11-20T10:00:00+00:00"
+}
+```
+
+`node` 為 `null` 表示本機，否則是 worker 節點 id。`name` 預設為資料夾最後一段。
+`exists` 表示資料夾在本機是否存在（遠端節點為 `null`）。`running_count` 計算執行中
+的工作階段；`session_count` / `last_active` 來自工作階段索引。
+
+### `GET /api/projects`
+
+- Query：`include_hidden`（bool，預設 `false`）。
+- Response：`{"projects": [P, ...], "unassigned": {"session_count",
+  "running_count", "last_active"}}`。順序：釘選在前，然後依 `last_active`
+  由新到舊，再依名稱。
+
+### `POST /api/projects`
+
+- Body：`{"path": str, "node": str|null, "name": str|null}`。
+- Response：`P`（已存）。新增已儲存的資料夾會回傳該專案（給了 `name` 就改名，
+  若被隱藏則重新顯示）。
+- 本機資料夾不是已存在的絕對路徑目錄時回傳 `400`。
+
+### `PATCH /api/projects/{id}`
+
+- Body：`{"name": str|null, "pinned": bool, "hidden": bool}` 中任意欄位。只改傳入
+  的欄位；`"name": null` 恢復預設名稱。修改發現的專案會將其儲存。
+- Response：`P`。未知 id 回傳 `404`。
+
+### `DELETE /api/projects/{id}`
+
+忘記一個已存專案。不動它的工作階段；仍有工作階段的資料夾會以發現的專案重新出現。
+
+- Response：`{"status": "forgotten", "id"}`。沒有該 id 的已存專案時回傳 `404`。
+
+啟用多使用者驗證時，所有專案路由都跟隨請求的使用者（不需要 admin token）。
 
 ---
 
@@ -644,12 +751,20 @@ Response：`{"status": "deleted", "name"}`。
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [{"name", "transport", "command", "args", "env", "url"}]}`。
+`{"servers": [...]}`：依儲存的原樣回傳每個條目，`${VAR}` 標記不展開。
 
 #### `POST /api/settings/mcp`
 
 - Body：`MCPServerRequest`。
 - Response：`{"status": "saved", "name"}`。
+
+#### `PATCH /api/settings/mcp/{name}`
+
+body 為 `MCPServerPatch`（`MCPServerRequest` 中除 `name` 外的任意欄位）。Response：`{"status": "saved", "name", "server"}`。
+
+#### `POST /api/settings/mcp/{name}/test`
+
+連線、列出工具、中斷。Response 為 `MCPTestResult`：`{"ok", "error", "tool_count", "elapsed_ms"}`；失敗時 `ok: false`，`error` 裡是可讀的原因（例如 `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`）。
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1023,11 +1138,13 @@ Request / response 用到的 Pydantic 模型。
 | 欄位 | 型別 | 必要 | 預設 |
 |---|---|---|---|
 | `name` | str | 是 | |
-| `transport` | str | 否 | `"stdio"` |
+| `transport` | `"stdio"` \| `"streamable_http"` \| `"sse"` \| `"http"`（`sse` 的舊名稱）；其他值回傳 `422` | 否 | `"stdio"` |
 | `command` | str | 否 | `""` |
 | `args` | list[str] | 否 | `[]` |
 | `env` | dict[str, str] | 否 | `{}` |
 | `url` | str | 否 | `""` |
+| `headers` | dict[str, str] | 否 | `{}` |
+| `connect_timeout` | float \| None | 否 | `None` |
 
 ---
 
@@ -1038,7 +1155,7 @@ Request / response 用到的 Pydantic 模型。
 - `text`：串流文字 chunk。
   - `content: str`。
 - `activity`：多種類型，以 `activity_type` 區分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`。
+  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`timestamp`。

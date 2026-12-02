@@ -221,6 +221,39 @@ describe("instances store", () => {
     expect(store.current.id).toBe("graph_team")
   })
 
+  it("keeps the root flag only when the roster holds the root creature", async () => {
+    const store = useInstancesStore()
+    const peer = (name) => ({ name, creature_id: name, is_privileged: false, running: true })
+    // Wire shape of a recipe without ``root:``: no privileged creature at all.
+    sessionAPI.getActive.mockResolvedValueOnce({
+      session_id: "graph_peers",
+      name: "discord_bot",
+      has_root: true,
+      creatures: [peer("ch-0576"), peer("ch-1234")],
+      channels: [{ name: "ch-0576" }, { name: "ch-1234" }],
+    })
+    const peers = await store.fetchOne("graph_peers")
+    expect(peers.has_root).toBe(false)
+    expect(peers.creatures.map((c) => c.is_root)).toEqual([false, false])
+    expect(peers.llm_name).toBe("")
+
+    // Wire shape of a recipe root: privileged and named "root", no ``is_root`` key.
+    sessionAPI.getActive.mockResolvedValueOnce({
+      session_id: "graph_rooted",
+      name: "rooted",
+      has_root: true,
+      creatures: [
+        { ...peer("gamma"), llm_name: "p/gamma" },
+        { name: "root", creature_id: "root", is_privileged: true, llm_name: "p/root" },
+      ],
+      channels: [],
+    })
+    const rooted = await store.fetchOne("graph_rooted")
+    expect(rooted.has_root).toBe(true)
+    expect(rooted.creatures.map((c) => c.is_root)).toEqual([false, true])
+    expect(rooted.llm_name).toBe("p/root")
+  })
+
   it("maps a 1-creature Session as a creature-shaped instance", async () => {
     const store = useInstancesStore()
     sessionAPI.getActive.mockResolvedValue({
@@ -234,6 +267,8 @@ describe("instances store", () => {
           creature_id: "alice_xyz",
           model: "m",
           llm_name: "p/m",
+          max_context: 500000,
+          context_window: 400000,
           running: true,
           listen_channels: [],
           send_channels: [],
@@ -247,6 +282,9 @@ describe("instances store", () => {
     expect(result.type).toBe("creature")
     expect(result.creatures.length).toBe(1)
     expect(result.creatures[0].name).toBe("alice")
+    expect(result.creatures[0].context_window).toBe(400000)
+    expect(result.max_context).toBe(500000)
+    expect(result.context_window).toBe(400000)
   })
 })
 
@@ -273,6 +311,20 @@ describe("session summary/detail ownership", () => {
   function summary(id = "a", count = 1) {
     return { session_id: id, name: `${id}-renamed`, creatures: count, node_id: "_host" }
   }
+  it("keeps the model-selection flags of each creature", async () => {
+    const store = useInstancesStore()
+    const raw = detail("a", ["alice", "bob"])
+    raw.creatures[0] = {
+      ...raw.creatures[0],
+      creature_class: "pkg.mod:Alice",
+      locked_backend: "alpha",
+    }
+    sessionAPI.getActive.mockImplementation(async () => raw)
+    await store.fetchOne("a")
+    const [alice, bob] = store.current.creatures
+    expect([alice.creature_class, alice.locked_backend]).toEqual(["pkg.mod:Alice", "alpha"])
+    expect([bob.creature_class, bob.locked_backend]).toEqual([null, null])
+  })
   it("preserves loaded details for every session through list polling", async () => {
     const store = useInstancesStore()
     sessionAPI.getActive.mockImplementation(async (id) => detail(id))

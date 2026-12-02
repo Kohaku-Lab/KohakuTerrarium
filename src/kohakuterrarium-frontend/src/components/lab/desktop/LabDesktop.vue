@@ -51,7 +51,7 @@
       </Transition>
     </div>
 
-    <GraphContextMenu v-if="menuSession" :x="menu.x" :y="menu.y" :title="menuSession.name" :items="menuItems" @pick="onMenuPick" @close="menu = null" />
+    <GraphContextMenu v-if="menuSession" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menuSession.name" :items="menuItems" @pick="onMenuPick" @close="menu = null" />
   </div>
 </template>
 

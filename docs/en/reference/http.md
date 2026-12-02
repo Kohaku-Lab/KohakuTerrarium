@@ -383,6 +383,7 @@ Query params:
 | `offset` | int | `0` | Skip N. |
 | `search` | str | (none) | Filter by name, config, agents, preview (case-insensitive). |
 | `refresh` | bool | `false` | Reconcile the index against disk before listing (incremental, fingerprint-diffed). Concurrent refreshes are single-flighted: a burst costs at most two scans, and each refresh reflects changes up to its own arrival. |
+| `project` | str | (none) | Only sessions of this project id (see [Projects](#projects)); `none` = sessions without a working folder. |
 
 Response:
 
@@ -393,7 +394,8 @@ Response:
       "name": "...", "filename": "...", "config_type": "agent|terrarium",
       "config_path": "...", "agents": [...], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
-      "preview": "...", "pwd": "..."
+      "preview": "...", "pwd": "...",
+      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
     }
   ],
   "total": 123,
@@ -403,6 +405,18 @@ Response:
 ```
 
 Side effects: the index is rebuilt on first request or after 30 seconds.
+
+Each row also has `"project": {"id", "name"}` (the session's project, see
+[Projects](#projects)) or `null`. Under multi-user auth the list reads the
+calling user's session folder only.
+
+### `GET /api/sessions/open`
+
+The Conversations rail: live runtimes plus saved conversations still marked
+open. Returns a JSON array; each row has `id`, `conversation_id`,
+`runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
+`pwd`, `node_id`, `creatures`, `last_active`, and `project`
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`).
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -462,6 +476,114 @@ Serve a binary artifact stored under the session's sibling
 
 This is the HTTP surface used to read generated images persisted by
 tools such as `image_gen`.
+
+---
+
+### Live creature modules
+
+A module is a runtime-configurable part of a live creature: a plugin, a
+provider-native tool (`native_tool`), or an ordinary tool (`tool`).
+`{creature_id}` accepts the creature id or its display name.
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
+
+Returns `{"modules": [...]}`. Every registered tool is listed, also tools
+without runtime options. Entry shape:
+
+```json
+{
+  "type": "tool",
+  "name": "lab_query",
+  "description": "...",
+  "schema": {},
+  "options": {},
+  "enabled": true,
+  "origin": {"kind": "mcp", "name": "sandbox-lab", "label": "mcp:sandbox-lab"},
+  "configured_options": {}
+}
+```
+
+- `origin` is present on `tool` and `native_tool` entries. `kind` is one of
+  `builtin`, `package`, `custom`, `plugin`, `mcp`, `runtime`; `label` is the
+  display form (`builtin`, `package:kt-biome`, `plugin:ui.apps`, ...).
+- `enabled` is a boolean for plugins, tools and native tools.
+- Plugin entries also carry `priority` and `configured_enabled`.
+
+#### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
+
+Flip a module. For a plugin the response is `{"name", "enabled"}`. For
+`tool` / `native_tool` it turns the tool off or on for this creature (hidden
+from the model, refused when called, saved with the session) and returns
+`{"name": "lab_query", "enabled": false, "warning": ""}`; `warning` is
+non-empty when a framework tool (`info`, `skill`, `send_channel`,
+`group_send`) is turned off. 404 when no module of that type and name
+exists (a provider-native tool must use `native_tool`).
+
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
+
+Read `{"type", "name", "schema", "options"}`, or apply
+`{"values": {...}}`. A tool without runtime options has an empty `schema`.
+
+---
+
+## Projects
+
+A project is a working folder on one node. Sessions belong to the deepest
+project whose folder is their `pwd` or a parent of it on the same node; a
+session with no `pwd` is *unassigned*. **Found** projects come from the
+session history (every distinct `pwd` that is not inside a saved project or
+inside another session folder). **Saved** projects are the ones the user
+added or changed; they live in `projects.json` in the config folder
+(`users/<id>/projects.json` per user with multi-user auth). A project `id`
+is stable: a found project keeps its id after it is saved.
+
+Project object (`P`):
+
+```json
+{
+  "id": "p_1a2b3c4d5e6f", "path": "/home/me/repo-x", "node": null,
+  "name": "repo-x", "pinned": false, "hidden": false, "saved": false,
+  "exists": true, "session_count": 12, "running_count": 1,
+  "last_active": "2026-11-20T10:00:00+00:00"
+}
+```
+
+`node` is `null` for this host, else the worker node id. `name` defaults to
+the last folder segment. `exists` is whether the folder exists on this host
+(`null` for a remote node). `running_count` counts live sessions;
+`session_count` / `last_active` come from the session index.
+
+### `GET /api/projects`
+
+- Query: `include_hidden` (bool, default `false`).
+- Response: `{"projects": [P, ...], "unassigned": {"session_count",
+  "running_count", "last_active"}}`. Order: pinned first, then most recent
+  `last_active`, then name.
+
+### `POST /api/projects`
+
+- Body: `{"path": str, "node": str|null, "name": str|null}`.
+- Response: `P` (saved). Adding a folder that is already saved returns that
+  project (renamed if `name` is given, and shown again if it was hidden).
+- `400` when a folder on this host is not an existing absolute directory.
+
+### `PATCH /api/projects/{id}`
+
+- Body: any of `{"name": str|null, "pinned": bool, "hidden": bool}`. Only
+  sent fields change; `"name": null` restores the default name. Changing a
+  found project saves it.
+- Response: `P`. `404` for an unknown id.
+
+### `DELETE /api/projects/{id}`
+
+Forget a saved project. Its sessions are not touched; a folder that still
+has sessions comes back as a found project.
+
+- Response: `{"status": "forgotten", "id"}`. `404` when no saved project has
+  this id.
+
+All project routes follow the request's user under multi-user auth (no admin
+token needed).
 
 ---
 
@@ -717,12 +839,20 @@ enablement, `401` missing/invalid admin token, `404` unknown component,
 
 #### `GET /api/settings/mcp`
 
-`{"servers": [{"name", "transport", "command", "args", "env", "url"}]}`.
+`{"servers": [...]}`: each entry as stored, with `${VAR}` markers left unexpanded.
 
 #### `POST /api/settings/mcp`
 
 - Body: `MCPServerRequest`.
 - Response: `{"status": "saved", "name"}`.
+
+#### `PATCH /api/settings/mcp/{name}`
+
+Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`). Response: `{"status": "saved", "name", "server"}`.
+
+#### `POST /api/settings/mcp/{name}/test`
+
+Connect, list tools, disconnect. Response `MCPTestResult`: `{"ok", "error", "tool_count", "elapsed_ms"}`; a failure is `ok: false` with the readable cause in `error` (for example `MCP server sandbox: HTTP 401 Unauthorized from http://host/mcp; check the headers/token`).
 
 #### `DELETE /api/settings/mcp/{name}`
 
@@ -1127,11 +1257,13 @@ At least one of `message` or `content` must be provided.
 | Field | Type | Required | Default |
 |---|---|---|---|
 | `name` | str | yes | |
-| `transport` | str | no | `"stdio"` |
+| `transport` | `"stdio"` \| `"streamable_http"` \| `"sse"` \| `"http"` (old name of `sse`); anything else is `422` | no | `"stdio"` |
 | `command` | str | no | `""` |
 | `args` | list[str] | no | `[]` |
 | `env` | dict[str, str] | no | `{}` |
 | `url` | str | no | `""` |
+| `headers` | dict[str, str] | no | `{}` |
+| `connect_timeout` | float \| None | no | `None` |
 
 ---
 
@@ -1155,7 +1287,8 @@ and `ts` (Unix seconds).
     `tools_used`, `result`, `output`, `turns`, `duration`, `task`,
     `trigger_id`, `event_type`, `channel`, `sender`, `content`,
     `prompt_tokens`, `completion_tokens`, `total_tokens`,
-    `cached_tokens`, `round`, `summary`, `messages_compacted`,
+    `cached_tokens`, `reasoning_tokens` (only when the provider reports
+    it), `round`, `summary`, `messages_compacted`,
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`.

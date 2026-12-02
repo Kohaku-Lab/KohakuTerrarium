@@ -7,10 +7,12 @@ this module validates and orchestrates Studio operations.
 
 from typing import Any
 
+from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.discovery import supports_discovery
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP, backend_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
+    exclusive_to,
     package_backend,
     package_backends,
 )
@@ -37,6 +39,10 @@ def list_backend_types() -> list[dict[str, Any]]:
             "source": "builtin",
             "package": "",
             "credentials": "api_key",
+            "creature_class": "",
+            "exclusive_models": False,
+            "locked_creature": False,
+            "exclusive_to": None,
         }
         for name in sorted(BUILTIN_BACKEND_TYPES)
     ]
@@ -49,6 +55,10 @@ def list_backend_types() -> list[dict[str, Any]]:
                 "source": "package",
                 "package": descriptor.package,
                 "credentials": descriptor.credentials,
+                "creature_class": descriptor.creature_class,
+                "exclusive_models": descriptor.exclusive_models,
+                "locked_creature": descriptor.locked_creature,
+                "exclusive_to": descriptor.exclusive_to,
             }
         )
     return rows
@@ -80,6 +90,7 @@ def list_backends() -> list[dict[str, Any]]:
                 "source": source,
                 "package": descriptor.package if descriptor else "",
                 "credentials": descriptor.credentials if descriptor else "api_key",
+                "exclusive_to": exclusive_to(backend.backend_type),
                 "has_token": bool(backend_api_key(name, backend.api_key_env)),
                 "available": _is_available(name, backends),
             }
@@ -113,12 +124,15 @@ def save_backend_record(
         provider_native_tools=list(provider_native_tools or []),
     )
     save_backend(backend)
+    invalidate_discovery(name)
     return backend
 
 
 def remove_backend(name: str) -> bool:
     """Delete a backend, rejecting built-in or currently referenced records."""
-    return delete_backend(name)
+    deleted = delete_backend(name)
+    invalidate_discovery(name)
+    return deleted
 
 
 def is_provider_known(name: str) -> bool:

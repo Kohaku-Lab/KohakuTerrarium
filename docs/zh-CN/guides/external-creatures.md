@@ -1,0 +1,154 @@
+---
+title: 外部 Creature
+summary: 把外部 agent harness 作为 Creature 运行，绑定到包提供的后端，并选择它使用哪些 KT 接口。
+tags:
+  - guides
+  - creature
+  - packages
+---
+
+# 外部 Creature
+
+外部 Creature 是控制器（推理循环和模型）由外部 agent harness 提供的 Creature：harness 是一个自己运行循环的程序或服务。包通过继承 `kohakuterrarium.external.ExternalCreature` 来实现它。
+
+`ExternalCreature` 继承 KT 的 Creature 运行时类（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、频道、输出接线和会话都像对待其他 Creature 一样使用它。只有一步不同：普通 Creature 运行 KT 控制器循环的地方，外部 Creature 调用子类的 `run_turn`。
+
+**harness 拥有自己的循环。** KT 从不逐步驱动 harness，也从不把 harness 或它的后端当作模型使用。KT 提供给 harness 的一切（工具、子代理、策略、审批、输出）都是 harness 主动调用的服务。
+
+## 编写子类
+
+```python
+from kohakuterrarium.external import ExternalCreature
+
+
+class MyHarnessCreature(ExternalCreature):
+    interfaces = frozenset({"converse", "tools", "steer", "interrupt", "usage"})
+
+    async def open_harness(self):
+        self.client = await connect_to_harness(
+            model=self.llm.model,
+            system_prompt=self.host.system_prompt(),
+            tools=self.host.tools(),
+        )
+
+    async def close_harness(self):
+        await self.client.close()
+
+    async def run_turn(self, inputs):
+        async for event in self.client.turn([item.text for item in inputs]):
+            if event.kind == "text":
+                await self.host.emit_text(event.text)
+            elif event.kind == "tool_call":
+                result = await self.host.execute_tool(event.name, event.args, event.id)
+                await self.client.send_tool_result(event.id, result.text, result.is_error)
+
+    async def steer(self, inputs):
+        await self.client.add_input([item.text for item in inputs])
+
+    async def interrupt_turn(self):
+        await self.client.cancel()
+```
+
+`run_turn` 在 harness 的回合结束时返回。harness 的所有输出和动作都通过 `self.host` 报告；KT 把它们转成与普通回合相同的输出事件、活动和会话记录。
+
+## 子类钩子
+
+| 钩子 | 接口 | 调用时机 |
+| --- | --- | --- |
+| `async open_harness()` | 始终 | Agent 启动之后（失败时在下一回合重试） |
+| `async close_harness()` | 始终 | Agent 停止之后 |
+| `async run_turn(inputs)` | `converse` | 每回合一次，参数是 `ExternalInput` 列表 |
+| `async steer(inputs)` | `steer` | 回合运行中到达的输入 |
+| `async interrupt_turn()` | `interrupt` | 用户中断正在运行的回合 |
+| `harness_state() -> dict` | `resume` | 每回合之后和停止时；保存在会话中 |
+| `async restore_harness(state)` | `resume` | 恢复的会话的第一个回合之前 |
+| `async set_model(model, options)` | `model` | 切换模型后的下一回合之前 |
+| `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 的内容发生变化 |
+
+声明了接口却没有实现对应钩子、使用未知接口名、或缺少 `converse`，都会在定义类时抛出 `TypeError`。
+
+`ExternalInput` 包含 `text`、`kind`（KT 事件类型：`user_input`、`channel_message`、`trigger` 等）、`images`（图片部分）、`source`、`channel`、`sender` 以及原始事件 `metadata`。
+
+## 接口与默认处理
+
+`ExternalCreature.interfaces` 是子类实现的接口子集。每个接口都可以不声明；KT 会使用下面的默认处理，KT 的其他部分无需任何修改即可正常工作。
+
+| 接口 | 声明时 | 未声明时（默认） |
+| --- | --- | --- |
+| `converse` | 必需 | — |
+| `system_prompt` | harness 使用 `host.system_prompt()`，并在变化时收到通知 | harness 使用自己的提示词 |
+| `tools` | `host.tools()` / `host.execute_tool()` | harness 不获得 KT 工具 |
+| `subagents` | `host.subagents()` / `host.run_subagent()` | 不提供子代理 |
+| `triggers` | 输入携带原始消息文本；`kind`、`channel`、`sender` 说明来源 | 触发器和频道事件仍作为对话输入送达，格式与 KT 控制器相同 |
+| `steer` | 回合中的输入交给 `steer()` | 回合中的输入排队，当前回合结束后作为下一回合送达 |
+| `plugin_hooks` | 对 harness 内置工具使用 `host.pre_tool_hook()` | 内置工具不经过 KT 插件判定（通过 `execute_tool` 执行的 KT 工具始终经过插件链） |
+| `approvals` | `host.request_approval()` | 没有审批往返 |
+| `interrupt` | `interrupt_turn()` 请求 harness 停止 | 中断只标记回合并取消它正在等待的 KT 工具调用；回合在 harness 结束时结束 |
+| `resume` | 保存并恢复 harness 状态 | 恢复的会话启动新的 harness；会话历史仍然可见 |
+| `model` | 允许的切换会调用 `set_model()` | 拒绝切换模型并给出明确信息 |
+| `usage` | `host.emit_usage()` 更新 token 和上下文占用 | 没有用量更新 |
+| `activity` | `host.emit_activity()` 显示内置工具调用 | 不显示内置工具调用 |
+| `thoughts` | `host.emit_thought()` 显示推理内容 | 丢弃推理内容 |
+| `images` | 传入输入图片；`host.emit_image()` 显示图片 | 图片替换为简短说明；输出图片被丢弃 |
+| `compaction` | `emit_activity("compact_start" / "compact_done")` 显示 harness 的压缩 | 不显示 |
+| `history_edit` | 子类覆盖 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成 / 编辑 / 回退 / 从其他分支继续都回答“此 Creature 不支持” |
+
+外部 Creature 始终如此：KT 压缩关闭（`/compact` 回答 "Compaction not configured."），LLM 级插件钩子（`pre_llm_call`、`post_llm_call`）从不触发，因为不会发生 KT 模型调用。
+
+## Host 服务
+
+`self.host` 是一个 `ExternalHost`。
+
+- **`system_prompt()`**：渲染后的 `system.md`（或用 `update_system_prompt(replace=True)` 设置的提示词）、插件提供时的“Presenting your answer”段、Creature 声明 `tools` 时的群组和 MCP 段，以及所有 `update_system_prompt` 追加内容。从不包含 KT 的工具清单、工具文档、调用语法、输出格式和执行模型段。
+- **`tools()`** 返回 Creature 可见且已开启的工具的 `ExternalTool(name, description, parameters)`（工具开关和插件可见性生效）。**`execute_tool(name, args, call_id)`** 通过 `pre_tool_dispatch`、执行器及其 `pre/post_tool_execute` 链（sandbox、permgate、repeat guard、budget 等）运行真正的 KT 工具，像模型工具调用一样记录，并返回 `ExternalToolResult(text, images, is_error, job_id, metadata)`。调用总是运行完成后才返回；中断会取消它们。
+- **`subagents()`** / **`run_subagent(name, task, call_id)`** 运行普通的 KT 子代理。子代理需要自己的模型：继承父模型的子代理会以明确的错误失败，上下文分叉类子代理不会提供。
+- **`pre_tool_hook(name, args)`** 为 harness 内置工具运行 `pre_tool_execute` 插件链但不执行任何东西，返回 `HookDecision`（`allow`、带新 `args` 的 `modify`、或带 `message` 的 `deny`）。请按相近的 KT 工具命名内置工具（`bash`、`read`、`write` 等），以便感知路径和命令的插件应用其规则。
+- **`request_approval(title, details, options, *, default=None, timeout_s=None)`** 显示与 permgate 相同的确认对话框，返回所选选项 id（无人回答时返回默认值）。
+- **输出接收器**：`emit_text`、`emit_thought`、`emit_activity(kind, payload)`（`tool_start` / `tool_update` / `tool_done` / `tool_error`，payload 含 `id`、`name`、`args`、`output`、`error`）、`emit_usage`、`emit_image` 和 `end_turn(reason, error=None)`。未声明接口的接收器会丢弃输入；`end_turn` 之后的输出被丢弃。
+- **`session_store`**：Creature 的会话存储，或 `None`。
+
+## 将后端绑定到 Creature 类
+
+包的 `llm_backends:` 条目新增 `creature_class`：
+
+```yaml
+llm_backends:
+  - name: my-harness
+    module: my_pkg.harness
+    class: HarnessProvider        # 设置 creature_class 时可省略
+    creature_class: MyHarnessCreature   # 或 "other.module:Class"
+    credentials: external
+
+llm_presets:
+  - {name: fast, provider: my-harness, model: fast-model}
+  - {name: deep, provider: my-harness, model: deep-model}
+```
+
+- 选择绑定后端的模型（`llm=`、`llm_profile:`、默认模型、recipe、恢复的会话）时，构建的是绑定的类而不是普通 Creature。所有构建路径都经过 `Agent(...)`，由它做出选择。
+- 外部 Creature 的 `agent.llm` 是一个身份句柄（模型名、标识符、上下文大小），供状态显示使用。任何把它当作模型使用的尝试都会抛出 `ExternalBackendBindingError`。存在时，provider `class` 用于模型列表（`model_discovery`）和 `kt doctor`；KT 从不把它构建为模型。
+- KT 在其他地方都拒绝把绑定后端当作模型：普通 Creature 的模型、压缩或摘要模型、子代理模型、`validate.ping`。`validate.llm` / `kt doctor` 改为检查 Creature 类能否导入。
+
+### 模型选择标志
+
+已绑定条目可以设置两个可选布尔值，限制 Creature 可以选择的模型。两者默认都是 `false`，且都需要 `creature_class`：
+
+```yaml
+llm_backends:
+  - name: my-harness
+    creature_class: my_pkg.harness:MyHarnessCreature
+    exclusive_models: true   # 只有 MyHarnessCreature Creature 可以选择这些模型
+    locked_creature: true    # MyHarnessCreature Creature 只能选择这些模型
+```
+
+| 标志 | 效果 | 拒绝信息 |
+| --- | --- | --- |
+| `exclusive_models` | 只有该条目 `creature_class` 的 Creature 可以选择此后端的模型。 | `Models of backend 'X' can only be used by <class> creatures` |
+| `locked_creature` | 该条目 `creature_class` 的 Creature 只能选择此后端的模型。 | `This creature ('name') can only use models of backend 'X'` |
+
+- 每次切换模型都会检查标志：`agent.switch_model()`、CLI 与 TUI 中的 `/model`、Studio，以及 HTTP 切换路由（返回 `400`）。拒绝时抛出 `ModelSelectionRestrictedError`（一种 `ValueError`），当前模型保持不变。
+- 选择器使用同一规则。模型列表（`/api/settings/models`、`/api/configs/models`、profiles、后端记录与类型、发现结果行）带有 `exclusive_to`：`creature_class` 的 id，或 `null`。Creature 状态带有 `creature_class`（后端绑定了该 Creature 的类时为其 id）和 `locked_backend`（后端名称，或 `null`）。Web 模型切换器隐藏 `exclusive_to` 与当前 Creature 类不同的后端；设置了 `locked_backend` 时只显示该后端。`/model` 与 TUI 选择器只列出可选择的模型。
+- 两个标志都关闭时，KT 不添加任何选择规则。普通 Creature 选择已绑定后端的模型时仍会进入 provider 构建流程，该流程拒绝已绑定的后端（`ExternalBackendBindingError`）。声明了 `model` 的外部 Creature 会在下一回合之前通过 `set_model()` 收到每次选择（包括其他后端的模型），并可以在其中拒绝；失败时恢复旧模型。未声明 `model` 时，所有切换都会以 `ExternalCreatureUnsupportedError` 拒绝。
+
+## 测试包
+
+`kohakuterrarium.testing.external.ScriptedExternalCreature` 通过 host 播放回合脚本，并记录 KT 交给它的内容。用更窄的 `interfaces` 子类化它即可测试默认处理，或把它绑定到测试后端来端到端测试包的绑定。

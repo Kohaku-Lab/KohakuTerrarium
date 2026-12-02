@@ -5,7 +5,6 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -82,25 +81,35 @@ class TestBackendChoice:
 
     @posix_paths
     def test_seatbelt_argv_carries_the_profile(self, tmp_path):
-        argv = confine.confine_argv(
+        command = confine.confine_command(
             ["/bin/true"], confine.SEATBELT, WORKSPACE, tmp_path
         )
+        argv = command.argv
         assert argv[:2] == [seatbelt.SANDBOX_EXEC, "-p"]
         assert f'(subpath "{os.path.realpath(tmp_path)}")' in argv[2]
         assert argv[3:] == ["/bin/true"]
+        assert command.pass_fds == ()
+        assert command.backend == confine.SEATBELT
 
     @posix_paths
-    def test_landlock_argv_carries_the_grants(self, tmp_path):
-        argv = confine.confine_argv(
+    def test_landlock_argv_hands_the_grants_over_an_fd(self, tmp_path):
+        command = confine.confine_command(
             ["/bin/true"], confine.LANDLOCK, WORKSPACE, tmp_path
         )
-        assert argv[:4] == [sys.executable, "-I", "-S", str(landlock.LAUNCHER)]
-        assert os.path.realpath(tmp_path) in json.loads(argv[4])
-        assert argv[5:] == ["--", "/bin/true"]
+        try:
+            argv = command.argv
+            (fd,) = command.pass_fds
+            assert argv[:4] == [sys.executable, "-I", "-S", str(landlock.LAUNCHER)]
+            assert argv[4:] == ["--grants-fd", str(fd), "--", "/bin/true"]
+            grants = json.loads(os.pread(fd, 1 << 20, 0))
+            assert os.path.realpath(tmp_path) in grants
+            assert command.grant_count == len(grants)
+        finally:
+            command.close()
 
     def test_unknown_backend_is_an_error(self, tmp_path):
         with pytest.raises(ValueError, match="unknown confinement backend"):
-            confine.confine_argv(["/bin/true"], "jail", WORKSPACE, tmp_path)
+            confine.confine_command(["/bin/true"], "jail", WORKSPACE, tmp_path)
 
 
 class TestEnforceModes:
@@ -254,48 +263,84 @@ class TestKernelEnforcement:
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX process groups")
 class TestProcessTree:
-    async def _child_pid(self, pid_file: Path) -> int:
-        for _ in range(200):
-            if pid_file.exists() and pid_file.read_text(encoding="utf-8").strip():
-                return int(pid_file.read_text(encoding="utf-8"))
-            await asyncio.sleep(0.01)
-        raise AssertionError("child never started")
-
     @staticmethod
-    def _alive(pid: int) -> bool:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return False
-        return True
+    async def _wait_fifo(rfd: int, expected: bytes) -> None:
+        while True:
+            try:
+                data = os.read(rfd, 1)
+            except BlockingIOError:
+                pass
+            else:
+                if data == expected:
+                    return
+                assert data == b"", f"Unexpected FIFO byte: {data!r}"
+            await asyncio.sleep(0.01)
 
     async def test_timeout_kills_the_whole_tree(self, tmp_path):
-        pid_file = tmp_path / "child.pid"
-        started = asyncio.get_running_loop().time()
-        result = await SandboxPlugin(os_enforce="off").run_subprocess_exec(
-            ["/bin/sh", "-c", f"sleep 60 & echo $! > '{pid_file}'; wait"],
-            cwd=tmp_path,
-            timeout=1,
-        )
-        # A surviving grandchild holds the pipes open, so a shell-only kill
-        # returns only when the sleep itself ends.
-        assert asyncio.get_running_loop().time() - started < 15
-        assert result["timed_out"] is True
-        child = int(pid_file.read_text(encoding="utf-8"))
-        await asyncio.sleep(0.2)
-        assert not self._alive(child)
+        fifo = tmp_path / "child.fifo"
+        os.mkfifo(fifo)
+        rfd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+        task = None
+        try:
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            task = asyncio.create_task(
+                SandboxPlugin(os_enforce="off").run_subprocess_exec(
+                    [
+                        "/bin/sh",
+                        "-c",
+                        '{ printf r; exec sleep 60; } >"$1" &\nwait',
+                        "sh",
+                        str(fifo),
+                    ],
+                    cwd=tmp_path,
+                    timeout=1,
+                )
+            )
+            await asyncio.wait_for(self._wait_fifo(rfd, b"r"), timeout=5)
+            result = await task
+            assert loop.time() - started < 15
+            assert result["timed_out"] is True
+            await asyncio.wait_for(self._wait_fifo(rfd, b""), timeout=5)
+        finally:
+            try:
+                if task is not None:
+                    if not task.done():
+                        task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+            finally:
+                os.close(rfd)
 
     async def test_cancel_kills_the_whole_tree(self, tmp_path):
-        pid_file = tmp_path / "child.pid"
-        task = asyncio.create_task(
-            SandboxPlugin(os_enforce="off").run_subprocess_exec(
-                ["/bin/sh", "-c", f"sleep 60 & echo $! > '{pid_file}'; wait"],
-                cwd=tmp_path,
+        fifo = tmp_path / "child.fifo"
+        os.mkfifo(fifo)
+        rfd = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+        task = None
+        try:
+            task = asyncio.create_task(
+                SandboxPlugin(os_enforce="off").run_subprocess_exec(
+                    [
+                        "/bin/sh",
+                        "-c",
+                        '{ printf r; exec sleep 60; } >"$1" &\nwait',
+                        "sh",
+                        str(fifo),
+                    ],
+                    cwd=tmp_path,
+                )
             )
-        )
-        child = await self._child_pid(pid_file)
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        await asyncio.sleep(0.2)
-        assert not self._alive(child)
+            await asyncio.wait_for(self._wait_fifo(rfd, b"r"), timeout=5)
+            with pytest.raises(BlockingIOError):
+                os.read(rfd, 1)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            await asyncio.wait_for(self._wait_fifo(rfd, b""), timeout=5)
+        finally:
+            try:
+                if task is not None:
+                    if not task.done():
+                        task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+            finally:
+                os.close(rfd)
