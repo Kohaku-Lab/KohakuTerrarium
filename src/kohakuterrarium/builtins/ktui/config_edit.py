@@ -205,7 +205,7 @@ class ConfigEdit:
                 base_url=values["base_url"].strip(),
                 api_key_env=values["api_key_env"].strip(),
             ),
-            preserve_api_dialect=True,
+            preserve_api_dialect=values["backend_type"] == "openai",
         )
         shell.app.notify(f"provider {new} saved", "success")
 
@@ -308,7 +308,7 @@ class ConfigEdit:
                 return
             if choice != "edit":
                 return
-        providers = sorted(load_backends())
+        backends = load_backends()
         values = await shell.forms.ask(
             "Edit model" if preset else "Add model",
             [
@@ -317,8 +317,8 @@ class ConfigEdit:
                     "name": "provider",
                     "label": "Provider",
                     "control": "select",
-                    "options": providers,
-                    "value": provider or (providers[0] if providers else ""),
+                    "options": sorted(backends),
+                    "value": provider or min(backends, default=""),
                 },
                 {
                     "name": "model",
@@ -387,7 +387,13 @@ class ConfigEdit:
             updated.variation_groups = preset.variation_groups
             updated.context_window = preset.context_window
             updated.inherit_context_fold(preset)
-        save_profile(updated, preserve_api_dialect=True)
+        save_as = preset is not None and (updated.provider, updated.name) != (
+            provider,
+            name,
+        )
+        if save_as and backends[updated.provider].backend_type == "openai":
+            updated.api_dialect = preset.api_dialect
+        save_profile(updated, preserve_api_dialect=not save_as)
         shell.app.notify(f"model {updated.provider}/{updated.name} saved", "success")
 
     # -- MCP ------------------------------------------------------------
