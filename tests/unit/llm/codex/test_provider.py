@@ -880,6 +880,64 @@ class TestHTTPResponseOutcomes:
             ]
         assert caught.value.code == code
 
+    @pytest.mark.parametrize(
+        "terminal,code",
+        [
+            ("eof", "response_unconfirmed"),
+            ("done", "response_unconfirmed"),
+            ("response.failed", "response_failed"),
+            ("response.incomplete", "response_incomplete"),
+        ],
+    )
+    @pytest.mark.parametrize("text", ["", "partial answer"])
+    async def test_wire_failure_preserves_text_without_resubmission(
+        self, terminal, code, text
+    ):
+        def sse(event):
+            return f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
+
+        payload = (
+            sse({"type": "response.output_text.delta", "delta": text}) if text else ""
+        )
+        if terminal == "done":
+            payload += "data: [DONE]\n\n"
+        elif terminal != "eof":
+            payload += sse(
+                {
+                    "type": terminal,
+                    "response": {
+                        "id": "r1",
+                        "output": [],
+                        "status": terminal.split(".")[1],
+                    },
+                }
+            )
+        submissions = []
+
+        def respond(request):
+            submissions.append(request.method)
+            return httpx.Response(
+                200, headers={"content-type": "text/event-stream"}, content=payload
+            )
+
+        provider = CodexOAuthProvider(model="m", api_key="sk", base_url="https://h/v1")
+        await provider.ensure_authenticated()
+        provider._client = provider._client.with_options(
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+        )
+        chunks = []
+        try:
+            with pytest.raises(cp.ResponseStreamError) as caught:
+                async for chunk in provider.chat([{"role": "user", "content": "hi"}]):
+                    chunks.append(chunk)
+            assert caught.value.code == code
+            assert caught.value.response_outcome["retry_safety"] == "no_retry"
+            assert "".join(chunks) == text
+            assert submissions == ["POST"]
+            assert provider.last_usage == {}
+        finally:
+            await provider.close()
+
     async def test_completed_without_usage_clears_previous_usage(self):
         streams = [
             [

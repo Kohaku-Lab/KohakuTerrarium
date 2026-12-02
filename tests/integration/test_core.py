@@ -3127,43 +3127,150 @@ class TestCoreIntegration:
         and ``Agent.attach_session_store`` is how the engine wires
         persistence onto a creature.
         """
-        llm = InterruptedResponseLLM(
-            [
-                ScriptEntry(
-                    "First answer", usage={"prompt_tokens": 100, "completion_tokens": 5}
-                ),
-                ScriptEntry("Partial answer", match="incomplete response"),
-                ScriptEntry("Recovered", match="recover"),
-            ]
-        )
-        async with Terrarium(session_dir=tmp_path / "response-outcomes") as engine:
-            node = await engine.add_creature(
-                AgentConfig(
-                    name="outcome", system_prompt="plain", tool_format="native"
-                ),
-                llm=llm,
-                pwd=tmp_path,
-                io="headless",
-                start=True,
+        for tool_format in ("native", "bracket"):
+            llm = InterruptedResponseLLM(
+                [
+                    ScriptEntry(
+                        "First answer",
+                        usage={
+                            "prompt_tokens": 100,
+                            "completion_tokens": 5,
+                            "total_tokens": 105,
+                        },
+                    ),
+                    ScriptEntry("Partial answer", match="incomplete response"),
+                    ScriptEntry("Recovered", match="recover"),
+                    ScriptEntry("", match="incomplete response"),
+                    ScriptEntry("Cold partial", match="incomplete response"),
+                ]
             )
-            assert (await node.run("hello")).text == "First answer"
-            failed = await node.run("incomplete response", raise_on_error=False)
-            assert failed.status == "error"
-            assert failed.text == "Partial answer"
-            events = node.agent.session_store.get_events("outcome")
-            error = next(e for e in events if e["type"] == "processing_error")
-            assert "response_outcome" in error
-            assert error["response_outcome"]["code"] == "response_unconfirmed"
-            replayed = replay_conversation(events, include_metadata=True)
-            incomplete = [
-                message
-                for message in replayed
-                if message["role"] == "assistant"
-                and message.get("metadata", {}).get("incomplete")
-            ]
-            assert [message["content"] for message in incomplete] == ["Partial answer"]
-            assert (await node.run("recover")).text == "Recovered"
-            assert "Partial answer" in str(llm.last_messages)
+            async with Terrarium(
+                session_dir=tmp_path / f"response-outcomes-{tool_format}"
+            ) as engine:
+                node = await engine.add_creature(
+                    AgentConfig(
+                        name="outcome", system_prompt="plain", tool_format=tool_format
+                    ),
+                    llm=llm,
+                    pwd=tmp_path,
+                    io="headless",
+                    start=True,
+                )
+                first = await node.run("hello")
+                assert first.ok and first.text == "First answer"
+                assert first.usage["prompt_tokens"] == 100
+                store = node.agent.session_store
+                for expected in ("Partial answer", "", "Cold partial"):
+                    failed = await node.run("incomplete response", raise_on_error=False)
+                    assert failed.status == "error" and failed.text == expected
+                    assert failed.usage is None
+                    assert node.agent.controller._last_usage == {}
+                    outcome = next(
+                        a for a in failed.activities if a.kind == "processing_error"
+                    )
+                    assert outcome.metadata["response_outcome"] == {
+                        "code": "response_unconfirmed",
+                        "outcome": "unknown",
+                        "retry_safety": "no_retry",
+                    }
+                    events = store.get_events("outcome")
+                    turn = [
+                        e
+                        for e in events
+                        if e.get("turn_index") == node.agent._turn_index
+                    ]
+                    types = [e["type"] for e in turn]
+                    assert types.index("processing_error") < types.index(
+                        "processing_end"
+                    )
+                    assert (
+                        "token_usage" not in types and "turn_token_usage" not in types
+                    )
+                    errors = [e for e in turn if e["type"] == "processing_error"]
+                    assert [e["response_outcome"] for e in errors] == [
+                        outcome.metadata["response_outcome"]
+                    ]
+                    saved = [
+                        e["message"]["content"]
+                        for e in turn
+                        if e["type"] == "assistant_message"
+                    ]
+                    assert saved == ([expected] if expected else [])
+                    if expected == "Partial answer":
+                        continued = await node.run("recover")
+                        assert (
+                            continued.ok
+                            and continued.text == "Recovered"
+                            and continued.usage is None
+                        )
+                        assert (
+                            sum(
+                                m["role"] == "assistant" and m["content"] == expected
+                                for m in llm.last_messages
+                            )
+                            == 1
+                        )
+
+                replayed = replay_conversation(
+                    store.get_events("outcome"), include_metadata=True
+                )
+                snapshot = store.load_conversation("outcome")
+                for messages in (replayed, snapshot):
+                    assert [
+                        m["content"] for m in messages if m["role"] == "assistant"
+                    ] == ["First answer", "Partial answer", "Recovered", "Cold partial"]
+                    assert [
+                        m["content"]
+                        for m in messages
+                        if m["role"] == "assistant"
+                        and m.get("metadata", {}).get("incomplete")
+                    ] == ["Partial answer", "Cold partial"]
+                session_path = store.path
+
+            cold_llm = ScriptedLLM(["Resumed"])
+            async with await Terrarium.resume(
+                str(session_path), llm=cold_llm
+            ) as resumed:
+                restored = resumed.list_creatures()[0]
+                assert (await restored.run("resume after failure")).text == "Resumed"
+                assert [
+                    m["content"]
+                    for m in cold_llm.last_messages
+                    if m["role"] == "assistant"
+                ] == ["First answer", "Partial answer", "Recovered", "Cold partial"]
+                assert all("metadata" not in m for m in cold_llm.last_messages)
+
+            ephemeral_llm = InterruptedResponseLLM(
+                [
+                    ScriptEntry("Discarded partial", match="incomplete response"),
+                    ScriptEntry("Fresh answer", match="new request"),
+                ]
+            )
+            async with Terrarium() as engine:
+                ephemeral = await engine.add_creature(
+                    AgentConfig(
+                        name="ephemeral",
+                        system_prompt="plain",
+                        tool_format=tool_format,
+                        ephemeral=True,
+                    ),
+                    llm=ephemeral_llm,
+                    pwd=tmp_path,
+                    io="headless",
+                    start=True,
+                )
+                failed = await ephemeral.run(
+                    "incomplete response", raise_on_error=False
+                )
+                assert failed.status == "error" and failed.text == "Discarded partial"
+                assert (
+                    ephemeral.agent.controller.conversation.get_last_assistant_message()
+                    is None
+                )
+                assert (await ephemeral.run("new request")).text == "Fresh answer"
+                assert all(
+                    m["role"] != "assistant" for m in ephemeral_llm.last_messages
+                )
 
         legacy_image = tmp_path / "legacy-image.png"
         Image.new("RGB", (2, 2), "red").save(legacy_image)
