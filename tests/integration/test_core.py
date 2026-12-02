@@ -3223,7 +3223,7 @@ class TestCoreIntegration:
                         m["content"]
                         for m in messages
                         if m["role"] == "assistant"
-                        and m.get("metadata", {}).get("incomplete")
+                        and m.get("metadata", {}).get("response_outcome")
                     ] == ["Partial answer", "Cold partial"]
                 session_path = store.path
 

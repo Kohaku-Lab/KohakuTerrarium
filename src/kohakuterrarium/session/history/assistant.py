@@ -263,15 +263,16 @@ def replay_assistant_event(
             internal_metadata = message.pop("metadata", {})
             if include_metadata:
                 message["metadata"] = {
-                    **(
-                        internal_metadata if isinstance(internal_metadata, dict) else {}
-                    ),
                     "event_id": event.get(
                         "canonical_source_event_id", event.get("event_id")
                     ),
                     "turn_index": event.get("turn_index"),
                     "branch_id": event.get("branch_id"),
                 }
+                if isinstance(internal_metadata, dict) and isinstance(
+                    outcome := internal_metadata.get("response_outcome"), dict
+                ):
+                    message["metadata"]["response_outcome"] = outcome
             messages.append(message)
         case "assistant_image":
             part = ImagePart(

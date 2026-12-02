@@ -17,6 +17,7 @@ from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.trigger_manager import TriggerManager
+from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -560,9 +561,8 @@ class AgentEventLoopMixin:
             self._record_rerun_execution_error(primary, e)
             logger.error("Processing error", error_type=error_type, error=error_msg)
             error_metadata = {"error_type": error_type, "error": error_msg}
-            outcome = getattr(e, "response_outcome", None)
-            if isinstance(outcome, dict):
-                error_metadata["response_outcome"] = dict(outcome)
+            if isinstance(e, ResponseStreamError):
+                error_metadata["response_outcome"] = e.response_outcome
             self.output_router.notify_activity(
                 "processing_error",
                 f"[{error_type}] {error_msg}",

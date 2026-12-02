@@ -121,17 +121,15 @@ class TestIncompleteAssistant:
             return
         message = controller._completed_assistant_message
         assert message.get_text_content() == content
-        assert message.metadata["incomplete"] is True
-        assert message.metadata["completion_state"] == "incomplete"
-        assert message.metadata["response_outcome"] == error.response_outcome
+        assert message.metadata == {"response_outcome": error.response_outcome}
         assert not message.tool_calls and not message.extra_fields
-        assert (
-            "turn_index" not in message.metadata and "branch_id" not in message.metadata
-        )
         payload = _message_payload(recorder)
         assert payload["metadata"] == message.metadata
-        assert "metadata" not in controller.conversation.to_messages()
-        assert controller.conversation.snapshot_messages()[-1]["metadata"]["incomplete"]
+        assert "metadata" not in controller.conversation.to_messages()[-1]
+        assert (
+            controller.conversation.snapshot_messages()[-1]["metadata"]
+            == message.metadata
+        )
 
 
 class TestEndAssistant:

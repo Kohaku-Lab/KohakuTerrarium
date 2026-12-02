@@ -63,13 +63,22 @@ class _CountId(int):
 
 
 def test_incomplete_assistant_replay_preserves_state_without_provider_metadata():
+    outcome = {
+        "code": "response_unconfirmed",
+        "outcome": "unknown",
+        "retry_safety": "no_retry",
+    }
     event = _evt(
         8,
         "assistant_message",
         _assistant_projected=True,
         message=_message(
             content="partial",
-            metadata={"incomplete": True, "completion_state": "incomplete"},
+            metadata={
+                "response_outcome": outcome,
+                "unrelated": "internal-only",
+                "turn_index": 99,
+            },
         ),
     )
     messages: list[dict] = []
@@ -79,8 +88,7 @@ def test_incomplete_assistant_replay_preserves_state_without_provider_metadata()
             "role": "assistant",
             "content": "partial",
             "metadata": {
-                "incomplete": True,
-                "completion_state": "incomplete",
+                "response_outcome": outcome,
                 "event_id": 8,
                 "turn_index": 1,
                 "branch_id": 1,

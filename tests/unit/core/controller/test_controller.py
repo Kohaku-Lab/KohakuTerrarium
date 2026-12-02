@@ -478,9 +478,9 @@ class TestErrorRecovery:
         incomplete = env.controller.conversation.get_last_assistant_message()
         assert incomplete is not None
         assert incomplete.get_text_content() == "partial answer"
-        assert incomplete.metadata["incomplete"] is True
-        assert incomplete.metadata["completion_state"] == "incomplete"
-        assert incomplete.metadata["response_outcome"]["retry_safety"] == "no_retry"
+        assert incomplete.metadata == {
+            "response_outcome": ResponseStreamError().response_outcome
+        }
 
         await env.controller.push_event(create_user_input_event("continue"))
         async for _ in env.controller.run_once():

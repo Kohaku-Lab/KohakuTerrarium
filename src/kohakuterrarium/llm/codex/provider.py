@@ -6,9 +6,8 @@ import importlib
 import importlib.util
 import inspect
 import logging
-from contextlib import aclosing, asynccontextmanager
+from contextlib import aclosing
 from copy import deepcopy
-from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
 import httpx
@@ -60,49 +59,6 @@ from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-@dataclass
-class _ResponseStreamOutcome:
-    """Track the primary response outcome separately from cleanup diagnostics."""
-
-    completed: bool = False
-    primary_error: BaseException | None = None
-    cleanup_error: BaseException | None = None
-
-
-@asynccontextmanager
-async def _preserve_stream_outcome(
-    stream: Any,
-) -> AsyncIterator[_ResponseStreamOutcome]:
-    """Close a response stream without replacing its primary outcome.
-
-    The stream outcome is authoritative; cleanup failures are secondary diagnostics.
-    """
-    outcome = _ResponseStreamOutcome()
-    try:
-        yield outcome
-        if not outcome.completed:
-            outcome.primary_error = ResponseStreamError()
-    except BaseException as exc:
-        outcome.primary_error = exc
-        raise
-    finally:
-        try:
-            close = getattr(stream, "aclose", None) or getattr(stream, "close", None)
-            if close is not None:
-                result = close()
-                if inspect.isawaitable(result):
-                    await result
-        except BaseException as exc:
-            if outcome.primary_error is None and not outcome.completed:
-                raise
-            outcome.cleanup_error = exc
-            logger.warning(
-                "Codex response stream cleanup failed after a primary outcome",
-                error=str(exc),
-                exc_info=True,
-            )
 
 
 class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
@@ -573,28 +529,36 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             raise
 
         try:
-            async with _preserve_stream_outcome(stream) as outcome:
-                async for event in stream:
-                    if recovery is not None:
-                        await recovery.status(None)
-                    piece = process_codex_event(
-                        self, event, collected_tool_calls, validate_outcome=True
-                    )
-                    if piece is not None:
-                        yield piece
-                    if getattr(event, "type", "") == "response.completed":
-                        outcome.completed = True
-                        break
-            if outcome.primary_error is not None:
-                if outcome.cleanup_error is not None:
-                    raise outcome.primary_error from outcome.cleanup_error
-                raise outcome.primary_error
-        except asyncio.CancelledError:
-            raise
-        except ResponseStreamError:
-            raise
+            async for event in stream:
+                if recovery is not None:
+                    await recovery.status(None)
+                piece = process_codex_event(
+                    self, event, collected_tool_calls, validate_outcome=True
+                )
+                if piece is not None:
+                    yield piece
+                if getattr(event, "type", "") == "response.completed":
+                    break
+            else:
+                raise ResponseStreamError()
         except (httpx.TransportError, TimeoutError) as exc:
             raise ResponseStreamError() from exc
+        finally:
+            # The response outcome is authoritative; cleanup is diagnostic.
+            try:
+                close = getattr(stream, "aclose", None) or getattr(
+                    stream, "close", None
+                )
+                if close is not None:
+                    result = close()
+                    if inspect.isawaitable(result):
+                        await result
+            except (Exception, asyncio.CancelledError) as exc:
+                logger.warning(
+                    "Codex response stream cleanup failed after a primary outcome",
+                    error=str(exc),
+                    exc_info=True,
+                )
 
         self._last_assistant_extra_fields = self._reasoning.fields()
         self._last_tool_calls = collected_tool_calls
@@ -635,6 +599,4 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         image_parts: list | None = None,
     ) -> str | None:
         """Fold one HTTP or WebSocket event into the current attempt."""
-        return process_codex_event(
-            self, event, collected_tool_calls, image_parts, validate_outcome=False
-        )
+        return process_codex_event(self, event, collected_tool_calls, image_parts)

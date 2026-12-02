@@ -35,26 +35,23 @@ async def record_incomplete_assistant(
     """Retain text received before a typed response stream failure."""
     if not content:
         return
-    metadata = {
-        "incomplete": True,
-        "completion_state": "incomplete",
-        "response_outcome": error.response_outcome,
-    }
     controller._completed_assistant_message = controller.conversation.append(
-        "assistant", content, metadata=metadata
+        "assistant", content, metadata={"response_outcome": error.response_outcome}
     )
-    await end_assistant(controller, include_metadata=True)
+    await end_assistant(controller)
 
 
-async def end_assistant(controller: Any, *, include_metadata: bool = False) -> None:
+async def end_assistant(controller: Any) -> None:
     """Emit a detached copy of the captured assistant message after post-hooks."""
     captured = controller._completed_assistant_message
     router = controller.output_router
     if captured is None or router is None:
         return
     message = deepcopy(captured.to_dict())
-    if include_metadata:
-        message["metadata"] = deepcopy(captured.metadata)
+    if "response_outcome" in captured.metadata:
+        message["metadata"] = {
+            "response_outcome": deepcopy(captured.metadata["response_outcome"])
+        }
     await router.emit(
         OutputEvent(type="assistant_message", payload={"message": message})
     )
