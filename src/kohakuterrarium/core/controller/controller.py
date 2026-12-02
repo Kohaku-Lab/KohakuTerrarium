@@ -50,7 +50,7 @@ from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, ResponseStreamError
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -443,12 +443,7 @@ class Controller:
                         assistant_content += chunk
                         if chunk:
                             yield TextEvent(text=chunk)
-                    if self._interrupted:
-                        await record_incomplete_assistant(
-                            self, assistant_content, asyncio.CancelledError()
-                        )
-                        return
-            except (Exception, asyncio.CancelledError) as exc:
+            except ResponseStreamError as exc:
                 await record_incomplete_assistant(self, assistant_content, exc)
                 raise
         self._log_token_usage()
@@ -601,18 +596,11 @@ class Controller:
                                 yield result_event
                             else:
                                 yield event
-                    if self._interrupted:
-                        await record_incomplete_assistant(
-                            self, assistant_content, asyncio.CancelledError()
-                        )
-                        return
-            except (Exception, asyncio.CancelledError) as exc:
-                try:
-                    for event in self._parser.flush():
-                        if isinstance(event, TextEvent):
-                            yield event
-                finally:
-                    await record_incomplete_assistant(self, assistant_content, exc)
+            except ResponseStreamError as exc:
+                for event in self._parser.flush():
+                    if isinstance(event, TextEvent):
+                        yield event
+                await record_incomplete_assistant(self, assistant_content, exc)
                 raise
             # Flush remaining parser state
             for event in self._parser.flush():
@@ -933,19 +921,9 @@ class Controller:
             tool_schemas = self._get_native_tool_schemas()
             async for event in self._run_native_completion(messages, tool_schemas):
                 yield event
-            if (
-                self._completed_assistant_message is not None
-                and self._completed_assistant_message.metadata.get("incomplete")
-            ) or self._interrupted:
-                return
         else:
             async for event in self._run_text_completion(messages):
                 yield event
-            if (
-                self._completed_assistant_message is not None
-                and self._completed_assistant_message.metadata.get("incomplete")
-            ) or self._interrupted:
-                return
             self._log_token_usage()
             structured = self._collect_structured_assistant_parts()
             for part in structured:

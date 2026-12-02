@@ -1,9 +1,9 @@
 """Capture completed assistant messages and emit round output events."""
 
-import asyncio
 from copy import deepcopy
 from typing import Any
 
+from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -30,47 +30,30 @@ async def begin_assistant(controller: Any) -> None:
 
 
 async def record_incomplete_assistant(
-    controller: Any, content: str, error: BaseException
+    controller: Any, content: str, error: ResponseStreamError
 ) -> None:
-    """Retain received text as an incomplete canonical assistant message."""
+    """Retain text received before a typed response stream failure."""
     if not content:
         return
-    origin = next(
-        (
-            {
-                key: message.metadata[key]
-                for key in ("turn_index", "branch_id", "origin_known")
-                if key in message.metadata
-            }
-            for message in reversed(controller.conversation.get_messages())
-            if "turn_index" in message.metadata
-        ),
-        {},
-    )
     metadata = {
-        **origin,
         "incomplete": True,
-        "completion_state": (
-            "interrupted" if isinstance(error, asyncio.CancelledError) else "incomplete"
-        ),
+        "completion_state": "incomplete",
+        "response_outcome": error.response_outcome,
     }
-    outcome = getattr(error, "response_outcome", None)
-    if isinstance(outcome, dict):
-        metadata["response_outcome"] = dict(outcome)
     controller._completed_assistant_message = controller.conversation.append(
         "assistant", content, metadata=metadata
     )
-    await end_assistant(controller)
+    await end_assistant(controller, include_metadata=True)
 
 
-async def end_assistant(controller: Any) -> None:
+async def end_assistant(controller: Any, *, include_metadata: bool = False) -> None:
     """Emit a detached copy of the captured assistant message after post-hooks."""
     captured = controller._completed_assistant_message
     router = controller.output_router
     if captured is None or router is None:
         return
     message = deepcopy(captured.to_dict())
-    if captured.metadata:
+    if include_metadata:
         message["metadata"] = deepcopy(captured.metadata)
     await router.emit(
         OutputEvent(type="assistant_message", payload={"message": message})

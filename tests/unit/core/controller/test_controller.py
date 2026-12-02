@@ -447,7 +447,8 @@ class TestErrorRecovery:
             async for _ in env.controller.run_once():
                 pass
 
-    async def test_partial_response_is_retained_for_next_turn(self):
+    @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
+    async def test_partial_response_is_retained_for_next_turn(self, tool_format):
         class _InterruptedLLM(ScriptedLLM):
             async def chat(self, messages, **kwargs):
                 if self.call_count == 0:
@@ -461,11 +462,19 @@ class TestErrorRecovery:
 
         llm = _InterruptedLLM(["continued answer"])
         env = TestAgentBuilder().with_llm(llm).build()
+        env.controller.config.tool_format = tool_format
+        env.controller._last_usage = {"prompt_tokens": 100}
         await env.controller.push_event(create_user_input_event("first request"))
+        events = []
         with pytest.raises(ResponseStreamError):
-            async for _ in env.controller.run_once():
-                pass
+            async for event in env.controller.run_once():
+                events.append(event)
 
+        assert (
+            "".join(event.text for event in events if isinstance(event, TextEvent))
+            == "partial answer"
+        )
+        assert env.controller._last_usage == {}
         incomplete = env.controller.conversation.get_last_assistant_message()
         assert incomplete is not None
         assert incomplete.get_text_content() == "partial answer"
@@ -485,6 +494,51 @@ class TestErrorRecovery:
             for message in llm.last_messages
             if message["role"] == "assistant" and message["content"] == "partial answer"
         )
+
+    @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
+    @pytest.mark.parametrize(
+        "error", [RuntimeError("unrelated"), asyncio.CancelledError()]
+    )
+    async def test_unrelated_errors_do_not_create_incomplete_messages(
+        self, tool_format, error
+    ):
+        class _FailingLLM(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                yield "buffered text"
+                raise error
+
+        controller = Controller(
+            _FailingLLM(), ControllerConfig(tool_format=tool_format, ephemeral=True)
+        )
+        await controller.push_event(create_user_input_event("hi"))
+        with pytest.raises(type(error)) as caught:
+            async for _ in controller.run_once():
+                pass
+        assert caught.value is error
+        assert controller.conversation.get_last_assistant_message() is None
+        assert controller._completed_assistant_message is None
+
+    @pytest.mark.parametrize("tool_format", ["bracket", "xml"])
+    async def test_closing_failed_text_stream_cannot_append_after_flush(
+        self, tool_format
+    ):
+        class _FailingLLM(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                yield "buffered text"
+                raise ResponseStreamError()
+
+        controller = Controller(
+            _FailingLLM(), ControllerConfig(tool_format=tool_format, ephemeral=True)
+        )
+        stream = controller._run_text_completion([{"role": "user", "content": "hi"}])
+        try:
+            event = await anext(stream)
+            assert isinstance(event, TextEvent)
+            assert event.text == "buffered text"
+            controller.flush()
+        finally:
+            await stream.aclose()
+        assert controller.conversation.get_last_assistant_message() is None
 
 
 # ── tool format override ─────────────────────────────────────────

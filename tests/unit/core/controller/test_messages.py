@@ -93,7 +93,14 @@ class TestBeginAssistant:
 class TestIncompleteAssistant:
     @pytest.mark.parametrize(
         "error",
-        [ResponseStreamError(), RuntimeError("secret"), asyncio.CancelledError()],
+        [
+            ResponseStreamError(code)
+            for code in (
+                "response_unconfirmed",
+                "response_failed",
+                "response_incomplete",
+            )
+        ],
     )
     @pytest.mark.parametrize("content", ["", "partial"])
     async def test_capture_keeps_partial_content_without_protocol_state(
@@ -107,8 +114,7 @@ class TestIncompleteAssistant:
             metadata={"turn_index": 2, "branch_id": 3, "origin_known": True},
         )
         await begin_assistant(controller)
-        if content:
-            await record_incomplete_assistant(controller, content, error)
+        await record_incomplete_assistant(controller, content, error)
         if not content:
             assert controller._completed_assistant_message is None
             assert _event_types(recorder) == ["assistant_round_start"]
@@ -116,13 +122,14 @@ class TestIncompleteAssistant:
         message = controller._completed_assistant_message
         assert message.get_text_content() == content
         assert message.metadata["incomplete"] is True
-        assert message.metadata["completion_state"] == (
-            "interrupted" if isinstance(error, asyncio.CancelledError) else "incomplete"
-        )
+        assert message.metadata["completion_state"] == "incomplete"
+        assert message.metadata["response_outcome"] == error.response_outcome
         assert not message.tool_calls and not message.extra_fields
-        assert "secret" not in str(message.metadata)
+        assert (
+            "turn_index" not in message.metadata and "branch_id" not in message.metadata
+        )
         payload = _message_payload(recorder)
-        assert payload["metadata"]["incomplete"] is True
+        assert payload["metadata"] == message.metadata
         assert "metadata" not in controller.conversation.to_messages()
         assert controller.conversation.snapshot_messages()[-1]["metadata"]["incomplete"]
 
@@ -135,6 +142,7 @@ class TestEndAssistant:
         controller = _controller(router=recorder)
         controller.conversation = conversation
         controller._completed_assistant_message = captured
+        captured.metadata["unrelated"] = "internal-only"
         original = deepcopy(captured.to_dict())
 
         await end_assistant(controller)
@@ -149,6 +157,7 @@ class TestEndAssistant:
         assert payload["tool_calls"][0]["id"] == "c1"
         assert payload["tool_calls"][0]["function"]["name"] == "echo"
         assert payload["reasoning_content"] == "think"
+        assert "metadata" not in payload
         assert "[image]" not in str(payload["content"])
         assert payload["content"] != "[generated image]"
 
