@@ -36,12 +36,15 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import TurnCapture
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.result import SubAgentResult
+from tests.helpers.response_stream import InterruptedResponseLLM
+from tests.helpers.waiting import wait_until
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -1554,6 +1557,59 @@ class _HangingDirectTool(BaseTool):
 
 
 class TestStopFinalizesInflightJobs:
+    @pytest.mark.parametrize("action", ["stop", "interrupt"])
+    async def test_failed_stream_settlement_wait_is_cancellable(
+        self, make_agent, action
+    ):
+        agent = make_agent()
+        llm = InterruptedResponseLLM(["[/hangdirect][hangdirect/]partial", "continued"])
+        agent.llm = agent.controller.llm = llm
+        started = asyncio.Event()
+        tool = _HangingDirectTool(started)
+        agent.registry.register_tool(tool)
+        agent.executor.register_tool(tool)
+        capture = TurnCapture()
+        agent.output_router.add_secondary(capture)
+        await agent.start()
+        turn = asyncio.create_task(
+            agent.run("incomplete response", raise_on_error=False)
+        )
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            await wait_until(
+                lambda: any(a.kind == "processing_error" for a in capture.activities),
+                timeout=5,
+            )
+            (job,) = agent.executor.get_running_jobs()
+            assert agent._direct_job_meta[job.job_id]["settlement_owner"] == "finalizer"
+            assert not turn.done()
+            if action == "stop":
+                await asyncio.wait_for(agent.stop(), 10)
+            else:
+                agent.interrupt()
+            await asyncio.wait_for(turn, 5)
+            await wait_until(lambda: not agent._interrupt_finalizers, timeout=5)
+            assert job.job_id not in agent._active_handles
+            assert not agent._interrupt_finalizer_error
+            assert agent.executor.get_result(job.job_id).cancelled
+            assert (
+                len(
+                    [
+                        a
+                        for a in capture.activities
+                        if a.kind in ("tool_done", "tool_error")
+                        and a.metadata.get("job_id") == job.job_id
+                    ]
+                )
+                == 1
+            )
+            assert llm.call_count == 1
+            if action == "interrupt":
+                assert (await agent.run("continue", timeout=5)).text == "continued"
+        finally:
+            await agent.stop()
+            await asyncio.gather(turn, return_exceptions=True)
+
     async def test_stop_emits_single_terminal_for_inflight_direct_job(self, make_agent):
         # The stop sweep emits an "interrupted" terminal for the
         # in-flight direct job; when the cancelled direct-wait resumes
@@ -2185,6 +2241,46 @@ class TestRestoreTriggers:
 
 
 class TestOutputWiringEmit:
+    async def test_failed_response_does_not_publish_content(self, make_agent):
+        agent = make_agent()
+        llm = InterruptedResponseLLM(
+            [
+                ScriptEntry("first output"),
+                ScriptEntry("partial", match="incomplete response"),
+                ScriptEntry("fresh output", match="recover"),
+                ScriptEntry("", match="incomplete response"),
+            ]
+        )
+        agent.llm = agent.controller.llm = llm
+        content = OutputWiringEntry(to="receiver")
+        ping = OutputWiringEntry(to="observer", with_content=False)
+        agent.config.output_wiring = [content, ping]
+        calls = []
+
+        class _Resolver:
+            async def emit(self, **kwargs):
+                calls.append(
+                    (kwargs["turn_index"], kwargs["content"], kwargs["entries"])
+                )
+
+        agent._wiring_resolver = _Resolver()
+        await agent.start()
+        try:
+            assert (await agent.run("hello")).text == "first output"
+            failed = await agent.run("incomplete response", raise_on_error=False)
+            assert failed.status == "error" and failed.text == "partial"
+            assert (await agent.run("recover")).text == "fresh output"
+            agent.config.output_wiring = [content]
+            failed = await agent.run("incomplete response", raise_on_error=False)
+            assert failed.status == "error" and failed.text == ""
+            assert calls == [
+                (1, "first output", [content, ping]),
+                (2, "", [ping]),
+                (3, "fresh output", [content, ping]),
+            ]
+        finally:
+            await agent.stop()
+
     async def test_emit_with_no_wiring(self, make_agent):
         agent = make_agent(script=["text"])
         await agent.start()

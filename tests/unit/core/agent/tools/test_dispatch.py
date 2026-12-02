@@ -798,7 +798,10 @@ class TestFinalizeInterruptedDirectJob:
         assert activity[0] == "tool_error"
         assert activity[2]["final_state"] == "error"
 
-    async def test_full_interrupt_recovers_completed_uncollected_job(self, agent):
+    @pytest.mark.parametrize("stream_failed", [False, True])
+    async def test_full_interrupt_recovers_completed_uncollected_job(
+        self, agent, stream_failed
+    ):
         job_id = "bash_done"
         agent.controller.conversation.append(
             "assistant", "", tool_calls=[{"id": "call_done"}]
@@ -813,10 +816,15 @@ class TestFinalizeInterruptedDirectJob:
         task = asyncio.create_task(runner())
         agent._active_handles[job_id] = BackgroundifyHandle(task=task, job_id=job_id)
         await task
-        agent._interrupt_requested = True
-        agent._interrupt_direct_job(job_id)
+        if stream_failed:
+            agent._release_direct_collectors(settle_uncollected=True)
+        else:
+            agent._interrupt_requested = True
+            agent._interrupt_direct_job(job_id)
         await wait_until(lambda: job_id not in agent._direct_job_meta, timeout=1)
         assert agent.controller.conversation.get_messages()[-1].content == "finished"
+        assert job_id not in agent._active_handles
+        assert [call[0] for call in agent.output_router.activity_calls] == ["tool_done"]
 
     def test_interrupted_message_does_not_match_previous_turn_id(self, agent):
         agent.controller.conversation.append(

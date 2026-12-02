@@ -3272,6 +3272,129 @@ class TestCoreIntegration:
                     m["role"] != "assistant" for m in ephemeral_llm.last_messages
                 )
 
+        # A direct text tool has already started when the response fails.
+        # Its owner must retain the result without starting another model round.
+        for case in ("live", "cold", "ephemeral"):
+            ephemeral = case == "ephemeral"
+            tool = _SlowBackgroundTool(
+                gated=True,
+                output="settled-after-response-failure",
+                mode=ExecutionMode.DIRECT,
+            )
+            llm = InterruptedResponseLLM(
+                [
+                    ScriptEntry(
+                        (
+                            "<slowbg></slowbg>partial"
+                            if ephemeral
+                            else "[/slowbg][slowbg/]partial"
+                        ),
+                        match="incomplete response",
+                    ),
+                    ScriptEntry("continued", match="continue"),
+                ]
+            )
+            async with Terrarium(
+                session_dir=None if ephemeral else tmp_path / f"failed-direct-{case}"
+            ) as engine:
+                node = await engine.add_creature(
+                    AgentConfig(
+                        name="outcome",
+                        system_prompt="plain",
+                        tool_format="xml" if ephemeral else "bracket",
+                        ephemeral=ephemeral,
+                    ),
+                    llm=llm,
+                    tools=[tool],
+                    pwd=tmp_path,
+                    io="headless",
+                    start=True,
+                )
+                agent = node.agent
+                capture = TurnCapture()
+                agent.output_router.add_secondary(capture)
+                failed_task = asyncio.create_task(
+                    node.run("incomplete response", timeout=10, raise_on_error=False)
+                )
+                following = None
+                try:
+                    await asyncio.wait_for(tool.started.wait(), 5)
+                    await wait_until(
+                        lambda: any(
+                            a.kind == "processing_error" for a in capture.activities
+                        ),
+                        timeout=5,
+                    )
+                    assert not failed_task.done()
+                    assert not any(
+                        a.kind == "processing_end" for a in capture.activities
+                    )
+                    (job,) = agent.executor.get_running_jobs()
+                    job_id = job.job_id
+                    assert (
+                        agent._direct_job_meta[job_id]["settlement_owner"]
+                        == "finalizer"
+                    )
+                    assert llm.call_count == tool.calls == 1
+                    if case != "cold":
+                        following = asyncio.create_task(
+                            node.run("continue", timeout=10)
+                        )
+                        await wait_until(lambda: len(agent._event_inbox) > 0, timeout=5)
+                        assert not following.done() and llm.call_count == 1
+                    tool.release.set()
+                    failed = await failed_task
+                    assert failed.status == "error" and failed.text == "partial"
+                    assert job_id not in agent._active_handles
+                    assert agent.executor.get_result(job_id).output == tool.output
+                    assert not agent._interrupt_finalizer_error
+                    if following is not None:
+                        assert (await following).text == "continued"
+                        assert llm.call_count == 2
+                        assert str(llm.last_messages).count(tool.output) == (
+                            0 if ephemeral else 1
+                        )
+                    if not ephemeral:
+                        store = agent.session_store
+                        await store.run(lambda: None)
+                        events = store.get_events("outcome")
+                        results = [
+                            e
+                            for e in events
+                            if e["type"] == "tool_result" and e.get("call_id") == job_id
+                        ]
+                        assert len(results) == 1 and results[0]["output"] == tool.output
+                        assert results[0]["turn_index"] == 1
+                        assert results[0]["event_id"] < next(
+                            e["event_id"]
+                            for e in events
+                            if e["type"] == "processing_end" and e["turn_index"] == 1
+                        )
+                        assert str(replay_conversation(events)).count(tool.output) == 1
+                        assert (
+                            str(store.load_conversation("outcome")).count(tool.output)
+                            == 1
+                        )
+                        session_path = store.path
+                    if case == "cold":
+                        assert llm.call_count == 1
+                finally:
+                    tool.release.set()
+                    await asyncio.gather(failed_task, return_exceptions=True)
+                    if following is not None:
+                        await asyncio.gather(following, return_exceptions=True)
+                    agent.output_router.remove_secondary(capture)
+            if case == "cold":
+                resumed_llm = ScriptedLLM(["continued after resume"])
+                async with await Terrarium.resume(
+                    str(session_path), llm=resumed_llm
+                ) as resumed:
+                    restored = resumed.list_creatures()[0]
+                    assert (
+                        await restored.run("continue")
+                    ).text == "continued after resume"
+                    assert str(resumed_llm.last_messages).count(tool.output) == 1
+
         legacy_image = tmp_path / "legacy-image.png"
         Image.new("RGB", (2, 2), "red").save(legacy_image)
         repair_command = RepairImagesCommand()
