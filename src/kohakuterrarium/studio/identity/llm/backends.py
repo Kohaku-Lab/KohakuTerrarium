@@ -118,7 +118,7 @@ def save_backend_record(
     *,
     api_dialect: str | None | _Unset = _Unset.VALUE,
 ) -> LLMBackend:
-    """Save a backend, preserving its dialect override unless supplied."""
+    """Save a backend, retaining an omitted dialect only for OpenAI."""
     if not name or not backend_type:
         raise ValueError("Name and backend type are required")
     if backend_type not in BUILTIN_BACKEND_TYPES and not package_backend(backend_type):

@@ -205,7 +205,7 @@ class ConfigEdit:
                 base_url=values["base_url"].strip(),
                 api_key_env=values["api_key_env"].strip(),
             ),
-            preserve_api_dialect=values["backend_type"] == "openai",
+            preserve_api_dialect=True,
         )
         shell.app.notify(f"provider {new} saved", "success")
 

@@ -34,6 +34,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     get_profile,
     list_all,
+    load_backends,
     load_profiles,
     profile_to_identifier,
     resolve_controller_llm,
@@ -1189,6 +1190,18 @@ class TestApiDialect:
         save_backend(backend)
         assert get_profile("team/override").selected_api_dialect is None
 
+    @pytest.mark.parametrize("transport", ["anthropic", "codex"])
+    def test_omitted_dialect_is_not_carried_to_native_transport(self, transport):
+        save_backend(LLMBackend("team", "openai", api_dialect="gemini"))
+
+        save_backend(LLMBackend("team", transport), preserve_api_dialect=True)
+
+        saved = load_backends()["team"]
+        assert saved.backend_type == transport
+        assert saved.api_dialect is None
+        with pytest.raises(ConfigError, match="api_dialect"):
+            save_backend(LLMBackend("team", transport, api_dialect="gemini"))
+
     def test_fixed_backend_dialect_is_rejected_but_preset_override_works(self):
         with pytest.raises(ConfigError, match="fixed built-in provider"):
             save_backend(LLMBackend("gemini", "openai", api_dialect="generic"))
@@ -1205,7 +1218,7 @@ class TestApiDialect:
         original = path.read_bytes()
         backend.backend_type = "anthropic"
         with pytest.raises(ConfigError, match="api_dialect"):
-            save_backend(backend)
+            save_backend(backend, preserve_api_dialect=True)
         with pytest.raises(ConfigError, match="api_dialect"):
             save_profile(LLMPreset("override", "m", "anthropic", api_dialect="generic"))
         assert path.read_bytes() == original

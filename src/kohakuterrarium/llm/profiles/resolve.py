@@ -90,7 +90,7 @@ logger = get_logger(__name__)
 
 @profile_update()
 def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> None:
-    """Persist a user provider after normalizing its backend type."""
+    """Persist a provider, optionally retaining an omitted OpenAI dialect."""
     backend.backend_type = validate_backend_type(backend.backend_type)
     validate_persistable_backend_dialect(backend)
     if (
@@ -101,7 +101,12 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
     data = _load_yaml()
     backends = load_backends(include_remote=False)
     previous = backends.get(backend.name)
-    if preserve_api_dialect and backend.api_dialect is None and previous:
+    if (
+        preserve_api_dialect
+        and backend.backend_type == "openai"
+        and backend.api_dialect is None
+        and previous
+    ):
         backend = replace(backend, api_dialect=previous.api_dialect)
     presets = load_presets(include_remote=False)
     backends[backend.name] = backend
