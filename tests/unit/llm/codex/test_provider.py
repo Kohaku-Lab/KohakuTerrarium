@@ -534,13 +534,15 @@ class TestSessionIdHeaderGating:
         assert "session_id" in kw["extra_headers"]
 
 
-async def _http_turn(tools=None, usage=None) -> tuple[dict, dict]:
+async def _http_turn(
+    tools=None, usage=None, *, response_fields=None
+) -> tuple[dict, dict]:
     """Run one Codex HTTP turn through the real SDK; return (request body, usage)."""
     bodies = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         bodies.append(json.loads(request.content))
-        response = {"id": "r1", "output": []}
+        response = {"id": "r1", "output": [], **(response_fields or {})}
         if usage is not None:
             response["usage"] = usage
         completed = {"type": "response.completed", "response": response}
@@ -559,7 +561,7 @@ async def _http_turn(tools=None, usage=None) -> tuple[dict, dict]:
             pass
     finally:
         await p.close()
-    assert len(bodies) == 1
+        assert len(bodies) == 1
     return bodies[0], p.last_usage
 
 
@@ -603,6 +605,31 @@ class TestHttpToolsField:
                 "strict": False,
             }
         ]
+
+
+class TestHttpTerminalStatus:
+    """The terminal event confirms completion unless its status contradicts it."""
+
+    @pytest.mark.parametrize("status", [None, "completed"])
+    async def test_optional_status_accepts_completion(self, status):
+        await _http_turn(response_fields={"status": status})
+
+    @pytest.mark.parametrize(
+        "status,code",
+        [
+            ("failed", "response_failed"),
+            ("incomplete", "response_incomplete"),
+            ("cancelled", "response_unconfirmed"),
+            ("queued", "response_unconfirmed"),
+            ("in_progress", "response_unconfirmed"),
+            ("unexpected", "response_unconfirmed"),
+        ],
+    )
+    async def test_conflicting_status_is_not_success(self, status, code):
+        with pytest.raises(cp.ResponseStreamError) as caught:
+            await _http_turn(response_fields={"status": status})
+        assert caught.value.code == code
+        assert caught.value.response_outcome["retry_safety"] == "no_retry"
 
 
 class TestHttpUsage:

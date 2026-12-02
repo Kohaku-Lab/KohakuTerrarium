@@ -126,11 +126,14 @@ def process_codex_event(
         case "response.completed":
             resp = getattr(event, "response", None)
             status = getattr(resp, "status", None)
-            if validate_outcome and status != "completed":
-                code = (
-                    "response_failed" if status == "failed" else "response_incomplete"
-                )
-                raise ResponseStreamError(code)
+            # The completed event is the confirmation; response.status is
+            # optional. Only an explicit contradictory status invalidates it.
+            if validate_outcome and status not in (None, "completed"):
+                if status == "failed":
+                    raise ResponseStreamError("response_failed")
+                if status == "incomplete":
+                    raise ResponseStreamError("response_incomplete")
+                raise ResponseStreamError()
             if resp:
                 u = getattr(resp, "usage", None)
                 if u:
