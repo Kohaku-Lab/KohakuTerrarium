@@ -220,15 +220,15 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             self._start_interrupt_finalizer(job_id)
         return True
 
-    def _release_direct_collectors(self) -> None:
-        """Hand cancelled, uncollected jobs to finalizers when their turn exits."""
+    def _release_direct_collectors(self, *, settle_uncollected: bool = False) -> None:
+        """Hand cancelled or explicitly abandoned collectors' jobs to finalizers."""
         for job_id, meta in self._direct_job_meta.items():
             if meta.get("settlement_owner") != "collector":
                 continue
             meta["settlement_owner"] = "unclaimed"
             handle = self._active_handles.get(job_id)
             if (
-                meta.get("cancel_requested")
+                (settle_uncollected or meta.get("cancel_requested"))
                 and handle is not None
                 and not handle.promoted
             ):

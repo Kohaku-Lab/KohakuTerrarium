@@ -290,11 +290,13 @@ class _FakeResponses:
     async def create(self, **kwargs):
         self.kwargs = kwargs
 
-        async def _empty():
-            if False:  # pragma: no cover - make this an async generator
-                yield
+        async def _completed():
+            yield SimpleNamespace(
+                type="response.completed",
+                response=SimpleNamespace(status="completed"),
+            )
 
-        return _empty()
+        return _completed()
 
 
 class _FakeClient:
@@ -314,9 +316,11 @@ class _TokenExpiredError(Exception):
         }
 
 
-async def _empty_stream():
-    if False:  # pragma: no cover - make this an async generator
-        yield
+async def _completed_stream():
+    yield SimpleNamespace(
+        type="response.completed",
+        response=SimpleNamespace(status="completed"),
+    )
 
 
 class _ScriptedResponses:
@@ -367,7 +371,7 @@ class TestUnauthorizedRecovery:
         p = CodexOAuthProvider(model="gpt-x")
         p._tokens = stale
         p._rebuild_client = lambda: None
-        p._client = _ScriptedClient([_TokenExpiredError(), _empty_stream])
+        p._client = _ScriptedClient([_TokenExpiredError(), _completed_stream])
         session = _FakeWSSession()
         p._ws_session = session
 
@@ -399,7 +403,7 @@ class TestUnauthorizedRecovery:
         p = CodexOAuthProvider(model="gpt-x")
         p._tokens = stale
         p._rebuild_client = lambda: None
-        p._client = _ScriptedClient([_TokenExpiredError(), _empty_stream])
+        p._client = _ScriptedClient([_TokenExpiredError(), _completed_stream])
         refresh_calls: list[CodexTokens] = []
 
         async def _refresh(tokens):
@@ -530,13 +534,15 @@ class TestSessionIdHeaderGating:
         assert "session_id" in kw["extra_headers"]
 
 
-async def _http_turn(tools=None, usage=None) -> tuple[dict, dict]:
+async def _http_turn(
+    tools=None, usage=None, *, response_fields=None
+) -> tuple[dict, dict]:
     """Run one Codex HTTP turn through the real SDK; return (request body, usage)."""
     bodies = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         bodies.append(json.loads(request.content))
-        response = {"id": "r1", "output": []}
+        response = {"id": "r1", "output": [], **(response_fields or {})}
         if usage is not None:
             response["usage"] = usage
         completed = {"type": "response.completed", "response": response}
@@ -555,7 +561,7 @@ async def _http_turn(tools=None, usage=None) -> tuple[dict, dict]:
             pass
     finally:
         await p.close()
-    assert len(bodies) == 1
+        assert len(bodies) == 1
     return bodies[0], p.last_usage
 
 
@@ -599,6 +605,31 @@ class TestHttpToolsField:
                 "strict": False,
             }
         ]
+
+
+class TestHttpTerminalStatus:
+    """The terminal event confirms completion unless its status contradicts it."""
+
+    @pytest.mark.parametrize("status", [None, "completed"])
+    async def test_optional_status_accepts_completion(self, status):
+        await _http_turn(response_fields={"status": status})
+
+    @pytest.mark.parametrize(
+        "status,code",
+        [
+            ("failed", "response_failed"),
+            ("incomplete", "response_incomplete"),
+            ("cancelled", "response_unconfirmed"),
+            ("queued", "response_unconfirmed"),
+            ("in_progress", "response_unconfirmed"),
+            ("unexpected", "response_unconfirmed"),
+        ],
+    )
+    async def test_conflicting_status_is_not_success(self, status, code):
+        with pytest.raises(cp.ResponseStreamError) as caught:
+            await _http_turn(response_fields={"status": status})
+        assert caught.value.code == code
+        assert caught.value.response_outcome["retry_safety"] == "no_retry"
 
 
 class TestHttpUsage:
@@ -768,6 +799,194 @@ class _Ev:
         self.__dict__.update(kwargs)
 
 
+class TestHTTPResponseOutcomes:
+    def _provider(self, create):
+        provider = CodexOAuthProvider(
+            model="test", api_key="test", base_url="https://test.invalid/v1"
+        )
+        provider._client = SimpleNamespace(responses=SimpleNamespace(create=create))
+        return provider
+
+    @pytest.mark.parametrize(
+        "terminal,code",
+        [
+            ("eof", "response_unconfirmed"),
+            ("done", "response_unconfirmed"),
+            ("response.failed", "response_failed"),
+            ("response.incomplete", "response_incomplete"),
+        ],
+    )
+    @pytest.mark.parametrize("text", ["", "partial answer"])
+    async def test_wire_failure_preserves_text_without_resubmission(
+        self, terminal, code, text
+    ):
+        def sse(event):
+            return f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
+
+        payload = (
+            sse({"type": "response.output_text.delta", "delta": text}) if text else ""
+        )
+        if terminal == "done":
+            payload += "data: [DONE]\n\n"
+        elif terminal != "eof":
+            payload += sse(
+                {
+                    "type": terminal,
+                    "response": {
+                        "id": "r1",
+                        "output": [],
+                        "status": terminal.split(".")[1],
+                    },
+                }
+            )
+        submissions = []
+
+        def respond(request):
+            submissions.append(request.method)
+            return httpx.Response(
+                200, headers={"content-type": "text/event-stream"}, content=payload
+            )
+
+        provider = CodexOAuthProvider(model="m", api_key="sk", base_url="https://h/v1")
+        await provider.ensure_authenticated()
+        provider._client = provider._client.with_options(
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
+        )
+        chunks = []
+        try:
+            with pytest.raises(cp.ResponseStreamError) as caught:
+                async for chunk in provider.chat([{"role": "user", "content": "hi"}]):
+                    chunks.append(chunk)
+            assert caught.value.code == code
+            assert caught.value.response_outcome["retry_safety"] == "no_retry"
+            assert "".join(chunks) == text
+            assert submissions == ["POST"]
+            assert provider.last_usage == {}
+        finally:
+            await provider.close()
+
+    async def test_completed_without_usage_clears_previous_usage(self):
+        streams = [
+            [
+                _Ev(
+                    type="response.completed",
+                    response=_Ev(
+                        status="completed",
+                        usage=_Ev(
+                            input_tokens=10,
+                            output_tokens=2,
+                            total_tokens=12,
+                            input_tokens_details=None,
+                        ),
+                    ),
+                )
+            ],
+            [_Ev(type="response.completed", response=_Ev(status="completed"))],
+        ]
+
+        async def create(**kwargs):
+            events = streams.pop(0)
+
+            async def stream():
+                for event in events:
+                    yield event
+
+            return stream()
+
+        provider = self._provider(create)
+        [chunk async for chunk in provider.chat([{"role": "user", "content": "hi"}])]
+        assert provider.last_usage["total_tokens"] == 12
+        [chunk async for chunk in provider.chat([{"role": "user", "content": "hi"}])]
+        assert provider.last_usage == {}
+
+    @pytest.mark.parametrize(
+        "terminal,close_error,expected",
+        [
+            ("completed", None, None),
+            ("eof", None, "response_unconfirmed"),
+            ("failed", OSError, "response_failed"),
+            ("incomplete", OSError, "response_incomplete"),
+            ("eof", OSError, "response_unconfirmed"),
+            ("completed", OSError, None),
+            ("completed", asyncio.CancelledError, None),
+            ("cancelled", OSError, "cancelled"),
+            ("transport", OSError, "response_unconfirmed"),
+            ("timeout", None, "response_unconfirmed"),
+        ],
+    )
+    async def test_stream_cleanup_preserves_primary_outcome(
+        self, terminal, close_error, expected, caplog
+    ):
+        terminals = {
+            "completed": _Ev(
+                type="response.completed", response=_Ev(status="completed")
+            ),
+            "failed": _Ev(type="response.failed"),
+            "incomplete": _Ev(type="response.incomplete"),
+            "eof": None,
+            "cancelled": asyncio.CancelledError(),
+            "transport": httpx.ReadError("read failed"),
+            "timeout": TimeoutError("read timed out"),
+        }
+
+        class _ProbeStream:
+            def __init__(self):
+                self.events = iter(
+                    [
+                        _Ev(type="response.output_text.delta", delta="partial"),
+                        terminals[terminal],
+                    ]
+                )
+                self.closed = 0
+
+            def __aiter__(self):
+                return self
+
+            async def __anext__(self):
+                event = next(self.events, None)
+                if isinstance(event, BaseException):
+                    raise event
+                if event is None:
+                    raise StopAsyncIteration
+                return event
+
+            async def aclose(self):
+                self.closed += 1
+                if close_error is not None:
+                    raise close_error("close failed")
+
+        stream = _ProbeStream()
+        calls = 0
+
+        async def create(**kwargs):
+            nonlocal calls
+            calls += 1
+            return stream
+
+        provider = self._provider(create)
+        chunks = []
+
+        async def collect():
+            async for chunk in provider.chat([{"role": "user", "content": "hi"}]):
+                chunks.append(chunk)
+
+        if expected == "cancelled":
+            with pytest.raises(asyncio.CancelledError):
+                await collect()
+        elif expected is not None:
+            with pytest.raises(cp.ResponseStreamError) as caught:
+                await collect()
+            assert caught.value.code == expected
+            if terminal in {"transport", "timeout"}:
+                assert caught.value.__cause__ is terminals[terminal]
+        else:
+            await collect()
+        assert chunks == ["partial"]
+        assert calls == stream.closed == 1
+        if close_error is not None:
+            assert "Codex response stream cleanup failed" in caplog.text
+
+
 class TestReasoningCapture:
     """Codex must retain Responses reasoning text for snapshot persistence."""
 
@@ -903,11 +1122,10 @@ class _FakeWSResponses:
     async def create(self, **kwargs):
         self.kwargs = kwargs
 
-        async def _empty():
-            if False:  # pragma: no cover - async generator shape
-                yield
+        async def _completed():
+            yield _Ev(type="response.completed", response=_Ev(status="completed"))
 
-        return _empty()
+        return _completed()
 
 
 class _FakeWSClient:

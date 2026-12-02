@@ -3,6 +3,7 @@
 from copy import deepcopy
 from typing import Any
 
+from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -28,15 +29,29 @@ async def begin_assistant(controller: Any) -> None:
         await router.emit(OutputEvent(type="assistant_round_start", payload={}))
 
 
+async def record_incomplete_assistant(
+    controller: Any, content: str, error: ResponseStreamError
+) -> None:
+    """Retain text received before a typed response stream failure."""
+    if not content:
+        return
+    controller._completed_assistant_message = controller.conversation.append(
+        "assistant", content, metadata={"response_outcome": error.response_outcome}
+    )
+    await end_assistant(controller)
+
+
 async def end_assistant(controller: Any) -> None:
     """Emit a detached copy of the captured assistant message after post-hooks."""
     captured = controller._completed_assistant_message
     router = controller.output_router
     if captured is None or router is None:
         return
+    message = deepcopy(captured.to_dict())
+    if "response_outcome" in captured.metadata:
+        message["metadata"] = {
+            "response_outcome": deepcopy(captured.metadata["response_outcome"])
+        }
     await router.emit(
-        OutputEvent(
-            type="assistant_message",
-            payload={"message": deepcopy(captured.to_dict())},
-        )
+        OutputEvent(type="assistant_message", payload={"message": message})
     )

@@ -9,9 +9,11 @@ from kohakuterrarium.core.controller.controller import Controller, ControllerCon
 from kohakuterrarium.core.controller.messages import (
     begin_assistant,
     end_assistant,
+    record_incomplete_assistant,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
@@ -88,6 +90,48 @@ class TestBeginAssistant:
         assert controller._completed_assistant_message is None
 
 
+class TestIncompleteAssistant:
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ResponseStreamError(code)
+            for code in (
+                "response_unconfirmed",
+                "response_failed",
+                "response_incomplete",
+            )
+        ],
+    )
+    @pytest.mark.parametrize("content", ["", "partial"])
+    async def test_capture_keeps_partial_content_without_protocol_state(
+        self, error, content
+    ):
+        recorder = OutputRecorder()
+        controller = _controller(router=recorder)
+        controller.conversation.append(
+            "user",
+            "draw",
+            metadata={"turn_index": 2, "branch_id": 3, "origin_known": True},
+        )
+        await begin_assistant(controller)
+        await record_incomplete_assistant(controller, content, error)
+        if not content:
+            assert controller._completed_assistant_message is None
+            assert _event_types(recorder) == ["assistant_round_start"]
+            return
+        message = controller._completed_assistant_message
+        assert message.get_text_content() == content
+        assert message.metadata == {"response_outcome": error.response_outcome}
+        assert not message.tool_calls and not message.extra_fields
+        payload = _message_payload(recorder)
+        assert payload["metadata"] == message.metadata
+        assert "metadata" not in controller.conversation.to_messages()[-1]
+        assert (
+            controller.conversation.snapshot_messages()[-1]["metadata"]
+            == message.metadata
+        )
+
+
 class TestEndAssistant:
     async def test_emits_detached_copy_with_parts_calls_and_extras(self):
         recorder = OutputRecorder()
@@ -96,6 +140,7 @@ class TestEndAssistant:
         controller = _controller(router=recorder)
         controller.conversation = conversation
         controller._completed_assistant_message = captured
+        captured.metadata["unrelated"] = "internal-only"
         original = deepcopy(captured.to_dict())
 
         await end_assistant(controller)
@@ -110,6 +155,7 @@ class TestEndAssistant:
         assert payload["tool_calls"][0]["id"] == "c1"
         assert payload["tool_calls"][0]["function"]["name"] == "echo"
         assert payload["reasoning_content"] == "think"
+        assert "metadata" not in payload
         assert "[image]" not in str(payload["content"])
         assert payload["content"] != "[generated image]"
 

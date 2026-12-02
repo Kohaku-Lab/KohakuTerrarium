@@ -260,6 +260,7 @@ def replay_assistant_event(
             if not event.get("_assistant_projected"):
                 return
             message = deepcopy(event["message"])
+            internal_metadata = message.pop("metadata", {})
             if include_metadata:
                 message["metadata"] = {
                     "event_id": event.get(
@@ -268,6 +269,10 @@ def replay_assistant_event(
                     "turn_index": event.get("turn_index"),
                     "branch_id": event.get("branch_id"),
                 }
+                if isinstance(internal_metadata, dict) and isinstance(
+                    outcome := internal_metadata.get("response_outcome"), dict
+                ):
+                    message["metadata"]["response_outcome"] = outcome
             messages.append(message)
         case "assistant_image":
             part = ImagePart(

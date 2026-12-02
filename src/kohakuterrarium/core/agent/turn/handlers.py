@@ -205,6 +205,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Reset state at the start of a new processing cycle."""
         self._interrupt_requested = False
         controller._interrupted = False
+        self._last_turn_text = []
         # Fresh turn — forget the previous turn's backgrounded jobs so the
         # output-wiring guard only defers on work THIS turn spawns.
         self._turn_dispatched_bg = set()
@@ -707,6 +708,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         event: TriggerEvent,
         controller: Controller,
         all_round_text: list[str],
+        *,
+        publish_content: bool = True,
     ) -> None:
         """Finalize: flush output, notify processing end."""
         await self._flush_output()
@@ -767,7 +770,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # resolver is responsible for never raising back into this path;
         # we still wrap defensively so a buggy resolver can't break the
         # creature's main loop.
-        await self._emit_output_wiring(event)
+        await self._emit_output_wiring(event, publish_content=publish_content)
 
     def _maybe_trigger_compact(self, controller: Controller) -> None:
         """Fire auto-compact if the last LLM call hit the threshold.
