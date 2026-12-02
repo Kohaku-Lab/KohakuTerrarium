@@ -70,8 +70,10 @@ export function freeName(name, provider, presets) {
 
 /** An unsaved user preset copied from `base`, variation groups included. */
 export function cloneOf(base, presets, provider = providerOf(base)) {
+  const copy = JSON.parse(JSON.stringify(base))
+  delete copy.effective_api_dialect
   return {
-    ...JSON.parse(JSON.stringify(base)),
+    ...copy,
     provider,
     name: freeName(base.name, provider, presets),
     source: "user",

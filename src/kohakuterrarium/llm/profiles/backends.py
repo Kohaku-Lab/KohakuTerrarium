@@ -26,6 +26,7 @@ from kohakuterrarium.llm.catalog_endpoints import (
     catalog_kind,
 )
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR, PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
@@ -384,7 +385,9 @@ def load_backends(*, include_remote: bool = True) -> dict[str, LLMBackend]:
     if isinstance(user_backends, dict):
         for name, bdata in user_backends.items():
             if isinstance(bdata, dict):
-                backends[name] = LLMBackend.from_dict(name, bdata)
+                backend = LLMBackend.from_dict(name, bdata)
+                validate_persistable_backend_dialect(backend)
+                backends[name] = backend
 
     # Both flat schemas carried transport settings inline. A nested provider
     # bucket has preset dictionaries rather than a string model ID.
@@ -431,6 +434,22 @@ def package_provider_records() -> dict[str, LLMBackend]:
     except ConfigError as exc:
         logger.error("Package LLM backends unavailable", error=str(exc))
         return {}
+
+
+def validate_persistable_backend_dialect(backend: LLMBackend) -> None:
+    """Validate an explicit dialect in a user provider record."""
+    validate_api_dialect(
+        backend.api_dialect, _normalize_backend_type(backend.backend_type)
+    )
+    if (
+        backend.api_dialect is not None
+        and backend.name in _BUILTIN_PROVIDER_NAMES
+        and backend.name not in CATALOG_ENDPOINTS
+    ):
+        raise ConfigError(
+            f"Cannot set api_dialect on fixed built-in provider {backend.name!r}; "
+            "set it on a preset instead."
+        )
 
 
 def validate_backend_type(backend_type: str) -> str:

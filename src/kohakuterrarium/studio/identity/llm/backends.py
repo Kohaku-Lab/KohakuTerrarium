@@ -8,6 +8,7 @@ this module validates and orchestrates Studio operations.
 from typing import Any
 
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
+from kohakuterrarium.llm.dialect import configured_api_dialect
 from kohakuterrarium.llm.discovery import supports_discovery
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP, backend_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -27,6 +28,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     save_backend,
 )
+from kohakuterrarium.studio.identity.llm import _Unset
 
 
 def list_backend_types() -> list[dict[str, Any]]:
@@ -82,6 +84,10 @@ def list_backends() -> list[dict[str, Any]]:
                 "name": name,
                 "backend_type": backend.backend_type,
                 "base_url": backend.base_url or "",
+                "api_dialect": backend.api_dialect,
+                "effective_api_dialect": configured_api_dialect(
+                    backend.backend_type, backend.api_dialect, backend.base_url
+                ),
                 "api_key_env": backend.api_key_env or "",
                 "provider_name": backend.provider_name or "",
                 "provider_native_tools": list(backend.provider_native_tools),
@@ -109,8 +115,10 @@ def save_backend_record(
     api_key_env: str = "",
     provider_name: str = "",
     provider_native_tools: list[str] | None = None,
+    *,
+    api_dialect: str | None | _Unset = _Unset.VALUE,
 ) -> LLMBackend:
-    """Validate and persist a backend, raising ``ValueError`` for bad input."""
+    """Save a backend, preserving its dialect override unless supplied."""
     if not name or not backend_type:
         raise ValueError("Name and backend type are required")
     if backend_type not in BUILTIN_BACKEND_TYPES and not package_backend(backend_type):
@@ -122,8 +130,9 @@ def save_backend_record(
         api_key_env=api_key_env or "",
         provider_name=provider_name or "",
         provider_native_tools=list(provider_native_tools or []),
+        api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
     )
-    save_backend(backend)
+    save_backend(backend, preserve_api_dialect=api_dialect is _Unset.VALUE)
     invalidate_discovery(name)
     return backend
 

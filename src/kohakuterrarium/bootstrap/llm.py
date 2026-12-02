@@ -318,6 +318,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
         from kohakuterrarium.llm.openai.provider import OpenAIProvider
 
         provider = OpenAIProvider(
+            api_dialect=profile.selected_api_dialect,
             api_key=api_key,
             base_url=base_url,
             model=profile.model,

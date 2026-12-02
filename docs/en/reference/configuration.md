@@ -1018,6 +1018,34 @@ Canonical `backend_type` values are:
 
 Legacy `codex-oauth` is accepted for back-compat and normalized to `codex`.
 
+For `backend_type: openai`, set `api_dialect` when a gateway's URL does not
+identify the request format it expects. A preset overrides its backend; if
+neither sets a dialect, existing endpoint detection applies. Use `generic`
+explicitly to turn off vendor-specific handling, even on a recognized URL.
+
+```yaml
+backends:
+  gateway:
+    backend_type: openai
+    base_url: https://gateway.example/v1
+    api_key_env: GATEWAY_API_KEY
+    api_dialect: generic
+presets:
+  gateway:
+    Gemini:
+      model: google-ai-studio/gemini-4-argon
+      api_dialect: gemini
+    Other:
+      model: other-model
+```
+
+`gemini` omits the session cache key, restores tool-call thought signatures,
+and moves tool-result images to a user message; `anthropic` applies
+Anthropic cache markers to Chat Completions; `opencode-go` enables Go session
+routing. These settings do not change credentials or select a native client.
+In Settings, choose **Auto-detect** on a backend or **Inherit** on a preset to
+remove the explicit choice.
+
 Built-in provider names (`codex`, `openai`, `openrouter`, `anthropic`,
 `gemini`, `mimo`, `kimi-code`, `glm-coding`) cannot be deleted; their
 base URLs and `api_key_env` values are fixed via built-in defaults.

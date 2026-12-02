@@ -11,12 +11,9 @@ from uuid import uuid4
 from openai import AsyncOpenAI
 
 from kohakuterrarium import __version__
-from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
+from kohakuterrarium.llm.dialect import resolve_api_dialect
 from kohakuterrarium.llm.responses import ws_options
-from kohakuterrarium.llm.anthropic.cache import (
-    apply_anthropic_cache_markers,
-    is_anthropic_endpoint,
-)
+from kohakuterrarium.llm.anthropic.cache import apply_anthropic_cache_markers
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -32,7 +29,6 @@ from kohakuterrarium.llm.openai.helpers import (
     delta_field,
     delta_field_present,
     extract_usage,
-    is_gemini_endpoint,
     log_token_usage,
     merge_reasoning_detail_stream,
     move_tool_result_images,
@@ -96,6 +92,7 @@ class OpenAIProvider(BaseLLMProvider):
         echo_reasoning: bool = True,
         retry_policy: RetryPolicy | dict[str, Any] | None = None,
         websocket_mode: bool = False,
+        api_dialect: str | None = None,
     ):
         """Configure the client, using max_retries when retry_policy is omitted."""
         super().__init__(
@@ -129,8 +126,8 @@ class OpenAIProvider(BaseLLMProvider):
         self._last_usage: dict[str, int] = {}
         self._last_assistant_extra_fields: dict[str, Any] = {}
         self.prompt_cache_key: str | None = None
-        # Retain the endpoint string because cache detection cannot rely on SDK internals.
         self.base_url: str = base_url or ""
+        self.api_dialect = resolve_api_dialect(api_dialect, self.base_url)
 
         if not api_key:
             raise ValueError(
@@ -138,15 +135,11 @@ class OpenAIProvider(BaseLLMProvider):
                 "Set OPENROUTER_API_KEY or OPENAI_API_KEY environment variable."
             )
 
-        self._go_session = (
-            uuid4().hex
-            if self.base_url.rstrip("/") == CATALOG_ENDPOINTS["opencode-go"]
-            else None
-        )
+        self._go_session = uuid4().hex if self.api_dialect == "opencode-go" else None
         self._client = self._new_client()
 
         # Report caching once at construction rather than on every request.
-        anthropic = is_anthropic_endpoint(self.base_url, None)
+        anthropic = self.api_dialect == "anthropic"
         disabled = bool(self.extra_body.get("disable_prompt_caching"))
         if anthropic and not disabled:
             logger.info("Anthropic prompt caching auto-enabled", base_url=self.base_url)
@@ -234,6 +227,7 @@ class OpenAIProvider(BaseLLMProvider):
         clone._go_session = self._go_session
         clone.prompt_cache_key = self.prompt_cache_key
         clone.base_url = self.base_url
+        clone.api_dialect = self.api_dialect
         clone._client = self._client
         clone.provider_name = getattr(self, "provider_name", clone.provider_name)
         clone.provider_native_tools = getattr(
@@ -302,13 +296,13 @@ class OpenAIProvider(BaseLLMProvider):
     def _prepare_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Resolve local images, strip internal fields, and add eligible cache markers."""
         messages = resolve_message_image_urls(messages)
-        if is_gemini_endpoint(self.base_url):
+        if self.api_dialect == "gemini":
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
         messages = strip_internal_message_fields(messages)
         messages = strip_kt_extras(messages)
         messages = normalize_stateful_assistant_fields(messages)
-        if not is_anthropic_endpoint(self.base_url, None):
+        if self.api_dialect != "anthropic":
             return messages
         if self.extra_body.get("disable_prompt_caching"):
             return messages
@@ -335,7 +329,7 @@ class OpenAIProvider(BaseLLMProvider):
                 }
             }
         # Gemini's OpenAI-compatible endpoint rejects unknown request fields.
-        if not self.prompt_cache_key or is_gemini_endpoint(self.base_url):
+        if not self.prompt_cache_key or self.api_dialect == "gemini":
             return {}
         return {"prompt_cache_key": self.prompt_cache_key}
 

@@ -7,8 +7,13 @@ import httpx
 import pytest
 
 from kohakuterrarium.builtins.ktui.config_edit import TRANSPORTS, ConfigEdit, model_rows
-from kohakuterrarium.llm.profiles.resolve import load_presets, save_profile
-from kohakuterrarium.llm.profiles.types import LLMPreset
+from kohakuterrarium.llm.profiles.resolve import (
+    load_backends,
+    load_presets,
+    save_backend,
+    save_profile,
+)
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES
 
 
@@ -71,6 +76,7 @@ async def test_model_edit_keeps_fields_the_form_does_not_show():
             provider="openai",
             max_context=300000,
             context_window=400000,
+            api_dialect="gemini",
             variation_groups={"reasoning": {"high": {"reasoning_effort": "high"}}},
         )
     )
@@ -95,3 +101,26 @@ async def test_model_edit_keeps_fields_the_form_does_not_show():
     saved = load_presets()[("openai", "wide")]
     assert (saved.max_context, saved.context_window) == (350000, 400000)
     assert list(saved.variation_groups) == ["reasoning"]
+    assert saved.api_dialect == "gemini"
+
+
+async def test_provider_edit_preserves_dialect():
+    save_backend(LLMBackend(name="relay", backend_type="openai", api_dialect="gemini"))
+    shell = SimpleNamespace(
+        panel=AsyncMock(return_value="edit"),
+        forms=SimpleNamespace(
+            ask=AsyncMock(
+                return_value={
+                    "name": "relay",
+                    "backend_type": "openai",
+                    "base_url": "https://relay.example/v1",
+                    "api_key_env": "",
+                }
+            )
+        ),
+        app=Mock(),
+    )
+    await ConfigEdit(shell).provider("relay")
+    saved = load_backends()["relay"]
+    assert saved.base_url == "https://relay.example/v1"
+    assert saved.api_dialect == "gemini"

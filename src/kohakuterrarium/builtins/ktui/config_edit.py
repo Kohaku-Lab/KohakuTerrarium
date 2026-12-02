@@ -204,7 +204,8 @@ class ConfigEdit:
                 backend_type=values["backend_type"],
                 base_url=values["base_url"].strip(),
                 api_key_env=values["api_key_env"].strip(),
-            )
+            ),
+            preserve_api_dialect=True,
         )
         shell.app.notify(f"provider {new} saved", "success")
 
@@ -386,7 +387,7 @@ class ConfigEdit:
             updated.variation_groups = preset.variation_groups
             updated.context_window = preset.context_window
             updated.inherit_context_fold(preset)
-        save_profile(updated)
+        save_profile(updated, preserve_api_dialect=True)
         shell.app.notify(f"model {updated.provider}/{updated.name} saved", "success")
 
     # -- MCP ------------------------------------------------------------

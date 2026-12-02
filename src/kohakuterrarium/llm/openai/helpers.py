@@ -153,11 +153,6 @@ def normalize_stateful_assistant_fields(
     return normalized if changed else messages
 
 
-def is_gemini_endpoint(base_url: str | None) -> bool:
-    """True for Google's Gemini OpenAI-compatible endpoint."""
-    return "generativelanguage.googleapis.com" in (base_url or "")
-
-
 def tool_call_extra(tool_call: Any) -> dict[str, Any] | None:
     """Return a tool call's provider ``extra_content`` (Gemini thought signatures)."""
     value = delta_field(tool_call, "extra_content")

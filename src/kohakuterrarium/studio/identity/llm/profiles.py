@@ -7,8 +7,10 @@ canonical profile identity is ``(provider, name)``.
 
 from typing import Any
 
+from kohakuterrarium.llm.dialect import configured_api_dialect
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles.backend_registry import exclusive_to
+from kohakuterrarium.llm.profiles.backends import profile_snapshot
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
     LLMPreset,
@@ -24,8 +26,10 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
     set_default_model,
 )
+from kohakuterrarium.studio.identity.llm import _Unset
 
 
+@profile_snapshot()
 def list_profiles_payload() -> list[dict[str, Any]]:
     """Return every user-defined LLM profile as a Studio payload."""
     profiles = load_profiles()
@@ -38,6 +42,10 @@ def list_profiles_payload() -> list[dict[str, Any]]:
             "backend_type": p.backend_type,
             "exclusive_to": exclusive_to(p.backend_type),
             "base_url": p.base_url or "",
+            "api_dialect": presets[key].api_dialect if key in presets else None,
+            "effective_api_dialect": configured_api_dialect(
+                p.backend_type, p.selected_api_dialect, p.base_url
+            ),
             "api_key_env": p.api_key_env or "",
             "max_context": p.max_context,
             "context_window": p.context_window,
@@ -98,12 +106,14 @@ def save_profile_record(
     context_aliases: dict[str, int] | None = None,
     *,
     create_only: bool = False,
+    api_dialect: str | None | _Unset = _Unset.VALUE,
     catalog_model_id: str | None = None,
 ) -> LLMPreset:
     """Validate and persist a preset, raising ``ValueError`` for bad input.
 
     An omitted ``context_window`` keeps the one the stored or built-in preset has;
     so do its context aliases and a legacy ``context`` group it was folded from.
+    An omitted ``api_dialect`` preserves the override; ``None`` clears it.
     A create-only catalog save conflicts if another client saved a matching alias.
     """
     if not name or not model or not provider:
@@ -133,6 +143,7 @@ def save_profile_record(
         context_window=context_window,
         provider_native_tools=provider_native_tools,
         context_aliases=dict(context_aliases or {}),
+        api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
     )
     preset.inherit_context_fold(stored)
     if create_only:
@@ -144,7 +155,7 @@ def save_profile_record(
                 "A matching preset now exists. Refresh and choose the saved preset."
             )
         return result
-    save_profile(preset)
+    save_profile(preset, preserve_api_dialect=api_dialect is _Unset.VALUE)
     return preset
 
 

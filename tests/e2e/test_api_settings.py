@@ -233,6 +233,7 @@ class TestApiSettingsJourney:
                 "backend_type": "openai",
                 "base_url": "https://acme.example/v1",
                 "api_key_env": "ACME_API_KEY",
+                "api_dialect": "gemini",
             },
         )
         assert resp.status_code == 200
@@ -244,6 +245,8 @@ class TestApiSettingsJourney:
         backends = {b["name"]: b for b in resp.json()["backends"]}
         assert "acme" in backends
         assert backends["acme"]["base_url"] == "https://acme.example/v1"
+        assert backends["acme"]["api_dialect"] == "gemini"
+        assert backends["acme"]["effective_api_dialect"] == "gemini"
         assert backends["acme"]["built_in"] is False
         assert backends["acme"]["has_token"] is False
 
@@ -261,6 +264,8 @@ class TestApiSettingsJourney:
         resp = client.get("/api/settings/backends")
         backends = {b["name"]: b for b in resp.json()["backends"]}
         assert backends["acme"]["base_url"] == "https://acme.example/v2"
+        assert backends["acme"]["api_dialect"] == "gemini"
+        assert backends["acme"]["effective_api_dialect"] == "gemini"
 
         # ── 2. Identity: API key set + read ───────────────────────────
         # No keys stored yet.
@@ -350,6 +355,7 @@ class TestApiSettingsJourney:
                 "name": "acme-fast",
                 "model": "acme-model-1",
                 "provider": "acme",
+                "api_dialect": "generic",
                 "max_context": 64000,
                 "max_output": 8192,
             },
@@ -368,6 +374,8 @@ class TestApiSettingsJourney:
         assert profiles["acme-fast"]["model"] == "acme-model-1"
         assert profiles["acme-fast"]["provider"] == "acme"
         assert profiles["acme-fast"]["max_context"] == 64000
+        assert profiles["acme-fast"]["api_dialect"] == "generic"
+        assert profiles["acme-fast"]["effective_api_dialect"] == "generic"
 
         # Update it — re-POST changes the model id.
         resp = client.post(
@@ -383,7 +391,18 @@ class TestApiSettingsJourney:
         assert resp.status_code == 200
         resp = client.get("/api/settings/profiles")
         profiles = {p["name"]: p for p in resp.json()["profiles"]}
-        assert profiles["acme-fast"]["model"] == "acme-model-2"
+        edited = profiles["acme-fast"]
+        assert edited["model"] == "acme-model-2"
+        assert edited["api_dialect"] == "generic"
+        assert edited["effective_api_dialect"] == "generic"
+
+        assert client.post(
+            "/api/settings/profiles", json={**edited, "api_dialect": None}
+        ).is_success
+        inherited = client.get("/api/settings/profiles").json()["profiles"][0]
+        assert inherited["api_dialect"] is None
+        assert inherited["effective_api_dialect"] == "gemini"
+        assert client.post("/api/settings/profiles", json=inherited).is_success
 
         # A profile for an unknown provider is a hard 404.
         resp = client.post(
@@ -422,6 +441,26 @@ class TestApiSettingsJourney:
         assert resp.status_code == 200
         id_models = {(m["provider"], m["name"]): m for m in resp.json()}
         assert id_models[("acme", "acme-fast")]["is_default"] is True
+        assert id_models[("acme", "acme-fast")]["effective_api_dialect"] == "gemini"
+
+        acme = next(
+            b
+            for b in client.get("/api/settings/backends").json()["backends"]
+            if b["name"] == "acme"
+        )
+        assert client.post(
+            "/api/settings/backends", json={**acme, "api_dialect": None}
+        ).is_success
+        cleared = next(
+            b
+            for b in client.get("/api/settings/backends").json()["backends"]
+            if b["name"] == "acme"
+        )
+        assert cleared["api_dialect"] is None
+        assert cleared["effective_api_dialect"] == "generic"
+        saved_profile = client.get("/api/settings/profiles").json()["profiles"][0]
+        assert saved_profile["api_dialect"] is None
+        assert saved_profile["effective_api_dialect"] == "generic"
 
         # Native-tools metadata is a fixed catalog the Settings page
         # renders for the per-creature native-tool toggles.

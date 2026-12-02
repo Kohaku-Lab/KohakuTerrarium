@@ -10,6 +10,7 @@ vi.mock("@/utils/i18n", () => ({
 }))
 
 import ModelEditor from "./ModelEditor.vue"
+import { cloneOf } from "./presetModel"
 
 const BUILTIN = {
   name: "claude-opus-4.8",
@@ -37,7 +38,73 @@ function mountEditor(props) {
 const action = (wrapper, name) => wrapper.find(`[data-action="${name}"]`)
 const defaultTag = (wrapper) => wrapper.find("[data-default-tag]")
 
+const DIALECT_BACKENDS = [
+  { name: "gateway", backend_type: "openai" },
+  { name: "another-gateway", backend_type: "openai" },
+  { name: "anthropic", backend_type: "anthropic" },
+]
+const DIALECT_PRESET = {
+  ...USER,
+  provider: "gateway",
+  api_dialect: null,
+  effective_api_dialect: "gemini",
+}
+const dialectField = (wrapper) => wrapper.findComponent({ name: "ApiDialectField" })
+
 describe("ModelEditor", () => {
+  it("saves a raw preset dialect, including null for inherit, without saving the effective value", async () => {
+    const wrapper = mountEditor({
+      preset: DIALECT_PRESET,
+      mode: "edit",
+      backends: DIALECT_BACKENDS,
+    })
+    const field = dialectField(wrapper)
+    await wrapper.vm.$nextTick()
+    expect(field.get(".el-select__selected-item.el-select__placeholder").text()).toBe(
+      "settings.apiDialect.inherit",
+    )
+    expect(field.get("[data-effective-api-dialect]").exists()).toBe(true)
+    const options = field.findAllComponents({ name: "ElOption" })
+    await options.find((option) => option.props("value") === "generic").trigger("click")
+    await action(wrapper, "save").trigger("click")
+    await options[0].trigger("click")
+    await action(wrapper, "save").trigger("click")
+    const payloads = wrapper.emitted("save").map(([payload]) => payload)
+    expect(payloads.map((payload) => payload.api_dialect)).toEqual(["generic", null])
+    for (const payload of payloads) expect(payload).not.toHaveProperty("effective_api_dialect")
+    wrapper.unmount()
+  })
+
+  it("shows the dialect read-only for an OpenAI built-in preset", () => {
+    const wrapper = mountEditor({
+      preset: DIALECT_PRESET,
+      mode: "view",
+      backends: DIALECT_BACKENDS,
+    })
+    expect(dialectField(wrapper).getComponent({ name: "ElSelect" }).props("disabled")).toBe(true)
+    expect(wrapper.find("[data-effective-api-dialect]").exists()).toBe(true)
+    expect(action(wrapper, "save").exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each([
+    ["gateway", null, null],
+    ["another-gateway", "opencode-go", "opencode-go"],
+    ["anthropic", "opencode-go", undefined],
+  ])("clones to %s with a destination-appropriate raw dialect", async (provider, raw, expected) => {
+    const draft = cloneOf({ ...DIALECT_PRESET, api_dialect: raw }, [], provider)
+    const wrapper = mountEditor({ preset: draft, mode: "new", backends: DIALECT_BACKENDS })
+    expect(draft).not.toHaveProperty("effective_api_dialect")
+    expect(wrapper.find("[data-effective-api-dialect]").exists()).toBe(false)
+    expect(dialectField(wrapper).exists()).toBe(expected !== undefined)
+    await action(wrapper, "save").trigger("click")
+    const [payload] = wrapper.emitted("save")[0]
+    expect(payload.provider).toBe(provider)
+    if (expected === undefined) expect(payload).not.toHaveProperty("api_dialect")
+    else expect(payload.api_dialect).toBe(expected)
+    expect(payload).not.toHaveProperty("effective_api_dialect")
+    wrapper.unmount()
+  })
   it("offers a read-only built-in preset as a default candidate and as a clone source", async () => {
     const wrapper = mountEditor({ preset: BUILTIN, mode: "view" })
 

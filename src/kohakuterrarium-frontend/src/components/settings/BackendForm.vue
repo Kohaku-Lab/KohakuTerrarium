@@ -10,6 +10,7 @@
         <el-option v-for="type in typeOptions" :key="type.name" :value="type.name" :label="type.label" />
       </el-select>
     </div>
+    <ApiDialectField v-if="form.backend_type === 'openai'" class="col-span-2" :model-value="form.api_dialect" :effective="form.effective_api_dialect" @update:model-value="updateField('api_dialect', $event)" />
     <div v-if="needsEndpoint" class="col-span-2">
       <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.backends.baseUrl") }}</label>
       <el-input :model-value="form.base_url" size="small" placeholder="https://api.example.com/v1" @update:model-value="updateField('base_url', $event)" />
@@ -47,6 +48,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue"
+import ApiDialectField from "@/components/settings/ApiDialectField.vue"
 import { settingsAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 

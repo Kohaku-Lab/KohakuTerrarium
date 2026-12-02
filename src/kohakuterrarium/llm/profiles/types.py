@@ -2,6 +2,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.context import (
     CONTEXT_SELECTION_KEY,
     context_aliases,
@@ -26,9 +27,20 @@ class LLMBackend:
     api_key_env: str = ""
     provider_name: str = ""
     provider_native_tools: list[str] = field(default_factory=list)
+    api_dialect: str | None = None
+
+    def __post_init__(self) -> None:
+        self.api_dialect = validate_api_dialect(
+            self.api_dialect, self.backend_type or "openai"
+        )
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"backend_type": self.backend_type}
+        api_dialect = validate_api_dialect(
+            self.api_dialect, self.backend_type or "openai"
+        )
+        if api_dialect is not None:
+            data["api_dialect"] = api_dialect
         if self.base_url:
             data["base_url"] = self.base_url
         if self.api_key_env:
@@ -51,6 +63,7 @@ class LLMBackend:
             api_key_env=data.get("api_key_env", ""),
             provider_name=data.get("provider_name", ""),
             provider_native_tools=[str(tool) for tool in native_tools if tool],
+            api_dialect=data.get("api_dialect"),
         )
 
 
@@ -78,8 +91,10 @@ class LLMPreset:
     folded_from: tuple[Any, int | None, dict[str, int]] | None = field(
         default=None, repr=False, compare=False
     )
+    api_dialect: str | None = None
 
     def __post_init__(self) -> None:
+        self.api_dialect = validate_api_dialect(self.api_dialect)
         folded = fold_legacy_context(
             self.variation_groups, self.context_window, self.context_aliases
         )
@@ -134,6 +149,9 @@ class LLMPreset:
         }
         if self.context_window is not None:
             data["context_window"] = self.context_window
+        api_dialect = validate_api_dialect(self.api_dialect)
+        if api_dialect is not None:
+            data["api_dialect"] = api_dialect
         if self.context_aliases:
             data["context_aliases"] = dict(self.context_aliases)
         if self.provider:
@@ -178,6 +196,7 @@ class LLMPreset:
             ),
             variation_groups=data.get("variation_groups", {}) or {},
             context_window=_window(data.get("context_window")),
+            api_dialect=data.get("api_dialect"),
             context_aliases=context_aliases(data.get("context_aliases")),
         )
 
@@ -203,6 +222,25 @@ class LLMProfile:
     backend_provider_name: str = ""
     backend_native_tools: list[str] = field(default_factory=list)
     context_window: int | None = None
+    api_dialect: str | None = None
+    backend_api_dialect: str | None = None
+
+    def __post_init__(self) -> None:
+        self.api_dialect = validate_api_dialect(
+            self.api_dialect, self.backend_type or "openai"
+        )
+
+        self.backend_api_dialect = validate_api_dialect(
+            self.backend_api_dialect, self.backend_type or "openai"
+        )
+
+    @property
+    def selected_api_dialect(self) -> str | None:
+        """Return the preset override or the backend override, without URL inference."""
+        backend_type = self.backend_type or "openai"
+        preset = validate_api_dialect(self.api_dialect, backend_type)
+        backend = validate_api_dialect(self.backend_api_dialect, backend_type)
+        return preset if preset is not None else backend
 
     @classmethod
     def from_dict(cls, name: str, data: dict[str, Any]) -> "LLMProfile":
@@ -232,6 +270,8 @@ class LLMProfile:
             backend_provider_name=data.get("backend_provider_name", ""),
             backend_native_tools=[str(tool) for tool in native_tools if tool],
             context_window=_window(data.get("context_window")),
+            api_dialect=data.get("api_dialect"),
+            backend_api_dialect=data.get("backend_api_dialect"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -242,6 +282,16 @@ class LLMProfile:
         }
         if self.context_window is not None:
             data["context_window"] = self.context_window
+        api_dialect = validate_api_dialect(
+            self.api_dialect, self.backend_type or "openai"
+        )
+        if api_dialect is not None:
+            data["api_dialect"] = api_dialect
+        backend_api_dialect = validate_api_dialect(
+            self.backend_api_dialect, self.backend_type or "openai"
+        )
+        if backend_api_dialect is not None:
+            data["backend_api_dialect"] = backend_api_dialect
         if self.provider:
             data["provider"] = self.provider
         if self.backend_type:

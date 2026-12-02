@@ -42,6 +42,7 @@ class BackendRequest(BaseModel):
     api_key_env: str = ""
     provider_name: str = ""
     provider_native_tools: list[str] = Field(default_factory=list)
+    api_dialect: str | None = None
 
 
 class ProfileRequest(BaseModel):
@@ -62,6 +63,7 @@ class ProfileRequest(BaseModel):
     service_tier: str = ""
     extra_body: dict | None = None
     provider_native_tools: list[str] | None = None
+    api_dialect: str | None = None
     variation_groups: dict[str, dict[str, dict[str, Any]]] = Field(default_factory=dict)
     context_aliases: dict[str, int] = Field(default_factory=dict)
 
@@ -115,6 +117,7 @@ async def create_backend(req: BackendRequest):
             api_key_env=req.api_key_env,
             provider_name=req.provider_name,
             provider_native_tools=list(req.provider_native_tools or []),
+            **req.model_dump(include={"api_dialect"}, exclude_unset=True),
         )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
@@ -166,6 +169,7 @@ async def create_profile(req: ProfileRequest):
             provider_native_tools=req.provider_native_tools,
             variation_groups=req.variation_groups or {},
             context_aliases=req.context_aliases,
+            **req.model_dump(include={"api_dialect"}, exclude_unset=True),
         )
     except PresetAlreadyExists as exc:
         raise HTTPException(409, str(exc)) from exc

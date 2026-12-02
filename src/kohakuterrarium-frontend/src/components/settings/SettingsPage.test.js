@@ -13,6 +13,7 @@ vi.mock("@/utils/api", () => {
     getAntigravityStatus: vi.fn(),
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
+    saveBackend: vi.fn(),
     getNativeTools: vi.fn(),
     listMCP: vi.fn(),
     addMCP: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock("@/utils/i18n", () => ({
   }),
 }))
 
+import BackendForm from "./BackendForm.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/components/shell/tabs/SettingsTab.vue"
 import { useTabsStore } from "@/stores/tabs"
@@ -172,6 +174,42 @@ describe("SettingsPage model presets", () => {
     settingsAPI.writeConfigFile.mockResolvedValueOnce({})
     await wrapper.vm.updateImageContext({ write: true })
     expect(settingsAPI.writeConfigFile).toHaveBeenCalledWith("image-context", '{"count":75}')
+    wrapper.unmount()
+  })
+
+  it.each([
+    ["openai", "gemini", "anthropic"],
+    ["openai", "gemini", null],
+    ["anthropic", "gemini", null],
+  ])("saves backend type %s with only the intended raw dialect", async (type, raw, expected) => {
+    settingsAPI.getBackends.mockResolvedValue({
+      backends: [
+        {
+          name: "gateway",
+          backend_type: "openai",
+          api_dialect: raw,
+          effective_api_dialect: "gemini",
+        },
+      ],
+    })
+    settingsAPI.saveBackend.mockResolvedValue({})
+    const wrapper = mountSettingsPage()
+    await flushPromises()
+    const edit = wrapper
+      .get('[data-provider-section="custom"]')
+      .findAll("button")
+      .find((button) => button.text() === "common.edit")
+    await edit.trigger("click")
+    const form = wrapper.getComponent(BackendForm)
+    expect(form.props("form")).toMatchObject({ api_dialect: raw, effective_api_dialect: "gemini" })
+    if (type === "openai") form.vm.$emit("update-field", { key: "api_dialect", value: expected })
+    else form.vm.$emit("update-field", { key: "backend_type", value: type })
+    form.vm.$emit("save")
+    await flushPromises()
+    expect(settingsAPI.saveBackend).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "gateway", backend_type: type, api_dialect: expected }),
+    )
+    expect(settingsAPI.saveBackend.mock.lastCall[0]).not.toHaveProperty("effective_api_dialect")
     wrapper.unmount()
   })
 

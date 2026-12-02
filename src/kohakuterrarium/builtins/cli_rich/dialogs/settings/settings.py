@@ -649,7 +649,7 @@ class SettingsOverlay:
                     base_url=values.get("base_url", ""),
                     api_key_env=values.get("api_key_env", ""),
                 )
-                save_backend(backend)
+                save_backend(backend, preserve_api_dialect=True)
                 self._flash = f"Provider saved: {name}"
                 self._refresh_tab("Providers")
                 self._refresh_tab("Keys")

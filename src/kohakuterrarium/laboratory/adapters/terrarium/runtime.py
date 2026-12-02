@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime_drive import (
     is_drive_verb,
 )
 from kohakuterrarium.laboratory.protocols import LabRegistrar
+from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
 from kohakuterrarium.llm.presets.store import preset_from_data, set_remote_preset
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -216,20 +217,21 @@ class TerrariumRuntimeAdapter:
         backend_type = profile.get("backend_type") or provider
         if backend_type == "google-antigravity":
             raise ValueError("Antigravity: local_host_only")
-        set_remote_backend(
-            LLMBackend(
-                name=provider,
-                backend_type=backend_type,
-                base_url=profile.get("base_url", "") or "",
-                api_key_env=profile.get("api_key_env", "") or "",
-                provider_name=profile.get("backend_provider_name") or "",
-                provider_native_tools=list(profile.get("backend_native_tools") or []),
-            )
+        backend = LLMBackend(
+            name=provider,
+            backend_type=backend_type,
+            base_url=profile.get("base_url", "") or "",
+            api_key_env=profile.get("api_key_env", "") or "",
+            provider_name=profile.get("backend_provider_name") or "",
+            provider_native_tools=list(profile.get("backend_native_tools") or []),
+            api_dialect=profile.get("backend_api_dialect"),
         )
+        validate_api_dialect(profile.get("api_dialect"), backend_type)
         try:
             preset = preset_from_data(name_part, profile, provider)
         except Exception:  # pragma: no cover - defensive
             return
+        set_remote_backend(backend)
         set_remote_preset(provider, name_part, preset)
 
     def _local_service(self) -> LocalTerrariumService:

@@ -62,7 +62,7 @@ def build_ws_request(
     max_tokens = kwargs.get("max_tokens", provider.config.max_tokens)
     if max_tokens is not None:
         event["max_output_tokens"] = max_tokens
-    if provider.prompt_cache_key:
+    if provider.prompt_cache_key and provider.api_dialect != "gemini":
         event["prompt_cache_key"] = provider.prompt_cache_key
 
     for key, value in merged_extra.items():
@@ -101,8 +101,10 @@ def record_ws_assistant_echo(
         }
         for c in provider.last_tool_calls
     ]
-    _, items = build_ws_request(
-        provider, [assistant], None, kwargs, extra_body=kwargs["extra_body"]
+    items = to_responses_input(
+        strip_kt_extras([assistant]),
+        model=kwargs.get("model", provider.config.model),
+        replay_reasoning=kwargs["extra_body"].get("responses_reasoning_replay"),
     )
     session.record_assistant_echo(items)
 
