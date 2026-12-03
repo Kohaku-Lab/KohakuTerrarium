@@ -8,7 +8,10 @@ use tauri::WebviewWindow;
 use crate::commands::Args;
 
 const MAX_FILES: usize = 50;
-const PREVIEW_ICON: &[u8] = include_bytes!("../../../../src/kohakuterrarium/app_icon.png");
+/// Shown under the pointer at its natural size (pixels on Windows/GTK, points on macOS), so it
+/// must be icon-sized, not the 937px app icon.
+const PREVIEW_ICON: &[u8] =
+    include_bytes!("../../../../src/kohakuterrarium/app_icons/app-round-96.png");
 
 /// The existing files named by a page-supplied list of absolute paths, at most 50; anything else
 /// (relative paths, folders, missing files, non-text) is dropped.
@@ -114,5 +117,13 @@ mod tests {
 
         assert_eq!(files_of(&Value::Array(paths)).len(), MAX_FILES);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_drag_preview_is_icon_sized() {
+        // A PNG's IHDR chunk stores width and height as big-endian u32 at bytes 16..24.
+        let side = |at: usize| u32::from_be_bytes(PREVIEW_ICON[at..at + 4].try_into().unwrap());
+        assert_eq!(&PREVIEW_ICON[1..4], b"PNG");
+        assert!(side(16) <= 128 && side(20) <= 128);
     }
 }
