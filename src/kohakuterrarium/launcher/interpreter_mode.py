@@ -9,6 +9,7 @@ release tree, so child processes can use the stub where they would otherwise use
 
 import os
 import runpy
+import site
 import sys
 import traceback
 
@@ -29,8 +30,16 @@ def requested(argv: list[str]) -> bool:
 
 def activate_release(site_packages: str) -> None:
     """Redirect framework imports to a release tree, keeping launcher modules."""
-    if site_packages not in sys.path:
-        sys.path.insert(0, site_packages)
+    if site_packages in sys.path:
+        sys.path.remove(site_packages)
+    sys.path.insert(0, site_packages)
+    previous = set(sys.path)
+    site.addsitedir(site_packages)
+    # CPython appends .pth paths; keep them ahead of the bootstrap interpreter.
+    release_paths = [entry for entry in sys.path if entry not in previous]
+    sys.path[1:] = release_paths + [
+        entry for entry in sys.path[1:] if entry in previous
+    ]
     for name in list(sys.modules):
         if name == "kohakuterrarium" or (
             name.startswith("kohakuterrarium.")
