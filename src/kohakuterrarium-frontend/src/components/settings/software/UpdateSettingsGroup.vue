@@ -1,12 +1,12 @@
 <template>
   <SettingsGroup :title="t('software.updates.title')" data-test="software-update-settings">
     <SettingsRow :title="t('software.mode.title')" :hint="t('software.mode.hint')">
-      <el-select :model-value="update.form.updateMode" size="small" class="!w-56" data-test="update-mode" @change="(value) => update.edit({ updateMode: value })">
+      <el-select :model-value="update.form.updateMode" size="small" class="!w-56" :disabled="!update.managed.value" data-test="update-mode" @change="(value) => update.edit({ updateMode: value })">
         <el-option v-for="mode in UPDATE_MODES" :key="mode" :value="mode" :label="t(`software.mode.${mode}`)" />
       </el-select>
     </SettingsRow>
     <SettingsRow :title="t('software.channel.title')" :hint="channelHint">
-      <el-segmented :model-value="update.form.channel" :options="channelOptions" size="small" data-test="update-channel" @change="(value) => update.edit({ channel: value })" />
+      <el-segmented :model-value="update.form.channel" :options="channelOptions" size="small" :disabled="!update.managed.value" data-test="update-channel" @change="(value) => update.edit({ channel: value })" />
     </SettingsRow>
   </SettingsGroup>
 </template>

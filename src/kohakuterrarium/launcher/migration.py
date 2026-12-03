@@ -35,8 +35,9 @@ def wipe_legacy_venv() -> Path | None:
 def is_launcher_install() -> bool:
     """Return whether the current process appears to use a managed release.
 
-    Detection requires an active pointer, and either this framework or the executable
-    located beneath the launcher runtime's versions directory.
+    Detection requires an active pointer, and this module, the executable, or the
+    loaded ``kohakuterrarium`` package located beneath the launcher runtime's versions
+    directory.
     """
     if not active_pointer_path().is_file():
         return False
@@ -44,7 +45,9 @@ def is_launcher_install() -> bool:
     # terminal install, not under versions/), or the interpreter itself sits there
     here = Path(__file__).resolve()
     exe = Path(sys.executable).resolve()
-    for ancestor in (*here.parents, *exe.parents):
+    package_file = getattr(sys.modules.get("kohakuterrarium"), "__file__", None)
+    package_parents = Path(package_file).resolve().parents if package_file else ()
+    for ancestor in (*here.parents, *exe.parents, *package_parents):
         if ancestor.name == "versions" and ancestor.parent.name == "runtime":
             return True
     return False
