@@ -305,13 +305,17 @@ _NON_CHAT_OPENAI = re.compile(
 )
 
 
+_NON_CHAT_DEDICATED = re.compile(
+    r"(?:^|[-_/:.])(?:(?:chat)?gpt-image|dall-e|grok-imagine|imagen|veo|tts|asr|whisper|transcribe|embeddings?|rerank(?:er)?|moderation|realtime|sora)(?:[-_/:.]|$)"
+)
+
+
 def _text_model(row):
     """Prefer declared modalities. Some compatible APIs only return an ID."""
     outputs = _strings(row.get("output_modalities"))
     if outputs:
         return "text" in outputs
-    dedicated = {"tts", "asr", "embedding", "embeddings", "rerank", "reranker"}
-    return not dedicated.intersection(re.split(r"[-_/:.]", _model_id(row).lower()))
+    return not _NON_CHAT_DEDICATED.search(_model_id(row).lower())
 
 
 async def _paged_models(client, kind, base_url):
