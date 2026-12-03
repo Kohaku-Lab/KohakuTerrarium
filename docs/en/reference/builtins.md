@@ -192,7 +192,7 @@ through the browser's proxy. To run the plugin without it, turn the tool off
 ### Provider-native media
 
 **`image_gen`**: Generate or edit an image with the Codex subscription's
-Images endpoints (`gpt-image-2`; needs `kt login codex`). Auto-injected for
+Images endpoints (`gpt-image-2.6-sunburst` by default, configurable via the `model` tool option; needs `kt login codex`). Auto-injected for
 Codex-backed creatures unless opted out with `disable_provider_tools:
 [image_gen]`, and usable on any model when listed under `tools:`. It is an
 ordinary tool: the result carries the image and the session store persists

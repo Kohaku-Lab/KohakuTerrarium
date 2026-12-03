@@ -8,7 +8,7 @@ tags: [media]
 # image_gen
 
 Produces an image from a prompt, or edits images you point it at, with the
-ChatGPT-subscription image model (`gpt-image-2`).
+ChatGPT-subscription image model (`gpt-image-2.6-sunburst` by default, configurable via the `model` tool option).
 
 ## Arguments
 

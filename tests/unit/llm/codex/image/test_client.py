@@ -40,10 +40,13 @@ class TestImageRequest:
         assert image_request("a frog") == {
             "prompt": "a frog",
             "background": "opaque",
-            "model": "gpt-image-2",
+            "model": "gpt-image-2.6-sunburst",
             "quality": "auto",
             "size": "auto",
         }
+        assert (
+            image_request("a frog", model="gpt-image-2.5")["model"] == "gpt-image-2.5"
+        )
 
     def test_edit_body_carries_inline_images_first_and_a_transparent_background(self):
         body = image_request(
@@ -183,10 +186,11 @@ class TestCustomBackend:
             api_key="sk-private",
             transport=httpx.MockTransport(handler),
         )
-        await client.generate("x")
+        await client.generate("x", model="gpt-image-2.5")
 
         assert str(seen[0].url) == "https://corp.example/codex/images/generations"
         assert seen[0].headers["authorization"] == "Bearer sk-private"
+        assert json.loads(seen[0].content)["model"] == "gpt-image-2.5"
 
     @pytest.mark.asyncio
     async def test_a_rejected_api_key_is_reported_without_a_refresh(self):

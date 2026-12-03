@@ -21,7 +21,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-IMAGE_MODEL = "gpt-image-2"
+IMAGE_MODEL = "gpt-image-2.6-sunburst"
 MAX_EDIT_IMAGES = 5
 GIF_FRAMES = (2, 16)
 GIF_FRAME_MS = (20, 2000)
@@ -35,6 +35,7 @@ class CodexImageError(RuntimeError):
 def image_request(
     prompt: str,
     *,
+    model: str = IMAGE_MODEL,
     transparent_background: bool = False,
     gif: dict[str, int] | None = None,
     images: list[str] | None = None,
@@ -46,7 +47,7 @@ def image_request(
     body.update(
         prompt=prompt,
         background="transparent" if transparent_background else "opaque",
-        model=IMAGE_MODEL,
+        model=str(model or IMAGE_MODEL),
         quality="auto",
         size="auto",
     )
@@ -96,12 +97,14 @@ class CodexImageClient:
         self,
         prompt: str,
         *,
+        model: str = IMAGE_MODEL,
         transparent_background: bool = False,
         gif: dict[str, int] | None = None,
     ) -> list[ImagePart]:
         """Create images from ``prompt``."""
         body = image_request(
             _required_prompt(prompt),
+            model=model,
             transparent_background=transparent_background,
             gif=gif,
         )
@@ -112,6 +115,7 @@ class CodexImageClient:
         prompt: str,
         images: list[str],
         *,
+        model: str = IMAGE_MODEL,
         transparent_background: bool = False,
         gif: dict[str, int] | None = None,
     ) -> list[ImagePart]:
@@ -120,6 +124,7 @@ class CodexImageClient:
             raise ValueError(f"edit takes 1 to {MAX_EDIT_IMAGES} images")
         body = image_request(
             _required_prompt(prompt),
+            model=model,
             transparent_background=transparent_background,
             gif=gif,
             images=images,
