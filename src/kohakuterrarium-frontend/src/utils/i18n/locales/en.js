@@ -15,11 +15,8 @@ export default {
   "settings.oauth.missing": "Not signed in",
   "settings.oauth.pending": "Awaiting refresh",
   "settings.oauth.expired": "Expired",
-  "settings.oauth.unsupported": "Unsupported",
-  "settings.oauth.attention": "Needs attention",
   "settings.oauth.failed": "Check failed",
   "settings.oauth.checking": "Checking…",
-  "settings.oauth.agySource": "Reuse the local agy login",
   "settings.oauth.borrowed": "Reuse the {source} login",
   "settings.oauth.autoRefresh": "Credentials will refresh automatically when next used.",
   "settings.oauth.grokLogin": "Sign in through Grok CLI or OpenCode, then check again.",
@@ -34,25 +31,6 @@ export default {
   "settings.providers.changeKey": "Change key",
   "settings.providers.more": "More actions",
   "settings.providers.removeProvider": "Remove provider",
-  "settings.antigravity.hint":
-    "Reuse the official agy login on this Windows or Linux host. Linux requires an unlocked Secret Service keyring. No token is stored by KT.",
-  "settings.antigravity.ready": "Local agy credential is ready.",
-  "settings.antigravity.expired":
-    "Credentials have expired and agy is unavailable. Install agy and sign in again.",
-  "settings.antigravity.login_required": "No agy login found. Run agy to sign in.",
-  "settings.antigravity.ambiguous_sources":
-    "Multiple credentials exist. Resolve the conflict in agy first.",
-  "settings.antigravity.unsupported_platform":
-    "This version supports Windows and Linux with Secret Service.",
-  "settings.antigravity.malformed_credential":
-    "Unsupported agy credential format. Sign in again using agy.",
-  "settings.antigravity.credential_store_unavailable": "The local credential store is unavailable.",
-  "settings.antigravity.credential_store_locked":
-    "Unlock the keyring in your desktop session, then check again.",
-  "settings.antigravity.localOnly": "Antigravity is supported on the local host only.",
-  "settings.antigravity.adminRequired": "Administrator access is required to inspect this account.",
-  "settings.antigravity.failed":
-    "The operation failed. Check agy login and account access, then retry.",
 
   "common.activity": "Activity",
   "common.add": "Add",
@@ -2013,22 +1991,6 @@ export default {
   "codexLogin.success": "Signed in!  Closing…",
   "codexLogin.failed": ({ error }) => `Login failed: ${error}`,
   "codexLogin.httpError": ({ status, body }) => `HTTP ${status}: ${body}`,
-  "settings.account.antigravity.gemini": "Gemini",
-  "settings.account.antigravity.thirdParty": "Claude / GPT shared quota",
-  "settings.account.antigravity.other": "Other quota",
-  "settings.account.antigravity.fiveHour": "5-hour window",
-  "settings.account.antigravity.weekly": "Weekly window",
-  "settings.account.antigravity.daily": "Daily window",
-  "settings.account.antigravity.unknownPeriod": "Quota window",
-  "settings.account.antigravity.cliSignIn": "agy sign-in",
-  "settings.account.antigravity.notLoggedIn": "Sign in with agy on this host to view quota.",
-  "settings.account.antigravity.authExpired":
-    "agy credentials changed or expired. Check your agy sign-in and refresh.",
-  "settings.account.antigravity.localOnly":
-    "Quota is available only for local Windows or Linux agy accounts.",
-  "settings.account.antigravity.noData": "The service returned no quota data.",
-  "settings.account.antigravity.loadFailed": "Unable to fetch Antigravity quota.",
-  "settings.account.antigravity.stale": "Showing the last successful snapshot from {value}.",
   "layout.panel.graph": "Graph",
   "layout.panelDesc.graph": "The session's creatures, channels, and output wiring as a live graph.",
   "layout.preset.team": "Team graph",

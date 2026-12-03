@@ -343,16 +343,12 @@ function isOAuthCodex(backend) {
   return backend.backend_type === "codex" && !backend.base_url
 }
 
-function isAntigravity(backend) {
-  return backend.backend_type === "google-antigravity"
-}
-
 function isGrokSubscription(backend) {
   return backend.backend_type === "grok-subscription"
 }
 
 function isOAuthBackend(backend) {
-  return isOAuthCodex(backend) || isAntigravity(backend) || isGrokSubscription(backend)
+  return isOAuthCodex(backend) || isGrokSubscription(backend)
 }
 
 function runCodexLogin() {
