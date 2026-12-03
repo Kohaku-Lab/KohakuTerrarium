@@ -1,10 +1,10 @@
 <template>
   <div class="h-full min-h-0 flex overflow-hidden">
     <ConversationRail v-if="showRail" />
-    <div ref="columnHostEl" class="flex-1 min-w-0 min-h-0 relative" :style="dockClearance" data-test="v2-chat-column-host">
-      <ChatColumn :reserve-right="reserveForWidget" :strip="false" />
+    <div ref="columnHostEl" class="flex-1 min-w-0 min-h-0 relative" :style="[dockClearance, dockFloor]" data-test="v2-chat-column-host">
+      <ChatColumn ref="columnRef" :reserve-right="reserveForWidget" :strip="false" />
       <button v-if="activeChannel && !isCompact && !membersOpen" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 text-xs text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="setMembersOpen(true)"><span class="i-carbon-user-multiple" />{{ t("members.title") }}</button>
-      <div v-if="!isCompact" class="absolute right-4 bottom-24 z-30 flex flex-col items-end gap-2 pointer-events-none">
+      <div v-if="!isCompact" class="kt-v2-dock-stack absolute right-4 z-30 flex flex-col items-end gap-2 pointer-events-none" data-test="v2-dock-stack">
         <div v-if="ctx.widget.value" class="pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div>
         <div ref="dockEl" class="pointer-events-auto" data-test="v2-dock-slot"><Dock /></div>
       </div>
@@ -85,7 +85,16 @@ const reserveForWidget = computed(() => !!ctx.widget.value && isExpansive.value 
 // The dock floats over the column's bottom-right; the transcript pads its tail past it.
 const columnHostEl = ref(null)
 const dockEl = ref(null)
-const dockClearance = useBottomFootprint(columnHostEl, dockEl, "--kt-dock-clearance")
+// The dock rests on the composer where it would cover it, so queued messages, a long draft or
+// attachments push it up instead of sliding under it. An open widget keeps the stack in place (in its
+// lane, or floating where a lift would push it off the top), and an empty chat centres the composer.
+const columnRef = ref(null)
+const composerColumnEl = computed(() => {
+  const column = columnRef.value
+  return column && !column.empty && !ctx.widget.value ? column.composerColumnEl : null
+})
+const dockFloor = useBottomFootprint(columnHostEl, composerColumnEl, "--kt-v2-dock-floor", { beside: dockEl })
+const dockClearance = useBottomFootprint(columnHostEl, dockEl, "--kt-dock-clearance", { moved: dockFloor })
 const hasArtifacts = computed(() => canvas.artifacts.length > 0)
 
 // Artifacts found in the loaded history count as seen (baseline taken a tick after
@@ -106,3 +115,11 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+/* 6rem above the column bottom, or 0.5rem above a composer it would cover, but never so high that
+   the dock's More menu (it opens upward, about 17.5rem with the pill) would leave the column. */
+.kt-v2-dock-stack {
+  bottom: clamp(6rem, var(--kt-v2-dock-floor, 0px) + 0.5rem, 100% - 18rem);
+}
+</style>

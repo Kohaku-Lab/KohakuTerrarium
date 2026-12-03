@@ -90,4 +90,44 @@ describe("useBottomFootprint", () => {
     wrapper.unmount()
     expect(observers.at(-1).disconnected).toBe(true)
   })
+
+  it("publishes CSS px under the UI zoom and follows the element it sits beside", async () => {
+    // At 80% zoom the 600px host renders 480px tall; the target reaches 160 zoomed px = 200 CSS px.
+    const boxes = {
+      host: [0, 480, 0, 300],
+      target: [320, 480, 0, 100],
+      beside: [440, 470, 50, 150],
+    }
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function () {
+      const [top, bottom, left, right] = boxes[this.dataset.test] ?? [0, 0, 0, 0]
+      return { top, bottom, left, right, width: right - left, height: bottom - top }
+    })
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function () {
+      return this.dataset.test === "host" ? 600 : 0
+    })
+    let style
+    const Host = defineComponent({
+      setup() {
+        const hostEl = ref(null)
+        const el = ref(null)
+        const besideEl = ref(null)
+        style = useBottomFootprint(hostEl, el, "--kt-test", { beside: besideEl })
+        return () =>
+          h("div", { ref: hostEl, "data-test": "host" }, [
+            h("div", { ref: el, "data-test": "target" }),
+            h("div", { ref: besideEl, "data-test": "beside" }),
+          ])
+      },
+    })
+    const wrapper = mount(Host, { attachTo: document.body })
+    await nextTick()
+    expect(style.value).toEqual({ "--kt-test": "200px" })
+    const observer = observers.at(-1)
+    expect(observer.targets).toHaveLength(3)
+
+    boxes.beside = [440, 470, 200, 300]
+    observer.callback()
+    expect(style.value).toBeNull()
+    wrapper.unmount()
+  })
 })
