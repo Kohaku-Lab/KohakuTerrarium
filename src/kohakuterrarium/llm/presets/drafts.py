@@ -61,9 +61,17 @@ _INHERITED = (
 
 # Groups whose options are reasoning levels.
 _REASONING_GROUPS = ("reasoning", "thinking")
+_REASONING_EXTRA = {"reasoning", "thinking"}
+_EFFORT_PATHS = (
+    "reasoning_effort",
+    "extra_body.reasoning.effort",
+    "extra_body.output_config.effort",
+    "extra_body.extra_body.google.thinking_config.thinking_level",
+)
 
 _DATED = re.compile(r"(.+)-(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{8})")
 _VERSION = re.compile(r"\d+(?:[.-]\d+)*")
+_VERSION_DOT = re.compile(r"(?<=\d)\.(?=\d)")
 _SEPARATORS = "-_/:@"
 
 _ENDPOINT_KINDS = {
@@ -208,6 +216,134 @@ def _kind_reasoning(kind: str, levels: tuple[str, ...]) -> dict[str, Any]:
     return fields
 
 
+def _tail(value: str) -> str:
+    return _VERSION_DOT.sub("-", value.lower()).rsplit("/", 1)[-1]
+
+
+def builtin_reasoning(
+    model_id: str,
+    provider: str,
+    kind: str,
+    catalog: dict[tuple[str, str], dict[str, Any]],
+    backend: LLMBackend | None = None,
+) -> dict[str, Any]:
+    """Copy reasoning options and defaults from a matching built-in preset."""
+    if kind not in {"", "openai", "openrouter", "codex", "anthropic"}:
+        return {}
+    backend = backend or (None if kind else load_backends().get(provider))
+    btype = (
+        backend.backend_type
+        if backend
+        else (
+            "codex"
+            if kind == "codex"
+            else "anthropic" if kind == "anthropic" else "openai"
+        )
+    )
+    target = (
+        "reasoning_effort"
+        if btype == "codex" or kind == "codex"
+        else (
+            "extra_body.output_config.effort"
+            if btype == "anthropic" or kind == "anthropic"
+            else "extra_body.reasoning.effort" if btype == "openai" else None
+        )
+    )
+    dated = _DATED.fullmatch(model_id)
+    exact = _VERSION_DOT.sub("-", model_id.lower())
+    exact_t = exact.rsplit("/", 1)[-1]
+    tails = {exact_t, _tail(dated[1]) if dated else exact_t}
+    best = None
+    for (owner, name), data in catalog.items():
+        if target is None and owner != provider:
+            continue
+        m_norm = _VERSION_DOT.sub("-", data.get("model", "").lower())
+        names = {m_norm.rsplit("/", 1)[-1], _tail(name)}
+        if not (names & tails):
+            continue
+        vg = data.get("variation_groups") or {}
+        groups = {g: vg[g] for g in _REASONING_GROUPS if vg.get(g)}
+        effort = next(
+            (
+                v.lower()
+                for p in _EFFORT_PATHS
+                if isinstance(v := _dotted(data, p), str) and v
+            ),
+            "",
+        )
+        eb = {
+            k: v
+            for k, v in (data.get("extra_body") or {}).items()
+            if k in _REASONING_EXTRA
+        }
+        if not (groups or effort or eb):
+            continue
+        rank = (
+            exact_t not in names,
+            owner != (kind or provider),
+            m_norm != exact,
+            owner,
+            name,
+        )
+        if best is None or rank < best[0]:
+            best = (rank, groups, effort, eb)
+    if best is None:
+        return {}
+    _, groups, effort, eb = best
+    if target is None:
+        return {
+            k: deepcopy(v)
+            for k, v in (
+                ("reasoning_effort", effort),
+                ("extra_body", eb),
+                ("variation_groups", groups),
+            )
+            if v
+        }
+    rewritten: dict[str, dict[str, dict[str, Any]]] = {}
+    for gname, opts in groups.items():
+        mapped = {}
+        for opt, patch in opts.items():
+            new_patch = {}
+            for p, val in patch.items():
+                if p in _EFFORT_PATHS:
+                    new_patch[target] = val.lower() if isinstance(val, str) else val
+                elif target == "extra_body.reasoning.effort":
+                    new_patch[p] = deepcopy(val)
+            if new_patch or not patch:
+                mapped[opt] = new_patch
+        if mapped:
+            rewritten[gname] = mapped
+    out: dict[str, Any] = {}
+    if effort:
+        if target == "reasoning_effort":
+            out["reasoning_effort"] = effort
+        elif effort != "none":
+            out["extra_body"] = apply_patch_map({}, {target: effort})["extra_body"]
+    elif target == "extra_body.reasoning.effort" and eb:
+        out["extra_body"] = deepcopy(eb)
+    if rewritten:
+        out["variation_groups"] = rewritten
+    return out
+
+
+def backfill_reasoning_groups(
+    groups: dict[str, Any],
+    model_id: str,
+    provider: str,
+    kind: str,
+    catalog: dict[tuple[str, str], dict[str, Any]],
+    backend: LLMBackend | None = None,
+) -> dict[str, Any]:
+    """Add inferred reasoning groups when ``groups`` defines none."""
+    if any(g in groups for g in _REASONING_GROUPS):
+        return groups
+    inferred = builtin_reasoning(model_id, provider, kind, catalog, backend)
+    if "variation_groups" not in inferred:
+        return groups
+    return {**groups, **inferred["variation_groups"]}
+
+
 def _package_fields(provider: str, model: Any, base: dict[str, Any]) -> dict[str, Any]:
     """Validated package-suggested fields, or none when the suggestion is unusable."""
     suggested = model.preset
@@ -263,7 +399,12 @@ def matching_presets(
 
 
 def draft_with_matches(
-    provider: str, model: Any, kind: str, catalog: dict, saved: dict
+    provider: str,
+    model: Any,
+    kind: str,
+    catalog: dict,
+    saved: dict,
+    backend: LLMBackend | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Build a draft together with the existing names the picker can offer."""
     matches = matching_presets(provider, model.id, catalog, saved)
@@ -271,6 +412,17 @@ def draft_with_matches(
         key = (provider, matches[0])
         data = saved[key].to_dict() if key in saved else catalog[key]
         existing = _mirror(provider, matches[0], data)
+        if key in saved:
+            groups = backfill_reasoning_groups(
+                existing.get("variation_groups") or {},
+                existing["model"],
+                provider,
+                kind,
+                catalog,
+                backend,
+            )
+            if groups:
+                existing["variation_groups"] = groups
         if data.get("model") == model.id:
             existing.setdefault("context_window", model.max_context)
         return {k: v for k, v in existing.items() if v is not None}, matches
@@ -306,7 +458,11 @@ def draft_with_matches(
         fields |= _inherit(sibling, levels)
     else:
         limits = {key: getattr(model, key) for key in ("max_context", "max_output")}
-        fields |= _kind_reasoning(kind, levels)
+        fields |= (
+            _kind_reasoning(kind, levels)
+            if levels
+            else builtin_reasoning(model.id, provider, kind, catalog, backend)
+        )
     limits["context_window"] = model.max_context
     fields |= {key: value for key, value in limits.items() if value}
     return (
@@ -316,18 +472,26 @@ def draft_with_matches(
 
 
 def draft_preset(
-    provider: str, model: Any, kind: str, catalog: dict, saved: dict | None = None
+    provider: str,
+    model: Any,
+    kind: str,
+    catalog: dict,
+    saved: dict | None = None,
+    backend: LLMBackend | None = None,
 ) -> dict[str, Any]:
     """The draft for one model in the provider catalog."""
-    return draft_with_matches(provider, model, kind, catalog, saved or {})[0]
+    return draft_with_matches(provider, model, kind, catalog, saved or {}, backend)[0]
 
 
 def suggest_drafts(provider: str, models: list[Any]) -> list[dict[str, Any]]:
     """Drafts in catalog order for ``provider`` (a configured backend name)."""
-    kind = draft_kind(load_backends().get(provider))
+    backend = load_backends().get(provider)
+    kind = draft_kind(backend)
     catalog = get_all_presets()
     saved = load_presets()
-    return [draft_preset(provider, model, kind, catalog, saved) for model in models]
+    return [
+        draft_preset(provider, model, kind, catalog, saved, backend) for model in models
+    ]
 
 
 def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
@@ -339,10 +503,13 @@ def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
     saved = load_presets()
     rows = []
     for model in models:
-        draft, matches = draft_with_matches(provider, model, kind, catalog, saved)
+        draft, matches = draft_with_matches(
+            provider, model, kind, catalog, saved, backend
+        )
         row = {
             **asdict(model),
-            "reasoning_levels": list(model.reasoning_levels or ()),
+            "reasoning_levels": list(model.reasoning_levels or ())
+            or list((draft.get("variation_groups") or {}).get("reasoning") or ()),
             "context_window": model.max_context,
             "has_preset": bool(matches),
             "preset": draft,

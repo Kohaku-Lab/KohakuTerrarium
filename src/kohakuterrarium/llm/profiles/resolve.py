@@ -5,6 +5,7 @@ Resolve, persist, and list LLM presets against configured provider backends.
 
 from copy import deepcopy
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
@@ -48,6 +49,7 @@ from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.antigravity.auth import AgyCredentials
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.drafts import (
+    backfill_reasoning_groups,
     draft_kind,
     draft_with_matches,
     matching_presets,
@@ -136,16 +138,54 @@ def delete_backend(name: str) -> bool:
     return True
 
 
+def _with_builtin_reasoning(
+    preset: LLMPreset,
+    backend: LLMBackend | None,
+    catalog: dict[tuple[str, str], dict[str, Any]] | None = None,
+    *,
+    is_user: bool | None = None,
+) -> LLMPreset:
+    """Backfill built-in reasoning groups onto a user preset that defines none."""
+    if backend is None or any(
+        g in preset.variation_groups for g in ("reasoning", "thinking")
+    ):
+        return preset
+    if is_user is False or (
+        is_user is None and (preset.provider, preset.name) not in load_presets()
+    ):
+        return preset
+    groups = backfill_reasoning_groups(
+        preset.variation_groups,
+        preset.model,
+        preset.provider,
+        draft_kind(backend),
+        get_all_presets() if catalog is None else catalog,
+        backend,
+    )
+    return (
+        preset
+        if groups is preset.variation_groups
+        else replace(preset, variation_groups=groups)
+    )
+
+
 def _resolve_preset(
     preset: LLMPreset,
     backends: dict[str, LLMBackend],
     selections: dict[str, str] | None = None,
+    *,
+    catalog: dict[tuple[str, str], dict[str, Any]] | None = None,
+    is_user: bool | None = None,
 ) -> LLMProfile | None:
     provider = backends.get(preset.provider) if preset.provider else None
     if preset.provider and provider is None:
         return None
 
-    return _profile_with_backend(preset, provider, selections)
+    return _profile_with_backend(
+        _with_builtin_reasoning(preset, provider, catalog, is_user=is_user),
+        provider,
+        selections,
+    )
 
 
 def _profile_with_backend(
@@ -721,19 +761,21 @@ def list_all() -> list[dict[str, Any]]:
             "selected_variations": dict(profile.selected_variations or {}),
         }
 
+    catalog = get_all_presets()
     for (provider, _), preset in saved.items():
         backend = backends.get(provider)
-        profile = _profile_with_backend(preset, backend)
-        entry = _entry(profile, preset, "user")
+        effective = _with_builtin_reasoning(preset, backend, catalog, is_user=True)
+        profile = _profile_with_backend(effective, backend)
+        entry = _entry(profile, effective, "user")
         if backend is None:
             entry.update(provider_missing=True, available=False)
         result.append(entry)
 
-    for (provider, name), data in get_all_presets().items():
+    for (provider, name), data in catalog.items():
         if (provider, name) in saved:
             continue
         preset = _preset_from_data(name, data, provider)
-        profile = _resolve_preset(preset, backends)
+        profile = _resolve_preset(preset, backends, catalog=catalog, is_user=False)
         if profile is not None:
             result.append(_entry(profile, preset, "preset"))
 
