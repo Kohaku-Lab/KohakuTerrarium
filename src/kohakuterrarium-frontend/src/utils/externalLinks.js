@@ -1,11 +1,18 @@
+import { ElMessage } from "element-plus"
+
+import { useLocaleStore } from "@/stores/locale"
+import { translate } from "@/utils/i18n"
 import {
   applyExternalLinkRule as applyPublicExternalLinkRule,
   isBackendResourceUrl as isPublicBackendResourceUrl,
   isExternalUrl as isPublicExternalUrl,
   isImageUrl,
 } from "../public/chat/externalLinks.js"
-import { hasDesktopHost, openExternalViaHost } from "./hostBridge.js"
+import { hasDesktopHost, hostSupports, openExternalViaHost, openSandboxFile } from "./hostBridge.js"
 import { downloadUrl, openImageLightbox } from "./imageLightbox.js"
+
+const SANDBOX_SCHEME = /^sandbox:/i
+const SANDBOX_DATA_DIR = "/mnt/data/"
 
 function currentOrigin() {
   if (typeof window === "undefined" || !window.location) return null
@@ -53,12 +60,49 @@ export function openBackendResource(url) {
   else downloadUrl(url)
 }
 
+function message(key) {
+  let locale = "en"
+  try {
+    locale = useLocaleStore().locale || "en"
+  } catch {
+    locale = "en"
+  }
+  return translate(locale, key)
+}
+
+/** The path under `/mnt/data` that the `sandbox:` link `href` names, or ``null``. */
+function sandboxDataPath(href) {
+  const path = href.replace(SANDBOX_SCHEME, "")
+  if (!path.startsWith(SANDBOX_DATA_DIR)) return null
+  try {
+    return decodeURIComponent(path.slice(SANDBOX_DATA_DIR.length)) || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Open the file a model-written `sandbox:/mnt/data/...` link names. A shell
+ * that supports it opens a viewable file with the system's default app;
+ * otherwise, or when the shell refuses it, a short message is shown instead.
+ */
+async function openSandboxLink(href) {
+  if (!hostSupports("open_sandbox_file")) {
+    ElMessage.info(message("chat.link.sandboxDesktopOnly"))
+    return
+  }
+  const path = sandboxDataPath(href)
+  if (path && (await openSandboxFile(path))) return
+  ElMessage.warning(message("chat.link.sandboxOpenFailed"))
+}
+
 /**
  * Keep the app window on the app. In a native shell every external anchor,
  * including `target="_blank"`, and every external `window.open` goes to the
  * system browser, because an embedded webview has no back button and may load
  * a new-window request into the app's own view. A same-origin backend file
  * link (`/api/...`) never replaces the app either: see `openBackendResource`.
+ * A `sandbox:` link goes to `openSandboxLink`.
  */
 export function installExternalLinkGuard(root = typeof document === "undefined" ? null : document) {
   if (!root) return () => {}
@@ -72,6 +116,11 @@ export function installExternalLinkGuard(root = typeof document === "undefined" 
     const target = anchor.getAttribute("target")
     const leftToPlatform = target && target !== "_self" && !hasDesktopHost()
     const href = anchor.getAttribute("href")
+    if (SANDBOX_SCHEME.test(href)) {
+      event.preventDefault()
+      void openSandboxLink(href)
+      return
+    }
     if (isBackendResourceUrl(href)) {
       if (anchor.hasAttribute("download") || leftToPlatform) return
       event.preventDefault()

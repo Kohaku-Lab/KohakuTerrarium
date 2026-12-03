@@ -107,6 +107,11 @@ export async function openExternalViaHost(url) {
   }
 }
 
+/** Open the file at `path` under the agent's `/mnt/data` with the system's default app. Resolves ``false`` when the shell refuses it. */
+export function openSandboxFile(path) {
+  return callBoolean("open_sandbox_file", String(path))
+}
+
 /** Show a system notification through the shell. Resolves ``false`` when it cannot. */
 export async function showDesktopNotification(title, body) {
   if (!hostSupports("show_notification")) return false
