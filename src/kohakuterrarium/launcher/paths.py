@@ -83,11 +83,17 @@ def _candidate_bundled_release_dirs() -> list[Path]:
     ]
 
 
+RELEASE_ARCHIVE_SUFFIXES = (".tar.zst", ".tar.gz", ".tgz", ".tzst", ".tar")
+
+
 def _has_release_tarball(path: Path) -> bool:
     """Return whether a directory contains a framework release archive."""
     if not path.is_dir():
         return False
-    return any(path.glob("kohakuterrarium-*.tar.*"))
+    return any(
+        p.name.endswith(RELEASE_ARCHIVE_SUFFIXES)
+        for p in path.glob("kohakuterrarium-*.tar.*")
+    )
 
 
 def bundled_release_dir() -> Path | None:
@@ -130,6 +136,7 @@ __all__ = [
     "lock_path",
     "legacy_venv_dir",
     "bundled_release_dir",
+    "RELEASE_ARCHIVE_SUFFIXES",
     "_candidate_bundled_release_dirs",
     "_has_release_tarball",
     "site_packages_dir",

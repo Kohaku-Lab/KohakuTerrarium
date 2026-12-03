@@ -75,6 +75,24 @@ def test_first_install_falls_through_when_bundled_corrupt(monkeypatch, cfg_home)
     assert not result.ok
 
 
+def test_bundled_version_is_the_newest_of_several_archives(monkeypatch, tmp_path):
+    for version in ("2.2.2.dev20261107", "2.2.5", "2.2.5rc1"):
+        (tmp_path / f"kohakuterrarium-{version}-win-x64-py3.13.tar.zst").touch()
+    monkeypatch.setattr(_p, "_candidate_bundled_release_dirs", lambda: [tmp_path])
+
+    assert _r.bundled_version() == "2.2.5"
+
+
+def test_bundled_manifest_sidecar_is_never_picked(monkeypatch, tmp_path):
+    (tmp_path / "kohakuterrarium-3.0.0-win-x64-py3.13.tar.zst.manifest.json").touch()
+    monkeypatch.setattr(_p, "_candidate_bundled_release_dirs", lambda: [tmp_path])
+    assert _p.bundled_release_dir() is None
+    assert _r.bundled_version() is None
+
+    (tmp_path / "kohakuterrarium-2.2.5-win-x64-py3.13.tar.zst").touch()
+    assert _r.bundled_version() == "2.2.5"
+
+
 # ── _install_from_feed never goes backwards ─────────────────────────
 
 
