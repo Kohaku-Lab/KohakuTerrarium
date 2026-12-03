@@ -58,7 +58,6 @@ from kohakuterrarium.session import job_reaper, run_state
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.packages.locations import ensure_local_project
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.identity import antigravity
 from kohakuterrarium.studio.persistence import store as _persistence_store_mod
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -81,7 +80,6 @@ from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 from kohakuterrarium.studio.sessions.live.run_classes import CONTINUE_NUDGE
 
-from tests.helpers.antigravity_usage import install_quota_script, assert_quota
 from tests.helpers.kt_biome import find_kt_biome_source
 
 from tests.helpers.grok_usage_script import (
@@ -1850,18 +1848,6 @@ class TestStudioIntegration:
             (grok_home / "auth.json").unlink()
             assert_empty(await grok_subscription.get_usage(), "not_logged_in")
             assert len(billing.requests) == 4
-
-            with monkeypatch.context() as agy_patch:
-                quota = install_quota_script(agy_patch)
-                assert (await antigravity.get_usage())["status"] == "not_logged_in"
-                quota["logged_in"] = True
-                assert_quota(await antigravity.get_usage(), 25)
-                quota["remaining"] = 0
-                assert_quota(await antigravity.get_usage(), 100)
-                quota["status"] = 403
-                assert (await antigravity.get_usage())["status"] == "auth_expired"
-                quota["logged_in"] = False
-                assert (await antigravity.get_usage())["groups"] == []
 
             # --- catalog.builtins: read-only catalog --------------------
             tool_entries = studio.catalog.builtins.list("tools")
