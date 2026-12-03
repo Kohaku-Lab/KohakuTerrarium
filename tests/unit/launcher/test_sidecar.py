@@ -19,6 +19,7 @@ from kohakuterrarium.launcher.bootloader import PrepareResult
 FAKE_SERVER = """
 import json, os, sys
 from pathlib import Path
+from kt_release_dependency import VALUE
 
 def run_server_child(port, log_level, state_path, parent_pid=0):
     Path(state_path).write_text(json.dumps({
@@ -28,6 +29,7 @@ def run_server_child(port, log_level, state_path, parent_pid=0):
         "launcher_exec": os.environ.get("KT_LAUNCHER_EXEC"),
         "module_file": __file__,
         "parent_pid": parent_pid,
+        "release_dependency": VALUE,
     }), encoding="utf-8")
     return 0
 """
@@ -35,6 +37,8 @@ def run_server_child(port, log_level, state_path, parent_pid=0):
 
 def _release_tarball(path, version="9.9.9"):
     members = {
+        "site-packages/dependencies.pth": "extra-dependencies\n",
+        "site-packages/extra-dependencies/kt_release_dependency.py": "VALUE = 'active'\n",
         "manifest.json": json.dumps({"version": version, "build_id": "t"}),
         "site-packages/kohakuterrarium/__init__.py": f'__version__ = "{version}"\n',
         "site-packages/kohakuterrarium/serving/__init__.py": "",
@@ -54,11 +58,16 @@ def test_first_launch_installs_reports_progress_and_serves_from_the_release(tmp_
     bundled.mkdir()
     _release_tarball(bundled / "kohakuterrarium-9.9.9-win-x64-py3.13.tar.gz")
     state = tmp_path / "state.json"
+    bootstrap = tmp_path / "bootstrap"
+    bootstrap.mkdir()
+    (bootstrap / "kt_release_dependency.py").write_text(
+        "VALUE = 'base'\n", encoding="utf-8"
+    )
     env = {
         **os.environ,
         "KT_CONFIG_DIR": str(tmp_path / "cfg"),
         "KT_BUNDLED_RELEASE_DIR": str(bundled),
-        "PYTHONPATH": "",
+        "PYTHONPATH": str(bootstrap),
     }
 
     result = subprocess.run(
@@ -91,6 +100,7 @@ def test_first_launch_installs_reports_progress_and_serves_from_the_release(tmp_
     assert published["module_file"].startswith(str(site))
     assert published["pythonpath"].split(os.pathsep)[0] == str(site)
     assert published["launcher_exec"] == "1"
+    assert published["release_dependency"] == "active"
 
 
 def test_unpreparable_runtime_is_reported_through_the_state_file(

@@ -7,9 +7,12 @@ pointer swap) is the real launcher code against a temp config dir.
 
 import io
 import json
+import shutil
+import subprocess
 import sys
 import tarfile
 import types
+from pathlib import Path
 
 import pytest
 
@@ -158,6 +161,45 @@ class TestPrepare:
         monkeypatch.setenv("KT_BUNDLED_RELEASE_DIR", str(named))
 
         assert _paths.bundled_release_dir() == named
+
+    def test_cli_handoff_resolves_pth_dependencies(self, monkeypatch, headless):
+        bundled = headless / "bundled-release"
+        bundled.mkdir()
+        _make_release_tarball(
+            bundled / "kohakuterrarium-9.9.9-win-x64-py3.13.tar.gz", version="9.9.9"
+        )
+        monkeypatch.setattr(
+            _paths, "_candidate_bundled_release_dirs", lambda: [bundled]
+        )
+        result = bootloader.prepare([])
+        release_site = result.site_packages
+        launcher = Path(bootloader.__file__).parent
+        shutil.copytree(launcher, release_site / "kohakuterrarium" / "launcher")
+        (release_site / "dependencies.pth").write_text("extra\n", encoding="utf-8")
+        extra = release_site / "extra"
+        extra.mkdir()
+        (extra / "kt_dep.py").write_text("VALUE = 'release'\n", encoding="utf-8")
+        (release_site / "kohakuterrarium" / "cli.py").write_text(
+            "import sys, kt_dep\nprint(kt_dep.VALUE, sys.argv[1:])\n",
+            encoding="utf-8",
+        )
+        completed = []
+
+        def run_child(command):
+            output = subprocess.run(
+                command, cwd=headless, capture_output=True, text=True, timeout=60
+            )
+            completed.append(output)
+            return output.returncode
+
+        monkeypatch.setattr(bootloader, "_hand_off", run_child)
+        monkeypatch.setenv("PYTHONPATH", "")
+        monkeypatch.delenv("PYTHONNOUSERSITE", raising=False)
+        monkeypatch.delenv("KT_LAUNCHER_EXEC", raising=False)
+        code = bootloader.main(["arg with spaces"])
+
+        assert code == 0, completed[0].stderr
+        assert completed[0].stdout.strip() == "release ['arg with spaces']"
 
     def test_windows_waits_on_the_cli_instead_of_exec(self, monkeypatch):
         monkeypatch.setattr(bootloader, "_IS_WINDOWS", True)
