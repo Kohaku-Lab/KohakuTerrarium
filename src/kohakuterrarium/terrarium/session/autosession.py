@@ -235,6 +235,7 @@ async def attach_for_new_creature(
         config_snapshot=snapshot,
         agents=[creature.name],
         session_id=creature.creature_id,
+        pwd=creature.build_pwd,
     )
     await _attach_minted_store(engine, gid, store)
     return store
