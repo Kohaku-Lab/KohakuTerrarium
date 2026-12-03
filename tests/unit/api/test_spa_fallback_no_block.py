@@ -71,6 +71,19 @@ class TestSpaFallback:
         assert resp.status_code == 200
         assert b"SPA" in resp.content
 
+    def test_index_html_is_served_no_cache(self, static_dir: Path):
+        """The SPA shell revalidates; hashed assets keep default caching."""
+        app = FastAPI()
+        app_mod._mount_spa(app, static_dir)
+        client = TestClient(app)
+        for path in ("/", "/some/client/route"):
+            resp = client.get(path)
+            assert b"SPA" in resp.content
+            assert resp.headers.get("cache-control") == "no-cache"
+        asset = client.get("/assets/app.js")
+        assert asset.status_code == 200
+        assert asset.headers.get("cache-control") != "no-cache"
+
     def test_traversal_attempt_falls_through_to_index(self, static_dir: Path):
         """``..`` segments must not escape ``static_dir``."""
         from kohakuterrarium.api.app import _mount_spa
