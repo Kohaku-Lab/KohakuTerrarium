@@ -15,6 +15,10 @@ except ImportError:  # pragma: no cover - optional dependency path
     Omit = None  # type: ignore[assignment,misc]
     HAS_ANTHROPIC = False
 
+from kohakuterrarium.llm.anthropic.binding import (
+    is_binding_refusal,
+    tolerate_stale_thinking,
+)
 from kohakuterrarium.llm.anthropic.format import (
     ANTHROPIC_KNOWN_BODY_FIELDS,
     INTERNAL_EXTRA_KEYS,
@@ -68,6 +72,9 @@ ANTHROPIC_BASE_URL = "https://api.anthropic.com"
 
 class AnthropicProvider(BaseLLMProvider):
     """Anthropic Messages API provider using ``anthropic.AsyncAnthropic``."""
+
+    # The model whose replayed thinking blocks the API has refused.
+    _stale_thinking_model: str | None = None
 
     def __init__(
         self,
@@ -245,6 +252,7 @@ class AnthropicProvider(BaseLLMProvider):
         attempt = 0
         overflow_state = OverflowRecoveryState()
         replay = ReplayFilter()
+        binding_retried = False
         while True:
             replay.begin_attempt()
             try:
@@ -255,6 +263,10 @@ class AnthropicProvider(BaseLLMProvider):
                         yield text
                 return
             except Exception as exc:
+                if not binding_retried and is_binding_refusal(exc):
+                    binding_retried = True
+                    self._remember_stale_thinking(kwargs)
+                    continue
                 cls = classify_openai_error(exc)
                 replacement = await self._recover_context(
                     cls, exc, current, overflow_state
@@ -278,6 +290,13 @@ class AnthropicProvider(BaseLLMProvider):
                     await asyncio.sleep(delay)
                     continue
                 raise
+
+    def _remember_stale_thinking(self, call_kwargs: dict[str, Any]) -> None:
+        self._stale_thinking_model = call_kwargs.get("model", self.config.model)
+        logger.warning(
+            "provider_stale_thinking",
+            model=self._stale_thinking_model,
+        )
 
     async def _raw_stream_chat(
         self,
@@ -369,10 +388,15 @@ class AnthropicProvider(BaseLLMProvider):
         current = messages
         attempt = 0
         overflow_state = OverflowRecoveryState()
+        binding_retried = False
         while True:
             try:
                 return await self._raw_complete_chat(current, **kwargs)
             except Exception as exc:
+                if not binding_retried and is_binding_refusal(exc):
+                    binding_retried = True
+                    self._remember_stale_thinking(kwargs)
+                    continue
                 cls = classify_openai_error(exc)
                 replacement = await self._recover_context(
                     cls, exc, current, overflow_state
@@ -528,6 +552,8 @@ class AnthropicProvider(BaseLLMProvider):
             create_kwargs = self._with_prompt_cache_markers(create_kwargs)
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
+        if create_kwargs["model"] == self._stale_thinking_model:
+            create_kwargs = tolerate_stale_thinking(create_kwargs, self._extra_headers)
         create_kwargs, self._last_request_measure = prepare_anthropic_request(
             create_kwargs, max_bytes=self._request_byte_target()
         )
