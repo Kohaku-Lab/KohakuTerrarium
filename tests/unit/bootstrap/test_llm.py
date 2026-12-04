@@ -10,8 +10,6 @@ import sys
 
 import pytest
 
-from kohakuterrarium.llm.antigravity.provider import AntigravityProvider
-
 from kohakuterrarium.bootstrap import llm as llm_mod
 from kohakuterrarium.bootstrap.llm import (
     _agent_config_default,
@@ -26,7 +24,6 @@ from kohakuterrarium.bootstrap.llm import (
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import ExternalBackendBindingError, LLMNotConfiguredError
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
-from kohakuterrarium.llm.antigravity.presets import MODELS
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
 from kohakuterrarium.llm.grok.auth import GrokToken
 from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
@@ -683,69 +680,6 @@ class TestResolvedBaseUrl:
     def test_none_when_empty(self):
         assert llm_mod._resolved_base_url(self._P("")) is None
         assert llm_mod._resolved_base_url(self._P(None)) is None
-
-
-def test_antigravity_resolves_without_key_and_rejects_worker(monkeypatch):
-    provider = create_llm_provider(
-        AgentConfig(name="a"), "google-antigravity/gemini-3.8-flash"
-    )
-    assert isinstance(provider, AntigravityProvider)
-    assert provider.config.model == "gemini-3.8-flash"
-    monkeypatch.setattr(llm_mod._api_keys, "_resolver", object())
-    with pytest.raises(ValueError, match="local_host_only"):
-        create_llm_provider(
-            AgentConfig(name="a"), "google-antigravity/gemini-3.8-flash"
-        )
-
-
-def test_antigravity_inline_unknown_model_uses_consumer_transport():
-    provider = _create_from_inline(
-        AgentConfig(
-            name="a", provider="google-antigravity", model="gemini-4-argon-high"
-        )
-    )
-    assert isinstance(provider, AntigravityProvider)
-    assert provider.config.model == "gemini-4-argon-high"
-    assert provider.config.max_tokens == 65536
-    assert provider._profile_max_context == 256000
-    with pytest.raises(ValueError, match="deprecated_model, use gemini-4-argon"):
-        _create_from_inline(
-            AgentConfig(
-                name="a", provider="google-antigravity", model="gemini-3.1-pro-high"
-            )
-        )
-
-
-@pytest.mark.parametrize(
-    "selector,effort,output,context",
-    [
-        ("gemini-3.8-flash@reasoning=low", "low", 65536, 256000),
-        ("gemini-3.8-flash@reasoning=high,context=1048576", "high", 65536, 1048576),
-        ("gemini-4-argon", "medium", 65536, 256000),
-        ("gemini-4-argon@reasoning=high,context=900k", "high", 65536, 900000),
-        ("claude-opus-5-5@reasoning=low", "low", 128000, 256000),
-        ("gpt-oss-120b", "medium", 32768, 80000),
-        ("gemini-3.1-pro@reasoning=low", "low", 65536, 256000),
-    ],
-)
-def test_antigravity_variation_bootstrap(selector, effort, output, context):
-    provider = create_llm_provider(
-        AgentConfig(name="a"), f"google-antigravity/{selector}"
-    )
-    assert provider.reasoning_effort == effort
-    assert provider.config.max_tokens == output
-    assert provider._profile_max_context == context
-    window = MODELS[selector.split("@")[0].replace("gemini-3.1-pro", "gemini-4-argon")]
-    assert provider._profile_context_window == max(window.context_windows)
-
-
-def test_antigravity_inline_claude_limits():
-    provider = _create_from_inline(
-        AgentConfig(name="a", provider="google-antigravity", model="claude-sonnet-5-5")
-    )
-    assert provider.config.max_tokens == 128000
-    assert provider._profile_max_context == 256000
-    assert provider._settings.wire_model == "claude-sonnet-5-5-medium"
 
 
 @pytest.mark.parametrize("transport", ["openai", "anthropic"])

@@ -241,11 +241,6 @@ class TestDeprecatedPresets:
             ("openrouter/gemini-3.1-pro", "openrouter", "google/gemini-4-argon"),
             ("gemini-3.5-flash-or", "openrouter", "google/gemini-3.8-flash"),
             ("gemini-3.1-pro-direct", "gemini", "gemini-4-argon"),
-            (
-                "google-antigravity/gemini-3.7-flash",
-                "google-antigravity",
-                "gemini-3.8-flash",
-            ),
         ],
     )
     def test_retired_preset_resolves_to_its_successor(self, selector, provider, model):

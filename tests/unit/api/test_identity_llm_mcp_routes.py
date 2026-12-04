@@ -139,7 +139,7 @@ class TestLlmBackendsRoutes:
         response = client.post(
             "/backends",
             json={
-                "name": "google-antigravity",
+                "name": "grok-subscription",
                 "backend_type": "openai",
                 "api_dialect": "generic",
             },
@@ -148,9 +148,9 @@ class TestLlmBackendsRoutes:
         row = next(
             b
             for b in client.get("/backends").json()["backends"]
-            if b["name"] == "google-antigravity"
+            if b["name"] == "grok-subscription"
         )
-        assert row["backend_type"] == "google-antigravity"
+        assert row["backend_type"] == "grok-subscription"
         assert row["api_dialect"] is None
 
     def test_explicit_generic_overrides_endpoint_inference(self, monkeypatch):

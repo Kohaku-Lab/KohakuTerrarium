@@ -283,38 +283,6 @@ class TestApiStudioJourney:
         assert resp.status_code == 200
         models = resp.json()
         assert models and all("name" in m for m in models)
-        agy_models = {
-            entry["model"]: entry
-            for entry in models
-            if entry["provider"] == "google-antigravity"
-        }
-        assert set(agy_models) == {
-            "gemini-4-hydrogen",
-            "gemini-pro-orchestrator-g1-pro",
-            "gemini-4-carbon",
-            "gemini-4-argon",
-            "gemini-3.8-flash",
-            "claude-opus-5-5",
-            "claude-sonnet-5-5",
-            "gpt-oss-120b",
-        }
-        for model, output, window in (
-            ("gemini-4-argon", 65536, 900000),
-            ("gemini-3.8-flash", 65536, 1048576),
-            ("claude-opus-5-5", 128000, 840000),
-            ("claude-sonnet-5-5", 128000, 840000),
-        ):
-            entry = agy_models[model]
-            assert (entry["max_context"], entry["max_output"]) == (256000, output)
-            assert list(entry["variation_groups"]["reasoning"]) == [
-                "low",
-                "medium",
-                "high",
-            ]
-            assert "context" not in entry["variation_groups"]
-            assert entry["context_window"] == window
-        assert agy_models["gpt-oss-120b"]["variation_groups"] == {}
-        assert agy_models["gpt-oss-120b"]["context_window"] == 131072
 
         # Embedding presets + plugin-hook catalog round out the catalog.
         resp = client.get("/api/studio/catalog/embedding_presets")

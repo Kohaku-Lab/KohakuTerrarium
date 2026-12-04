@@ -3,8 +3,6 @@
 Map flat preset keys and user-facing aliases to canonical provider/name pairs.
 """
 
-from kohakuterrarium.llm.antigravity.presets import DEPRECATED as AGY_DEPRECATED
-
 # Provider identity disambiguates flat keys whose public names drop route suffixes.
 _CANONICAL_NAMES: dict[str, str] = {
     # OpenAI Direct API — ``-api`` suffix.
@@ -207,7 +205,6 @@ DEPRECATED_PRESETS: dict[tuple[str, str], str] = {
     ("openrouter", "kimi-k2.6"): "kimi-k3.1-pro",
     ("openrouter", "qwen3-coder-plus"): "qwen3-coder-next",
     ("openrouter", "grok-4.1-fast"): "grok-4.3",
-    **{("google-antigravity", old): new for old, new in AGY_DEPRECATED.items()},
 }
 
 

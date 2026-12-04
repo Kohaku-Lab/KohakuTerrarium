@@ -10,7 +10,6 @@ import json
 from copy import deepcopy
 from typing import Any
 
-from kohakuterrarium.llm.antigravity.format import replay_target
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS, ImagePart
 
 _DISPLAY_TYPES = frozenset(
@@ -252,7 +251,6 @@ def replay_assistant_event(
     event: dict,
     include_metadata: bool,
     merge_image: bool = True,
-    canonical_target: dict | None = None,
 ) -> None:
     """Restore a complete message, legacy image, or provider reasoning state."""
     match event["type"]:
@@ -300,18 +298,6 @@ def replay_assistant_event(
                 ),
                 None,
             )
-            state = event.get("_kt_antigravity_content")
-            if (
-                state
-                and target is canonical_target
-                and target is not None
-                and target.get("_kt_antigravity_content") == state
-            ):
-                return
-            if state:
-                target = replay_target(
-                    messages, target, event["_kt_antigravity_content"]
-                )
             if target is not None:
                 for key in ASSISTANT_STATE_KEYS:
                     value = event.get(key)

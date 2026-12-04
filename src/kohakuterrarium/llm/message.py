@@ -215,7 +215,6 @@ ASSISTANT_STATE_KEYS = (
     "reasoning_details",
     "reasoning",
     "_kt_assistant_segments",
-    "_kt_antigravity_content",
     "_kt_tool_call_extra",
 )
 

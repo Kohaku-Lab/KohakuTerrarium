@@ -2,7 +2,6 @@
 
 import pytest
 
-from kohakuterrarium.llm.antigravity.format import STATE_KEY, signed_state
 from kohakuterrarium.session.history import replay as history
 
 from kohakuterrarium.session.history.replay import (
@@ -322,24 +321,6 @@ class TestReplayConversation:
             messages[1]["content"][0]["image_url"]["url"] == "https://images.invalid/B"
         )
 
-    def test_empty_signed_canonical_round_does_not_duplicate_reasoning_echo(self):
-        message = {"role": "assistant", "content": ""}
-        state = signed_state(
-            message, [{"text": "", "thoughtSignature": "signature"}], "model", "scope"
-        )
-        message[STATE_KEY] = state
-        events = [
-            {"event_id": 1, "type": "assistant_round_start"},
-            {
-                "event_id": 2,
-                "type": "assistant_message",
-                "round_start_event_id": 1,
-                "message": message,
-            },
-            {"event_id": 3, "type": "assistant_reasoning", STATE_KEY: state},
-        ]
-        assert replay_conversation(events) == [message]
-
     def test_nullable_canonical_tool_calls_remains_replayable(self):
         message = {"role": "assistant", "content": "answer", "tool_calls": None}
         events = [
@@ -352,26 +333,6 @@ class TestReplayConversation:
             },
         ]
         assert replay_conversation(normalize_tool_call_events(events)) == [message]
-
-    def test_equal_legacy_signed_states_in_distinct_user_turns_do_not_collapse(self):
-        message = {"role": "assistant", "content": ""}
-        state = signed_state(
-            message, [{"text": "", "thoughtSignature": "signature"}], "model", "scope"
-        )
-        events = [
-            {"type": "user_message", "content": "A"},
-            {"type": "assistant_reasoning", STATE_KEY: state},
-            {"type": "user_message", "content": "B"},
-            {"type": "assistant_reasoning", STATE_KEY: state},
-        ]
-        messages = replay_conversation(events)
-        assert [message["role"] for message in messages] == [
-            "user",
-            "assistant",
-            "user",
-            "assistant",
-        ]
-        assert messages[1][STATE_KEY] == messages[3][STATE_KEY] == state
 
     def test_legacy_interleaved_text_and_images_keep_one_round_order(self):
         events = [
@@ -2519,21 +2480,3 @@ class TestSelectLiveEventIdsPrefix:
         live = select_live_event_ids(events)
         assert live == {0, 3}
         assert 4 not in live
-
-
-def test_antigravity_state_replay_does_not_attach_empty_round_to_previous():
-    first = {"role": "assistant", "content": "first"}
-    empty = {"role": "assistant", "content": ""}
-    state1 = signed_state(first, [{"text": "first"}], "m", "scope")
-    state2 = signed_state(empty, [{"thoughtSignature": "opaque"}], "m", "scope")
-    messages = replay_conversation(
-        [
-            {"type": "user_message", "content": "a"},
-            {"type": "text_chunk", "content": "first"},
-            {"type": "assistant_reasoning", STATE_KEY: state1},
-            {"type": "user_message", "content": "b"},
-            {"type": "assistant_reasoning", STATE_KEY: state2},
-        ]
-    )
-    assert messages[1][STATE_KEY] == state1
-    assert messages[3] == {**empty, STATE_KEY: state2}

@@ -425,7 +425,6 @@ def replay_conversation(
     messages: list[dict[str, Any]] = []
     text_buf: list[str] = []
     merge_image = False
-    canonical_target = None
     # A turn/branch owns exactly one user_message. Graph merge and
     # migration can copy the same event twice; duplicate user messages
     # would break turn-targeted edit resolution and pollute the view.
@@ -542,7 +541,6 @@ def replay_conversation(
         }:
             _flush_text()
             merge_image = False
-            canonical_target = None
             continue
         if etype in (
             "assistant_round_display",
@@ -566,7 +564,6 @@ def replay_conversation(
         _flush_text()
 
         if etype == "user_message":
-            canonical_target = None
             ti = evt.get("turn_index")
             bi = evt.get("branch_id")
             if isinstance(ti, int) and isinstance(bi, int):
@@ -657,11 +654,7 @@ def replay_conversation(
         elif etype == "system_prompt_set":
             messages.append({"role": "system", "content": evt.get("content", "")})
         elif etype in {"assistant_message", "assistant_image", "assistant_reasoning"}:
-            replay_assistant_event(
-                messages, evt, include_metadata, merge_image, canonical_target
-            )
-            if etype == "assistant_message" and evt.get("_assistant_projected"):
-                canonical_target = messages[-1]
+            replay_assistant_event(messages, evt, include_metadata, merge_image)
         merge_image = etype == "assistant_image"
 
     _flush_text()

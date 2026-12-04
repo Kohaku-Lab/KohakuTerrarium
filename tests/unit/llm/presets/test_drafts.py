@@ -273,7 +273,7 @@ class TestBuiltinReasoningFallback:
         assert "extra_body" not in codex
 
         save_backend(LLMBackend("anth", "anthropic", "https://relay.example"))
-        (anth,) = suggest_drafts("anth", [DiscoveredModel("gemini-4-hydrogen")])
+        (anth,) = suggest_drafts("anth", [DiscoveredModel("google/gemini-4-carbon")])
         assert anth["extra_body"] == {"output_config": {"effort": "medium"}}
         assert anth["variation_groups"]["reasoning"]["high"] == {
             "extra_body.output_config.effort": "high"

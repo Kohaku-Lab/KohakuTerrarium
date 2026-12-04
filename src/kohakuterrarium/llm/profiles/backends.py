@@ -67,7 +67,6 @@ _BUILTIN_PROVIDER_NAMES: set[str] = {
     *CATALOG_ENDPOINTS,
     "codex",
     "grok-subscription",
-    "google-antigravity",
     "openai",
     "openrouter",
     "anthropic",
@@ -249,11 +248,6 @@ def _built_in_providers() -> dict[str, LLMBackend]:
             backend_type="codex",
             provider_name="codex",
             provider_native_tools=["image_gen"],
-        ),
-        "google-antigravity": LLMBackend(
-            name="google-antigravity",
-            backend_type="google-antigravity",
-            provider_name="google-antigravity",
         ),
         "grok-subscription": LLMBackend(
             name="grok-subscription",
