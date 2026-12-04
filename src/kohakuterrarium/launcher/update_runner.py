@@ -21,6 +21,7 @@ from kohakuterrarium.launcher.downloader import (
 from kohakuterrarium.launcher.feeds import FeedError, ReleaseTarget, resolve_feed
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
+    RELEASE_ARCHIVE_SUFFIXES,
     bundled_release_dir,
     lock_path,
     runtime_dir,
@@ -39,7 +40,7 @@ from kohakuterrarium.launcher.tree_ops import (
     sweep_stale_partials,
     write_active_pointer,
 )
-from kohakuterrarium.launcher.versions import is_newer
+from kohakuterrarium.launcher.versions import is_newer, version_key
 
 
 @dataclass
@@ -74,12 +75,21 @@ def _safe_progress(cb: ProgressCallback, phase: str, percent: float, msg: str) -
 
 
 def _pick_bundled_tarball() -> Path | None:
-    """Return the single ``kohakuterrarium-*.tar.*`` in the bundled-release dir."""
+    """Return the newest-version release archive in the bundled-release dir."""
     root = bundled_release_dir()
     if root is None:
         return None
-    candidates = sorted(root.glob("kohakuterrarium-*.tar.*"))
-    return candidates[0] if candidates else None
+    candidates = [
+        p
+        for p in sorted(root.glob("kohakuterrarium-*.tar.*"))
+        if p.name.endswith(RELEASE_ARCHIVE_SUFFIXES)
+    ]
+    # Unparseable versions rank lowest; equal versions keep the name-sorted first.
+    return max(
+        candidates,
+        key=lambda p: version_key(_bundled_version_from_filename(p)) or (),
+        default=None,
+    )
 
 
 def bundled_version() -> str | None:
@@ -92,7 +102,7 @@ def _bundled_version_from_filename(tarball: Path) -> str:
     """Parse the release version from a bundled archive filename."""
     stem = tarball.name
     # Extensions are removed before splitting because platform tags contain dashes.
-    for ext in (".tar.zst", ".tar.gz", ".tgz", ".tzst", ".tar"):
+    for ext in RELEASE_ARCHIVE_SUFFIXES:
         if stem.endswith(ext):
             stem = stem[: -len(ext)]
             break
