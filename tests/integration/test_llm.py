@@ -417,6 +417,7 @@ class TestLlmIntegration:
             base_url="https://acme.example/v1",
             api_key_env="ACME_API_KEY",
             provider_native_tools=["image_gen"],
+            api_dialect="anthropic",
         )
         preset = LLMPreset(
             name="acme-fast",
@@ -427,11 +428,31 @@ class TestLlmIntegration:
             temperature=0.3,
             reasoning_effort="high",
             extra_body={"foo": {"bar": 1}},
+            api_dialect="generic",
         )
 
         # 2. Persist to the real YAML store on disk.
         save_backend(backend)
         save_profile(preset)
+
+        codex = {"backend_type": "codex", "provider_name": "codex"}
+        save_backend(LLMBackend.from_dict("team-codex", codex))
+        save_profile(LLMPreset("draw", "gpt-5.4", "team-codex"))
+        assert get_profile("team-codex/draw").backend_native_tools == ["image_gen"]
+        assert backends_mod.load_yaml_store()["backends"]["team-codex"] == codex
+        save_backend(
+            LLMBackend.from_dict("team-codex", {**codex, "provider_native_tools": []})
+        )
+        save_profile(preset)
+        assert get_profile("team-codex/draw").backend_native_tools == []
+        assert (
+            backends_mod.load_yaml_store()["backends"]["team-codex"][
+                "provider_native_tools"
+            ]
+            == []
+        )
+        delete_profile("draw", provider="team-codex")
+        delete_backend("team-codex")
 
         # 3. Reload from disk — backend round-trips byte-exact.
         reloaded_backends = backends_mod.load_backends()
@@ -443,6 +464,7 @@ class TestLlmIntegration:
         # User backends default provider_name to their own name.
         assert rb.provider_name == "acme"
         assert rb.provider_native_tools == ["image_gen"]
+        assert rb.api_dialect == "anthropic"
 
         # ...and the preset resolves into a profile keyed by (provider, name).
         profiles = load_profiles()
@@ -462,6 +484,9 @@ class TestLlmIntegration:
         # bootstrap/llm.py can stamp it on the provider instance.
         assert rp.backend_native_tools == ["image_gen"]
         assert rp.backend_provider_name == "acme"
+        assert rp.backend_api_dialect == "anthropic"
+        assert rp.api_dialect == "generic"
+        assert rp.selected_api_dialect == "generic"
 
         # 4. Resolve by name exactly how bootstrap/llm.py does: it builds a
         #    controller-config dict and calls resolve_controller_llm.

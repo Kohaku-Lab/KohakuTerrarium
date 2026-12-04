@@ -306,6 +306,13 @@ def _built_in_providers() -> dict[str, LLMBackend]:
     }
 
 
+def effective_native_tools(backend: LLMBackend) -> list[str]:
+    """Provider-native tools a backend offers, resolving an inherited Codex list."""
+    if backend.provider_native_tools is None:
+        return list(_built_in_providers()["codex"].provider_native_tools)
+    return list(backend.provider_native_tools)
+
+
 def legacy_provider_from_data(data: dict[str, Any]) -> str:
     """Infer a built-in provider from legacy transport and endpoint fields."""
     value = data.get("provider", "")
