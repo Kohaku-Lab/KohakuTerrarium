@@ -747,6 +747,7 @@ export default {
   "app.cancel": "取消",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 个后台任务）",
   "chat.queued": "排队中",
+  "chat.queueSendNow": "立即发送（中断当前回复）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 个待处理请求等待回复" : `有 ${count} 个待处理请求等待回复`,
   "chat.pendingShow": "查看",
