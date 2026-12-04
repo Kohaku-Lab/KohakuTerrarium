@@ -240,6 +240,132 @@ describe("ChatComposer", () => {
     })
   })
 
+  it("inserts host text for pasted files at the caret, and attaches them when the host has none", async () => {
+    const paths = "`C:\\notes.txt`"
+    const pastedFilesText = vi.fn(async () => paths)
+    const wrapper = mountComposer({
+      modelValue: "see X now",
+      pastedFilesText,
+      "onUpdate:modelValue": (value) => wrapper.setProps({ modelValue: value }),
+    })
+    const textarea = wrapper.find("textarea")
+    const notes = file("notes.txt", "text/plain")
+    textarea.element.setSelectionRange(4, 5)
+    await textarea.trigger("paste", { clipboardData: { files: [notes], items: [] } })
+    await flushPromises()
+    expect(wrapper.emitted("paste")[0][0].defaultPrevented).toBe(true)
+    expect(pastedFilesText).toHaveBeenCalledWith([notes])
+    expect(wrapper.emitted("update:modelValue").at(-1)).toEqual([`see ${paths} now`])
+    expect(textarea.element.selectionStart).toBe(4 + paths.length)
+    expect(textarea.element.selectionEnd).toBe(4 + paths.length)
+    expect(wrapper.emitted("update:attachments")).toBeUndefined()
+
+    pastedFilesText.mockResolvedValue("")
+    await textarea.trigger("paste", { clipboardData: { files: [notes], items: [] } })
+    await flushPromises()
+    expect(wrapper.emitted("update:attachments").at(-1)[0][0]).toMatchObject({
+      name: "notes.txt",
+      kind: "file",
+    })
+    expect(wrapper.emitted("update:modelValue")).toHaveLength(1)
+  })
+
+  it("keeps the paste-time selection while the host resolves paths", async () => {
+    let resolve
+    const wrapper = mountComposer({
+      modelValue: "see X now",
+      pastedFilesText: () => new Promise((done) => (resolve = done)),
+    })
+    const textarea = wrapper.get("textarea")
+    textarea.element.setSelectionRange(4, 5)
+    await textarea.trigger("paste", { clipboardData: { files: [file("notes.txt", "text/plain")] } })
+    textarea.element.setSelectionRange(0, 0)
+    resolve("`C:\\notes.txt`")
+    await flushPromises()
+    expect(wrapper.emitted("update:modelValue")).toEqual([["see `C:\\notes.txt` now"]])
+  })
+
+  it.each(["edit", "draft", "disabled", "unmount"])(
+    "discards pending paste after %s",
+    async (change) => {
+      for (const result of ["`C:\\notes.txt`", ""]) {
+        let resolve
+        const wrapper = mountComposer({
+          modelValue: "same text",
+          pasteContext: "first",
+          pastedFilesText: () => new Promise((done) => (resolve = done)),
+        })
+        const textarea = wrapper.get("textarea")
+        await textarea.trigger("paste", {
+          clipboardData: { files: [file("notes.txt", "text/plain")] },
+        })
+        if (change === "edit") await wrapper.setProps({ modelValue: "edited" })
+        if (change === "draft") await wrapper.setProps({ pasteContext: "second" })
+        if (change === "disabled") await wrapper.setProps({ disabled: true })
+        if (change === "unmount") wrapper.unmount()
+        resolve(result)
+        await flushPromises()
+        expect(wrapper.emitted("update:modelValue")).toBeUndefined()
+        expect(wrapper.emitted("update:attachments")).toBeUndefined()
+      }
+    },
+  )
+
+  it("binds the desktop paste context to session identity as well as the tab", () => {
+    const source = readFileSync("src/components/session-v2/chat/ChatComposerBar.vue", "utf8")
+    expect(source).toContain(
+      ':paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])"',
+    )
+  })
+
+  it.each([0, 1, 2])(
+    "discards a pending paste when session identity field %s changes with the same tab",
+    async (field) => {
+      const context = ["instance-a", 1, "graph-a", "main"]
+      let resolve
+      const wrapper = mountComposer({
+        pasteContext: JSON.stringify(context),
+        pastedFilesText: () => new Promise((done) => (resolve = done)),
+      })
+      await wrapper
+        .get("textarea")
+        .trigger("paste", { clipboardData: { files: [file("notes.txt", "text/plain")] } })
+      context[field] = field === 1 ? 2 : "replacement"
+      await wrapper.setProps({ pasteContext: JSON.stringify(context) })
+      resolve("path")
+      await flushPromises()
+      expect(wrapper.emitted("update:modelValue")).toBeUndefined()
+    },
+  )
+
+  it("discards fallback attachments if the draft changes during transformation", async () => {
+    let resolve
+    const wrapper = mountComposer({
+      pasteContext: "first",
+      pastedFilesText: async () => "",
+      attachmentTransform: () => new Promise((done) => (resolve = done)),
+    })
+    const notes = file("notes.txt", "text/plain")
+    await wrapper.get("textarea").trigger("paste", { clipboardData: { files: [notes] } })
+    await flushPromises()
+    await wrapper.setProps({ pasteContext: "second" })
+    resolve(notes)
+    await flushPromises()
+    expect(wrapper.emitted("update:attachments")).toBeUndefined()
+  })
+
+  it("attaches files when the host path callback rejects", async () => {
+    const wrapper = mountComposer({
+      pastedFilesText: () => Promise.reject(new Error("unavailable")),
+    })
+    await wrapper.get("textarea").trigger("paste", {
+      clipboardData: { files: [file("notes.txt", "text/plain")] },
+    })
+    await flushPromises()
+    expect(wrapper.emitted("update:attachments").at(-1)[0][0].name).toBe("notes.txt")
+    expect(wrapper.emitted("update:modelValue")).toBeUndefined()
+  })
+
   it("supports host-managed submit, input interception, suggestions, and compact actions", async () => {
     const wrapper = mount(ChatComposer, {
       props: {

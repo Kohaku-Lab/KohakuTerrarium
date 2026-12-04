@@ -3,6 +3,7 @@
 mod attention;
 mod backend;
 mod chrome;
+mod clipboard;
 mod commands;
 mod context_menu;
 mod development;
@@ -159,6 +160,7 @@ pub fn run() {
             runtime::repair::repair_runtime,
             runtime::diagnostics::export_diagnostics,
             dragout::start_file_drag,
+            clipboard::clipboard_file_paths,
             dialogs::pick_folder,
             dialogs::pick_files,
             dialogs::save_file,

@@ -47,6 +47,7 @@
     "allow-repair-runtime",
     "allow-export-diagnostics",
     "allow-start-file-drag",
+    "allow-clipboard-file-paths",
     "allow-pick-folder",
     "allow-pick-files",
     "allow-save-file",
