@@ -79,7 +79,10 @@ def _success(streaming):
     )
 
 
-async def test_go_session_identity_on_stream_complete_and_fork():
+@pytest.mark.parametrize(
+    "host,dialect", [("opencode.ai", None), ("gateway.test", "opencode-go")]
+)
+async def test_go_session_identity_on_stream_complete_and_fork(host, dialect):
     headers = []
 
     async def respond(request):
@@ -91,7 +94,8 @@ async def test_go_session_identity_on_stream_complete_and_fork():
     async with OpenAIProvider(
         api_key="go",
         model="test",
-        base_url="https://opencode.ai/inference/go/openai/v1",
+        base_url=f"https://{host}/inference/go/openai/v1",
+        api_dialect=dialect,
     ) as provider:
         await _attach_transport(provider, respond)
         provider.prompt_cache_key = "saved-session"
@@ -125,6 +129,35 @@ async def test_cache_routing_key_stays_out_of_gemini_requests(base_url, sent):
         assert await _turn(provider, False) == "ok"
         assert await _turn(provider, True) == "ok"
     assert [("prompt_cache_key" in body) for body in bodies] == [sent, sent]
+
+
+@pytest.mark.parametrize(
+    "url,dialect,disabled,marked",
+    [
+        ("https://gateway.test", "anthropic", False, True),
+        ("https://gateway.test", "anthropic", True, False),
+        ("https://api.anthropic.com", "generic", False, False),
+    ],
+)
+async def test_anthropic_cache_markers_follow_dialect(url, dialect, disabled, marked):
+    async def respond(request):
+        body = json.loads(request.content)
+        content = body["messages"][0]["content"]
+        if marked:
+            assert content[0]["cache_control"] == {"type": "ephemeral"}
+        else:
+            assert content == MESSAGES[0]["content"]
+        return _success(False)
+
+    async with OpenAIProvider(
+        api_key="k",
+        model="test",
+        base_url=url,
+        api_dialect=dialect,
+        extra_body={"disable_prompt_caching": disabled},
+    ) as provider:
+        await _attach_transport(provider, respond)
+        assert await _turn(provider, False) == "ok"
 
 
 class TestContentRejection:

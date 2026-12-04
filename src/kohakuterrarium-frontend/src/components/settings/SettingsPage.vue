@@ -413,6 +413,8 @@ const backendForm = reactive({
   base_url: "",
   provider_name: "",
   provider_native_tools: [],
+  api_dialect: null,
+  effective_api_dialect: null,
 })
 const nativeToolCatalog = ref([])
 
@@ -475,6 +477,8 @@ function resetBackendForm() {
   backendForm.base_url = ""
   backendForm.provider_name = ""
   backendForm.provider_native_tools = []
+  backendForm.api_dialect = null
+  backendForm.effective_api_dialect = null
 }
 
 function closeBackendForm() {
@@ -498,16 +502,23 @@ function startEditBackend(backend) {
   backendForm.base_url = backend.base_url || ""
   backendForm.provider_name = backend.provider_name || ""
   backendForm.provider_native_tools = Array.from(backend.provider_native_tools || [])
+  backendForm.api_dialect = backend.api_dialect ?? null
+  backendForm.effective_api_dialect = backend.effective_api_dialect ?? null
   showBackendForm.value = true
 }
 
 function onBackendFormUpdate({ key, value }) {
+  if (key === "backend_type" && value !== backendForm.backend_type) {
+    backendForm.api_dialect = null
+    backendForm.effective_api_dialect = null
+  }
   backendForm[key] = key === "provider_native_tools" ? Array.from(value || []) : value
 }
 
 async function saveBackend() {
   if (!backendForm.name || !backendForm.backend_type) return
   const backendName = backendForm.name.trim()
+  const savedBackend = backends.value.find((backend) => backend.name === editingBackendName.value)
   try {
     await settingsAPI.saveBackend({
       name: backendName,
@@ -515,6 +526,7 @@ async function saveBackend() {
       base_url: backendForm.base_url,
       provider_name: backendForm.provider_name || backendName,
       provider_native_tools: Array.from(backendForm.provider_native_tools || []),
+      ...(backendForm.backend_type === "openai" ? { api_dialect: backendForm.api_dialect } : savedBackend?.backend_type === "openai" ? { api_dialect: null } : {}),
     })
     ElMessage.success(`Saved provider: ${backendName}`)
     closeBackendForm()

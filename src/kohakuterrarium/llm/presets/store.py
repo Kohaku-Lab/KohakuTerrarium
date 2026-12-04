@@ -7,10 +7,12 @@ from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
+from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import (
     _BUILTIN_PROVIDER_NAMES,
     catalog_backend,
     editing_profiles,
+    load_backends,
     _SCHEMA_VERSION,
 )
 from kohakuterrarium.llm.profiles.backends import (
@@ -133,9 +135,33 @@ def load_presets(*, include_remote: bool = True) -> dict[tuple[str, str], LLMPre
     data = _load_yaml()
     presets = _presets_from_section(data.get("profiles", {}), "profiles")
     presets.update(_presets_from_section(data.get("presets", {}), "presets"))
-    if include_remote and _remote_presets:
-        return {**_remote_presets, **presets}
-    return presets
+    remote = _remote_presets if include_remote else {}
+    if any(p.api_dialect is not None for p in presets.values()) or any(
+        p.api_dialect is not None for p in remote.values()
+    ):
+        backends = load_backends(include_remote=False)
+        _check_preset_dialects(presets, backends)
+        remote = {
+            key: preset
+            for key, preset in remote.items()
+            if preset.api_dialect is None
+            or _dialect_backend_type(key[0], backends) == "openai"
+        }
+    return {**remote, **presets} if remote else presets
+
+
+def _dialect_backend_type(provider: str, backends: dict[str, LLMBackend]) -> str:
+    backend = backends.get(provider)
+    return (backend.backend_type or "openai") if backend else "openai"
+
+
+def _check_preset_dialects(
+    presets: dict[tuple[str, str], LLMPreset], backends: dict[str, LLMBackend]
+) -> None:
+    for (provider, _), preset in presets.items():
+        validate_api_dialect(
+            preset.api_dialect, _dialect_backend_type(provider, backends)
+        )
 
 
 def serialize_user_data(
@@ -146,6 +172,7 @@ def serialize_user_data(
     child_models: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Serialize user providers and presets in the current nested schema."""
+    _check_preset_dialects(presets, backends)
     data: dict[str, Any] = {"version": _SCHEMA_VERSION}
     if default_model:
         data["default_model"] = default_model

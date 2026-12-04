@@ -15,7 +15,12 @@ from kohakuterrarium.studio.identity.llm import default as default_mod
 from kohakuterrarium.studio.identity.llm import native_tools as native_mod
 from kohakuterrarium.studio.identity.llm import profiles as profiles_mod
 
-from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
+from kohakuterrarium.llm.profiles.resolve import (
+    LLMBackend,
+    LLMPreset,
+    LLMProfile,
+    save_profile,
+)
 
 from tests.unit._fakes.package_backend import (
     echo_backend,
@@ -29,8 +34,6 @@ from tests.unit._fakes.package_backend import (
 
 class TestLlmBackends:
     def test_list_backends(self, monkeypatch):
-        from kohakuterrarium.llm.profiles.resolve import LLMBackend
-
         backend = LLMBackend(
             name="openai",
             backend_type="openai",
@@ -59,14 +62,16 @@ class TestLlmBackends:
         with pytest.raises(ValueError, match="Unsupported"):
             backends_mod.save_backend_record("x", "garbage")
 
-    def test_save_backend_record_success(self, monkeypatch):
-        captured = []
-        monkeypatch.setattr(backends_mod, "save_backend", lambda b: captured.append(b))
+    def test_save_backend_record_success(self):
         out = backends_mod.save_backend_record(
-            "mine", "openai", base_url="https://x", api_key_env="K"
+            "mine",
+            "openai",
+            base_url="https://x",
+            api_key_env="K",
+            api_dialect="gemini",
         )
         assert out.name == "mine"
-        assert captured
+        assert backends_mod.get_backend("mine").api_dialect == "gemini"
 
     def test_remove_backend(self, monkeypatch):
         monkeypatch.setattr(backends_mod, "delete_backend", lambda n: True)
@@ -289,13 +294,14 @@ class TestLlmProfiles:
         with pytest.raises(ValueError, match="Provider not found"):
             profiles_mod.save_profile_record("n", "m", "ghost")
 
-    def test_save_profile_record_success(self, monkeypatch):
-        monkeypatch.setattr(profiles_mod, "load_backends", lambda: {"openai": object()})
-        captured = []
-        monkeypatch.setattr(profiles_mod, "save_profile", lambda p: captured.append(p))
-        out = profiles_mod.save_profile_record("n", "m", "openai", temperature=0.5)
+    def test_save_profile_record_success(self):
+        out = profiles_mod.save_profile_record(
+            "n", "m", "openai", temperature=0.5, api_dialect="generic"
+        )
         assert out.name == "n"
-        assert captured
+        stored = profiles_mod.get_preset_definition("n", "openai")
+        assert stored.temperature == 0.5
+        assert stored.api_dialect == "generic"
 
     def test_remove_profile_delegates(self, monkeypatch):
         called = []
@@ -346,11 +352,7 @@ class TestLlmProfiles:
         assert ("openai", "gpt") in out
 
     def test_list_profiles_payload(self, monkeypatch):
-        from types import SimpleNamespace
-
-        # SimpleNamespace is a real collaborator — MagicMock(name=...)
-        # would silently NOT set ``.name`` (reserved kwarg).
-        profile = SimpleNamespace(
+        profile = LLMProfile(
             name="gpt-4",
             model="gpt-4o",
             provider="openai",
@@ -365,6 +367,7 @@ class TestLlmProfiles:
             service_tier="",
             extra_body={},
             selected_variations={"a": "b"},
+            backend_api_dialect="gemini",
         )
         monkeypatch.setattr(
             profiles_mod,
@@ -382,6 +385,8 @@ class TestLlmProfiles:
                 "backend_type": "openai",
                 "exclusive_to": None,
                 "base_url": "https://x",
+                "api_dialect": None,
+                "effective_api_dialect": "gemini",
                 "api_key_env": "K",
                 "max_context": 128000,
                 "context_window": 200000,

@@ -14,13 +14,15 @@ from collections import Counter
 
 import pytest
 
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.profiles import api_keys as ak
+from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.presets import catalog as presets_mod
 from kohakuterrarium.llm.profiles import resolve as profiles_mod
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
-from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.resolve import (
     _find_profile_by_model,
     _is_available,
@@ -32,6 +34,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     get_profile,
     list_all,
+    load_backends,
     load_profiles,
     profile_to_identifier,
     resolve_controller_llm,
@@ -1121,3 +1124,116 @@ class TestLegacyContextGroups:
         assert get_profile("openai/leg@context=long").max_context == 900000
         entry = next(e for e in list_all() if e["name"] == "leg")
         assert entry["variation_groups"] == {}
+
+
+class TestApiDialect:
+    def test_precedence_inventory_and_round_trip(self):
+        backend = LLMBackend(
+            "team",
+            "openai",
+            "https://generativelanguage.googleapis.com/v1beta/openai/team/",
+            api_key_env="TEAM_GEMINI",
+            api_dialect="anthropic",
+        )
+        save_backend(backend)
+        save_profile(LLMPreset("inherited", "m", "team"))
+        save_profile(LLMPreset("override", "m", "team", api_dialect="generic"))
+
+        inherited = get_profile("team/inherited")
+        override = get_profile("team/override")
+        assert inherited.api_dialect is None
+        assert inherited.selected_api_dialect == "anthropic"
+        assert override.selected_api_dialect == "generic"
+        inventory = {e["name"]: e for e in list_all() if e["provider"] == "team"}
+        assert inventory["inherited"]["api_dialect"] is None
+        assert inventory["inherited"]["effective_api_dialect"] == "anthropic"
+        assert inventory["override"]["api_dialect"] == "generic"
+        assert inventory["override"]["effective_api_dialect"] == "generic"
+
+        serialized = inherited.to_dict()
+        assert "api_dialect" not in serialized
+        rebuilt = LLMProfile.from_dict(inherited.name, serialized)
+        assert rebuilt.selected_api_dialect == "anthropic"
+        save_profile(rebuilt)
+        override.api_dialect = None
+        save_profile(override)
+        stored = profiles_mod._load_yaml()
+        assert stored["backends"]["team"]["api_dialect"] == "anthropic"
+        assert "api_dialect" not in stored["presets"]["team"]["inherited"]
+        assert stored["presets"]["team"]["override"]["api_dialect"] == "generic"
+
+        backend.api_dialect = None
+        save_backend(backend)
+        restored = get_profile("team/inherited")
+        assert restored.selected_api_dialect is None
+        assert restored.base_url == backend.base_url
+        assert restored.api_key_env == backend.api_key_env
+        assert get_profile("team/override").selected_api_dialect == "generic"
+        row = next(e for e in list_all() if e["name"] == "inherited")
+        assert row["effective_api_dialect"] == "gemini"
+
+    def test_omitted_edits_preserve_raw_dialect_and_explicit_null_clears(self):
+        save_backend(LLMBackend("team", "openai", api_dialect="anthropic"))
+        save_profile(LLMPreset("override", "old", "team", api_dialect="generic"))
+        backend = LLMBackend("team", "openai", base_url="https://team.example/v1")
+        preset = LLMPreset("override", "new", "team")
+
+        save_backend(backend, preserve_api_dialect=True)
+        save_profile(preset, preserve_api_dialect=True)
+        updated = get_profile("team/override")
+        assert updated.model == "new" and updated.base_url == backend.base_url
+        assert updated.api_dialect == "generic"
+        assert updated.backend_api_dialect == "anthropic"
+
+        save_profile(preset)
+        assert get_profile("team/override").selected_api_dialect == "anthropic"
+        save_backend(backend)
+        assert get_profile("team/override").selected_api_dialect is None
+
+    @pytest.mark.parametrize("transport", ["anthropic", "codex"])
+    def test_omitted_dialect_is_not_carried_to_native_transport(self, transport):
+        save_backend(LLMBackend("team", "openai", api_dialect="gemini"))
+
+        save_backend(LLMBackend("team", transport), preserve_api_dialect=True)
+
+        saved = load_backends()["team"]
+        assert saved.backend_type == transport
+        assert saved.api_dialect is None
+        with pytest.raises(ConfigError, match="api_dialect"):
+            save_backend(LLMBackend("team", transport, api_dialect="gemini"))
+
+    def test_fixed_backend_dialect_is_rejected_but_preset_override_works(self):
+        with pytest.raises(ConfigError, match="fixed built-in provider"):
+            save_backend(LLMBackend("gemini", "openai", api_dialect="generic"))
+        save_profile(LLMPreset("override", "m", "gemini", api_dialect="generic"))
+        assert get_profile("gemini/override").selected_api_dialect == "generic"
+
+    def test_invalid_backend_change_cannot_rewrite_compatible_preset(
+        self, isolated_llm_store
+    ):
+        backend = LLMBackend("team", "openai")
+        save_backend(backend)
+        save_profile(LLMPreset("override", "m", "team", api_dialect="generic"))
+        path = isolated_llm_store["profiles_path"]
+        original = path.read_bytes()
+        backend.backend_type = "anthropic"
+        with pytest.raises(ConfigError, match="api_dialect"):
+            save_backend(backend, preserve_api_dialect=True)
+        with pytest.raises(ConfigError, match="api_dialect"):
+            save_profile(LLMPreset("override", "m", "anthropic", api_dialect="generic"))
+        assert path.read_bytes() == original
+
+    @pytest.mark.parametrize("value", [True, "", "unknown", "generic"])
+    def test_bad_yaml_dialect_rejected_without_rewriting(
+        self, value, isolated_llm_store
+    ):
+        save_yaml_store(
+            {"presets": {"anthropic": {"bad": {"model": "m", "api_dialect": value}}}}
+        )
+        path = isolated_llm_store["profiles_path"]
+        original = path.read_bytes()
+        with pytest.raises(ConfigError, match="api_dialect"):
+            load_presets()
+        with pytest.raises(ConfigError, match="api_dialect"):
+            set_default_model("openai/unchanged")
+        assert path.read_bytes() == original

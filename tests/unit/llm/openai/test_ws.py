@@ -114,6 +114,14 @@ MESSAGES = [
 
 
 class TestBuildWsRequest:
+    @pytest.mark.parametrize("dialect,sent", [("gemini", False), ("generic", True)])
+    def test_cloned_provider_cache_key_uses_dialect(self, dialect, sent):
+        provider = make_provider(api_dialect=dialect)
+        provider.prompt_cache_key = "session"
+        clone = provider.with_model("alternate")
+        event, _ = build_ws_request(clone, MESSAGES, None, {})
+        assert event.get("prompt_cache_key") == ("session" if sent else None)
+
     @pytest.mark.parametrize(
         "model, configured, override, expected",
         [

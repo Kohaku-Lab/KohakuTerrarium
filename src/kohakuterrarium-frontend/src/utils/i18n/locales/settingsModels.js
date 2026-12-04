@@ -1,6 +1,10 @@
-// Strings of Settings → Models (preset list, editor and variation editor).
+// Strings for Models and shared API dialect settings.
 export default {
   en: {
+    "settings.apiDialect.label": "API dialect",
+    "settings.apiDialect.auto": "Auto-detect",
+    "settings.apiDialect.inherit": "Inherit from provider",
+    "settings.apiDialect.effective": "Currently saved effective dialect: {dialect}",
     "discovery.public": "Public Go catalog. Add a Go API key to see your workspace’s models.",
     "discovery.title": "Browse provider models",
     "discovery.refresh": "Refresh",
@@ -131,6 +135,10 @@ export default {
       "{name} is an option of more than one knob, so the short form preset@{name} is ambiguous.",
   },
   "zh-CN": {
+    "settings.apiDialect.label": "API 方言",
+    "settings.apiDialect.auto": "自动检测",
+    "settings.apiDialect.inherit": "继承服务商设置",
+    "settings.apiDialect.effective": "实际使用的方言（已保存）：{dialect}",
     "discovery.public": "当前显示 Go 公开目录。配置 Go API key 后可查看工作区的模型。",
     "discovery.title": "浏览服务商模型",
     "discovery.refresh": "刷新",
@@ -255,6 +263,10 @@ export default {
       "{name} 同时是多个选项组的选项，简写 preset@{name} 有歧义。",
   },
   "zh-TW": {
+    "settings.apiDialect.label": "API 方言",
+    "settings.apiDialect.auto": "自動偵測",
+    "settings.apiDialect.inherit": "繼承服務商設定",
+    "settings.apiDialect.effective": "實際使用的方言（已儲存）：{dialect}",
     "discovery.public": "目前顯示 Go 公開目錄。設定 Go API 金鑰後可查看工作空間的模型。",
     "discovery.title": "瀏覽供應商模型",
     "discovery.refresh": "重新整理",

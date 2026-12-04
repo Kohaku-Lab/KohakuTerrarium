@@ -1,7 +1,9 @@
 """Unit tests for :mod:`kohakuterrarium.api.routes.identity.{mcp,llm}`."""
 
+from dataclasses import replace
 from datetime import datetime
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -10,6 +12,8 @@ from kohakuterrarium.api.routes.identity import mcp as mcp_mod
 from kohakuterrarium.llm import catalog_cache, discovery
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles import resolve as profiles
+from kohakuterrarium.studio.identity.llm import backends as studio_backends
+from kohakuterrarium.studio.identity.llm import profiles as studio_profiles
 
 from tests.unit._fakes.package_backend import (
     echo_backend,
@@ -96,9 +100,87 @@ class TestLlmBackendsRoutes:
 
         monkeypatch.setattr(llm_mod, "save_backend_record", fake_save)
         client = TestClient(_app(llm_mod.router))
-        resp = client.post("/backends", json={"name": "my", "backend_type": "openai"})
-        assert resp.status_code == 200
+        payload = {"name": "my", "backend_type": "openai"}
+        assert client.post("/backends", json=payload).is_success
         assert captured["name"] == "my"
+        assert "api_dialect" not in captured
+        for dialect in ("generic", None):
+            assert client.post(
+                "/backends", json={**payload, "api_dialect": dialect}
+            ).is_success
+            assert captured["api_dialect"] == dialect
+
+    def test_backend_rejects_invalid_api_dialects(self):
+        client = TestClient(_app(llm_mod.router))
+        for name, backend_type, dialect in (
+            ("custom-native", "anthropic", "generic"),
+            ("custom-unknown", "openai", "typo"),
+            ("gemini", "openai", "generic"),
+        ):
+            response = client.post(
+                "/backends",
+                json={
+                    "name": name,
+                    "backend_type": backend_type,
+                    "api_dialect": dialect,
+                },
+            )
+            assert response.status_code == 400
+            assert "api_dialect" in response.json()["detail"]
+        backends = {b["name"]: b for b in client.get("/backends").json()["backends"]}
+        assert "custom-native" not in backends
+        assert "custom-unknown" not in backends
+        assert backends["gemini"]["api_dialect"] is None
+        assert backends["gemini"]["effective_api_dialect"] == "gemini"
+        assert backends["anthropic"]["effective_api_dialect"] is None
+
+    def test_fixed_backend_cannot_be_redefined_as_openai(self):
+        client = TestClient(_app(llm_mod.router))
+        response = client.post(
+            "/backends",
+            json={
+                "name": "google-antigravity",
+                "backend_type": "openai",
+                "api_dialect": "generic",
+            },
+        )
+        assert response.status_code == 400
+        row = next(
+            b
+            for b in client.get("/backends").json()["backends"]
+            if b["name"] == "google-antigravity"
+        )
+        assert row["backend_type"] == "google-antigravity"
+        assert row["api_dialect"] is None
+
+    def test_explicit_generic_overrides_endpoint_inference(self, monkeypatch):
+        monkeypatch.setenv(
+            "RELAY_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"
+        )
+        client = TestClient(_app(llm_mod.router))
+        payload = {
+            "name": "relay",
+            "backend_type": "openai",
+            "base_url": "${RELAY_BASE_URL}",
+        }
+        assert client.post("/backends", json=payload).is_success
+        inherited = next(
+            b
+            for b in client.get("/backends").json()["backends"]
+            if b["name"] == "relay"
+        )
+        assert inherited["api_dialect"] is None
+        assert inherited["effective_api_dialect"] == "gemini"
+        assert client.post(
+            "/backends", json={**payload, "api_dialect": "generic"}
+        ).is_success
+        assert client.post("/backends", json=payload).is_success
+        row = next(
+            b
+            for b in client.get("/backends").json()["backends"]
+            if b["name"] == "relay"
+        )
+        assert row["api_dialect"] == row["effective_api_dialect"] == "generic"
 
     def test_create_backend_validation_error(self, monkeypatch):
         def boom(**k):
@@ -156,6 +238,26 @@ class TestLlmProfilesRoutes:
         resp = client.get("/profiles")
         assert resp.status_code == 200
 
+    def test_profile_list_keeps_raw_and_effective_dialect_in_sync(self, monkeypatch):
+        client = TestClient(_app(llm_mod.router))
+        payload = {"name": "fast", "model": "gpt-4", "provider": "openai"}
+        assert client.post(
+            "/profiles", json={**payload, "api_dialect": "generic"}
+        ).is_success
+        load_profiles = studio_profiles.load_profiles
+
+        def read_then_update():
+            resolved = load_profiles()
+            studio_profiles.save_profile_record(**payload, api_dialect="gemini")
+            return resolved
+
+        with monkeypatch.context() as patch:
+            patch.setattr(studio_profiles, "load_profiles", read_then_update)
+            row = client.get("/profiles").json()["profiles"][0]
+        assert row["api_dialect"] == row["effective_api_dialect"] == "generic"
+        updated = client.get("/profiles").json()["profiles"][0]
+        assert updated["api_dialect"] == updated["effective_api_dialect"] == "gemini"
+
     def test_native_tools(self, monkeypatch):
         monkeypatch.setattr(llm_mod, "list_native_tools", lambda: [{"x": 1}])
         client = TestClient(_app(llm_mod.router))
@@ -173,10 +275,8 @@ class TestLlmProfilesRoutes:
             lambda **kw: captured.update(kw),
         )
         client = TestClient(_app(llm_mod.router))
-        resp = client.post(
-            "/profiles",
-            json={"name": "fast", "model": "gpt-4", "provider": "openai"},
-        )
+        payload = {"name": "fast", "model": "gpt-4", "provider": "openai"}
+        resp = client.post("/profiles", json=payload)
         assert resp.status_code == 200
         assert resp.json() == {
             "status": "saved",
@@ -186,6 +286,28 @@ class TestLlmProfilesRoutes:
         # The route forwarded the request fields to the record writer.
         assert captured["name"] == "fast"
         assert captured["model"] == "gpt-4"
+        assert "api_dialect" not in captured
+        for dialect in ("generic", None):
+            assert client.post(
+                "/profiles", json={**payload, "api_dialect": dialect}
+            ).is_success
+            assert captured["api_dialect"] == dialect
+
+    def test_profile_rejects_invalid_api_dialects(self):
+        client = TestClient(_app(llm_mod.router))
+        for provider, dialect in (("anthropic", "generic"), ("openai", "typo")):
+            response = client.post(
+                "/profiles",
+                json={
+                    "name": "new",
+                    "model": "model",
+                    "provider": provider,
+                    "api_dialect": dialect,
+                },
+            )
+            assert response.status_code == 400
+            assert "api_dialect" in response.json()["detail"]
+        assert client.get("/profiles").json()["profiles"] == []
 
     def test_create_profile_unknown_provider_404(self, monkeypatch):
         # A "Provider not found" ValueError maps to 404 (not the generic
@@ -225,6 +347,48 @@ class TestLlmProfilesRoutes:
         client = TestClient(_app(llm_mod.router))
         resp = client.delete("/profiles/openai/ghost")
         assert resp.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("collection", "module", "save_name", "payload", "other_edit"),
+    [
+        (
+            "backends",
+            studio_backends,
+            "save_backend",
+            {"name": "relay"},
+            {"base_url": "https://relay.example"},
+        ),
+        (
+            "profiles",
+            studio_profiles,
+            "save_profile",
+            {"name": "test-profile", "provider": "openai", "model": "test-model"},
+            {"model": "updated-model"},
+        ),
+    ],
+)
+def test_omitted_dialect_preserves_an_override_written_before_the_core_save(
+    monkeypatch, collection, module, save_name, payload, other_edit
+):
+    client = TestClient(_app(llm_mod.router))
+    route = f"/{collection}"
+    assert client.post(route, json={**payload, "api_dialect": "gemini"}).is_success
+    save = getattr(module, save_name)
+
+    def save_after_competing_write(record, **kwargs):
+        save(replace(record, api_dialect="anthropic"))
+        return save(record, **kwargs)
+
+    monkeypatch.setattr(module, save_name, save_after_competing_write)
+    assert client.post(route, json={**payload, **other_edit}).is_success
+    row = next(
+        row
+        for row in client.get(route).json()[collection]
+        if row["name"] == payload["name"]
+    )
+    assert row["api_dialect"] == "anthropic"
+    assert {key: row[key] for key in other_edit} == other_edit
 
 
 class TestLlmDefaultModelRoutes:

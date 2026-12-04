@@ -31,10 +31,11 @@
           </label>
           <label class="flex flex-col gap-1">
             <span :class="LABEL">{{ t("settings.models.field.provider") }}</span>
-            <el-select v-model="form.provider" size="small" class="w-full" :disabled="builtin" :placeholder="t('settings.models.field.providerPlaceholder')" data-field="provider">
+            <el-select :model-value="form.provider" size="small" class="w-full" :disabled="builtin" :placeholder="t('settings.models.field.providerPlaceholder')" data-field="provider" @update:model-value="changeProvider">
               <el-option v-for="backend in backends" :key="backend.name" :value="backend.name" :label="backendLabel(backend)" />
             </el-select>
           </label>
+          <ApiDialectField v-if="isOpenAIBackend(form.provider)" v-model="form.api_dialect" :effective="effectiveDialect" :disabled="builtin" inherit />
           <label class="flex flex-col gap-1">
             <span :class="LABEL">{{ t("settings.models.field.context") }}</span>
             <el-input-number v-model="form.max_context" size="small" :min="1024" :step="1024" :disabled="builtin" controls-position="right" class="!w-full" data-field="max_context" />
@@ -97,6 +98,7 @@
 import { computed, reactive, ref, watch } from "vue"
 
 import KButton from "@/components/common/ActionButton.vue"
+import ApiDialectField from "@/components/settings/ApiDialectField.vue"
 import VariationEditor from "@/components/settings/models/VariationEditor.vue"
 import { deserializeGroups, isBlocking, serializeGroups, validateGroups } from "@/components/settings/models/variationModel"
 import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
@@ -119,6 +121,7 @@ const form = reactive({
   name: "",
   model: "",
   provider: "",
+  api_dialect: null,
   max_context: 128000,
   max_output: 16384,
   temperature: null,
@@ -137,6 +140,21 @@ const editing = computed(() => props.mode === "edit")
 // A "new" editor holds an unsaved copy, which can be neither the default nor cloned.
 const saved = computed(() => props.mode !== "new")
 const headerTitle = computed(() => form.name || t("settings.models.newPreset"))
+
+const effectiveDialect = computed(() => (saved.value && props.preset?.provider === form.provider ? props.preset?.effective_api_dialect : null))
+
+function backendType(provider) {
+  return props.backends.find((backend) => backend.name === provider)?.backend_type
+}
+
+function isOpenAIBackend(provider) {
+  return backendType(provider) === "openai"
+}
+
+function changeProvider(provider) {
+  if (!isOpenAIBackend(form.provider) || !isOpenAIBackend(provider)) form.api_dialect = null
+  form.provider = provider
+}
 
 function backendLabel(backend) {
   const parts = [backend.name]
@@ -188,6 +206,8 @@ function load(preset) {
   form.name = preset?.name || ""
   form.model = preset?.model || ""
   form.provider = preset?.provider || props.backends?.[0]?.name || ""
+  const type = backendType(form.provider)
+  form.api_dialect = !type || type === "openai" ? (preset?.api_dialect ?? null) : null
   form.max_context = preset?.max_context || 128000
   contextWindow.value = parseContext(preset?.context_window)
   form.max_output = preset?.max_output || 16384
@@ -220,6 +240,7 @@ function save() {
     service_tier: form.service_tier,
     extra_body: form.extra_body ? JSON.parse(form.extra_body) : {},
     variation_groups: serializeGroups(form.variation_groups),
+    ...(isOpenAIBackend(form.provider) ? { api_dialect: form.api_dialect } : {}),
   })
 }
 

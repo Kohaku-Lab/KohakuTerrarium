@@ -670,6 +670,8 @@ presets:
 
 旧值 `codex-oauth` 仍然接受并在读取时正规化为 `codex`。
 
+`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。预设中的同名字段优先于后端；两者都省略时，沿用原有的 URL 检测。`generic` 明确禁用厂商专用处理；`gemini` 省略会话缓存键、恢复工具调用的思考签名，并将工具返回的图片移到用户消息；`anthropic` 添加提示缓存标记；`opencode-go` 使用 Go 会话路由。它们不会更换客户端或凭据。同一网关服务多种模型时，可以只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
+
 内置 provider 名称 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 无法删除；它们的 base URL 与 `api_key_env` 是内置默认固定的。每只代理仍可通过 `controller.base_url` / `controller.api_key_env` 覆盖。
 
 `subagent_models` 允许用户不修改上游 creature 包，直接设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户配置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 配置上的具体 selector 仍然优先；没有命中时继承父 LLM。该映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示规范化 profile selector，缺失时回退到 raw model id。

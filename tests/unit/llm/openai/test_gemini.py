@@ -9,7 +9,8 @@ from kohakuterrarium.bootstrap.llm import _create_from_profile
 from kohakuterrarium.llm.presets import catalog as presets_mod
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.openai.helpers import TOOL_CALL_EXTRA_KEY
-from kohakuterrarium.llm.profiles.resolve import get_profile
+from kohakuterrarium.llm.profiles.resolve import get_profile, save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -136,14 +137,34 @@ async def test_thinking_level_is_nested_under_body_extra_body(selector, level):
 
 
 @pytest.mark.parametrize("streaming", [False, True])
-async def test_tool_call_signature_round_trips_on_gemini(streaming):
+@pytest.mark.parametrize(
+    "selector,gemini",
+    [
+        ("gemini/gemini-4-argon", True),
+        ("gateway/google", True),
+        ("gateway/other", False),
+    ],
+)
+async def test_tool_call_signature_round_trips_on_gemini(streaming, selector, gemini):
+    save_backend(
+        LLMBackend(
+            "gateway",
+            "openai",
+            "https://gateway.example/v1",
+            "GEMINI_API_KEY",
+            api_dialect="generic",
+        )
+    )
+    for name, dialect in [("google", "gemini"), ("other", None)]:
+        save_profile(LLMPreset(name, "gemini-4-argon", "gateway", api_dialect=dialect))
     bodies = []
 
     def respond(request):
         bodies.append(json.loads(request.content))
         return _tool_call_response(streaming) if len(bodies) == 1 else _text_response()
 
-    provider = OpenAIProvider(api_key="k", base_url=GEMINI_URL, model="gemini-4-argon")
+    provider = _create_from_profile(get_profile(selector))
+    provider.prompt_cache_key = "session"
     await _attach(provider, respond)
     messages = [{"role": "user", "content": "echo"}]
     if streaming:
@@ -167,11 +188,18 @@ async def test_tool_call_signature_round_trips_on_gemini(streaming):
             ],
             **provider.last_assistant_extra_fields,
         },
-        {"role": "tool", "tool_call_id": call.id, "content": "ok"},
+        {"role": "tool", "tool_call_id": call.id, "content": [IMAGE]},
     ]
     await provider.chat_complete(messages)
     assistant = bodies[1]["messages"][1]
-    assert assistant["tool_calls"][0]["extra_content"] == SIGNATURE
+    assert all(("prompt_cache_key" not in body) == gemini for body in bodies)
+    assert assistant["tool_calls"][0].get("extra_content") == (
+        SIGNATURE if gemini else None
+    )
+    last = bodies[1]["messages"][-1]
+    assert last["role"] == ("user" if gemini else "tool")
+    assert IMAGE in last["content"]
+    await provider.close()
     assert TOOL_CALL_EXTRA_KEY not in assistant
 
 
@@ -243,10 +271,16 @@ def _history_with_tool_images():
 
 
 @pytest.mark.parametrize(
-    ("base_url", "moved"),
-    [(GEMINI_URL, True), ("https://compatible.example/v1", False)],
+    ("base_url", "dialect", "moved"),
+    [
+        (GEMINI_URL, None, True),
+        (GEMINI_URL, "generic", False),
+        ("https://compatible.example/v1", None, False),
+    ],
 )
-async def test_tool_result_images_follow_the_tool_round_on_gemini(base_url, moved):
+async def test_tool_result_images_follow_the_tool_round_on_gemini(
+    base_url, dialect, moved
+):
     bodies = []
 
     def respond(request):
@@ -254,7 +288,9 @@ async def test_tool_result_images_follow_the_tool_round_on_gemini(base_url, move
         return _text_response()
 
     history = _history_with_tool_images()
-    async with OpenAIProvider(api_key="k", model="m", base_url=base_url) as provider:
+    async with OpenAIProvider(
+        api_key="k", model="m", base_url=base_url, api_dialect=dialect
+    ) as provider:
         await _attach(provider, respond)
         await provider.chat_complete(history)
     sent = bodies[0]["messages"]

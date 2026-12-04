@@ -5,8 +5,10 @@ Resolve, persist, and list LLM presets against configured provider backends.
 
 from copy import deepcopy
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
 from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_KEY_MAP
@@ -42,6 +44,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.profiles.backends import (
     validate_backend_type,
+    validate_persistable_backend_dialect,
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
@@ -86,9 +89,10 @@ logger = get_logger(__name__)
 
 
 @profile_update()
-def save_backend(backend: LLMBackend) -> None:
-    """Persist a user provider after normalizing its backend type."""
+def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> None:
+    """Persist a provider, optionally retaining an omitted OpenAI dialect."""
     backend.backend_type = validate_backend_type(backend.backend_type)
+    validate_persistable_backend_dialect(backend)
     if (
         backend.backend_type == "google-antigravity"
         or backend.name == "google-antigravity"
@@ -96,6 +100,14 @@ def save_backend(backend: LLMBackend) -> None:
         raise ValueError("Antigravity is a fixed built-in local provider")
     data = _load_yaml()
     backends = load_backends(include_remote=False)
+    previous = backends.get(backend.name)
+    if (
+        preserve_api_dialect
+        and backend.backend_type == "openai"
+        and backend.api_dialect is None
+        and previous
+    ):
+        backend = replace(backend, api_dialect=previous.api_dialect)
     presets = load_presets(include_remote=False)
     backends[backend.name] = backend
     _save_yaml(
@@ -167,6 +179,8 @@ def _profile_with_backend(
         model=resolved_preset.model,
         provider=resolved_preset.provider,
         backend_type=provider.backend_type if provider else "",
+        api_dialect=resolved_preset.api_dialect,
+        backend_api_dialect=provider.api_dialect if provider else None,
         max_context=resolved_preset.max_context,
         max_output=resolved_preset.max_output,
         base_url=provider.base_url if provider else "",
@@ -267,9 +281,11 @@ def set_default_model(model_name: str) -> None:
 
 
 @profile_update()
-def save_profile(profile: LLMProfile | LLMPreset) -> None:
+def save_profile(
+    profile: LLMProfile | LLMPreset, *, preserve_api_dialect: bool = False
+) -> None:
     """Persist a provider-scoped preset while preserving existing variations."""
-    _write_profile(profile)
+    _write_profile(profile, preserve_api_dialect=preserve_api_dialect)
 
 
 class PresetAlreadyExists(ValueError):
@@ -313,15 +329,38 @@ def create_preset(
     return preset, True
 
 
-def _write_profile(profile: LLMProfile | LLMPreset) -> None:
+def _write_profile(
+    profile: LLMProfile | LLMPreset, *, preserve_api_dialect: bool = False
+) -> None:
+    presets = load_presets(include_remote=False)
+    key = (profile.provider, profile.name)
+    existing_preset = presets.get(key)
+    previous_dialect = None
+    if profile.api_dialect is None and (
+        preserve_api_dialect or isinstance(profile, LLMProfile)
+    ):
+        if existing_preset is not None:
+            previous_dialect = existing_preset.api_dialect
+        else:
+            previous_dialect = get_all_presets().get(key, {}).get("api_dialect")
     if isinstance(profile, LLMPreset):
-        preset = profile
-    else:
-        existing_preset = load_presets(include_remote=False).get(
-            (profile.provider, profile.name)
+        preset = (
+            replace(profile, api_dialect=previous_dialect)
+            if previous_dialect is not None
+            else profile
         )
+    else:
+        validate_api_dialect(
+            profile.backend_api_dialect, profile.backend_type or "openai"
+        )
+        api_dialect = validate_api_dialect(
+            profile.api_dialect, profile.backend_type or "openai"
+        )
+        if api_dialect is None:
+            api_dialect = previous_dialect
         preset = LLMPreset(
             name=profile.name,
+            api_dialect=api_dialect,
             model=profile.model,
             provider=profile.provider,
             max_context=profile.max_context,
@@ -355,7 +394,6 @@ def _write_profile(profile: LLMProfile | LLMPreset) -> None:
     backends = load_backends(include_remote=False)
     if preset.provider not in backends:
         raise ValueError(f"Provider not found: {preset.provider}")
-    presets = load_presets(include_remote=False)
     presets[(preset.provider, preset.name)] = preset
     _save_yaml(
         _serialize_user_data(
@@ -717,6 +755,10 @@ def list_all() -> list[dict[str, Any]]:
             "extra_body": profile.extra_body or {},
             "retry_policy": profile.retry_policy,
             "base_url": profile.base_url or "",
+            "api_dialect": preset.api_dialect if preset else None,
+            "effective_api_dialect": configured_api_dialect(
+                profile.backend_type, profile.selected_api_dialect, profile.base_url
+            ),
             "variation_groups": deepcopy(preset.variation_groups if preset else {}),
             "selected_variations": dict(profile.selected_variations or {}),
         }

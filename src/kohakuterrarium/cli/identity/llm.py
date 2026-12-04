@@ -177,7 +177,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         context_window=existing_preset.context_window if existing_preset else None,
     )
     profile.inherit_context_fold(existing_preset)
-    save_profile(profile)
+    save_profile(profile, preserve_api_dialect=True)
     identifier = f"{profile.provider}/{profile.name}"
     print(f"Saved preset: {identifier}")
     if _confirm("Set as default model?", default=False):
