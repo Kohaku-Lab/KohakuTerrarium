@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from "vue"
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from "vue"
 
 /** Page event the desktop shell sends while files are dragged over its window. */
 export const FILE_DROP_EVENT = "kt:desktop-file-drop"
@@ -17,6 +17,26 @@ export function appendDroppedPaths(draft, paths) {
   if (!added) return draft
   if (!draft) return added
   return `${draft}${draft.endsWith("\n") ? "" : "\n"}${added}`
+}
+
+/**
+ * Put dropped paths in place of the draft's ``start``..``end`` selection, or
+ * append them when there is no valid selection. Returns the new text and the
+ * caret position just after the inserted paths.
+ */
+export function insertDroppedPaths(draft, paths, start, end) {
+  const added = formatDroppedPaths(paths)
+  const valid =
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    0 <= start &&
+    start <= end &&
+    end <= draft.length
+  if (!added || !valid) {
+    const text = appendDroppedPaths(draft, paths)
+    return { text, caret: text.length }
+  }
+  return { text: draft.slice(0, start) + added + draft.slice(end), caret: start + added.length }
 }
 
 function insideElement(element, x, y) {
@@ -55,9 +75,13 @@ export function useDesktopFileDrop(target, { enabled = () => true, onHover, onPa
     setHover(over)
   }
 
-  onMounted(() => window.addEventListener(FILE_DROP_EVENT, onEvent))
-  onBeforeUnmount(() => {
+  const listen = () => window.addEventListener(FILE_DROP_EVENT, onEvent)
+  const unlisten = () => {
     window.removeEventListener(FILE_DROP_EVENT, onEvent)
     setHover(false)
-  })
+  }
+  onMounted(listen)
+  onActivated(listen)
+  onDeactivated(unlisten)
+  onBeforeUnmount(unlisten)
 }
