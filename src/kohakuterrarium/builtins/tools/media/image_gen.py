@@ -13,6 +13,7 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.image.client import (
     GIF_FRAME_MS,
     GIF_FRAMES,
+    IMAGE_MODEL,
     MAX_EDIT_IMAGES,
     CodexImageClient,
     CodexImageError,
@@ -67,14 +68,20 @@ class ImageGenTool(BaseTool):
 
     def runtime_option_schema(self) -> dict[str, dict[str, Any]]:
         return {
+            "model": {
+                "type": "string",
+                "default": IMAGE_MODEL,
+                "doc": "Default Codex image-generation model.",
+            },
             "gif": {
                 "type": "bool",
                 "default": False,
                 "doc": "Offer animated GIF output (needs a backend with GIF enabled).",
-            }
+            },
         }
 
     def refresh_runtime_options(self, options: dict[str, Any]) -> None:
+        self.model = str(options.get("model") or IMAGE_MODEL).strip() or IMAGE_MODEL
         self.gif = bool(options.get("gif", False))
 
     def get_parameters_schema(self) -> dict[str, Any]:
@@ -129,6 +136,7 @@ class ImageGenTool(BaseTool):
         if gif is not None and not self.gif:
             return ToolResult(error="GIF output is not enabled for image_gen")
         options = {
+            "model": self.model,
             "transparent_background": bool(args.get("transparent_background", False)),
             "gif": gif,
         }

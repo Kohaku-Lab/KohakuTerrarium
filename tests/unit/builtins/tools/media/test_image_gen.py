@@ -61,6 +61,12 @@ class TestSchema:
         ]
         assert schema["required"] == ["prompt"]
 
+    def test_runtime_option_schema_defaults_to_sunburst_model(self):
+        tool = ImageGenTool()
+        schema = tool.runtime_option_schema()
+        assert schema["model"]["default"] == "gpt-image-2.6-sunburst"
+        assert tool.model == "gpt-image-2.6-sunburst"
+
     def test_gif_is_offered_only_when_the_option_is_on(self):
         tool = ImageGenTool()
         tool.refresh_runtime_options({"gif": True})
@@ -96,9 +102,25 @@ class TestExecute:
         )
         assert result.success and result.has_images()
         assert client.calls == [
-            ("generate", "frog", {"transparent_background": True, "gif": None})
+            (
+                "generate",
+                "frog",
+                {
+                    "model": "gpt-image-2.6-sunburst",
+                    "transparent_background": True,
+                    "gif": None,
+                },
+            )
         ]
         assert result.metadata["_image_artifact_subdir"] == "generated_images"
+
+    @pytest.mark.asyncio
+    async def test_runtime_model_option_overrides_default_model(self, tmp_path):
+        client = _Client()
+        tool = ImageGenTool(client=client)
+        tool.refresh_runtime_options({"model": "gpt-image-2.5"})
+        result = await tool.execute({"prompt": "frog"}, _context(tmp_path))
+        assert result.success and client.calls[0][2]["model"] == "gpt-image-2.5"
 
     @pytest.mark.asyncio
     async def test_referenced_paths_become_inline_images_for_an_edit(self, tmp_path):

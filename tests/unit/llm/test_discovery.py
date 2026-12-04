@@ -635,3 +635,45 @@ async def test_grok_catalog_tries_alternate_login_only_on_401(
         with pytest.raises(ModelDiscoveryError, match=f"HTTP {status}"):
             await call
         assert hosts == ["cli-chat-proxy.grok.com"]
+
+
+async def test_custom_endpoint_hides_dedicated_media_models_without_modalities():
+    save_backend(
+        LLMBackend("magic-relay", "codex", "https://relay.example/v1", "RELAY_KEY")
+    )
+    save_api_key("magic-relay", "secret")
+
+    def reply(_request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": name}
+                    for name in (
+                        "gpt-6.1-sol",
+                        "openai/gpt-5-image",
+                        "google/gemini-3-pro-image",
+                        "gemini-2.5-flash-image",
+                        "gpt-image-2",
+                        "gpt-image-2.6-sunburst",
+                        "codex/gpt-image-2.5",
+                        "azure-gpt-image-1",
+                        "gpt-image:latest",
+                        "dall-e-3",
+                        "grok-imagine-image-2.0",
+                        "imagen-3.0-generate-002",
+                        "veo-2.0",
+                        "sora-2",
+                        "whisper-1",
+                    )
+                ]
+            },
+        )
+
+    models = await discover_models("magic-relay", transport=httpx.MockTransport(reply))
+    assert [model.id for model in models] == [
+        "gpt-6.1-sol",
+        "openai/gpt-5-image",
+        "google/gemini-3-pro-image",
+        "gemini-2.5-flash-image",
+    ]
