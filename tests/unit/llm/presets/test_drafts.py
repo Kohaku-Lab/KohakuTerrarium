@@ -24,7 +24,13 @@ from kohakuterrarium.llm.presets.groups import (
     _OR_REASONING_TOGGLE_GROUP,
 )
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
-from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
+from kohakuterrarium.llm.profiles.resolve import (
+    list_all,
+    resolve_controller_llm,
+    save_backend,
+    save_profile,
+)
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 
 from tests.unit._fakes.package_backend import (
@@ -211,6 +217,125 @@ class TestSiblingInheritance:
         model = DiscoveredModel("t-2", reasoning_levels=("low",))
         draft = draft_preset("openrouter", model, "openrouter", catalog)
         assert draft["variation_groups"] == {"reasoning": _OR_REASONING_TOGGLE_GROUP}
+
+
+class TestBuiltinReasoningFallback:
+    @pytest.mark.parametrize(
+        "model,group,key,forbidden",
+        [
+            ("gpt-6.2-astra", "reasoning", "ultra", "websocket_mode"),
+            ("GOOGLE/GEMINI-4-ARGON", "reasoning", "low", "cache_control"),
+            ("qwen3.8-max-2026-11-01", "reasoning", "high", "cache_control"),
+            ("mimo-v2.5-pro", "thinking", "off", None),
+        ],
+    )
+    def test_custom_drafts_reuse_all_families(self, model, group, key, forbidden):
+        draft = draft_preset("custom", DiscoveredModel(model), "", get_all_presets())
+        assert key in draft["variation_groups"][group]
+        assert "reasoning_effort" not in draft
+        if forbidden:
+            assert forbidden not in draft.get("extra_body", {})
+
+    def test_future_catalog_additions_and_reported_levels_priority(self):
+        catalog = {
+            ("openrouter", "m42"): {
+                "model": "m42",
+                "extra_body": {
+                    "reasoning": {"effort": "high"},
+                    "provider": {"order": ["x"]},
+                    "transforms": ["middle-out"],
+                },
+                "variation_groups": {
+                    "reasoning": {
+                        "low": {"extra_body.reasoning.effort": "low"},
+                        "high": {"extra_body.reasoning.effort": "high"},
+                        "max": {"extra_body.reasoning.effort": "max"},
+                    }
+                },
+            }
+        }
+        auto = draft_preset("custom", DiscoveredModel("m42"), "", catalog)
+        assert list(auto["variation_groups"]["reasoning"]) == ["low", "high", "max"]
+        assert auto["extra_body"] == {"reasoning": {"effort": "high"}}
+
+        # Cross-protocol translation works for OpenRouter -> Codex & Anthropic.
+        codex = draft_preset(
+            "mp",
+            DiscoveredModel("m42"),
+            "codex",
+            catalog,
+            backend=LLMBackend("mp", "codex", "https://relay.example/v1"),
+        )
+        assert codex["reasoning_effort"] == "high"
+        assert codex["variation_groups"]["reasoning"]["max"] == {
+            "reasoning_effort": "max"
+        }
+        assert "extra_body" not in codex
+
+        save_backend(LLMBackend("anth", "anthropic", "https://relay.example"))
+        (anth,) = suggest_drafts("anth", [DiscoveredModel("gemini-4-hydrogen")])
+        assert anth["extra_body"] == {"output_config": {"effort": "medium"}}
+        assert anth["variation_groups"]["reasoning"]["high"] == {
+            "extra_body.output_config.effort": "high"
+        }
+
+        # Reported /models levels win over builtin catalog inference.
+        reported = draft_preset(
+            "mp",
+            DiscoveredModel("m42", reasoning_levels=("low", "medium")),
+            "codex",
+            catalog,
+            backend=LLMBackend("mp", "codex", "https://relay.example/v1"),
+        )
+        assert list(reported["variation_groups"]["reasoning"]) == ["low", "medium"]
+
+    def test_saved_alias_backfill_missing_provider_and_package_isolation(self):
+        save_backend(LLMBackend("magic-pot", "codex", "https://relay.example/v1"))
+        save_profile(
+            LLMPreset(
+                name="gpt-6-astra-custom",
+                model="gpt-6-astra",
+                provider="magic-pot",
+                reasoning_effort="max",
+            )
+        )
+        (row,) = catalog_rows("magic-pot", [DiscoveredModel("gpt-6-astra")])
+        assert "ultra" in row["reasoning_levels"]
+        assert row["preset"]["reasoning_effort"] == "max"
+        entry = next(e for e in list_all() if e["name"] == "gpt-6-astra-custom")
+        assert "ultra" in entry["variation_groups"]["reasoning"]
+        # Default resolution keeps the user's saved reasoning_effort="max".
+        assert (
+            resolve_controller_llm({}, "magic-pot/gpt-6-astra-custom").reasoning_effort
+            == "max"
+        )
+        assert (
+            resolve_controller_llm(
+                {}, "magic-pot/gpt-6-astra-custom@reasoning=high"
+            ).reasoning_effort
+            == "high"
+        )
+
+        # User preset whose provider is missing does not crash list_all().
+        store = load_yaml_store()
+        store.setdefault("presets", {})["deleted-prov"] = {
+            "orphan": {"model": "gpt-6-astra"}
+        }
+        save_yaml_store(store)
+        assert any(e["name"] == "orphan" and e["provider_missing"] for e in list_all())
+
+        # Non-standard/package backend ignores foreign catalog entries cleanly.
+        pkg_backend = LLMBackend("ext-pkg", "ext-pkg", "")
+        assert (
+            draft_preset(
+                "ext-pkg",
+                DiscoveredModel("gpt-6-astra"),
+                "",
+                get_all_presets(),
+                backend=pkg_backend,
+            ).get("variation_groups")
+            is None
+        )
 
 
 class TestReasoningGroupsWithoutSibling:
