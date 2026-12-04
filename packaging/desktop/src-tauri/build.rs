@@ -53,6 +53,7 @@ const COMMANDS: &[&str] = &[
     "repair_runtime",
     "export_diagnostics",
     "start_file_drag",
+    "clipboard_file_paths",
     "pick_folder",
     "pick_files",
     "save_file",
