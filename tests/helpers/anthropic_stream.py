@@ -6,7 +6,7 @@ is captured so tests can assert on what would have reached the API.
 """
 
 import json
-from typing import Any
+from typing import Any, Callable
 
 import httpx2
 
@@ -61,17 +61,22 @@ def anthropic_provider(
     model: str,
     requests: list[dict[str, Any]] | None = None,
     answer: str = ANSWER,
+    refuse: Callable[[httpx2.Request, dict[str, Any]], str | None] | None = None,
     **provider_kwargs: Any,
 ) -> AnthropicProvider:
     """Build an ``AnthropicProvider`` that answers every request with ``answer``.
 
-    Request bodies are appended to ``requests`` when given.
+    Request bodies are appended to ``requests`` when given. A message returned
+    by ``refuse`` answers that request with a 400 error.
     """
 
     def respond(request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         if requests is not None:
             requests.append(body)
+        if refuse and (message := refuse(request, body)):
+            error = {"type": "invalid_request_error", "message": message}
+            return httpx2.Response(400, json={"type": "error", "error": error})
         if body.get("stream"):
             return httpx2.Response(
                 200,

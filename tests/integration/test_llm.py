@@ -1442,6 +1442,29 @@ class TestLlmIntegration:
         finally:
             await tool_provider.close()
         assert json.dumps(tool_wire) == saved_tool_wire
+        bound_requests = []
+        bound_provider = anthropic_provider(
+            "claude-fable-5-2",
+            requests=bound_requests,
+            refuse=lambda _, body: (
+                None
+                if "block_binding" in body.get("thinking", {})
+                else "The block is bound to a different conversation."
+            ),
+        )
+        thought = {"type": "thinking", "thinking": "t", "signature": "stale"}
+        bound_history = [
+            UserMessage("q"),
+            AssistantMessage("a", extra_fields={"_kt_anthropic_content": [thought]}),
+            UserMessage("switched model"),
+        ]
+        try:
+            reply = "".join([c async for c in bound_provider.chat(bound_history)])
+        finally:
+            await bound_provider.close()
+        assert reply == ANTHROPIC_ANSWER
+        assert len(bound_requests) == 2
+        assert bound_requests[1]["messages"][1]["content"] == [thought]
         assert tool_requests[0]["messages"][2]["content"] == [
             {
                 "type": "tool_result",
