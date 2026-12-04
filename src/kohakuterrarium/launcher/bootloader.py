@@ -238,7 +238,14 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["KT_LAUNCHER_EXEC"] = "1"
     py = str(sys.executable)
     log.info("launcher: exec %s -m kohakuterrarium.cli %s", py, forward)
-    return _hand_off([py, "-m", "kohakuterrarium.cli", *forward])
+    # PYTHONPATH alone does not process the active release's .pth files.
+    bootstrap = (
+        "import runpy, sys; "
+        "from kohakuterrarium.launcher.interpreter_mode import activate_release; "
+        "activate_release(sys.argv.pop(1)); "
+        "runpy.run_module('kohakuterrarium.cli', run_name='__main__', alter_sys=True)"
+    )
+    return _hand_off([py, "-c", bootstrap, str(result.site_packages), *forward])
 
 
 def _install(args: argparse.Namespace, cfg, log) -> int:

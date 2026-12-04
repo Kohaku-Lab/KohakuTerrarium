@@ -41,6 +41,10 @@ def release_home(tmp_path):
     site = home / "runtime" / "versions" / "9.9.9" / "site-packages"
     site.mkdir(parents=True)
     (site / "ktmarker.py").write_text("VALUE = 'from-release-tree'\n", encoding="utf-8")
+    extra = site / "extra-dependencies"
+    extra.mkdir()
+    (extra / "ktmarker_extra.py").write_text("VALUE = 'from-pth'\n", encoding="utf-8")
+    (site / "dependencies.pth").write_text("extra-dependencies\n", encoding="utf-8")
     os.environ["KT_CONFIG_DIR"] = str(home)
     try:
         write_active_pointer("9.9.9")
@@ -109,6 +113,16 @@ def test_active_release_tree_is_importable(tmp_path, release_home):
         env={"KT_CONFIG_DIR": str(release_home)},
     )
     assert result.stdout.strip() == "from-release-tree"
+
+
+def test_active_release_resolves_pth_dependencies(tmp_path, release_home):
+    result = _run(
+        ["-c", "import ktmarker_extra; print(ktmarker_extra.VALUE)"],
+        cwd=tmp_path,
+        env={"KT_CONFIG_DIR": str(release_home)},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "from-pth"
 
 
 def test_without_a_pointer_nothing_is_added(tmp_path):
