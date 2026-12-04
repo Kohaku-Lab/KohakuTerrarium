@@ -934,6 +934,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
     index_html = static_dir / "index.html"
+    index_headers = {"Cache-Control": "no-cache"}
     static_dir_resolved = static_dir.resolve()
 
     def _resolve_static_path(full_path: str) -> Path | None:
@@ -957,7 +958,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:
-            return FileResponse(str(index_html))
+            return FileResponse(str(index_html), headers=index_headers)
         # Real-file path: off-load the existence check so a slow disk
         # doesn't stall the event loop.  ``FileResponse`` itself
         # streams via anyio's threadpool, so once we've decided what
@@ -966,4 +967,4 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         if target is not None:
             return FileResponse(str(target))
         # Everything else → index.html (Vue Router handles client-side routing).
-        return FileResponse(str(index_html))
+        return FileResponse(str(index_html), headers=index_headers)
