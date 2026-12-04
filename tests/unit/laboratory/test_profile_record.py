@@ -57,6 +57,26 @@ def test_custom_transport_and_variations_survive_the_worker_wire_record():
     assert load_backends()["team"].api_dialect == "anthropic"
 
 
+@pytest.mark.parametrize(
+    "tools, expected", [({}, ["image_gen"]), ({"provider_native_tools": []}, [])]
+)
+def test_codex_tools_survive_the_worker_wire_record(tools, expected):
+    save_yaml_store(
+        {
+            "backends": {
+                "team": {"backend_type": "codex", "provider_name": "codex", **tools}
+            },
+            "presets": {"team": {"shared": {"model": "gpt-5.4"}}},
+        }
+    )
+    record = profile_record("team/shared")
+    assert record["backend_native_tools"] == expected
+    save_yaml_store({})
+    TerrariumRuntimeAdapter._stash_remote_preset("team/shared", record)
+    assert get_profile("team/shared").backend_native_tools == expected
+    assert get_profile("team/shared").selected_api_dialect is None
+
+
 def test_remote_catalog_override_is_not_lost_and_respects_local_provider():
     record = {
         "model": "worker",

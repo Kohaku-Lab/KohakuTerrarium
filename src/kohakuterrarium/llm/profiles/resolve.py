@@ -20,6 +20,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backend,
 )
 from kohakuterrarium.llm.profiles.backends import (
+    effective_native_tools,
     is_builtin_backend,
 )
 from kohakuterrarium.llm.profiles.backends import (
@@ -233,7 +234,7 @@ def _profile_with_backend(
         context_window=preset.context_window,
         backend_provider_name=provider.provider_name if provider else "",
         backend_native_tools=(
-            list(provider.provider_native_tools)
+            effective_native_tools(provider)
             if preset_native_tools is None and provider
             else list(preset_native_tools or [])
         ),

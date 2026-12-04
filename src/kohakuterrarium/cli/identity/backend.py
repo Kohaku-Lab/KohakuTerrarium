@@ -5,6 +5,7 @@ from kohakuterrarium.cli.config.prompts import prompt_choice as _prompt_choice
 from kohakuterrarium.cli.config.prompts import (
     prompt_native_tools as _prompt_native_tools,
 )
+from kohakuterrarium.llm.profiles.backends import effective_native_tools
 from kohakuterrarium.studio.identity.llm.backends import (
     get_backend,
     list_backends,
@@ -51,7 +52,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         existing.provider_name if existing and existing.provider_name else backend_name,
     )
     native_tools = _prompt_native_tools(
-        list(existing.provider_native_tools) if existing else []
+        effective_native_tools(existing) if existing else []
     )
     try:
         save_backend_record(

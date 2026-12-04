@@ -17,6 +17,11 @@ def _window(value: Any) -> int | None:
     return value if type(value) is int and value > 0 else None
 
 
+def _is_codex_identity(backend_type: str, provider_name: str) -> bool:
+    """Whether a backend uses the Codex transport and the Codex provider identity."""
+    return backend_type == "codex" and provider_name == "codex"
+
+
 @dataclass
 class LLMBackend:
     """Provider transport and native-tool compatibility configuration."""
@@ -26,7 +31,8 @@ class LLMBackend:
     base_url: str = ""
     api_key_env: str = ""
     provider_name: str = ""
-    provider_native_tools: list[str] = field(default_factory=list)
+    # ``None`` (Codex identity with the key omitted) inherits the built-in Codex tools.
+    provider_native_tools: list[str] | None = field(default_factory=list)
     api_dialect: str | None = None
 
     def __post_init__(self) -> None:
@@ -47,22 +53,31 @@ class LLMBackend:
             data["api_key_env"] = self.api_key_env
         if self.provider_name:
             data["provider_name"] = self.provider_name
-        if self.provider_native_tools:
+        if self.provider_native_tools or (
+            self.provider_native_tools is not None
+            and _is_codex_identity(self.backend_type, self.provider_name)
+        ):
             data["provider_native_tools"] = list(self.provider_native_tools)
         return data
 
     @classmethod
     def from_dict(cls, name: str, data: dict[str, Any]) -> "LLMBackend":
-        native_tools = data.get("provider_native_tools") or []
-        if not isinstance(native_tools, list):
-            native_tools = []
+        backend_type = data.get("backend_type") or data.get("provider", "openai")
+        provider_name = data.get("provider_name", "")
+        native_tools = data.get("provider_native_tools")
+        if native_tools is None and _is_codex_identity(backend_type, provider_name):
+            tools = None
+        else:
+            if not isinstance(native_tools, list):
+                native_tools = []
+            tools = [str(tool) for tool in native_tools if tool]
         return cls(
             name=name,
-            backend_type=data.get("backend_type") or data.get("provider", "openai"),
+            backend_type=backend_type,
             base_url=data.get("base_url", ""),
             api_key_env=data.get("api_key_env", ""),
-            provider_name=data.get("provider_name", ""),
-            provider_native_tools=[str(tool) for tool in native_tools if tool],
+            provider_name=provider_name,
+            provider_native_tools=tools,
             api_dialect=data.get("api_dialect"),
         )
 

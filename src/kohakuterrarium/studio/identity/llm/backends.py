@@ -18,6 +18,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backends,
 )
 from kohakuterrarium.llm.profiles.backends import (
+    effective_native_tools,
     is_builtin_backend,
     package_provider_records,
 )
@@ -90,7 +91,7 @@ def list_backends() -> list[dict[str, Any]]:
                 ),
                 "api_key_env": backend.api_key_env or "",
                 "provider_name": backend.provider_name or "",
-                "provider_native_tools": list(backend.provider_native_tools),
+                "provider_native_tools": effective_native_tools(backend),
                 "model_discovery": supports_discovery(backend),
                 "built_in": source == "builtin",
                 "source": source,
