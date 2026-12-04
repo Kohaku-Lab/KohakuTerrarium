@@ -444,7 +444,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 已退役的預設仍可解析，會落到同一 provider 上的後繼預設並記錄警告：
 `gemini-3.1-pro` → `gemini-4-argon`、`gemini-3.5-flash` → `gemini-3.8-flash`、
 `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`（`gemini` 與 `openrouter`，
-含 `-direct` / `-or` 名稱）。已退役的 Google Antigravity 預設同樣對應。同名的使用者預設優先。
+含 `-direct` / `-or` 名稱）。同名的使用者預設優先。
 
 ### Google Gemma (OpenRouter)
 

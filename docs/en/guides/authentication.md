@@ -285,4 +285,4 @@ frontend nags with a banner *"connection is not encrypted"* when
   termination + CORS allowlist for hosted static frontends
 
 
-For a local Windows or Linux agy consumer account, see [Antigravity](antigravity.md).
+To run a local signed-in Antigravity CLI (``agy``) as an external creature, install the official [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) package.
