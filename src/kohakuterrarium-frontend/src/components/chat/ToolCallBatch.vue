@@ -15,7 +15,7 @@
 
     <div v-if="!expanded && mediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6">
       <template v-for="(part, i) in mediaParts" :key="i">
-        <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" />
+        <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
         <VideoFilePreview v-else :file="part.file" />
       </template>
     </div>
@@ -34,6 +34,7 @@ import { summarizeBatch } from "../../public/chat/chatToolGrouping.js"
 import { safeMediaParts } from "../../public/chat/mediaRefs.js"
 import { useI18n } from "../../utils/i18n"
 import ToolCallBlock from "./ToolCallBlock.vue"
+import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "./VideoFilePreview.vue"
 
 const { t } = useI18n()

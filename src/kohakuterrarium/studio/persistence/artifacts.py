@@ -11,9 +11,12 @@ from kohakuterrarium.session.store.records.artifacts import (
     resolve_artifact_file as resolve_artifact_file,
 )
 from kohakuterrarium.studio.persistence.store import resolve_session_path_default
+from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 
 
-def resolve_artifacts_dir(session_name: str, session_dir: Path) -> Path:
+def resolve_artifacts_dir(
+    session_name: str, session_dir: Path, *, isolated: bool = False
+) -> Path:
     """Return a session's sibling ``.artifacts`` directory.
 
     The directory may exist before the session file is finalized, so direct
@@ -22,7 +25,11 @@ def resolve_artifacts_dir(session_name: str, session_dir: Path) -> Path:
     direct = session_dir / f"{session_name}.artifacts"
     if direct.is_dir():
         return direct
-    session_path = resolve_session_path_default(session_name)
+    session_path = (
+        resolve_session_path(session_name, session_dir)
+        if isolated
+        else resolve_session_path_default(session_name)
+    )
     if session_path is not None:
         sibling = session_path.parent / f"{session_path.stem}.artifacts"
         if sibling.is_dir():
