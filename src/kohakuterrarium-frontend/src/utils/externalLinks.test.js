@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import MarkdownIt from "markdown-it"
+import { ElMessage } from "element-plus"
 
 import {
   applyExternalLinkRule,
@@ -229,6 +230,16 @@ describe("installExternalLinkGuard", () => {
     expect(opened).toEqual([])
   })
 
+  it("explains a sandbox link instead of following it in a browser", () => {
+    const info = vi.spyOn(ElMessage, "info").mockImplementation(() => {})
+
+    const event = clickAnchor('<a href="sandbox:/mnt/data/review.html">review</a>')
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(info).toHaveBeenCalledWith(expect.stringContaining("desktop app"))
+    expect(opened).toEqual([])
+  })
+
   it("ignores clicks that are not on an anchor", () => {
     document.body.innerHTML = "<button id='btn'>go</button>"
     const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
@@ -378,6 +389,27 @@ describe("installExternalLinkGuard in a native shell", () => {
 
     click('<a href="https://example.test/docs" target="_blank">docs</a>')
 
+    expect(browserOpened).toEqual([])
+  })
+
+  it("opens a sandbox file through the shell and refuses paths outside /mnt/data", async () => {
+    const warning = vi.spyOn(ElMessage, "warning").mockImplementation(() => {})
+    const opened = []
+    window.pywebview.api.open_sandbox_file = vi.fn(async (path) => {
+      opened.push(path)
+      return true
+    })
+
+    const event = click('<a href="sandbox:/mnt/data/out/review%20v2.html">review</a>')
+    await vi.waitFor(() => expect(opened).toEqual(["out/review v2.html"]))
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(warning).not.toHaveBeenCalled()
+
+    expect(click('<a href="sandbox:/etc/passwd">passwd</a>').defaultPrevented).toBe(true)
+    await vi.waitFor(() => expect(warning).toHaveBeenCalledTimes(1))
+    expect(opened).toHaveLength(1)
+    expect(hostOpened).toEqual([])
     expect(browserOpened).toEqual([])
   })
 

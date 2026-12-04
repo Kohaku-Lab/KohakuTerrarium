@@ -12,6 +12,7 @@
     "allow-desktop-window-focused",
     "allow-request-desktop-attention",
     "allow-open-external",
+    "allow-open-sandbox-file",
     "allow-show-notification",
     "allow-show-action-notification",
     "allow-get-autostart",

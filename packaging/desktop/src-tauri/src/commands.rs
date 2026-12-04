@@ -3,6 +3,8 @@
 //! Names and argument shapes mirror the pywebview shell so the frontend's host
 //! bridge treats both alike: every command takes its arguments as one `args` array.
 
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -15,6 +17,14 @@ use crate::backend::Backend;
 use crate::navigation::is_openable;
 
 pub const PROTOCOL: u32 = 1;
+
+/// Folder the agent's `sandbox:/mnt/data/...` links name; drive-relative on Windows.
+const SANDBOX_ROOT: &str = "/mnt/data";
+
+/// Extensions (lowercase) of sandbox files the system's default app may open.
+const VIEWABLE_EXTENSIONS: &[&str] = &[
+    "html", "htm", "pdf", "png", "jpg", "jpeg", "gif", "webp", "svg", "txt", "md", "csv", "json",
+];
 
 /// The last deep link received before the page asked for it.
 #[derive(Default)]
@@ -95,6 +105,43 @@ pub fn open_external(app: AppHandle, args: Args) -> bool {
         Some(url) if is_openable(url) => app.opener().open_url(url, None::<&str>).is_ok(),
         _ => false,
     }
+}
+
+/// The file `relative` names under `root`, if it is an existing regular file with a
+/// viewable extension that stays inside `root` once links are resolved.
+fn sandbox_file(root: &Path, relative: &str) -> Option<PathBuf> {
+    let relative = Path::new(relative);
+    if relative.as_os_str().is_empty()
+        || !relative
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+    {
+        return None;
+    }
+    let base = root.canonicalize().ok()?;
+    let target = root.join(relative).canonicalize().ok()?;
+    let inside = target.strip_prefix(&base).ok()?;
+    let viewable = target
+        .extension()
+        .and_then(OsStr::to_str)
+        .is_some_and(|extension| {
+            VIEWABLE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+        });
+    if !viewable || !target.is_file() {
+        return None;
+    }
+    Some(std::path::absolute(root).ok()?.join(inside))
+}
+
+/// Open a file the agent wrote under `/mnt/data` with the system's default app.
+#[tauri::command]
+pub fn open_sandbox_file(app: AppHandle, args: Args) -> bool {
+    string_arg(&args, 0)
+        .and_then(|relative| sandbox_file(Path::new(SANDBOX_ROOT), relative))
+        .is_some_and(|path| {
+            path.to_str()
+                .is_some_and(|path| app.opener().open_path(path, None::<&str>).is_ok())
+        })
 }
 
 #[tauri::command]
@@ -240,5 +287,49 @@ mod tests {
         assert_eq!(bool_arg(&args, 2), None);
         assert_eq!(string_arg(&args, 9), None);
         assert_eq!(string_arg(&None, 0), None);
+    }
+
+    #[test]
+    fn sandbox_links_resolve_only_to_viewable_files_inside_the_root() {
+        let dir = std::env::temp_dir().join(format!("kt-sandbox-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("data");
+        std::fs::create_dir_all(root.join("sub").join("folder.html")).unwrap();
+        for name in ["review.html", "sub/Chart.PNG", "run.exe", "script.sh"] {
+            std::fs::write(root.join(name), "x").unwrap();
+        }
+        let outside = dir.join("secret.html");
+        std::fs::write(&outside, "x").unwrap();
+        let base = std::path::absolute(&root).unwrap();
+
+        assert_eq!(
+            sandbox_file(&root, "review.html"),
+            Some(base.join("review.html"))
+        );
+        assert_eq!(
+            sandbox_file(&root, "sub/Chart.PNG"),
+            Some(base.join("sub").join("Chart.PNG"))
+        );
+        for rejected in [
+            "",
+            "../secret.html",
+            "sub/../review.html",
+            "./review.html",
+            outside.to_str().unwrap(),
+            "run.exe",
+            "script.sh",
+            "missing.html",
+            "sub/folder.html",
+        ] {
+            assert_eq!(sandbox_file(&root, rejected), None, "{rejected}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside, root.join("escape.html")).unwrap();
+            std::os::unix::fs::symlink(root.join("run.exe"), root.join("disguised.html")).unwrap();
+            assert_eq!(sandbox_file(&root, "escape.html"), None);
+            assert_eq!(sandbox_file(&root, "disguised.html"), None);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

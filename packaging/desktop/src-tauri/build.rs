@@ -5,6 +5,7 @@ const COMMANDS: &[&str] = &[
     "navigate_main",
     "request_desktop_attention",
     "open_external",
+    "open_sandbox_file",
     "show_notification",
     "show_action_notification",
     "get_autostart",

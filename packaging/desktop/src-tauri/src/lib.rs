@@ -109,6 +109,7 @@ pub fn run() {
             commands::get_desktop_capabilities,
             commands::request_desktop_attention,
             commands::open_external,
+            commands::open_sandbox_file,
             commands::show_notification,
             notify::show_action_notification,
             commands::get_autostart,
