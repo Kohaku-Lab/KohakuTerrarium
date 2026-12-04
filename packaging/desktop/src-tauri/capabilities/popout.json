@@ -7,6 +7,7 @@
     "urls": ["http://127.0.0.1:*"]
   },
   "permissions": [
+    "allow-clipboard-file-paths",
     "core:event:default",
     "allow-get-desktop-capabilities",
     "allow-desktop-window-focused",
