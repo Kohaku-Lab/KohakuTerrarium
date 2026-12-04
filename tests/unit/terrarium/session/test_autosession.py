@@ -82,6 +82,25 @@ class TestAutosessionViaSessionDir:
         finally:
             reopened.close(update_status=False)
 
+    async def test_session_pwd_is_the_creature_working_dir(self, tmp_path):
+        launch = tmp_path / "launch"
+        project = tmp_path / "project"
+        launch.mkdir()
+        project.mkdir()
+        t = Terrarium(pwd=str(launch), session_dir=str(tmp_path / "runs"))
+        try:
+            c = await t.add_creature(
+                AgentConfig(name="alice"),
+                llm=ScriptedLLM(["a"]),
+                io="headless",
+                pwd=str(project),
+                start=False,
+            )
+            meta = t._session_stores[c.graph_id].load_meta()
+            assert meta["pwd"] == str(project.resolve())
+        finally:
+            await t.shutdown()
+
     async def test_file_uri_session_dir_mints_into_the_named_directory(
         self, tmp_path, monkeypatch
     ):
