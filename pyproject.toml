@@ -59,6 +59,8 @@ dependencies = [
     "dulwich>=0.22",
     # API server
     "fastapi>=0.115.0",
+    # FastAPI 0.165.1 calls get_logger with positional arguments removed in 1.46.
+    "opentelemetry-api<1.46",
     # [standard] (uvloop/httptools/watchfiles) is stripped on Android by
     # packaging/android/postcreate.py; pip installs get the full set.
     "uvicorn[standard]>=0.34.0",
