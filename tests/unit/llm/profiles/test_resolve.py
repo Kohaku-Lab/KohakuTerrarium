@@ -21,7 +21,7 @@ from kohakuterrarium.llm.presets import catalog as presets_mod
 from kohakuterrarium.llm.profiles import resolve as profiles_mod
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
-from kohakuterrarium.llm.profiles.backends import save_yaml_store
+from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.resolve import (
     _find_profile_by_model,
@@ -125,6 +125,29 @@ class TestGetProfile:
         profile = get_profile("codex/gpt-5.3-codex-spark")
         assert profile is not None
         assert profile.backend_native_tools == []
+
+    def test_custom_codex_backend_inherits_image_gen_unless_explicitly_empty(self):
+        codex = {"backend_type": "codex", "provider_name": "codex"}
+        save_yaml_store(
+            {
+                "version": 3,
+                "backends": {
+                    "inherit": codex,
+                    "optout": {**codex, "provider_native_tools": []},
+                    "other": {"backend_type": "codex", "provider_name": "other"},
+                },
+                "presets": {
+                    name: {"m": {"model": "gpt-5.4"}}
+                    for name in ("inherit", "optout", "other")
+                },
+            }
+        )
+        save_backend(LLMBackend(name="spare", backend_type="openai"))
+
+        assert load_yaml_store()["backends"]["inherit"] == codex
+        assert get_profile("inherit/m").backend_native_tools == ["image_gen"]
+        assert get_profile("optout/m").backend_native_tools == []
+        assert get_profile("other/m").backend_native_tools == []
 
     @pytest.mark.parametrize(
         ("preset", "model", "max_context"),

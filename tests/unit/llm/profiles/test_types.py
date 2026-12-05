@@ -75,6 +75,20 @@ class TestLLMBackend:
         a.provider_native_tools.append("t")
         assert b.provider_native_tools == []
 
+    def test_codex_identity_keeps_omitted_and_empty_native_tools_apart(self):
+        identity = {"backend_type": "codex", "provider_name": "codex"}
+        omitted = LLMBackend.from_dict("c", identity)
+        empty = LLMBackend.from_dict("c", {**identity, "provider_native_tools": []})
+        other = LLMBackend.from_dict(
+            "o", {"backend_type": "codex", "provider_name": "proxy"}
+        )
+        assert omitted.provider_native_tools is None
+        assert omitted.to_dict() == identity
+        assert empty.provider_native_tools == []
+        assert empty.to_dict() == {**identity, "provider_native_tools": []}
+        assert other.provider_native_tools == []
+        assert "provider_native_tools" not in other.to_dict()
+
 
 # ---------------------------------------------------------------------------
 # LLMPreset

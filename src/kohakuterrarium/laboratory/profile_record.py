@@ -1,7 +1,7 @@
 """Serialize a selected preset and its effective transport for a laboratory worker."""
 
 from kohakuterrarium.llm.dialect import validate_api_dialect
-from kohakuterrarium.llm.profiles.backends import load_backends
+from kohakuterrarium.llm.profiles.backends import effective_native_tools, load_backends
 from kohakuterrarium.llm.profiles.resolve import _get_preset_definition
 from kohakuterrarium.llm.profiles.types import LLMPreset
 
@@ -28,5 +28,5 @@ def profile_record(
         "base_url": backend.base_url,
         "api_key_env": backend.api_key_env,
         "backend_provider_name": backend.provider_name,
-        "backend_native_tools": list(backend.provider_native_tools),
+        "backend_native_tools": effective_native_tools(backend),
     }
