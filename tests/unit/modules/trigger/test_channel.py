@@ -10,7 +10,15 @@ import asyncio
 
 from kohakuterrarium.core.channel import ChannelMessage, ChannelRegistry
 from kohakuterrarium.core.events import EventType
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+
+_IMAGE_URL = "data:image/png;base64," + "A" * 4000
+_IMAGE_MESSAGE = [
+    {"type": "text", "text": "look"},
+    {"type": "image_url", "image_url": {"url": _IMAGE_URL}},
+]
 
 
 def _broadcast_registry():
@@ -192,6 +200,36 @@ class TestPromptRendering:
             {"sender": "x", "content": "c", "metadata": {"urgency": "high"}},
         )
         assert ev.content == "urgency=high"
+
+    async def test_image_message_keeps_its_image_out_of_the_prompt_text(self):
+        reg = _broadcast_registry()
+        t = ChannelTrigger(
+            channel_name="inbox", registry=reg, prompt="[{channel}] {sender}: {content}"
+        )
+        await t.start()
+        ev = await _wait_with_delivery(
+            t, reg, "inbox", {"sender": "carol", "content": _IMAGE_MESSAGE}
+        )
+        assert ev.prompt_override == "[inbox] carol: look"
+        assert [part.url for part in ev.content] == [_IMAGE_URL]
+        formatted = format_events_for_context([ev])
+        texts = [part.text for part in formatted if isinstance(part, TextPart)]
+        assert len(texts) == 1 and texts[0].startswith("[inbox] carol: look")
+        assert "AAAA" not in texts[0]
+        assert [p.url for p in formatted if isinstance(p, ImagePart)] == [_IMAGE_URL]
+
+    async def test_image_message_without_template_keeps_text_and_image_parts(self):
+        reg = _broadcast_registry()
+        t = ChannelTrigger(channel_name="inbox", registry=reg)
+        await t.start()
+        ev = await _wait_with_delivery(
+            t, reg, "inbox", {"sender": "carol", "content": _IMAGE_MESSAGE}
+        )
+        assert ev.prompt_override is None
+        assert [part.text for part in ev.content if isinstance(part, TextPart)] == [
+            "look"
+        ]
+        assert [p.url for p in ev.content if isinstance(p, ImagePart)] == [_IMAGE_URL]
 
 
 class TestLifecycle:
