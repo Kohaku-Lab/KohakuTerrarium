@@ -817,6 +817,7 @@ export default {
   "chat.queueCollapse": "Show fewer",
   "chat.queueEdit": "Edit queued message",
   "chat.queueCancel": "Cancel queued message",
+  "chat.queueSendNow": "Send now (stops the current reply)",
   "chat.pendingBanner": ({ count }) =>
     count === 1
       ? "1 pending request needs your reply"
