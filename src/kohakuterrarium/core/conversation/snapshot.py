@@ -169,6 +169,61 @@ def _boundary_turn(
     return max(event["turn_index"] for event in prior)
 
 
+def _is_summary(message: dict) -> bool:
+    content = message.get("content")
+    return bool((message.get("metadata") or {}).get("compact_summary")) or (
+        message.get("role") == "assistant"
+        and isinstance(content, str)
+        and content.startswith("[Previous context summary (compact round ")
+    )
+
+
+def _summarized_results(
+    record: dict, messages: list[dict], events: list[dict]
+) -> set[int]:
+    """Result events of jobs a compacted checkpoint no longer mentions.
+
+    Covers only results recorded on the checkpoint's own path at or below
+    its watermark; a job still announced or pending in it is not included.
+    """
+    if not any(_is_summary(message) for message in messages):
+        return set()
+    mentioned = set(delivered_jobs(messages))
+    for message in messages:
+        metadata = message.get("metadata") or {}
+        mentioned.update(
+            str(value)
+            for value in (
+                message.get("tool_call_id"),
+                metadata.get("job_id"),
+                metadata.get("call_id"),
+                *(call.get("id") for call in message.get("tool_calls") or []),
+            )
+            if value
+        )
+    provider_ids = {
+        str(event.get("call_id") or event.get("job_id") or ""): str(
+            event.get("tool_call_id") or ""
+        )
+        for event in events
+        if event.get("type") == "tool_call"
+    }
+    own_pairs = {tuple(pair) for pair in record["path"]}
+    summarized = set()
+    for event in events:
+        if (
+            event.get("type") != "tool_result"
+            or event.get("event_id", 0) > record["watermark"]
+            or (event.get("turn_index"), event.get("branch_id")) not in own_pairs
+        ):
+            continue
+        job = str(event.get("call_id") or event.get("job_id") or "")
+        names = {job, str(event.get("tool_call_id") or ""), provider_ids.get(job, "")}
+        if not (names - {""}) & mentioned:
+            summarized.add(event["event_id"])
+    return summarized
+
+
 def _replay_context(
     events: list[dict],
     selected: dict[int, int],
@@ -488,10 +543,17 @@ def prepare_snapshot(
                 for event in events
             ):
                 continue
+        summarized = (
+            _summarized_results(record, messages, events)
+            if whole and intact_lineage
+            else set()
+        )
         checked_events = [
             event
             for event in events
-            if event.get("type") != "tool_result" or event.get("event_id", 0) > cutoff
+            if event.get("type") != "tool_result"
+            or event.get("event_id", 0) > cutoff
+            and event.get("event_id") not in summarized
         ]
         if needs_replay(checked_events, selected, snapshot=messages):
             continue
