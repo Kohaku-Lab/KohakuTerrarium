@@ -672,3 +672,101 @@ def test_freshness_uses_the_store_counter_not_a_full_event_scan(
     assert store.global_max_event_id == 2
     assert snapshot_history._fresh(store, "alice", alice_events, 2) is True
     assert snapshot_history._fresh(store, "alice", alice_events, 3) is False
+
+
+_COMPACTED_PATH = [[1, 1]]
+_COMPACTED_EVENTS = [
+    {
+        "event_id": 1,
+        "type": "user_message",
+        "content": "u1",
+        "turn_index": 1,
+        "branch_id": 1,
+    },
+    {
+        "event_id": 2,
+        "type": "tool_call",
+        "call_id": "job",
+        "name": "echo",
+        "args": {},
+        "turn_index": 1,
+        "branch_id": 1,
+    },
+    {
+        "event_id": 3,
+        "type": "user_message",
+        "content": "u2",
+        "turn_index": 2,
+        "branch_id": 1,
+        "parent_branch_path": _COMPACTED_PATH,
+    },
+    {
+        "event_id": 4,
+        "type": "tool_result",
+        "call_id": "job",
+        "name": "echo",
+        "output": "echo output",
+        "turn_index": 2,
+        "branch_id": 1,
+        "parent_branch_path": _COMPACTED_PATH,
+    },
+    {
+        "event_id": 5,
+        "type": "text",
+        "content": "a2",
+        "turn_index": 2,
+        "branch_id": 1,
+        "parent_branch_path": _COMPACTED_PATH,
+    },
+]
+_SUMMARY = {
+    "role": "assistant",
+    "content": "[Previous context summary (compact round 1)]\n\nran echo",
+    "metadata": {"compact_summary": True},
+}
+_PENDING_ECHO = {
+    "role": "tool",
+    "tool_call_id": "job",
+    "name": "echo",
+    "content": "pending",
+    "metadata": {"job_id": "job", "tool_result_phase": "pending"},
+}
+_TURN_TWO = [
+    {"role": "user", "content": "u2", "metadata": {"turn_index": 2, "branch_id": 1}},
+    {"role": "assistant", "content": "a2"},
+]
+
+
+@pytest.mark.parametrize(
+    ("head", "kept"),
+    [
+        ([_SUMMARY], True),
+        ([{"role": "assistant", "content": "no summary"}], False),
+        ([_SUMMARY, _PENDING_ECHO], False),
+    ],
+)
+def test_checkpoint_keeps_only_results_its_summary_replaced(
+    store: SessionStore, head: list[dict], kept: bool
+) -> None:
+    checkpoint = [
+        {
+            "role": "user",
+            "content": "u1",
+            "metadata": {"turn_index": 1, "branch_id": 1},
+        },
+        *head,
+        *_TURN_TWO,
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        copy.deepcopy(checkpoint),
+        branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": _COMPACTED_PATH},
+        watermark=5,
+    )
+
+    restored = _prepare(store, copy.deepcopy(_COMPACTED_EVENTS), {1: 1, 2: 1})
+
+    unchanged = restored is not None and [
+        m["content"] for m in restored["messages"]
+    ] == [m["content"] for m in checkpoint]
+    assert unchanged is kept
