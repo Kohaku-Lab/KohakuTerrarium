@@ -13,6 +13,7 @@
     "allow-open-external",
     "allow-set-desktop-theme",
     "allow-set-window-chrome",
+    "allow-start-file-drag",
     "allow-popout-ack",
     "allow-popout-return"
   ]

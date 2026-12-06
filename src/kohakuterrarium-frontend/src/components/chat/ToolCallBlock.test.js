@@ -1,6 +1,17 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const { dragState, startFileDrag } = vi.hoisted(() => ({
+  dragState: { supported: false },
+  startFileDrag: vi.fn(),
+}))
+
+vi.mock("@/utils/hostBridge", async (importOriginal) => ({
+  ...(await importOriginal()),
+  fileDragOutSupported: () => dragState.supported,
+  startFileDrag,
+}))
 
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { useChatStore } from "@/stores/chat"
@@ -222,6 +233,75 @@ describe("ToolCallBlock — generated artifacts", () => {
 
     expect(wrapper.find("a").exists()).toBe(false)
     expect(wrapper.text()).not.toContain("generated_images/unsafe.jpeg")
+  })
+})
+
+describe("ToolCallBlock — generated image drag out", () => {
+  const imageUrl = "/api/sessions/s1/artifacts/generated_images/cat.png"
+  const imageTc = () => ({
+    type: "tool",
+    id: "t-image-drag",
+    name: "image_gen",
+    kind: "tool",
+    args: {},
+    status: "done",
+    result: imageUrl,
+    resultParts: [{ type: "image_url", image_url: { url: imageUrl } }],
+  })
+  const dragStart = (wrapper) => {
+    const event = new Event("dragstart", { cancelable: true, bubbles: true })
+    wrapper.get("img").element.dispatchEvent(event)
+    return event
+  }
+
+  let fetchMock
+  beforeEach(() => {
+    startFileDrag.mockReset()
+    fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ path: "/home/u/s1.artifacts/generated_images/cat.png" }),
+    }))
+    vi.stubGlobal("fetch", fetchMock)
+  })
+  afterEach(() => {
+    dragState.supported = false
+    vi.unstubAllGlobals()
+  })
+
+  it("does not start a native drag when an image preview is clicked", async () => {
+    dragState.supported = true
+    await mountBlock(imageTc(), false).get("img").trigger("click")
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(startFileDrag).not.toHaveBeenCalled()
+  })
+
+  it("hands a dragged artifact image to the shell as its resolved local file", async () => {
+    dragState.supported = true
+    const event = dragStart(mountBlock(imageTc(), false))
+    await flushPromises()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/sessions/s1/artifact-path/generated_images/cat.png",
+    )
+    expect(startFileDrag).toHaveBeenCalledWith(["/home/u/s1.artifacts/generated_images/cat.png"])
+  })
+
+  it("leaves the browser's own image drag alone without a shell or a session artifact", async () => {
+    const noShell = dragStart(mountBlock(imageTc(), false))
+    dragState.supported = true
+    const lookedAt = {
+      ...imageTc(),
+      resultParts: [{ type: "image_url", image_url: { url: "file:///tmp/look.png" } }],
+    }
+    const notArtifact = dragStart(mountBlock(lookedAt, false))
+    await flushPromises()
+
+    expect(noShell.defaultPrevented).toBe(false)
+    expect(notArtifact.defaultPrevented).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(startFileDrag).not.toHaveBeenCalled()
   })
 })
 
