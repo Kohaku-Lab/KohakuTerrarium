@@ -201,6 +201,11 @@ class AgentMidTurnMixin:
         # Fall-back chain — prompt_override → content → a bracketed
         # label keyed on whatever id the event carried.
         if evt.prompt_override:
+            if isinstance(evt.content, list):
+                formatted = format_events_for_context([evt])
+                if isinstance(formatted, list):
+                    return content_parts_to_dicts(formatted)
+                return formatted
             return evt.prompt_override
         if evt.content:
             return evt.content

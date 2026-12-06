@@ -11,6 +11,7 @@ from kohakuterrarium.core.channel import (
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.session import get_channel_registry
+from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.utils.logging import get_logger
 
@@ -207,12 +208,22 @@ class ChannelTrigger(BaseTrigger):
         return False
 
     def _message_to_event(self, msg: Any) -> TriggerEvent:
-        """Build an event whose prompt override contains rendered placeholders."""
-        content = msg.content if isinstance(msg.content, str) else str(msg.content)
+        """Build an event whose prompt carries the text and whose content keeps media parts."""
+        media: list[Any] = []
+        if isinstance(msg.content, list):
+            parts = normalize_content_parts(msg.content) or []
+            media = [part for part in parts if not isinstance(part, TextPart)]
+            content = "\n".join(
+                part.text for part in parts if isinstance(part, TextPart) and part.text
+            )
+        else:
+            content = msg.content if isinstance(msg.content, str) else str(msg.content)
         event_prompt = self._render_prompt(msg, content)
+        if media and event_prompt is None:
+            media = [TextPart(text=content), *media] if content else media
         event = self._create_event(
             EventType.CHANNEL_MESSAGE,
-            content=event_prompt or content,
+            content=media or event_prompt or content,
             context={
                 "sender": msg.sender,
                 "channel": self.channel_name,
