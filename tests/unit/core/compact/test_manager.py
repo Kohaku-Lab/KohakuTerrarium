@@ -745,20 +745,20 @@ class TestFormatMessagesForSummary:
 
 
 class TestSummaryMaxTokens:
-    def test_default(self):
-        mgr = CompactManager()
-        out = mgr._summary_max_tokens()
-        # Default 256000 // 64 = 4000 → clamped to 4096 ceiling? actually min(4096, 4000) = 4000.
-        assert 512 <= out <= 4096
+    def test_default_leaves_room_for_reasoning(self):
+        assert CompactManager()._summary_max_tokens() == 16_000
 
     def test_floor(self):
         mgr = CompactManager(CompactConfig(max_tokens=1024))
-        # 1024 // 64 = 16 → floor at 512.
         assert mgr._summary_max_tokens() == 512
 
     def test_ceiling(self):
         mgr = CompactManager(CompactConfig(max_tokens=10_000_000))
-        assert mgr._summary_max_tokens() == 4096
+        assert mgr._summary_max_tokens() == 16_384
+
+    def test_scales_with_a_small_window(self):
+        mgr = CompactManager(CompactConfig(max_tokens=32_000))
+        assert mgr._summary_max_tokens() == 2_000
 
 
 # ── _summarize ───────────────────────────────────────────────────

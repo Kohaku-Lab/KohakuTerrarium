@@ -2784,7 +2784,7 @@ class TestLlmIntegration:
                 False,
                 65536,
                 {"thinkingBudget": 4000},
-                (4000, {"thinkingBudget": 2000}),
+                (16000, {"thinkingBudget": 4000}),
             ),
             (
                 "google-antigravity/gemini-4-argon@reasoning=medium,context=512k",
@@ -2793,7 +2793,7 @@ class TestLlmIntegration:
                 False,
                 65536,
                 {"thinkingLevel": "MEDIUM"},
-                (4096, {"thinkingLevel": "MEDIUM"}),
+                (16384, {"thinkingLevel": "MEDIUM"}),
             ),
             (
                 "google-antigravity/gemini-4-hydrogen@reasoning=xhigh,context=1048576",
@@ -2802,7 +2802,7 @@ class TestLlmIntegration:
                 False,
                 262144,
                 {"thinkingLevel": "XHIGH"},
-                (4096, {"thinkingLevel": "XHIGH"}),
+                (16384, {"thinkingLevel": "XHIGH"}),
             ),
             (
                 "google-antigravity/gemini-pro-orchestrator-g1-pro",
@@ -2811,7 +2811,7 @@ class TestLlmIntegration:
                 False,
                 65536,
                 {"thinkingLevel": "HIGH"},
-                (4000, {"thinkingLevel": "HIGH"}),
+                (16000, {"thinkingLevel": "HIGH"}),
             ),
             (
                 "google-antigravity/claude-sonnet-5-5",
@@ -2820,7 +2820,7 @@ class TestLlmIntegration:
                 True,
                 128000,
                 {"thinkingLevel": "MEDIUM"},
-                (4000, {"thinkingLevel": "MEDIUM"}),
+                (16000, {"thinkingLevel": "MEDIUM"}),
             ),
         ):
             with monkeypatch.context() as agy_patch:
