@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { flushPromises } from "@vue/test-utils"
 
@@ -6,6 +8,7 @@ import {
   ackOverlayWindow,
   ackPopoutWindow,
   checkShellUpdate,
+  clipboardFilePaths,
   openPopoutWindow,
   popoutWindowsSupported,
   closeOverlayWindow,
@@ -56,6 +59,30 @@ it("preserves unavailable autostart for development shells", async () => {
 })
 
 describe("hostBridge", () => {
+  it("allows clipboard paths in main and popped-out session windows", () => {
+    for (const window of ["main", "popout"]) {
+      const capability = JSON.parse(
+        readFileSync(`../../packaging/desktop/src-tauri/capabilities/${window}.json`, "utf8"),
+      )
+      expect(capability.permissions).toContain("allow-clipboard-file-paths")
+    }
+  })
+
+  it("reads clipboard file paths through the host and safely falls back", async () => {
+    expect(await clipboardFilePaths()).toEqual([])
+    window.pywebview = { api: {} }
+    expect(await clipboardFilePaths()).toEqual([])
+    delete window.pywebview
+    const invoke = vi.fn().mockResolvedValue(["C:\\notes.txt", "C:\\other.txt"])
+    window.__TAURI_INTERNALS__ = { invoke }
+    expect(await clipboardFilePaths()).toEqual(["C:\\notes.txt", "C:\\other.txt"])
+    expect(invoke).toHaveBeenCalledWith("clipboard_file_paths", {})
+    invoke.mockResolvedValue(null)
+    expect(await clipboardFilePaths()).toEqual([])
+    invoke.mockRejectedValue(new Error("unsupported"))
+    expect(await clipboardFilePaths()).toEqual([])
+  })
+
   it("rechecks capabilities when pywebview fills its existing API object on ready", async () => {
     const api = {}
     window.pywebview = { api }

@@ -73,6 +73,10 @@ const props = defineProps({
   maxAttachmentBytes: { type: Number, default: undefined },
   maxImageBytes: { type: Number, default: undefined },
   attachmentTransform: { type: Function, default: null },
+  // Resolves the text a file paste inserts at the caret instead of attaching; "" attaches.
+  pastedFilesText: { type: Function, default: null },
+  // Identifies the host draft for pending file-paste resolution.
+  pasteContext: { type: String, default: "" },
   placeholder: { type: String, default: "" },
   labels: { type: Object, default: () => ({}) },
   ariaAutocomplete: { type: String, default: undefined },
@@ -89,6 +93,12 @@ const focused = ref(false)
 const secondaryOpen = ref(false)
 const dragOver = ref(false)
 let dragDepth = 0
+let pasteRevision = 0
+watch(
+  () => [props.modelValue, props.pasteContext, props.disabled],
+  () => pasteRevision++,
+  { flush: "sync" },
+)
 
 const active = computed(() => focused.value || props.modelValue.length > 0)
 const canSubmit = computed(() => props.modelValue.trim().length > 0 || props.attachments.length > 0)
@@ -109,6 +119,7 @@ function focus() {
   textarea.value?.focus()
 }
 function onInput(event) {
+  pasteRevision++
   emit("update:modelValue", event.target.value)
   emit("input", event)
   resize()
@@ -161,15 +172,16 @@ function secondaryAction(fn) {
   secondaryOpen.value = false
   fn()
 }
-async function addFiles(files, kind, source = "file") {
+async function addFiles(files, kind, source = "file", isCurrent = () => true) {
   try {
     const normalized = await Promise.all(Array.from(files || []).map(async (file) => (await props.attachmentTransform?.(file, kind || undefined, source)) || file))
+    if (!isCurrent()) return false
     const result = validateAttachments(normalized, { kind, maxAttachmentBytes: props.maxAttachmentBytes, maxImageBytes: props.maxImageBytes })
     for (const error of result.errors) emit("error", error)
     if (result.attachments.length) emit("update:attachments", [...props.attachments, ...result.attachments])
     return result.attachments.length > 0
   } catch (error) {
-    if (!error?.silent) emit("error", { code: "read-failed", error })
+    if (isCurrent() && !error?.silent) emit("error", { code: "read-failed", error })
     return false
   }
 }
@@ -198,8 +210,27 @@ async function onPaste(event) {
   }
   if (files.length) {
     event.preventDefault()
-    await addFiles(files, undefined, "paste")
+    const element = textarea.value
+    if (!element) return
+    const { value, selectionStart, selectionEnd } = element
+    const revision = pasteRevision
+    const isCurrent = () => textarea.value === element && !props.disabled && pasteRevision === revision && element.value === value
+    let text = ""
+    try {
+      text = props.pastedFilesText ? await props.pastedFilesText(files) : ""
+    } catch {
+      text = ""
+    }
+    if (!isCurrent()) return
+    if (text) insertAtCaret(text, selectionStart, selectionEnd)
+    else await addFiles(files, undefined, "paste", isCurrent)
   }
+}
+function insertAtCaret(text, start, end) {
+  const element = textarea.value
+  if (!element) return
+  element.setRangeText(text, start, end, "end")
+  element.dispatchEvent(new Event("input", { bubbles: true }))
 }
 function setDragOver(value) {
   dragOver.value = value
