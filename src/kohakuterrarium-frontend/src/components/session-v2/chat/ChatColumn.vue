@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { computed, h, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from "vue"
 
 import SideConversationHost from "@/components/subagents/SideConversationHost.vue"
 import ChatMessage from "@/components/chat/ChatMessage.vue"
@@ -37,6 +37,7 @@ import { useFileDropHint } from "@/components/session-v2/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/components/session-v2/chat/useTranscriptViewport"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { insertDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useI18n } from "@/utils/i18n"
 
@@ -157,6 +158,21 @@ const {
   dragOver,
   handlers: { onDragEnter, onDragLeave, onDragOver, onDrop },
 } = useFileDropHint((dropped) => composer.composerEl.value?.addFiles?.(dropped, undefined, "drop"))
+
+useDesktopFileDrop(columnEl, {
+  enabled: () => !!tabKey.value,
+  onHover: (value) => (dragOver.value = value),
+  onPaths: (paths) => {
+    const box = composer.composerEl.value?.textarea
+    const { text, caret } = insertDroppedPaths(composer.inputText.value, paths, box?.selectionStart, box?.selectionEnd)
+    composer.inputText.value = text
+    composer.onInputChanged()
+    nextTick(() => {
+      box?.focus()
+      box?.setSelectionRange(caret, caret)
+    })
+  },
+})
 
 function onGlobalKeydown(e) {
   if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && viewport.processing.value) chat.interrupt(tabKey.value)
