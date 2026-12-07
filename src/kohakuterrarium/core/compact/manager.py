@@ -540,15 +540,13 @@ class CompactManager:
         )
 
     def _summary_max_tokens(self) -> int:
-        """Return a conservative output cap for the summarization request.
+        """Return the output cap for the summarization request.
 
-        Compact runs near the model's context ceiling. Reusing the
-        profile's full normal ``max_output`` budget can make the summary
-        request exceed the context window even when the regular turn just
-        fit. Keep the summary budget intentionally small.
+        The cap covers the model's reasoning as well as the summary text, and
+        scales with the window so the request still fits near its ceiling.
         """
         max_context = max(int(self.config.max_tokens or DEFAULT_MAX_TOKENS), 1024)
-        return max(512, min(4096, max_context // 64))
+        return max(512, min(16_384, max_context // 16))
 
     async def _summarize(self, text: str) -> str:
         """Call LLM to produce a structured summary."""
