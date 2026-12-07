@@ -61,6 +61,15 @@ Shortcuts are swallowed when the focus is inside a text input or
 textarea, so you can still use `Ctrl+W` to delete a word in the
 composer (browser default).
 
+## Sending queued messages now
+
+In the v2 chat composer, each queued message has a **Send now** action beside
+Edit and Cancel. It stops that conversation's current reply so the existing
+queue can continue. It does not cancel, duplicate, or reorder queued messages;
+when several are pending, the action interrupts the conversation rather than
+promoting just the clicked message. Other conversations are not interrupted.
+The button is disabled while that message's cancellation is pending.
+
 ## Persistence
 
 The chat-internal split tree is per-scope (one creature / terrarium
