@@ -108,7 +108,7 @@
       "katex": "0.19.1"
     },
     "@vscode/vsce": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "@azure/msal-node": "7.1.1"
   }
