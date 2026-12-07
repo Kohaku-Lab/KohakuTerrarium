@@ -335,6 +335,17 @@ export function startFileDrag(paths) {
   return callBoolean("start_file_drag", paths)
 }
 
+/** Absolute paths of the files copied to the system clipboard; empty where the shell cannot read them. */
+export async function clipboardFilePaths() {
+  if (!hostSupports("clipboard_file_paths")) return []
+  try {
+    const paths = await call("clipboard_file_paths")
+    return Array.isArray(paths) ? paths : []
+  } catch {
+    return []
+  }
+}
+
 /** Whether the shell can show the operating system's own file and folder dialogs. */
 export function nativeDialogsSupported() {
   return hostKind() === KIND_TAURI && hostSupports("pick_folder")

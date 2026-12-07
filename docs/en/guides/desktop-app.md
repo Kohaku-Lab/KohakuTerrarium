@@ -129,6 +129,19 @@ Folder pickers in the app use the operating system's dialog when you work on thi
 computer; with a remote host or a remote worker node they keep the in-page picker, since
 the system dialog cannot show another machine's disks.
 
+## Pasting files
+
+In the Windows Tauri desktop app, copy files in Explorer and paste into the message
+box to insert their full paths at the selected text or caret, one quoted path per
+line. This works in the main window and popped-out session windows. Paths refer to
+this computer; pasting them does not upload the files to a remote host.
+
+Plain text keeps its normal paste behavior. Screenshots and other file pastes with
+no native file paths use the existing attachment flow, as do browser, pywebview,
+and non-Windows shells. If the draft changes while the native path lookup is
+pending, that paste is discarded rather than inserted into another draft; paste
+again in the intended message box.
+
 ## Summon shortcut
 
 **Settings → Desktop → Summon shortcut** registers a system-wide key combination (off
