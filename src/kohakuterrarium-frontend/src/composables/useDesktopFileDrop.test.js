@@ -1,11 +1,12 @@
 import { mount } from "@vue/test-utils"
-import { defineComponent, h, ref } from "vue"
+import { defineComponent, h, KeepAlive, nextTick, ref } from "vue"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   FILE_DROP_EVENT,
   appendDroppedPaths,
   formatDroppedPaths,
+  insertDroppedPaths,
   useDesktopFileDrop,
 } from "@/composables/useDesktopFileDrop"
 
@@ -50,9 +51,54 @@ describe("dropped path text", () => {
     expect(appendDroppedPaths("look at\n", ["/a"])).toBe("look at\n`/a`")
     expect(appendDroppedPaths("keep", [])).toBe("keep")
   })
+
+  it("inserts at the caret replacing the selection, and appends without a valid one", () => {
+    expect(insertDroppedPaths("see OLD here", ["/a", "/b"], 4, 7)).toEqual({
+      text: "see `/a`\n`/b` here",
+      caret: 13,
+    })
+    expect(insertDroppedPaths("look at", ["/a"], undefined, undefined)).toEqual({
+      text: "look at\n`/a`",
+      caret: 12,
+    })
+    expect(insertDroppedPaths("look at", ["/a"], 3, 99).text).toBe("look at\n`/a`")
+  })
 })
 
 describe("useDesktopFileDrop", () => {
+  it("ignores cached columns and resumes without duplicating listeners", async () => {
+    const shown = ref(true)
+    const rect = { left: 0, top: 0, right: 100, bottom: 100 }
+    const onPaths = vi.fn()
+    const onHover = vi.fn()
+    const Target = defineComponent({
+      setup() {
+        useDesktopFileDrop(ref({ getBoundingClientRect: () => rect }), { onPaths, onHover })
+        return () => h("div")
+      },
+    })
+    const Other = defineComponent({ render: () => h("span") })
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () => h(KeepAlive, null, { default: () => h(shown.value ? Target : Other) }),
+      }),
+    )
+    send({ phase: "over", x: 20, y: 20 })
+    expect(onHover).toHaveBeenLastCalledWith(true)
+    send({ phase: "drop", paths: ["/a"], x: 20, y: 20 })
+    expect(onPaths).toHaveBeenCalledTimes(1)
+    shown.value = false
+    await nextTick()
+    expect(onHover).toHaveBeenLastCalledWith(false)
+    send({ phase: "drop", paths: ["/hidden"], x: 20, y: 20 })
+    expect(onPaths).toHaveBeenCalledTimes(1)
+    shown.value = true
+    await nextTick()
+    send({ phase: "drop", paths: ["/visible"], x: 20, y: 20 })
+    expect(onPaths).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it("highlights while the pointer is over the target and delivers paths dropped on it", () => {
     const { wrapper, handlers } = mountWith({})
     send({ phase: "enter", paths: ["/a"], x: 50, y: 30 })
