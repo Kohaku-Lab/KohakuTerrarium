@@ -104,6 +104,18 @@ tab it came from and has a **Return to main window** button. Session windows tha
 open when you quit come back at the next start (**Reopen session windows**, on by
 default).
 
+## Dragging generated images out
+
+In the installed desktop app, drag a tool's session-artifact image from the chat
+onto your desktop or another application to hand it the existing image file.
+This works in the main window and popped-out session windows, including collapsed
+tool previews. It is available only with the app's local backend selected; remote
+hosts, ordinary browser windows, and images that are not session artifacts keep
+the browser's normal drag behavior. Clicking a preview does not start a file drag.
+A pending path lookup is discarded if you release the pointer, leave the window,
+or start another gesture. The handler cancels the browser drag itself, so its
+`dragend` is not used as the physical-release signal.
+
 ## Application menu (macOS)
 
 On macOS the menu bar has the standard application, File, Edit, View, Window and Help

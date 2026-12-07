@@ -3,7 +3,12 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api import deps
+from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
+from kohakuterrarium.errors import KTError
 
 
 def _app() -> FastAPI:
@@ -91,6 +96,65 @@ class TestArtifactRoute:
 
         assert response.status_code == 200
         assert response.content == b"retained"
+
+
+class TestArtifactPathRoute:
+    def test_requires_login_when_user_isolation_is_required(
+        self, monkeypatch, tmp_path
+    ):
+        artifact = tmp_path / "sess.artifacts" / "cat.png"
+        artifact.parent.mkdir()
+        artifact.write_bytes(b"PNG")
+        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
+        app = _app()
+        app.state.auth_config = AuthConfig(multi_user="required")
+        app.state.engine_pool = object()
+        app.dependency_overrides[get_optional_user] = lambda: None
+        response = TestClient(app).get("/sessions/sess/artifact-path/cat.png")
+        assert response.status_code == 401
+        assert "path" not in response.json()
+
+    def test_resolves_only_the_request_namespace(self, monkeypatch, tmp_path):
+        shared = tmp_path / "shared"
+        owned = tmp_path / "owned"
+        for directory in (shared, owned):
+            artifact = directory / "sess.artifacts" / "cat.png"
+            artifact.parent.mkdir(parents=True)
+            artifact.write_bytes(b"PNG")
+        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: shared)
+        app = _app()
+        app.add_exception_handler(KTError, kt_error_handler)
+        app.dependency_overrides[deps.resolve_request_session_dir] = lambda: owned
+        client = TestClient(app)
+        found = client.get("/sessions/sess/artifact-path/cat.png")
+        assert found.json() == {
+            "path": str((owned / "sess.artifacts" / "cat.png").resolve())
+        }
+        (owned / "sess.artifacts" / "cat.png").unlink()
+        (owned / "sess.artifacts").rmdir()
+        (shared / "sess.kohakutr").touch()
+        missing = client.get("/sessions/sess/artifact-path/cat.png")
+        assert missing.status_code == 404
+        assert "path" not in missing.json()
+
+    def test_reports_absolute_path_and_rejects_traversal(self, monkeypatch, tmp_path):
+        artifact = tmp_path / "sess.artifacts" / "generated_images" / "cat.png"
+        artifact.parent.mkdir(parents=True)
+        artifact.write_bytes(b"PNG")
+        (tmp_path / "secret.png").write_bytes(b"SECRET")
+        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
+        app = _app()
+        app.add_exception_handler(KTError, kt_error_handler)
+        client = TestClient(app)
+
+        app.dependency_overrides[deps.resolve_request_session_dir] = lambda: tmp_path
+        found = client.get("/sessions/sess/artifact-path/generated_images/cat.png")
+        escaped = client.get("/sessions/sess/artifact-path/..%2fsecret.png")
+
+        assert found.status_code == 200
+        assert found.json() == {"path": str(artifact.resolve())}
+        assert escaped.status_code == 400
+        assert "path" not in escaped.json()
 
 
 class TestResolveArtifactHelper:
