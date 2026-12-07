@@ -7,7 +7,7 @@
     </div>
     <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :history-blocked="viewport.historyBlocked.value" :history-blocked-label="it('chat.loadEarlierGenerating')" :can-load-earlier="!viewport.historyBlocked.value && (viewport.windowStart.value > 0 || viewport.hasOlderHistory.value)" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : it('sessionViewer.trace.turn.loadMore')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <div ref="composerAreaEl" class="shrink-0 px-4" :class="empty ? '' : 'pb-4 pt-2'" data-test="v2-composer-area">
-      <div class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
+      <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
         <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
           <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
           <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
@@ -73,11 +73,14 @@ const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachm
 
 const columnEl = ref(null)
 const composerAreaEl = ref(null)
+const composerColumnEl = ref(null)
 const composerFootprint = useBottomFootprint(columnEl, composerAreaEl, "--kt-v2-composer-height")
 
 const pageState = computed(() => (tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null))
 const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder)
 watch(empty, (isEmpty) => isEmpty && viewport.detach())
+// The chat tab rests its floating dock on the composer while the composer sits at the column bottom.
+defineExpose({ composerColumnEl, empty })
 
 const historyError = ref("")
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
