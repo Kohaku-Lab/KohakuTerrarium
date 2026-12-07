@@ -213,6 +213,18 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
+  it.each([
+    ["codex", "codex", ["image_gen"]],
+    ["codex", "gateway", []],
+    ["openai", "codex", []],
+  ])("saves %s/%s backends with native tools %j", async (backend_type, provider_name, tools) => {
+    const wrapper = mountSettingsPage()
+    wrapper.vm.startEditBackend({ name: "gateway", backend_type, provider_name })
+    await wrapper.vm.saveBackend()
+    expect(settingsAPI.saveBackend.mock.lastCall[0].provider_native_tools).toEqual(tools)
+    wrapper.unmount()
+  })
+
   it("separates OAuth identities from API keys without reclassifying a custom Codex endpoint", async () => {
     configAPI.getModels.mockResolvedValue([])
     settingsAPI.getBackends.mockResolvedValue({
