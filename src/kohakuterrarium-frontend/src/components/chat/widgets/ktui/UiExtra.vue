@@ -7,7 +7,7 @@
   <div v-else-if="type === 'math'" class="ktui-math" :class="{ 'ktui-math-display': mathDisplay }" data-test="ktui-math" v-html="mathHtml" />
   <span v-else-if="type === 'link'" class="ktui-link-wrap">
     <el-button v-if="node.style === 'button'" size="small" :disabled="!linkOk" data-test="ktui-link" @click="openLink"><span class="i-carbon-launch mr-1" />{{ linkLabel }}</el-button>
-    <a v-else class="ktui-link" :class="{ 'ktui-link-off': !linkOk }" :href="linkOk ? href : undefined" rel="noopener noreferrer" data-test="ktui-link" @click.prevent="openLink">{{ linkLabel }}<span class="i-carbon-launch ktui-link-mark" /></a>
+    <a v-else class="ktui-link" :class="{ 'ktui-link-off': !linkOk }" :href="linkOk ? href : undefined" rel="noopener noreferrer" data-kt-opens-itself data-test="ktui-link" @click.prevent="openLink">{{ linkLabel }}<span class="i-carbon-launch ktui-link-mark" /></a>
   </span>
   <span v-else-if="type === 'icon'" class="ktui-icon" :class="[`ktui-icon-${node.size || 'md'}`, `ktui-tone-${node.tone || 'neutral'}`]" data-test="ktui-icon">
     <span :class="iconClass" :aria-label="node.label ? undefined : node.name" :role="node.label ? undefined : 'img'" />

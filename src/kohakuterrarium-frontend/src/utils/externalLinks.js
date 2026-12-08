@@ -102,7 +102,9 @@ async function openSandboxLink(href) {
  * system browser, because an embedded webview has no back button and may load
  * a new-window request into the app's own view. A same-origin backend file
  * link (`/api/...`) never replaces the app either: see `openBackendResource`.
- * A `sandbox:` link goes to `openSandboxLink`.
+ * A `sandbox:` link goes to `openSandboxLink`. An anchor marked
+ * `data-kt-opens-itself` (an inline-UI link that confirms first) is left to
+ * its own click handler; the guard runs in the capture phase, before it.
  */
 export function installExternalLinkGuard(root = typeof document === "undefined" ? null : document) {
   if (!root) return () => {}
@@ -112,7 +114,7 @@ export function installExternalLinkGuard(root = typeof document === "undefined" 
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return
     const anchor = event.target?.closest?.("a[href]")
-    if (!anchor) return
+    if (!anchor || anchor.hasAttribute("data-kt-opens-itself")) return
     const target = anchor.getAttribute("target")
     const leftToPlatform = target && target !== "_self" && !hasDesktopHost()
     const href = anchor.getAttribute("href")

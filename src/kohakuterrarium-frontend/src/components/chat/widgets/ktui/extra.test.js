@@ -9,6 +9,8 @@ vi.mock("element-plus", async (importOriginal) => {
 
 import { ElMessageBox } from "element-plus"
 
+import { installExternalLinkGuard } from "@/utils/externalLinks.js"
+
 import { convertMarkup } from "./markup.js"
 import UiTimer from "./UiTimer.vue"
 import UiTree from "./UiTree.vue"
@@ -107,6 +109,26 @@ describe("kt.ui math, link, icon, copy", () => {
     expect(bad.attributes("href")).toBeUndefined()
     await bad.trigger("click")
     expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it("opens a link once, only after the confirm, under the app's external-link guard", async () => {
+    const open = vi.spyOn(globalThis, "open").mockImplementation(() => null)
+    const uninstall = installExternalLinkGuard()
+    try {
+      ElMessageBox.confirm.mockRejectedValueOnce("cancel").mockResolvedValueOnce("confirm")
+      const { w } = mountSpec({ type: "link", href: "https://example.org/", label: "Docs" })
+      const link = w.find('[data-test="ktui-link"]')
+      await link.trigger("click")
+      await flushPromises()
+      expect(ElMessageBox.confirm).toHaveBeenCalledTimes(1)
+      expect(open).not.toHaveBeenCalled()
+      await link.trigger("click")
+      await flushPromises()
+      expect(open).toHaveBeenCalledTimes(1)
+      expect(open).toHaveBeenCalledWith("https://example.org/", "_blank", "noopener,noreferrer")
+    } finally {
+      uninstall()
+    }
   })
 
   it("draws a known icon and copies a value", async () => {
