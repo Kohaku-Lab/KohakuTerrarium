@@ -19,12 +19,14 @@
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
  * - `column`: chat-column state that outlives one mounted column (Chat and
  *   Workspace each mount their own): composer attachments, per-conversation
- *   scroll offsets, whether the canvas has auto-opened, and the shown
- *   column's `actions` ({compact, clear}) for the phone session menu.
+ *   scroll offsets (kept with the chat store, so they also survive the shell
+ *   remounting on a session switch), whether the canvas has auto-opened, and
+ *   the shown column's `actions` ({compact, clear}) for the phone session menu.
  */
 
 import { computed, inject, provide, ref, shallowRef } from "vue"
 
+import { chatViewState } from "@/components/chat/chatRenderWindow"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
@@ -52,7 +54,7 @@ export function createSessionV2({
   const sheet = shallowRef(null)
   const column = {
     attachments: shallowRef([]),
-    scrollPositions: new Map(),
+    scrollPositions: chatViewState(chat).scrollPositions,
     canvasAutoOpened: null,
     actions: shallowRef(null),
   }

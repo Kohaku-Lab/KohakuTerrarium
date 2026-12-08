@@ -93,9 +93,21 @@ export function indexOfSemanticKey(messages, key) {
   return -1
 }
 
-export function useChatRenderWindow(messages, getScopeKey) {
+// Per-conversation view state kept with the chat store rather than the
+// mounted panel: switching session tabs unmounts the panel while the
+// scoped store, and the conversation in it, stays alive.
+const viewStates = new WeakMap()
+
+/** Scroll offsets and history-window anchors, keyed by scroll key, for one chat store. */
+export function chatViewState(chat) {
+  let state = viewStates.get(chat)
+  if (!state)
+    viewStates.set(chat, (state = { scrollPositions: new Map(), windowStarts: new Map() }))
+  return state
+}
+
+export function useChatRenderWindow(messages, getScopeKey, windowStarts = new Map()) {
   const activeAnchorId = ref(null)
-  const windowStarts = new Map()
   const tailWindowStart = computed(() => findRenderWindowStart(messages.value))
 
   // Resolve an anchor to a row index. The anchor is a stable semantic key

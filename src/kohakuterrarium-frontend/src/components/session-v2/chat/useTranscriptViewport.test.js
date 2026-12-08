@@ -2,6 +2,8 @@ import { mount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { KeepAlive, computed, defineComponent, h, nextTick, reactive, ref } from "vue"
 
+import { createSessionV2 } from "@/components/session-v2/model/sessionContext"
+
 import { useTranscriptViewport } from "./useTranscriptViewport"
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
@@ -100,6 +102,78 @@ describe("useTranscriptViewport in a cached column", () => {
     await settle()
     expect(el.scrollTop).toBe(300)
     s.wrapper.unmount()
+  })
+})
+
+describe("useTranscriptViewport across a session switch", () => {
+  const message = (i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m ${i}` })
+
+  // Switching session tabs unmounts the whole shell; only the scoped chat store survives.
+  function mountShell(chat) {
+    let viewport = null
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          const ctx = createSessionV2({ instance: ref({ id: "i1" }), instanceId: ref("i1"), chat })
+          viewport = useTranscriptViewport({
+            chat,
+            tabKey: computed(() => "lead"),
+            instanceId: computed(() => "i1"),
+            positions: ctx.column.scrollPositions,
+          })
+          return () => h("div")
+        },
+      }),
+    )
+    return { wrapper, viewport }
+  }
+
+  function longChat() {
+    return reactive({
+      messagesByTab: { lead: Array.from({ length: 1000 }, (_, i) => message(i)) },
+      processingByTab: {},
+      historyPageByTab: {},
+      _instanceGeneration: 1,
+    })
+  }
+
+  it("brings a reader back to their offset and history window", async () => {
+    const chat = longChat()
+    let shell = mountShell(chat)
+    shell.viewport.handlers.onViewportReady(fakeViewport())
+    await settle()
+    const start = shell.viewport.windowStart.value
+    const el = shell.viewport.viewportEl.value
+    el.scrollTop = 300
+    shell.viewport.handlers.onScroll()
+    await settle()
+    shell.wrapper.unmount()
+    // Replies arriving meanwhile move the tail window past where the reader was.
+    for (let i = 1000; i < 1050; i++) chat.messagesByTab.lead.push(message(i))
+
+    shell = mountShell(chat)
+    const back = fakeViewport()
+    shell.viewport.handlers.onViewportReady(back)
+    await settle()
+    expect(shell.viewport.windowStart.value).toBe(start)
+    expect(back.scrollTop).toBe(300)
+    shell.wrapper.unmount()
+  })
+
+  it("brings a reader who was following the tail back to the new tail", async () => {
+    const chat = longChat()
+    let shell = mountShell(chat)
+    shell.viewport.handlers.onViewportReady(fakeViewport())
+    await settle()
+    shell.wrapper.unmount()
+    for (let i = 1000; i < 1050; i++) chat.messagesByTab.lead.push(message(i))
+
+    shell = mountShell(chat)
+    const back = fakeViewport({ scrollHeight: 2600 })
+    shell.viewport.handlers.onViewportReady(back)
+    await settle()
+    expect(back.scrollTop).toBe(2600)
+    shell.wrapper.unmount()
   })
 })
 
