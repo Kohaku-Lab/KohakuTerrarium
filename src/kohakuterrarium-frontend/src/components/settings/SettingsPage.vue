@@ -518,6 +518,8 @@ function onBackendFormUpdate({ key, value }) {
 async function saveBackend() {
   if (!backendForm.name || !backendForm.backend_type) return
   const backendName = backendForm.name.trim()
+  const nativeTools = new Set(backendForm.provider_native_tools)
+  if (backendForm.backend_type === "codex" && (backendForm.provider_name || backendName) === "codex") nativeTools.add("image_gen")
   const savedBackend = backends.value.find((backend) => backend.name === editingBackendName.value)
   try {
     await settingsAPI.saveBackend({
@@ -525,7 +527,7 @@ async function saveBackend() {
       backend_type: backendForm.backend_type,
       base_url: backendForm.base_url,
       provider_name: backendForm.provider_name || backendName,
-      provider_native_tools: Array.from(backendForm.provider_native_tools || []),
+      provider_native_tools: Array.from(nativeTools),
       ...(backendForm.backend_type === "openai" ? { api_dialect: backendForm.api_dialect } : savedBackend?.backend_type === "openai" ? { api_dialect: null } : {}),
     })
     ElMessage.success(`Saved provider: ${backendName}`)
