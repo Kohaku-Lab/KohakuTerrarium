@@ -572,4 +572,53 @@ describe("ChatPanel long-session performance", () => {
     expect(renderedIds(wrapper)).toHaveLength(20)
     wrapper.unmount()
   })
+
+  it("restores the reading position when a session switch remounts the panel", async () => {
+    const frames = new Map()
+    let nextFrame = 1
+    vi.stubGlobal("requestAnimationFrame", (callback) => {
+      const id = nextFrame++
+      frames.set(id, callback)
+      return id
+    })
+    vi.stubGlobal("cancelAnimationFrame", (id) => frames.delete(id))
+    // The restore runs right after mount, so the viewport geometry must exist before it.
+    const saved = ["scrollHeight", "clientHeight"].map((key) => [
+      key,
+      Object.getOwnPropertyDescriptor(Element.prototype, key),
+    ])
+    Object.defineProperty(Element.prototype, "scrollHeight", {
+      configurable: true,
+      get: () => 1000,
+    })
+    Object.defineProperty(Element.prototype, "clientHeight", { configurable: true, get: () => 200 })
+    try {
+      const chat = useChatStore("graph_1")
+      seedMessages(chat, 1000)
+      let wrapper = mountPanel(chat)
+      await flushPromises()
+      frames.clear()
+      let viewport = wrapper.find(".chat-messages-viewport").element
+      viewport.scrollTop = 300
+      viewport.dispatchEvent(new Event("scroll"))
+      const [[id, frame]] = frames
+      frames.delete(id)
+      frame()
+      const firstRendered = renderedIds(wrapper)[0]
+      wrapper.unmount()
+      // Replies arriving meanwhile move the tail window past where the reader was.
+      for (let i = 1000; i < 1050; i++)
+        chat.messagesByTab.kohaku.push({ id: `m_${i}`, role: "assistant", content: `message ${i}` })
+
+      wrapper = mountPanel(chat)
+      await flushPromises()
+      viewport = wrapper.find(".chat-messages-viewport").element
+      expect(renderedIds(wrapper)[0]).toBe(firstRendered)
+      expect(viewport.scrollTop).toBe(300)
+      wrapper.unmount()
+    } finally {
+      for (const [key, descriptor] of saved)
+        Object.defineProperty(Element.prototype, key, descriptor)
+    }
+  })
 })

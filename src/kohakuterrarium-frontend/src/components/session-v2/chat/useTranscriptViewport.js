@@ -33,6 +33,7 @@ import {
   CHAT_RENDER_EXPAND_UNIT_BUDGET,
   CHAT_RENDER_MESSAGE_LIMIT,
   CHAT_RENDER_UNIT_BUDGET,
+  chatViewState,
   isTailRenderBudgetFull,
   useChatRenderWindow,
 } from "@/components/chat/chatRenderWindow"
@@ -64,7 +65,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     restoreHistory,
     windowMessages,
     windowStart,
-  } = useChatRenderWindow(messages, () => scrollKey())
+  } = useChatRenderWindow(messages, () => scrollKey(), chatViewState(chat).windowStarts)
 
   const hasOlderHistory = computed(() =>
     tabKey.value ? !!chat.historyPageByTab?.[tabKey.value]?.hasOlder : false,
@@ -179,7 +180,10 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   function savePosition(inst = instanceId.value, tab = tabKey.value) {
     const el = viewportEl.value
     const key = scrollKey(inst, tab)
-    if (el && key && shown) scrollPositions.set(key, el.scrollTop)
+    if (!el || !key || !shown) return
+    // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
+    if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
+    else scrollPositions.set(key, el.scrollTop)
   }
 
   function restorePosition(inst = instanceId.value, tab = tabKey.value) {

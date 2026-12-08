@@ -118,7 +118,7 @@ import { useSideConversation } from "@/composables/useSideConversation"
 import StatusDot from "@/components/common/StatusDot.vue"
 import ChatMessage from "@/components/chat/ChatMessage.vue"
 import { ChatComposer, ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
-import { isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/components/chat/chatRenderWindow"
+import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/components/chat/chatRenderWindow"
 import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX } from "@/components/chat/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler"
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
@@ -523,7 +523,7 @@ function onInputBlur() {}
 
 const isNearBottom = ref(true)
 const forceScrollOnNextMessageUpdate = ref(true)
-const scrollPositions = new Map()
+const { scrollPositions, windowStarts } = chatViewState(chat)
 
 function getScrollKey(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value, groupId = props.groupId) {
   if (!instanceId || !tab) return ""
@@ -540,7 +540,7 @@ function getScrollKey(instanceId = props.instance?.id || chat._instanceId, tab =
 // source-key/instance/mutation generation; this guards the viewport
 // continuation (no stale scroll/replay) against those same transitions.
 let readingEpoch = 0
-const { enterHistoryAt, expandHistory, isHistoryMode, leaveHistory: _leaveHistory, restoreHistory, windowMessages, windowStart } = useChatRenderWindow(viewMessages, () => getScrollKey())
+const { enterHistoryAt, expandHistory, isHistoryMode, leaveHistory: _leaveHistory, restoreHistory, windowMessages, windowStart } = useChatRenderWindow(viewMessages, () => getScrollKey(), windowStarts)
 const leaveHistory = () => {
   readingEpoch += 1
   historyExpander.cancelIdleExpand()
@@ -664,7 +664,9 @@ function saveScrollPosition(instanceId = props.instance?.id || chat._instanceId,
   const el = messagesEl.value
   const key = getScrollKey(instanceId, tab, groupId)
   if (!el || !key) return
-  scrollPositions.set(key, el.scrollTop)
+  // A reader following the tail comes back to the tail, not to an offset the conversation has outgrown.
+  if (isNearBottom.value && !isHistoryMode.value) scrollPositions.delete(key)
+  else scrollPositions.set(key, el.scrollTop)
 }
 
 function restoreScrollPosition(instanceId = props.instance?.id || chat._instanceId, tab = viewActiveTab.value, groupId = props.groupId) {
