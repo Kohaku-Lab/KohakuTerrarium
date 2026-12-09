@@ -22,7 +22,6 @@ package, with the family prefix dropped from file names.
 | `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver) |
 | `anthropic/`             | `provider.py` (native Messages API, official SDK), `format`, `pairing`, `cache`, `images` (outgoing image dimension limits) |
 | `codex/`                 | Codex (ChatGPT subscription) provider: OAuth, Responses format, rate limits, image limits, web search; see `codex/README.md` |
-| `antigravity/`           | Google Antigravity provider: `provider`, `client`, `auth`, `format`, `presets`, `stream`                                  |
 | `grok/`                  | Grok subscription provider: `provider`, `auth`, and the xAI `image_gen`, `video`, `media` clients                         |
 | `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools` |
 | `stream/`                | `segments` (ordered reasoning/text/tool-call segments), `tool_progress`, `replay`                                         |

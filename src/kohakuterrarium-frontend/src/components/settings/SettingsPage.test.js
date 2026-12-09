@@ -10,7 +10,6 @@ vi.mock("@/utils/api", () => {
     getKeys: vi.fn(),
     saveKey: vi.fn(),
     deleteProfile: vi.fn(),
-    getAntigravityStatus: vi.fn(),
     getGrokStatus: vi.fn(),
     getBackends: vi.fn(),
     saveBackend: vi.fn(),
@@ -94,7 +93,6 @@ describe("SettingsPage model presets", () => {
       removeItem: vi.fn(),
     })
     setActivePinia(createPinia())
-    settingsAPI.getAntigravityStatus.mockResolvedValue({ state: "ready", refresh_available: true })
     settingsAPI.getGrokStatus.mockResolvedValue({ authenticated: true, source: "grok-cli" })
     settingsAPI.getKeys.mockResolvedValue({ providers: [] })
     settingsAPI.getBackends.mockResolvedValue({ backends: [] })
@@ -230,7 +228,6 @@ describe("SettingsPage model presets", () => {
     settingsAPI.getBackends.mockResolvedValue({
       backends: [
         { name: "codex", backend_type: "codex", built_in: true, available: true },
-        { name: "google-antigravity", backend_type: "google-antigravity", built_in: true },
         { name: "grok-subscription", backend_type: "grok-subscription", built_in: true },
         { name: "openai", backend_type: "openai", built_in: true },
         {
@@ -244,13 +241,13 @@ describe("SettingsPage model presets", () => {
     const wrapper = mountSettingsPage()
     await flushPromises()
     const oauth = wrapper.get('[data-provider-section="oauth"]')
-    expect(oauth.findAll(".provider-row")).toHaveLength(3)
-    expect(oauth.text()).toContain("Google Antigravity")
+    expect(oauth.findAll(".provider-row")).toHaveLength(2)
+    expect(oauth.text()).toContain("Grok")
     expect(oauth.text()).not.toContain("settings.keys.storageHint")
     const keys = wrapper.get('[data-provider-section="keys"]')
     expect(keys.findAll(".provider-row")).toHaveLength(1)
     expect(keys.text()).toContain("OpenAI")
-    expect(keys.text()).not.toContain("Google Antigravity")
+    expect(keys.text()).not.toContain("Grok")
     const custom = wrapper.get('[data-provider-section="custom"]')
     expect(custom.text()).toContain("my-proxy")
     expect(custom.text()).toContain("https://proxy.test/v1")

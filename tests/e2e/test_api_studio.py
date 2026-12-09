@@ -36,7 +36,6 @@ import pytest
 from fastapi.testclient import TestClient
 from kohakuvault import KVault
 
-from kohakuterrarium.llm.antigravity import auth as agy_auth
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
@@ -47,8 +46,6 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.session.vault.io import FIRST_READ_CHUNK
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
-
-from tests.helpers.antigravity_usage import install_quota_script, assert_quota
 
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
@@ -211,35 +208,6 @@ class TestApiStudioJourney:
         start a live session from that creature directory and take a
         turn.
         """
-        with monkeypatch.context() as agy_patch:
-            agy_patch.setattr(agy_auth, "read_sources", lambda: [])
-            status = client.get("/api/settings/antigravity-status")
-            assert status.status_code == 200
-            assert status.json()["state"] == "login_required"
-            assert (
-                client.get("/api/settings/antigravity-status?node=worker").status_code
-                == 400
-            )
-            assert client.post("/api/settings/antigravity-refresh").status_code == 409
-
-        with monkeypatch.context() as quota_patch:
-            quota = install_quota_script(quota_patch)
-            usage_url = "/api/settings/antigravity-usage"
-            assert client.get(usage_url).json()["status"] == "not_logged_in"
-            quota["logged_in"] = True
-            response = client.get(usage_url)
-            assert response.status_code == 200
-            assert_quota(response.json(), 25)
-            quota["remaining"] = 0.5
-            assert_quota(client.get(usage_url).json(), 50)
-            remote = client.get(usage_url + "?node=worker").json()
-            assert remote["status"] == "unsupported"
-            assert remote["groups"] == []
-            quota["status"] = 503
-            assert client.get(usage_url).json()["status"] == "unavailable"
-            quota["logged_in"] = False
-            assert client.get(usage_url).json()["groups"] == []
-
         with monkeypatch.context() as usage_patch:
             grok_home = install_grok_home(workspace_root, usage_patch)
             patch_cli_version_probe(usage_patch)
@@ -315,38 +283,6 @@ class TestApiStudioJourney:
         assert resp.status_code == 200
         models = resp.json()
         assert models and all("name" in m for m in models)
-        agy_models = {
-            entry["model"]: entry
-            for entry in models
-            if entry["provider"] == "google-antigravity"
-        }
-        assert set(agy_models) == {
-            "gemini-4-hydrogen",
-            "gemini-pro-orchestrator-g1-pro",
-            "gemini-4-carbon",
-            "gemini-4-argon",
-            "gemini-3.8-flash",
-            "claude-opus-5-5",
-            "claude-sonnet-5-5",
-            "gpt-oss-120b",
-        }
-        for model, output, window in (
-            ("gemini-4-argon", 65536, 900000),
-            ("gemini-3.8-flash", 65536, 1048576),
-            ("claude-opus-5-5", 128000, 840000),
-            ("claude-sonnet-5-5", 128000, 840000),
-        ):
-            entry = agy_models[model]
-            assert (entry["max_context"], entry["max_output"]) == (256000, output)
-            assert list(entry["variation_groups"]["reasoning"]) == [
-                "low",
-                "medium",
-                "high",
-            ]
-            assert "context" not in entry["variation_groups"]
-            assert entry["context_window"] == window
-        assert agy_models["gpt-oss-120b"]["variation_groups"] == {}
-        assert agy_models["gpt-oss-120b"]["context_window"] == 131072
 
         # Embedding presets + plugin-hook catalog round out the catalog.
         resp = client.get("/api/studio/catalog/embedding_presets")

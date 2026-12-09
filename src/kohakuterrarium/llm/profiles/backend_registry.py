@@ -28,9 +28,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-BUILTIN_BACKEND_TYPES = frozenset(
-    {"openai", "anthropic", "codex", "grok-subscription", "google-antigravity"}
-)
+BUILTIN_BACKEND_TYPES = frozenset({"openai", "anthropic", "codex", "grok-subscription"})
 # Types bootstrap builds that are not offered for new backend records.
 INTERNAL_BACKEND_TYPES = frozenset({"litellm", "fake_test", "codex-oauth"})
 CREDENTIAL_MODES = ("api_key", "external", "none")

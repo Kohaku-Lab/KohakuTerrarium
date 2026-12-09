@@ -31,8 +31,9 @@ from tests.unit._fakes.package_backend import (
 async def test_provider_failures_do_not_become_empty_results():
     with pytest.raises(ModelDiscoveryError, match="Unknown provider"):
         await discover_models("unknown")
+    save_backend(LLMBackend(name="no-url", backend_type="openai", base_url=""))
     with pytest.raises(ModelDiscoveryError, match="unavailable"):
-        await discover_models("google-antigravity")
+        await discover_models("no-url")
     with pytest.raises(ModelDiscoveryError, match="API key"):
         await discover_models("deepseek")
     save_api_key("deepseek", "example")

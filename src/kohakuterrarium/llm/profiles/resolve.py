@@ -49,7 +49,6 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
-from kohakuterrarium.llm.antigravity.auth import AgyCredentials
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.drafts import (
     backfill_reasoning_groups,
@@ -95,11 +94,6 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
     """Persist a provider, optionally retaining an omitted OpenAI dialect."""
     backend.backend_type = validate_backend_type(backend.backend_type)
     validate_persistable_backend_dialect(backend)
-    if (
-        backend.backend_type == "google-antigravity"
-        or backend.name == "google-antigravity"
-    ):
-        raise ValueError("Antigravity is a fixed built-in local provider")
     data = _load_yaml()
     backends = load_backends(include_remote=False)
     previous = backends.get(backend.name)
@@ -741,8 +735,6 @@ def _is_available(
         return CodexTokens.load() is not None
     if backend and backend.backend_type == "grok-subscription":
         return GrokTokens.available()
-    if backend and backend.backend_type == "google-antigravity":
-        return AgyCredentials.available()
     if provider_name == "grok-subscription":
         return GrokTokens.available()
     if backend:

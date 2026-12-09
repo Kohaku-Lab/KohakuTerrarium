@@ -43,9 +43,6 @@ class TestNewestModels:
 
     def test_gemini_carbon_exists_on_every_route(self):
         assert PRESETS[("gemini", "gemini-4-carbon")]["model"] == "gemini-4-carbon"
-        assert PRESETS[("google-antigravity", "gemini-4-carbon")]["model"] == (
-            "gemini-4-carbon"
-        )
         assert PRESETS[("openrouter", "gemini-4-carbon")]["model"] == (
             "google/gemini-4-carbon"
         )

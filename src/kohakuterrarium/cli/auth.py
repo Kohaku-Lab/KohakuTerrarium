@@ -1,6 +1,5 @@
 """Authentication CLI dispatcher — codex OAuth vs API key per provider."""
 
-from kohakuterrarium.cli.identity.antigravity import login_cli as _antigravity_login
 from kohakuterrarium.cli.identity.codex import login_cli as _codex_login
 from kohakuterrarium.cli.identity.keys import login_with_api_key
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
@@ -17,8 +16,6 @@ def login_cli(provider: str) -> int:
     # API-key authentication consistently across bootstrap and UI availability.
     if backend.backend_type == "codex" and not backend.base_url:
         return _codex_login()
-    if backend.backend_type == "google-antigravity":
-        return _antigravity_login()
     descriptor = package_backend(backend.backend_type)
     if descriptor is not None and descriptor.manages_own_credentials:
         print(

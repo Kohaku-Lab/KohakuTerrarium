@@ -549,10 +549,8 @@ Routed through the native Anthropic-compatible Messages API. Effort via
 Retired presets keep resolving to their successor on the same provider, with a
 logged warning: `gemini-3.1-pro` → `gemini-4-argon`, `gemini-3.5-flash` →
 `gemini-3.8-flash`, `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` (on
-`gemini` and `openrouter`, including the `-direct` / `-or` names). The retired
-Google Antigravity presets map the same way; see
-[Antigravity](../guides/antigravity.md). A user preset with the same name takes
-precedence.
+`gemini` and `openrouter`, including the `-direct` / `-or` names). A user
+preset with the same name takes precedence.
 
 ### Google Gemma (OpenRouter)
 

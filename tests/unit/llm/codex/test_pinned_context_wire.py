@@ -9,7 +9,6 @@ import pytest
 
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.llm.anthropic.format import prepare_messages
-from kohakuterrarium.llm.antigravity.format import encode_messages
 from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
@@ -64,14 +63,6 @@ def test_responses_input_keeps_both_user_items_and_the_image():
     assert len(users) == 2
     assert [p["type"] for p in users[0]["content"]] == ["input_text", "input_image"]
     assert "hello" in str(users[1]["content"])
-
-
-def test_antigravity_contents_keep_both_user_turns_and_the_image():
-    system, contents = encode_messages(_messages(), "gemini-test", "scope")
-    assert "SYSTEM" in str(system)
-    texts = str(contents)
-    assert "PINNED" in texts and "hello" in texts
-    assert any("inlineData" in str(c) or "inline_data" in str(c) for c in contents)
 
 
 def test_litellm_params_keep_both_user_turns():

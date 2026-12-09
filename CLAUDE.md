@@ -480,7 +480,6 @@ src/kohakuterrarium/
 │   ├── codex/                # Codex OAuth provider (ChatGPT-subscription):
 │   │                         #   provider, ws, stream, auth, format, rate_limits,
 │   │                         #   web_search, presets, claims, image/{budget,gen}
-│   ├── antigravity/          # Google Antigravity provider (agy credentials)
 │   ├── grok/                 # Grok subscription provider + xAI image/video clients
 │   ├── responses/            # Responses-API transport shared by openai + codex:
 │   │                         #   ws (previous_response_id continuation), ws_options,

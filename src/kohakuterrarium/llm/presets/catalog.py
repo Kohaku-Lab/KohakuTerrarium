@@ -9,7 +9,6 @@ may be lower than the vendor-advertised maximum for reliability.
 
 from typing import Any
 
-from kohakuterrarium.llm.antigravity.presets import PRESETS as AGY_PRESETS
 from kohakuterrarium.llm.codex.presets import PRESETS as GPT6_CODEX_PRESETS
 
 from kohakuterrarium.llm.presets.aliases import (
@@ -1177,7 +1176,6 @@ def get_all_presets() -> dict[tuple[str, str], dict[str, Any]]:
         flat[(provider, bare_name)] = body
 
     flat.update(merge_package_presets(packages, set(flat)))
-    flat.update(AGY_PRESETS)
     _all_presets_cache = flat
     _all_presets_key = key
     return _all_presets_cache

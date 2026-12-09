@@ -215,8 +215,6 @@ class TerrariumRuntimeAdapter:
         if not provider:
             return
         backend_type = profile.get("backend_type") or provider
-        if backend_type == "google-antigravity":
-            raise ValueError("Antigravity: local_host_only")
         backend = LLMBackend(
             name=provider,
             backend_type=backend_type,

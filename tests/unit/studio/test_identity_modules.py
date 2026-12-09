@@ -105,7 +105,7 @@ class TestPackageBackendRecords:
         )
         rows = backends_mod.list_backend_types()
         assert [r["name"] for r in rows if r["source"] == "builtin"] == sorted(
-            ["openai", "anthropic", "codex", "grok-subscription", "google-antigravity"]
+            ["openai", "anthropic", "codex", "grok-subscription"]
         )
         assert rows[-1] == {
             "name": "echo",
