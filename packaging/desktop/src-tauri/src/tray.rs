@@ -220,23 +220,6 @@ impl TrayLabels {
     }
 }
 
-/// The tray menu for the page's sessions and extension items, top to bottom.
-#[cfg(test)]
-pub fn layout(
-    waiting: &[(String, String)],
-    sessions: &[(String, String)],
-    extensions: &[(String, String)],
-    backend: &str,
-) -> Vec<Entry> {
-    layout_with(
-        waiting,
-        sessions,
-        extensions,
-        backend,
-        &TrayLabels::default(),
-    )
-}
-
 /// The tray menu rendered with the supplied fixed labels, top to bottom.
 pub fn layout_with(
     waiting: &[(String, String)],
@@ -622,7 +605,7 @@ mod tests {
 
     #[test]
     fn an_empty_tray_still_offers_show_new_open_restart_and_quit() {
-        let entries = layout(&[], &[], &[], "");
+        let entries = layout_with(&[], &[], &[], "", &TrayLabels::default());
         assert_eq!(
             ids(&entries),
             [
@@ -642,7 +625,13 @@ mod tests {
 
     #[test]
     fn the_backend_summary_sits_above_its_restart_entry() {
-        let entries = layout(&[], &[], &[], "Backend: running - 612 MB");
+        let entries = layout_with(
+            &[],
+            &[],
+            &[],
+            "Backend: running - 612 MB",
+            &TrayLabels::default(),
+        );
         let ids = ids(&entries);
         let at = ids
             .iter()
@@ -655,7 +644,13 @@ mod tests {
     fn sessions_waiting_for_the_user_come_first_and_are_not_listed_twice() {
         let waiting = pairs(&[("a", "Alpha")]);
         let sessions = pairs(&[("a", "Alpha"), ("b", "Beta")]);
-        let entries = layout(&waiting, &sessions, &pairs(&[("pkg/x", "Pause")]), "");
+        let entries = layout_with(
+            &waiting,
+            &sessions,
+            &pairs(&[("pkg/x", "Pause")]),
+            "",
+            &TrayLabels::default(),
+        );
         assert_eq!(
             ids(&entries),
             [
@@ -683,7 +678,7 @@ mod tests {
     #[test]
     fn a_sessions_section_with_only_waiting_ones_has_no_empty_header() {
         let waiting = pairs(&[("a", "Alpha")]);
-        let entries = layout(&waiting, &waiting, &[], "");
+        let entries = layout_with(&waiting, &waiting, &[], "", &TrayLabels::default());
         assert!(!ids(&entries).contains(&"# Sessions".to_string()));
     }
 
