@@ -108,9 +108,7 @@ function setHovered(next) {
 
 function dragOver(event, target, zone, row) {
   setHovered(dropTarget(event, target, zone, row))
-  if (!drag.value || !hasProjectDrag(event)) return
-  event.preventDefault()
-  event.dataTransfer.dropEffect = "move"
+  dragEnterRoot(event)
 }
 
 function tailProject(event) {
@@ -123,9 +121,7 @@ function tailProject(event) {
 function dragOverTail(event) {
   const target = tailProject(event)
   setHovered(target ? dropTarget(event, target, "tail") : null)
-  if (!drag.value || !hasProjectDrag(event)) return
-  event.preventDefault()
-  event.dataTransfer.dropEffect = "move"
+  dragEnterRoot(event)
 }
 
 function dragLeaveTail(event) {
