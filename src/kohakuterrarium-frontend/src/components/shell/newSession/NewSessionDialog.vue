@@ -24,7 +24,7 @@
 
           <SitePicker v-model="onNode" :label="t('cluster.spawn.label')" :execution-target="mode === 'creature'" />
 
-          <LocalPathField v-model="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" test-id="new-pwd" :projects="nodeProjects" :no-projects-label="t('lab.new.noMatchingProject')" @update:model-value="pwdTouched = true" />
+          <LocalPathField v-model="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="pwdTouched = true" />
 
           <div class="flex flex-col gap-1 h-64 shrink-0">
             <span class="text-xs font-medium text-warm-600 dark:text-warm-300">{{ t(mode === "creature" ? "lab.new.config" : "lab.new.recipe") }}</span>
