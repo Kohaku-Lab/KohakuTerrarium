@@ -109,6 +109,13 @@ export default defineConfig({
         replacement: path.join(webview, 'shims/stores.js'),
       },
       {
+        // The Dashboard conversations store drags in the tab/hosts graph this
+        // view must not own; the shim keeps only the two members shared chat
+        // reads (workspace-move pending + refresh) as inert stand-ins.
+        find: '@/stores/conversations',
+        replacement: path.join(webview, 'shims/stores.js'),
+      },
+      {
         find: '@/stores/instances',
         replacement: path.join(webview, 'shims/stores.js'),
       },
