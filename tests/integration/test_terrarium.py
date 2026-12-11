@@ -38,6 +38,7 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
 )
+from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
@@ -1113,6 +1114,15 @@ class TestTerrariumIntegration:
         restart_dir = tmp_path / "cold-restart"
         original_paths = []
         expected_histories = {}
+        expected_plugin_state = {"reader": 7, "writer": 9}
+
+        def plugin_context(creature, *, owner=None):
+            return PluginContext(
+                agent_name=owner or creature.name,
+                _host_agent=creature.agent,
+                _plugin_name="workflow:progress",
+            )
+
         async with Terrarium(session_dir=restart_dir) as before_restart:
             workers = []
             for name in ("reader", "writer"):
@@ -1138,9 +1148,17 @@ class TestTerrariumIntegration:
                     "original continuation", branch_view={1: 1}
                 )
                 expected_histories[worker.config.name] = _dialogue(worker)
+                plugin_context(worker).set_state("count", expected_plugin_state[name])
+            workers[1].agent.session_store.state["plugin:workflow:progress:legacy"] = 99
             connected = await before_restart.connect(*workers, channel="team")
             current_path = before_restart._session_stores[connected.graph_id].path
             expected_ids = {worker.creature_id for worker in workers}
+            for worker in workers:
+                assert (
+                    plugin_context(worker).get_state("count")
+                    == expected_plugin_state[worker.name]
+                )
+                assert plugin_context(worker).get_state("legacy") is None
         for old_path in original_paths:
             assert resolve_resume_path(old_path) == Path(current_path)
             restored = await Terrarium.resume(old_path)
@@ -1151,6 +1169,9 @@ class TestTerrariumIntegration:
                 for worker in restored.list_creatures():
                     assert _dialogue(worker) == expected_histories[worker.config.name]
                     assert worker.agent._turn_index == 2
+                    assert plugin_context(worker).get_state("count") == (
+                        expected_plugin_state[worker.name]
+                    )
                 # Repeated resume attaches to the existing canonical graph.
                 assert await restored.adopt_session(old_path) == connected.graph_id
                 assert len(restored.list_creatures()) == 2
@@ -1166,11 +1187,23 @@ class TestTerrariumIntegration:
                 member.config.name: merged._session_stores[member.graph_id].path
                 for member in members
             }
+            for member in members:
+                assert (
+                    plugin_context(member).get_state("count")
+                    == expected_plugin_state[member.name]
+                )
         for name, path in split_paths.items():
             cold = await Terrarium.resume(path)
             async with cold:
                 member = next(c for c in cold.list_creatures() if c.config.name == name)
                 assert _dialogue(member) == expected_histories[name]
+                assert (
+                    plugin_context(member).get_state("count")
+                    == expected_plugin_state[name]
+                )
+                plugin_context(member).set_state(
+                    "count", expected_plugin_state[name] * 10
+                )
                 await member.run("after split resume", timeout=5)
                 assert [
                     message["content"]
@@ -1182,6 +1215,24 @@ class TestTerrariumIntegration:
                     "latest after merging",
                     "after split resume",
                 ]
+
+        async with Terrarium(session_dir=restart_dir) as reunited:
+            for path in split_paths.values():
+                await reunited.adopt_session(path)
+            reader, writer = sorted(reunited.list_creatures(), key=lambda c: c.name)
+            plugin_context(reader, owner="writer").set_state("count", -1)
+            plugin_context(reader, owner="writer").set_state("stale", True)
+            plugin_context(writer, owner="reader").set_state("count", -2)
+            result = await reunited.connect(reader, writer, channel="team-again")
+            reunited_path = reunited._session_stores[result.graph_id].path
+            assert plugin_context(reader).get_state("count") == 70
+            assert plugin_context(writer).get_state("count") == 90
+            assert plugin_context(writer).get_state("stale") is None
+        async with await Terrarium.resume(reunited_path) as cold:
+            for member in cold.list_creatures():
+                assert plugin_context(member).get_state("count") == (
+                    expected_plugin_state[member.name] * 10
+                )
 
         # Without an autosession directory, only the retained child persists.
         async with Terrarium(

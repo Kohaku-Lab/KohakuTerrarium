@@ -307,6 +307,7 @@ class _FakeAgent:
 
 class _FakeCreature:
     def __init__(self, name="alice"):
+        self.name = name
         self.agent = _FakeAgent()
         self.agent.config.name = name
 

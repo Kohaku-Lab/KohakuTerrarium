@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 
 
 logger = get_logger(__name__)
+_CREATURE_PLUGIN_STATE_PREFIX = "plugin-state:"
 
 
 class PluginBlockError(Exception):
@@ -56,6 +57,11 @@ class ToolVisibility:
     def is_unrestricted(self) -> bool:
         """Return True when neither tool nor sub-agent names are restricted."""
         return self.allowed_tools is None and self.allowed_subagents is None
+
+
+def plugin_state_prefix(agent_name: str) -> str:
+    """Return the persisted key prefix for one creature's plugin state."""
+    return f"{_CREATURE_PLUGIN_STATE_PREFIX}[{json.dumps(agent_name)},"
 
 
 class PluginContext:
@@ -222,7 +228,7 @@ class PluginContext:
         identity = json.dumps(
             [self.agent_name, self._plugin_name, key], separators=(",", ":")
         )
-        return f"plugin-state:{identity}"
+        return f"{_CREATURE_PLUGIN_STATE_PREFIX}{identity}"
 
     def get_state(self, key: str) -> Any:
         """Read creature/plugin state, falling back to an unmigrated legacy key."""

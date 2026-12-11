@@ -21,12 +21,14 @@ external callers should go through ``Terrarium.connect`` /
 """
 
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import kohakuterrarium.terrarium.drive.topology as _drive_topology
 import kohakuterrarium.terrarium.graph.leftovers as _topo_leftovers
 from kohakuterrarium.terrarium.session.event_copy import copy_events_into
+from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
 from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.store.identity import new_conversation_id
@@ -347,6 +349,9 @@ def apply_merge(
             # handle, so it is engine-owned regardless of the sources.
             kept = merge_session_stores(old_stores, new_path)
             kept_owned = True
+    for gid, store in source_stores.items():
+        names = _creature_names(engine, delta.old_creature_ids_by_graph.get(gid, ()))
+        copy_plugin_state(store, kept, names)
     engine._session_stores[keep_gid] = kept
     for gid in drop_gids:
         engine._session_stores.pop(gid, None)
@@ -428,6 +433,8 @@ def apply_split(
     ]
     new_stores = split_session_store(parent, [p for _, p in fresh]) if fresh else []
     for (gid, _), store in zip(fresh, new_stores):
+        names = _creature_names(engine, engine._topology.graphs[gid].creature_ids)
+        copy_plugin_state(parent, store, names)
         engine._session_stores[gid] = store
         _attach_store_to_graph(engine, gid, store)
         _refresh_meta_for_split_graph(engine, gid, store)
@@ -453,6 +460,13 @@ def apply_split(
         if reuse_gid is not None and parent_owned:
             owned.add(reuse_gid)
     _topo_leftovers.distribute_leftovers(engine, parent_gid, list(delta.new_graph_ids))
+
+
+def _creature_names(engine: "Terrarium", ids: Iterable[str]) -> Iterable[str]:
+    for cid in ids:
+        creature = engine._creatures.get(cid)
+        if creature is not None:
+            yield creature.name
 
 
 def _flush_graph_outputs(engine: "Terrarium", stores: list[SessionStore]) -> None:

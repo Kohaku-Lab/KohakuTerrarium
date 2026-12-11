@@ -117,6 +117,7 @@ class TopologyDelta:
     old_graph_ids: list[str] = field(default_factory=list)
     new_graph_ids: list[str] = field(default_factory=list)
     affected_creatures: set[str] = field(default_factory=set)
+    old_creature_ids_by_graph: dict[str, set[str]] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -457,6 +458,7 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
         )
     # All creatures in both graphs end up sharing a new session store
     # after a merge, so they all count as "affected" for session_coord.
+    old_creature_ids_by_graph = {a: ga.creature_ids.copy(), b: gb.creature_ids.copy()}
     affected: set[str] = set(ga.creature_ids) | set(gb.creature_ids)
     ga.creature_ids.update(gb.creature_ids)
     ga.channels.update(gb.channels)
@@ -473,6 +475,7 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
         old_graph_ids=[a, b],
         new_graph_ids=[a],
         affected_creatures=affected,
+        old_creature_ids_by_graph=old_creature_ids_by_graph,
     )
 
 
