@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, ClassVar, Protocol, runtime_checkable
 
+from kohakuterrarium.errors import WorkspaceMoveError
+
 
 class CommandLayer(Enum):
     """Where the command executes."""
@@ -127,6 +129,8 @@ class BaseUserCommand:
     ) -> UserCommandResult:
         try:
             return await self._execute(args, context)
+        except WorkspaceMoveError:
+            raise
         except Exception as e:
             return UserCommandResult(error=str(e))
 

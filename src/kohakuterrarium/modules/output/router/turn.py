@@ -1,0 +1,85 @@
+"""Read-only observation of a creature's processing lifecycle."""
+
+from datetime import datetime, timezone
+from typing import Any
+
+from kohakuterrarium.modules.output.base import BaseOutputModule
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class TurnObserver(BaseOutputModule):
+    """Track existing processing markers without emitting output."""
+
+    started_at: str | None = None
+    ended_at: str | None = None
+    outcome: str = "completed"
+
+    async def write(self, content: str) -> None:
+        pass
+
+    async def on_processing_start(self) -> None:
+        self.started_at = utc_now()
+        self.ended_at = None
+        self.outcome = "completed"
+
+    async def on_processing_end(self) -> None:
+        if self.started_at is not None and self.ended_at is None:
+            self.ended_at = utc_now()
+
+    def on_activity(self, activity_type: str, detail: str) -> None:
+        self.on_activity_with_metadata(activity_type, detail, {})
+
+    def on_activity_with_metadata(
+        self, activity_type: str, detail: str, metadata: dict
+    ) -> None:
+        if self.started_at is None or self.ended_at is not None:
+            return
+        if activity_type in ("processing_error", "turn_error"):
+            if metadata.get("error_type") != "CompactError":
+                self.outcome = "failed"
+        elif activity_type == "interrupt" and self.outcome != "failed":
+            self.outcome = "interrupted"
+
+    def read(
+        self, agent: Any, *, input_failed_at: str | None = None
+    ) -> dict[str, str | None]:
+        started_at, ended_at = self.started_at, self.ended_at
+        if input_failed_at is not None:
+            state, ended_at = "failed", input_failed_at
+            if self.ended_at is not None:
+                started_at = None
+        elif agent.output_router.widgets.has_pending_reply():
+            state, ended_at = "waiting", None
+        elif started_at is None:
+            state = "idle"
+        else:
+            jobs = agent.executor.job_store.get_all_statuses()
+            if (
+                ended_at is None
+                or any(not job.is_complete for job in jobs)
+                or _has_queued_results(agent)
+            ):
+                state, ended_at = "running", None
+            else:
+                state = self.outcome
+                ended_at = max(
+                    [
+                        ended_at,
+                        *(
+                            job.end_time.astimezone(timezone.utc).isoformat()
+                            for job in jobs
+                            if job.end_time
+                        ),
+                    ]
+                )
+        return {"state": state, "started_at": started_at, "ended_at": ended_at}
+
+
+def _has_queued_results(agent: Any) -> bool:
+    return any(
+        env.event.type in ("tool_complete", "subagent_output")
+        for env in agent._event_inbox._dq.copy()
+    )

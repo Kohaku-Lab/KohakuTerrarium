@@ -29,6 +29,75 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe("chat store — rename", () => {
+  it("retargets groups, drafts, root alias and rejects stale history", async () => {
+    const chat = useChatStore()
+    chat._instanceId = "g"
+    chat._instanceGraphId = "g"
+    chat.tabs = ["alice", "root", "new"]
+    chat.activeTab = "alice"
+    chat.groups = { panel: { tabs: ["alice", "root", "new"], activeTab: "alice", draftText: "" } }
+    chat.messagesByTab.alice = [{ id: "m", role: "assistant", content: "Current" }]
+    chat._rootSourceName = "leader"
+    chat.messagesByTab.root = []
+    chat.modelByTab.leader = { model: "model" }
+    chat.sessionInfo.agentName = "leader"
+    chat._ws = { close: vi.fn() }
+    const connect = vi.spyOn(chat, "_connectTerrarium").mockImplementation(() => {})
+    const load = vi.spyOn(chat, "_loadHistory").mockResolvedValue()
+    const openWs = vi.spyOn(chat, "_openWs")
+    let finish
+    vi.spyOn(terrariumAPI, "getHistory").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    const stale = chat._resyncHistory("alice", { full: true })
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"))
+    localStorage.setItem("kt.chat.draft.g.alice", "draft")
+    localStorage.setItem("kt.chat.draft.g.alice.panel", "group draft")
+    chat.processingByTab.new = true
+    chat.branchViewByTab.new = { 9: "obsolete" }
+    localStorage.setItem("kt.chat.draft.g.new", "obsolete draft")
+    localStorage.removeItem("kt.chat.draft.g.alice")
+    chat.retarget("alice", "new")
+    expect(chat.processingByTab.new).toBeUndefined()
+    expect(chat.branchViewByTab.new).toBeUndefined()
+    expect(localStorage.getItem("kt.chat.draft.g.new")).toBeNull()
+    finish({ events: [{ type: "user_message", content: "Obsolete" }] })
+    await stale
+    expect(chat.messagesByTab.new[0].content).toBe("Current")
+    expect(chat.messagesByTab.alice).toBeUndefined()
+    expect(chat.activeTab).toBe("new")
+    expect(chat.tabs).toEqual(["new", "root"])
+    expect(chat.groups.panel.tabs).toEqual(["new", "root"])
+    expect(chat.groups.panel.activeTab).toBe("new")
+    expect(localStorage.getItem("kt.chat.draft.g.new.panel")).toBe("group draft")
+    expect(connect).toHaveBeenCalledWith("g", chat._instanceGeneration, { allTabs: true })
+    chat.messagesByTab.chief = [{ content: "obsolete" }]
+    finish = null
+    const staleRoot = chat._resyncHistory("chief", { full: true })
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"))
+    const finishRoot = finish
+    chat.retarget("leader", "chief")
+    finishRoot({ events: [{ type: "user_message", content: "Obsolete root" }] })
+    await staleRoot
+    expect(chat._tabForSource("chief")).toBe("root")
+    expect(chat.messagesByTab.chief).toBeUndefined()
+    expect(chat._rootSourceName).toBe("chief")
+    expect(chat.tabs).toEqual(["new", "root"])
+    expect(chat.sessionInfo.agentName).toBe("chief")
+    expect(chat.modelByTab.chief.model).toBe("model")
+    connect.mockClear()
+    chat.tabs.push("ch:work")
+    chat.retarget("ch:work", "ch:team")
+    expect(openWs).not.toHaveBeenCalled()
+    expect(connect).not.toHaveBeenCalled()
+    expect(load).toHaveBeenLastCalledWith("ch:team", chat._instanceGeneration)
+  })
+})
+
 describe("chat store — websocket ownership", () => {
   const OriginalWebSocket = globalThis.WebSocket
 
@@ -172,7 +241,7 @@ describe("chat store — websocket ownership", () => {
     expect(chat.modelByTab.root.llmName).toBe("p/root")
   })
 
-  it("stores the socket raw, closes the previous owner, and rejects all stale callbacks", () => {
+  it("stores the socket raw, closes the previous owner, and rejects all stale callbacks", async () => {
     const sockets = installFakeWebSocket()
     const chat = useChatStore()
     const firstOpen = vi.fn()
@@ -212,6 +281,26 @@ describe("chat store — websocket ownership", () => {
     expect(firstReconnect).not.toHaveBeenCalled()
     expect(chat._reconnectTimer).toBeNull()
     expect(chat._ws).toBe(second)
+
+    chat.tabs = ["alice"]
+    const finishes = []
+    vi.spyOn(chat, "_loadHistory").mockImplementation(
+      () => new Promise((resolve) => finishes.push(resolve)),
+    )
+    const flush = vi.spyOn(chat, "_flushWsBuffer")
+    chat._connectTerrarium("graph", chat._instanceGeneration)
+    sockets[2].onopen()
+    chat._connectTerrarium("graph", chat._instanceGeneration)
+    sockets[3].onopen()
+    finishes[0]()
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(flush).not.toHaveBeenCalled()
+    expect(chat._historyLoaded).toBe(false)
+    finishes[1]()
+    await vi.waitFor(() => expect(flush).toHaveBeenCalledOnce())
+    expect(chat._historyLoaded).toBe(true)
   })
 })
 
@@ -1602,6 +1691,53 @@ describe("chat store — interrupted task handling", () => {
     chat._handleChannelMessage(frame)
     expect(chat.messagesByTab["ch:tasks"].length).toBe(1)
   })
+
+  it.each([true, false])(
+    "dedupes paged channel messages against WS history=%s without changing history identity",
+    (history) => {
+      const chat = useChatStore()
+      const tab = "ch:tasks"
+      const key = "channel:tasks:tasks:m000000"
+      chat._applyHistoryPageRecords(
+        tab,
+        { kind: "live", getState: () => ({ stream: "channel" }) },
+        [{ _history_key: key, message_id: "m1", sender: "a", content: "hello" }],
+      )
+      const original = chat.messagesByTab[tab][0]
+      expect(original.id).toBe(`ch_${key}`)
+      expect(original._historyKeys).toEqual([key])
+      const frame = {
+        channel: "tasks",
+        message_id: "m1",
+        sender: "a",
+        content: "hello",
+        ...(history ? { history: true } : {}),
+      }
+      chat._handleChannelMessage(frame)
+      expect(chat.messagesByTab[tab]).toHaveLength(1)
+      expect(chat.messagesByTab[tab][0]).toBe(original)
+      expect(original.message_id).toBe("m1")
+      chat._handleChannelMessage({ ...frame, message_id: "m2", content: "new" })
+      expect(chat.messagesByTab[tab].map((row) => row.content)).toEqual(["hello", "new"])
+      chat._handleChannelMessage({ ...frame, message_id: "m2", content: "new" })
+      expect(chat.messagesByTab[tab]).toHaveLength(2)
+    },
+  )
+
+  it.each(["incremental", "fallback"])(
+    "indexes both channel identities through %s indexing",
+    (mode) => {
+      const chat = useChatStore()
+      const tab = "ch:tasks"
+      const row = { id: "ch_key", message_id: "m1", role: "channel", content: "hello" }
+      chat.messagesByTab[tab] = [row]
+      if (mode === "incremental") chat._indexMessage(tab, row)
+      expect(chat._hasChannelMessage(tab, "m1")).toBe(true)
+      expect(chat._hasChannelMessage(tab, "ch_key")).toBe(true)
+      chat._setMessages(tab, [])
+      expect(chat._hasChannelMessage(tab, "m1")).toBe(false)
+    },
+  )
 
   it("falls back to positional ids for events without event_id", () => {
     const events = [

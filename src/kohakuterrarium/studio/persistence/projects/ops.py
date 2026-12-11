@@ -1,8 +1,7 @@
 """Project operations shared by the HTTP routes and the Studio façade.
 
-Each operation reads the session index once (``location_counts``), loads the
-saved projects of the given L4 user (``None`` = shared file), and returns API
-objects (see :meth:`ProjectRoot.to_public`).
+Project operations use the session index and the saved projects of the
+current L4 user (``None`` = shared file).
 """
 
 import os
@@ -19,6 +18,7 @@ from kohakuterrarium.studio.persistence.projects.membership import (
     Location,
     ProjectRoot,
     ProjectView,
+    legacy_order,
 )
 from kohakuterrarium.studio.persistence.projects.paths import (
     LOCAL_NODE,
@@ -28,6 +28,7 @@ from kohakuterrarium.studio.persistence.projects.paths import (
     public_node,
 )
 from kohakuterrarium.studio.persistence.projects.store import (
+    load_document,
     load_records,
     update_document,
 )
@@ -78,11 +79,57 @@ def list_projects(
     include_hidden: bool = False,
 ) -> dict[str, Any]:
     """``{"projects": [...], "unassigned": {...}}`` for the projects list."""
-    view = build_view(index, user_id=user_id, live=live)
+    groups = index.location_counts()
+    live = tuple(live)
+    document = load_document(user_id)
+    if not document.get("order_initialized"):
+
+        def freeze(doc: dict[str, Any]) -> dict[str, Any]:
+            if doc.get("order_initialized"):
+                return doc
+            _position_projects(doc, groups, live)
+            return doc
+
+        document = update_document(freeze, user_id=user_id)
+    view = ProjectView(document["projects"], groups, live)
     return {
         "projects": view.projects(include_hidden=include_hidden),
         "unassigned": view.unassigned.public_counts(),
     }
+
+
+def _position_projects(document, groups, live) -> ProjectView:
+    view = ProjectView(document["projects"], groups, live)
+    rows = view.projects(include_hidden=True, include_position=True)
+    if not document.get("order_initialized"):
+        batches = [(legacy_order(rows), 0)]
+    else:
+        batches = []
+        for pinned in (True, False):
+            group = [row for row in rows if row["pinned"] == pinned]
+            new = [row for row in group if row.get("position") is None]
+            if new:
+                start = min(
+                    (
+                        row["position"]
+                        for row in group
+                        if row.get("position") is not None
+                    ),
+                    default=0,
+                )
+                batches.append((new, start - len(new)))
+    for batch, start in batches:
+        for position, row in enumerate(batch, start):
+            record = _find_record(document, row["id"])
+            if record is None:
+                record = _new_record(
+                    row["id"], row["path"], normalize_node(row["node"])
+                )
+                record["discovered"] = True
+                document["projects"].append(record)
+            record["position"] = position
+    document["order_initialized"] = True
+    return ProjectView(document["projects"], groups, live)
 
 
 def _find_record(document: dict[str, Any], pid: str) -> dict[str, Any] | None:
@@ -150,6 +197,7 @@ def add_project(
         if record is None:
             record = _new_record(pid, display, node_id)
             document["projects"].append(record)
+        record.pop("discovered", None)
         record["hidden"] = False
         if new_name is not None:
             record["name"] = new_name
@@ -184,14 +232,161 @@ def update_project(
         if record is None:
             record = _new_record(pid, root.path, root.node)
             document["projects"].append(record)
+        record.pop("discovered", None)
         if "name" in changes:
             record["name"] = new_name
         for flag in ("pinned", "hidden"):
             if flag in changes:
-                record[flag] = bool(changes[flag])
+                value = bool(changes[flag])
+                if flag == "pinned" and value != bool(record.get(flag)):
+                    record.pop("position", None)
+                record[flag] = value
 
     update_document(mutate, user_id=user_id)
     return _project_after_write(index, pid, user_id, live)
+
+
+def reorder_projects(
+    index: SessionIndex,
+    entries: list[dict[str, Any]],
+    *,
+    node: str | None = None,
+    pinned: bool = False,
+    include_hidden: bool = False,
+    user_id: int | None = None,
+    live: LiveLocations = (),
+) -> dict[str, Any]:
+    """Save the complete displayed order of a single node and pin group."""
+    node_id = normalize_node(node)
+    groups = index.location_counts()
+    live = tuple(live)
+
+    def mutate(document: dict[str, Any]) -> dict[str, Any]:
+        view = ProjectView(document["projects"], groups, live)
+        rows = view.projects(include_hidden=True, include_position=True)
+        group = [
+            row
+            for row in rows
+            if normalize_node(row["node"]) == node_id and row["pinned"] == pinned
+        ]
+        expected = {row["id"] for row in group if include_hidden or not row["hidden"]}
+        ids = [entry["id"] for entry in entries]
+        if len(ids) != len(set(ids)):
+            raise InvalidRequestError("Project order contains a duplicate id")
+        roots = []
+        for entry in entries:
+            root = view.get(entry["id"])
+            if root is None:
+                raise NotFoundError(f"Unknown project: {entry['id']}")
+            if root.id not in expected:
+                raise InvalidRequestError(
+                    "Reorder only one node and pin group at a time"
+                )
+            if not root.saved:
+                entry_node = normalize_node(entry.get("node"))
+                _, key = normalize_path(entry.get("path") or "", entry_node)
+                if "node" not in entry or (entry_node, key) != (root.node, root.key):
+                    raise InvalidRequestError(
+                        f"Path and node must match project {root.id}"
+                    )
+            roots.append(root)
+        if set(ids) != expected:
+            raise InvalidRequestError(
+                "Project order must include the full displayed group"
+            )
+
+        view = _position_projects(document, groups, live)
+        positions = [
+            row["position"]
+            for row in view.projects(include_hidden=True, include_position=True)
+            if row["id"] in expected
+        ]
+        for root, position in zip(roots, positions):
+            record = _find_record(document, root.id)
+            record.pop("discovered", None)
+            record["position"] = position
+
+        view = ProjectView(document["projects"], groups, live)
+        return {
+            "projects": view.projects(include_hidden=include_hidden),
+            "unassigned": view.unassigned.public_counts(),
+        }
+
+    return update_document(mutate, user_id=user_id)
+
+
+def _stored_session_order(record: dict[str, Any] | None) -> list[str] | None:
+    order = record.get("session_order") if record is not None else None
+    return (
+        [name for name in order if isinstance(name, str)]
+        if isinstance(order, list)
+        else None
+    )
+
+
+def _write_session_order(
+    index: SessionIndex,
+    pid: str,
+    order: list[str] | None,
+    *,
+    user_id: int | None,
+    live: LiveLocations,
+) -> dict[str, list[str]]:
+    def mutate(document: dict[str, Any]) -> dict[str, list[str]]:
+        record = _find_record(document, pid)
+        if order is None:
+            stored = _stored_session_order(record)
+            if stored is not None:
+                return {"order": stored}
+        view = ProjectView(document["projects"], index.location_counts(), live)
+        root = view.get(pid)
+        if root is None:
+            raise NotFoundError(f"Unknown project: {pid}")
+        if record is None:
+            record = _new_record(pid, root.path, root.node)
+            document["projects"].append(record)
+        names = order
+        if names is None:
+            rows = index.list(
+                locations=view.locations_for(pid),
+                sort="name",
+                order="asc",
+                limit=index.count(),
+            ).rows
+            rows.sort(key=lambda row: row.get("last_active") or "", reverse=True)
+            names = [row["name"] for row in rows]
+        record.pop("discovered", None)
+        record["session_order"] = names
+        return {"order": names}
+
+    return update_document(mutate, user_id=user_id)
+
+
+def get_session_order(
+    index: SessionIndex,
+    pid: str,
+    *,
+    user_id: int | None = None,
+    live: LiveLocations = (),
+) -> dict[str, list[str]]:
+    """Return the project's session order, initializing it from saved sessions."""
+    stored = _stored_session_order(_find_record(load_document(user_id), pid))
+    if stored is not None:
+        return {"order": stored}
+    return _write_session_order(index, pid, None, user_id=user_id, live=live)
+
+
+def set_session_order(
+    index: SessionIndex,
+    pid: str,
+    order: list[str],
+    *,
+    user_id: int | None = None,
+    live: LiveLocations = (),
+) -> dict[str, list[str]]:
+    """Save distinct session names, including names not yet in the project."""
+    names = list(dict.fromkeys(order))
+    return _write_session_order(index, pid, names, user_id=user_id, live=live)
 
 
 def forget_project(pid: str, *, user_id: int | None = None) -> dict[str, str]:
@@ -230,8 +425,11 @@ __all__ = [
     "annotate_rows",
     "build_view",
     "forget_project",
+    "get_session_order",
     "list_projects",
     "live_locations",
+    "reorder_projects",
     "session_scope",
+    "set_session_order",
     "update_project",
 ]

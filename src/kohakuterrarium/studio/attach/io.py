@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.core.pending_input import new_pending_id
+from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.laboratory.ws_proxy import proxy_ws_to_lab
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio._runtime import host_engine_or_none
@@ -408,6 +409,24 @@ async def attach_io(
                                 f"Cannot route to creature {target_name!r}: not "
                                 "found in this session."
                             ),
+                            "ts": time.time(),
+                        }
+                    )
+                    continue
+            workspace = getattr(target_agent, "workspace", None)
+            if workspace is not None and not (
+                isinstance(content, str) and content.strip() == "/status"
+            ):
+                try:
+                    workspace.require_input_available()
+                except WorkspaceMoveError as exc:
+                    queue.put_nowait(
+                        {
+                            "type": "error",
+                            "source": target_creature.name,
+                            "content": str(exc),
+                            "code": exc.code,
+                            "status": 409,
                             "ts": time.time(),
                         }
                     )

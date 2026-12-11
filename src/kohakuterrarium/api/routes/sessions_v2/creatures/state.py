@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -122,6 +123,8 @@ async def set_working_dir(
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
         applied = await service.set_working_dir(cid, req.path)
+    except WorkspaceMoveError:
+        raise
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except (RuntimeError, PluginLockedError) as e:

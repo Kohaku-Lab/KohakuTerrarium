@@ -151,6 +151,37 @@ async def _false_checkpoint(*args, **kwargs):
     return False
 
 
+@pytest.mark.parametrize(
+    "members,expected",
+    [
+        ([("repo", None, False), ("repo", "alice_id", False)], "repo"),
+        ([("repo", None, False), ("worktree", "alice_id", False)], "repo"),
+        ([("repo", None, True), ("worktree", None, False)], "repo"),
+        ([("repo", None, False), ("worktree", None, False)], ""),
+        ([("repo", None, True), ("worktree", None, True)], ""),
+        ([("repo", None, True), ("repo/.worktrees/a", None, True)], "repo"),
+        ([("repo/.worktrees/a", None, False), ("repo", None, False)], "repo"),
+        ([("repo", None, True), ("repository", None, True)], ""),
+    ],
+)
+def test_legacy_pwd_projection(members, expected):
+    raw = _manifest()
+    template = raw["creatures"][0]
+    raw["creatures"] = [
+        {
+            **template,
+            "creature_id": "alice_id" if index == 0 else f"worker_{index}",
+            "name": f"member_{index}",
+            "pwd": pwd,
+            "parent_creature_id": parent,
+            "is_privileged": privileged,
+        }
+        for index, (pwd, parent, privileged) in enumerate(members)
+    ]
+    manifest = manifest_resume_mod._manifest.parse_manifest(raw)
+    assert manifest_resume_mod._legacy_pwd_projection(manifest) == expected
+
+
 class TestManifestResume:
     async def test_manifest_path_bypasses_legacy_and_restores_exact_topology(
         self, monkeypatch, tmp_path

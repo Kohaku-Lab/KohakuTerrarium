@@ -1,16 +1,23 @@
 <template>
-  <div class="group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="onContextMenu">
+  <div :draggable="!editingName" class="group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
     <!-- Status dot -->
-    <span class="w-2 h-2 rounded-full shrink-0" :class="statusColor" />
+    <span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
 
-    <!-- Name (truncates) -->
-    <span class="flex-1 kt-text-body truncate text-warm-800 dark:text-warm-200">
-      {{ instance.config_name }}
-    </span>
+    <button type="button" class="flex-1 min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
+      <InlineName :defer-click="!instance.is_live" @activate="onRowClick" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="sessionTitle.label.value || label || instance.config_name || ''" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
+      <span v-if="turnState" class="flex items-center gap-2 text-[10px]" :class="statusColor" data-test="rail-turn">
+        <span class="truncate">{{ t(statusKey) }}</span>
+        <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
+      </span>
+    </button>
+
+    <span v-if="instance.pwd_change_pending" class="shrink-0 text-[10px] text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
 
     <!-- Surface indicators — Chat / Inspector -->
     <button class="w-5 h-5 flex items-center justify-center rounded text-[10px] font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="chatOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="chatOpen ? t('shell.rail.closeChat') : t('shell.rail.openChat')" @click.stop="toggleChat">C</button>
     <button class="w-5 h-5 flex items-center justify-center rounded text-[10px] font-mono shrink-0 disabled:cursor-wait" :disabled="resuming" :class="inspectorOpen ? 'bg-iolite text-white' : 'text-warm-400 hover:text-warm-700 hover:bg-warm-300 dark:hover:bg-warm-700'" :title="inspectorOpen ? t('shell.rail.closeInspector') : t('shell.rail.openInspector')" @click.stop="toggleInspector">I</button>
+
+    <button type="button" class="w-5 h-5 shrink-0 rounded text-warm-500 hover:bg-warm-300 dark:hover:bg-warm-700" :title="t('lab.rail.turn.actions')" data-test="rail-session-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
 
     <Teleport to="body">
       <RailContextMenu v-if="menuPosition" :position="menuPosition" :instance="instance" :chat-open="chatOpen" :inspector-open="inspectorOpen" @close="menuPosition = null" @toggle-chat="toggleChat" @toggle-inspector="toggleInspector" @detach="onDetach" @end="endConversation" />
@@ -22,22 +29,27 @@
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import InlineName from "@/components/common/InlineName.vue"
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
 import { railMenuItems } from "@/components/shell/railMenu"
 import { popOutInstance } from "@/composables/useDesktopPopout"
-import { contextMenuAnchor } from "@/composables/useFloatingMenu"
+import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { runActionMenuId } from "@/ext/actions"
+import { useRailTurn } from "@/components/shell/rail/useRailTurn"
 import { useConversationsStore } from "@/stores/conversations"
+import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useTabsStore } from "@/stores/tabs"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 
-const props = defineProps({ instance: { type: Object, required: true } })
+const props = defineProps({ instance: { type: Object, required: true }, label: { type: String, default: "" } })
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { t } = useI18n()
 const menuPosition = ref(null)
+const editingName = ref(false)
+const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name })
 
 const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
@@ -45,17 +57,27 @@ const chatOpen = computed(() => Boolean(surfaces.value.chat))
 const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
 const resuming = computed(() => conversations.isResuming(props.instance.conversation_id || props.instance.id))
 
-const statusColor = computed(() => {
+const { state: turnState, elapsed } = useRailTurn(() => props.instance)
+const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
   return (
     {
       running: "bg-iolite",
       paused: "bg-amber",
-      stopped: "bg-warm-400",
       errored: "bg-coral",
     }[props.instance.status] ?? "bg-warm-400"
   )
 })
+const statusKey = computed(() => `lab.rail.turn.${turnState.value}`)
+const statusColor = computed(
+  () =>
+    ({
+      running: "text-sapphire-shadow dark:text-sapphire-light",
+      waiting: "text-amber-shadow dark:text-amber-light",
+      completed: "text-sage-shadow dark:text-sage-light",
+      failed: "text-coral-shadow dark:text-coral-light",
+    })[turnState.value] || "text-warm-500 dark:text-warm-400",
+)
 
 function runMenuChoice(id) {
   switch (id) {
@@ -74,8 +96,7 @@ function runMenuChoice(id) {
   }
 }
 
-async function onContextMenu(event) {
-  const position = contextMenuAnchor(event)
+async function openMenu(position) {
   if (nativeMenuSupported()) {
     const items = railMenuItems({
       instance: props.instance,

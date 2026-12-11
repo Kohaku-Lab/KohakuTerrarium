@@ -6,6 +6,7 @@ vi.mock("@/utils/api", () => {
     sessionAPI: {
       listActive: vi.fn(),
       getActive: vi.fn(),
+      setTitle: vi.fn(),
     },
     agentAPI: {
       create: vi.fn(),
@@ -21,6 +22,9 @@ import { useHostsStore } from "./hosts"
 import { sessionAPI } from "@/utils/api"
 import { useInstancesStore } from "./instances"
 import { useTabsStore } from "./tabs"
+import { useProjectsStore } from "./projects"
+import { useConversationsStore } from "./conversations"
+import { useSessionTitle } from "@/composables/useSessionTitle"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -68,6 +72,55 @@ describe("instances.fetchAll — SessionListing payload shape", () => {
 })
 
 describe("instances store", () => {
+  it.each(["list", "detail"])(
+    "rejects stale %s names across rename and accepts later polls",
+    async (kind) => {
+      const store = useInstancesStore()
+      const initial = {
+        session_id: "g",
+        name: "Old",
+        creatures: [{ name: "Old", creature_id: "a" }],
+      }
+      sessionAPI.getActive.mockResolvedValue(initial)
+      await store.fetchOne("g")
+      useConversationsStore().rows = [{ runtime_id: "g", saved_name: "saved", is_live: true }]
+      const tabs = useTabsStore()
+      tabs.openTab({ id: "tab", kind: "attach", target: "g", config_name: "Old" })
+      const api = kind === "list" ? sessionAPI.listActive : sessionAPI.getActive
+      const stale = promiseWithResolvers()
+      api.mockReturnValueOnce(stale.promise)
+      const pending = kind === "list" ? store.fetchAll() : store.fetchOne("g")
+      sessionAPI.setTitle.mockResolvedValueOnce({ title: "New" })
+      await useSessionTitle({ target: () => "g" }).rename("  New  ")
+      expect(store.current.config_name).toBe("New")
+      expect(store.current.creatures[0].name).toBe("New")
+      expect(tabs.byId.tab.config_name).toBe("New")
+      if (kind === "detail") api.mockResolvedValue({ ...initial, name: "New" })
+      stale.resolve(kind === "list" ? [initial] : initial)
+      const returned = await pending
+      if (kind === "detail") expect(returned?.config_name).toBe("New")
+      expect(store.current.config_name).toBe("New")
+      expect(store.list[0].config_name).toBe("New")
+      expect(tabs.byId.tab.config_name).toBe("New")
+      api.mockResolvedValue(
+        kind === "list" ? [{ ...initial, name: "Later" }] : { ...initial, name: "Later" },
+      )
+      await (kind === "list" ? store.fetchAll() : store.fetchOne("g"))
+      expect(store.current.config_name).toBe("Later")
+      expect(tabs.byId.tab.config_name).toBe("Later")
+      store.current.creatures[0].name = "Independent"
+      await useProjectsStore().renameSession("saved", "Newest")
+      expect(store.current.config_name).toBe("Newest")
+      expect(store.current.creatures[0].name).toBe("Newest")
+      store.current.creatures.push({ name: "Worker", creature_id: "b" })
+      await useProjectsStore().renameSession("saved", "Team")
+      expect(store.current.creatures.map((creature) => creature.name)).toEqual(["Newest", "Worker"])
+      sessionAPI.setTitle.mockResolvedValueOnce({ title: "" })
+      await useSessionTitle({ target: () => "g" }).rename("")
+      expect(store.current.config_name).toBe("Team")
+      expect(tabs.byId.tab.config_name).toBe("Team")
+    },
+  )
   it("invalidates a pre-stop list request and removes the stopped runtime immediately", async () => {
     const store = useInstancesStore()
     const deferred = promiseWithResolvers()

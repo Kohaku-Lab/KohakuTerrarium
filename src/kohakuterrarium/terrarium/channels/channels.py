@@ -379,11 +379,16 @@ def _spawn_trigger_runner(agent: Any, trigger_id: str, trigger: Any) -> None:
             await start()
         # Don't double-spawn if a previous run loop is still pending
         # (e.g. teardown raced with a fresh inject).
-        if trigger_id in manager._tasks and not manager._tasks[trigger_id].done():
+        current_id = next(
+            (key for key, value in manager._triggers.items() if value is trigger), None
+        )
+        if current_id is None:
             return
-        manager._tasks[trigger_id] = asyncio.create_task(
-            manager._run_loop(trigger_id, trigger),
-            name=f"trigger_{trigger_id}",
+        if current_id in manager._tasks and not manager._tasks[current_id].done():
+            return
+        manager._tasks[current_id] = asyncio.create_task(
+            manager._run_loop(current_id, trigger),
+            name=f"trigger_{current_id}",
         )
 
     asyncio.create_task(_run())

@@ -14,7 +14,7 @@
           <button type="button" class="w-5 h-5 rounded flex items-center justify-center normal-case text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(group.id === 'agents' ? 'add.addAgent' : 'add.addChannel')" :data-test="`rail-add-${group.id}`" @click="ctx.openAdd(group.id === 'agents' ? 'creature' : 'channel')"><span class="i-carbon-add" /></button>
         </h4>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
-        <button v-for="o in group.items" :key="o.key" class="relative w-full flex items-center rounded-lg text-[13px] transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'h-8 gap-2 px-2', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="chat.openTab(o.key)">
+        <button v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="relative w-full flex items-center rounded-lg text-[13px] transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'h-8 gap-2 px-2', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="chat.openTab(o.key)">
           <template v-if="collapsed">
             <span class="relative w-7 h-7 flex items-center justify-center text-[11px] font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
               <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
@@ -27,7 +27,8 @@
             <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine">#</span>
             <span v-else-if="isBusy(o)" class="w-3 i-carbon-circle-dash animate-spin text-aquamarine" />
             <span v-else class="w-3 flex justify-center"><StatusDot :status="o.status" /></span>
-            <span class="truncate flex-1 text-left">{{ labelOf(o) }}</span>
+            <InlineName v-if="o.kind === 'creature'" class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
+            <InlineName v-else class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
             <span v-if="o.privileged" class="i-carbon-security text-iolite/80 shrink-0" />
             <span v-if="unread(o)" class="px-1.5 rounded-full bg-amber text-white text-[10px] leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
           </template>
@@ -43,6 +44,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import InlineName from "@/components/common/InlineName.vue"
 import StatusDot from "@/components/common/StatusDot.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { conversationOptions } from "@/components/session-v2/model/sessionModel"

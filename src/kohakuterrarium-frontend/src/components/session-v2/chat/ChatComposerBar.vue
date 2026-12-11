@@ -27,7 +27,8 @@
       <button class="ml-auto text-amber-shadow dark:text-amber-light hover:underline" @click="emit('show-pending', pending[pending.length - 1].id)">{{ t("composer.pendingShow") }}</button>
     </div>
 
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :processing="composer.processing.value" :compact-mode="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" aria-controls="v2-slash-menu" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @submit="composer.send" @interrupt="composer.interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
+    <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+    <ChatComposer :ref="setComposerEl" :disabled="movePending" :allow-interrupt-when-disabled="movePending" v-model="inputText" v-model:attachments="attachments" :processing="composer.processing.value" :compact-mode="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" aria-controls="v2-slash-menu" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @submit="composer.send" @interrupt="composer.interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
         <PhoneModelChip v-if="isCompact" />
         <ComposerModelPicker v-else />
@@ -64,6 +65,7 @@ import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterr
 import { MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES } from "@/utils/chatAttachments"
 import { clipboardFilePaths, hasDesktopHost } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
+import { PROJECT_MOVE_HINT } from "@/utils/projectMove"
 
 /**
  * The v2 composer: queued messages, the pending-question banner, and the
@@ -74,6 +76,7 @@ import { useI18n } from "@/utils/i18n"
  * with the newest unanswered question's message id.
  */
 const props = defineProps({
+  movePending: { type: Boolean, default: false },
   composer: { type: Object, required: true },
   chat: { type: Object, required: true },
   tabKey: { type: String, default: null },
@@ -110,9 +113,11 @@ function composerActionContext() {
     draft: inputText.value,
     setDraft: (text) => {
       inputText.value = String(text ?? "")
+      props.composer.onInputChanged()
     },
     insertText: (text) => {
       inputText.value += String(text ?? "")
+      props.composer.onInputChanged()
     },
   }
 }
@@ -128,6 +133,7 @@ function saveEdit(qm) {
 }
 
 function onKeydown(e) {
+  if (props.movePending) return
   const handled = handleSlashKeydown(e, {
     open: slash.open.value,
     entries: slash.entries.value,

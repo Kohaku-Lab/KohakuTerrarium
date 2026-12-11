@@ -57,6 +57,7 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     "python_version",
     "terrarium_name",
     "terrarium_channels",
+    "channel_renames",
     "terrarium_creatures",
     "viewer_default_agent",
 )

@@ -91,7 +91,8 @@
           <span class="text-amber-shadow dark:text-amber-light">{{ t("chat.pendingBanner", { count: pendingCount }) }}</span>
           <button class="ml-auto text-amber hover:underline" @click="scrollToPending">{{ t("chat.pendingShow") }}</button>
         </div>
-        <ChatComposer ref="composerEl" v-model="inputText" v-model:attachments="attachments" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="transformAttachment" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
+        <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ t(PROJECT_MOVE_HINT) }}</p>
+        <ChatComposer ref="composerEl" :disabled="movePending" :allow-interrupt-when-disabled="movePending" v-model="inputText" v-model:attachments="attachments" :processing="viewProcessing && !btwDraft" :compact-mode="isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="inputPlaceholder" :labels="composerLabels" aria-autocomplete="list" :aria-expanded="slashMenuOpen" aria-controls="slash-command-menu" :aria-activedescendant="slashActiveDescendant" input-role="combobox" :attachment-transform="transformAttachment" @update:attachments="onComposerAttachmentsChanged" @submit="send" @interrupt="chat.interrupt(viewActiveTab)" @compact="triggerCompact" @clear="triggerClear" @error="onAttachmentError" @input="onInputChanged" @keydown="onInputKeydown" @focus="onInputFocus" @blur="onInputBlur" @drag-state="dragOver = $event">
           <template #suggestions><SlashCommandMenu :open="slashMenuOpen" :loading="slashInventoryLoading" :error="slashInventoryError" :entries="slashMatches" :selected-index="slashSelectedIndex" @choose="chooseSlashEntry" @select-index="slashSelectedIndex = $event" /></template>
           <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
           <template #remove-icon><span class="i-carbon-close" /></template>
@@ -128,6 +129,8 @@ import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand, useChatStore } from "@/stores/chat"
+import { useConversationsStore } from "@/stores/conversations"
+import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 import { useChatTabDrag } from "@/composables/useChatTabDrag"
 import { appendDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktopFileDrop"
 import { useI18n } from "@/utils/i18n"
@@ -160,7 +163,7 @@ const messagesEl = ref(null)
 const composerEl = ref(null)
 const bubbleEl = ref(null)
 useDesktopFileDrop(bubbleEl, {
-  enabled: () => !props.readOnly,
+  enabled: () => !props.readOnly && !movePending.value,
   onHover: (value) => (dragOver.value = value),
   onPaths: (paths) => {
     inputText.value = appendDroppedPaths(inputText.value, paths)
@@ -177,6 +180,7 @@ const viewTabs = computed(() => (viewGroup.value ? viewGroup.value.tabs : chat.t
 const viewActiveTab = computed(() => (viewGroup.value ? viewGroup.value.activeTab : chat.activeTab))
 const sideConversation = useSideConversation({ chat, tabKey: viewActiveTab })
 const viewInstanceId = computed(() => props.instance?.id || chat._instanceId || null)
+const movePending = computed(() => chat.isWorkspaceMovePending?.(viewInstanceId.value) ?? false)
 const scrollScope = computed(() => ({
   groupId: props.groupId,
   instanceId: viewInstanceId.value,
@@ -490,6 +494,7 @@ function closeTab(tab) {
 }
 
 function onInputKeydown(e) {
+  if (movePending.value) return
   if (props.readOnly) return
   // The one shared slash-menu keyboard policy (extracted from this panel so the
   // VS Code webview drives the exact same behavior instead of a fork).
@@ -891,7 +896,7 @@ function renameClipboardBlob(file, kind) {
 }
 
 async function send() {
-  if (submitInFlight.value || props.readOnly || (!inputText.value.trim() && attachments.value.length === 0)) return
+  if (submitInFlight.value || props.readOnly || movePending.value || (!inputText.value.trim() && attachments.value.length === 0)) return
   submitInFlight.value = true
   try {
     const sendTab = viewActiveTab.value
@@ -980,12 +985,18 @@ async function send() {
       ElMessage.error("Chat is not connected")
       return
     }
-    let outcomePromise
+    let clearedDraft = false
     try {
-      outcomePromise = chat.send(parts)
-      let outcome = null
+      if (movePending.value) {
+        if (inlineCommand) chat.releaseCommandResultContext(sendTab, resultContext)
+        clearOwnedSlashTarget()
+        return
+      }
+      const outcomePromise = chat.send(parts)
+      let outcome
       if (!canUseHttp) outcome = await outcomePromise
       if (stillOwnsComposer()) {
+        clearedDraft = true
         inputText.value = ""
         attachments.value = []
         persistDraft()
@@ -1008,6 +1019,20 @@ async function send() {
         chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)
       }
     } catch (err) {
+      if (isProjectMovePendingError(err)) {
+        if (inlineCommand) chat.releaseCommandResultContext(sendTab, resultContext)
+        if (!commandContextChanged()) {
+          if (clearedDraft && composerRevision.value === sendComposerRevision && chat.activeTab === sendTab && viewActiveTab.value === sendTab && !inputText.value && !attachments.value.length) {
+            inputText.value = sendText
+            attachments.value = sendAttachments
+            persistDraft()
+            nextTick(() => composerEl.value?.resize?.())
+          }
+          ElMessage.warning(t(PROJECT_MOVE_HINT))
+          void useConversationsStore().fetchAll({ force: true })
+        }
+        return
+      }
       console.error("Command failed:", err)
       if (commandContextChanged()) {
         chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)

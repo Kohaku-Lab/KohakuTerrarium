@@ -5,7 +5,7 @@ from typing import Any
 
 from kohakuterrarium.session.store.events.flush import insert_fts_rows
 from kohakuterrarium.session.store.events.counters import restore_suffix_counters
-from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
 
 class ChannelRecordsMixin:
@@ -53,7 +53,49 @@ class ChannelRecordsMixin:
             )
         return key
 
+    def get_channel_message_keys(self, channel: str) -> list[str]:
+        """Ordered physical message keys in the channel's current rename view."""
+        self.channels.flush_cache()
+        records = self.load_meta().get("channel_renames", [])
+
+        def view(name: str, before: int, upto: int | None = None) -> list[str]:
+            prior = records[:before]
+            start = max(
+                (record["upto"] for record in prior if record["old"] == name),
+                default=0,
+            )
+            last_outgoing = max(
+                (index for index, record in enumerate(prior) if record["old"] == name),
+                default=-1,
+            )
+            messages = []
+            for index, record in enumerate(prior):
+                if index > last_outgoing and record["new"] == name:
+                    messages.extend(view(record["old"], index, record["upto"]))
+            prefix = f"{name}:m"
+            keys = [key_text(key) for key in scan_keys(self.channels, prefix)]
+            keys = [
+                key
+                for key in keys
+                if key[len(prefix) :].isascii() and key[len(prefix) :].isdigit()
+            ]
+            messages.extend(
+                key
+                for key in sorted(keys, key=lambda key: int(key[len(prefix) :]))
+                if (seq := int(key[len(prefix) :])) >= start
+                and (upto is None or seq < upto)
+            )
+            return messages
+
+        return view(channel, len(records))
+
     def get_channel_messages(self, channel: str) -> list[dict]:
-        """Get all messages for a channel, ordered."""
-        rows = read_prefix(self.channels, f"{channel}:m", what="channel message")
-        return [value for _, value in rows]
+        """Read channel history through rename records and name reuse boundaries."""
+        return [
+            value
+            for _, value in read_values(
+                self.channels,
+                self.get_channel_message_keys(channel),
+                what="channel message",
+            )
+        ]

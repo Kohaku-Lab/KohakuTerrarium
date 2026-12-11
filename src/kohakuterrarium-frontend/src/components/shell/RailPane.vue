@@ -30,7 +30,7 @@
       </div>
       <RailAppSwitch class="shrink-0" />
 
-      <div class="flex-1 min-h-0 overflow-y-auto">
+      <div class="flex-1 min-h-0 overflow-y-auto" :class="collapsible ? 'mr-[12px]' : ''">
         <StudioRailNav v-if="inStudio" />
         <template v-else>
           <RailNav />
@@ -38,8 +38,6 @@
           <div class="mx-2 mt-1 border-t border-warm-200 dark:border-warm-700" />
 
           <RailProjects />
-
-          <RailGroupAttached />
 
           <component :is="group.component" v-for="group in extraRailGroups" :key="group.id" :data-rail-group="group.id" />
         </template>
@@ -76,7 +74,6 @@ import { computed, ref } from "vue"
 
 import HostStatusChip from "@/components/host-picker/HostStatusChip.vue"
 import BrandMark from "@/components/shell/BrandMark.vue"
-import RailGroupAttached from "@/components/shell/RailGroupAttached.vue"
 import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
 import RailAppSwitch from "@/components/shell/rail/RailAppSwitch.vue"
 import RailNav from "@/components/shell/rail/RailNav.vue"

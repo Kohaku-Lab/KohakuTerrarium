@@ -1,9 +1,9 @@
 <template>
-  <div :data-test="`project-${project.id}`">
-    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
-      <span class="shrink-0 text-[10px] text-warm-500" :class="expanded ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
+  <div data-project-drop-block :data-test="`project-${project.id}`" @dragover="emit('drag-over', $event, 'block')" @dragleave="emit('drag-leave', $event, 'block')" @drop="emit('drop-on', $event, 'block')">
+    <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
+      <span v-if="lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
-      <span class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name">{{ project.name }}</span>
+      <InlineName defer-click @activate="projects.toggleExpanded(project.id)" class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @editing="editingName = $event" />
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 text-[10px] text-warm-500" data-test="project-pinned" />
       <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 text-[10px] text-iolite" :title="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-iolite" />{{ project.running_count }}</span>
       <span class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
@@ -11,12 +11,18 @@
       <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
 
-    <div v-if="expanded" class="flex flex-col pb-1" data-test="project-sessions">
-      <div v-if="entry?.error && !entry.rows.length" class="pl-8 pr-3 py-1 text-[11px] text-coral" data-test="project-sessions-error">{{ t("lab.rail.projects.loadFailed") }}</div>
-      <div v-else-if="!entry?.loaded" class="pl-8 pr-3 py-1 text-[11px] text-warm-500 italic">{{ t("sessions.loading") }}</div>
-      <div v-else-if="!entry.rows.length" class="pl-8 pr-3 py-1 text-[11px] text-warm-500 italic" data-test="project-sessions-empty">{{ t("lab.rail.projects.noSessions") }}</div>
-      <RailProjectSession v-for="s in entry?.rows || []" :key="s.name" :session="s" />
-      <button v-if="entry?.loaded && entry.rows.length" type="button" class="pl-8 pr-3 py-1 text-left text-[11px] text-iolite hover:underline" data-test="project-show-all" @click="openHistory">{{ t("lab.rail.projects.showAll", { n: entry.total }) }}</button>
+    <div v-if="expanded" class="ml-5 flex flex-col border-l border-warm-300 dark:border-warm-700 pb-1" data-test="project-sessions">
+      <div v-if="entry?.error" class="pl-3 pr-3 py-1 text-[11px] text-coral" data-test="project-sessions-error">
+        {{ t("lab.rail.projects.loadFailed") }}
+        <button type="button" class="underline" @click="projects.loadSessions(project.id, { force: true })">{{ t("common.retry") }}</button>
+      </div>
+      <div v-else-if="!entry?.loaded && !sessionRows.length" class="pl-3 pr-3 py-1 text-[11px] text-warm-500 italic">{{ t("sessions.loading") }}</div>
+      <div v-else-if="!sessionRows.length" class="pl-3 pr-3 py-1 text-[11px] text-warm-500 italic" data-test="project-sessions-empty">{{ t("lab.rail.projects.noSessions") }}</div>
+      <div v-for="row in sessionRows" :key="row.key" class="relative" @dragover.stop="emit('drag-over', $event, 'session', row)" @dragleave.stop="emit('drag-leave', $event, 'session', row)" @drop.stop="emit('drop-on', $event, 'session', row)">
+        <span v-if="lineTarget?.key === row.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
+        <RailItem v-if="row.live" :instance="row.open" :label="row.label" :data-test="`project-session-${sessionSavedName(row) || row.open.id}`" @dragstart="emit('drag-session', $event, row)" />
+        <RailProjectSession v-else :session="row.session" :conversation="row.open" @dragstart="emit('drag-session', $event, row)" />
+      </div>
     </div>
 
     <Teleport to="body">
@@ -37,9 +43,13 @@
 import { computed, ref, watch } from "vue"
 import { ElMessageBox } from "element-plus"
 
+import InlineName from "@/components/common/InlineName.vue"
+import RailItem from "@/components/shell/RailItem.vue"
 import RailProjectSession from "@/components/shell/rail/RailProjectSession.vue"
 import { newHereBlocker, projectMenuItems } from "@/components/shell/rail/projectMenu"
+import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/components/shell/rail/projectSessions"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
+import { useConversationsStore } from "@/stores/conversations"
 import { isRemoteProject, useProjectsStore } from "@/stores/projects"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
@@ -47,12 +57,12 @@ import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 
 /**
  * One project in the sidebar: its folder, running and session counts, and,
- * when open, its newest sessions with a way to the rest in History. Its menu
+ * when open, all its sessions. Its menu
  * (right click or the hover button) starts a session there, renames, pins,
  * hides or forgets it. `new-session` asks the section for the dialog.
  */
-const props = defineProps({ project: { type: Object, required: true } })
-const emit = defineEmits(["new-session"])
+const props = defineProps({ project: { type: Object, required: true }, dropTarget: { type: Object, default: null }, blockSource: { type: Object, default: null } })
+const emit = defineEmits(["new-session", "drag-project", "drag-session", "drag-over", "drag-leave", "drop-on"])
 const MENU_ICONS = {
   "new-session": "i-carbon-add-large",
   "open-history": "i-carbon-recently-viewed",
@@ -66,7 +76,9 @@ const MENU_ICONS = {
 
 const { t } = useI18n()
 const projects = useProjectsStore()
+const conversations = useConversationsStore()
 const tabs = useTabsStore()
+const editingName = ref(false)
 const menuAt = ref(null)
 const backdropEl = ref(null)
 const menuEl = ref(null)
@@ -74,6 +86,13 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 
 const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
+const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.rows) : []))
+const lineTarget = computed(() => {
+  if (props.dropTarget?.zone !== "block") return props.dropTarget
+  if (!expanded.value || !entry.value?.loaded || !props.blockSource) return { placement: "after" }
+  return sessionDropAnchor(sessionRows.value, props.blockSource)
+})
+const lineClass = computed(() => ["pointer-events-none absolute inset-x-1 z-10 h-[3px] rounded-full bg-iolite shadow-[0_0_6px_rgba(90,79,207,0.55)] dark:bg-[#8F84FF] dark:shadow-[0_0_8px_rgba(143,132,255,0.85)]", lineTarget.value?.placement === "before" ? "top-0" : "bottom-0"])
 const menuItems = computed(() => projectMenuItems(props.project, t))
 const icon = computed(() => {
   if (props.project.exists === false) return "i-carbon-folder-off"

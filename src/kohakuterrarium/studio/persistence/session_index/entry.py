@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 
@@ -80,6 +81,8 @@ class SessionIndexEntry:
     last_reply: str = ""
     turn_count: int = 0
     lifecycle: dict = field(default_factory=dict)
+    pwd_change_pending: bool = False
+    pwd_change_error: dict | None = None
 
     _search_rowid: int = 0
 
@@ -134,7 +137,7 @@ class SessionIndexEntry:
             preview=str(preview or ""),
             config_path=str(meta.get("config_path", "") or ""),
             agents=list(meta.get("agents") or []),
-            pwd=str(meta.get("pwd", "") or ""),
+            pwd=str(meta.get(PENDING_KEY) or meta.get("pwd") or ""),
             config_type=str(meta.get("config_type", "unknown") or "unknown"),
             status=str(meta.get("status", "") or ""),
             last_active=str(meta.get("last_active", "") or ""),
@@ -160,6 +163,8 @@ class SessionIndexEntry:
             last_reply=str(exchange.get("last_reply") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
             lifecycle=dict(run_state.read_lifecycle(meta)),
+            pwd_change_pending=bool(meta.get(PENDING_KEY)),
+            pwd_change_error=meta.get(FAILURE_KEY),
         )
 
     @classmethod
@@ -204,6 +209,8 @@ class SessionIndexEntry:
             "last_reply",
             "turn_count",
             "lifecycle",
+            "pwd_change_pending",
+            "pwd_change_error",
             "_search_rowid",
         ):
             if f in d:

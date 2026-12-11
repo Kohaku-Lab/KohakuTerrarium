@@ -110,12 +110,33 @@ class TestList:
                 "last_active": "2026-03-01",
             }
         ]
-        assert not projects_path().exists()
+        document = json.loads(projects_path().read_text())
+        assert document["order_initialized"] is True
 
     def test_users_see_their_own_saved_projects(self, config, index, repo):
         add_project(index, str(repo), name="Mine", user_id=1)
         assert list_projects(index, user_id=1)["projects"][0]["name"] == "Mine"
         assert list_projects(index, user_id=2)["projects"] == []
+
+    def test_first_list_freezes_the_order_and_later_activity_cannot_re_sort(
+        self, config, index, repo, tmp_path
+    ):
+        beta = tmp_path / "demo-beta"
+        beta.mkdir()
+        _session(index, "a1", str(repo), last_active="2026-03-01")
+        _session(index, "b1", str(beta), last_active="2026-01-01")
+        first = [p["id"] for p in list_projects(index)["projects"]]
+        assert first == [local_id(repo), local_id(beta)]
+        document = json.loads(projects_path().read_text())
+        assert document["order_initialized"] is True
+        assert [r["position"] for r in document["projects"]] == [0, 1]
+        frozen_mtime = projects_path().stat().st_mtime_ns
+        _session(index, "b2", str(beta), last_active="2026-04-01")
+        second = [p["id"] for p in list_projects(index)["projects"]]
+        assert second == first
+        assert projects_path().stat().st_mtime_ns == frozen_mtime
+        refrozen = json.loads(projects_path().read_text())
+        assert refrozen["projects"] == document["projects"]
 
 
 class TestAdd:

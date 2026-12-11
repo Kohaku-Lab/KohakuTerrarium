@@ -18,6 +18,7 @@ import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/composables/useScope"
 import { sessionAPI } from "@/utils/api"
+import { useSessionRenameStore } from "@/stores/sessionRename"
 
 const VALID_TABS = new Set(["overview", "trace", "conv", "cost", "find", "diff", "drives"])
 const summaryRequests = new WeakMap()
@@ -196,18 +197,21 @@ const _sessionDetailOptions = {
       if (!this.name) return
       const name = this.name
       const current = requestIdentity(this, "metaRequest")
+      const renameGeneration = useSessionRenameStore().generation
       this.loadingMeta = true
       this.metaStatus = "pending"
       this.error = ""
       try {
         const data = await sessionAPI.getHistoryIndex(name)
         if (!current()) return
+        if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
         this.meta = data.meta || null
         this.targets = data.targets || []
         this.viewerAgents = agentNames(data.viewer_agents || [])
         this.metaStatus = "success"
       } catch (err) {
         if (!current()) return
+        if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
         this.metaStatus = err?.response?.status === 404 ? "not-found" : "error"
         // A just-started / unpersisted live session has no saved index
         // yet — a 404 is a benign empty state, not a load failure.

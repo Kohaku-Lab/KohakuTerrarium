@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import groupby
 from typing import Any
 
 from kohakuterrarium.errors import ConversationSealedError
@@ -14,10 +15,12 @@ from kohakuterrarium.llm.message import (
     MessageList,
     Role,
     TextPart,
+    coalesce_user_contents,
     create_message,
     messages_to_dicts,
     normalize_content_parts,
 )
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
     _is_empty_content,
 )
@@ -31,6 +34,25 @@ from kohakuterrarium.core.conversation.sanitize import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _coalesce_workspace_notices(messages: list[dict], notices: set[int]) -> list[dict]:
+    """Keep a workspace notice in order within its adjacent user input."""
+    result = []
+    for user, group in groupby(
+        enumerate(messages), lambda row: row[1]["role"] == "user"
+    ):
+        rows = list(group)
+        if user and len(rows) > 1 and any(i in notices for i, _ in rows):
+            result.append(
+                {
+                    "role": "user",
+                    "content": coalesce_user_contents([m["content"] for _, m in rows]),
+                }
+            )
+        else:
+            result.extend(m for _, m in rows)
+    return result
 
 
 def _get_content_text_length(content: MessageContent) -> int:
@@ -213,6 +235,14 @@ class Conversation:
             for msg, serialized in zip(self._messages, messages):
                 if msg.metadata:
                     serialized["metadata"] = dict(msg.metadata)
+        else:
+            notices = {
+                i
+                for i, msg in enumerate(self._messages)
+                if msg.metadata.get("kind") == "workspace_moved"
+            }
+            if notices:
+                messages = _coalesce_workspace_notices(messages, notices)
         if self.config.sanitize_orphan_tool_calls:
             messages = self.sanitize_orphan_tool_pairs(
                 messages, preserve_pending_tail=preserve_pending_tail
@@ -329,7 +359,7 @@ class Conversation:
     def find_last_user_index(self) -> int:
         """Return the index of the last user message, or -1 if none."""
         for i in range(len(self._messages) - 1, -1, -1):
-            if self._messages[i].role == "user":
+            if is_user_turn_message(self._messages[i]):
                 return i
         return -1
 

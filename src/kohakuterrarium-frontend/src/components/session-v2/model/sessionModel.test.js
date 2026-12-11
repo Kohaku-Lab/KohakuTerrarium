@@ -37,8 +37,22 @@ describe("conversationOptions", () => {
       ],
     }
     expect(conversationOptions(instance, "coordinator")).toEqual([
-      { key: "root", kind: "creature", name: "coordinator", status: "stopped", privileged: true },
-      { key: "worker", kind: "creature", name: "worker", status: "running", privileged: false },
+      {
+        key: "root",
+        kind: "creature",
+        name: "coordinator",
+        status: "stopped",
+        privileged: true,
+        creature: instance.creatures[1],
+      },
+      {
+        key: "worker",
+        kind: "creature",
+        name: "worker",
+        status: "running",
+        privileged: false,
+        creature: instance.creatures[0],
+      },
     ])
     expect(conversationOptions(instance, null).map((o) => o.key)).toEqual(["coordinator", "worker"])
   })

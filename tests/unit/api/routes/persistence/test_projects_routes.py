@@ -27,10 +27,12 @@ def _pid(path) -> str:
     return project_id("", normalize_path(str(path), "")[1])
 
 
-def _make_session(session_dir, name, pwd, *, conversation_open=False):
+def _make_session(session_dir, name, pwd, *, conversation_open=False, last_active=None):
     store = SessionStore(str(session_dir / f"{name}.kohakutr"))
     try:
         store.init_meta("sid-" + name, "agent", "/cfg.yaml", pwd, ["alice"])
+        if last_active is not None:
+            store.meta["last_active"] = last_active
         if conversation_open:
             store.set_conversation_open(True)
     finally:
@@ -206,6 +208,79 @@ class TestMutationRoutes:
         client = _client(env["sessions"])
         assert client.patch("/api/projects/p_nope", json={}).status_code == 404
         assert client.delete("/api/projects/p_nope").status_code == 404
+        url = "/api/projects/p_nope/session-order"
+        assert client.get(url).status_code == 404
+        assert client.put(url, json={"order": []}).status_code == 404
+
+    def test_session_order_freezes_activity_then_keeps_manual_order(self, env):
+        folder, repo = env["sessions"], env["repo"]
+        for name, path, day in (
+            ("z-root", repo, 2),
+            ("a-child", repo / "frontend", 2),
+            ("older", repo, 1),
+            ("outside", env["other"], 3),
+        ):
+            _make_session(folder, name, str(path), last_active=f"2026-01-0{day}")
+        pid = _pid(repo)
+        client = _client(folder)
+        url = f"/api/projects/{pid}/session-order"
+        assert not projects_path().exists()
+        frozen = client.get(url)
+        assert frozen.status_code == 200
+        assert frozen.json() == {"order": ["a-child", "z-root", "older"]}
+        (record,) = json.loads(projects_path().read_text())["projects"]
+        assert record["id"] == pid
+        assert record["session_order"] == frozen.json()["order"]
+        assert not record.get("discovered")
+
+        store = SessionStore(str(folder / "older.kohakutr"))
+        try:
+            store.meta["last_active"] = "2026-01-09"
+        finally:
+            store.close(update_status=False)
+        close_session_index()
+        listing = client.get(f"/api/sessions?project={pid}&sort=last_active&order=desc")
+        assert listing.json()["sessions"][0]["name"] == "older"
+        mtime = projects_path().stat().st_mtime_ns
+        assert client.get(url).json() == frozen.json()
+        assert projects_path().stat().st_mtime_ns == mtime
+
+        updated = client.put(
+            url, json={"order": ["older", "outside", "pending", "older", "a-child"]}
+        )
+        assert updated.status_code == 200
+        assert updated.json() == {"order": ["older", "outside", "pending", "a-child"]}
+        assert client.get(url).json() == updated.json()
+        assert (
+            json.loads(projects_path().read_text())["projects"][0]["session_order"]
+            == updated.json()["order"]
+        )
+
+    def test_session_order_validates_put_and_recovers_legacy_values(self, env):
+        folder, repo = env["sessions"], env["repo"]
+        _make_session(folder, "s1", str(repo))
+        client = _client(folder)
+        project_url = f"/api/projects/{_pid(repo)}"
+        assert client.patch(project_url, json={"name": "Repo"}).status_code == 200
+        url = f"{project_url}/session-order"
+        path = projects_path()
+        document = json.loads(path.read_text(encoding="utf-8"))
+        (record,) = document["projects"]
+        record["session_order"] = {"s1": 0}
+        path.write_text(json.dumps(document), encoding="utf-8")
+
+        assert client.get(url).json() == {"order": ["s1"]}
+        assert json.loads(path.read_bytes())["projects"][0]["session_order"] == ["s1"]
+        frozen = path.read_bytes()
+        for bad_order in (["s1", 4], [None], [""], ["x" * 256], ["s1"] * 10_001):
+            assert client.put(url, json={"order": bad_order}).status_code == 422
+        assert path.read_bytes() == frozen
+
+        record["session_order"] = [4, "s1", None, {"name": "s2"}, "pending"]
+        path.write_text(json.dumps(document), encoding="utf-8")
+        legacy = path.read_bytes()
+        assert client.get(url).json() == {"order": ["s1", "pending"]}
+        assert path.read_bytes() == legacy
 
     def test_forget_found_only_project_is_404(self, env):
         _seed(env)

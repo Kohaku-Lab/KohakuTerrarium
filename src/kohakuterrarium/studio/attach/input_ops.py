@@ -4,6 +4,7 @@ import asyncio
 import time
 from typing import Any, Awaitable, Callable
 
+from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
@@ -126,6 +127,11 @@ async def _process_input(
                     "type": "error",
                     "source": source_name,
                     "content": str(e),
+                    **(
+                        {"code": e.code, "status": 409}
+                        if isinstance(e, WorkspaceMoveError)
+                        else {}
+                    ),
                     "ts": time.time(),
                 }
             )
