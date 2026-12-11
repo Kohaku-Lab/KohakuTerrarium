@@ -1,7 +1,8 @@
 <template>
-  <div data-project-drop-block :data-test="`project-${project.id}`" @dragover="emit('drag-over', $event, 'block')" @dragleave="emit('drag-leave', $event, 'block')" @drop="emit('drop-on', $event, 'block')">
+  <div class="relative" data-project-drop-block :data-test="`project-${project.id}`" @dragover="emit('drag-over', $event, 'block')" @dragleave="emit('drag-leave', $event, 'block')" @drop="emit('drop-on', $event, 'block')">
+    <span v-if="dropTarget?.zone === 'project'" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
     <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
-      <span v-if="lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
+      <span v-if="dropTarget?.zone !== 'project' && lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <InlineName defer-click @activate="projects.toggleExpanded(project.id)" class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @editing="editingName = $event" />
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 text-[10px] text-warm-500" data-test="project-pinned" />

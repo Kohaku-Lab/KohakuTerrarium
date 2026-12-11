@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import RailPane from "./RailPane.vue"
+import { _resetRailViewForTests } from "./rail/useRailView"
 import source from "./RailPane.vue?raw"
 
 const root = baseParse(parse(source).descriptor.template.content)
@@ -111,18 +112,74 @@ describe("RailPane collapse", () => {
   })
 })
 
-describe("RailPane projects", () => {
+describe("RailPane projects and the Projects / Running view switch", () => {
   const navs = descendants(root).filter((node) => node.tag === "nav")
 
-  it("puts Projects after the nav without a separate Running section, and offers Projects in the strip", () => {
+  it("puts the switch between the nav and one of the two lists, never both, and offers Projects in the strip", () => {
     const tags = descendants(navs[1])
       .map((n) => n.tag)
-      .filter((tag) => ["RailNav", "RailProjects", "RailGroupAttached"].includes(tag))
-    expect(tags).toEqual(["RailNav", "RailProjects"])
+      .filter((tag) => ["RailNav", "RailProjects", "RailRunning"].includes(tag))
+    expect(tags).toEqual(["RailNav", "RailProjects", "RailRunning"])
+    const projectsNode = descendants(navs[1]).find((n) => n.tag === "RailProjects")
+    const runningNode = descendants(navs[1]).find((n) => n.tag === "RailRunning")
+    const directive = (node, name) => node.props.find((p) => p.type === 7 && p.name === name)
+    expect(directive(projectsNode, "if")).toBeTruthy()
+    expect(directive(runningNode, "else")).toBeTruthy()
     const strip = descendants(navs[0]).find((n) =>
       n.props.some((p) => p.name === "data-test" && p.value?.content === "rail-strip-projects"),
     )
     expect(strip).toBeTruthy()
+  })
+})
+
+describe("RailPane switches the rail list and remembers the choice", () => {
+  const VIEW_KEY = "kt.rail.view"
+  const mountPane = () =>
+    shallowMount(RailPane, {
+      props: { collapsible: false },
+      global: { stubs: { BrandMark: true } },
+    })
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.setItem("kt.rail.collapsed", "0")
+    localStorage.removeItem(VIEW_KEY)
+    _resetRailViewForTests()
+  })
+  afterEach(() => localStorage.removeItem(VIEW_KEY))
+
+  it("shows Projects by default and switches to Running and back", async () => {
+    const wrapper = mountPane()
+    expect(wrapper.find('[data-test="rail-view-switch"]').exists()).toBe(true)
+    expect(wrapper.find("rail-projects-stub").exists()).toBe(true)
+    expect(wrapper.find("rail-running-stub").exists()).toBe(false)
+    await wrapper.find('[data-test="rail-view-running"]').trigger("click")
+    expect(wrapper.find("rail-running-stub").exists()).toBe(true)
+    expect(wrapper.find("rail-projects-stub").exists()).toBe(false)
+    await wrapper.find('[data-test="rail-view-projects"]').trigger("click")
+    expect(wrapper.find("rail-projects-stub").exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it("remembers the Running view across remount through localStorage", async () => {
+    const first = mountPane()
+    await first.find('[data-test="rail-view-running"]').trigger("click")
+    expect(localStorage.getItem(VIEW_KEY)).toBe("running")
+    first.unmount()
+
+    setActivePinia(createPinia())
+    _resetRailViewForTests()
+    const second = mountPane()
+    expect(second.find("rail-running-stub").exists()).toBe(true)
+    second.unmount()
+  })
+
+  it("ignores an unknown stored view and falls back to Projects", () => {
+    localStorage.setItem(VIEW_KEY, "nonsense")
+    _resetRailViewForTests()
+    const wrapper = mountPane()
+    expect(wrapper.find("rail-projects-stub").exists()).toBe(true)
+    wrapper.unmount()
   })
 })
 

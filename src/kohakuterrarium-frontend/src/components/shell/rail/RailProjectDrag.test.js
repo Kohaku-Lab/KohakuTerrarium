@@ -146,6 +146,93 @@ beforeEach(() => {
 })
 
 describe("rail project drag", () => {
+  it.each([false, true])(
+    "moves projects to their group's end from the tail with expanded=%s",
+    async (expand) => {
+      const w = await mountRail({ expand })
+      const store = useProjectsStore()
+      projects.reorder.mockImplementation(async () => ({ projects: [...store.projects] }))
+      const tail = w.get('[data-test="projects-tail-dropzone"]')
+
+      for (const id of [source.id, target.id]) {
+        const dataTransfer = transfer()
+        await heading(w, id).trigger("dragstart", { dataTransfer })
+        expect(dragEvent(tail, "dragover", dataTransfer, 100).defaultPrevented).toBe(true)
+        await w.vm.$nextTick()
+        const last = id === source.id ? target.id : source.id
+        const block = w.get(`[data-test="project-${last}"]`)
+        const line = block.get(insertionLine)
+        expect(line.attributes("data-placement")).toBe("after")
+        expect(line.element.parentElement).toBe(block.element)
+        dragEvent(tail, "drop", dataTransfer, 100)
+        await flushPromises()
+        expect(store.projects.filter((p) => !p.pinned && !p.node).at(-1).id).toBe(id)
+        expect(store.projects[0].id).toBe(pinned.id)
+        expect(projects.reorder).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            node: null,
+            pinned: false,
+            order: expect.arrayContaining([
+              expect.objectContaining({ id: source.id }),
+              expect.objectContaining({ id: target.id }),
+            ]),
+          }),
+        )
+      }
+      expect(projects.reorder).toHaveBeenCalledTimes(2)
+      expect(w.find(insertionLine).exists()).toBe(false)
+      w.unmount()
+    },
+  )
+
+  it("does not reorder a group already at its end or move sessions or foreign files from the tail", async () => {
+    const w = await mountRail({ expand: true })
+    const tail = w.get('[data-test="projects-tail-dropzone"]')
+    for (const id of [target.id, pinned.id, remote.id]) {
+      await drop(heading(w, id), tail)
+      await flushPromises()
+      expect(projects.reorder).not.toHaveBeenCalled()
+      expect(w.find(insertionLine).exists()).toBe(false)
+    }
+    await drop(row(w, source.id), tail)
+    await flushPromises()
+    expect(sessions.moveToProject).not.toHaveBeenCalled()
+    expect(projects.reorder).not.toHaveBeenCalled()
+    const files = { types: ["Files"], dropEffect: "copy" }
+    expect(dragEvent(tail, "dragover", files, 100).defaultPrevented).toBe(false)
+    expect(dragEvent(tail, "drop", files, 100).defaultPrevented).toBe(false)
+    expect(files.dropEffect).toBe("copy")
+    w.unmount()
+  })
+
+  it("drops a project after an expanded folder and clears the line when leaving its sessions", async () => {
+    sessions.list.mockImplementation(async ({ project }) => ({
+      sessions:
+        project === target.id ? [{ name: "target-saved" }] : project === source.id ? [session] : [],
+    }))
+    const w = await mountRail({ expand: true })
+    const store = useProjectsStore()
+    projects.reorder.mockImplementation(async () => ({ projects: [...store.projects] }))
+    const block = w.get(`[data-test="project-${target.id}"]`)
+    block.element.getBoundingClientRect = () => ({ top: 100, height: 200 })
+    const body = row(w, target.id, "target-saved")
+    const dataTransfer = transfer()
+    await heading(w, source.id).trigger("dragstart", { dataTransfer })
+    dragEvent(body, "dragover", dataTransfer, 290)
+    await w.vm.$nextTick()
+    const line = block.get(insertionLine)
+    expect(line.element.parentElement).toBe(block.element)
+    expect(line.attributes("data-placement")).toBe("after")
+    await body.trigger("dragleave", { relatedTarget: document.body })
+    expect(w.find(insertionLine).exists()).toBe(false)
+    dragEvent(body, "dragover", dataTransfer, 290)
+    dragEvent(body, "drop", dataTransfer, 290)
+    await flushPromises()
+    expect(store.projects.filter((p) => !p.pinned && !p.node).at(-1).id).toBe(source.id)
+    expect(projects.reorder).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+
   it("cancels dragenter inside the rail for our drags without changing the insertion line or foreign drags", async () => {
     const w = await mountRail({ expand: true })
     const projectName = heading(w, source.id).get('[data-test="project-name"]')
@@ -463,9 +550,11 @@ describe("rail project drag", () => {
       expect(block.classes()).not.toContain(highlighted)
       expect(await dragOver(header, projectDrag, 11)).toBe(true)
       expect(projectDrag.dropEffect).toBe("move")
-      expect(header.get(insertionLine).classes()).toContain("top-0")
+      expect(block.get(insertionLine).classes()).toContain("top-0")
+      expect(block.get(insertionLine).element.parentElement).toBe(block.element)
       expect(await dragOver(header, projectDrag, 29)).toBe(true)
-      expect(header.get(insertionLine).classes()).toContain("bottom-0")
+      expect(block.get(insertionLine).classes()).toContain("bottom-0")
+      expect(block.get(insertionLine).element.parentElement).toBe(block.element)
       expect(header.classes()).not.toContain(highlighted)
       expect(block.classes()).not.toContain(highlighted)
       await heading(w, source.id).trigger("dragend", { dataTransfer: projectDrag })
