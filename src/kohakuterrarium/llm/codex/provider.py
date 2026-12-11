@@ -27,6 +27,7 @@ from kohakuterrarium.llm.base import (
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens, oauth_login, refresh_tokens
 from kohakuterrarium.llm.codex.format import (
+    extract_instructions,
     fix_tool_call_pairing,
     to_responses_input,
 )
@@ -397,13 +398,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         if not self._client:
             self._rebuild_client()
 
-        instructions = ""
-        input_messages = []
-        for msg in messages:
-            if msg.get("role") == "system":
-                instructions = msg.get("content", "")
-            else:
-                input_messages.append(msg)
+        instructions, input_messages = extract_instructions(messages)
 
         requested = await asyncio.to_thread(global_image_count)
         image_limit = min(requested, self._request_image_limit or requested)
