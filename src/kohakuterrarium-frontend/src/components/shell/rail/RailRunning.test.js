@@ -52,7 +52,7 @@ describe("RailRunning", () => {
     expect(wrapper.text()).toContain("Config one")
     expect(wrapper.text()).toContain("Config two")
     expect(wrapper.text()).not.toContain("Ended")
-    expect(wrapper.find('[data-test="lab.rail.runningEmpty"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain("lab.rail.runningEmpty")
     wrapper.unmount()
   })
 
