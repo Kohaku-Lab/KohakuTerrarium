@@ -29,6 +29,7 @@ vi.mock("@/utils/driveSettingsApi", () => {
 import DriveSettingsPanel from "./DriveSettingsPanel.vue"
 import { driveSettingsAPI } from "@/utils/driveSettingsApi"
 import { useDriveSettingsStore } from "@/stores/driveSettings"
+import { useLocaleStore } from "@/stores/locale"
 
 function _runtime(overrides = {}) {
   return {
@@ -250,5 +251,47 @@ describe("DriveSettingsPanel — R1-37 transient load failure", () => {
     expect(buttonByText(w, "Retry")).toBeTruthy()
     expect(buttonByText(w, "Save")).toBeFalsy()
     expect(store.draft).toBeNull()
+  })
+})
+
+describe("DriveSettingsPanel — i18n", () => {
+  it("localizes panel chrome, collapse sections, and built-in registration descriptions under zh-CN", async () => {
+    useLocaleStore().setLocale("zh-CN")
+    driveSettingsAPI.getConfig.mockResolvedValue({
+      settings: _settings(
+        {
+          generic: { enabled: true, options: {} },
+          custom: { enabled: false, options: {} },
+        },
+        { enabled: true },
+      ),
+      revision: "abcdef123456",
+    })
+    driveSettingsAPI.status.mockResolvedValue({
+      registrations: [
+        _reg("generic", { description: "Opaque-spec drive with manual terminal proposals." }),
+        _reg("custom", { description: "Custom server description." }),
+      ],
+      runtime: _runtime({ enabled: true }),
+    })
+    driveSettingsAPI.runtimeStatus.mockResolvedValue({ enabled: true, durability: "full" })
+
+    const w = mountPanel()
+    await flushPromises()
+    const text = w.text()
+    expect(text).toContain("Drive 运行时让 Creature 能够持有跨越单轮对话的长期任务")
+    expect(text).toContain("已启用 — 此节点上的 Creature 可以持有 Drive。")
+    expect(text).toContain("调度器与限制")
+    expect(text).toContain("重试与退避")
+    expect(text).toContain("保留策略")
+    expect(text).toContain("负载字节预算")
+    expect(text).toContain("注册项")
+    expect(text).toContain("无条件自动唤醒")
+    expect(text).toContain("不透明规格的 Drive，需手动提交终态提议。")
+    expect(text).toContain("Custom server description.")
+    expect(text).toContain("该注册项未声明选项结构 — 请以 JSON 格式编辑选项。")
+    expect(buttonByText(w, "保存")).toBeTruthy()
+    expect(buttonByText(w, "应用")).toBeTruthy()
+    w.unmount()
   })
 })

@@ -13,9 +13,20 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock("@/utils/studio/api", () => api)
 vi.mock("element-plus", () => ({ ElMessage: { success: vi.fn(), error: vi.fn() } }))
-vi.mock("@/utils/i18n", () => ({
-  useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
-}))
+const i18nMode = vi.hoisted(() => ({ real: false }))
+vi.mock("@/utils/i18n", async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useI18n: () =>
+      i18nMode.real
+        ? actual.useI18n()
+        : {
+            t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k),
+            starterText: (_k, _id, _f, fallback) => fallback,
+          },
+  }
+})
 
 vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
   default: {
@@ -32,6 +43,7 @@ import StudioOverview from "./StudioOverview.vue"
 import { MODULE_KINDS, wiringSnippet, workspaceLabel } from "./studioKinds"
 import { _resetStudioRouteForTests, useStudioRoute } from "./useStudioRoute"
 import { _resetAppModeForTests, setAppMode, useAppMode } from "@/components/shell/rail/useAppMode"
+import { useLocaleStore } from "@/stores/locale"
 import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
 
 const SUMMARY = {
@@ -59,6 +71,7 @@ const SUMMARY = {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  i18nMode.real = false
   _resetStudioRouteForTests()
   _resetAppModeForTests()
 })
@@ -156,6 +169,20 @@ describe("StudioOverview", () => {
     expect(appMode.value).toBe("studio")
     await w.find("[data-test='run-open']").trigger("click")
     expect(appMode.value).toBe("terrarium")
+  })
+
+  it("localizes starter cards under zh-CN and keeps server text for unknown starters", async () => {
+    i18nMode.real = true
+    useLocaleStore().setLocale("zh-CN")
+    api.starterAPI.list.mockResolvedValueOnce([
+      { id: "blank", label: "Just talk", summary: "No tools." },
+      { id: "coder", label: "Work in a folder", summary: "Edits files." },
+      { id: "unknown_x", label: "Server custom", summary: "From YAML." },
+    ])
+    const w = await mountOverview()
+    expect(w.find("[data-test='studio-starter-blank']").text()).toContain("只聊天")
+    expect(w.find("[data-test='studio-starter-coder']").text()).toContain("在文件夹里干活")
+    expect(w.find("[data-test='studio-starter-unknown_x']").text()).toContain("Server custom")
   })
 
   it("says what goes where when the workspace is empty", async () => {

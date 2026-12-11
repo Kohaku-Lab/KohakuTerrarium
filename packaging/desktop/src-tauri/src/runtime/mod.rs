@@ -21,14 +21,31 @@ const BYTES_PER_MB: u64 = 1024 * 1024;
 const LINE_REFRESH: Duration = Duration::from_secs(20);
 const LINE_FIRST_DELAY: Duration = Duration::from_secs(5);
 
-/// The tray's one-line summary: "Backend: running - 612 MB".
-pub fn status_line(phase: Phase, memory: Option<u64>) -> String {
+/// The tray's one-line summary formatted with caller-supplied templates.
+pub fn status_line_with(
+    phase: Phase,
+    memory: Option<u64>,
+    running_template: &str,
+    phase_template: &str,
+) -> String {
     match (phase, memory) {
         (Phase::Running, Some(bytes)) => {
-            format!("Backend: running - {} MB", bytes / BYTES_PER_MB)
+            let mb = (bytes / BYTES_PER_MB).to_string();
+            running_template.replace("{mb}", &mb)
         }
-        (phase, _) => format!("Backend: {}", phase.name()),
+        (phase, _) => phase_template.replace("{phase}", phase.name()),
     }
+}
+
+/// The tray's one-line summary: "Backend: running - 612 MB".
+#[cfg(test)]
+pub fn status_line(phase: Phase, memory: Option<u64>) -> String {
+    status_line_with(
+        phase,
+        memory,
+        tray::DEFAULT_BACKEND_RUNNING,
+        tray::DEFAULT_BACKEND_PHASE,
+    )
 }
 
 /// Everything the settings panel shows about the backend.
@@ -62,8 +79,12 @@ pub fn publish_shell_path(app: &AppHandle) {
 pub fn refresh_tray_line(app: &AppHandle) {
     let backend = app.state::<Backend>();
     let usage = backend.pid().and_then(stats::collect);
-    let line = status_line(backend.phase(), usage.map(|(bytes, _)| bytes));
-    tray::set_backend_line(app, &app.state::<TrayState>(), line);
+    tray::set_backend_status(
+        app,
+        &app.state::<TrayState>(),
+        backend.phase(),
+        usage.map(|(bytes, _)| bytes),
+    );
 }
 
 /// Keep the tray's backend summary current while the app runs.
@@ -121,6 +142,37 @@ mod tests {
             "Backend: restarting"
         );
         assert_eq!(status_line(Phase::Failed, None), "Backend: failed");
+    }
+
+    #[test]
+    fn the_tray_line_templates_substitute_mb_and_phase() {
+        assert_eq!(
+            status_line_with(
+                Phase::Running,
+                Some(612 * BYTES_PER_MB),
+                "后端：运行中 - {mb} MB",
+                "后端：{phase}",
+            ),
+            "后端：运行中 - 612 MB"
+        );
+        assert_eq!(
+            status_line_with(
+                Phase::Restarting,
+                Some(5 * BYTES_PER_MB),
+                "后端：运行中 - {mb} MB",
+                "后端：{phase}",
+            ),
+            "后端：restarting"
+        );
+        assert_eq!(
+            status_line_with(
+                Phase::Running,
+                None,
+                "后端：运行中 - {mb} MB",
+                "后端：{phase}",
+            ),
+            "后端：running"
+        );
     }
 
     #[test]

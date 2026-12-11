@@ -64,11 +64,14 @@ export default {
     "Der DeepSeek-API-Schlüssel fehlt. Ausführen: {command}",
   "settings.moduleForm.codexUnavailable": "Codex ist nicht verbunden. Ausführen: {command}",
   "settings.moduleInfo.tool.grok_image_gen": "Bilder mit xAI erzeugen oder bearbeiten.",
+  "settings.moduleInfo.tool.image_gen": "Bilder mit Codex erzeugen oder bearbeiten.",
   "settings.moduleInfo.native_tool.image_gen": "Bilder mit Codex erzeugen oder bearbeiten.",
   "settings.moduleInfo.tool.video_gen": "Videos mit xAI anhand einer Beschreibung erzeugen.",
   "settings.moduleInfo.tool.web_fetch":
     "Eine bekannte URL lesen und den Inhalt als Markdown zurückgeben.",
   "settings.moduleInfo.tool.web_search": "Im Web nach Titeln, Links und Zusammenfassungen suchen.",
+  "settings.moduleInfo.plugin.browser":
+    "Einen interaktiven Chromium-Browser mit browser_*-Werkzeugen steuern.",
   "settings.moduleInfo.plugin.sandbox": "Zugriff auf Dateien, Netzwerk und Unterprozesse steuern.",
   "settings.moduleInfo.plugin.budget": "Runden, Laufzeit und Werkzeugaufrufe begrenzen.",
   "settings.moduleInfo.plugin.compact.auto":
@@ -78,6 +81,10 @@ export default {
   "settings.moduleInfo.plugin.ui.apps": "Dem Agenten erlauben, interaktive HTML-Apps anzuzeigen.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Tabellen, Grafiken, Diagramme und Bedienelemente in Antworten anzeigen.",
+  "settings.moduleInfo.plugin.ui.view":
+    "Dem Agenten erlauben, Ansichtsänderungen vorzuschlagen, die der Nutzer anwendet.",
+  "settings.moduleInfo.plugin.repeat_guard":
+    "Einen Werkzeugaufruf stoppen, der mit denselben Argumenten wiederholt gleich fehlschlägt.",
   "settings.moduleInfo.plugin.drive_runtime":
     "Laufzeithinweise aus aktivierten Drive-Registrierungen bereitstellen.",
   "settings.moduleInfo.plugin.permgate":

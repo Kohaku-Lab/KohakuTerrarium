@@ -99,6 +99,22 @@ export function translateStatusValue(locale, value, fallback = value) {
   return typeof message === "function" ? message({ value }) : message
 }
 
+export function translateStarterText(locale, kind, id, field, fallback = "") {
+  if (!kind || !id || !field) return fallback
+  const key = `studio.starters.${kind}.${id}.${field}`
+  const message = resolveMessage(locale, key)
+  if (message == null) return fallback
+  return typeof message === "function" ? message({ kind, id, field }) : message
+}
+
+export function translateDriveRegistrationDescription(locale, kind, fallback = "") {
+  if (!kind) return fallback
+  const key = `settings.drive.registration.${kind}.description`
+  const message = resolveMessage(locale, key)
+  if (message == null) return fallback
+  return typeof message === "function" ? message({ kind }) : message
+}
+
 export function useI18n() {
   const localeStore = useLocaleStore()
 
@@ -124,6 +140,14 @@ export function useI18n() {
     return translateStatusValue(localeStore.locale, value, fallback)
   }
 
+  function starterText(kind, id, field, fallback = "") {
+    return translateStarterText(localeStore.locale, kind, id, field, fallback)
+  }
+
+  function driveRegistrationDescription(kind, fallback = "") {
+    return translateDriveRegistrationDescription(localeStore.locale, kind, fallback)
+  }
+
   return {
     locale,
     t,
@@ -131,6 +155,8 @@ export function useI18n() {
     panelDescription,
     presetLabel,
     statusLabel,
+    starterText,
+    driveRegistrationDescription,
     localeStore,
   }
 }

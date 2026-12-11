@@ -25,8 +25,8 @@
               </div>
               <div class="flex flex-col gap-1.5">
                 <button v-for="s in creatureStarters" :key="s.id" type="button" class="kt-v2-line border rounded-lg px-3 py-2 text-left hover:border-iolite/60 hover:bg-iolite/5 transition-colors" :data-test="`studio-starter-${s.id}`" @click="goStudio({ view: 'new', kind: 'creatures', starter: s.id })">
-                  <div class="text-[13px] font-medium text-warm-800 dark:text-warm-100">{{ s.label }}</div>
-                  <div class="text-[11px] text-warm-500">{{ s.summary }}</div>
+                  <div class="text-[13px] font-medium text-warm-800 dark:text-warm-100">{{ starterText("creatures", s.id, "label", s.label) }}</div>
+                  <div class="text-[11px] text-warm-500">{{ starterText("creatures", s.id, "summary", s.summary) }}</div>
                 </button>
               </div>
               <div class="flex gap-3 text-[12px]">
@@ -122,7 +122,7 @@ import { useI18n } from "@/utils/i18n"
  */
 const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5"
 
-const { t } = useI18n()
+const { t, starterText } = useI18n()
 const ws = useStudioWorkspaceStore()
 const creatureStarters = ref([])
 
