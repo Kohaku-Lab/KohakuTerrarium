@@ -953,31 +953,56 @@ class TestMCPServer:
                             assert (await call(query, {"job_id": "nonexistent"}))[
                                 0
                             ].isError
+                        promotion_release = tmp_path / "promotion-release"
                         direct = asyncio.create_task(
                             call(
                                 "python",
                                 {
-                                    "code": "import time; time.sleep(.5); print('promoted once')"
+                                    "code": (
+                                        "import time\n"
+                                        "from pathlib import Path\n"
+                                        f"release = Path({promotion_release.name!r})\n"
+                                        "deadline = time.monotonic() + 30\n"
+                                        "while not release.exists():\n"
+                                        "    if time.monotonic() >= deadline:\n"
+                                        "        raise TimeoutError('Job promotion was not released')\n"
+                                        "    time.sleep(0.01)\n"
+                                        "print('promoted once')"
+                                    )
                                 },
                             )
                         )
-                        for _ in range(100):
-                            _, snapshot = await call("job_status", {})
-                            active = [
-                                j for j in snapshot["jobs"] if j["state"] == "running"
-                            ]
-                            if active:
-                                break
-                            await asyncio.sleep(0.01)
-                        assert active
-                        job_id = active[0]["job_id"]
-                        assert (await call("job_promote", {"job_id": job_id}))[1][
-                            "promoted"
-                        ]
-                        assert (await direct)[1]["job_id"] == job_id
-                        assert (await call("job_wait", {"job_id": job_id}))[1][
-                            "output"
-                        ].count("promoted once") == 1
+                        try:
+                            for _ in range(100):
+                                _, snapshot = await call("job_status", {})
+                                active = [
+                                    j
+                                    for j in snapshot["jobs"]
+                                    if j["state"] == "running"
+                                ]
+                                if active:
+                                    break
+                                await asyncio.sleep(0.01)
+                            assert active
+                            job_id = active[0]["job_id"]
+                            promoted, promotion = await asyncio.wait_for(
+                                call("job_promote", {"job_id": job_id}), timeout=10
+                            )
+                            assert not promoted.isError and promotion["promoted"]
+                            returned, foreground = await asyncio.wait_for(
+                                direct, timeout=10
+                            )
+                            assert (
+                                not returned.isError and foreground["job_id"] == job_id
+                            )
+                        finally:
+                            promotion_release.touch()
+                            direct.cancel()
+                            await asyncio.gather(direct, return_exceptions=True)
+                        waited, completed = await call("job_wait", {"job_id": job_id})
+                        assert not waited.isError and completed["state"] == "done"
+                        assert completed["exit_code"] == 0
+                        assert completed["output"].count("promoted once") == 1
                         assert (await call("job_status", {"job_id": "other-instance"}))[
                             0
                         ].isError
