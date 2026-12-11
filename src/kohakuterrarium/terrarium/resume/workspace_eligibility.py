@@ -1,0 +1,64 @@
+"""Workspace-move eligibility computed from loaded session state."""
+
+import os
+
+from kohakuterrarium.builtins.plugins.sandbox.plugin import UNLOCK_ENV
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.serde import unpack_agent_config
+from kohakuterrarium.external.binding import bound_creature_class
+from kohakuterrarium.external.harness import HARNESS_STATE_SUFFIX
+from kohakuterrarium.terrarium.graph.manifest import (
+    MANIFEST_KEY,
+    parse_manifest,
+    unpack_creature_config,
+)
+
+
+def saved_reason(meta, state) -> str | None:
+    if len(meta.get("cluster_members") or ()) > 1:
+        return "mixed_node_unsupported"
+    if str(meta.get("on_node") or "").strip() not in ("", "_host"):
+        return "remote_node_unsupported"
+    if (meta.get("workspace_resume_state") or {}).get("status") == "partial_dirty":
+        return "workspace_unavailable"
+    try:
+        raw = meta.get(MANIFEST_KEY)
+        agents = meta.get("agents") or ["agent"]
+        if any(
+            state.get(f"{name}:{HARNESS_STATE_SUFFIX}") is not None for name in agents
+        ):
+            return "external_creature_unsupported"
+        if raw is not None:
+            manifest = parse_manifest(raw)
+            if len({c.pwd for c in manifest.creatures}) > 1:
+                return "mixed_workspace_unsupported"
+            configs = [(c.name, unpack_creature_config(c)) for c in manifest.creatures]
+        elif meta.get("config_type") == "terrarium":
+            return "workspace_unavailable"
+        elif snapshot := meta.get("config_snapshot"):
+            configs = [(agents[0], unpack_agent_config(snapshot))]
+        elif ref := meta.get("config_path"):
+            configs = [(agents[0], load_agent_config(ref))]
+        else:
+            return "workspace_unavailable"
+        for name, cfg in configs:
+            if state.get(f"{name}:{HARNESS_STATE_SUFFIX}") is not None:
+                return "external_creature_unsupported"
+            selector = state.get(f"{name}:llm_profile")
+            cls = bound_creature_class(cfg, selector)
+            if getattr(cls, "is_external_creature", False):
+                return "external_creature_unsupported"
+            for plugin in cfg.plugins:
+                opts = plugin.get("options") or {}
+                if (
+                    plugin.get("name") == "sandbox"
+                    and plugin.get("enabled", True)
+                    and opts.get("enabled", True)
+                    and str(opts.get("backend", "auto")).lower() != "off"
+                    and opts.get("locked")
+                    and os.environ.get(UNLOCK_ENV) != "1"
+                ):
+                    return "sandbox_pinned"
+    except Exception:
+        return "workspace_unavailable"
+    return None

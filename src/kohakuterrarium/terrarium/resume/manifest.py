@@ -1,5 +1,6 @@
 """Atomic restoration of manifest-backed Terrarium graph sessions."""
 
+import os
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
@@ -301,7 +302,28 @@ async def _resume_reserved_manifest(
 
 def _legacy_pwd_projection(manifest: _manifest.GraphManifest) -> str:
     paths = {item.pwd for item in manifest.creatures}
-    return next(iter(paths)) if len(paths) == 1 else ""
+    if len(paths) == 1:
+        return next(iter(paths))
+    roots = [item for item in manifest.creatures if item.parent_creature_id is None]
+    root_paths = {item.pwd for item in roots}
+    if len(root_paths) == 1:
+        return next(iter(root_paths))
+    privileged_paths = {item.pwd for item in roots if item.is_privileged}
+    if len(privileged_paths) == 1:
+        return next(iter(privileged_paths))
+    # A root whose folder holds every member's folder (nested worktrees) wins.
+    for item in sorted(roots, key=lambda root: not root.is_privileged):
+        if all(_contains(item.pwd, other) for other in paths):
+            return item.pwd
+    return ""
+
+
+def _contains(parent: str, child: str) -> bool:
+    parent_key = os.path.normcase(os.path.normpath(parent))
+    child_key = os.path.normcase(os.path.normpath(child))
+    return child_key == parent_key or child_key.startswith(
+        parent_key.rstrip(os.sep) + os.sep
+    )
 
 
 def _restore_meta(store: SessionStore, original: dict[str, Any]) -> None:

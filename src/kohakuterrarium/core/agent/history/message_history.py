@@ -10,6 +10,7 @@ from kohakuterrarium.core.conversation.elide import (
     estimate_tokens,
 )
 from kohakuterrarium.core.conversation.locator import (
+    is_user_turn_message,
     user_message_indices_for_content,
     user_message_indices_for_turn,
 )
@@ -81,7 +82,7 @@ def resolve_edit_message_index(
             return None
         seen = -1
         for idx, msg in enumerate(msgs):
-            if msg.role != "user":
+            if not is_user_turn_message(msg):
                 continue
             seen += 1
             if seen == user_position:

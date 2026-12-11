@@ -6,6 +6,7 @@ The route returns the legacy instance fields plus a full ``Session`` handle.
 import asyncio
 from collections.abc import Callable
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,8 @@ from kohakuterrarium.terrarium.resume.workspace import (
 )
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.session.store.workspace_move import read_resume_workspace_meta
+from kohakuterrarium.terrarium.resume.workspace_move import preview_workspace_move
 from kohakuterrarium.terrarium.resume.resume import prepare_resume_workspace
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -172,19 +175,20 @@ async def preflight_resume(
             pwd_override=(req.pwd if req else None),
             require_ready=False,
         )
+    reader = partial(
+        read_resume_workspace_meta,
+        preview=preview_workspace_move,
+        reader=metadata_reader or read_session_meta,
+    )
     try:
-        if metadata_reader is None:
-            preflight = await read_local_preflight(preflight_session_workspaces, path)
-        else:
-            preflight = await read_local_preflight(
-                preflight_session_workspaces, path, metadata_reader=metadata_reader
-            )
+        preflight = await read_local_preflight(
+            preflight_session_workspaces, path, metadata_reader=reader
+        )
     except WorkspaceResumeError as exc:
         raise HTTPException(
             status_code=409,
             detail={"code": exc.code.value, "message": str(exc)},
         ) from exc
-    reader = read_session_meta if metadata_reader is None else metadata_reader
     if preflight is None:
         meta = await read_local_preflight(reader, path)
         saved_pwd = meta.get("pwd")

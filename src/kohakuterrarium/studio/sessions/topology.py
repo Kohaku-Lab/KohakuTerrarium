@@ -43,6 +43,13 @@ async def add_channel(
     }
 
 
+async def rename_channel(
+    service: "TerrariumService", session_id: str, old: str, new: str
+) -> dict[str, str]:
+    """Rename a live channel through its owning service."""
+    return {"name": await service.rename_channel(session_id, old, new)}
+
+
 async def remove_channel(
     service: "TerrariumService",
     session_id: str,

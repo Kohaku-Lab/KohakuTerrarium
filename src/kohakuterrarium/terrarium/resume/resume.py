@@ -38,6 +38,11 @@ from kohakuterrarium.session.resume.async_flow import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.session.store.workspace_move import (
+    PENDING_KEY,
+    read_resume_workspace_meta,
+    settle_stopped_path,
+)
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -46,6 +51,10 @@ from kohakuterrarium.terrarium.creature.host import (
 from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
+)
+from kohakuterrarium.terrarium.resume.workspace_move import (
+    preview_workspace_move,
+    settle_saved_move,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -82,7 +91,9 @@ def prepare_resume_workspace(
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
     path = resolve_resume_path(_resolve_store_path(store))
-    meta = read_session_meta(path)
+    meta = read_resume_workspace_meta(
+        path, preview=preview_workspace_move, reader=read_session_meta
+    )
     resume_state = meta.get("workspace_resume_state")
     if (
         isinstance(resume_state, Mapping)
@@ -93,6 +104,9 @@ def prepare_resume_workspace(
         )
     raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is None:
+        pending = meta.get(PENDING_KEY)
+        if pwd is None and pending and pending == meta.get("pwd"):
+            pwd = pending
         preflight_legacy_workspace(path, pwd)
         return None
     manifest = _manifest.parse_manifest(raw_manifest)
@@ -186,6 +200,9 @@ async def resume_into_engine(
         "image_repair_confirmation": image_repair_confirmation,
     }
     meta = await asyncio.to_thread(read_session_meta, path)
+    if meta.get(PENDING_KEY):
+        await settle_stopped_path(path, settle_saved_move)
+        meta = await asyncio.to_thread(read_session_meta, path)
     # None is the checkpoint tombstone — legacy resume, not a manifest.
     dirty_state = meta.get("workspace_resume_state")
     if isinstance(dirty_state, dict) and dirty_state.get("status") == "partial_dirty":

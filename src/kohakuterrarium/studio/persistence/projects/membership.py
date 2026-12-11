@@ -59,7 +59,7 @@ class ProjectRoot(_Counts):
 
     @property
     def saved(self) -> bool:
-        return self.record is not None
+        return self.record is not None and not self.record.get("discovered")
 
     @property
     def name(self) -> str:
@@ -82,17 +82,33 @@ class ProjectRoot(_Counts):
             **self.public_counts(),
         }
 
+    @property
+    def position(self) -> int | None:
+        position = (self.record or {}).get("position")
+        return position if type(position) is int else None
+
     def ref(self) -> dict[str, str]:
         """The short ``{"id", "name"}`` form attached to session rows."""
         return {"id": self.id, "name": self.name}
 
 
 def sort_projects(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Pinned first, then most recently active, then by name."""
+    """Sort by pin group, with automatic order before durable positions."""
     ordered = sorted(projects, key=lambda p: (p["name"].casefold(), p["id"]))
     ordered.sort(key=lambda p: p["last_active"] or "", reverse=True)
-    ordered.sort(key=lambda p: not p["pinned"])
+    ordered.sort(key=lambda p: (not p["pinned"], p.get("position", float("-inf"))))
     return ordered
+
+
+def legacy_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    automatic = [p for p in rows if "position" not in p]
+    automatic.sort(key=lambda p: (p["name"].casefold(), p["id"]))
+    automatic.sort(key=lambda p: p["last_active"] or "", reverse=True)
+    positioned = sorted(
+        (p for p in rows if "position" in p),
+        key=lambda p: (p["node"] or "", p["position"], p["id"]),
+    )
+    return sorted(automatic + positioned, key=lambda p: not p["pinned"])
 
 
 class ProjectView:
@@ -109,6 +125,7 @@ class ProjectView:
         groups: Mapping[Location, tuple[int, str]],
         live: Iterable[tuple[str | None, str | None]] = (),
     ) -> None:
+        self._discovered = {r["id"]: r for r in records if r.get("discovered")}
         self._roots: dict[Location, ProjectRoot] = {}
         self._by_id: dict[str, ProjectRoot] = {}
         self._resolved: dict[Location, ProjectRoot | None] = {}
@@ -116,7 +133,8 @@ class ProjectView:
         self.unassigned = _Counts()
         live_pairs = [(str(n or ""), str(p or "")) for n, p in live]
         for record in records:
-            self._add_saved(record)
+            if not record.get("discovered"):
+                self._add_saved(record)
         self._add_found(sorted(groups) + live_pairs)
         for raw, (count, last_active) in groups.items():
             root = self.resolve(*raw)
@@ -153,7 +171,10 @@ class ProjectView:
                 for parent in ancestors(key, node)
             ):
                 continue
-            root = ProjectRoot(id=project_id(node, key), node=node, key=key, path=path)
+            pid = project_id(node, key)
+            root = ProjectRoot(
+                id=pid, node=node, key=key, path=path, record=self._discovered.get(pid)
+            )
             self._roots[(node, key)] = root
             self._by_id[root.id] = root
 
@@ -187,12 +208,22 @@ class ProjectView:
             return set(self._locations.get(None, set()))
         return set(self._locations.get(project, set()))
 
-    def projects(self, *, include_hidden: bool = False) -> list[dict[str, Any]]:
+    def projects(
+        self, *, include_hidden: bool = False, include_position: bool = False
+    ) -> list[dict[str, Any]]:
         """Every project as API objects, sorted for display."""
-        rows = [root.to_public() for root in self._roots.values()]
-        if not include_hidden:
-            rows = [row for row in rows if not row["hidden"]]
-        return sort_projects(rows)
+        rows = []
+        for root in self._roots.values():
+            row = root.to_public()
+            if include_hidden or not row["hidden"]:
+                if root.position is not None:
+                    row["position"] = root.position
+                rows.append(row)
+        ordered = sort_projects(rows)
+        if not include_position:
+            for row in ordered:
+                row.pop("position", None)
+        return ordered
 
 
 __all__ = ["UNASSIGNED", "ProjectRoot", "ProjectView", "sort_projects"]

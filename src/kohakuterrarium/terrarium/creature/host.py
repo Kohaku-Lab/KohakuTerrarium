@@ -38,6 +38,8 @@ from kohakuterrarium.core.turn import AgentEventStream, TurnResult
 from kohakuterrarium.external.access import selection_status
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
+from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
@@ -135,10 +137,26 @@ class Creature:
     _restoration_state: str = RESTORATION_ADDED
     _restoration_ready_event: "asyncio.Event | None" = None
     _restoration_task: "asyncio.Task[None] | None" = None
+    _input_loop_error_at: str | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
+    _turn_observer: TurnObserver | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     # ------------------------------------------------------------------
     # lifecycle
     # ------------------------------------------------------------------
+
+    def turn_status(self) -> dict[str, str | None] | None:
+        if self._turn_observer is None:
+            return None
+        try:
+            return self._turn_observer.read(
+                self.agent, input_failed_at=self._input_loop_error_at
+            )
+        except Exception:
+            return None
 
     def capture_context(self) -> ContextSnapshot:
         """Capture the underlying agent's immutable context snapshot."""
@@ -171,6 +189,11 @@ class Creature:
             self._restoration_state = RESTORATION_RESTORING
             try:
                 restore_listen_triggers(self)
+                if self._turn_observer is None:
+                    router = getattr(self.agent, "output_router", None)
+                    if isinstance(router, OutputRouter):
+                        self._turn_observer = TurnObserver()
+                        router.add_secondary(self._turn_observer)
                 await self.agent.start()
             except BaseException:
                 self._restoration_state = RESTORATION_ADDED
@@ -188,6 +211,7 @@ class Creature:
             self._running = True
             self._ever_started = True
             self._input_loop_error = None
+            self._input_loop_error_at = None
             self._killed = False
             self._restoration_state = RESTORATION_STARTED
             drive_input = getattr(self.agent, "_drive_input", None)
@@ -272,6 +296,7 @@ class Creature:
                 error=str(exc),
             )
             self._input_loop_error = exc
+            self._input_loop_error_at = utc_now()
         self._running = False
 
     async def stop(self, *, requested: bool = True) -> None:
@@ -626,6 +651,7 @@ class Creature:
         return {
             "agent_id": self.creature_id,
             "creature_id": self.creature_id,
+            "turn": self.turn_status(),
             "graph_id": self.graph_id,
             "name": self.name,
             "config_name": self.config_name,

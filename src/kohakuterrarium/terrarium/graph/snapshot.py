@@ -36,6 +36,8 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
+from kohakuterrarium.errors import ChannelRenameError
+from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.graph.leftovers import (
     distribute_leftovers,
     merge_into,
@@ -130,11 +132,30 @@ async def replay(engine: "Terrarium", graph_id: str) -> None:
         meta = store.load_meta()
     except Exception:  # pragma: no cover - defensive
         return
-    snap = meta.get(META_KEY)
-    if not isinstance(snap, dict):
-        return
     g = engine._topology.graphs.get(graph_id)
     if g is None:
+        return
+    registry = engine._environments[graph_id].shared_channels
+    records = meta.get("channel_renames", [])
+    applied = getattr(registry, "_replayed_channel_renames", 0)
+    for index, record in enumerate(records[applied:], start=applied):
+        try:
+            old, new = record["old"], record["new"]
+            if not isinstance(old, str) or not isinstance(new, str):
+                raise TypeError("Channel rename names must be strings")
+            if not new or new != new.strip() or len(new) > 64 or ":" in new:
+                raise TypeError("Invalid saved channel rename name")
+            if old in g.channels and new not in g.channels:
+                rename_live_channel(engine, graph_id, old, new, persist=False)
+        except (ChannelRenameError, KeyError, TypeError) as exc:
+            logger.warning(
+                "Skipping saved channel rename",
+                extra={"error": str(exc), "record_index": index},
+            )
+        finally:
+            registry._replayed_channel_renames = index + 1
+    snap = meta.get(META_KEY)
+    if not isinstance(snap, dict):
         return
     restoring = getattr(engine, "_restoring_topology_graphs", None)
     if restoring is None:

@@ -31,6 +31,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 
+from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
@@ -428,6 +429,17 @@ class MultiNodeTerrariumService(
     ) -> ChannelInfo:
         node_id = await self._resolve_graph_home(graph_id)
         return await self.service_for(node_id).add_channel(graph_id, name, description)
+
+    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
+        mixed = len(self._cluster_members_for(graph_id)) > 1
+        raise ChannelRenameError(
+            "mixed_node_unsupported" if mixed else "remote_node_unsupported",
+            (
+                "The session spans multiple nodes"
+                if mixed
+                else "The session is owned by a remote node"
+            ),
+        )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         node_id = await self._resolve_graph_home(graph_id)

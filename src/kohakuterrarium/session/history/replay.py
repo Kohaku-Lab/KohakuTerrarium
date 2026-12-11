@@ -651,6 +651,17 @@ def replay_conversation(
                     "tool_result_phase": "final",
                 }
             messages.append(message)
+        elif etype == "workspace_moved" and evt.get("notice"):
+            message = {"role": "user", "content": evt["notice"]}
+            if include_metadata:
+                message["metadata"] = {
+                    "kind": "workspace_moved",
+                    "origin_known": False,
+                }
+                event_id = evt.get("_source_event_id", evt.get("event_id"))
+                if isinstance(event_id, int):
+                    message["metadata"]["event_id"] = event_id
+            messages.append(message)
         elif etype == "system_prompt_set":
             messages.append({"role": "system", "content": evt.get("content", "")})
         elif etype in {"assistant_message", "assistant_image", "assistant_reasoning"}:

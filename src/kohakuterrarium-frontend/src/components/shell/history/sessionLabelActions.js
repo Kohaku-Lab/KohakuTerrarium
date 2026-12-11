@@ -6,6 +6,7 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import { sessionAPI } from "@/utils/api"
+import { useProjectsStore } from "@/stores/projects"
 
 function failure(t, err) {
   ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
@@ -29,7 +30,7 @@ export async function renameSession(t, key, current) {
   const text = await ask(t, t("lab.history.renamePrompt"), t("lab.history.rename"), current)
   if (text === null) return false
   try {
-    await sessionAPI.setTitle(key, text)
+    if (!(await useProjectsStore().renameSession(key, text))) return false
     ElMessage.success(t("lab.history.saved"))
     return true
   } catch (err) {

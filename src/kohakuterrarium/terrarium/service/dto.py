@@ -93,6 +93,7 @@ class CreatureInfo:
     # Running usage counters are telemetry, not identity: excluded from eq/hash.
     token_usage: dict[str, int] = field(default_factory=dict, compare=False)
     context_tokens: int = field(default=0, compare=False)
+    turn: dict[str, str | None] | None = field(default=None, compare=False)
 
 
 def _channel_message_to_dict(m: Any) -> dict[str, Any]:
@@ -137,7 +138,9 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
     config = getattr(creature, "config", None) or getattr(agent, "config", None)
     config_name = getattr(config, "name", "") if config is not None else ""
     tokens = token_snapshot(agent)
+    turn_status = getattr(creature, "turn_status", None)
     return CreatureInfo(
+        turn=turn_status() if callable(turn_status) else None,
         creature_id=creature.creature_id,
         name=creature.name,
         graph_id=creature.graph_id,

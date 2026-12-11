@@ -5,6 +5,7 @@ vi.mock("@/utils/api", () => ({
   sessionAPI: {
     listOpen: vi.fn(),
     endConversation: vi.fn(),
+    setTitle: vi.fn(),
   },
 }))
 
@@ -13,6 +14,7 @@ import { useConversationsStore } from "./conversations"
 import { useHostsStore } from "./hosts"
 import { useInstancesStore } from "./instances"
 import { useTabsStore } from "./tabs"
+import { useSessionTitle } from "@/composables/useSessionTitle"
 import { sessionAPI } from "@/utils/api"
 
 beforeEach(() => {
@@ -26,6 +28,34 @@ beforeEach(() => {
 })
 
 describe("conversations store", () => {
+  it("drops open snapshots crossing either end of a rename and accepts later server names", async () => {
+    const store = useConversationsStore()
+    const old = { id: "g", runtime_id: "g", saved_name: "saved", is_live: true, config_name: "Old" }
+    sessionAPI.listOpen.mockResolvedValue([old])
+    await store.fetchAll()
+    const title = useSessionTitle({ target: () => "g" })
+    const original = store.rows[0]
+    const first = promiseWithResolvers()
+    sessionAPI.listOpen.mockReturnValueOnce(first.promise)
+    const before = store.fetchAll()
+    const saving = promiseWithResolvers()
+    sessionAPI.setTitle.mockReturnValueOnce(saving.promise)
+    const rename = title.rename("New")
+    first.resolve([old])
+    await before
+    expect(store.rows[0]).toBe(original)
+    const during = promiseWithResolvers()
+    sessionAPI.listOpen.mockReturnValueOnce(during.promise)
+    const midflight = store.fetchAll()
+    saving.resolve({})
+    await rename
+    during.resolve([old])
+    await midflight
+    expect(title.label.value).toBe("New")
+    sessionAPI.listOpen.mockResolvedValue([{ ...old, title: "Later", config_name: "Later" }])
+    await store.fetchAll()
+    expect(title.label.value).toBe("Later")
+  })
   it("maps the backend list without guessing which historical rows are closed", async () => {
     const store = useConversationsStore()
     const tabs = useTabsStore()
@@ -35,6 +65,7 @@ describe("conversations store", () => {
         id: "saved-one",
         runtime_id: null,
         saved_name: "saved-one",
+        title: "My session",
         config_name: "Pvpn",
         type: "terrarium",
         status: "completed",
@@ -52,6 +83,7 @@ describe("conversations store", () => {
       expect.objectContaining({
         id: "saved-one",
         conversation_id: "saved-one",
+        title: "My session",
         runtime_id: null,
         config_name: "Pvpn",
         type: "terrarium",

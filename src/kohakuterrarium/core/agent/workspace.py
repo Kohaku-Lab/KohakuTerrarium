@@ -34,6 +34,7 @@ Constraints:
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.logging import get_logger
@@ -50,6 +51,43 @@ class WorkspaceController:
 
     def __init__(self, agent: "Agent") -> None:
         self._agent = agent
+        self.move_pending = False
+        self.move_boundary = None
+
+    def require_input_available(self) -> None:
+        if self.move_pending:
+            raise WorkspaceMoveError(
+                "pwd_change_pending",
+                "The session is waiting to change working directory",
+            )
+
+    def snapshot_runtime(self) -> tuple:
+        agent = self._agent
+        executor = agent.executor
+        manager = getattr(agent, "subagent_manager", None)
+        return (
+            executor._working_dir,
+            getattr(agent, "_path_guard", None),
+            getattr(executor, "_path_guard", None),
+            getattr(agent, "_file_read_state", None),
+            getattr(executor, "_file_read_state", None),
+            getattr(manager, "_working_dir", None),
+        )
+
+    def restore_runtime(self, state: tuple) -> None:
+        agent = self._agent
+        executor = agent.executor
+        (
+            executor._working_dir,
+            agent._path_guard,
+            executor._path_guard,
+            agent._file_read_state,
+            executor._file_read_state,
+            subagent_pwd,
+        ) = state
+        manager = getattr(agent, "subagent_manager", None)
+        if manager is not None:
+            manager._working_dir = subagent_pwd
 
     def get(self) -> str:
         """Return the agent's current resolved cwd as a string."""
@@ -61,16 +99,22 @@ class WorkspaceController:
 
     # ── Mutate ──────────────────────────────────────────────────
 
-    def set(self, new_path: str | Path) -> str:
+    def set(
+        self, new_path: str | Path, *, persist: bool = True, preserve_path: bool = False
+    ) -> str:
         """Switch the agent's cwd. Returns the resolved new path string.
 
         Raises:
             ValueError: ``new_path`` does not exist or is not a directory.
             RuntimeError: the agent is mid-turn (interrupt first).
         """
+        if persist:
+            self.require_input_available()
         if not new_path:
             raise ValueError("Working directory path is required")
-        resolved = Path(new_path).expanduser().resolve()
+        resolved = (
+            Path(new_path) if preserve_path else Path(new_path).expanduser().resolve()
+        )
         if not resolved.exists():
             raise ValueError(f"Working directory does not exist: {resolved}")
         if not resolved.is_dir():
@@ -93,8 +137,6 @@ class WorkspaceController:
         if executor is None:
             raise RuntimeError("Agent has no executor; cannot switch working dir.")
 
-        executor._working_dir = resolved
-
         # Rebuild path guard with the same mode the agent was created with.
         previous_guard = getattr(agent, "_path_guard", None)
         mode = getattr(previous_guard, "mode", None) or getattr(
@@ -103,20 +145,24 @@ class WorkspaceController:
         new_guard = PathBoundaryGuard(cwd=resolved, mode=mode)
         for path in getattr(previous_guard, "session_allowed_paths", ()):
             new_guard.allow_session_path(path)
+        new_state = FileReadState()
+        executor._working_dir = resolved
+        manager = getattr(agent, "subagent_manager", None)
+        if manager is not None:
+            manager._working_dir = resolved
         agent._path_guard = new_guard
         executor._path_guard = new_guard
 
         # Read-before-write tracking is path-keyed — entries under the old
         # tree are misleading after a switch. Replace, don't .clear(), so
         # any tool holding a stale reference doesn't keep mutating it.
-        new_state = FileReadState()
         agent._file_read_state = new_state
         executor._file_read_state = new_state
 
         # Persist via session-store meta. Resume reads ``meta["pwd"]`` and
         # process-cwds into it before reconstructing the agent.
         store = getattr(agent, "session_store", None)
-        if store is not None:
+        if persist and store is not None:
             try:
                 store.meta["pwd"] = str(resolved)
                 touch = getattr(store, "touch", None)

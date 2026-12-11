@@ -1,20 +1,65 @@
 import { describe, expect, it, vi } from "vitest"
-import { computed, ref } from "vue"
+import { computed, defineComponent, h, ref } from "vue"
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import SessionBar from "../bar/SessionBar.vue"
+import { useConversationsStore } from "@/stores/conversations"
+import { useProjectsStore } from "@/stores/projects"
+import { sessionAPI } from "@/utils/api"
 
-vi.mock("@/utils/uiPrefs", () => {
+vi.mock("@/utils/uiPrefs", async (importOriginal) => {
   const store = new Map()
   return {
+    ...(await importOriginal()),
     readLocalPref: (k) => store.get(k) ?? null,
     writeLocalPref: (k, v) => store.set(k, v),
   }
 })
 
-import { createSessionV2 } from "./sessionContext"
+import { createSessionV2, provideSessionV2 } from "./sessionContext"
 
 const make = (id = "s1") =>
   createSessionV2({ instance: computed(() => ({ id })), instanceId: ref(id), chat: {} })
 
 describe("session v2 context", () => {
+  it("renames the session from the header and shares its title with the caches", async () => {
+    setActivePinia(createPinia())
+    const conversations = useConversationsStore()
+    conversations.rows = [{ id: "c", runtime_id: "s1", saved_name: "saved" }]
+    const projects = useProjectsStore()
+    projects.sessions = { p: { rows: [{ name: "saved" }] } }
+    const setTitle = vi.spyOn(sessionAPI, "setTitle").mockResolvedValue({ data: {} })
+    const instance = ref({ id: "s1", config_name: "Config", creatures: [{ name: "Agent" }] })
+    const Host = defineComponent({
+      setup() {
+        provideSessionV2(createSessionV2({ instance, instanceId: ref("s1"), chat: {} }))
+      },
+      render: () => h(SessionBar),
+    })
+    const wrapper = mount(Host)
+    try {
+      expect(wrapper.text()).toContain("Config")
+      await wrapper.get(".font-semibold").trigger("dblclick")
+      await wrapper.get("input").setValue("New title")
+      await wrapper.get("input").trigger("keydown", { key: "Enter" })
+      expect(wrapper.find("input").exists()).toBe(false)
+      await flushPromises()
+      expect(setTitle).toHaveBeenCalledWith("saved", "New title")
+      expect(conversations.rows[0].title).toBe("New title")
+      expect(projects.sessions.p.rows[0].title).toBe("New title")
+      expect(wrapper.text()).toContain("New title")
+      conversations.rows[0].saved_name = null
+      conversations.rows[0].title = ""
+      instance.value.config_name = "Renamed agent"
+      await flushPromises()
+      expect(wrapper.text()).toContain("Renamed agent")
+      await wrapper.get(".font-semibold").trigger("dblclick")
+      expect(wrapper.find("input").exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      setTitle.mockRestore()
+    }
+  })
   it("keeps one widget open at a time and toggles it off on a second open", () => {
     const ctx = make()
     ctx.openWidget("agents")

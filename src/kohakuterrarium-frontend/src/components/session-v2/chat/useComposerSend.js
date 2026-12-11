@@ -16,10 +16,12 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand } from "@/stores/chat"
+import { useConversationsStore } from "@/stores/conversations"
 import { terrariumAPI } from "@/utils/api"
 import { buildMessageParts, formatBytes } from "@/utils/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
+import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 
 /** The draft key shared with the v1 chat panel, or "" without a session or conversation. */
 export function draftKeyFor(instanceId, tab) {
@@ -28,7 +30,14 @@ export function draftKeyFor(instanceId, tab) {
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)
 
-export function useComposerSend({ chat, tabKey, instance, attachments = ref([]), onSent }) {
+export function useComposerSend({
+  chat,
+  tabKey,
+  instance,
+  attachments = ref([]),
+  movePending = ref(false),
+  onSent,
+}) {
   const { t } = useI18n()
   const v2t = useV2T()
   const inputText = ref("")
@@ -158,7 +167,12 @@ export function useComposerSend({ chat, tabKey, instance, attachments = ref([]),
   }
 
   async function send() {
-    if (submitInFlight.value || (!inputText.value.trim() && attachments.value.length === 0)) return
+    if (
+      submitInFlight.value ||
+      movePending.value ||
+      (!inputText.value.trim() && attachments.value.length === 0)
+    )
+      return
     submitInFlight.value = true
     try {
       const sendTab = tabKey.value
@@ -247,10 +261,17 @@ export function useComposerSend({ chat, tabKey, instance, attachments = ref([]),
         return
       }
 
+      let clearedDraft = false
       try {
+        if (movePending.value) {
+          if (target.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
+          clearOwnedSlashTarget()
+          return
+        }
         const pending = chat.send(parts)
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
+          clearedDraft = true
           inputText.value = ""
           attachments.value = []
           persistDraft()
@@ -265,6 +286,27 @@ export function useComposerSend({ chat, tabKey, instance, attachments = ref([]),
           chat.releaseCommandResultContext(target.tabKey, target.resultContext)
         }
       } catch (err) {
+        if (isProjectMovePendingError(err)) {
+          if (target.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
+          if (sameSession()) {
+            if (
+              clearedDraft &&
+              composerRevision.value === revision &&
+              chat.activeTab === sendTab &&
+              tabKey.value === sendTab &&
+              !inputText.value &&
+              !attachments.value.length
+            ) {
+              inputText.value = sendText
+              attachments.value = sendAttachments
+              persistDraft()
+              nextTick(() => composerEl.value?.resize?.())
+            }
+            ElMessage.warning(t(PROJECT_MOVE_HINT))
+            void useConversationsStore().fetchAll({ force: true })
+          }
+          return
+        }
         console.error("Command failed:", err)
         if (!sameSession()) {
           chat.releaseCommandResultContext(target.tabKey, target.resultContext)

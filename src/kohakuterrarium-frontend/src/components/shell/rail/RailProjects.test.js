@@ -1,10 +1,17 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { useProjectsStore } from "@/stores/projects"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
-  projects: { list: vi.fn(), add: vi.fn(), update: vi.fn(), forget: vi.fn() },
-  sessions: { list: vi.fn(), listOpen: vi.fn(), endConversation: vi.fn() },
+  projects: {
+    list: vi.fn(),
+    add: vi.fn(),
+    update: vi.fn(),
+    forget: vi.fn(),
+    getSessionOrder: vi.fn(),
+  },
+  sessions: { list: vi.fn(), listOpen: vi.fn(), endConversation: vi.fn(), setTitle: vi.fn() },
 }))
 const messages = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), prompt: vi.fn() }))
 
@@ -91,6 +98,7 @@ beforeEach(() => {
     if (!includeHidden) list.projects = list.projects.filter((p) => !p.hidden)
     return list
   })
+  api.projects.getSessionOrder.mockResolvedValue({ order: [] })
   api.projects.update.mockImplementation(async (id, patch) => ({
     ...server.projects.find((p) => p.id === id),
     ...patch,
@@ -112,7 +120,7 @@ afterEach(() => {
 })
 
 describe("RailProjects: list", () => {
-  it("shows projects in the server's order with counts, path tooltip and the No project bucket", async () => {
+  it("shows projects in server order with counts and tooltips, without a No project row", async () => {
     const w = mountRail()
     await flushPromises()
     expect(api.projects.list).toHaveBeenCalledWith({ includeHidden: false })
@@ -132,10 +140,7 @@ describe("RailProjects: list", () => {
       "lab.rail.projects.missing",
     )
 
-    await w.find('[data-test="projects-none"]').trigger("click")
-    const tabs = useTabsStore()
-    expect(tabs.activeId).toBe("saved-sessions")
-    expect(tabs.byId["saved-sessions"].project).toBe("none")
+    expect(w.find('[data-test="projects-none"]').exists()).toBe(false)
     w.unmount()
   })
 
@@ -179,7 +184,7 @@ describe("RailProjects: list", () => {
 })
 
 describe("RailProjects: a project's sessions", () => {
-  it("expands to its newest sessions, marks running ones, opens them, and shows all in History", async () => {
+  it("expands to its sessions, marks live ones, and opens both kinds", async () => {
     const w = mountRail()
     await flushPromises()
     const conversations = useConversationsStore()
@@ -197,12 +202,7 @@ describe("RailProjects: a project's sessions", () => {
     expect(projectRow(w, "busy").find('[data-test="project-sessions"]').exists()).toBe(false)
     await projectRow(w, "busy").find('[data-test="project-row"]').trigger("click")
     await flushPromises()
-    expect(api.sessions.list).toHaveBeenCalledWith({
-      project: "busy",
-      limit: 10,
-      sort: "last_active",
-      order: "desc",
-    })
+    expect(api.sessions.list).toHaveBeenCalledWith(expect.objectContaining({ project: "busy" }))
     const live = projectRow(w, "busy").find('[data-test="project-session-live_s"]')
     const old = projectRow(w, "busy").find('[data-test="project-session-old_s"]')
     expect(live.text()).toContain("Live one")
@@ -232,8 +232,7 @@ describe("RailProjects: a project's sessions", () => {
     await flushPromises()
     expect(messages.error).toHaveBeenCalledWith("sessions.resumeFailed")
 
-    await projectRow(w, "busy").find('[data-test="project-show-all"]').trigger("click")
-    expect(tabs.byId["saved-sessions"].project).toBe("busy")
+    expect(projectRow(w, "busy").find('[data-test="project-show-all"]').exists()).toBe(false)
     expect(JSON.parse(localStorage.getItem("kt.rail.projects.expanded"))).toEqual(["busy"])
 
     await projectRow(w, "busy").find('[data-test="project-row"]').trigger("click")
@@ -284,6 +283,58 @@ describe("RailProjects: a project's sessions", () => {
 })
 
 describe("RailProjects: actions", () => {
+  it("renames project and saved session names inline and updates the cache", async () => {
+    api.sessions.setTitle.mockResolvedValue({})
+    api.sessions.list.mockResolvedValue({
+      sessions: [{ name: "saved.kohakutr", title: "Saved", project_id: "demo" }],
+    })
+    server.projects = [P("demo")]
+    const w = mountRail()
+    await flushPromises()
+    expect(w.find(".i-carbon-chevron-down, .i-carbon-chevron-right").exists()).toBe(false)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const toggle = vi.spyOn(useProjectsStore(), "toggleExpanded")
+    await w.get('[data-test="project-name"]').trigger("click", { detail: 1 })
+    await w.get('[data-test="project-name"]').trigger("click", { detail: 2 })
+    await w.get('[data-test="project-name"]').trigger("dblclick")
+    await vi.advanceTimersByTimeAsync(100)
+    expect(toggle).not.toHaveBeenCalled()
+    expect(w.get('[data-test="project-row"]').attributes("draggable"), "project edit drag").toBe(
+      "false",
+    )
+    await w.get("input").setValue("Renamed project")
+    await w.get("input").trigger("keydown", { key: "Enter" })
+    await flushPromises()
+    expect(api.projects.update).toHaveBeenCalledWith("demo", { name: "Renamed project" })
+    expect(w.get('[data-test="project-name"]').text()).toBe("Renamed project")
+    await w.get('[data-test="project-name"]').trigger("click", { detail: 1 })
+    expect(toggle).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(99)
+    expect(toggle).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(toggle).toHaveBeenCalledExactlyOnceWith("demo")
+    await w.get('[data-test="project-row"]').trigger("click")
+    expect(toggle).toHaveBeenCalledTimes(2)
+    await w.get('[data-test="project-row"] > span.shrink-0').trigger("click")
+    expect(toggle).toHaveBeenCalledTimes(3)
+    vi.useRealTimers()
+    await flushPromises()
+    const saved = w.get('[data-test="project-session-saved.kohakutr"]')
+    vi.spyOn(useTabsStore(), "createSession").mockReturnValueOnce(new Promise(() => {}))
+    await saved.get(".text-warm-700").trigger("click")
+    await saved.get(".text-warm-700").trigger("click", { detail: 2 })
+    expect(saved.get("button").attributes("disabled")).toBeUndefined()
+    await saved.get(".text-warm-700").trigger("dblclick")
+    expect(saved.attributes("draggable"), "saved edit drag").toBe("false")
+    await saved.get("input").setValue("New title")
+    await saved.get("input").trigger("blur")
+    await flushPromises()
+    expect(api.sessions.setTitle).toHaveBeenCalledExactlyOnceWith("saved.kohakutr", "New title")
+    expect(useProjectsStore().sessions.demo.rows[0].title).toBe("New title")
+    expect(saved.text()).toContain("New title")
+    w.unmount()
+  })
+
   it("anchors the keyboard more button above the compact drawer and flips a row menu at the pointer", async () => {
     const w = mountRail()
     await flushPromises()

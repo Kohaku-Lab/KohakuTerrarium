@@ -1,8 +1,10 @@
 """Expose session channel and graph-topology operations."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_connect_target_id,
@@ -22,6 +24,12 @@ class ConnectPayload(BaseModel):
     receiver: str
     channel: str | None = None
     channel_type: str = "queue"
+
+
+class RenameChannelPayload(BaseModel):
+    """The new name of a live shared channel."""
+
+    name: str
 
 
 class DisconnectPayload(BaseModel):
@@ -119,6 +127,28 @@ async def get_session_channel(
     if info is None:
         raise HTTPException(404, f"Channel not found: {channel}")
     return info
+
+
+@router.post("/{session_id}/channels/{channel}/rename")
+async def rename_session_channel(
+    session_id: str,
+    channel: str,
+    req: RenameChannelPayload,
+    service: TerrariumService = Depends(get_service),
+):
+    """Rename a shared channel in a local live session."""
+    if await service.get_graph(session_id) is None:
+        raise HTTPException(404, f"session {session_id!r} not found")
+    channels = await service.list_channels(session_id)
+    if not any(info.name == channel for info in channels):
+        raise HTTPException(404, f"channel {channel!r} not found")
+    name = req.name.strip()
+    if not name or len(name) > 64 or ":" in name:
+        raise HTTPException(400, "Channel name must contain 1–64 characters and no ':'")
+    try:
+        return await topology_lib.rename_channel(service, session_id, channel, name)
+    except ChannelRenameError as exc:
+        return JSONResponse(status_code=409, content=exc.payload())
 
 
 @router.delete("/{session_id}/channels/{channel}")

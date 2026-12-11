@@ -42,6 +42,28 @@ class ConflictError(KTError):
     """The operation conflicts with existing state."""
 
 
+class ChannelRenameError(ConflictError):
+    """A live channel rename conflicts with the session state."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+    def payload(self) -> dict[str, str]:
+        return {"code": self.code, "detail": str(self)}
+
+
+class WorkspaceMoveError(ConflictError):
+    """A session workspace move was refused or is still in progress."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+    def payload(self) -> dict[str, str]:
+        return {"code": self.code, "detail": str(self)}
+
+
 class PluginToolConflictError(ConflictError, ValueError):
     """A plugin contributed a tool whose name is already taken."""
 

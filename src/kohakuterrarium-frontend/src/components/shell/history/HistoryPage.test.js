@@ -323,6 +323,7 @@ describe("HistoryPage: what each session is", () => {
     await flushPromises()
     expect(messages.prompt.mock.calls[0][2]).toMatchObject({ inputValue: "Nightly triage" })
     expect(api.setTitle).toHaveBeenCalledWith("pair_3d736342", "Triage night")
+    expect(messages.success).toHaveBeenCalledWith("lab.history.saved")
     expect(api.list).toHaveBeenLastCalledWith(expect.objectContaining({ refresh: true }))
     messages.prompt.mockRejectedValueOnce(new Error("cancel"))
     await row(w, "pair_3d736342").find('[data-cmd="editSummary"]').trigger("click")
@@ -335,11 +336,15 @@ describe("HistoryPage: what each session is", () => {
     await row(w, "pair_3d736342").find('[data-cmd="regenerate"]').trigger("click")
     await flushPromises()
     expect(api.refreshSummary).toHaveBeenCalledWith("pair_3d736342")
+    const listCalls = api.list.mock.calls.length
+    const successCalls = messages.success.mock.calls.length
     api.setTitle.mockRejectedValueOnce({ response: { data: { detail: "locked" } } })
     messages.prompt.mockResolvedValueOnce({ value: "x" })
     await row(w, "pair_3d736342").find('[data-cmd="rename"]').trigger("click")
     await flushPromises()
     expect(messages.error).toHaveBeenCalledWith("locked")
+    expect(messages.success).toHaveBeenCalledTimes(successCalls)
+    expect(api.list).toHaveBeenCalledTimes(listCalls)
   })
 })
 

@@ -104,7 +104,7 @@ async function mountPage(kind = "live") {
   else await chat.initHistoryPage("root", { kind: "saved", sessionName: "saved" })
   await mountPanel(kind)
 }
-async function mountPanel(kind = "live") {
+async function mountPanel(kind = "live", { stubMessages = true } = {}) {
   wrapper = mount(ChatPanel, {
     attachTo: document.body,
     props: {
@@ -113,7 +113,7 @@ async function mountPanel(kind = "live") {
     },
     global: {
       stubs: {
-        ChatMessage: {
+        ChatMessage: stubMessages && {
           props: ["message"],
           template:
             '<div>{{ message.content || message.parts?.map(p => p.content).join("") }}</div>',
@@ -411,6 +411,78 @@ describe("bounded initial tail fill, source currency, and scroll intent", () => 
 })
 
 describe("connected paged history and reset", () => {
+  it("renders a workspace move once in place as a system line live and after reopening", async () => {
+    const text = "工作目录已从 C:\\old 改为 C:\\new"
+    const move = {
+      type: "workspace_moved",
+      event_id: 4,
+      notice: `[system] ${text}`,
+      agent: "root",
+      source: "root",
+    }
+    const before = page(2, 1)
+    const response = { type: "text", event_id: 3, content: "Finishing up", _history_key: "e:3" }
+    const notice = { ...move, _history_key: "e:4" }
+    const head = page(3, 2, false, { events: [response, notice] })
+    const reopened = page(1, 5, false)
+    reopened.events.splice(2, 2, response, notice)
+    const snapshot = page(1, 0, false, {
+      messages: [
+        { role: "user", content: "message 1", _history_key: "s:1" },
+        {
+          role: "user",
+          kind: move.type,
+          event_id: move.event_id,
+          content: move.notice,
+          _history_key: "s:2",
+        },
+        { role: "user", content: "[system] message 3", _history_key: "s:3" },
+      ],
+    })
+    snapshot.history_page.stream = "snapshot"
+    const history = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(head)
+      .mockResolvedValueOnce(page(1, 1, false))
+      .mockResolvedValueOnce(reopened)
+      .mockResolvedValueOnce(snapshot)
+    await chat.initHistoryPage("root")
+    await mountPanel("live", { stubMessages: false })
+
+    chat._onMessage({ type: response.type, source: "root", content: response.content })
+    const assistant = chat.messagesByTab.root.at(-1)
+    expect(assistant._streaming).toBe(true)
+    chat._onMessage(move)
+    chat._onMessage(move)
+    expect(assistant._streaming).toBe(false)
+    expect(assistant.parts[0]._streaming).toBe(false)
+    await flushPromises()
+    const lines = () => wrapper.findAll(".kt-conversation-system").map((row) => row.text())
+    expect(lines()).toEqual([text])
+    expect(ids().at(-1)).toBe("workspace_moved_4")
+
+    await chat.prefetchOlderHistory("root")
+    expect(chat.materializeOlderHistory("root").applied).toBe(true)
+    await flushPromises()
+    expect(lines()).toEqual([text])
+    expect(ids()).toEqual(["h_e:1", "h_e:2", "h_e:3", "workspace_moved_4"])
+
+    await chat.initHistoryPage("root")
+    chat._onMessage(move)
+    await flushPromises()
+    expect(lines()).toEqual([text])
+    expect(ids()).toEqual(["h_e:1", "h_e:2", "h_e:3", "workspace_moved_4", "h_e:5"])
+
+    await chat.initHistoryPage("root")
+    chat._onMessage(move)
+    await flushPromises()
+    expect(history).toHaveBeenCalledTimes(5)
+    expect(lines()).toEqual([text])
+    expect(ids()).toEqual(["s:1", "workspace_moved_4", "s:3"])
+    expect(chat.messagesByTab.root.map((row) => row.role)).toEqual(["user", "system", "user"])
+  })
+
   it("offers bounded recovery after an older response invalidates the source", async () => {
     const reset = page(0, 0)
     reset.history_page.reset_required = true

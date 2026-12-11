@@ -30,6 +30,30 @@ def test_channel_values_are_read_only_for_page(store, monkeypatch):
     assert [item["content"] for item in page["messages"]] == ["8", "9"]
     assert len({item["_history_key"] for item in page["messages"]}) == 2
     assert hp.decode_cursor(page["history_page"]["before"]).ref == "room:m000008"
+    store.meta["channel_renames"] = [
+        {"old": "room", "new": "renamed", "upto": 10, "ts": 1}
+    ]
+    inherited = history_page_from_store(store, "s", "s", "ch:renamed", limit=2)
+    assert [item["content"] for item in inherited["messages"]] == ["8", "9"]
+    store.save_channel_message("renamed", {"content": "10"})
+    store.save_channel_message("room", {"content": "reused"})
+    boundary = hp.page_channel_store(store, "renamed", session_id="s", limit=2)
+    assert [item["content"] for item in boundary["items"]] == ["9", "10"]
+    assert hp.decode_cursor(boundary["history_page"]["before"]).ref == "room:m000009"
+    older = hp.page_channel_store(
+        store,
+        "renamed",
+        session_id="s",
+        limit=2,
+        before=boundary["history_page"]["after"],
+    )
+    assert [item["content"] for item in older["items"]] == ["8", "9"]
+    newer = hp.page_channel_store(
+        store, "renamed", session_id="s", limit=2, after=older["history_page"]["after"]
+    )
+    assert [item["content"] for item in newer["items"]] == ["10"]
+    assert not newer["history_page"]["reset_required"]
+    assert hp.decode_cursor(newer["history_page"]["after"]).ref == "renamed:m000000"
 
 
 def test_snapshot_fallback_only_for_initial_request(store):
@@ -79,7 +103,11 @@ def test_full_detail_roundtrip_and_stale_record(store, monkeypatch, stream, targ
     if stream == "events":
         store.append_event(target, "text", {"content": content})
     elif stream == "channel":
-        store.save_channel_message("room", {"content": content})
+        store.save_channel_message("old-room", {"content": content})
+        store.meta["channel_renames"] = [
+            {"old": "old-room", "new": "room", "upto": 1, "ts": 1}
+        ]
+        store.save_channel_message("old-room", {"content": "later lifetime"})
     else:
         store.save_conversation(target, [{"role": "user", "content": content}])
     page = history_page_from_store(store, "s", "s", target, stream=stream)
@@ -100,7 +128,7 @@ def test_full_detail_roundtrip_and_stale_record(store, monkeypatch, stream, targ
     with pytest.raises(hp.HistoryPagingError):
         history_detail(store, "ch:other" if stream == "channel" else "other", **kwargs)
     cursor = hp.decode_cursor(kwargs["ref"])
-    for bad_ref in ("../secret", "other:e000000", "-1"):
+    for bad_ref in ("../secret", "other:e000000", "-1", "old-room:m000001"):
         with pytest.raises(hp.HistoryPagingError):
             history_detail(
                 store,

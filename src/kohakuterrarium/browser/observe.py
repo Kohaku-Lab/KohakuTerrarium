@@ -3,7 +3,9 @@
 Raw snapshot text (secrets redacted, then cut at ``RAW_SNAPSHOT_MAX_CHARS``) →
 ``snapshot.parse`` → per-frame hidden-text probe → ``hidden.apply_probe`` →
 ``snapshot.clean``. An ``iframe`` line whose frame shows another origin than
-the page gets ``[origin=...]``. The CPU-heavy steps run in a worker thread. A
+the page gets ``[origin=...]``. Playwright's automatic ``- /baseURI:`` props
+on iframe lines carry the full frame URL and query, so they are dropped. The
+CPU-heavy steps run in a worker thread. A
 probe that fails or times out never fails the observation; it leaves a note
 instead and every text-field value is withheld, since the snapshot carries
 password values the probe would have redacted. A failed frame read only
@@ -104,11 +106,16 @@ def _fresh(text: str, limit: int, redact: Redact | None) -> dict[str, tuple[str,
 
 
 def _mark_frames(nodes: list[snap.Node], origins: dict[str, str]) -> list[snap.Node]:
+    """Annotate frame origins, omitting their generated full-URL metadata."""
     out = []
     for node in nodes:
         origin = origins.get(node.uid or "") if node.role == "iframe" else None
         attrs = node.attrs + ((("origin", origin),) if origin else ())
         children = _mark_frames(node.children, origins)
+        if node.role == "iframe":
+            children = [
+                c for c in children if not (c.kind == "prop" and c.role == "/baseURI")
+            ]
         out.append(replace(node, attrs=attrs, children=children))
     return out
 
@@ -150,7 +157,7 @@ def _process(
     origins = _origins(views, page_origin, redact)
     outcome = apply_probe(raw, ProbeResult.merge(results))
     nodes = withhold_field_values(outcome.nodes) if withhold else outcome.nodes
-    nodes = _mark_frames(nodes, origins) if origins else nodes
+    nodes = _mark_frames(nodes, origins)
     return {
         "raw": raw,
         "nodes": snap.clean(nodes),

@@ -7,6 +7,7 @@ import RailContextMenu from "@/components/shell/RailContextMenu.vue"
 import RailItem from "@/components/shell/RailItem.vue"
 import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
+import { sessionAPI } from "@/utils/api"
 import { CHOICE_EVENT } from "@/utils/nativeMenu"
 
 const liveInstance = {
@@ -35,6 +36,25 @@ afterEach(() => {
 })
 
 describe("RailItem endConversation", () => {
+  it("renames a live saved title and disables unsaved rename", async () => {
+    vi.spyOn(sessionAPI, "setTitle").mockResolvedValue({})
+    const instance = { ...liveInstance, saved_name: "run.kohakutr", title: "Old title" }
+    useConversationsStore().rows = [instance]
+    wrapper = mount(RailItem, { props: { instance: useConversationsStore().rows[0] } })
+    await wrapper.get(".kt-text-body").trigger("dblclick")
+    expect(wrapper.attributes("draggable")).toBe("false")
+    await wrapper.get("input").setValue("New live title")
+    await wrapper.get("input").trigger("keydown", { key: "Enter" })
+    await flushPromises()
+    expect(sessionAPI.setTitle).toHaveBeenCalledExactlyOnceWith("run.kohakutr", "New live title")
+    expect(useConversationsStore().rows[0].title).toBe("New live title")
+    expect(wrapper.get(".kt-text-body").text()).toBe("New live title")
+    wrapper.unmount()
+    wrapper = mount(RailItem, { props: { instance: liveInstance } })
+    await wrapper.get(".kt-text-body").trigger("dblclick")
+    expect(wrapper.find("input").exists()).toBe(false)
+  })
+
   it.each(["confirm", "cancel", "close"])(
     "confirms through ElMessageBox (%s) from the in-page menu",
     async (decision) => {

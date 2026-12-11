@@ -30,6 +30,7 @@ from kohakuterrarium.core.compact.branch import (
     is_summary_message,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
@@ -294,13 +295,13 @@ class AgentMessagesMixin:
         source, resolved_idx = prepare_mutation_prefix(self, source, resolved_idx)
         msgs = source.conversation.get_messages()
         target = msgs[resolved_idx]
-        if target.role != "user":
+        if not is_user_turn_message(target):
             logger.warning("Can only edit user messages", role=target.role)
             return False
         # Compute the user-message position so we can map back to a
         # turn_index in the event log.
         resolved_user_position = (
-            sum(1 for m in msgs[: resolved_idx + 1] if m.role == "user") - 1
+            sum(1 for m in msgs[: resolved_idx + 1] if is_user_turn_message(m)) - 1
         )
         resolved_turn = turn_index or target.metadata.get("turn_index")
         if resolved_turn is None:

@@ -35,6 +35,7 @@ from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.session.history.paging import page_channel_store
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -248,8 +249,14 @@ class TestRuntimeTopologyResume:
             "name: inheriting\ninput: {type: none}\noutput: {type: none}\n",
             encoding="utf-8",
         )
+        worker_pwd = tmp_path / ".worktrees" / "worker"
+        worker_pwd.mkdir(parents=True)
         result = await GroupSpawnChildTool()._execute(
-            {"config_ref": str(child_path), "name": "inherited-worker"},
+            {
+                "config_ref": str(child_path),
+                "name": "inherited-worker",
+                "pwd": str(worker_pwd),
+            },
             context=ToolContext(
                 agent_name=parent.name,
                 session=parent.agent.session,
@@ -271,11 +278,22 @@ class TestRuntimeTopologyResume:
         await service.add_channel(gid, "manual_chat", "user-added at runtime")
         await service.connect("alice", "bob", channel="manual_chat")
 
+        await service.send_channel_message(gid, "manual_chat", "before rename")
+        await service.rename_channel(gid, "manual_chat", "renamed_chat")
+        renamed_page = await store.run(
+            page_channel_store, store, "renamed_chat", session_id=gid
+        )
+        assert [row["content"] for row in renamed_page["items"]] == ["before rename"]
+        await service.send_channel_message(gid, "renamed_chat", "after rename")
+        assert [
+            row["content"] for row in await service.channel_history(gid, "renamed_chat")
+        ] == ["before rename", "after rename"]
+
         # Pre-shutdown sanity: live engine has the wiring.
         info_alice = await service.get_creature_info("alice")
         info_bob = await service.get_creature_info("bob")
-        assert "manual_chat" in info_alice.send_channels
-        assert "manual_chat" in info_bob.listen_channels
+        assert "renamed_chat" in info_alice.send_channels
+        assert "renamed_chat" in info_bob.listen_channels
 
         store.flush()
         await engine1.shutdown()
@@ -286,7 +304,9 @@ class TestRuntimeTopologyResume:
         # ``adopt_session`` may mint a fresh graph_id (apply_recipe
         # generates them); the saved-session identity check happens
         # via the saved meta's ``agents`` list rather than gid equality.
-        sid = await engine2.adopt_session(store_path, pwd=str(tmp_path))
+        sid = await engine2.adopt_session(store_path)
+        assert engine2._session_stores[sid].meta["pwd"] == str(tmp_path)
+        assert engine2.get_creature(child_id).build_pwd == str(worker_pwd)
 
         service2 = LocalTerrariumService(engine2)
         chans = await service2.list_channels(sid)
@@ -300,20 +320,32 @@ class TestRuntimeTopologyResume:
             assert restored.llm.reasoning_effort == "low"
             assert restored.compact_manager.config.max_tokens == 400000
 
+        resumed_page = page_channel_store(
+            engine2._session_stores[sid], "renamed_chat", session_id=sid
+        )
+        assert [row["content"] for row in resumed_page["items"]] == [
+            "before rename",
+            "after rename",
+        ]
+        assert all(
+            row["data"].get("channel_name") != "manual_chat"
+            for row in engine2._session_stores[sid].load_triggers("bob")
+        )
         await engine2.shutdown()
 
         # THE GAP: pre-fix, "manual_chat" disappears and alice / bob
         # come back without the wiring. These asserts pin the desired
         # post-fix behaviour.
-        assert "manual_chat" in chan_names, (
+        assert "manual_chat" not in chan_names
+        assert "renamed_chat" in chan_names, (
             f"runtime-added channel did not survive resume; "
             f"channels after resume = {chan_names!r}"
         )
-        assert "manual_chat" in info_alice2.send_channels, (
+        assert "renamed_chat" in info_alice2.send_channels, (
             f"alice wiring lost after resume; send_channels = "
             f"{info_alice2.send_channels!r}"
         )
-        assert "manual_chat" in info_bob2.listen_channels, (
+        assert "renamed_chat" in info_bob2.listen_channels, (
             f"bob wiring lost after resume; listen_channels = "
             f"{info_bob2.listen_channels!r}"
         )
@@ -328,7 +360,9 @@ class TestRuntimeTopologyResume:
         # restore (channels written while edges were still empty), so
         # the wiring survived cycle 1 but vanished on cycle 2.
         engine3 = Terrarium(pwd=str(tmp_path), session_dir=str(sess_dir))
-        sid3 = await engine3.adopt_session(store_path, pwd=str(tmp_path))
+        sid3 = await engine3.adopt_session(store_path)
+        assert engine3._session_stores[sid3].meta["pwd"] == str(tmp_path)
+        assert engine3.get_creature(child_id).build_pwd == str(worker_pwd)
 
         service3 = LocalTerrariumService(engine3)
         chans3 = {c.name for c in await service3.list_channels(sid3)}
@@ -344,13 +378,13 @@ class TestRuntimeTopologyResume:
         await engine3.shutdown()
 
         assert (
-            "manual_chat" in chans3
+            "renamed_chat" in chans3
         ), f"channel lost on SECOND resume; channels = {chans3!r}"
-        assert "manual_chat" in info_alice3.send_channels, (
+        assert "renamed_chat" in info_alice3.send_channels, (
             f"alice wiring lost on SECOND resume; send_channels = "
             f"{info_alice3.send_channels!r}"
         )
-        assert "manual_chat" in info_bob3.listen_channels, (
+        assert "renamed_chat" in info_bob3.listen_channels, (
             f"bob wiring lost on SECOND resume; listen_channels = "
             f"{info_bob3.listen_channels!r}"
         )

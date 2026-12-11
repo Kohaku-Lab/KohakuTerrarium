@@ -1,6 +1,8 @@
 """Per-creature slash command and inventory routes."""
 
 from fastapi import APIRouter, Depends, HTTPException
+
+from kohakuterrarium.api.routes.sessions_v2.creatures.chat import require_chat_workspace
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
@@ -54,6 +56,9 @@ async def execute_creature_command(
     resolved = await resolve_creature_id(service, creature_id, session_id)
     principal, is_operator = _command_authority(connection, user)
     try:
+        tokens = body.command.strip().lstrip("/").lower().split(maxsplit=1)
+        if tokens and tokens[0] in {"edit", "regen", "regenerate", "retry"}:
+            require_chat_workspace(service, resolved)
         return await service.execute_command(
             resolved,
             body.command,

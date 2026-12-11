@@ -352,6 +352,8 @@ class StreamOutput(OutputModule):
                 self._put({"type": "model_recovery", **event.payload})
             case "tool_args_progress":
                 self._put({"type": "tool_args_progress", **event.payload})
+            case "workspace_moved":
+                self._put({"type": "workspace_moved", **event.payload})
             case "text":
                 content = event.content
                 if isinstance(content, str) and content:

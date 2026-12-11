@@ -26,9 +26,12 @@
 
 import { computed, inject, provide, ref, shallowRef } from "vue"
 
+import { agentAPI, terrariumAPI } from "@/utils/api"
+import { getRuntimeScope } from "@/stores/runtimeScope"
 import { chatViewState } from "@/components/chat/chatRenderWindow"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
+import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
 
 const KEY = Symbol("kt-session-v2")
@@ -71,6 +74,87 @@ export function createSessionV2({
     chat,
     focused,
     sessionId: computed(() => instance.value?.graph_id || instance.value?.id || instanceId.value),
+    canRenameChannel(channel) {
+      const current = instance.value
+      const local = !current?.home_node || current.home_node === "_host"
+      return (
+        !!current &&
+        current.state !== "paused" &&
+        current.is_live !== false &&
+        local &&
+        (current.creatures || []).every((c) => !c.home_node || c.home_node === "_host") &&
+        visibleChannels(current).some((c) => c.name === channel?.name)
+      )
+    },
+    async renameChannel(channel, name) {
+      const current = instance.value
+      const scope = getRuntimeScope()
+      const viewId = instanceId.value
+      if (!this.canRenameChannel(channel)) return false
+      const oldName = channel.name
+      const sid = current.graph_id || current.id || instanceId.value
+      const result = await terrariumAPI.renameChannel(sid, oldName, name)
+      if (
+        scope !== getRuntimeScope() ||
+        viewId !== instanceId.value ||
+        sid !== (instance.value?.graph_id || instance.value?.id || instanceId.value)
+      )
+        return false
+      const latest = instance.value
+      const canonical = result?.name || name
+      chat.retarget(`ch:${oldName}`, `ch:${canonical}`)
+      for (const row of latest.channels || []) if (row.name === oldName) row.name = canonical
+      for (const creature of latest.creatures || []) {
+        for (const field of ["listen_channels", "send_channels"]) {
+          if (creature[field])
+            creature[field] = creature[field].map((value) =>
+              value === oldName ? canonical : value,
+            )
+        }
+      }
+      if (side.value?.kind === "peek" && side.value.payload.key === `ch:${oldName}`)
+        side.value = { ...side.value, payload: { ...side.value.payload, key: `ch:${canonical}` } }
+      await this.refresh()
+      return true
+    },
+    canRenameCreature(creature) {
+      const current = instance.value
+      return (
+        !!current &&
+        current.state !== "paused" &&
+        current.is_live !== false &&
+        !!(creature?.creature_id || creature?.id || (current.type === "creature" && current.id))
+      )
+    },
+    async renameCreature(creature, name) {
+      const current = instance.value
+      const scope = getRuntimeScope()
+      const viewId = instanceId.value
+      if (!current || current.state === "paused" || current.is_live === false) return false
+      const oldName = creature.name
+      const id = creature.creature_id || creature.id
+      const sid = current.graph_id || current.id || instanceId.value
+      const result =
+        current.type === "creature"
+          ? await agentAPI.rename(id || current.id, name)
+          : await agentAPI.renameWithin(sid, id, name)
+      if (
+        scope !== getRuntimeScope() ||
+        viewId !== instanceId.value ||
+        sid !== (instance.value?.graph_id || instance.value?.id || instanceId.value)
+      )
+        return false
+      const latest = instance.value
+      const canonical = result?.name || name
+      chat.retarget(oldName, canonical)
+      for (const row of latest.creatures || []) {
+        if (row === creature || (id && (row.creature_id || row.id) === id)) row.name = canonical
+      }
+      if (latest.root_name === oldName) latest.root_name = canonical
+      if (latest.root?.name === oldName) latest.root.name = canonical
+      await this.refresh()
+      return true
+    },
     /** Reload the shown instance after a mutation; failures are swallowed (the poll retries). */
     async refresh() {
       try {

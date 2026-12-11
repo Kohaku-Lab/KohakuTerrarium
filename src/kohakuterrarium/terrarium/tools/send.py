@@ -201,7 +201,40 @@ class SendChannelTool(BaseTool):
             return err("'channel' and 'message' are required")
         graph = gctx.graph
         if channel_name not in graph.channels:
-            return missing_channel_error(graph, channel_name)
+            missing = missing_channel_error(graph, channel_name)
+            store = getattr(gctx.engine, "_session_stores", {}).get(graph.graph_id)
+            records = store.load_meta().get("channel_renames", []) if store else []
+            environment = gctx.engine._environments.get(graph.graph_id)
+            registry = getattr(environment, "shared_channels", None)
+            renamed = channel_name
+            if store is not None:
+                last = next(
+                    (
+                        index
+                        for index in range(len(records) - 1, -1, -1)
+                        if isinstance(records[index], dict)
+                        and records[index].get("old") == channel_name
+                    ),
+                    None,
+                )
+                if last is not None:
+                    renamed = records[last].get("new")
+                    for record in records[last + 1 :]:
+                        if isinstance(record, dict) and record.get("old") == renamed:
+                            renamed = record.get("new")
+            else:
+                renamed = getattr(registry, "_channel_renames", {}).get(
+                    channel_name, channel_name
+                )
+            if (
+                isinstance(renamed, str)
+                and renamed != channel_name
+                and renamed in graph.channels
+            ):
+                return err(
+                    f"channel {channel_name!r} was renamed to {renamed!r}. {missing.error}"
+                )
+            return missing
         try:
             sends = graph.send_edges[gctx.caller.creature_id]
         except (AttributeError, KeyError, TypeError):

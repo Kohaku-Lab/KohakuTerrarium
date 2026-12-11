@@ -4,15 +4,15 @@
  * never marks it busy.
  */
 
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
 import ConversationRail from "./ConversationRail.vue"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 
-function mountRail(chatState) {
+function mountRail(chatState, instanceState = {}, configure = () => {}) {
   const chat = reactive({
     activeTab: "idle",
     unreadCounts: {},
@@ -29,10 +29,13 @@ function mountRail(chatState) {
       { name: "idle", running: true },
     ],
     channels: [],
+    ...instanceState,
   })
   const Host = defineComponent({
     setup() {
-      provideSessionV2(createSessionV2({ instance, instanceId: ref("g1"), chat }))
+      const ctx = createSessionV2({ instance, instanceId: ref("g1"), chat })
+      configure(ctx)
+      provideSessionV2(ctx)
       return () => h(ConversationRail)
     },
   })
@@ -48,6 +51,31 @@ beforeEach(() => {
 })
 
 describe("ConversationRail busy marks", () => {
+  it("renames channel and creature labels using their source objects", async () => {
+    const creature = { name: "alice", creature_id: "a", running: true }
+    const channel = { name: "team", direct: false }
+    const renameCreature = vi.fn()
+    const renameChannel = vi.fn()
+    const { wrapper } = mountRail({}, { creatures: [creature], channels: [channel] }, (ctx) => {
+      ctx.renameCreature = renameCreature
+      ctx.renameChannel = renameChannel
+    })
+    try {
+      for (const [key, name, rename, source] of [
+        ["ch:team", "crew", renameChannel, channel],
+        ["alice", "bob", renameCreature, creature],
+      ]) {
+        const row = wrapper.get(`[data-test="switch-${key}"]`)
+        await row.get(".truncate").trigger("dblclick")
+        await row.get("input").setValue(name)
+        await row.get("input").trigger("keydown", { key: "Enter" })
+        await flushPromises()
+        expect(rename).toHaveBeenCalledExactlyOnceWith(source, name)
+      }
+    } finally {
+      wrapper.unmount()
+    }
+  })
   it("marks an agent busy while its turn waits on its own background jobs", () => {
     const { wrapper } = mountRail({
       processingByTab: { opus: true },
