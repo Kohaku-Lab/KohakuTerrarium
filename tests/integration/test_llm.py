@@ -432,7 +432,7 @@ class TestLlmIntegration:
 
         codex = {"backend_type": "codex", "provider_name": "codex"}
         save_backend(LLMBackend.from_dict("team-codex", codex))
-        save_profile(LLMPreset("draw", "gpt-5.4", "team-codex"))
+        save_profile(LLMPreset("draw", "gpt-6-sol", "team-codex"))
         assert get_profile("team-codex/draw").backend_native_tools == ["image_gen"]
         assert backends_mod.load_yaml_store()["backends"]["team-codex"] == codex
         save_backend(
@@ -749,7 +749,7 @@ class TestLlmIntegration:
         The legacy YAML shape stored user presets under a flat
         ``profiles:`` key with NO ``presets:`` key at all. ``load_presets``
         must still find them via its legacy-merge fallback. Then resolve
-        a built-in preset (``codex/gpt-5.4``) the way ``kt model`` /
+        a built-in preset (``codex/gpt-6-sol``) the way ``kt model`` /
         live-switching does, asserting the backend_type carried from the
         built-in ``codex`` backend.
         """
@@ -787,9 +787,9 @@ class TestLlmIntegration:
 
         # 4. A built-in preset resolves with the built-in backend's
         #    transport metadata — codex's bespoke backend_type.
-        codex_profile = resolve_controller_llm({}, llm="codex/gpt-5.4")
+        codex_profile = resolve_controller_llm({}, llm="codex/gpt-6-sol")
         assert codex_profile is not None
-        assert codex_profile.name == "gpt-5.4"
+        assert codex_profile.name == "gpt-6-sol"
         assert codex_profile.provider == "codex"
         assert codex_profile.backend_type == "codex"
         # bootstrap/llm.py branches on backend_type == "codex" -> CodexOAuthProvider.
@@ -950,7 +950,7 @@ class TestLlmIntegration:
         #     iteration + alias lookup ``kt model`` drives.
         all_presets = iter_all_presets()
         assert any(
-            provider == "codex" and name == "gpt-5.4"
+            provider == "codex" and name == "gpt-6-sol"
             for provider, name, _ in all_presets
         )
         # A known alias maps to its (provider, canonical) pair...
@@ -983,10 +983,10 @@ class TestLlmIntegration:
                         {"name": "no-provider", "model": "x"},
                         # A non-dict entry -> skipped without crashing.
                         "garbage",
-                        # Re-declares a builtin (codex/gpt-5.4) -> the
+                        # Re-declares a builtin (codex/gpt-6-sol) -> the
                         # builtin wins, the package entry is dropped.
                         {
-                            "name": "gpt-5.4",
+                            "name": "gpt-6-sol",
                             "provider": "codex",
                             "model": "hijacked",
                         },
@@ -1018,8 +1018,8 @@ class TestLlmIntegration:
         assert by_key[("pkgprov", "pkg-fast")]["model"] == "pkg-model-1"
         # The provider-less and garbage entries were silently skipped.
         assert not any(n == "no-provider" for (_p, n) in by_key)
-        # The builtin codex/gpt-5.4 was NOT overridden by the package.
-        assert by_key[("codex", "gpt-5.4")]["model"] != "hijacked"
+        # The builtin codex/gpt-6-sol was NOT overridden by the package.
+        assert by_key[("codex", "gpt-6-sol")]["model"] != "hijacked"
         # Same installed-package set -> the cached catalogue is reused.
         assert presets_mod.get_all_presets() is presets_mod.get_all_presets()
 

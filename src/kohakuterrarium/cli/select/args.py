@@ -35,7 +35,10 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--llm",
         default=None,
-        help="Override LLM profile (e.g., gpt-5.4, gemini, claude-sonnet-4.6)",
+        help=(
+            "Override LLM profile "
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+        ),
     )
     session_group = parser.add_mutually_exclusive_group()
     session_group.add_argument(
@@ -122,7 +125,10 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--llm",
         default=None,
-        help="Override LLM profile (e.g., gpt-5.4, gemini, claude-sonnet-4.6)",
+        help=(
+            "Override LLM profile "
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+        ),
     )
     parser.add_argument(
         "--log-level",

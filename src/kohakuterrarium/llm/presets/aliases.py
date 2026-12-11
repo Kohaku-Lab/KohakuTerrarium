@@ -41,9 +41,6 @@ _CANONICAL_NAMES: dict[str, str] = {
     "gemini-4-argon-or": "gemini-4-argon",
     "gemini-3.8-flash-or": "gemini-3.8-flash",
     "gemini-3.5-flash-lite-or": "gemini-3.5-flash-lite",
-    # MiMo via OpenRouter — ``-or`` suffix.
-    "mimo-v2.5-pro-or": "mimo-v2.5-pro",
-    "mimo-v2.5-or": "mimo-v2.5",
     # GLM via OpenRouter — ``-or`` suffix.
     "glm-5.3-or": "glm-5.3",
     "glm-5.2-or": "glm-5.2",
@@ -54,15 +51,12 @@ _CANONICAL_NAMES: dict[str, str] = {
 # Aliases cover both convenient short names and backward-compatible identifiers.
 ALIASES: dict[str, tuple[str, str]] = {
     # Common short names.
-    "gpt5": ("codex", "gpt-5.5"),
     "gpt6": ("codex", "gpt-6-astra"),
     "astra": ("codex", "gpt-6-astra"),
     "gpt56": ("codex", "gpt-5.6-sol"),
     "sol": ("codex", "gpt-5.6-sol"),
     "terra": ("codex", "gpt-5.6-terra"),
     "luna": ("codex", "gpt-5.6-luna"),
-    "gpt55": ("codex", "gpt-5.5"),
-    "gpt54": ("codex", "gpt-5.4"),
     "gemini": ("gemini", "gemini-4-argon"),
     "gemini-pro": ("gemini", "gemini-4-carbon"),
     "gemini-flash": ("gemini", "gemini-3.8-flash"),
@@ -97,8 +91,8 @@ ALIASES: dict[str, tuple[str, str]] = {
     # The unqualified model id previously resolved to OpenRouter alone.
     "mimo-v2.6-pro": ("openrouter", "mimo-v2.6-pro"),
     "glm": ("openrouter", "glm-5.3"),
-    "glm-code": ("glm-coding", "glm-5.2"),
-    "glm-coding": ("glm-coding", "glm-5.2"),
+    "glm-code": ("glm-coding", "glm-5.3"),
+    "glm-coding": ("glm-coding", "glm-5.3"),
     "grok": ("openrouter", "grok-4.7"),
     "grok-fast": ("openrouter", "grok-4.3"),
     "grok-code": ("openrouter", "grok-4.7"),
@@ -106,7 +100,6 @@ ALIASES: dict[str, tuple[str, str]] = {
     "mistral-large": ("openrouter", "mistral-large-4"),
     "mistral-medium": ("openrouter", "mistral-medium-3.5"),
     "mistral-small": ("openrouter", "mistral-small-4"),
-    "devstral": ("openrouter", "devstral-2"),
     "ministral": ("openrouter", "ministral-3-14b"),
     # Historical route-suffixed names.
     # OpenAI direct (``-direct`` / ``-api`` both → openai bare name).
@@ -170,14 +163,7 @@ ALIASES: dict[str, tuple[str, str]] = {
     "gemini-4-argon-or": ("openrouter", "gemini-4-argon"),
     "gemini-3.8-flash-or": ("openrouter", "gemini-3.8-flash"),
     "gemini-3.5-flash-lite-or": ("openrouter", "gemini-3.5-flash-lite"),
-    # MiMo direct + OR.
-    "mimo-v2.5-pro-direct": ("mimo", "mimo-v2.5-pro"),
-    "mimo-v2.5-direct": ("mimo", "mimo-v2.5"),
-    "mimo-v2.5-pro-or": ("openrouter", "mimo-v2.5-pro"),
-    "mimo-v2.5-or": ("openrouter", "mimo-v2.5"),
-    # GLM direct + OR.
-    "glm-5.2-coding": ("glm-coding", "glm-5.2"),
-    "glm-5.2-1m-coding": ("glm-coding", "glm-5.2-1m"),
+    # GLM via OpenRouter.
     "glm-5.2-or": ("openrouter", "glm-5.2"),
 }
 

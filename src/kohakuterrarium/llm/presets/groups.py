@@ -10,16 +10,9 @@ from typing import Any
 
 from kohakuterrarium.llm.profiles.variations import apply_patch_map
 
-# Codex OAuth accepts a top-level effort value; unlike the direct API, it omits none.
-_CODEX_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    "low": {"reasoning_effort": "low"},
-    "medium": {"reasoning_effort": "medium"},
-    "high": {"reasoning_effort": "high"},
-    "xhigh": {"reasoning_effort": "xhigh"},
-}
-
-# GPT-5.6 adds max. Codex's catalog also lists ultra for sol / terra, but it is
-# not offered here: the 5.6 backend does not honour it.
+# Codex OAuth takes a top-level effort value; unlike the direct API, it omits
+# none. GPT-5.6 adds max. Codex's catalog also lists ultra for sol / terra,
+# but it is not offered here: the 5.6 backend does not honour it.
 _GPT56_REASONING_GROUP: dict[str, dict[str, Any]] = {
     "low": {"reasoning_effort": "low"},
     "medium": {"reasoning_effort": "medium"},

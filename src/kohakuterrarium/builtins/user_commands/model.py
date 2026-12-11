@@ -76,7 +76,7 @@ class ModelCommand(BaseUserCommand):
         lines.append("")
         lines.append(
             "Switch: /model <provider>/<name>  "
-            "(e.g. /model codex/gpt-5.4, /model openai/gpt-5.4@reasoning=high)"
+            "(e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
         )
 
         return UserCommandResult(

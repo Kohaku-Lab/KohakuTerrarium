@@ -375,37 +375,25 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 - 直連 / 原生 API 變體是主要名稱 (`claude-opus-4.7`、`gemini-4-argon`、`mimo-v2-pro`)。
 - 走 OpenRouter 的變體用 `-or` 後綴 (`claude-opus-4.7-or`)。
-- OpenAI 是例外：`gpt-5.4` 綁在 **Codex OAuth** provider 上；OpenAI 直連變體用 `-api`，OpenRouter 用 `-or`。
+- 不帶路由後綴的 OpenAI 模型（例如 `gpt-6-sol`）可使用 **Codex OAuth**。OpenAI API 直連用 `-api`，OpenRouter 用 `-or`，也可明確指定 provider。
 - 舊名稱 (`claude-opus-4.6-direct`、`or-gpt-5.4`、`mimo-v2-pro-direct`…) 以別名保留，既有 config 仍然可用。
 
 ### OpenAI 透過 Codex OAuth
 
-- `gpt-5.3-codex-spark`（ChatGPT Pro 研究預覽；僅文字）
-- `gpt-5.4` (別名：`gpt5`、`gpt54`)
-- `gpt-5.3-codex` (`gpt53`)
-- `gpt-5.1`
-- `gpt-4o-codex` (別名：`gpt4o`、`gpt-4o`)
-- `gpt-4o-mini-codex` (別名：`gpt-4o-mini`)
+- `gpt-6-astra`（`gpt6`）、`gpt-6-sol` 及其他 `gpt-6` 變體
+- `gpt-5.6-sol`（`gpt56`）及其他 `gpt-5.6` 變體
 
 ### OpenAI 直連 API (`-api` 後綴)
 
 - `gpt-5.4-api` (舊別名：`gpt-5.4-direct`)
 - `gpt-5.4-mini-api` (`gpt-5.4-mini-direct`)
 - `gpt-5.4-nano-api` (`gpt-5.4-nano-direct`)
-- `gpt-5.3-codex-api` (`gpt-5.3-codex-direct`)
-- `gpt-5.1-api` (`gpt-5.1-direct`)
-- `gpt-4o-api` (`gpt-4o-direct`)
-- `gpt-4o-mini-api` (`gpt-4o-mini-direct`)
+- `gpt-5.5-api`
 
 ### OpenAI 透過 OpenRouter (`-or` 後綴)
 
-- `gpt-5.4-or` (舊別名：`or-gpt-5.4`)
-- `gpt-5.4-mini-or` (`or-gpt-5.4-mini`)
-- `gpt-5.4-nano-or` (`or-gpt-5.4-nano`)
-- `gpt-5.3-codex-or` (`or-gpt-5.3-codex`)
-- `gpt-5.1-or` (`or-gpt-5.1`)
-- `gpt-4o-or` (`or-gpt-4o`)
-- `gpt-4o-mini-or` (`or-gpt-4o-mini`)
+- `gpt-5.5-or`（別名包含 `gpt-5.4-or`、`or-gpt-5.4`）
+- `gpt-6-luna-or`（別名包含 `gpt-5.4-mini-or`、`gpt-5.4-nano-or` 及其 `or-` 前綴形式）
 
 ### Anthropic Claude 直連 （無後綴，主要）
 
@@ -428,7 +416,8 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 ### Google Gemini 直連 (OpenAI-compat)
 
-- `gemini-4-argon` (別名：`gemini`、`gemini-pro`)
+- `gemini-4-carbon`（`gemini-pro`；Gemini 的隱含預設模型）
+- `gemini-4-argon`（`gemini`）
 - `gemini-3.8-flash` (`gemini-flash`)
 - `gemini-3.5-flash-lite` (`gemini-lite`)
 
@@ -444,7 +433,8 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 已退役的預設仍可解析，會落到同一 provider 上的後繼預設並記錄警告：
 `gemini-3.1-pro` → `gemini-4-argon`、`gemini-3.5-flash` → `gemini-3.8-flash`、
 `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`（`gemini` 與 `openrouter`，
-含 `-direct` / `-or` 名稱）。同名的使用者預設優先。
+含 `-direct` / `-or` 名稱）。
+已刪除的預設在原路由上不再解析。同名的使用者預設優先。
 
 ### Google Gemma (OpenRouter)
 
@@ -476,11 +466,14 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 ### 小米 MiMo 直連 （無後綴，主要）
 
-- `mimo-v2-pro` (`mimo`；舊別名：`mimo-v2-pro-direct`)
+- `mimo/mimo-v2.6-pro`（`mimo`）
+- `mimo/mimo-v2.6-flash`
+- `mimo-v2-pro`（舊別名：`mimo-v2-pro-direct`）
 - `mimo-v2-flash` (舊別名：`mimo-v2-flash-direct`)
 
 ### 小米 MiMo 透過 OpenRouter (`-or` 後綴)
 
+- `mimo-v2.6-pro-or`（OpenRouter 的隱含預設模型）
 - `mimo-v2-pro-or`
 - `mimo-v2-flash-or`
 
@@ -491,7 +484,8 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 ### GLM Coding Plan Direct (Anthropic-compatible)
 
-- `glm-5.1` (`glm-code`、`glm-coding`)
+- `glm-5.3`（`glm-code`、`glm-coding`）
+- `glm-5.1`
 - `glm-5-turbo`
 - `glm-4.7`
 - `glm-4.5-air`
@@ -517,7 +511,6 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `magistral-medium` (`magistral`)
 - `magistral-small`
 - `codestral`
-- `devstral-2` (`devstral`)
 - `devstral-medium`
 - `devstral-small`
 - `pixtral-large`
@@ -538,11 +531,8 @@ Variation group 讓單一 preset 暴露多組旋鈕而不用重複建立條目�
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-5.3-codex-spark` | `reasoning` | `low`、`medium`、`high`、`xhigh` |
-| `gpt-5.4` | `reasoning` | `none`、`low`、`medium`、`high`、`xhigh` |
-| `gpt-5.4` | `speed` | `normal`、`fast` (對映 `service_tier: priority`) |
-| `gpt-5.3-codex` | `reasoning` | `none`、`low`、`medium`、`high`、`xhigh` |
-| `gpt-5.1` | `reasoning` | `none`、`low`、`medium`、`high`、`xhigh` |
+| `gpt-6-sol` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max`、`ultra` |
+| `gpt-6-sol` | `speed` | `normal`、`fast` (對映 `service_tier: priority`) |
 
 ### OpenAI：直連 API (`-api` 後綴)
 
@@ -550,7 +540,7 @@ Patch 到 `extra_body.reasoning.effort`。
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-5.4-api`、`gpt-5.4-mini-api`、`gpt-5.4-nano-api`、`gpt-5.3-codex-api`、`gpt-5.1-api` | `reasoning` | `none`、`low`、`medium`、`high`、`xhigh` |
+| `gpt-5.4-api`、`gpt-5.4-mini-api`、`gpt-5.4-nano-api`、`gpt-5.5-api` | `reasoning` | `none`、`low`、`medium`、`high`、`xhigh` |
 
 ### OpenAI：OpenRouter (`-or` 後綴)
 
@@ -558,7 +548,7 @@ Patch 到 `extra_body.reasoning.effort`。
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-5.4-or`、`gpt-5.4-mini-or`、`gpt-5.4-nano-or`、`gpt-5.3-codex-or`、`gpt-5.1-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
+| `gpt-5.5-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
 
 ### Anthropic：直連
 

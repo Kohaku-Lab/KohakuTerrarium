@@ -19,7 +19,6 @@ from kohakuterrarium.llm.presets.aliases import (
 from kohakuterrarium.llm.presets.groups import (
     CODEX_CONTEXT_WINDOW,
     _ANTHROPIC_EFFORT_47_GROUP,
-    _CODEX_REASONING_GROUP,
     _CODEX_SPEED_GROUP,
     _GEMINI_THINKING_GROUP,
     _GEMINI_THINKING_GROUP_WITH_MINIMAL,
@@ -63,27 +62,15 @@ PRESETS: dict[str, dict[str, Any]] = {
     # ═══════════════════════════════════════════════════════
     #  OpenAI via Codex OAuth (ChatGPT subscription auth)
     #  reasoning_effort is a top-level field consumed directly
-    #  by CodexOAuthProvider. GPT-5.4/5.5 additionally support
-    #  fast mode (priority tier). The Codex/GPT lines merged at
-    #  5.4 — there is no separate ``-codex`` model anymore.
+    #  by CodexOAuthProvider. GPT-5.6 sol / terra / luna additionally
+    #  support fast mode (priority tier). Models OpenAI retired from
+    #  ChatGPT sign-in are removed, not redirected.
     #
     #  ``max_context`` is the catalog's ``context_window`` (the operating
     #  point the backend actually grants), not ``max_context_window`` (the
     #  ceiling). It drives the compaction threshold, so overstating it makes
     #  compaction fire too late and overflow the window.
     # ═══════════════════════════════════════════════════════
-    "gpt-5.3-codex-spark": {
-        "provider": "codex",
-        "model": "gpt-5.3-codex-spark",
-        # Subscription-only research preview metadata from Codex's model catalog.
-        "max_context": 128000,
-        # Codex OAuth currently lets the backend choose the actual output cap.
-        "max_output": 65536,
-        "reasoning_effort": "high",
-        # Spark is text-only; do not inherit Codex's provider-wide image tool.
-        "provider_native_tools": [],
-        "variation_groups": {"reasoning": _CODEX_REASONING_GROUP},
-    },
     **GPT6_CODEX_PRESETS,
     "gpt-daybreak-blue-latest": {
         "provider": "codex",
@@ -132,42 +119,6 @@ PRESETS: dict[str, dict[str, Any]] = {
             "reasoning": _GPT56_REASONING_GROUP,
             "speed": _CODEX_SPEED_GROUP,
         },
-    },
-    "gpt-5.5": {
-        "provider": "codex",
-        "model": "gpt-5.5",
-        # Use the documented 272K input capacity rather than aggregator estimates.
-        "max_context": 272000,
-        "max_output": 128000,
-        "reasoning_effort": "xhigh",
-        "extra_body": {"websocket_mode": True},
-        "variation_groups": {
-            "reasoning": _CODEX_REASONING_GROUP,
-            "speed": _CODEX_SPEED_GROUP,
-        },
-    },
-    "gpt-5.4": {
-        "provider": "codex",
-        "model": "gpt-5.4",
-        # Cap below the advertised maximum to avoid long-context quality degradation.
-        "max_context": 272000,
-        "max_output": 128000,
-        "reasoning_effort": "xhigh",
-        "extra_body": {"websocket_mode": True},
-        "variation_groups": {
-            "reasoning": _CODEX_REASONING_GROUP,
-            "speed": _CODEX_SPEED_GROUP,
-        },
-    },
-    "gpt-5.4-mini": {
-        "provider": "codex",
-        "model": "gpt-5.4-mini",
-        "max_context": 272000,
-        "max_output": 128000,
-        "reasoning_effort": "high",
-        "extra_body": {"websocket_mode": True},
-        # Mini does not expose the priority-backed fast-mode variation.
-        "variation_groups": {"reasoning": _CODEX_REASONING_GROUP},
     },
     # ═══════════════════════════════════════════════════════
     #  OpenAI Direct API (-api suffix, api-key auth).
@@ -848,20 +799,6 @@ PRESETS: dict[str, dict[str, Any]] = {
     #  Model ids are lowercase. The 1M selectors change the local
     #  context budget while keeping the supported base API model ids.
     # ═══════════════════════════════════════════════════════
-    "glm-5.2": {
-        "provider": "glm-coding",
-        "model": "glm-5.2",
-        "max_context": 262144,
-        "max_output": 131072,
-        "extra_body": {"auth_as_bearer": True},
-    },
-    "glm-5.2-1m": {
-        "provider": "glm-coding",
-        "model": "glm-5.2",
-        "max_context": 1000000,
-        "max_output": 131072,
-        "extra_body": {"auth_as_bearer": True},
-    },
     "glm-5.3": {
         "provider": "glm-coding",
         "model": "glm-5.3",
@@ -910,7 +847,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "variation_groups": {"reasoning": _GLM_EFFORT_GROUP},
     },
     # ═══════════════════════════════════════════════════════
-    #  Xiaomi MiMo direct API. Retain explicit 2.5 preset references.
+    #  Xiaomi MiMo direct API.
     # ═══════════════════════════════════════════════════════
     "mimo-v2.6-pro": {
         "provider": "mimo",
@@ -926,20 +863,6 @@ PRESETS: dict[str, dict[str, Any]] = {
         "max_output": 131072,
         "variation_groups": {"thinking": _MIMO_THINKING_GROUP},
     },
-    "mimo-v2.5-pro": {
-        "provider": "mimo",
-        "model": "mimo-v2.5-pro",
-        "max_context": 1048576,
-        "extra_body": {"thinking": {"type": "enabled"}},
-        "variation_groups": {"thinking": _MIMO_THINKING_GROUP},
-    },
-    "mimo-v2.5": {
-        "provider": "mimo",
-        "model": "mimo-v2.5",
-        "max_context": 1048576,
-        "extra_body": {"thinking": {"type": "enabled"}},
-        "variation_groups": {"thinking": _MIMO_THINKING_GROUP},
-    },
     # ═══════════════════════════════════════════════════════
     #  Xiaomi MiMo via OpenRouter (-or suffix).
     # ═══════════════════════════════════════════════════════
@@ -948,20 +871,6 @@ PRESETS: dict[str, dict[str, Any]] = {
         "model": "xiaomi/mimo-v2.6-pro",
         "max_context": 1050000,
         "max_output": 131072,
-        "extra_body": {"reasoning": {"enabled": True}},
-        "variation_groups": {"reasoning": _OR_REASONING_TOGGLE_GROUP},
-    },
-    "mimo-v2.5-pro-or": {
-        "provider": "openrouter",
-        "model": "xiaomi/mimo-v2.5-pro",
-        "max_context": 1024000,
-        "extra_body": {"reasoning": {"enabled": True}},
-        "variation_groups": {"reasoning": _OR_REASONING_TOGGLE_GROUP},
-    },
-    "mimo-v2.5-or": {
-        "provider": "openrouter",
-        "model": "xiaomi/mimo-v2.5",
-        "max_context": 1000000,
         "extra_body": {"reasoning": {"enabled": True}},
         "variation_groups": {"reasoning": _OR_REASONING_TOGGLE_GROUP},
     },
@@ -1053,11 +962,6 @@ PRESETS: dict[str, dict[str, Any]] = {
         "variation_groups": {"reasoning": _MISTRAL_REASONING_GROUP},
     },
     # Non-reasoning Mistral specialists.
-    "devstral-2": {
-        "provider": "openrouter",
-        "model": "mistralai/devstral-2512",
-        "max_context": 262144,
-    },
     "codestral": {
         "provider": "openrouter",
         "model": "mistralai/codestral-2508",

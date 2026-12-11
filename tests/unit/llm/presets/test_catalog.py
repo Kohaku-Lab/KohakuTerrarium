@@ -69,8 +69,8 @@ class TestCanonicalEntry:
 class TestGetAllPresets:
     def test_keyed_by_provider_name_tuple(self):
         allp = get_all_presets()
-        # the codex gpt-5.4 preset (key 'gpt-5.4') keeps its bare name
-        assert ("codex", "gpt-5.4") in allp
+        assert ("codex", "gpt-6-sol") in allp
+        assert ("codex", "gpt-5.4") not in allp
         # the -api variant collapses to bare 'gpt-5.4' under openai
         assert ("openai", "gpt-5.4") in allp
         # the -or variant collapses to the bare name under openrouter
@@ -78,15 +78,16 @@ class TestGetAllPresets:
 
     def test_entry_values_drop_the_provider_key(self):
         allp = get_all_presets()
-        codex_entry = allp[("codex", "gpt-5.4")]
+        codex_entry = allp[("codex", "gpt-6-sol")]
         assert "provider" not in codex_entry
-        assert codex_entry["model"] == "gpt-5.4"
+        assert codex_entry["model"] == "gpt-6-sol"
         assert codex_entry["max_context"] == 272000
 
     def test_or_variant_has_distinct_model_id(self):
         allp = get_all_presets()
+        assert allp[("openrouter", "gpt-6-sol")]["model"] == "openai/gpt-6-sol"
+        assert allp[("codex", "gpt-6-sol")]["model"] == "gpt-6-sol"
         assert allp[("openrouter", "gpt-5.5")]["model"] == "openai/gpt-5.5"
-        assert allp[("codex", "gpt-5.5")]["model"] == "gpt-5.5"
 
     def test_result_is_cached(self):
         first = get_all_presets()
@@ -120,9 +121,9 @@ class TestResolveAlias:
         assert resolve_alias("opus") == ("anthropic", "claude-opus-5.5")
         assert resolve_alias("fable") == ("anthropic", "claude-fable-5.2")
         assert resolve_alias("sonnet") == ("anthropic", "claude-sonnet-5.5")
-        assert resolve_alias("gpt5") == ("codex", "gpt-5.5")
+        assert resolve_alias("gpt6") == ("codex", "gpt-6-astra")
         assert resolve_alias("kimi-code") == ("kimi-code", "kimi-for-coding")
-        assert resolve_alias("glm-coding") == ("glm-coding", "glm-5.2")
+        assert resolve_alias("glm-coding") == ("glm-coding", "glm-5.3")
 
     def test_legacy_suffixed_alias(self):
         assert resolve_alias("gpt-5.4-or") == ("openrouter", "gpt-5.5")
@@ -185,9 +186,8 @@ class TestPresetsDataIntegrity:
 
     def test_codex_presets_use_codex_provider(self):
         # the headline ChatGPT-subscription presets bind to the codex provider
-        assert PRESETS["gpt-5.3-codex-spark"]["provider"] == "codex"
-        assert PRESETS["gpt-5.4"]["provider"] == "codex"
-        assert PRESETS["gpt-5.5"]["provider"] == "codex"
+        assert PRESETS["gpt-6-astra"]["provider"] == "codex"
+        assert PRESETS["gpt-6-sol"]["provider"] == "codex"
         assert PRESETS["gpt-5.6-sol"]["provider"] == "codex"
         assert PRESETS["gpt-daybreak-blue-latest"]["provider"] == "codex"
 
@@ -212,26 +212,29 @@ class TestPresetsDataIntegrity:
             == "gpt-daybreak-blue-latest"
         )
 
-    def test_codex_spark_uses_subscription_catalog_defaults(self):
-        preset = PRESETS["gpt-5.3-codex-spark"]
-        assert preset["model"] == "gpt-5.3-codex-spark"
-        assert preset["max_context"] == 128000
-        assert preset["max_output"] == 65536
-        assert preset["reasoning_effort"] == "high"
-        assert preset["provider_native_tools"] == []
-        assert set(preset["variation_groups"]["reasoning"]) == {
-            "low",
-            "medium",
-            "high",
-            "xhigh",
-        }
-        assert "service_tier" not in preset
-        assert "websocket_mode" not in preset.get("extra_body", {})
-
+    def test_deleted_presets_are_not_advertised(self):
         all_presets = get_all_presets()
-        assert ("codex", "gpt-5.3-codex-spark") in all_presets
-        assert ("openai", "gpt-5.3-codex-spark") not in all_presets
-        assert ("openrouter", "gpt-5.3-codex-spark") not in all_presets
+        for provider, names in {
+            "codex": ("gpt-5.3-codex-spark", "gpt-5.4", "gpt-5.4-mini", "gpt-5.5"),
+            "mimo": ("mimo-v2.5-pro", "mimo-v2.5"),
+            "openrouter": ("mimo-v2.5-pro", "mimo-v2.5", "devstral-2"),
+            "glm-coding": ("glm-5.2", "glm-5.2-1m"),
+        }.items():
+            for name in names:
+                assert (provider, name) not in all_presets
+
+    def test_deprecated_but_served_presets_remain_advertised(self):
+        assert {
+            ("openai", "gpt-5.4-nano"),
+            ("openrouter", "glm-5.2"),
+            ("openrouter", "codestral"),
+            ("openrouter", "mistral-medium-3.5"),
+            ("gemini", "gemini-4-argon"),
+            ("gemini", "gemini-3.8-flash"),
+            ("openrouter", "gemini-4-argon"),
+            ("openrouter", "gemini-3.8-flash"),
+            ("grok-subscription", "grok-4.7-build-fast-subscription"),
+        } <= get_all_presets().keys()
 
     def test_ultra_is_gpt6_only(self):
         # ``ultra`` is a real wire value (Codex's ``ReasoningEffort`` serializes
@@ -285,12 +288,6 @@ class TestPresetsDataIntegrity:
             "gpt-5.6-luna",
         ):
             assert PRESETS[name]["context_window"] == 1_000_000, name
-
-        # Models whose catalog window has no headroom stay at the catalog
-        # value and record no separate window.
-        for name in ("gpt-5.5", "gpt-5.4", "gpt-5.4-mini"):
-            assert PRESETS[name]["max_context"] == 272000, name
-            assert "context_window" not in PRESETS[name], name
 
         # The direct-API routes keep their own, larger documented context.
         assert PRESETS["gpt-5.6-sol-api"]["max_context"] > 400_000
@@ -366,9 +363,8 @@ class TestPresetsDataIntegrity:
             "gpt-5.6-sol",
             "gpt-5.6-terra",
             "gpt-5.6-luna",
-            "gpt-5.5",
-            "gpt-5.4",
-            "gpt-5.4-mini",
+            "gpt-6-sol",
+            "gpt-6-astra",
             "gpt-5.6-sol-api",
             "gpt-5.6-terra-api",
             "gpt-5.6-luna-api",
@@ -416,8 +412,6 @@ class TestPresetsDataIntegrity:
 
     def test_glm_coding_direct_presets_use_supported_model_id_and_bearer_auth(self):
         expected = {
-            "glm-5.2": ("glm-5.2", 262144, 131072),
-            "glm-5.2-1m": ("glm-5.2", 1000000, 131072),
             "glm-5.3": ("glm-5.3", 262144, 131072),
             "glm-5.3-1m": ("glm-5.3", 1000000, 131072),
             "glm-5.3-flash": ("glm-5.3-flash", 262144, 131072),
@@ -430,10 +424,6 @@ class TestPresetsDataIntegrity:
             assert preset["max_context"] == max_context
             assert preset["max_output"] == max_output
             assert preset["extra_body"]["auth_as_bearer"] is True
-
-    def test_glm_coding_legacy_suffixed_aliases_resolve(self):
-        assert resolve_alias("glm-5.2-coding") == ("glm-coding", "glm-5.2")
-        assert resolve_alias("glm-5.2-1m-coding") == ("glm-coding", "glm-5.2-1m")
 
 
 # ---------------------------------------------------------------------------
@@ -494,7 +484,7 @@ class TestPackagePresetMerge:
                     "name": "pkg-c",
                     "llm_presets": [
                         {
-                            "name": "gpt-5.4",
+                            "name": "gpt-6-sol",
                             "provider": "codex",
                             "model": "HIJACKED",
                         }
@@ -503,8 +493,7 @@ class TestPackagePresetMerge:
             ],
         )
         allp = get_all_presets()
-        # built-in (codex, gpt-5.4) stays untouched
-        assert allp[("codex", "gpt-5.4")]["model"] == "gpt-5.4"
+        assert allp[("codex", "gpt-6-sol")]["model"] == "gpt-6-sol"
 
     def test_duplicate_package_preset_first_wins(self, monkeypatch):
         monkeypatch.setattr(
@@ -530,7 +519,7 @@ class TestPackagePresetMerge:
         monkeypatch.setattr(presets_mod, "list_packages", _boom)
         # built-in presets still resolve despite the package scan failing
         allp = get_all_presets()
-        assert ("codex", "gpt-5.4") in allp
+        assert ("codex", "gpt-6-sol") in allp
 
     def test_cache_follows_the_installed_package_set(self, tmp_path, monkeypatch):
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))

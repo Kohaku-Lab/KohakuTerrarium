@@ -121,7 +121,10 @@ def _build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--llm",
         default=None,
-        help="Override LLM profile (e.g., gpt-5.4, gemini, claude-sonnet-4)",
+        help=(
+            "Override LLM profile "
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+        ),
     )
     run_parser.add_argument(
         "--mode",
@@ -224,7 +227,10 @@ def _build_parser() -> argparse.ArgumentParser:
     resume_parser.add_argument(
         "--llm",
         default=None,
-        help="Override LLM profile (e.g., gpt-5.4, gemini, claude-sonnet-4.6)",
+        help=(
+            "Override LLM profile "
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+        ),
     )
     resume_parser.add_argument(
         "--log-level",

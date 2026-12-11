@@ -23,7 +23,7 @@ tags:
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   reasoning_effort: high
 ```
 
@@ -31,7 +31,7 @@ controller:
 
 ```yaml
 controller:
-  llm: claude-opus-4.7@reasoning=xhigh
+  llm: anthropic/claude-opus-4.7@reasoning=xhigh
   # 或，明確形式
   variation_selections:
     reasoning: xhigh
@@ -42,7 +42,7 @@ controller:
 或是在命令列只為這次執行覆寫：
 
 ```bash
-kt run path/to/creature --llm gpt-5.4
+kt run path/to/creature --llm codex/gpt-6-sol
 ```
 
 網頁版與桌面版的模型切換器會優先顯示目前 provider 下使用者儲存的 **Saved presets**。點 **Provider models** 可以瀏覽遠端目錄。切到另一個支援該頁籤的 provider 時，會保留剛才手動選取的頁籤。遠端目錄離線時，仍可查看手動設定的 preset。

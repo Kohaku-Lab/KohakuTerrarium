@@ -103,7 +103,7 @@ def list_cli(include_builtins: bool = False) -> int:
         )
     print()
     print("Tip: `kt config llm list --all` to include built-in presets.")
-    print("Tip: Reference models as 'provider/name' (e.g. 'codex/gpt-5.4').")
+    print("Tip: Reference models as 'provider/name' (e.g. 'codex/gpt-6-sol').")
     return 0
 
 

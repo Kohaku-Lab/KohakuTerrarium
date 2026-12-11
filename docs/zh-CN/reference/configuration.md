@@ -66,7 +66,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 
 | 字段 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `gpt-5.4`、`claude-opus-4.7`)。可以挂行内 variation 选择器，例如 `claude-opus-4.7@reasoning=xhigh`。 |
+| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以挂行内 variation 选择器，例如 `anthropic/claude-opus-4.7@reasoning=xhigh`。 |
 | `model` | str | `""` | 没设 `llm` 时用的行内 model id。也接受 `name@group=option` 选择器。 |
 | `provider` | str | `""` | 当 `model` 被设且同一个 model id 绑到多个 backend 时 (例如 `openai` 与 `openrouter`) 用来区分。 |
 | `variation_selections` | dict[str,str] | `{}` | 每个 group 的 variation 覆盖，形如 `{group_name: option_name}`。见 [Variation 选择器](#variation-选择器)。 |
@@ -96,9 +96,9 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 简写形式 (可用于 `--llm`、`controller.llm`、`controller.model`)：
 
 ```text
-claude-opus-4.7@reasoning=xhigh                 # 一个 group = option
-claude-opus-4.7@reasoning=xhigh,speed=fast      # 多个 group，逗号分隔
-claude-opus-4.7@xhigh                           # 裸 option；自动解析到
+anthropic/claude-opus-4.7@reasoning=xhigh                 # 一个 group = option
+codex/gpt-6-sol@reasoning=xhigh,speed=fast      # 多个 group，逗号分隔
+anthropic/claude-opus-4.7@xhigh                           # 裸 option；自动解析到
                                                 # 唯一匹配的 group
                                                 # (有歧义时会失败)
 ```
@@ -107,7 +107,7 @@ claude-opus-4.7@xhigh                           # 裸 option；自动解析到
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   variation_selections:
     reasoning: xhigh
   # 或者单一 option 简写：
@@ -138,7 +138,7 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 
 | Provider | 标准路径 | 说明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | `reasoning_effort`: `none\|low\|medium\|high\|xhigh`。Fast 模式：使用 `gpt-5.4` 的 `speed=fast` variation，它会映射到 `service_tier: priority`。直接设 `service_tier: fast` 会被 OpenAI API 拒绝。 |
+| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | GPT-6 Sol 档位：`low\|medium\|high\|xhigh\|max\|ultra`。Fast 模式：使用 `codex/gpt-6-sol` 的 `speed=fast` variation，它会映射到 `service_tier: priority`。直接设 `service_tier: fast` 会被 OpenAI API 拒绝。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 全量级 `none\|low\|medium\|high\|xhigh`。 |
 | OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 统一量级 `minimal\|low\|medium\|high`；`xhigh` 只有少数模型 (Opus 4.7、GPT-5.x) 会认。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 会默默丢掉顶层的 `reasoning_effort` / `service_tier`。Opus 4.7: `low\|medium\|high\|xhigh\|max`；Opus 4.6 / Sonnet 4.6: `low\|medium\|high\|max`。Haiku 4.5 使用较旧的 `thinking.budget_tokens`。 |
@@ -631,14 +631,14 @@ default_model: <preset name>
 
 # 可选：按 subagent 最终名称精确匹配的默认模型 selector。
 subagent_models:
-  explore: openrouter/mimo-v2.5-pro
-  worker: codex/gpt-5.5
+  explore: openrouter/mimo-v2.6-pro
+  worker: codex/gpt-6-sol
 
 # 可选：group_add_node 与 group_spawn_child 的子 creature 默认模型。
 # 键是规范化后的 @pkg/...；default 是全局 child 默认。
 child_models:
-  default: openrouter/mimo-v2.5-pro
-  "@kt-biome/creatures/swe": codex/gpt-5.5
+  default: openrouter/mimo-v2.6-pro
+  "@kt-biome/creatures/swe": codex/gpt-6-sol
 
 backends:
   <provider-name>:

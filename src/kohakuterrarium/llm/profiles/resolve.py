@@ -249,10 +249,10 @@ def load_profiles() -> dict[tuple[str, str], LLMProfile]:
 # entry names that provider's current flagship.
 _PROVIDER_DEFAULT_MODELS: list[tuple[str, str]] = [
     ("codex", "gpt-6-astra"),
-    ("openrouter", "mimo-v2.5-pro"),
+    ("openrouter", "mimo-v2.6-pro"),
     ("anthropic", "claude-opus-4.8"),
     ("openai", "gpt-5.6-sol"),
-    ("gemini", "gemini-4-argon"),
+    ("gemini", "gemini-4-carbon"),
     ("mimo", "mimo-v2.6-pro"),
     ("kimi-code", "kimi-for-coding"),
     ("glm-coding", "glm-5.3"),
