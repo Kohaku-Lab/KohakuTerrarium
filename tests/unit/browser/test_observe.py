@@ -177,6 +177,60 @@ def iframe_lines(obs) -> list[str]:
     return [snap.line_of(n) for n, _, _ in snap.walk(obs.nodes) if n.role == "iframe"]
 
 
+class BaseUriFramed(Page):
+    """The shape recent Playwright aria snapshots render: every iframe's
+    document URL sits on the iframe's own line as a ``- /baseURI:`` prop.
+
+    ``e6`` is an iframe nested inside another frame's subtree (``e5``), so
+    the drop has to work recursively, not just on top-level iframes.
+    """
+
+    url = "https://shop.test/checkout"
+
+    def __init__(self, frames: Exception | None = None):
+        self.frames = frames
+
+    async def snapshot(self, timeout):
+        return "\n".join(
+            [
+                "- iframe [ref=e2]:",
+                "  - /baseURI: https://pay.test/card?session=abc",
+                '  - textbox "Card" [ref=f1e1]',
+                "- iframe [ref=e3]:",
+                "  - /baseURI: https://shop.test/help",
+                '  - link "Help" [ref=f2e1]:',
+                "    - /url: https://shop.test/help?from=frame",
+                "    - text: Help",
+                "- iframe [ref=e4]:",
+                "  - /baseURI: about:srcdoc",
+                "  - text: inline",
+                "- iframe [ref=e5]:",
+                "  - /baseURI: https://shop.test/inner",
+                "  - iframe [ref=e6]:",
+                "    - /baseURI: https://ads.test/x?slot=7",
+                '    - button "Ad" [ref=f3e1]',
+                "- iframe [ref=e7]:",
+                "  - /baseURI: https://deep.test/leaf?deep=9",
+                '  - button "Deep" [ref=f4e1]',
+            ]
+        )
+
+    async def probe(self, script, timeout):
+        return ProbeFrames([])
+
+    async def frame_views(self, refs, timeout):
+        if isinstance(self.frames, Exception):
+            raise self.frames
+        views = {
+            "e2": FrameView("https://pay.test/card?session=abc", 21.0),
+            "e3": FrameView("https://shop.test/help", 22.0),
+            "e4": FrameView("about:srcdoc", None),
+            "e6": FrameView("https://ads.test/x?slot=7", 23.0),
+            "e7": FrameView("https://deep.test/leaf?deep=9", 24.0),
+        }
+        return {ref: view for ref, view in views.items() if ref in refs}
+
+
 async def test_a_frame_from_another_origin_names_its_origin():
     page = Framed(
         {
@@ -213,6 +267,57 @@ async def test_a_frame_from_another_origin_names_its_origin():
         "iframe [ref=e4]:",
         "iframe [ref=e6] [origin=http://[::1]:9000]:",
     ]
+
+
+async def test_the_automatic_base_uri_props_of_frames_are_dropped():
+    """The frame's document URL must not leak its query into the snapshot;
+    the origin annotation names the origin and nothing more."""
+    obs = await observe(BaseUriFramed(), run, 1.0)
+    text = snap.to_text(obs.nodes)
+    assert "/baseURI" not in text
+    assert "session=abc" not in text and "slot=7" not in text
+    assert "deep=9" not in text
+    assert iframe_lines(obs) == [
+        "iframe [ref=e2] [origin=https://pay.test]:",
+        "iframe [ref=e3]:",
+        "iframe [ref=e4]:",
+        "iframe [ref=e5]:",
+        "iframe [ref=e6] [origin=https://ads.test]:",
+        "iframe [ref=e7] [origin=https://deep.test]:",
+    ]
+
+
+async def test_dropping_base_uri_keeps_raw_refs_fingerprints_and_frame_docs():
+    """Only the rendered tree loses the /baseURI props; the raw snapshot,
+    its ref fingerprints and the frame document ids are unchanged."""
+    obs = await observe(BaseUriFramed(), run, 1.0)
+    owners = {"f1": "e2", "f2": "e3", "f3": "e6", "f4": "e7"}
+    assert frame_owners(obs.raw) == owners
+    assert frame_owners(obs.nodes) == owners
+    assert snap.to_text(obs.raw).count("/baseURI") == 6
+    assert "/baseURI" not in snap.to_text(obs.nodes)
+    assert obs.fresh == snap.fingerprints(obs.raw)
+    assert obs.frame_docs == {"f1": 21.0, "f2": 22.0, "f3": 23.0, "f4": 24.0}
+
+
+async def test_frame_links_keep_their_own_url_prop():
+    """Only the automatic /baseURI prop goes; a link's /url keeps its query."""
+    obs = await observe(BaseUriFramed(), run, 1.0)
+    text = snap.to_text(obs.nodes)
+    assert "- /url: https://shop.test/help?from=frame" in text
+
+
+@pytest.mark.parametrize(
+    "failure", [BrowserTimeoutError("slow"), DriverError("frame detached")]
+)
+async def test_base_uri_props_are_dropped_even_when_the_frame_read_fails(failure):
+    """A failed frame read leaves the lines plain — and still without
+    the automatic /baseURI props the origin annotation replaces."""
+    obs = await observe(BaseUriFramed(failure), run, 1.0)
+    assert all("origin=" not in line for line in iframe_lines(obs))
+    assert len(iframe_lines(obs)) == 6
+    assert "/baseURI" not in snap.to_text(obs.nodes)
+    assert snap.to_text(obs.raw).count("/baseURI") == 6
 
 
 async def test_frame_documents_are_keyed_by_the_ref_prefix_of_their_content():

@@ -3,7 +3,9 @@
 Raw snapshot text (secrets redacted, then cut at ``RAW_SNAPSHOT_MAX_CHARS``) →
 ``snapshot.parse`` → per-frame hidden-text probe → ``hidden.apply_probe`` →
 ``snapshot.clean``. An ``iframe`` line whose frame shows another origin than
-the page gets ``[origin=...]``. The CPU-heavy steps run in a worker thread. A
+the page gets ``[origin=...]``. Playwright's automatic ``- /baseURI:`` props
+on iframe lines carry the full frame URL and query, so they are dropped. The
+CPU-heavy steps run in a worker thread. A
 probe that fails or times out never fails the observation; it leaves a note
 instead and every text-field value is withheld, since the snapshot carries
 password values the probe would have redacted. A failed frame read only
@@ -113,6 +115,26 @@ def _mark_frames(nodes: list[snap.Node], origins: dict[str, str]) -> list[snap.N
     return out
 
 
+def _drop_base_uri_prop(nodes: list[snap.Node]) -> list[snap.Node]:
+    """Drop the automatic ``/baseURI`` prop of iframe content.
+
+    Recent Playwright aria snapshots render every frame's document URL as a
+    ``- /baseURI:`` prop on the iframe's own line — full URL and query, which
+    the origin annotation on that line deliberately withholds. It is not page
+    content; remove it wherever an iframe line has it, while ordinary props
+    (``/url`` on links and images) survive untouched.
+    """
+    out = []
+    for node in nodes:
+        children = _drop_base_uri_prop(node.children)
+        if node.role == "iframe":
+            children = [
+                c for c in children if not (c.kind == "prop" and c.role == "/baseURI")
+            ]
+        out.append(replace(node, children=children))
+    return out
+
+
 def frame_owners(nodes: list[snap.Node]) -> dict[str, str]:
     """``{ref prefix of an iframe's content: the ref of that iframe}``."""
     found: dict[str, str] = {}
@@ -151,6 +173,7 @@ def _process(
     outcome = apply_probe(raw, ProbeResult.merge(results))
     nodes = withhold_field_values(outcome.nodes) if withhold else outcome.nodes
     nodes = _mark_frames(nodes, origins) if origins else nodes
+    nodes = _drop_base_uri_prop(nodes)
     return {
         "raw": raw,
         "nodes": snap.clean(nodes),
