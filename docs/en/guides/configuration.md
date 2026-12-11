@@ -103,11 +103,11 @@ kt config llm show deepseek/MODEL_ID
 
 ### GPT-6 through Codex OAuth
 
-After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
-`codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`, `codex/gpt-6-sol`,
-`codex/gpt-6-luna`, or `codex/gpt-6-astra`. Model availability still depends
-on the account and rollout; a local preset does not grant access. See the
-[official Codex model documentation](https://learn.chatgpt.com/docs/models).
+After `kt login codex`, select `codex/gpt-6.3-astra`, `codex/gpt-6.2-sol`,
+`codex/gpt-6.2-astra`, `codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`,
+`codex/gpt-6-sol`, `codex/gpt-6-luna`, or `codex/gpt-6-astra`. Model
+availability still depends on the account and rollout; a local preset does
+not grant access. See the [official Codex model documentation](https://learn.chatgpt.com/docs/models).
 
 ```yaml
 controller:
@@ -122,6 +122,15 @@ controls KT's compaction threshold, not the model's advertised API context
 size; the presets record the 1M window as `context_window`. Astra's existing defaults are unchanged.
 GPT-6 Sol and GPT-6.1 Sol expose low through ultra reasoning; Luna stops at max.
 These are subscription controls, separate from direct OpenAI API settings.
+
+GPT-6.3 Astra follows the
+[official Codex models.json catalog](https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json):
+its default reasoning effort is `low`, its operating context is the catalog's
+272K (`context=872k` and `speed=fast` variations stay available), and it adds
+the `persistent` reasoning level on top of the shared GPT-6 levels. The 128K
+max output is the family value kept locally — the catalog lists no
+`max_output` field.
+
 Existing aliases such as `sol` continue to resolve to their previous models;
 use the explicit provider/model identifiers to select the new presets.
 
