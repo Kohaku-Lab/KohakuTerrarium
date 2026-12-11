@@ -68,8 +68,7 @@ const showAll = ref(false)
 const listItems = computed(() => (showAll.value ? (props.projects ?? []) : matches.value))
 const panelVisible = computed(() => projectsOpen.value && listItems.value.length > 0)
 
-watch(matches, () => (activeIndex.value = -1))
-watch(listItems, () => (activeIndex.value = -1))
+watch([matches, listItems], () => (activeIndex.value = -1))
 watch(
   activeIndex,
   (index) => {
