@@ -106,32 +106,17 @@ def _fresh(text: str, limit: int, redact: Redact | None) -> dict[str, tuple[str,
 
 
 def _mark_frames(nodes: list[snap.Node], origins: dict[str, str]) -> list[snap.Node]:
+    """Annotate frame origins, omitting their generated full-URL metadata."""
     out = []
     for node in nodes:
         origin = origins.get(node.uid or "") if node.role == "iframe" else None
         attrs = node.attrs + ((("origin", origin),) if origin else ())
         children = _mark_frames(node.children, origins)
-        out.append(replace(node, attrs=attrs, children=children))
-    return out
-
-
-def _drop_base_uri_prop(nodes: list[snap.Node]) -> list[snap.Node]:
-    """Drop the automatic ``/baseURI`` prop of iframe content.
-
-    Recent Playwright aria snapshots render every frame's document URL as a
-    ``- /baseURI:`` prop on the iframe's own line — full URL and query, which
-    the origin annotation on that line deliberately withholds. It is not page
-    content; remove it wherever an iframe line has it, while ordinary props
-    (``/url`` on links and images) survive untouched.
-    """
-    out = []
-    for node in nodes:
-        children = _drop_base_uri_prop(node.children)
         if node.role == "iframe":
             children = [
                 c for c in children if not (c.kind == "prop" and c.role == "/baseURI")
             ]
-        out.append(replace(node, children=children))
+        out.append(replace(node, attrs=attrs, children=children))
     return out
 
 
@@ -172,8 +157,7 @@ def _process(
     origins = _origins(views, page_origin, redact)
     outcome = apply_probe(raw, ProbeResult.merge(results))
     nodes = withhold_field_values(outcome.nodes) if withhold else outcome.nodes
-    nodes = _mark_frames(nodes, origins) if origins else nodes
-    nodes = _drop_base_uri_prop(nodes)
+    nodes = _mark_frames(nodes, origins)
     return {
         "raw": raw,
         "nodes": snap.clean(nodes),
