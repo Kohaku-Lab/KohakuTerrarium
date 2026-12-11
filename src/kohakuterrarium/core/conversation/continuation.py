@@ -18,6 +18,11 @@ from kohakuterrarium.session.history.replay import (
 
 BRANCH_VIEW_STATE_SUFFIX = "branch_view"
 
+# What branch-view resolution reads from an event.
+_BRANCH_FIELDS = frozenset(
+    {"type", "event_id", "turn_index", "branch_id", "parent_branch_path"}
+)
+
 
 def branch_view_state_key(namespace: str) -> str:
     """Return the session-state key that stores the selected branch view."""
@@ -195,14 +200,16 @@ async def continue_on_branch(agent: Any, event: Any, view: dict[int, int]) -> bo
     ):
         persist_branch_view(store, namespace, current)
         return await agent._process_event(event)
-    events = list(store.get_events(agent.config.name))
     try:
-        resolved = resolve_branch_view_strict(events, view)
+        resolved = resolve_branch_view_strict(
+            store.get_event_fields(agent.config.name, _BRANCH_FIELDS), view
+        )
     except InvalidBranchViewError as exc:
         raise ValueError(str(exc)) from exc
     same = resolved == current
     if not same:
         _require_history_switch_available(agent)
+        events = list(store.get_events(agent.config.name))
         prepared = agent._reload_conversation_under_branch_view(
             resolved, events=events, apply=False
         )
