@@ -25,6 +25,8 @@ export default {
   "settings.providers.oauthTitle": "OAuth sign-in",
   "settings.providers.oauthHint": "Sign in to an account or reuse credentials from a local client.",
   "settings.providers.keysTitle": "API keys",
+  "settings.providers.showUnconfigured": "Show unconfigured providers ({n})",
+  "settings.providers.hideUnconfigured": "Hide unconfigured providers",
   "settings.providers.customHint": "Configure a proxy or a self-hosted model service.",
   "settings.providers.connectionDetails": "Connection details",
   "settings.providers.unconfigured": "Not configured",

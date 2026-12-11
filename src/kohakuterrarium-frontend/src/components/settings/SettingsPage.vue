@@ -18,8 +18,13 @@
             </section>
             <section class="card p-4 provider-section" data-provider-section="keys">
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
-              <p class="provider-section-hint">{{ t("settings.keys.storageHint") }}</p>
-              <template v-for="backend in keyBackends" :key="backend.name">
+              <div class="provider-section-hint flex items-start justify-between gap-3">
+                <p class="min-w-0 break-words">{{ t("settings.keys.storageHint") }}</p>
+                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
+                  <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
+                </button>
+              </div>
+              <template v-for="backend in shownKeyBackends" :key="backend.name">
                 <ProviderKeyRow v-model="keyInput" :backend="backend" :editing="editingKey === backend.name" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)" />
                 <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
               </template>
@@ -312,10 +317,11 @@ async function saveKey(provider) {
   try {
     await settingsAPI.saveKey(provider, keyInput.value, providerNode.value)
     ElMessage.success(t("settings.keys.saved", { provider }))
-    editingKey.value = ""
     keyInput.value = ""
+    // Close the editor only after both reloads so a newly keyed row never folds away in between.
     await loadKeys()
     await loadBackends()
+    if (editingKey.value === provider) editingKey.value = ""
   } catch (err) {
     ElMessage.error(err.response?.data?.detail || t("settings.keys.saveFailed"))
   }
@@ -445,6 +451,12 @@ const backendsWithAuth = computed(() => {
 
 const oauthBackends = computed(() => backendsWithAuth.value.filter((b) => b.built_in && isOAuthBackend(b)))
 const keyBackends = computed(() => backendsWithAuth.value.filter((b) => b.built_in && !isOAuthBackend(b)))
+// Built-in key providers without a key fold away; the one being edited stays.
+const showUnconfiguredKeys = ref(false)
+const isFoldableKey = (backend) => !backend.has_key && backend.name !== editingKey.value
+const foldableKeyCount = computed(() => keyBackends.value.filter(isFoldableKey).length)
+const foldToggleLabel = computed(() => (showUnconfiguredKeys.value ? t("settings.providers.hideUnconfigured") : t("settings.providers.showUnconfigured", { n: foldableKeyCount.value })))
+const shownKeyBackends = computed(() => (showUnconfiguredKeys.value ? keyBackends.value : keyBackends.value.filter((b) => !isFoldableKey(b))))
 const packageBackends = computed(() => backendsWithAuth.value.filter((b) => b.source === "package"))
 const customBackends = computed(() => backendsWithAuth.value.filter((b) => !b.built_in && !packageBackends.value.includes(b)))
 
@@ -639,6 +651,21 @@ function onOpenDrives() {
   line-height: 1.5;
   margin-top: 0.4rem;
   color: var(--el-text-color-secondary);
+}
+.provider-fold-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--el-color-primary);
+  cursor: pointer;
+}
+.provider-fold-toggle:hover,
+.provider-fold-toggle:focus-visible {
+  background: var(--el-fill-color-light);
 }
 .custom-provider-entry + .custom-provider-entry {
   border-top: 1px solid var(--el-border-color-lighter);

@@ -26,6 +26,8 @@ export default {
   "settings.providers.oauthTitle": "OAuth 登录",
   "settings.providers.oauthHint": "通过账号登录或复用本机客户端凭据。",
   "settings.providers.keysTitle": "API 密钥",
+  "settings.providers.showUnconfigured": "显示其余 {n} 个未配置的提供者",
+  "settings.providers.hideUnconfigured": "收起未配置的提供者",
   "settings.providers.customTitle": "自定义提供者",
   "settings.providers.customHint": "配置代理或自建模型服务。",
   "settings.providers.addCustom": "添加提供者",
