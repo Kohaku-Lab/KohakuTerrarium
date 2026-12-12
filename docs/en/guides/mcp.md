@@ -90,6 +90,29 @@ starts without it. `${VAR:}` means "empty when unset". An inline
 `mcp_connect` definition written by the model is used as given and is not
 expanded.
 
+### Verify a remote server with a scoped token
+
+**Test connection** opens a session and lists its tools. To check permissions
+as well, call a read-only tool with the scope you intend to give the creature.
+If your creature uses a [virtual browser in Cloudbrowser](https://cloudbrowser.tv/virtual-browser),
+create an expiring API token with only `browsers:read`. Pass the token to the
+KT process as `CLOUDBROWSER_MCP_TOKEN` and add this registry entry:
+
+```yaml
+- name: remote_chrome
+  transport: streamable_http
+  url: https://cloudbrowser.tv/mcp
+  headers:
+    Authorization: "Bearer ${CLOUDBROWSER_MCP_TOKEN}"
+```
+
+Run Settings > MCP > **Test connection** for `remote_chrome`. In a creature
+with the MCP meta-tools enabled, connect to `remote_chrome` by name with
+`mcp_connect`. Then call `mcp_call` with `server: remote_chrome`,
+`tool: cloudbrowser_get_capabilities` and empty arguments (`{}`). A successful
+call returns capabilities such as the available browser types. This check
+leaves the browsers in your workspace as they are.
+
 ## Transports
 
 - **stdio**: launches a subprocess (`command` + `args` + `env`). Best for local servers, low latency, isolated-per-agent process lifetime.
@@ -140,7 +163,7 @@ Prints name, transport, command, URL, args, env keys.
 ## Programmatic use
 
 ```python
-from kohakuterrarium.mcp import MCPClientManager, MCPServerConfig
+from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
 
 manager = MCPClientManager()
 await manager.connect(MCPServerConfig(
