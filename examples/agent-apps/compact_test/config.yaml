@@ -3,7 +3,7 @@ version: "1.0"
 base_config: "@kt-biome/creatures/swe"
 
 controller:
-  model: gpt-5.4
+  model: gpt-6-sol
   auth_mode: codex-oauth
   tool_format: native
 

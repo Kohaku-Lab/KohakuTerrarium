@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把 log 鏡射到 stderr。`auto` = I/O 模式不是 cli/tui 時開啟 (例如 `plain`、`stdout`、`custom`、`package`)；`off` = 永不；`on` = 永遠開。 |
 | `--session` | path | 自動 | 工作階段檔；絕對路徑或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
-| `--llm` | str |（無）| 覆寫 LLM profile (例如 `gpt-5.4`、`claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
+| `--llm` | str |（無）| 覆寫 LLM profile (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui` | 自動 | 互動模式。TTY 上預設 `cli`，非 TTY 預設 `plain`。 |
 
 行為：
@@ -273,7 +273,7 @@ kt config provider delete <name>
 
 #### `kt config llm show`
 
-印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `claude-opus-4.7@reasoning=xhigh`)，以及 `extra_body`。
+印出完整 preset：name、provider、backend type、model、`max_context` / `max_output`、base URL、`api_key_env`、temperature、reasoning effort、service tier、目前的 variation selection (若有)、preset 宣告的 variation group 與對應 selector 範例 (例如 `anthropic/claude-opus-4.7@reasoning=xhigh`)，以及 `extra_body`。
 
 ```
 kt config llm show <name>

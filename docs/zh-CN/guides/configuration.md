@@ -23,7 +23,7 @@ Creature 设置用 YAML (也支持 JSON/TOML)。每个顶层 key 对映到 `Agen
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   reasoning_effort: high
 ```
 
@@ -31,7 +31,7 @@ controller:
 
 ```yaml
 controller:
-  llm: claude-opus-4.7@reasoning=xhigh
+  llm: anthropic/claude-opus-4.7@reasoning=xhigh
   # 或者显式形式
   variation_selections:
     reasoning: xhigh
@@ -42,7 +42,7 @@ controller:
 或是在命令列只为这次执行覆盖：
 
 ```bash
-kt run path/to/creature --llm gpt-5.4
+kt run path/to/creature --llm codex/gpt-6-sol
 ```
 
 网页版和桌面版的模型切换器会优先显示当前 provider 下用户保存的 **Saved presets**。点 **Provider models** 可以查看远端目录。切换到另一个支持该页签的 provider 时，会保留刚才手动选择的页签。远端目录离线时，手动 preset 仍可查看。

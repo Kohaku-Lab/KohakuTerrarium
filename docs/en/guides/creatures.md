@@ -37,7 +37,7 @@ Lookup order: `config.yaml` → `config.yml` → `config.json` → `config.toml`
 ```yaml
 name: my-agent
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
 system_prompt_file: prompts/system.md
 tools:
   - read
@@ -336,7 +336,7 @@ Slash commands the *user* types at the CLI/TUI prompt. Built-ins:
 Custom user commands live under `builtins/user_commands/` or ship inside packages. Authoring: [Custom Modules](custom-modules.md).
 
 `/model` now prefers canonical provider-qualified names, so in mixed-backend
-installs `codex/gpt-5.5` and `openai/gpt-5.4-api` are the least ambiguous forms.
+installs `codex/gpt-6-sol` and `openai/gpt-5.4` are the least ambiguous forms.
 
 ## Input and output
 

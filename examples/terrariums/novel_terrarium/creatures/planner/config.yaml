@@ -5,7 +5,7 @@ name: planner
 version: "1.0"
 
 controller:
-  model: gpt-5.4
+  model: gpt-6-sol
   temperature: 0.5
   max_tokens: 65536
   auth_mode: codex-oauth

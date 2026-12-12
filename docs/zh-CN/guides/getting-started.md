@@ -66,7 +66,7 @@ kt list
  **Codex（ChatGPT 订阅，无需 API key）** 
 ```bash
 kt login codex
-kt model default gpt-5.4
+kt model default codex/gpt-6-sol
 ```
 
 会开启浏览器视窗；完成 device-code 流程后，token 会写入 `~/.kohakuterrarium/codex-auth.json`。
@@ -97,7 +97,7 @@ kt run @kt-biome/creatures/swe --mode cli
 覆盖单次执行的模型：
 
 ```bash
-kt run @kt-biome/creatures/swe --llm claude-opus-4.7
+kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
 ```
 
 ## 5. 恢复

@@ -33,9 +33,6 @@ CODEX_SEARCH_MODELS = (
     "gpt-5.6-luna",
     "gpt-5.6-terra",
     "gpt-5.6-sol",
-    "gpt-5.5",
-    "gpt-5.4",
-    "gpt-5.4-mini",
 )
 _TOKEN_REFRESH_LOCK = asyncio.Lock()
 _TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "msclkid"})

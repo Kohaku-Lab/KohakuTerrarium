@@ -37,7 +37,7 @@ creatures/my-agent/
 ```yaml
 name: my-agent
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
 system_prompt_file: prompts/system.md
 tools:
   - read

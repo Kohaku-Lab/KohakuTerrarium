@@ -23,7 +23,7 @@ Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt c
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   reasoning_effort: high
 ```
 
@@ -31,7 +31,7 @@ You can also pin a **variation** of the preset: built-in presets expose groups l
 
 ```yaml
 controller:
-  llm: claude-opus-4.7@reasoning=xhigh
+  llm: anthropic/claude-opus-4.7@reasoning=xhigh
   # or, the explicit form
   variation_selections:
     reasoning: xhigh
@@ -48,7 +48,7 @@ if you are setting them by hand.
 Or override at the command line for one run:
 
 ```bash
-kt run path/to/creature --llm gpt-5.4
+kt run path/to/creature --llm codex/gpt-6-sol
 ```
 
 ### Browse a provider’s models and save a preset
@@ -600,7 +600,7 @@ kt run path/to/creature --pwd /path/to/project
 - **Child config "lost" a tool from the parent.** You declared `no_inherit: [tools]`. Remove it to extend instead.
 - **Config loads but tool isn't present.** Shorthand names are resolved against the built-in tool catalog, so typos fall through silently. Check `kt info path/to/creature`.
 - **Provider-native tool didn't appear.** Confirm the backend advertises it through `provider_native_tools`, and that you didn't opt out with `disable_provider_tools`.
-- **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-5.5`, `/model openai/gpt-5.4-api`).
+- **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-6-sol`, `/model openai/gpt-5.4`).
 - **Two conflicting settings.** CLI overrides (`--llm`) win over config; config wins over `default_model` from `llm_profiles.yaml`.
 
 ## See also

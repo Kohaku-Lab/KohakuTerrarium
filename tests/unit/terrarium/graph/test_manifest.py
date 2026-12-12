@@ -168,7 +168,7 @@ class TestGraphManifest:
             pytest.param(
                 {"llm_profile": "anthropic/claude-opus-4.8"},
                 None,
-                "gpt5",
+                "gpt56",
                 id="alias",
             ),
         ],

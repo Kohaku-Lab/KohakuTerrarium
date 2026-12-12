@@ -493,10 +493,10 @@ class TestApplyBackendNativeIdentity:
         # provider_name was empty → not overwritten.
         assert p.provider_name == "default"
 
-    def test_spark_profile_constructs_without_image_generation(self):
+    def test_codex_profile_with_explicit_empty_native_tools_opts_out(self):
         profile = LLMProfile(
-            name="gpt-5.3-codex-spark",
-            model="gpt-5.3-codex-spark",
+            name="gpt-6-sol",
+            model="gpt-6-sol",
             provider="codex",
             backend_type="codex",
             backend_provider_name="codex",
