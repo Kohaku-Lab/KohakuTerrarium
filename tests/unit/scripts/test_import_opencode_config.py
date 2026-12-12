@@ -1007,7 +1007,8 @@ def test_add_only_default_preserves_hand_edits_and_adds_missing(tmp_path, capsys
     existing = _destination()
     existing["backends"]["compat"] = {
         "backend_type": "openai",
-        "base_url": "https://hand-edited.test/custom",
+        "base_url": "https://example.test/compat",
+        "api_key_env": "COMPAT_TOKEN",
         "provider_name": "Hand edited",
         "annotation": {"keep": True},
     }
@@ -1034,7 +1035,7 @@ def test_add_only_default_preserves_hand_edits_and_adds_missing(tmp_path, capsys
     assert saved["presets"]["compat"]["New"]["model"] == "new-model"
 
 
-def test_add_only_reuses_backend_with_matching_transport_and_url():
+def test_add_only_keeps_models_on_the_source_provider_id():
     source = _source()
     source["enabled_providers"] = ["claude"]
     source["provider"]["claude"]["models"]["claude-new"] = {"name": "New Claude"}
@@ -1056,16 +1057,17 @@ def test_add_only_reuses_backend_with_matching_transport_and_url():
 
     merged, backends, presets, _ = importer.import_config(source, destination)
 
-    assert (backends, presets) == (0, 1)
-    assert "claude" not in merged["backends"]
+    assert (backends, presets) == (1, 2)
+    assert merged["backends"]["claude"]["base_url"] == "https://example.test/anthropic"
     assert (
         merged["backends"]["manual-anthropic"]
         == destination["backends"]["manual-anthropic"]
     )
-    assert merged["presets"]["manual-anthropic"]["Claude custom"]["max_output"] == 123
-    assert merged["presets"]["manual-anthropic"]["New Claude"]["model"] == (
-        "claude-new"
+    assert (
+        merged["presets"]["manual-anthropic"]
+        == destination["presets"]["manual-anthropic"]
     )
+    assert merged["presets"]["claude"]["New Claude"]["model"] == "claude-new"
 
 
 @pytest.mark.parametrize("order", ["AB", "BA", "B"])
@@ -1103,6 +1105,7 @@ def test_add_only_model_name_collision_does_not_block_siblings():
     destination["backends"]["compat"] = {
         "backend_type": "openai",
         "base_url": "https://example.test/compat",
+        "api_key_env": "COMPAT_TOKEN",
     }
     destination["presets"]["compat"]["Friendly - Model"]["model"] = "hand-edited"
 
@@ -1134,7 +1137,9 @@ def test_add_only_does_not_coalesce_new_providers_with_shared_urls():
     assert "Friendly - Model" in merged["presets"]["compat-two"]
 
 
-@pytest.mark.parametrize("binding", [{}, {"api_key_env": "OTHER_TOKEN"}])
+@pytest.mark.parametrize(
+    "binding", [{}, {"api_key_env": "OTHER_TOKEN"}, {"api_key_env": "COMPAT_TOKEN"}]
+)
 def test_add_only_preserves_explicit_binding_when_endpoint_matches(binding):
     source = _source()
     source["enabled_providers"] = ["compat"]
@@ -1152,7 +1157,7 @@ def test_add_only_preserves_explicit_binding_when_endpoint_matches(binding):
     assert "other" not in merged["presets"]
 
 
-def test_add_only_reuses_backend_with_hand_edited_dialect():
+def test_provider_id_is_stable_across_add_and_update():
     source = _source()
     source["enabled_providers"] = ["compat"]
     destination = {
@@ -1169,12 +1174,21 @@ def test_add_only_reuses_backend_with_hand_edited_dialect():
 
     merged, backends, count, _ = importer.import_config(source, destination)
 
-    assert (backends, count) == (0, 1)
-    assert "compat" not in merged["backends"]
-    assert merged["presets"]["manual"]["Friendly - Model"]["model"] == ("vendor/model")
+    assert (backends, count) == (1, 1)
+    assert "api_dialect" not in merged["backends"]["compat"]
+    source["provider"]["compat"]["models"]["vendor/model"]["options"][
+        "temperature"
+    ] = 0.9
+    assert importer.import_config(source, merged)[0] == merged
+    updated, _, _, _ = _update_config(source, merged)
+    assert updated["presets"]["compat"]["Friendly - Model"]["temperature"] == 0.9
+    assert updated["presets"]["manual"] == {}
+    assert updated["backends"]["manual"] == destination["backends"]["manual"]
+    assert _update_config(source, updated)[0] == updated
+    assert importer.import_config(source, updated)[0] == updated
 
 
-def test_add_only_deduplicates_aliases_in_dry_run(tmp_path, capsys):
+def test_add_only_reports_each_provider_id_in_dry_run(tmp_path, capsys):
     source = tmp_path / "opencode.json"
     destination = tmp_path / "llm_profiles.yaml"
     config = _source()
@@ -1202,8 +1216,68 @@ def test_add_only_deduplicates_aliases_in_dry_run(tmp_path, capsys):
     assert importer.main([str(source), str(destination), "--dry-run"]) == 0
     output = capsys.readouterr().out
 
-    assert "Would add 0 backends and 1 presets" in output
-    assert output.count("ADD preset manual/Friendly - Model") == 1
+    assert "Would add 2 backends and 2 presets" in output
+    for key in config["enabled_providers"]:
+        assert f"ADD backend {key}" in output
+        assert f"ADD preset {key}/Friendly - Model" in output
+    assert importer.main([str(source), str(destination)]) == 0
+    saved = yaml.safe_load(destination.read_text(encoding="utf-8"))
+    assert saved["presets"]["manual"] == {}
+    assert saved["presets"]["compat"] == saved["presets"]["compat-two"]
+
+
+@pytest.mark.parametrize("order", ["AB", "BA"])
+def test_shared_endpoint_isolates_options_and_validates_each_provider(order):
+    backend = {"backend_type": "openai", "base_url": "https://example.test/v1"}
+    destination = {"backends": {"manual": backend}}
+    providers = {}
+    for key in order:
+        temp = 0.2 if key == "A" else 0.9
+        providers[key] = {
+            "name": "manual",
+            "npm": "@ai-sdk/openai-compatible",
+            "options": {"baseURL": backend["base_url"]},
+            "models": {
+                "m": {
+                    "options": {"temperature": temp, "extraBody": {"tag": key}},
+                    "variants": {"alt": {"temperature": temp / 2}},
+                }
+            },
+        }
+    source = {"provider": providers}
+    merged, _, _, _ = importer.import_config(source, destination)
+    assert set(merged["presets"]) == {"A", "B"}
+    for key, temp in [("A", 0.2), ("B", 0.9)]:
+        preset = merged["presets"][key]["m"]
+        assert preset["temperature"] == temp
+        assert preset["extra_body"]["tag"] == key
+        assert preset["variation_groups"]["variant"]["alt"]["temperature"] == temp / 2
+    providers["B"]["models"]["m"]["options"]["temperature"] = "bad"
+    with pytest.raises(ValueError, match="temperature"):
+        importer.import_config(source, destination)
+
+
+@pytest.mark.parametrize(
+    "field,value,reason",
+    [
+        ("base_url", "https://other.test", "endpoint"),
+        ("api_key_env", "OTHER_TOKEN", "credential"),
+    ],
+)
+def test_add_only_checks_connection_only_when_adding_models(field, value, reason):
+    source = _source()
+    source["enabled_providers"] = ["compat"]
+    backend = {
+        "backend_type": "openai",
+        "base_url": "https://example.test/compat",
+        "api_key_env": "COMPAT_TOKEN",
+    }
+    backend[field] = value
+    destination = {"backends": {"compat": backend}}
+    with pytest.raises(ValueError, match=reason):
+        importer.import_config(source, destination)
+    destination["presets"] = {"compat": {"manual": {"model": "vendor/model"}}}
+    assert importer.import_config(source, destination)[1:3] == (0, 0)
 
 
 def test_default_reasoning_options_override_a_later_hand_edited_base():

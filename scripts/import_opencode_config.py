@@ -6,6 +6,8 @@ Usage:
     python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML --dry-run
     python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML --update-existing
 
+Each OpenCode provider ID maps to the KT backend with the same ID, even when
+other backends share its endpoint and credentials. Earlier aliases are not moved.
 By default, skip model IDs already present on the target backend before import.
 For new models, import all distinct aliases. With --update-existing, match presets
 by backend and normalized name, add missing names, and reject model ID changes.
@@ -240,19 +242,15 @@ def _backend(
         effective = existing
     if effective is not None:
         effective_url = effective.get("base_url", "")
-        effective_type = effective.get("backend_type") or effective.get(
-            "provider", "openai"
-        )
-        if effective_url.rstrip("/") != base_url.rstrip("/"):
-            raise ValueError(
-                f"Provider {provider!r} endpoint change refused; "
-                "remove or rename the existing backend before importing it"
-            )
-        if effective_type == "codex-oauth":
-            effective_type = "codex"
+        effective_type = _backend_type(effective)
         if effective_type != backend_type:
             raise ValueError(
                 f"Provider {provider!r} transport change refused; "
+                "remove or rename the existing backend before importing it"
+            )
+        if effective_url.rstrip("/") != base_url.rstrip("/"):
+            raise ValueError(
+                f"Provider {provider!r} endpoint change refused; "
                 "remove or rename the existing backend before importing it"
             )
     provider_name = (
@@ -727,9 +725,7 @@ def _presets(
     provider: str,
     source: dict[str, Any],
     existing: dict[str, Any],
-    original: dict[str, Any],
     update_existing: bool,
-    target_backend: dict[str, Any] | None,
 ) -> tuple[dict[str, Any], list[str]]:
     models = _mapping(source.get("models"), f"provider {provider!r} models")
     imported = {}
@@ -737,7 +733,7 @@ def _presets(
     reserved: set[str] = set()
     by_model: dict[str, list[str]] = {}
     if not update_existing:
-        for name, body in original.items():
+        for name, body in existing.items():
             if isinstance(body, dict) and isinstance(body.get("model"), str):
                 by_model.setdefault(body["model"], []).append(name)
     for model_id, raw_model in models.items():
@@ -757,22 +753,9 @@ def _presets(
         if not isinstance(display_name, str):
             raise ValueError(f"{location} name must be a string")
         preferred = _preset_name(display_name or model_id)
-        if preferred in existing and preferred not in original:
-            if existing[preferred].get("model") == wire_id:
-                continue
-            raise ValueError(f"Multiple OpenCode models map to preset {preferred!r}")
         name = _choose_name(preferred, wire_id, existing, reserved, update_existing)
         reserved.add(name)
         existing_preset = _mapping(existing.get(name), f"existing preset {name!r}")
-        if (
-            not update_existing
-            and target_backend is not None
-            and _backend_type(target_backend) != BACKEND_TYPES[npm]
-        ):
-            raise ValueError(
-                f"{location} transport {BACKEND_TYPES[npm]!r} does not match "
-                f"backend {provider!r} transport {_backend_type(target_backend)!r}"
-            )
         if "provider" in model:
             override = _mapping(model["provider"], f"{location} provider")
             if override != {"npm": npm}:
@@ -841,31 +824,6 @@ def _backend_type(backend: dict[str, Any]) -> str:
     return "codex" if backend_type == "codex-oauth" else backend_type
 
 
-def _matching_backend(
-    provider: str, source: dict[str, Any], available: dict[str, dict[str, Any]]
-) -> str:
-    npm = source["npm"]
-    options = _mapping(source.get("options"), f"provider {provider!r} options")
-    base_url = _base_url(npm, options.get("baseURL"), provider).rstrip("/")
-    backend_type = BACKEND_TYPES[npm]
-    api_key = options.get("apiKey", "")
-    if not isinstance(api_key, str):
-        return provider
-    key_env = _environment_name(api_key)
-    if api_key and not key_env:
-        return provider
-    candidates = []
-    for name, backend in available.items():
-        if _backend_type(backend) != backend_type:
-            continue
-        if backend.get("base_url", "").rstrip("/") != base_url:
-            continue
-        if key_env and backend.get("api_key_env") != key_env:
-            continue
-        candidates.append(name)
-    return candidates[0] if len(candidates) == 1 else provider
-
-
 def _check_new_backend_credentials(
     provider: str,
     source_backend: dict[str, Any],
@@ -927,11 +885,6 @@ def import_config(
     backend_count = 0
     preset_count = 0
     warnings: list[str] = []
-    available_backends = deepcopy(effective_backends or {})
-    for name, backend in backends.items():
-        available_backends.setdefault(name, deepcopy(backend))
-
-    original_presets = presets.copy()
     for provider in names:
         if (
             not isinstance(provider, str)
@@ -946,11 +899,13 @@ def import_config(
             raise ValueError(
                 f"Provider {provider!r} uses unsupported npm {npm!r}; expected {supported}"
             )
-        target_provider = provider
         existing_backend = _mapping(backends.get(provider), f"backend {provider!r}")
-        effective = available_backends.get(provider)
-
-        if update_existing:
+        effective = (effective_backends or {}).get(provider, backends.get(provider))
+        existing_presets = _mapping(presets.get(provider), f"presets for {provider!r}")
+        imported, considered = _presets(
+            npm, provider, source_backend, existing_presets, update_existing
+        )
+        if update_existing or effective is None:
             _check_new_backend_credentials(
                 provider,
                 source_backend,
@@ -962,38 +917,16 @@ def import_config(
                 provider, source_backend, existing_backend, warnings, effective
             )
             backend_count += 1
-        elif effective is None and not existing_backend:
-            target_provider = _matching_backend(
-                provider, source_backend, available_backends
+        elif imported:
+            candidate = _backend(
+                provider, source_backend, existing_backend, warnings, effective
             )
-            if target_provider == provider:
-                _check_new_backend_credentials(
-                    provider,
-                    source_backend,
-                    effective,
-                    existing_backend,
-                    stored_credentials,
-                )
-                backend = _backend(provider, source_backend, {}, warnings)
-                backends[provider] = backend
-                backend_count += 1
+            if candidate.get("api_key_env", "") != effective.get("api_key_env", ""):
+                raise ValueError(f"Provider {provider!r} credential binding mismatch")
 
-        existing_presets = _mapping(
-            presets.get(target_provider), f"presets for {target_provider!r}"
-        )
-        imported, considered = _presets(
-            npm,
-            target_provider,
-            source_backend,
-            existing_presets,
-            original_presets.get(target_provider) or {},
-            update_existing,
-            available_backends.get(target_provider),
-        )
         if selected_presets is not None:
-            selected = selected_presets.setdefault(target_provider, [])
-            selected.extend(name for name in considered if name not in selected)
-        presets[target_provider] = {**existing_presets, **imported}
+            selected_presets[provider] = list(dict.fromkeys(considered))
+        presets[provider] = {**existing_presets, **imported}
         preset_count += len(imported)
 
     if update_existing:
@@ -1227,7 +1160,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--update-existing",
         action="store_true",
-        help="merge backends and match presets by normalized name, not model ID alone",
+        help="merge backends by provider ID and match presets by normalized name",
     )
     args = parser.parse_args(argv)
     source_path = args.source.expanduser()
