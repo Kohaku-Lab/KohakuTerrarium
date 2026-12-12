@@ -79,6 +79,26 @@ In the desktop or web chat switcher, a provider with user presets opens on
 explicit choice when you move to another provider that supports it.
 Saved presets remain visible when discovery is offline.
 
+Custom Codex and generic OpenAI-compatible providers also offer **Speed** when
+an exact model (or its dated snapshot) matches a same-protocol built-in preset
+with speed options. Existing saved presets gain the missing option without a
+file rewrite; explicit option groups and default service tiers are preserved.
+Selecting `speed=fast` requests the provider's `priority` tier, not a local speedup.
+The endpoint must support or forward that tier, which may cost more. Unknown
+models, other provider dialects, and cross-protocol matches get no inferred speed
+option. You can still configure a provider-specific group in the model editor.
+
+The Codex presets for `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, and
+`gpt-6.2-sol` also offer `speed=ultrafast`, which sends `service_tier: "ultrafast"`.
+Custom providers using the **Codex / Responses** backend inherit it for those
+exact models and their dated snapshots. It is not inferred for newer siblings
+or `gpt-6.3-astra`, nor translated to a generic Chat Completions backend.
+The default stays unchanged. [Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode)
+has separate pricing and rate limits, and ChatGPT sign-in requires an eligible
+[plan and workspace permission](https://learn.chatgpt.com/docs/agent-configuration/speed).
+Your endpoint must accept or forward the tier; an option in KT does not grant
+account access. Existing explicit user groups remain authoritative.
+
 A saved preset is identified by `provider/name`. When a catalog suggestion
 has the same name as your preset, switching uses your preset's model and
 settings. Multiple names can point to the same model ID with different

@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.llm.presets.catalog import PRESETS, get_all_presets, resolve_alias
+from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
 from kohakuterrarium.llm.profiles.variations import apply_variation_groups
 
 
@@ -26,6 +27,33 @@ def test_current_codex_preset_preserves_model_and_composes_variations(model):
     assert patched["service_tier"] == "priority"
     assert "mode" not in preset["variation_groups"]
     assert "none" not in preset["variation_groups"]["reasoning"]
+
+
+@pytest.mark.parametrize(
+    "model", ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol"]
+)
+def test_ultrafast_presets_preserve_defaults_and_compose_with_reasoning(model):
+    preset = PRESETS[model]
+    assert list(preset["variation_groups"]["speed"]) == ["normal", "fast", "ultrafast"]
+    assert "service_tier" not in preset
+    normal = resolve_controller_llm({}, f"codex/{model}")
+    assert not normal.service_tier
+    selected = resolve_controller_llm(
+        {}, f"codex/{model}@reasoning=high,speed=ultrafast"
+    )
+    assert selected.service_tier == "ultrafast"
+    assert selected.reasoning_effort == "high"
+    assert selected.extra_body == {"websocket_mode": True}
+    assert selected.max_context == normal.max_context
+
+
+@pytest.mark.parametrize(
+    "model", ["gpt-6-sol", "gpt-6-luna", "gpt-6.1-terra", "gpt-5.6-sol", "gpt-5.4-mini"]
+)
+def test_other_codex_models_do_not_offer_ultrafast(model):
+    assert "ultrafast" not in PRESETS[model]["variation_groups"].get("speed", {})
+    with pytest.raises(ValueError, match="Unknown variation (option|group)"):
+        resolve_controller_llm({}, f"codex/{model}@speed=ultrafast")
 
 
 def test_luna_does_not_inherit_sol_ultra():

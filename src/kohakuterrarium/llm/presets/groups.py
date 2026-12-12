@@ -40,10 +40,17 @@ _GPT6_REASONING_GROUP: dict[str, dict[str, Any]] = {
 # so a ``max_context`` above ~870k lets input exceed what the model accepts.
 CODEX_CONTEXT_WINDOW = 1_000_000
 
-# Codex fast mode maps to the API's priority tier; the literal fast tier is invalid.
+# Keep the priority wire value for compatibility with existing fast-mode presets.
 _CODEX_SPEED_GROUP: dict[str, dict[str, Any]] = {
     "normal": {},
     "fast": {"service_tier": "priority"},
+}
+
+# Model-specific: only the four models listed in the official Ultrafast guide.
+# https://developers.openai.com/api/docs/guides/ultrafast-mode
+_CODEX_ULTRAFAST_SPEED_GROUP: dict[str, dict[str, Any]] = {
+    **_CODEX_SPEED_GROUP,
+    "ultrafast": {"service_tier": "ultrafast"},
 }
 
 # GPT-5.6 execution mode: ``reasoning.mode = standard | pro`` on the Responses
