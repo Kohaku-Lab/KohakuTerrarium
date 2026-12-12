@@ -1054,7 +1054,7 @@ async def test_same_branch_paused_input_runs_after_resume(
         queued = await agent.inject_input("queued-same", branch_view=requested)
         assert queued is False
         assert provider.call_count == 2
-        assert bool(reads) is (selection != "confirmed")
+        assert reads == []
         assert load_persisted_branch_view(agent.session_store, "alice") == current
         reads.clear()
         agent.resume()
