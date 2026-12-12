@@ -50,6 +50,26 @@ def to_responses_input(
     return items
 
 
+def extract_instructions(
+    messages: list[dict[str, Any]],
+) -> tuple[str, list[dict[str, Any]]]:
+    """Split ``messages`` into Responses ``instructions`` and the other messages.
+
+    Every non-blank ``system`` message is kept, in order, joined with a blank
+    line, so a later system message does not replace the primary prompt.
+    """
+    parts: list[str] = []
+    rest: list[dict[str, Any]] = []
+    for msg in messages:
+        if msg.get("role") != "system":
+            rest.append(msg)
+            continue
+        text = _content_text(msg.get("content"))
+        if text.strip():
+            parts.append(text)
+    return "\n\n".join(parts), rest
+
+
 def fix_tool_call_pairing(api_input: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Place matching outputs after each contiguous function-call batch."""
     output_by_id: dict[str, dict[str, Any]] = {}
