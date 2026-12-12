@@ -12,6 +12,7 @@ import pytest
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.drafts import (
+    builtin_speed_groups,
     catalog_rows,
     draft_kind,
     draft_preset,
@@ -26,6 +27,7 @@ from kohakuterrarium.llm.presets.groups import (
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
 from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
 from kohakuterrarium.llm.profiles.resolve import (
+    create_preset,
     list_all,
     resolve_controller_llm,
     save_backend,
@@ -336,6 +338,145 @@ class TestBuiltinReasoningFallback:
             ).get("variation_groups")
             is None
         )
+
+
+class TestBuiltinSpeedFallback:
+    @pytest.mark.parametrize("dialect", ["generic", "anthropic", "gemini"])
+    def test_creating_a_discovered_preset_keeps_the_backend_dialect(self, dialect):
+        save_backend(
+            LLMBackend(
+                "relay", "openai", "https://api.openai.com/v1", api_dialect=dialect
+            )
+        )
+        preset, created = create_preset(
+            DiscoveredModel("gpt-5.6-sol"), provider="relay"
+        )
+        assert created
+        assert ("speed" in preset.variation_groups) == (dialect == "generic")
+        assert "service_tier" not in preset.extra_body
+
+    def test_unknown_models_do_not_scan_the_catalog_twice(self):
+        class Catalog(dict):
+            scans = 0
+
+            def items(self):
+                self.scans += 1
+                return super().items()
+
+        catalog = Catalog({("codex", "other"): {"model": "other"}})
+        assert builtin_speed_groups("unknown-model", "codex", catalog) == {}
+        assert catalog.scans == 1
+
+    @pytest.mark.parametrize(
+        "transport,model,path",
+        [
+            ("codex", "gpt-6-astra", "service_tier"),
+            ("codex", "gpt-6-astra-2026-12-01", "service_tier"),
+            ("openai", "gpt-5.6-sol", "extra_body.service_tier"),
+        ],
+    )
+    def test_custom_drafts_offer_known_speed_without_enabling_it(
+        self, transport, model, path
+    ):
+        backend = LLMBackend("relay", transport, "https://relay.example/v1")
+        draft = draft_preset(
+            "relay",
+            DiscoveredModel(model, reasoning_levels=("high",)),
+            draft_kind(backend),
+            get_all_presets(),
+            backend=backend,
+        )
+        assert draft["variation_groups"]["speed"] == {
+            "normal": {},
+            "fast": {path: "priority"},
+        }
+        assert "service_tier" not in draft
+        assert "service_tier" not in draft.get("extra_body", {})
+
+    @pytest.mark.parametrize("transport", ["codex", "openai"])
+    def test_saved_custom_reasoning_and_tier_survive_speed_backfill(self, transport):
+        model = "gpt-6-astra" if transport == "codex" else "gpt-5.6-sol"
+        path = "service_tier" if transport == "codex" else "extra_body.service_tier"
+        save_backend(LLMBackend("relay", transport, "https://relay.example/v1"))
+        custom = {"my-effort": {"reasoning_effort": "high"}}
+        save_profile(
+            LLMPreset(
+                "mine",
+                model,
+                "relay",
+                reasoning_effort="high",
+                service_tier="flex",
+                extra_body={"keep": True},
+                variation_groups={"reasoning": custom},
+            )
+        )
+        row = next(entry for entry in list_all() if entry["provider"] == "relay")
+        assert row["variation_groups"]["reasoning"] == custom
+        assert row["variation_groups"]["speed"]["fast"] == {path: "priority"}
+        (discovered,) = catalog_rows("relay", [DiscoveredModel(model)])
+        assert discovered["preset"]["variation_groups"] == row["variation_groups"]
+        default = resolve_controller_llm({}, "relay/mine")
+        assert default.service_tier == "flex"
+        assert default.extra_body == {"keep": True}
+        fast = resolve_controller_llm({}, "relay/mine@speed=fast")
+        assert fast.reasoning_effort == "high" and fast.extra_body["keep"] is True
+        assert (
+            fast.service_tier
+            if transport == "codex"
+            else fast.extra_body["service_tier"]
+        ) == "priority"
+        stored = load_yaml_store()["presets"]["relay"]["mine"]
+        assert stored["variation_groups"] == {"reasoning": custom}
+
+    def test_an_explicit_speed_group_is_never_replaced(self):
+        save_backend(LLMBackend("relay", "codex", "https://relay.example/v1"))
+        speed = {"cheap": {"service_tier": "flex"}}
+        save_profile(
+            LLMPreset("mine", "gpt-6-astra", "relay", variation_groups={"speed": speed})
+        )
+        row = next(entry for entry in list_all() if entry["provider"] == "relay")
+        assert row["variation_groups"]["speed"] == speed
+        assert (
+            resolve_controller_llm({}, "relay/mine@speed=cheap").service_tier == "flex"
+        )
+
+    @pytest.mark.parametrize(
+        "transport,url,model,dialect",
+        [
+            ("codex", "https://relay.example/v1", "unknown-model", None),
+            ("openai", "https://relay.example/v1", "gpt-6-astra", None),
+            ("codex", "https://relay.example/v1", "gpt-5.6-sol-api", None),
+            ("anthropic", "https://api.anthropic.com", "gpt-6-astra", None),
+            ("openai", "https://api.anthropic.com", "gpt-5.6-sol", None),
+            ("openai", "https://openrouter.ai/api/v1", "gpt-5.6-sol", None),
+            ("openai", "https://relay.example/v1", "gpt-5.6-sol", "anthropic"),
+            ("openai", "https://relay.example/v1", "gpt-5.6-sol", "gemini"),
+        ],
+    )
+    def test_unknown_models_and_other_protocols_gain_no_speed(
+        self, transport, url, model, dialect
+    ):
+        backend = LLMBackend("relay", transport, url, api_dialect=dialect)
+        save_backend(backend)
+        draft = draft_preset(
+            "relay",
+            DiscoveredModel(model),
+            draft_kind(backend),
+            get_all_presets(),
+            backend=backend,
+        )
+        assert "speed" not in draft.get("variation_groups", {})
+        save_profile(LLMPreset("mine", model, "relay"))
+        row = next(entry for entry in list_all() if entry["provider"] == "relay")
+        assert "speed" not in row["variation_groups"]
+
+    def test_preset_dialect_override_blocks_speed_backfill(self):
+        save_backend(LLMBackend("relay", "openai", "https://relay.example/v1"))
+        save_profile(LLMPreset("mine", "gpt-5.6-sol", "relay", api_dialect="anthropic"))
+        row = next(entry for entry in list_all() if entry["provider"] == "relay")
+        assert "speed" not in row["variation_groups"]
+        (discovered,) = catalog_rows("relay", [DiscoveredModel("gpt-5.6-sol")])
+        assert "speed" not in discovered["preset"].get("variation_groups", {})
 
 
 class TestReasoningGroupsWithoutSibling:

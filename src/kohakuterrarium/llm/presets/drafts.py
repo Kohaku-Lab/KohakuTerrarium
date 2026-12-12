@@ -13,6 +13,7 @@ from dataclasses import asdict
 from typing import Any
 
 from kohakuterrarium.llm.catalog_endpoints import catalog_kind
+from kohakuterrarium.llm.dialect import configured_api_dialect
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.presets.groups import (
     _ANTHROPIC_EFFORT_47_GROUP,
@@ -327,6 +328,53 @@ def builtin_reasoning(
     return out
 
 
+def builtin_speed_groups(
+    model_id: str,
+    kind: str,
+    catalog: dict[tuple[str, str], dict[str, Any]],
+    backend: LLMBackend | None = None,
+    api_dialect: str | None = None,
+) -> dict[str, Any]:
+    """Offer known same-protocol speed options; a preset dialect overrides its backend."""
+    transport = backend.backend_type if backend else kind
+    if transport == "codex" and kind in {"", "codex"}:
+        owner, path = "codex", "service_tier"
+    elif (
+        transport == "openai"
+        and kind in {"", "openai"}
+        and configured_api_dialect(
+            transport,
+            (
+                api_dialect
+                if api_dialect is not None
+                else backend.api_dialect if backend else None
+            ),
+            backend.base_url if backend else "",
+        )
+        == "generic"
+    ):
+        owner, path = "openai", "extra_body.service_tier"
+    else:
+        return {}
+    dated = _DATED.fullmatch(model_id)
+    for candidate in (model_id, dated[1]) if dated else (model_id,):
+        wanted = _tail(candidate)
+        for (provider, name), data in catalog.items():
+            if provider != owner or wanted not in {
+                _tail(name),
+                _tail(data.get("model", "")),
+            }:
+                continue
+            speed = (data.get("variation_groups") or {}).get("speed")
+            if (
+                speed
+                and any(path in patch for patch in speed.values())
+                and all(set(patch) <= {path} for patch in speed.values())
+            ):
+                return {"speed": deepcopy(speed)}
+    return {}
+
+
 def backfill_reasoning_groups(
     groups: dict[str, Any],
     model_id: str,
@@ -334,14 +382,18 @@ def backfill_reasoning_groups(
     kind: str,
     catalog: dict[tuple[str, str], dict[str, Any]],
     backend: LLMBackend | None = None,
+    *,
+    api_dialect: str | None = None,
 ) -> dict[str, Any]:
-    """Add inferred reasoning groups when ``groups`` defines none."""
-    if any(g in groups for g in _REASONING_GROUPS):
-        return groups
-    inferred = builtin_reasoning(model_id, provider, kind, catalog, backend)
-    if "variation_groups" not in inferred:
-        return groups
-    return {**groups, **inferred["variation_groups"]}
+    """Fill missing reasoning and known-protocol speed groups, preserving user options."""
+    inferred = {}
+    if not any(g in groups for g in _REASONING_GROUPS):
+        inferred = builtin_reasoning(model_id, provider, kind, catalog, backend).get(
+            "variation_groups", {}
+        )
+    if "speed" not in groups:
+        inferred |= builtin_speed_groups(model_id, kind, catalog, backend, api_dialect)
+    return {**inferred, **groups} if inferred else groups
 
 
 def _package_fields(provider: str, model: Any, base: dict[str, Any]) -> dict[str, Any]:
@@ -420,6 +472,7 @@ def draft_with_matches(
                 kind,
                 catalog,
                 backend,
+                api_dialect=data.get("api_dialect"),
             )
             if groups:
                 existing["variation_groups"] = groups
@@ -463,6 +516,9 @@ def draft_with_matches(
             if levels
             else builtin_reasoning(model.id, provider, kind, catalog, backend)
         )
+    speed = builtin_speed_groups(model.id, kind, catalog, backend)
+    if speed and "speed" not in fields.get("variation_groups", {}):
+        fields["variation_groups"] = {**fields.get("variation_groups", {}), **speed}
     limits["context_window"] = model.max_context
     fields |= {key: value for key, value in limits.items() if value}
     return (

@@ -151,10 +151,8 @@ def _with_builtin_reasoning(
     *,
     is_user: bool | None = None,
 ) -> LLMPreset:
-    """Backfill built-in reasoning groups onto a user preset that defines none."""
-    if backend is None or any(
-        g in preset.variation_groups for g in ("reasoning", "thinking")
-    ):
+    """Backfill missing reasoning and compatible speed groups on user presets."""
+    if backend is None:
         return preset
     if is_user is False or (
         is_user is None and (preset.provider, preset.name) not in load_presets()
@@ -167,6 +165,7 @@ def _with_builtin_reasoning(
         draft_kind(backend),
         get_all_presets() if catalog is None else catalog,
         backend,
+        api_dialect=preset.api_dialect,
     )
     return (
         preset
@@ -339,8 +338,10 @@ def create_preset(
         catalog = get_all_presets()
         if isinstance(preset, DiscoveredModel):
             model_id = preset.id
-            kind = draft_kind(load_backends().get(provider))
-            draft, matches = draft_with_matches(provider, preset, kind, catalog, saved)
+            backend = load_backends().get(provider)
+            draft, matches = draft_with_matches(
+                provider, preset, draft_kind(backend), catalog, saved, backend
+            )
             preset = LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft})
         else:
             provider, model_id = preset.provider, preset.model
