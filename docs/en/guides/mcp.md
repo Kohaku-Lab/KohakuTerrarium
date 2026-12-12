@@ -108,10 +108,18 @@ KT process as `CLOUDBROWSER_MCP_TOKEN` and add this registry entry:
 
 Run Settings > MCP > **Test connection** for `remote_chrome`. In a creature
 with the MCP meta-tools enabled, connect to `remote_chrome` by name with
-`mcp_connect`. Then call `mcp_call` with `server: remote_chrome`,
-`tool: cloudbrowser_get_capabilities` and empty arguments (`{}`). A successful
-call returns capabilities such as the available browser types. This check
-leaves the browsers in your workspace as they are.
+`mcp_connect`. Then pass these arguments to `mcp_call`:
+
+```json
+{
+  "server": "remote_chrome",
+  "tool": "cloudbrowser_get_capabilities",
+  "args": {}
+}
+```
+
+A successful call returns capabilities such as the available browser types.
+This check leaves the browsers in your workspace as they are.
 
 ## Transports
 
