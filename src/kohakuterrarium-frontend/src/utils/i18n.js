@@ -99,38 +99,40 @@ export function translateStatusValue(locale, value, fallback = value) {
   return typeof message === "function" ? message({ value }) : message
 }
 
+export function translateStarterText(locale, kind, id, field, fallback = "") {
+  if (!kind || !id || !field) return fallback
+  const key = `studio.starters.${kind}.${id}.${field}`
+  const message = resolveMessage(locale, key)
+  if (message == null) return fallback
+  return typeof message === "function" ? message({ kind, id, field }) : message
+}
+
+export function translateDriveRegistrationDescription(locale, kind, fallback = "") {
+  if (!kind) return fallback
+  const key = `settings.drive.registration.${kind}.description`
+  const message = resolveMessage(locale, key)
+  if (message == null) return fallback
+  return typeof message === "function" ? message({ kind }) : message
+}
+
 export function useI18n() {
   const localeStore = useLocaleStore()
 
-  const locale = computed(() => localeStore.locale)
-
-  function t(key, params = {}) {
-    return translate(localeStore.locale, key, params)
-  }
-
-  function panelLabel(panelId, fallback = panelId) {
-    return translatePanelLabel(localeStore.locale, panelId, fallback)
-  }
-
-  function panelDescription(panelId, fallback = "") {
-    return translatePanelDescription(localeStore.locale, panelId, fallback)
-  }
-
-  function presetLabel(presetId, fallback = presetId) {
-    return translatePresetLabel(localeStore.locale, presetId, fallback)
-  }
-
-  function statusLabel(value, fallback = value) {
-    return translateStatusValue(localeStore.locale, value, fallback)
-  }
-
   return {
-    locale,
-    t,
-    panelLabel,
-    panelDescription,
-    presetLabel,
-    statusLabel,
+    locale: computed(() => localeStore.locale),
+    t: (key, params = {}) => translate(localeStore.locale, key, params),
+    panelLabel: (panelId, fallback = panelId) =>
+      translatePanelLabel(localeStore.locale, panelId, fallback),
+    panelDescription: (panelId, fallback = "") =>
+      translatePanelDescription(localeStore.locale, panelId, fallback),
+    presetLabel: (presetId, fallback = presetId) =>
+      translatePresetLabel(localeStore.locale, presetId, fallback),
+    statusLabel: (value, fallback = value) =>
+      translateStatusValue(localeStore.locale, value, fallback),
+    starterText: (kind, id, field, fallback = "") =>
+      translateStarterText(localeStore.locale, kind, id, field, fallback),
+    driveRegistrationDescription: (kind, fallback = "") =>
+      translateDriveRegistrationDescription(localeStore.locale, kind, fallback),
     localeStore,
   }
 }

@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, reactive } from "vue"
 
@@ -26,7 +27,6 @@ vi.mock("@/utils/attentionNavigation", () => ({
   openSessionScope: mocks.openSessionScope,
 }))
 vi.mock("@/stores/instances", () => ({ useInstancesStore: () => mocks.instances }))
-vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
 import { OPEN_WORKSPACE_EVENT } from "@/composables/useDesktopOpen"
 import {
@@ -35,6 +35,7 @@ import {
   useDesktopTrayMenu,
 } from "@/composables/useDesktopTrayMenu"
 import { clearAttentionRegistry, createAttentionState, publishAttention } from "@/stores/attention"
+import { useLocaleStore } from "@/stores/locale"
 
 function mountMenu() {
   return mount(
@@ -54,6 +55,8 @@ async function settle() {
 beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
+  setActivePinia(createPinia())
+  localStorage.clear()
   mocks.hasDesktopHost.mockReturnValue(true)
   mocks.instances = reactive({
     list: [
@@ -103,6 +106,19 @@ describe("useDesktopTrayMenu", () => {
         { id: "g1", label: "Alpha" },
         { id: "i2", label: "Beta" },
       ],
+      labels: {
+        show: "Show KohakuTerrarium",
+        waiting: "Waiting for you",
+        sessions: "Sessions",
+        newSession: "New session",
+        openFolder: "Open folder as session...",
+        toggleHud: "Show or hide agents HUD",
+        restartBackend: "Restart backend",
+        exportDiagnostics: "Export diagnostics...",
+        quit: "Quit",
+        backendRunning: "Backend: running - {mb} MB",
+        backendPhase: "Backend: {phase}",
+      },
     })
 
     publishAttention("g1", "root", {
@@ -120,6 +136,31 @@ describe("useDesktopTrayMenu", () => {
     publishAttention("g1", "root", { ...createAttentionState(), completed: 1 })
     await settle()
     expect(mocks.setTraySessions.mock.calls.at(-1)[0].waiting).toEqual([])
+    wrapper.unmount()
+  })
+
+  it("re-sends localized tray labels with raw backend templates when locale switches to zh-CN", async () => {
+    const wrapper = mountMenu()
+    await settle()
+    expect(mocks.setTraySessions).toHaveBeenCalledTimes(1)
+    expect(mocks.setTraySessions.mock.calls[0][0].labels.show).toBe("Show KohakuTerrarium")
+
+    useLocaleStore().setLocale("zh-CN")
+    await settle()
+    expect(mocks.setTraySessions).toHaveBeenCalledTimes(2)
+    expect(mocks.setTraySessions.mock.calls[1][0].labels).toEqual({
+      show: "显示 KohakuTerrarium",
+      waiting: "等待你处理",
+      sessions: "会话",
+      newSession: "新会话",
+      openFolder: "将文件夹作为会话打开…",
+      toggleHud: "显示或隐藏智能体 HUD",
+      restartBackend: "重启后端",
+      exportDiagnostics: "导出诊断信息…",
+      quit: "退出",
+      backendRunning: "后端：运行中 - {mb} MB",
+      backendPhase: "后端：{phase}",
+    })
     wrapper.unmount()
   })
 

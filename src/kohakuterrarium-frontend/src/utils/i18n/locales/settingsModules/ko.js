@@ -63,10 +63,12 @@ export default {
     "DeepSeek API 키가 설정되지 않았습니다. 실행: {command}",
   "settings.moduleForm.codexUnavailable": "Codex에 연결되지 않았습니다. 실행: {command}",
   "settings.moduleInfo.tool.grok_image_gen": "xAI로 이미지를 생성하거나 편집합니다.",
+  "settings.moduleInfo.tool.image_gen": "Codex로 이미지를 생성하거나 편집합니다.",
   "settings.moduleInfo.native_tool.image_gen": "Codex로 이미지를 생성하거나 편집합니다.",
   "settings.moduleInfo.tool.video_gen": "xAI로 프롬프트를 바탕으로 동영상을 생성합니다.",
   "settings.moduleInfo.tool.web_fetch": "지정한 URL을 읽고 내용을 Markdown으로 반환합니다.",
   "settings.moduleInfo.tool.web_search": "웹을 검색하여 제목, 링크, 요약을 가져옵니다.",
+  "settings.moduleInfo.plugin.browser": "browser_* 도구로 대화형 Chromium 브라우저를 제어합니다.",
   "settings.moduleInfo.plugin.sandbox": "파일, 네트워크 및 하위 프로세스 접근 권한을 제어합니다.",
   "settings.moduleInfo.plugin.budget": "대화 회차, 실행 시간 및 도구 호출 횟수를 제한합니다.",
   "settings.moduleInfo.plugin.compact.auto":
@@ -75,6 +77,10 @@ export default {
   "settings.moduleInfo.plugin.ui.apps": "에이전트가 대화형 HTML 앱을 표시하도록 허용합니다.",
   "settings.moduleInfo.plugin.ui.declarative":
     "응답에 표, 차트, 다이어그램 및 컨트롤을 표시합니다.",
+  "settings.moduleInfo.plugin.ui.view":
+    "에이전트가 사용자가 적용할 수 있는 뷰 변경을 제안하도록 허용합니다.",
+  "settings.moduleInfo.plugin.repeat_guard":
+    "동일한 인수로 같은 방식의 실패를 반복하는 도구 호출을 중지합니다.",
   "settings.moduleInfo.plugin.drive_runtime":
     "활성화된 Drive 등록 항목에 따라 실행 안내를 제공합니다.",
   "settings.moduleInfo.plugin.permgate":

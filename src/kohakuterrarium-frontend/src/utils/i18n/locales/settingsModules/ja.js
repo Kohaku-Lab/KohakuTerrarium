@@ -61,10 +61,12 @@ export default {
   "settings.moduleForm.deepseekUnavailable": "DeepSeek API キーが未設定です。実行：{command}",
   "settings.moduleForm.codexUnavailable": "Codex に未接続です。実行：{command}",
   "settings.moduleInfo.tool.grok_image_gen": "xAI で画像を生成・編集します。",
+  "settings.moduleInfo.tool.image_gen": "Codex で画像を生成・編集します。",
   "settings.moduleInfo.native_tool.image_gen": "Codex で画像を生成・編集します。",
   "settings.moduleInfo.tool.video_gen": "xAI でプロンプトから動画を生成します。",
   "settings.moduleInfo.tool.web_fetch": "指定した URL を読み取り、内容を Markdown で返します。",
   "settings.moduleInfo.tool.web_search": "ウェブを検索し、タイトル、リンク、要約を取得します。",
+  "settings.moduleInfo.plugin.browser": "browser_* ツールで対話型 Chromium ブラウザを操作します。",
   "settings.moduleInfo.plugin.sandbox":
     "ファイル、ネットワーク、サブプロセスへのアクセスを制御します。",
   "settings.moduleInfo.plugin.budget": "ターン数、実行時間、ツール呼び出し回数を制限します。",
@@ -75,6 +77,10 @@ export default {
   "settings.moduleInfo.plugin.ui.apps":
     "エージェントが対話型 HTML アプリを表示できるようにします。",
   "settings.moduleInfo.plugin.ui.declarative": "返信に表、グラフ、図、操作部品を表示します。",
+  "settings.moduleInfo.plugin.ui.view":
+    "エージェントがビュー変更を提案し、ユーザーが適用できるようにします。",
+  "settings.moduleInfo.plugin.repeat_guard":
+    "同じ引数で同じ失敗を繰り返すツール呼び出しを停止します。",
   "settings.moduleInfo.plugin.drive_runtime":
     "有効な Drive 登録に基づく実行時ガイダンスを提供します。",
   "settings.moduleInfo.plugin.permgate":

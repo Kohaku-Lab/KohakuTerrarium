@@ -59,10 +59,13 @@ export default {
   "settings.moduleForm.deepseekUnavailable": "DeepSeek API key is not configured. Run: {command}",
   "settings.moduleForm.codexUnavailable": "Codex is not connected. Run: {command}",
   "settings.moduleInfo.tool.grok_image_gen": "Generate or edit images with xAI.",
+  "settings.moduleInfo.tool.image_gen": "Generate or edit images with Codex.",
   "settings.moduleInfo.native_tool.image_gen": "Generate or edit images with Codex.",
   "settings.moduleInfo.tool.video_gen": "Generate videos from a prompt with xAI.",
   "settings.moduleInfo.tool.web_fetch": "Read a known URL and return its content as Markdown.",
   "settings.moduleInfo.tool.web_search": "Search the web for titles, links and summaries.",
+  "settings.moduleInfo.plugin.browser":
+    "Control an interactive Chromium browser with browser_* tools.",
   "settings.moduleInfo.plugin.sandbox": "Control file, network and subprocess access.",
   "settings.moduleInfo.plugin.budget": "Limit turns, elapsed time and tool calls.",
   "settings.moduleInfo.plugin.compact.auto":
@@ -72,6 +75,9 @@ export default {
   "settings.moduleInfo.plugin.ui.apps": "Let the agent display interactive HTML apps.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Display tables, charts, diagrams and controls in replies.",
+  "settings.moduleInfo.plugin.ui.view": "Let the agent propose view changes for the user to apply.",
+  "settings.moduleInfo.plugin.repeat_guard":
+    "Stop a tool call that keeps failing the same way with the same arguments.",
   "settings.moduleInfo.plugin.drive_runtime":
     "Provide runtime guidance from enabled Drive registrations.",
   "settings.moduleInfo.plugin.permgate":
