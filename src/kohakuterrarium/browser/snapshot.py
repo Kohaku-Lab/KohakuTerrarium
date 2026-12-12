@@ -424,13 +424,16 @@ def prune_refs(nodes: list[Node]) -> list[Node]:
 
 
 def strip_noise(nodes: list[Node]) -> list[Node]:
-    """Drop ``[cursor=...]`` everywhere and ``[active]`` on non-interactive nodes.
+    """Drop ``/baseURI`` metadata and ``[cursor=...]`` everywhere.
 
+    Drop ``[active]`` on non-interactive nodes as well.
     Run after ``prune_refs``: the cursor attribute is what marks a clickable
     generic as worth keeping a ref on.
     """
     out = []
     for node in nodes:
+        if node.kind == "prop" and node.role == "/baseURI":
+            continue
         drop = {"cursor"} if node.role in INTERACTIVE_ROLES else {"cursor", "active"}
         attrs = tuple(a for a in node.attrs if a[0] not in drop)
         out.append(replace(node, attrs=attrs, children=strip_noise(node.children)))
