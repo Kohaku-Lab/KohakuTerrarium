@@ -10,6 +10,24 @@ from kohakuterrarium.llm.presets.groups import (
 )
 
 PRESETS: dict[str, dict[str, Any]] = {
+    # Codex catalog: 272k operating context, 872k ceiling, low default.
+    # No output limit is published; retain the family's local 128k budget.
+    "gpt-6.3-astra": {
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "max_context": 272000,
+        "max_output": 128000,
+        "context_window": CODEX_CONTEXT_WINDOW,
+        "reasoning_effort": "low",
+        "extra_body": {"websocket_mode": True},
+        "variation_groups": {
+            "reasoning": {
+                **_GPT6_REASONING_GROUP,
+                "persistent": {"reasoning_effort": "persistent"},
+            },
+            "speed": _CODEX_SPEED_GROUP,
+        },
+    },
     "gpt-6-astra": {
         "provider": "codex",
         "model": "gpt-6-astra",

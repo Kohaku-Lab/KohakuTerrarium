@@ -399,7 +399,8 @@ class TestLlmIntegration:
             "codex",
             [DiscoveredModel("gpt-6.8-astra", reasoning_levels=("high", "xhigh"))],
         )
-        assert sibling_draft["reasoning_effort"] == "xhigh"
+        # The newest Astra defaults to low; trim to this catalog's first supported level.
+        assert sibling_draft["reasoning_effort"] == "high"
         assert list(sibling_draft["variation_groups"]["reasoning"]) == ["high", "xhigh"]
         assert sibling_draft["max_context"] == 272000
         assert delete_profile("deepseek-new", provider="deepseek")
