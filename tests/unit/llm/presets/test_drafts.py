@@ -131,8 +131,11 @@ class TestSiblingInheritance:
         assert draft["max_output"] == 128000
         assert draft["reasoning_effort"] == "medium"
         assert draft["extra_body"] == {"websocket_mode": True}
-        assert draft["variation_groups"] == sibling["variation_groups"]
-        assert "context" not in draft["variation_groups"]
+        groups = draft["variation_groups"]
+        assert groups["reasoning"] == sibling["variation_groups"]["reasoning"]
+        assert groups["speed"] == {"normal": {}, "fast": {"service_tier": "priority"}}
+        assert "ultrafast" in sibling["variation_groups"]["speed"]
+        assert "context" not in groups
 
     def test_reasoning_group_is_trimmed_to_reported_levels(self):
         draft = draft_preset(
@@ -386,12 +389,71 @@ class TestBuiltinSpeedFallback:
             get_all_presets(),
             backend=backend,
         )
-        assert draft["variation_groups"]["speed"] == {
-            "normal": {},
-            "fast": {path: "priority"},
-        }
+        expected = {"normal": {}, "fast": {path: "priority"}}
+        if transport == "codex":
+            expected["ultrafast"] = {path: "ultrafast"}
+        assert draft["variation_groups"]["speed"] == expected
         assert "service_tier" not in draft
         assert "service_tier" not in draft.get("extra_body", {})
+
+    @pytest.mark.parametrize(
+        "model", ["gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol"]
+    )
+    def test_ultrafast_reaches_custom_discovery_and_saved_presets(self, model):
+        save_backend(LLMBackend("relay", "codex", "https://relay.example/v1"))
+        (row,) = catalog_rows("relay", [DiscoveredModel(model)])
+        assert row["preset"]["variation_groups"]["speed"]["ultrafast"] == {
+            "service_tier": "ultrafast"
+        }
+        save_profile(LLMPreset("mine", model, "relay"))
+        selected = resolve_controller_llm({}, "relay/mine@speed=ultrafast")
+        assert selected.service_tier == "ultrafast"
+        assert not resolve_controller_llm({}, "relay/mine").service_tier
+        stored = load_yaml_store()["presets"]["relay"]["mine"]
+        assert not stored.get("variation_groups")
+        assert not stored.get("service_tier")
+
+    @pytest.mark.parametrize("provider", ["codex", "relay"])
+    def test_dated_supported_models_keep_ultrafast(self, provider):
+        backend = LLMBackend(provider, "codex", "https://relay.example/v1")
+        draft = draft_preset(
+            provider,
+            DiscoveredModel("gpt-6.2-sol-2026-12-01"),
+            "codex",
+            get_all_presets(),
+            backend=backend,
+        )
+        assert draft["variation_groups"]["speed"]["ultrafast"] == {
+            "service_tier": "ultrafast"
+        }
+
+    @pytest.mark.parametrize("provider", ["codex", "relay"])
+    @pytest.mark.parametrize("model", ["gpt-6.3-astra", "gpt-6.8-astra", "gpt-6.8-sol"])
+    def test_future_siblings_never_inherit_ultrafast(self, provider, model):
+        backend = LLMBackend(provider, "codex", "https://relay.example/v1")
+        draft = draft_preset(
+            provider,
+            DiscoveredModel(model),
+            "codex",
+            get_all_presets(),
+            backend=backend,
+        )
+        assert "ultrafast" not in draft.get("variation_groups", {}).get("speed", {})
+
+    def test_explicit_user_ultrafast_is_not_removed(self):
+        save_backend(LLMBackend("relay", "codex", "https://relay.example/v1"))
+        speed = {"ultrafast": {"service_tier": "ultrafast"}}
+        save_profile(
+            LLMPreset(
+                "mine", "future-model", "relay", variation_groups={"speed": speed}
+            )
+        )
+        (row,) = catalog_rows("relay", [DiscoveredModel("future-model")])
+        assert row["preset"]["variation_groups"]["speed"] == speed
+        assert (
+            resolve_controller_llm({}, "relay/mine@speed=ultrafast").service_tier
+            == "ultrafast"
+        )
 
     @pytest.mark.parametrize("transport", ["codex", "openai"])
     def test_saved_custom_reasoning_and_tier_survive_speed_backfill(self, transport):

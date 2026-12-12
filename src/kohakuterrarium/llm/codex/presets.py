@@ -5,6 +5,7 @@ from typing import Any
 from kohakuterrarium.llm.presets.groups import (
     CODEX_CONTEXT_WINDOW,
     _CODEX_SPEED_GROUP,
+    _CODEX_ULTRAFAST_SPEED_GROUP,
     _GPT56_REASONING_GROUP,
     _GPT6_REASONING_GROUP,
 )
@@ -20,7 +21,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "extra_body": {"websocket_mode": True},
         "variation_groups": {
             "reasoning": _GPT6_REASONING_GROUP,
-            "speed": _CODEX_SPEED_GROUP,
+            "speed": _CODEX_ULTRAFAST_SPEED_GROUP,
         },
     },
     "gpt-6.1-sol": {
@@ -33,7 +34,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "extra_body": {"websocket_mode": True},
         "variation_groups": {
             "reasoning": _GPT6_REASONING_GROUP,
-            "speed": _CODEX_SPEED_GROUP,
+            "speed": _CODEX_ULTRAFAST_SPEED_GROUP,
         },
     },
     "gpt-6-sol": {
@@ -78,13 +79,13 @@ PRESETS.update(
             "extra_body": {"websocket_mode": True},
             "variation_groups": {
                 "reasoning": _GPT6_REASONING_GROUP,
-                "speed": _CODEX_SPEED_GROUP,
+                "speed": speed,
             },
         }
-        for model, max_context, effort in (
-            ("gpt-6.2-sol", 500000, "medium"),
-            ("gpt-6.2-astra", 272000, "xhigh"),
-            ("gpt-6.1-terra", 500000, "xhigh"),
+        for model, max_context, effort, speed in (
+            ("gpt-6.2-sol", 500000, "medium", _CODEX_ULTRAFAST_SPEED_GROUP),
+            ("gpt-6.2-astra", 272000, "xhigh", _CODEX_ULTRAFAST_SPEED_GROUP),
+            ("gpt-6.1-terra", 500000, "xhigh", _CODEX_SPEED_GROUP),
         )
     }
 )

@@ -509,6 +509,9 @@ def draft_with_matches(
             "max_output": model.max_output or sibling.get("max_output"),
         }
         fields |= _inherit(sibling, levels)
+        if not dated:
+            # Ultrafast is model-specific; do not infer it across model versions.
+            fields.get("variation_groups", {}).get("speed", {}).pop("ultrafast", None)
     else:
         limits = {key: getattr(model, key) for key in ("max_context", "max_output")}
         fields |= (

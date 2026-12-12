@@ -1168,6 +1168,23 @@ def _noise_image(seed):
 class TestWebsocketMode:
     """websocket_mode drives turns over responses.connect with HTTP fallback."""
 
+    @pytest.mark.parametrize("websocket_mode", [False, True])
+    async def test_ultrafast_is_sent_as_a_service_tier(self, websocket_mode):
+        provider = self._provider()
+        provider.service_tier = "ultrafast"
+        provider._websocket_mode = websocket_mode
+        provider._client.responses.connection.scripts = [[_ws_completed()]]
+        try:
+            await self._drive(provider)
+            if websocket_mode:
+                request = provider._client.responses.connection.sent[0]
+            else:
+                request = provider._client.responses.kwargs
+            assert request["service_tier"] == "ultrafast"
+            assert request["reasoning"]["effort"] == "low"
+        finally:
+            await provider._reset_ws_session()
+
     async def test_receives_event_larger_than_one_mib_with_real_sdk(self):
         text = "x" * (1024 * 1024 + 1)
         submissions = []
