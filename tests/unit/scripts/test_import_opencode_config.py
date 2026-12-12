@@ -144,7 +144,7 @@ def _destination():
         "presets": {
             "other": {"custom": {"model": "other-model"}},
             "compat": {
-                "Existing alias": {"model": "vendor/model"},
+                "Friendly - Model": {"model": "vendor/model"},
                 "Custom": {"model": "custom-model"},
             },
         },
@@ -170,8 +170,8 @@ def test_translates_providers_models_variants_and_merges_existing_data():
         "provider_name": "Compatible",
         "api_key_env": "COMPAT_TOKEN",
     }
-    assert set(merged["presets"]["compat"]) == {"Existing alias", "Custom"}
-    model = merged["presets"]["compat"]["Existing alias"]
+    assert set(merged["presets"]["compat"]) == {"Friendly - Model", "Custom"}
+    model = merged["presets"]["compat"]["Friendly - Model"]
     assert model["model"] == "vendor/model"
     assert model["max_context"] == 100000
     assert model["max_output"] == 4096
@@ -247,7 +247,7 @@ def test_dry_run_write_backup_and_repeat_are_safe(tmp_path, capsys):
     first = destination.read_bytes()
     loaded = yaml.safe_load(first)
     assert loaded["default_model"] == "other/custom"
-    assert loaded["presets"]["compat"]["Existing alias"]["model"] == "vendor/model"
+    assert loaded["presets"]["compat"]["Friendly - Model"]["model"] == "vendor/model"
 
     assert importer.main([str(source), str(destination), "--update-existing"]) == 0
     assert destination.read_bytes() == first
@@ -368,7 +368,7 @@ def test_model_id_override_selects_the_wire_model():
 def test_matching_preset_retains_custom_fields_and_migrates_version():
     destination = _destination()
     destination["version"] = 2
-    destination["presets"]["compat"]["Existing alias"] = {
+    destination["presets"]["compat"]["Friendly - Model"] = {
         "model": "vendor/model",
         "context_aliases": {"long": 123456},
         "retry_policy": {"max_retries": 7},
@@ -381,7 +381,7 @@ def test_matching_preset_retains_custom_fields_and_migrates_version():
     merged, _, _, _ = _update_config(source, destination)
 
     assert merged["version"] == 3
-    preset = merged["presets"]["compat"]["Existing alias"]
+    preset = merged["presets"]["compat"]["Friendly - Model"]
     assert preset["context_aliases"] == {"long": 123456}
     assert preset["retry_policy"] == {"max_retries": 7}
     assert preset["extra_body"] == {
@@ -409,7 +409,7 @@ def test_variant_patch_reconstructs_scalar_dotted_and_typed_changes():
     }
 
     merged, _, _, _ = _update_config(source, _destination())
-    preset = merged["presets"]["compat"]["Existing alias"]
+    preset = merged["presets"]["compat"]["Friendly - Model"]
     base = {key: value for key, value in preset.items() if key != "variation_groups"}
     patch = preset["variation_groups"]["variant"]["changed"]
     converted = apply_patch_map(base, patch)
@@ -473,7 +473,7 @@ def test_nested_provider_options_cannot_contain_credentials():
 
 def test_reimport_replaces_managed_variant_options():
     destination = _destination()
-    destination["presets"]["compat"]["Existing alias"] = {
+    destination["presets"]["compat"]["Friendly - Model"] = {
         "model": "vendor/model",
         "extra_body": {"reasoning_effort": "high"},
         "variation_groups": {
@@ -493,13 +493,13 @@ def test_reimport_replaces_managed_variant_options():
 
     merged, _, _, _ = _update_config(source, destination)
 
-    groups = merged["presets"]["compat"]["Existing alias"]["variation_groups"]
+    groups = merged["presets"]["compat"]["Friendly - Model"]["variation_groups"]
     assert groups == {"reasoning": {"low": {"extra_body.reasoning_effort": "high"}}}
 
 
 def test_imported_and_custom_variants_compose_in_either_order():
     destination = _destination()
-    destination["presets"]["compat"]["Existing alias"] = {
+    destination["presets"]["compat"]["Friendly - Model"] = {
         "model": "vendor/model",
         "variation_groups": {
             "request": {"fast": {"extra_body.fast": True}},
@@ -509,7 +509,7 @@ def test_imported_and_custom_variants_compose_in_either_order():
     source["enabled_providers"] = ["compat"]
 
     merged, _, _, _ = _update_config(source, destination)
-    preset = merged["presets"]["compat"]["Existing alias"]
+    preset = merged["presets"]["compat"]["Friendly - Model"]
     base = {key: value for key, value in preset.items() if key != "variation_groups"}
 
     for selections in (
@@ -523,7 +523,7 @@ def test_imported_and_custom_variants_compose_in_either_order():
 
 def test_overlapping_custom_and_imported_variants_are_rejected():
     destination = _destination()
-    destination["presets"]["compat"]["Existing alias"] = {
+    destination["presets"]["compat"]["Friendly - Model"] = {
         "model": "vendor/model",
         "variation_groups": {"request": {"fast": {"extra_body": {"fast": True}}}},
     }
@@ -541,7 +541,7 @@ def test_variant_raw_body_overrides_inherited_named_option():
     model["variants"] = {"low": {"extra_body": {"reasoning_effort": "low"}}}
 
     merged, _, _, _ = _update_config(source, _destination())
-    preset = merged["presets"]["compat"]["Existing alias"]
+    preset = merged["presets"]["compat"]["Friendly - Model"]
     base = {key: value for key, value in preset.items() if key != "variation_groups"}
     low = apply_patch_map(base, preset["variation_groups"]["reasoning"]["low"])
 
@@ -672,7 +672,7 @@ def test_backend_transport_change_and_custom_dialect_are_handled():
 
 def test_omitted_limits_preserve_existing_values():
     destination = _destination()
-    destination["presets"]["compat"]["Existing alias"]["max_output"] = 4096
+    destination["presets"]["compat"]["Friendly - Model"]["max_output"] = 4096
     source = _source()
     source["enabled_providers"] = ["compat"]
     model = source["provider"]["compat"]["models"]["vendor/model"]
@@ -680,7 +680,7 @@ def test_omitted_limits_preserve_existing_values():
 
     merged, _, _, _ = _update_config(source, destination)
 
-    preset = merged["presets"]["compat"]["Existing alias"]
+    preset = merged["presets"]["compat"]["Friendly - Model"]
     assert preset["max_context"] == 100000
     assert preset["max_output"] == 4096
 
@@ -688,7 +688,7 @@ def test_omitted_limits_preserve_existing_values():
 def test_legacy_profiles_are_rejected_instead_of_shadowed():
     destination = _destination()
     destination["profiles"] = {
-        "Existing alias": {"provider": "compat", "model": "vendor/model"}
+        "Friendly - Model": {"provider": "compat", "model": "vendor/model"}
     }
     source = _source()
     source["enabled_providers"] = ["compat"]
@@ -746,7 +746,7 @@ def test_cookie_header_is_rejected_as_a_credential():
 
 def test_custom_variation_is_checked_against_imported_base_shape():
     destination = _destination()
-    destination["presets"]["compat"]["Existing alias"] = {
+    destination["presets"]["compat"]["Friendly - Model"] = {
         "model": "vendor/model",
         "extra_body": {"routing": {"mode": "normal"}},
         "variation_groups": {"request": {"fast": {"extra_body.routing.mode": "fast"}}},
@@ -768,7 +768,7 @@ def test_empty_raw_body_key_uses_a_valid_parent_patch():
     model["variants"] = {"empty": {"extraBody": {"": 2}}}
 
     merged, _, _, _ = _update_config(source, _destination())
-    preset = merged["presets"]["compat"]["Existing alias"]
+    preset = merged["presets"]["compat"]["Friendly - Model"]
     groups = preset["variation_groups"]
     check_variation_groups(groups)
     base = {key: value for key, value in preset.items() if key != "variation_groups"}
@@ -860,7 +860,7 @@ def test_dry_run_lists_entry_field_and_variation_changes(tmp_path, capsys):
         "base_url": "https://example.test/compat",
         "provider_name": "Old",
     }
-    existing["presets"]["compat"]["Existing alias"] = {
+    existing["presets"]["compat"]["Friendly - Model"] = {
         "model": "vendor/model",
         "max_context": 100,
         "extra_body": {"reasoning_effort": "high"},
@@ -882,7 +882,7 @@ def test_dry_run_lists_entry_field_and_variation_changes(tmp_path, capsys):
     assert "Would import 1 backends and 2 presets" in output
     assert "UPDATE backend compat" in output
     assert 'provider_name: "Old" -> "Compatible"' in output
-    assert "UPDATE preset compat/Existing alias" in output
+    assert "UPDATE preset compat/Friendly - Model" in output
     assert "max_context: 100 -> 100000" in output
     assert "variation_groups.reasoning.high: added" in output
     assert "variation_groups.reasoning.low:" in output
@@ -899,7 +899,7 @@ def test_dry_run_lists_entry_field_and_variation_changes(tmp_path, capsys):
     )
     unchanged = capsys.readouterr().out
     assert "UNCHANGED backend compat" in unchanged
-    assert "UNCHANGED preset compat/Existing alias" in unchanged
+    assert "UNCHANGED preset compat/Friendly - Model" in unchanged
     assert "ADD " not in unchanged
     assert "UPDATE " not in unchanged
 
@@ -919,7 +919,7 @@ def test_dry_run_redacts_sensitive_old_values(tmp_path, capsys):
         "base_url": "https://example.test/compat",
         "provider_name": "Compatible",
     }
-    existing["presets"]["compat"]["Existing alias"]["extra_body"] = {
+    existing["presets"]["compat"]["Friendly - Model"]["extra_body"] = {
         "headers": {"Authorization": "old-secret-canary"}
     }
     destination.write_text(yaml.safe_dump(existing), encoding="utf-8")
@@ -949,7 +949,7 @@ def test_dry_run_redacts_credentials_nested_in_lists(tmp_path, capsys):
         "base_url": "https://example.test/compat",
         "provider_name": "Compatible",
     }
-    existing["presets"]["compat"]["Existing alias"]["extra_body"] = {
+    existing["presets"]["compat"]["Friendly - Model"]["extra_body"] = {
         "urls": ["https://user:list-secret-canary@example.test"]
     }
     destination.write_text(yaml.safe_dump(existing), encoding="utf-8")
@@ -979,7 +979,7 @@ def test_dry_run_reports_nested_variation_key_and_whole_group_removal(tmp_path, 
         "base_url": "https://example.test/compat",
         "provider_name": "Compatible",
     }
-    existing["presets"]["compat"]["Existing alias"].update(
+    existing["presets"]["compat"]["Friendly - Model"].update(
         {
             "extra_body": {"variation_groups": {"mode": "old"}},
             "variation_groups": {"reasoning": {"low": {}, "high": {}}},
@@ -1011,7 +1011,7 @@ def test_add_only_default_preserves_hand_edits_and_adds_missing(tmp_path, capsys
         "provider_name": "Hand edited",
         "annotation": {"keep": True},
     }
-    existing["presets"]["compat"]["Existing alias"].update(
+    existing["presets"]["compat"]["Friendly - Model"].update(
         {"max_context": 100, "extra_body": {"custom": "keep"}}
     )
     destination.write_text(yaml.safe_dump(existing), encoding="utf-8")
@@ -1020,7 +1020,7 @@ def test_add_only_default_preserves_hand_edits_and_adds_missing(tmp_path, capsys
     output = capsys.readouterr().out
     assert "Would add 0 backends and 1 presets" in output
     assert "UNCHANGED backend compat" in output
-    assert "UNCHANGED preset compat/Existing alias" in output
+    assert "UNCHANGED preset compat/Friendly - Model" in output
     assert "ADD preset compat/New" in output
     assert "UPDATE " not in output
 
@@ -1028,8 +1028,8 @@ def test_add_only_default_preserves_hand_edits_and_adds_missing(tmp_path, capsys
     saved = yaml.safe_load(destination.read_text(encoding="utf-8"))
     assert saved["backends"]["compat"] == existing["backends"]["compat"]
     assert (
-        saved["presets"]["compat"]["Existing alias"]
-        == existing["presets"]["compat"]["Existing alias"]
+        saved["presets"]["compat"]["Friendly - Model"]
+        == existing["presets"]["compat"]["Friendly - Model"]
     )
     assert saved["presets"]["compat"]["New"]["model"] == "new-model"
 
@@ -1068,24 +1068,50 @@ def test_add_only_reuses_backend_with_matching_transport_and_url():
     )
 
 
+@pytest.mark.parametrize("order", ["AB", "BA", "B"])
+def test_shared_model_aliases_skip_by_id_but_update_by_name(order):
+    source = _source()
+    source["enabled_providers"] = ["compat"]
+    models = source["provider"]["compat"]["models"] = {
+        name: {"id": "shared", "options": {"temperature": value}}
+        for name, value in [("A", 0.2), ("B", 0.9)]
+    }
+    first, _, count, _ = importer.import_config(source, {})
+    assert count == 2
+    assert importer.import_config(source, first)[0] == first
+    first["presets"]["compat"].pop("B")
+    first["presets"]["compat"]["A"]["temperature"] = 0.5
+    source["provider"]["compat"]["models"] = {key: models[key] for key in order}
+
+    skipped, _, count, _ = importer.import_config(source, first)
+    assert count == 0
+    assert skipped == first
+    updated, _, count, _ = _update_config(source, first)
+    assert count == len(order)
+    presets = updated["presets"]["compat"]
+    assert presets["A"]["temperature"] == (0.2 if "A" in order else 0.5)
+    assert presets["B"]["temperature"] == 0.9
+    assert _update_config(source, updated)[0] == updated
+
+
 def test_add_only_model_name_collision_does_not_block_siblings():
     source = _source()
     source["enabled_providers"] = ["compat"]
     source["provider"]["compat"]["models"]["new-model"] = {"name": "New"}
-    source["provider"]["compat"]["models"]["vendor/model"]["name"] = "Existing alias"
+    source["provider"]["compat"]["models"]["vendor/model"]["name"] = "Friendly - Model"
     destination = _destination()
     destination["backends"]["compat"] = {
         "backend_type": "openai",
         "base_url": "https://example.test/compat",
     }
-    destination["presets"]["compat"]["Existing alias"]["model"] = "hand-edited"
+    destination["presets"]["compat"]["Friendly - Model"]["model"] = "hand-edited"
 
     merged, _, count, _ = importer.import_config(source, destination)
 
     assert count == 2
-    assert merged["presets"]["compat"]["Existing alias"]["model"] == "hand-edited"
+    assert merged["presets"]["compat"]["Friendly - Model"]["model"] == "hand-edited"
     assert (
-        merged["presets"]["compat"]["Existing alias (vendor-model)"]["model"]
+        merged["presets"]["compat"]["Friendly - Model (vendor-model)"]["model"]
         == "vendor/model"
     )
     assert merged["presets"]["compat"]["New"]["model"] == "new-model"

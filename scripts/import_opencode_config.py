@@ -6,8 +6,9 @@ Usage:
     python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML --dry-run
     python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML --update-existing
 
-By default, only missing backends and presets are added; existing entries are kept.
-Use --update-existing to merge source fields into hand-edited entries instead.
+By default, skip model IDs already present on the target backend before import.
+For new models, import all distinct aliases. With --update-existing, match presets
+by backend and normalized name, add missing names, and reject model ID changes.
 Literal API keys are not copied; use ``kt config key set <provider>`` for those.
 """
 
@@ -635,31 +636,20 @@ def _positive_limit(
 
 
 def _choose_name(
-    alias: str,
+    preferred: str,
     wire_id: str,
-    display_name: str,
     existing: dict[str, Any],
     reserved: set[str],
     update_existing: bool,
 ) -> str:
-    preferred = _preset_name(display_name or alias)
-    if not update_existing:
-        matches = sorted(
-            name
-            for name, body in existing.items()
-            if isinstance(body, dict) and body.get("model") == wire_id
-        )
-        if matches:
-            name = preferred if preferred in matches else matches[0]
-        elif preferred not in existing:
-            name = preferred
-        else:
-            base = _preset_name(f"{preferred} ({wire_id})")
-            name = base
-            suffix = 2
-            while name in existing or name in reserved:
-                name = f"{base} {suffix}"
-                suffix += 1
+    name = preferred
+    if preferred in existing and not update_existing:
+        base = _preset_name(f"{preferred} ({wire_id})")
+        name = base
+        suffix = 2
+        while name in existing or name in reserved:
+            name = f"{base} {suffix}"
+            suffix += 1
     elif preferred in existing:
         body = _mapping(existing[preferred], f"existing preset {preferred!r}")
         if body.get("model") != wire_id:
@@ -667,14 +657,6 @@ def _choose_name(
                 f"Preset {preferred!r} already refers to model {body.get('model')!r}, "
                 f"not {wire_id!r}"
             )
-        name = preferred
-    else:
-        matches = [
-            name
-            for name, body in existing.items()
-            if isinstance(body, dict) and body.get("model") == wire_id
-        ]
-        name = matches[0] if len(matches) == 1 else preferred
     if name in reserved:
         raise ValueError(f"Multiple OpenCode models map to preset {name!r}")
     return name
@@ -745,6 +727,7 @@ def _presets(
     provider: str,
     source: dict[str, Any],
     existing: dict[str, Any],
+    original: dict[str, Any],
     update_existing: bool,
     target_backend: dict[str, Any] | None,
 ) -> tuple[dict[str, Any], list[str]]:
@@ -752,6 +735,11 @@ def _presets(
     imported = {}
     considered = []
     reserved: set[str] = set()
+    by_model: dict[str, list[str]] = {}
+    if not update_existing:
+        for name, body in original.items():
+            if isinstance(body, dict) and isinstance(body.get("model"), str):
+                by_model.setdefault(body["model"], []).append(name)
     for model_id, raw_model in models.items():
         model = _mapping(raw_model, f"model {provider}/{model_id}")
         if model.get("disabled") is True:
@@ -762,17 +750,20 @@ def _presets(
         wire_id = model.get("id", model_id)
         if not isinstance(wire_id, str) or not wire_id:
             raise ValueError(f"{location} id must be a non-empty string")
+        if wire_id in by_model:
+            considered.extend(by_model[wire_id])
+            continue
         display_name = model.get("name", "")
         if not isinstance(display_name, str):
             raise ValueError(f"{location} name must be a string")
-        name = _choose_name(
-            model_id, wire_id, display_name, existing, reserved, update_existing
-        )
+        preferred = _preset_name(display_name or model_id)
+        if preferred in existing and preferred not in original:
+            if existing[preferred].get("model") == wire_id:
+                continue
+            raise ValueError(f"Multiple OpenCode models map to preset {preferred!r}")
+        name = _choose_name(preferred, wire_id, existing, reserved, update_existing)
         reserved.add(name)
         existing_preset = _mapping(existing.get(name), f"existing preset {name!r}")
-        if not update_existing and name in existing:
-            considered.append(name)
-            continue
         if (
             not update_existing
             and target_backend is not None
@@ -940,6 +931,7 @@ def import_config(
     for name, backend in backends.items():
         available_backends.setdefault(name, deepcopy(backend))
 
+    original_presets = presets.copy()
     for provider in names:
         if (
             not isinstance(provider, str)
@@ -994,6 +986,7 @@ def import_config(
             target_provider,
             source_backend,
             existing_presets,
+            original_presets.get(target_provider) or {},
             update_existing,
             available_backends.get(target_provider),
         )
@@ -1234,7 +1227,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--update-existing",
         action="store_true",
-        help="merge source fields into existing entries instead of preserving them",
+        help="merge backends and match presets by normalized name, not model ID alone",
     )
     args = parser.parse_args(argv)
     source_path = args.source.expanduser()
@@ -1271,7 +1264,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(line)
                 if not args.update_existing:
                     print(
-                        "Existing backends and presets are preserved in add-only mode."
+                        "Add-only mode skips model IDs already present on the target backend."
                     )
             elif _json_equal(merged, destination):
                 print("No changes; destination and backup are unchanged")
