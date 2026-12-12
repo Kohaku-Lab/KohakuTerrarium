@@ -1108,6 +1108,24 @@ def test_add_only_does_not_coalesce_new_providers_with_shared_urls():
     assert "Friendly - Model" in merged["presets"]["compat-two"]
 
 
+@pytest.mark.parametrize("binding", [{}, {"api_key_env": "OTHER_TOKEN"}])
+def test_add_only_preserves_explicit_binding_when_endpoint_matches(binding):
+    source = _source()
+    source["enabled_providers"] = ["compat"]
+    existing = {
+        "backend_type": "openai",
+        "base_url": "https://example.test/compat",
+        **binding,
+    }
+    merged, _, _, _ = importer.import_config(
+        source, {}, effective_backends={"other": existing}
+    )
+
+    assert merged["backends"]["compat"]["api_key_env"] == "COMPAT_TOKEN"
+    assert merged["presets"]["compat"]["Friendly - Model"]["model"] == "vendor/model"
+    assert "other" not in merged["presets"]
+
+
 def test_add_only_reuses_backend_with_hand_edited_dialect():
     source = _source()
     source["enabled_providers"] = ["compat"]
@@ -1116,6 +1134,7 @@ def test_add_only_reuses_backend_with_hand_edited_dialect():
             "manual": {
                 "backend_type": "openai",
                 "base_url": "https://example.test/compat",
+                "api_key_env": "COMPAT_TOKEN",
                 "api_dialect": "opencode-go",
             }
         },
@@ -1145,6 +1164,7 @@ def test_add_only_deduplicates_aliases_in_dry_run(tmp_path, capsys):
                     "manual": {
                         "backend_type": "openai",
                         "base_url": "https://example.test/compat",
+                        "api_key_env": "COMPAT_TOKEN",
                     }
                 },
                 "presets": {"manual": {}},

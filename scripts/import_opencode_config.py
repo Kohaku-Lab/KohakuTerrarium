@@ -857,11 +857,19 @@ def _matching_backend(
     options = _mapping(source.get("options"), f"provider {provider!r} options")
     base_url = _base_url(npm, options.get("baseURL"), provider).rstrip("/")
     backend_type = BACKEND_TYPES[npm]
+    api_key = options.get("apiKey", "")
+    if not isinstance(api_key, str):
+        return provider
+    key_env = _environment_name(api_key)
+    if api_key and not key_env:
+        return provider
     candidates = []
     for name, backend in available.items():
         if _backend_type(backend) != backend_type:
             continue
         if backend.get("base_url", "").rstrip("/") != base_url:
+            continue
+        if key_env and backend.get("api_key_env") != key_env:
             continue
         candidates.append(name)
     return candidates[0] if len(candidates) == 1 else provider
