@@ -365,6 +365,14 @@ class TestFailureNote:
         ((_, reason),) = block_failures(f"<ui><card>{many}</card></ui>")
         assert len(reason) <= 300 and reason.endswith("…")
 
+    def test_an_oversized_expression_keeps_its_cause_in_the_reason(self):
+        entries = ", ".join(
+            f'{{title: "Slide {i}", detail: "{"x" * 200}"}}' for i in range(12)
+        )
+        ((_, reason),) = block_failures(f"<ui><timeline items={{[{entries}]}}/></ui>")
+        assert "in <timeline items>: expression longer than 2048 chars" in reason
+        assert len(reason) <= 300
+
     def test_note_is_added_to_the_last_message_once(self):
         plugin = UiDeclarativePlugin()
         messages = [
