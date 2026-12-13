@@ -204,8 +204,11 @@ def test_provider_ids_are_independent_even_on_a_shared_endpoint(order):
         assert preset["extra_body"]["tag"] == key
         assert preset["variation_groups"]["variant"]["alt"]["temperature"] == temp / 2
     providers["B"]["models"]["m"]["options"]["temperature"] = "bad"
-    with pytest.raises(ValueError, match="temperature"):
-        importer.import_config(source, dest)
+    partial, n, k, warnings = importer.import_config(source, dest)
+    assert (n, k) == (2, 1)
+    assert partial["presets"]["A"] == out["presets"]["A"]
+    assert "B" in partial["backends"] and "B" not in partial["presets"]
+    assert any("B/m" in w and "temperature" in w for w in warnings)
 
 
 @pytest.mark.parametrize(
@@ -266,7 +269,6 @@ def test_url_templates_stay_dynamic(url, expected, monkeypatch):
 @pytest.mark.parametrize(
     "url",
     [
-        "",
         "example.test",
         "file:///v1",
         "https:///v1",
@@ -298,24 +300,84 @@ def test_nested_secrets_rejected(key):
     assert "canary" not in str(exc.value)
 
 
-@pytest.mark.parametrize(
-    "model",
-    [
-        {"limit": {"context": 0}},
-        {"limit": {"output": True}},
-        {"options": {"unknown": True}},
-        {"options": {"temperature": True}},
-        {"options": {"reasoningEffort": 2}},
-        {"variants": {"bad,name": {}}},
-        {"variants": {"bad=name": {}}},
-        {"variants": {" bad": {}}},
-        {"provider": {"npm": "@ai-sdk/anthropic"}},
-        {"options": {"extra_body": {}, "extraBody": {}}},
-    ],
-)
-def test_unrepresentable_models_are_rejected(model):
-    with pytest.raises(ValueError):
-        importer.import_config(_source({"m": model}), {})
+def test_cli_imports_static_definitions_despite_filters_and_unsupported_entries(
+    tmp_path, capsys, monkeypatch
+):
+    monkeypatch.setenv("MODEL_ID", "private-value")
+    source = _source(
+        {
+            "old": {},
+            "broken": {"limit": {"context": 0}},
+            "wrong": {"options": {"temperature": True, "unknown": 1}},
+            "malformed": [],
+            "dynamic": {"id": "{env:MODEL_ID}"},
+            "embedded": {"id": "vendor/{env:MODEL_ID}"},
+            "unsupported": {"options": {"parallelToolCalls": True}},
+            "override": {"provider": {"npm": "@ai-sdk/anthropic"}},
+            "new": {
+                "disabled": True,
+                "variants": {
+                    "empty,name": {"disabled": True},
+                    "bad,name": {"temperature": 0.4},
+                    "invalid": {"reasoningEffort": 2},
+                    "bad": {"unknown": True},
+                    "fast": {"enabled": False, "temperature": 0.2},
+                },
+            },
+        }
+    )
+    source.update(enabled_providers=[], disabled_providers=["team"])
+    source["provider"]["team"].update(
+        disabled=True, whitelist=["old"], blacklist=["new"]
+    )
+    source["provider"]["other"] = {"npm": "unsupported"}
+    source["provider"]["bad-sdk"] = {"npm": []}
+    source["provider"]["bad-url"] = _source(url=False)["provider"]["team"]
+    source["provider"]["missing"] = {"npm": "@ai-sdk/openai"}
+    original = {
+        "version": 3,
+        "backends": {"team": BACKEND},
+        "presets": {"team": {"manual": {"model": "old"}}},
+    }
+    src, dst, backup = _files(tmp_path, source, original)
+    args = [str(src), str(dst)]
+    before = dst.read_bytes()
+    assert importer.main([*args, "--dry-run"]) == 0
+    preview = capsys.readouterr()
+    assert "ADD preset team/new" in preview.out
+    assert "SKIP model team/old" in preview.out
+    assert dst.read_bytes() == before and not backup.exists()
+    assert importer.main(args) == 0
+    warnings = capsys.readouterr().err
+    assert warnings == preview.err
+    for item in (
+        "filters",
+        "dynamic",
+        "embedded",
+        "parallelToolCalls",
+        "override",
+        "bad,name",
+        "invalid",
+        "unknown",
+        "broken",
+        "wrong",
+        "malformed",
+        "bad-sdk",
+        "bad-url",
+        "other",
+        "missing",
+    ):
+        assert item in warnings
+    assert "empty,name" not in warnings
+    saved = dst.read_bytes()
+    assert b"MODEL_ID" not in saved and b"private-value" not in saved
+    result = yaml.safe_load(saved)
+    assert result["presets"]["team"].pop("new")["variation_groups"] == {
+        "variant": {"fast": {"temperature": 0.2}}
+    }
+    assert result == original
+    assert importer.main(args) == 0
+    assert dst.read_bytes() == saved and backup.read_bytes() == before
 
 
 def test_provider_conversion_and_variant_selection():
@@ -484,13 +546,32 @@ def test_cli_preview_backup_lock_and_noop(tmp_path, capsys, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "failure", ["late-model", "duplicate-json", "duplicate-yaml", "backup-source"]
+    "failure",
+    [
+        "late-credential",
+        "unsafe-url",
+        "duplicate-json",
+        "duplicate-yaml",
+        "backup-source",
+    ],
 )
 def test_cli_failure_preserves_files(tmp_path, failure):
     config = _source()
     config["provider"]["second"] = _source(
-        {"bad": {"options": {"temperature": "bad"}}}
+        {
+            "bad": {
+                "variants": {
+                    "unsafe": {"extraBody": {"apiKey": "canary"}, "unknown": True}
+                }
+            }
+        }
     )["provider"]["team"]
+    if failure == "unsafe-url":
+        config["provider"]["second"] = dict(
+            _source(url="https://user:canary@example.test")["provider"]["team"], name=[]
+        )
+    elif failure == "late-credential":
+        config["provider"]["second"]["models"]["bad"]["id"] = "{env:MODEL_ID}"
     src, dst, backup = _files(tmp_path, config, {"version": 3})
     backup.write_bytes(b"prior")
     if failure == "duplicate-json":

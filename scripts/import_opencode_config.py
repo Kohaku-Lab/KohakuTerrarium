@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Add missing OpenCode backends and models to KT llm_profiles.yaml (v3).
 
+Best-effort, one-way import of all explicit definitions. OpenCode activation
+settings and model filters are ignored. Disabled entries can become selectable.
+Unsupported or malformed definitions are skipped with warnings. Invalid files,
+ambiguous names, unsafe URLs and credential conflicts stop the import.
 Each provider ID maps to the same KT backend ID. Existing definitions are never
 updated. Models already present on that backend before import are skipped,
 including new aliases for those models. New models retain all distinct aliases.
@@ -125,6 +129,16 @@ def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+class UnsupportedDefinition(ValueError):
+    """A source definition that cannot be represented in the target format."""
+
+
+def _definition(value: Any, location: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise UnsupportedDefinition(f"{location} must be an object")
+    return value
+
+
 def _mapping(value: Any, location: str) -> dict[str, Any]:
     if value is None:
         return {}
@@ -183,14 +197,21 @@ def _connection(
     provider: str, source: dict[str, Any], warnings: list[str]
 ) -> dict[str, str]:
     npm = source["npm"]
-    options = _mapping(source.get("options"), f"provider {provider!r} options")
+    options = _definition(source.get("options", {}), f"provider {provider!r} options")
+    url = options.get("baseURL")
+    if not isinstance(url, str) or not url.strip():
+        raise UnsupportedDefinition(
+            f"provider {provider!r}: missing or invalid baseURL"
+        )
     connection = {
         "backend_type": BACKEND_TYPES[npm],
-        "base_url": _base_url(npm, options.get("baseURL"), provider),
+        "base_url": _base_url(npm, url, provider),
     }
     api_key = options.get("apiKey", "")
     if not isinstance(api_key, str):
-        raise ValueError(f"Provider {provider!r} options.apiKey must be a string")
+        raise UnsupportedDefinition(
+            f"provider {provider!r} options.apiKey must be a string"
+        )
     if match := ENV_REFERENCE.fullmatch(api_key):
         connection["api_key_env"] = match.group(1)
     elif api_key:
@@ -247,7 +268,9 @@ def _snake_keys(value: Any) -> Any:
     for key, item in value.items():
         snake_key = CAMEL_BOUNDARY.sub("_", key).lower()
         if snake_key in converted:
-            raise ValueError(f"Duplicate option key after conversion: {snake_key!r}")
+            raise UnsupportedDefinition(
+                f"Duplicate option key after conversion: {snake_key!r}"
+            )
         converted[snake_key] = _snake_keys(item)
     return converted
 
@@ -261,7 +284,9 @@ def _set_path(target: dict[str, Any], path: str, value: Any) -> None:
             child = {}
             current[part] = child
         if not isinstance(child, dict):
-            raise ValueError(f"Cannot set {path!r}: {part!r} is not an object")
+            raise UnsupportedDefinition(
+                f"Cannot set {path!r}: {part!r} is not an object"
+            )
         current = child
     current[parts[-1]] = deepcopy(value)
 
@@ -277,32 +302,37 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
 
 
 def _model_fields(npm: str, options: dict[str, Any], location: str) -> dict[str, Any]:
-    _reject_secret_keys(options, location)
     if "extra_body" in options and "extraBody" in options:
-        raise ValueError(f"{location}: use only one of extra_body and extraBody")
+        raise UnsupportedDefinition(
+            f"{location}: use only one of extra_body and extraBody"
+        )
     fields: dict[str, Any] = {}
     raw_body = options.get("extra_body", options.get("extraBody", {}))
-    fields["extra_body"] = deepcopy(_mapping(raw_body, f"{location} extra_body"))
+    fields["extra_body"] = deepcopy(_definition(raw_body, f"{location} extra_body"))
     paths = OPTION_PATHS[npm]
     unknown = sorted(
         set(options) - set(paths) - {"extra_body", "extraBody", "temperature"}
     )
     if unknown:
-        raise ValueError(f"{location}: unsupported model options: {', '.join(unknown)}")
+        raise UnsupportedDefinition(
+            f"{location}: unsupported model options: {', '.join(unknown)}"
+        )
     for key, path in paths.items():
         if key not in options:
             continue
         value = options[key]
         if key in STRING_OPTIONS and not isinstance(value, str):
-            raise ValueError(f"{location}: {key} must be a string")
+            raise UnsupportedDefinition(f"{location}: {key} must be a string")
         if key == "include" and (
             not isinstance(value, list)
             or not all(isinstance(item, str) for item in value)
         ):
-            raise ValueError(f"{location}: include must be a list of strings")
+            raise UnsupportedDefinition(
+                f"{location}: include must be a list of strings"
+            )
         if key in {"thinking", "thinkingConfig"}:
             if not isinstance(value, dict):
-                raise ValueError(f"{location}: {key} must be an object")
+                raise UnsupportedDefinition(f"{location}: {key} must be an object")
             value = _snake_keys(value)
             if key == "thinkingConfig" and isinstance(value.get("thinking_level"), str):
                 value["thinking_level"] = value["thinking_level"].upper()
@@ -310,7 +340,7 @@ def _model_fields(npm: str, options: dict[str, Any], location: str) -> dict[str,
     if "temperature" in options:
         value = options["temperature"]
         if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"{location}: temperature must be a number")
+            raise UnsupportedDefinition(f"{location}: temperature must be a number")
         fields["temperature"] = value
     if not fields["extra_body"]:
         del fields["extra_body"]
@@ -360,29 +390,43 @@ def _reasoning_option(key: str, value: Any) -> bool:
 
 
 def _variations(
-    npm: str, model: dict[str, Any], base_fields: dict[str, Any], location: str
+    npm: str,
+    model: dict[str, Any],
+    base_fields: dict[str, Any],
+    location: str,
+    warnings: list[str],
 ) -> dict[str, Any]:
-    variants = _mapping(model.get("variants"), f"{location} variants")
+    variants = model.get("variants", {})
+    if not isinstance(variants, dict):
+        warnings.append(f"Skipping {location} variants: expected an object")
+        return {}
     patches = {}
     items = []
     for name, raw_variant in variants.items():
-        if not name or name.strip() != name or any(char in name for char in ",="):
-            raise ValueError(f"{location} variant name {name!r} is not selectable")
-        variant = _mapping(raw_variant, f"{location} variant {name!r}")
-        if variant.get("disabled") is True:
+        label = f"{location} variant {name!r}"
+        try:
+            variant = _definition(raw_variant, label)
+            options = {
+                key: value
+                for key, value in variant.items()
+                if key not in {"enabled", "disabled"}
+            }
+            fields = _model_fields(npm, options, label)
+            if not fields:
+                continue
+            if not name or name.strip() != name or any(char in name for char in ",="):
+                raise UnsupportedDefinition(f"{label} is not selectable")
+            patch = {}
+            for key, value in fields.items():
+                patch.update(_declared_patch(base_fields.get(key), value, key))
+            reconstructed = deepcopy(base_fields)
+            for path, value in patch.items():
+                _set_path(reconstructed, path, value)
+            if not _json_equal(reconstructed, _deep_merge(base_fields, fields)):
+                raise UnsupportedDefinition(f"{label} cannot be represented safely")
+        except UnsupportedDefinition as exc:
+            warnings.append(f"Skipping {exc}")
             continue
-        options = {key: value for key, value in variant.items() if key != "disabled"}
-        fields = _model_fields(npm, options, f"{location} variant {name!r}")
-        patch = {}
-        for key, value in fields.items():
-            patch.update(_declared_patch(base_fields.get(key), value, key))
-        reconstructed = deepcopy(base_fields)
-        for path, value in patch.items():
-            _set_path(reconstructed, path, value)
-        if not _json_equal(reconstructed, _deep_merge(base_fields, fields)):
-            raise ValueError(
-                f"{location} variant {name!r} cannot be represented safely"
-            )
         patches[name] = patch
         items.extend(options.items())
     if not patches:
@@ -398,7 +442,7 @@ def _variations(
 def _preset_name(name: str) -> str:
     cleaned = re.sub(r"[/@]", "-", name.strip())
     if not cleaned:
-        raise ValueError("Preset names must not be empty")
+        raise UnsupportedDefinition("Preset names must not be empty")
     return cleaned
 
 
@@ -418,8 +462,12 @@ def _presets(
     source: dict[str, Any],
     existing: dict[str, Any],
     preview: list[str],
+    warnings: list[str],
 ) -> dict[str, Any]:
-    models = _mapping(source.get("models"), f"provider {provider!r} models")
+    models = source.get("models", {})
+    if not isinstance(models, dict):
+        warnings.append(f"Skipping provider {provider!r} models: expected an object")
+        return {}
     existing_ids = {
         body["model"]
         for body in existing.values()
@@ -428,38 +476,57 @@ def _presets(
     pending = {}
     for alias, raw_model in models.items():
         location = f"model {provider}/{alias}"
-        model = _mapping(raw_model, location)
-        if model.get("disabled") is True:
+        try:
+            model = _definition(raw_model, location)
+            _reject_secret_keys(model.get("options"), location)
+            variants = model.get("variants")
+            if isinstance(variants, dict):
+                for variant in variants.values():
+                    _reject_secret_keys(variant, location)
+            wire_id = model.get("id", alias)
+            if not alias or not isinstance(wire_id, str) or not wire_id.strip():
+                raise UnsupportedDefinition(f"{location} id must be a non-empty string")
+            if (
+                ENV_REFERENCE.search(wire_id)
+                or "{file:" in wire_id
+                or "{env:" in wire_id
+            ):
+                raise UnsupportedDefinition(
+                    f"{location}: dynamic model IDs are unsupported; use a literal ID"
+                )
+            if wire_id in existing_ids:
+                preview.append(f"SKIP {location} (model ID already present)")
+                continue
+            display_name = model.get("name", "")
+            if not isinstance(display_name, str) or (
+                display_name and not display_name.strip()
+            ):
+                raise UnsupportedDefinition(
+                    f"{location} name must be a non-empty string"
+                )
+            preferred = _preset_name(display_name or alias)
+            if "provider" in model and model["provider"] != {"npm": npm}:
+                raise UnsupportedDefinition(
+                    f"{location}: unsupported provider override"
+                )
+            options = _definition(model.get("options", {}), f"{location} options")
+            preset = {"model": wire_id, **_model_fields(npm, options, location)}
+            limits = _definition(model.get("limit", {}), f"{location} limit")
+            for key, default in (("context", 256000), ("output", 65536)):
+                value = limits.get(key, default)
+                if type(value) is not int or value <= 0:
+                    raise UnsupportedDefinition(
+                        f"{location} limit.{key} must be a positive whole number"
+                    )
+                preset[f"max_{key}"] = value
+        except UnsupportedDefinition as exc:
+            warnings.append(f"Skipping {exc}")
             continue
-        wire_id = model.get("id", alias)
-        if not alias or not isinstance(wire_id, str) or not wire_id.strip():
-            raise ValueError(f"{location} id must be a non-empty string")
-        if wire_id in existing_ids:
-            preview.append(f"SKIP model {provider}/{alias} (model ID already present)")
-            continue
-        display_name = model.get("name", "")
-        if not isinstance(display_name, str):
-            raise ValueError(f"{location} name must be a string")
-        preferred = _preset_name(display_name or alias)
         if preferred in pending:
             raise ValueError(f"Multiple OpenCode models map to preset {preferred!r}")
-        if "provider" in model and model["provider"] != {"npm": npm}:
-            raise ValueError(
-                f"{location} provider.npm override cannot be represented within the provider backend"
-            )
-        options = _mapping(model.get("options"), f"{location} options")
-        preset = {"model": wire_id, **_model_fields(npm, options, location)}
-        limits = _mapping(model.get("limit"), f"{location} limit")
-        for key, default in (("context", 256000), ("output", 65536)):
-            value = limits.get(key, default)
-            if type(value) is not int or value <= 0:
-                raise ValueError(
-                    f"{location} limit.{key} must be a positive whole number"
-                )
-            preset[f"max_{key}"] = value
         if npm == GOOGLE:
             preset["api_dialect"] = "gemini"
-        groups = _variations(npm, model, preset, location)
+        groups = _variations(npm, model, preset, location, warnings)
         if groups:
             preset["variation_groups"] = groups
         pending[preferred] = preset
@@ -474,28 +541,6 @@ def _presets(
         imported[name] = preset
         preview.append(f"ADD preset {provider}/{name}")
     return imported
-
-
-def _provider_names(config: dict[str, Any], providers: dict[str, Any]) -> list[str]:
-    enabled = config.get("enabled_providers")
-    if enabled is not None and (
-        not isinstance(enabled, list)
-        or not all(isinstance(name, str) for name in enabled)
-    ):
-        raise ValueError("enabled_providers must be a list of provider names")
-    disabled = config.get("disabled_providers", [])
-    if not isinstance(disabled, list) or not all(
-        isinstance(name, str) for name in disabled
-    ):
-        raise ValueError("disabled_providers must be a list of provider names")
-    allowed = set(enabled) if enabled is not None else set(providers)
-    return [
-        name
-        for name, source in providers.items()
-        if name in allowed
-        and name not in disabled
-        and not (isinstance(source, dict) and source.get("disabled") is True)
-    ]
 
 
 def import_config(
@@ -520,24 +565,37 @@ def import_config(
     ):
         raise ValueError("Destination contains legacy flat presets; migrate them first")
     providers = _mapping(source.get("provider"), "OpenCode provider config")
-    names = _provider_names(source, providers)
-    if not names:
-        raise ValueError("No enabled OpenCode providers to import")
+    if not providers:
+        raise ValueError("No OpenCode provider definitions to import")
     catalog = get_all_presets()
     backend_count = preset_count = 0
-    warnings = []
+    warnings = [
+        "OpenCode activation settings and model filters are ignored; disabled entries may become selectable in KT."
+    ]
     lines = []
-    for provider in names:
-        if (
-            not isinstance(provider, str)
-            or not provider
-            or re.search(r"[/@\s]", provider)
-        ):
-            raise ValueError(f"Invalid OpenCode provider name {provider!r}")
-        definition = _mapping(providers[provider], f"provider {provider!r}")
-        npm = definition.get("npm")
-        if not isinstance(npm, str) or npm not in BACKEND_TYPES:
-            raise ValueError(f"Provider {provider!r} uses unsupported npm {npm!r}")
+    for provider, raw_provider in providers.items():
+        try:
+            definition = _definition(raw_provider, f"provider {provider!r}")
+            if (
+                not isinstance(provider, str)
+                or not provider
+                or re.search(r"[/@\s]", provider)
+            ):
+                raise UnsupportedDefinition(f"provider {provider!r}: invalid ID")
+            npm = definition.get("npm")
+            if not isinstance(npm, str) or npm not in BACKEND_TYPES:
+                raise UnsupportedDefinition(
+                    f"provider {provider!r}: unsupported or invalid npm"
+                )
+            backend = _connection(provider, definition, warnings)
+            display_name = definition.get("name", provider)
+            if not isinstance(display_name, str) or not display_name.strip():
+                raise UnsupportedDefinition(
+                    f"provider {provider!r}: invalid display name"
+                )
+        except UnsupportedDefinition as exc:
+            warnings.append(f"Skipping {exc}")
+            continue
         existing = _mapping(presets.get(provider), f"presets for {provider!r}")
         effective = (effective_backends or {}).get(provider, backends.get(provider))
         if provider in backends and not isinstance(backends[provider], dict):
@@ -547,9 +605,8 @@ def import_config(
             name: body for (owner, name), body in catalog.items() if owner == provider
         }
         occupied.update(existing)
-        additions = _presets(npm, provider, definition, occupied, lines)
+        additions = _presets(npm, provider, definition, occupied, lines, warnings)
         if effective is None:
-            backend = _connection(provider, definition, warnings)
             bindings = {provider}
             if "api_key_env" in backend:
                 bindings.add(backend["api_key_env"])
@@ -557,17 +614,10 @@ def import_config(
                 raise ValueError(
                     f"Provider {provider!r} has stored credentials but no effective backend; review the credential before importing a new endpoint"
                 )
-            display_name = definition.get("name") or provider
-            if not isinstance(display_name, str) or not display_name.strip():
-                raise ValueError(
-                    f"Provider {provider!r} name must be a non-empty string"
-                )
             backends[provider] = {**backend, "provider_name": display_name}
             backend_count += 1
         elif additions:
-            _check_connection(
-                provider, _connection(provider, definition, warnings), effective
-            )
+            _check_connection(provider, backend, effective)
         if additions:
             presets[provider] = {**existing, **additions}
             preset_count += len(additions)
