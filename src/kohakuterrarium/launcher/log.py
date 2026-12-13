@@ -23,6 +23,10 @@ def get_logger() -> logging.Logger:
         return _logger
 
     logger = logging.getLogger(_LOGGER_NAME)
+    if logger.handlers:
+        # configured by another copy of this module, e.g. a desktop shell's
+        _logger = logger
+        return logger
     logger.setLevel(logging.INFO)
     logger.propagate = False
 
