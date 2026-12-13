@@ -2,7 +2,7 @@
   <div :data-test="`project-session-${session.name}`" :draggable="!editingName" @click.self="open">
     <button type="button" class="w-full flex items-center gap-2 pl-3 pr-3 py-1 text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:cursor-wait" :class="busy ? 'opacity-70' : ''" :disabled="busy" :title="row.label" @click="open">
       <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-warm-400" />
-      <InlineName defer-click @activate="open" class="flex-1 min-w-0 truncate text-[12px] text-warm-700 dark:text-warm-300" :value="row.label" :rename="sessionTitle.rename" @editing="editingName = $event" />
+      <InlineName defer-click class="flex-1 min-w-0 truncate text-[12px] text-warm-700 dark:text-warm-300" :value="row.label" :rename="sessionTitle.rename" @activate="open" @editing="editingName = $event" />
       <span v-if="conversation?.pwd_change_pending" class="shrink-0 text-[10px] text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
       <span class="shrink-0 text-[10px] text-warm-500 tabular-nums">{{ whenLabel(row.lastActive, t) }}</span>
     </button>

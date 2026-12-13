@@ -4,7 +4,7 @@
     <span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
 
     <button type="button" class="flex-1 min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
-      <InlineName :defer-click="!instance.is_live" @activate="onRowClick" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="sessionTitle.label.value || label || instance.config_name || ''" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
+      <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="sessionTitle.label.value || label || instance.config_name || ''" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
       <span v-if="turnState" class="flex items-center gap-2 text-[10px]" :class="statusColor" data-test="rail-turn">
         <span class="truncate">{{ t(statusKey) }}</span>
         <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
