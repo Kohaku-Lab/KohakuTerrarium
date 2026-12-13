@@ -1076,6 +1076,29 @@ selector falls back to the caller model, then `default_model`, and the tool
 result reports `llm`, `llm_source`, and `llm_fallback_from`. The file is read
 when the child is spawned, so edits affect future spawns only.
 
+### Per-creature model overrides
+
+Set either map at the top level of the **caller's** `config.yaml`:
+
+```yaml
+subagent_models:
+  explore: fast
+child_models:
+  default: fast
+  "@kt-biome/creatures/swe": strong
+```
+
+Use non-empty strings for keys and selectors. `base_config` merges these maps
+by key. Local entries replace only the same keys in `llm_profiles.yaml`;
+spawned creatures do not inherit the caller's maps for their own calls.
+
+- A concrete `subagents[].model` wins. Otherwise, even with `inherit`, lookup
+  uses the sub-agent name, then falls back to the parent model. There is no
+  `subagent_models.default` catch-all.
+- An explicit spawn `llm` wins. Package refs are matched nearest first **after**
+  merging: a global exact ref beats a local ancestor ref. A concrete child
+  model takes precedence over `child_models.default`.
+
 ### OpenAI-compatible retries
 
 `OpenAIProvider` uses the framework's `retry_policy` to retry rate limits,

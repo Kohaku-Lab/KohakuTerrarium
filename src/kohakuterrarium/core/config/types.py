@@ -201,6 +201,9 @@ class AgentConfig:
     # See ``prompt/framework_hints.py`` for keys and precedence.
     framework_hint_overrides: dict[str, str] = field(default_factory=dict)
 
+    subagent_models: dict[str, str] = field(default_factory=dict)
+    child_models: dict[str, str] = field(default_factory=dict)
+
     def get_api_key(self) -> str | None:
         """Return the configured API key from the environment."""
         return os.environ.get(self.api_key_env)

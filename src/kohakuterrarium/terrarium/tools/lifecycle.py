@@ -113,7 +113,12 @@ class GroupAddNodeTool(BaseTool):
         caller = _caller_llm(gctx)
         try:
             loaded = load_agent_config(config_path)
-            choice = resolve_spawn_model(loaded, args.get("llm"), caller)
+            choice = resolve_spawn_model(
+                loaded,
+                args.get("llm"),
+                caller,
+                child_models=gctx.caller.agent.config.child_models,
+            )
         except Exception as exc:
             return err(f"failed to spawn creature from {config_path!r}: {exc}")
         try:
@@ -421,7 +426,12 @@ class GroupSpawnChildTool(BaseTool):
         caller = _caller_llm(gctx)
         try:
             loaded = load_agent_config(config_ref)
-            choice = resolve_spawn_model(loaded, args.get("llm"), caller)
+            choice = resolve_spawn_model(
+                loaded,
+                args.get("llm"),
+                caller,
+                child_models=gctx.caller.agent.config.child_models,
+            )
         except Exception as exc:
             return err(f"failed to spawn creature from {config_ref!r}: {exc}")
         try:

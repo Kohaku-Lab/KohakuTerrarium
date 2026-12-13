@@ -267,6 +267,7 @@ class AgentInitMixin:
             getattr(self.config, "default_plugins", []) or []
         )
         self.subagent_manager = SubAgentManager(
+            subagent_models=self.config.subagent_models,
             parent_registry=self.registry,
             llm=self.llm,
             agent_path=self.config.agent_path,

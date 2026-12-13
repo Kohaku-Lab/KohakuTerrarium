@@ -114,14 +114,18 @@ def selector_resolves(selector: str) -> bool:
 
 
 def resolve_spawn_model(
-    config, explicit: str | None, caller: str | None
+    config: AgentConfig,
+    explicit: str | None,
+    caller: str | None,
+    *,
+    child_models: dict[str, str] | None = None,
 ) -> ChildModelChoice:
-    """Resolve a child model from the user table and an already loaded config."""
+    """Resolve a child model with the caller's overrides on the user table."""
     return choose_child_model(
         config,
         explicit=explicit,
         caller=caller,
-        child_models=get_child_models(),
+        child_models=get_child_models() | (child_models or {}),
         resolves=selector_resolves,
     )
 
@@ -159,7 +163,13 @@ def model_payload(choice: ChildModelChoice) -> dict[str, str]:
 
 
 def preview_child_model(
-    config: AgentConfig, *, explicit: str | None = None, caller: str | None = None
+    config: AgentConfig,
+    *,
+    explicit: str | None = None,
+    caller: str | None = None,
+    child_models: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Return the model decision without spawning a creature."""
-    return model_payload(resolve_spawn_model(config, explicit, caller))
+    return model_payload(
+        resolve_spawn_model(config, explicit, caller, child_models=child_models)
+    )

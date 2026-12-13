@@ -200,8 +200,12 @@ describe("creature store — addModule / removeModule", () => {
 })
 
 describe("creature store — save / discard", () => {
-  beforeEach(async () => {
-    creatureAPI.load.mockResolvedValueOnce(FIXTURE)
+  const models = {
+    subagent_models: { explore: "fast" },
+    child_models: { default: "fast", "@pkg/worker": "strong" },
+  }
+  beforeEach(() => {
+    creatureAPI.load.mockResolvedValueOnce({ ...FIXTURE, config: { ...FIXTURE.config, ...models } })
   })
 
   it("save() validates then PUTs + updates saved", async () => {
@@ -211,7 +215,7 @@ describe("creature store — save / discard", () => {
 
     const freshCopy = {
       ...FIXTURE,
-      config: { ...FIXTURE.config, description: "edited" },
+      config: { ...FIXTURE.config, ...models, description: "edited" },
     }
     validateAPI.creature.mockResolvedValueOnce({ ok: true, errors: [] })
     creatureAPI.save.mockResolvedValueOnce(freshCopy)
@@ -220,6 +224,7 @@ describe("creature store — save / discard", () => {
     expect(r.ok).toBe(true)
     expect(validateAPI.creature).toHaveBeenCalledOnce()
     expect(creatureAPI.save).toHaveBeenCalledOnce()
+    expect(creatureAPI.save.mock.calls[0][1].config).toMatchObject(models)
     expect(s.saved.config.description).toBe("edited")
     expect(s.dirty).toBe(false)
   })
