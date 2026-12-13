@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Import OpenCode providers and models into KohakuTerrarium LLM profiles.
+"""Add missing OpenCode backends and models to KT llm_profiles.yaml (v3).
 
-Usage:
-    python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML
-    python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML --dry-run
-    python scripts/import_opencode_config.py OPENCODE_JSON LLM_PROFILES_YAML --update-existing
-
-Each OpenCode provider ID maps to the KT backend with the same ID, even when
-other backends share its endpoint and credentials. Earlier aliases are not moved.
-By default, skip model IDs already present on the target backend before import.
-For new models, import all distinct aliases. With --update-existing, match presets
-by backend and normalized name, add missing names, and reject model ID changes.
-Literal API keys are not copied; use ``kt config key set <provider>`` for those.
+Each provider ID maps to the same KT backend ID. Existing definitions are never
+updated. Models already present on that backend before import are skipped,
+including new aliases for those models. New models retain all distinct aliases.
+Use --dry-run to preview additions. Literal API keys are not copied. Writing
+additions may change YAML formatting and remove comments; a backup is saved.
 """
 
 import argparse
@@ -29,6 +23,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys
 from kohakuterrarium.llm.profiles.backends import load_backends, profile_transaction
 
@@ -83,16 +78,6 @@ STRING_OPTIONS = {
     "serviceTier",
     "textVerbosity",
 }
-MANAGED_VARIATION_GROUPS = {"reasoning", "variant"}
-VARIATION_ROOTS = {
-    "extra_body",
-    "max_context",
-    "max_output",
-    "reasoning_effort",
-    "retry_policy",
-    "service_tier",
-    "temperature",
-}
 REASONING_BODY_KEYS = {
     "output_config",
     "reasoning",
@@ -100,20 +85,7 @@ REASONING_BODY_KEYS = {
     "reasoning_summary",
     "thinking",
 }
-SENSITIVE_KEYS = {
-    "accesstoken",
-    "cookie",
-    "setcookie",
-    "apikey",
-    "authorization",
-    "authtoken",
-    "clientsecret",
-    "password",
-    "refreshtoken",
-    "secret",
-    "xapikey",
-}
-
+SENSITIVE_KEYS = {"cookie", "setcookie", "clientsecret", "password", "secret", "key"}
 ENV_REFERENCE = re.compile(r"(?:\{env:\s*|\$\{)([A-Za-z_][A-Za-z0-9_]*)\s*\}")
 CAMEL_BOUNDARY = re.compile(r"(?<!^)(?=[A-Z])")
 
@@ -153,20 +125,6 @@ def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _read_source(path: Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8") as stream:
-        data = json.load(stream, object_pairs_hook=_object)
-    return _mapping(data, "OpenCode config")
-
-
-def _read_destination(path: Path) -> dict[str, Any]:
-    if not path.exists():
-        return {}
-    with path.open(encoding="utf-8") as stream:
-        data = yaml.load(stream, Loader=UniqueKeyLoader)
-    return _mapping(data, str(path))
-
-
 def _mapping(value: Any, location: str) -> dict[str, Any]:
     if value is None:
         return {}
@@ -175,46 +133,45 @@ def _mapping(value: Any, location: str) -> dict[str, Any]:
     return value
 
 
-def _environment_name(value: str) -> str:
-    match = ENV_REFERENCE.fullmatch(value)
-    return match.group(1) if match else ""
+def _read_source(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as stream:
+        return _mapping(json.load(stream, object_pairs_hook=_object), "OpenCode config")
 
 
-def _environment_references(value: str) -> str:
-    return ENV_REFERENCE.sub(lambda match: "${" + match.group(1) + "}", value)
+def _read_destination(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as stream:
+        return _mapping(yaml.load(stream, Loader=UniqueKeyLoader), str(path))
 
 
 def _base_url(npm: str, value: Any, provider: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"Provider {provider!r} needs a non-empty options.baseURL")
-    text = value.strip()
+    text = ENV_REFERENCE.sub(r"${\1}", value.strip())
     if "?" in text or "#" in text:
         raise ValueError(
             f"Provider {provider!r} baseURL must not contain a query or fragment"
         )
-    try:
-        parsed = urlsplit(text)
-        hostname = parsed.hostname
+    if not ENV_REFERENCE.fullmatch(text):
         try:
-            parsed.port
-        except ValueError:
+            parsed = urlsplit(text)
+            hostname = parsed.hostname
             authority = parsed.netloc.rsplit("@", 1)[-1]
-            templated_port = any(
-                match.end() == len(authority)
-                and authority[: match.start()].endswith(":")
-                for match in ENV_REFERENCE.finditer(authority)
+            port = authority.rpartition("]")[2].partition(":")[2]
+            if not ENV_REFERENCE.fullmatch(port):
+                _ = parsed.port
+        except ValueError:
+            raise ValueError(f"Provider {provider!r} has an invalid baseURL") from None
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError(
+                f"Provider {provider!r} baseURL must not contain credentials"
             )
-            if not templated_port:
-                raise
-    except ValueError:
-        raise ValueError(f"Provider {provider!r} has an invalid baseURL") from None
-    if parsed.username is not None or parsed.password is not None:
-        raise ValueError(f"Provider {provider!r} baseURL must not contain credentials")
-    if not ENV_REFERENCE.fullmatch(text) and (
-        parsed.scheme not in {"http", "https"} or not hostname
-    ):
-        raise ValueError(f"Provider {provider!r} baseURL must be an absolute HTTP URL")
-    url = _environment_references(text).rstrip("/")
+        if parsed.scheme not in {"http", "https"} or not hostname:
+            raise ValueError(
+                f"Provider {provider!r} baseURL must be an absolute HTTP URL"
+            )
+    url = text.rstrip("/")
     if npm == ANTHROPIC and url.endswith("/v1"):
         url = url[:-3]
     if npm == GOOGLE and not url.endswith("/openai"):
@@ -222,114 +179,51 @@ def _base_url(npm: str, value: Any, provider: str) -> str:
     return url
 
 
-def _backend(
-    provider: str,
-    source: dict[str, Any],
-    existing: dict[str, Any],
-    warnings: list[str],
-    effective: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    npm = source.get("npm")
-    if npm not in BACKEND_TYPES:
-        supported = ", ".join(sorted(BACKEND_TYPES))
-        raise ValueError(
-            f"Provider {provider!r} uses unsupported npm {npm!r}; expected {supported}"
-        )
+def _connection(
+    provider: str, source: dict[str, Any], warnings: list[str]
+) -> dict[str, str]:
+    npm = source["npm"]
     options = _mapping(source.get("options"), f"provider {provider!r} options")
-    base_url = _base_url(npm, options.get("baseURL"), provider)
-    backend_type = BACKEND_TYPES[npm]
-    if effective is None and existing:
-        effective = existing
-    if effective is not None:
-        effective_url = effective.get("base_url", "")
-        effective_type = _backend_type(effective)
-        if effective_type != backend_type:
-            raise ValueError(
-                f"Provider {provider!r} transport change refused; "
-                "remove or rename the existing backend before importing it"
-            )
-        if effective_url.rstrip("/") != base_url.rstrip("/"):
-            raise ValueError(
-                f"Provider {provider!r} endpoint change refused; "
-                "remove or rename the existing backend before importing it"
-            )
-    provider_name = (
-        source.get("name")
-        or existing.get("provider_name")
-        or (effective or {}).get("provider_name")
-        or provider
-    )
-    if not isinstance(provider_name, str) or not provider_name.strip():
-        raise ValueError(f"Provider {provider!r} name must be a non-empty string")
-    backend = deepcopy(existing)
-    backend.update(
-        {
-            "backend_type": backend_type,
-            "base_url": base_url,
-            "provider_name": provider_name,
-        }
-    )
-    dialect = existing.get("api_dialect") or (effective or {}).get("api_dialect")
-    if dialect is not None:
-        if backend_type != "openai":
-            raise ValueError(
-                f"Backend {provider!r} api_dialect requires the openai transport"
-            )
-        if dialect not in {"generic", "gemini", "anthropic", "opencode-go"}:
-            raise ValueError(f"Backend {provider!r} has an invalid api_dialect")
-        backend["api_dialect"] = dialect
-    else:
-        backend.pop("api_dialect", None)
-
+    connection = {
+        "backend_type": BACKEND_TYPES[npm],
+        "base_url": _base_url(npm, options.get("baseURL"), provider),
+    }
     api_key = options.get("apiKey", "")
     if not isinstance(api_key, str):
         raise ValueError(f"Provider {provider!r} options.apiKey must be a string")
-    key_env = _environment_name(api_key)
-    existing_key_env = existing.get("api_key_env") or (effective or {}).get(
-        "api_key_env", ""
-    )
-    if not isinstance(existing_key_env, str):
-        raise ValueError(f"Backend {provider!r} api_key_env must be a string")
-    if key_env:
-        backend["api_key_env"] = key_env
-    elif existing_key_env:
-        backend["api_key_env"] = existing_key_env
-    if api_key and not key_env:
+    if match := ENV_REFERENCE.fullmatch(api_key):
+        connection["api_key_env"] = match.group(1)
+    elif api_key:
         warnings.append(
-            f"{provider}: literal apiKey was not imported; "
-            f"run 'kt config key set {provider}' to configure it"
+            f"{provider}: literal apiKey was not imported; run 'kt config key set {provider}' to configure it"
         )
-    tools = existing.get("provider_native_tools")
-    if tools is None:
-        tools = (effective or {}).get("provider_native_tools")
-    if tools is not None:
-        if not isinstance(tools, list) or not all(
-            isinstance(tool, str) for tool in tools
-        ):
-            raise ValueError(
-                f"Backend {provider!r} provider_native_tools must be strings"
-            )
-        if (
-            tools
-            or "provider_native_tools" in existing
-            or (backend_type == "codex" and backend["provider_name"] == "codex")
-        ):
-            backend["provider_native_tools"] = deepcopy(tools)
-
     ignored = sorted(set(options) - {"apiKey", "baseURL"})
     if ignored:
         warnings.append(
             f"{provider}: unsupported provider options not imported: {', '.join(ignored)}"
         )
-    return backend
+    return connection
+
+
+def _check_connection(
+    provider: str, source: dict[str, str], existing: dict[str, Any]
+) -> None:
+    transport = existing.get("backend_type") or existing.get("provider", "openai")
+    if transport == "codex-oauth":
+        transport = "codex"
+    if source["backend_type"] != transport:
+        raise ValueError(f"Provider {provider!r} transport mismatch")
+    url = existing.get("base_url")
+    if not isinstance(url, str) or url.rstrip("/") != source["base_url"].rstrip("/"):
+        raise ValueError(f"Provider {provider!r} endpoint mismatch")
+    if "api_key_env" in source and source["api_key_env"] != existing.get("api_key_env"):
+        raise ValueError(f"Provider {provider!r} credential binding mismatch")
 
 
 def _sensitive_key(key: str) -> bool:
     normalized = re.sub(r"[-_]", "", key).lower()
-    return (
-        normalized in SENSITIVE_KEYS
-        or normalized == "key"
-        or normalized.endswith(("apikey", "authorization", "token"))
+    return normalized in SENSITIVE_KEYS or normalized.endswith(
+        ("apikey", "authorization", "token")
     )
 
 
@@ -337,13 +231,11 @@ def _reject_secret_keys(value: Any, location: str) -> None:
     if isinstance(value, list):
         for item in value:
             _reject_secret_keys(item, location)
-        return
-    if not isinstance(value, dict):
-        return
-    for key, item in value.items():
-        if _sensitive_key(key):
-            raise ValueError(f"{location} contains credential field {key!r}")
-        _reject_secret_keys(item, location)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if _sensitive_key(key):
+                raise ValueError(f"{location} contains credential field {key!r}")
+            _reject_secret_keys(item, location)
 
 
 def _snake_keys(value: Any) -> Any:
@@ -357,13 +249,6 @@ def _snake_keys(value: Any) -> Any:
         if snake_key in converted:
             raise ValueError(f"Duplicate option key after conversion: {snake_key!r}")
         converted[snake_key] = _snake_keys(item)
-    return converted
-
-
-def _google_thinking(value: Any) -> Any:
-    converted = _snake_keys(value)
-    if isinstance(converted, dict) and isinstance(converted.get("thinking_level"), str):
-        converted["thinking_level"] = converted["thinking_level"].upper()
     return converted
 
 
@@ -397,32 +282,30 @@ def _model_fields(npm: str, options: dict[str, Any], location: str) -> dict[str,
         raise ValueError(f"{location}: use only one of extra_body and extraBody")
     fields: dict[str, Any] = {}
     raw_body = options.get("extra_body", options.get("extraBody", {}))
-    raw_body = _mapping(raw_body, f"{location} extra_body")
-    fields["extra_body"] = deepcopy(raw_body)
+    fields["extra_body"] = deepcopy(_mapping(raw_body, f"{location} extra_body"))
     paths = OPTION_PATHS[npm]
     unknown = sorted(
         set(options) - set(paths) - {"extra_body", "extraBody", "temperature"}
     )
     if unknown:
         raise ValueError(f"{location}: unsupported model options: {', '.join(unknown)}")
-
     for key, path in paths.items():
         if key not in options:
             continue
         value = options[key]
         if key in STRING_OPTIONS and not isinstance(value, str):
             raise ValueError(f"{location}: {key} must be a string")
-        if key in {"thinking", "thinkingConfig"} and not isinstance(value, dict):
-            raise ValueError(f"{location}: {key} must be an object")
         if key == "include" and (
             not isinstance(value, list)
             or not all(isinstance(item, str) for item in value)
         ):
             raise ValueError(f"{location}: include must be a list of strings")
-        if key == "thinking":
+        if key in {"thinking", "thinkingConfig"}:
+            if not isinstance(value, dict):
+                raise ValueError(f"{location}: {key} must be an object")
             value = _snake_keys(value)
-        elif key == "thinkingConfig":
-            value = _google_thinking(value)
+            if key == "thinkingConfig" and isinstance(value.get("thinking_level"), str):
+                value["thinking_level"] = value["thinking_level"].upper()
         _set_path(fields, path, value)
     if "temperature" in options:
         value = options["temperature"]
@@ -448,58 +331,27 @@ def _json_equal(left: Any, right: Any) -> bool:
     return left == right
 
 
-def _added_value_patch(value: Any, path: str) -> dict[str, Any]:
-    if not isinstance(value, dict) or not value:
-        return {path: deepcopy(value)}
-    if any(not isinstance(key, str) or not key or "." in key for key in value):
-        return {path: deepcopy(value)}
+def _declared_patch(base: Any, declared: Any, path: str) -> dict[str, Any]:
+    """Express explicitly selected variant fields as KT dotted paths."""
+    if not isinstance(declared, dict):
+        return {path: declared}
+    if isinstance(base, dict):
+        if not declared:
+            return {}
+    elif base is not None or not declared:
+        return {path: declared}
+    else:
+        base = {}
+    if any(not key or "." in key for key in declared):
+        return {path: _deep_merge(base, declared)}
     patch = {}
-    for key in sorted(value):
-        patch.update(_added_value_patch(value[key], f"{path}.{key}"))
-    return patch
-
-
-def _diff_value(base: Any, variant: Any, path: str) -> dict[str, Any]:
-    if _json_equal(base, variant):
-        return {}
-    if isinstance(base, dict) and isinstance(variant, dict):
-        keys = set(base) | set(variant)
-        if any(
-            not isinstance(key, str) or not key or "." in key for key in keys
-        ) or any(key not in variant for key in base):
-            return {path: deepcopy(variant)}
-        patch = {}
-        for key in sorted(keys):
-            child = f"{path}.{key}"
-            if key not in base:
-                patch.update(_added_value_patch(variant[key], child))
-            else:
-                patch.update(_diff_value(base[key], variant[key], child))
-        return patch
-    return {path: deepcopy(variant)}
-
-
-def _variation_patch(
-    base: dict[str, Any], variant: dict[str, Any], location: str
-) -> dict[str, Any]:
-    patch = {}
-    for key in sorted(set(base) | set(variant)):
-        if key not in variant:
-            raise ValueError(f"{location}: variants cannot remove {key!r}")
-        if key not in base:
-            patch.update(_added_value_patch(variant[key], key))
-        else:
-            patch.update(_diff_value(base[key], variant[key], key))
-    for path in patch:
-        if path.split(".", 1)[0] not in VARIATION_ROOTS:
-            raise ValueError(f"{location}: unsupported variation path {path!r}")
+    for key, value in declared.items():
+        patch.update(_declared_patch(base.get(key), value, f"{path}.{key}"))
     return patch
 
 
 def _reasoning_option(key: str, value: Any) -> bool:
-    if key in REASONING_OPTIONS:
-        return True
-    return (
+    return key in REASONING_OPTIONS or (
         key in {"extra_body", "extraBody"}
         and isinstance(value, dict)
         and bool(value)
@@ -507,113 +359,40 @@ def _reasoning_option(key: str, value: Any) -> bool:
     )
 
 
-def _variation_group(
-    base_options: dict[str, Any], variant_options: list[dict[str, Any]]
-) -> str:
-    options = variant_options or [base_options]
-    items = [(key, value) for option in options for key, value in option.items()]
-    return (
-        "reasoning"
-        if items and all(_reasoning_option(key, value) for key, value in items)
-        else "variant"
-    )
-
-
-def _converted_option_value(fields: dict[str, Any], path: str) -> Any:
-    value: Any = fields
-    for part in path.split("."):
-        if not isinstance(value, dict) or part not in value:
-            raise ValueError(f"Missing converted reasoning option {path!r}")
-        value = value[part]
-    return value
-
-
-def _declared_leaves(value: Any, path: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        return {path: deepcopy(value)}
-    leaves = {}
-    for key, item in value.items():
-        if not isinstance(key, str) or not key or "." in key:
-            continue
-        leaves.update(_declared_leaves(item, f"{path}.{key}"))
-    return leaves
-
-
-def _reasoning_body_path(path: str) -> bool:
-    if path in {
-        "extra_body.reasoning",
-        "extra_body.reasoning_effort",
-        "extra_body.reasoning_summary",
-        "extra_body.thinking",
-        "extra_body.output_config.effort",
-    }:
-        return True
-    return path.startswith(
-        (
-            "extra_body.reasoning.",
-            "extra_body.thinking.",
-            "extra_body.extra_body.google.thinking_config.",
-        )
-    )
-
-
-def _include_reasoning_options(
-    npm: str,
-    options: dict[str, Any],
-    declared: dict[str, Any],
-    patch: dict[str, Any],
-) -> None:
-    leaves = {}
-    for key in options:
-        if key in REASONING_OPTIONS:
-            path = OPTION_PATHS[npm][key]
-            value = _converted_option_value(declared, path)
-            leaves.update(_declared_leaves(value, path))
-        elif key in {"extra_body", "extraBody"}:
-            body = declared.get("extra_body", {})
-            for path, value in _declared_leaves(body, "extra_body").items():
-                if _reasoning_body_path(path):
-                    leaves[path] = value
-    for path, value in leaves.items():
-        if not any(_paths_overlap(path, existing) for existing in patch):
-            patch[path] = value
-
-
 def _variations(
-    npm: str,
-    model: dict[str, Any],
-    base_options: dict[str, Any],
-    base_fields: dict[str, Any],
-    location: str,
+    npm: str, model: dict[str, Any], base_fields: dict[str, Any], location: str
 ) -> dict[str, Any]:
     variants = _mapping(model.get("variants"), f"{location} variants")
     patches = {}
-    variant_options = []
+    items = []
     for name, raw_variant in variants.items():
-        if not name:
-            raise ValueError(f"{location} has an empty variant name")
-        if name.strip() != name or any(char in name for char in ",="):
+        if not name or name.strip() != name or any(char in name for char in ",="):
             raise ValueError(f"{location} variant name {name!r} is not selectable")
         variant = _mapping(raw_variant, f"{location} variant {name!r}")
         if variant.get("disabled") is True:
             continue
         options = {key: value for key, value in variant.items() if key != "disabled"}
-        variant_fields = _model_fields(npm, options, f"{location} variant {name!r}")
-        converted = _deep_merge(base_fields, variant_fields)
-        patch = _variation_patch(base_fields, converted, f"{location} variant {name!r}")
-        _include_reasoning_options(npm, options, variant_fields, patch)
+        fields = _model_fields(npm, options, f"{location} variant {name!r}")
+        patch = {}
+        for key, value in fields.items():
+            patch.update(_declared_patch(base_fields.get(key), value, key))
         reconstructed = deepcopy(base_fields)
         for path, value in patch.items():
             _set_path(reconstructed, path, value)
-        if not _json_equal(reconstructed, converted):
+        if not _json_equal(reconstructed, _deep_merge(base_fields, fields)):
             raise ValueError(
                 f"{location} variant {name!r} cannot be represented safely"
             )
         patches[name] = patch
-        variant_options.append(options)
+        items.extend(options.items())
     if not patches:
         return {}
-    return {_variation_group(base_options, variant_options): patches}
+    group = (
+        "reasoning"
+        if items and all(_reasoning_option(k, v) for k, v in items)
+        else "variant"
+    )
+    return {group: patches}
 
 
 def _preset_name(name: str) -> str:
@@ -623,101 +402,14 @@ def _preset_name(name: str) -> str:
     return cleaned
 
 
-def _positive_limit(
-    model: dict[str, Any], key: str, default: int, location: str
-) -> int:
-    limits = _mapping(model.get("limit"), f"{location} limit")
-    value = limits.get(key, default)
-    if type(value) is not int or value <= 0:
-        raise ValueError(f"{location} limit.{key} must be a positive whole number")
-    return value
-
-
-def _choose_name(
-    preferred: str,
-    wire_id: str,
-    existing: dict[str, Any],
-    reserved: set[str],
-    update_existing: bool,
-) -> str:
-    name = preferred
-    if preferred in existing and not update_existing:
-        base = _preset_name(f"{preferred} ({wire_id})")
-        name = base
-        suffix = 2
-        while name in existing or name in reserved:
-            name = f"{base} {suffix}"
-            suffix += 1
-    elif preferred in existing:
-        body = _mapping(existing[preferred], f"existing preset {preferred!r}")
-        if body.get("model") != wire_id:
-            raise ValueError(
-                f"Preset {preferred!r} already refers to model {body.get('model')!r}, "
-                f"not {wire_id!r}"
-            )
-    if name in reserved:
-        raise ValueError(f"Multiple OpenCode models map to preset {name!r}")
+def _fallback_name(preferred: str, wire_id: str, reserved: set[str]) -> str:
+    base = _preset_name(f"{preferred} ({wire_id})")
+    name = base
+    suffix = 2
+    while name in reserved:
+        name = f"{base} {suffix}"
+        suffix += 1
     return name
-
-
-def _paths_overlap(left: str, right: str) -> bool:
-    return left == right or left.startswith(right + ".") or right.startswith(left + ".")
-
-
-def _check_patch_shape(
-    base: dict[str, Any], path: Any, group: str, option: str
-) -> None:
-    if (
-        not isinstance(path, str)
-        or not path
-        or not all(path.split("."))
-        or path.split(".", 1)[0] not in VARIATION_ROOTS
-    ):
-        raise ValueError(f"Existing variation {group}={option} is no longer valid")
-    current = base
-    for part in path.split(".")[:-1]:
-        child = current.get(part)
-        if child is None:
-            return
-        if not isinstance(child, dict):
-            raise ValueError(
-                f"Existing variation {group}={option} is no longer valid at {path!r}"
-            )
-        current = child
-
-
-def _merge_variation_groups(
-    existing: dict[str, Any],
-    imported: dict[str, Any],
-    replace_managed: bool,
-    base_fields: dict[str, Any],
-) -> dict[str, Any]:
-    kept = (
-        {
-            name: deepcopy(group)
-            for name, group in existing.items()
-            if name not in MANAGED_VARIATION_GROUPS
-        }
-        if replace_managed
-        else deepcopy(existing)
-    )
-    for group_name, options in kept.items():
-        for option_name, patch in _mapping(
-            options, f"variation group {group_name}"
-        ).items():
-            for existing_path in _mapping(
-                patch, f"variation {group_name}={option_name}"
-            ):
-                _check_patch_shape(base_fields, existing_path, group_name, option_name)
-                for imported_options in imported.values():
-                    for imported_patch in imported_options.values():
-                        for imported_path in imported_patch:
-                            if _paths_overlap(existing_path, imported_path):
-                                raise ValueError(
-                                    f"Imported variation conflicts with existing variation "
-                                    f"{group_name}={option_name} at {existing_path!r}"
-                                )
-    return {**kept, **imported}
 
 
 def _presets(
@@ -725,76 +417,63 @@ def _presets(
     provider: str,
     source: dict[str, Any],
     existing: dict[str, Any],
-    update_existing: bool,
-) -> tuple[dict[str, Any], list[str]]:
+    preview: list[str],
+) -> dict[str, Any]:
     models = _mapping(source.get("models"), f"provider {provider!r} models")
-    imported = {}
-    considered = []
-    reserved: set[str] = set()
-    by_model: dict[str, list[str]] = {}
-    if not update_existing:
-        for name, body in existing.items():
-            if isinstance(body, dict) and isinstance(body.get("model"), str):
-                by_model.setdefault(body["model"], []).append(name)
-    for model_id, raw_model in models.items():
-        model = _mapping(raw_model, f"model {provider}/{model_id}")
+    existing_ids = {
+        body["model"]
+        for body in existing.values()
+        if isinstance(body, dict) and isinstance(body.get("model"), str)
+    }
+    pending = {}
+    for alias, raw_model in models.items():
+        location = f"model {provider}/{alias}"
+        model = _mapping(raw_model, location)
         if model.get("disabled") is True:
             continue
-        if not model_id:
-            raise ValueError(f"Provider {provider!r} contains an empty model ID")
-        location = f"model {provider}/{model_id}"
-        wire_id = model.get("id", model_id)
-        if not isinstance(wire_id, str) or not wire_id:
+        wire_id = model.get("id", alias)
+        if not alias or not isinstance(wire_id, str) or not wire_id.strip():
             raise ValueError(f"{location} id must be a non-empty string")
-        if wire_id in by_model:
-            considered.extend(by_model[wire_id])
+        if wire_id in existing_ids:
+            preview.append(f"SKIP model {provider}/{alias} (model ID already present)")
             continue
         display_name = model.get("name", "")
         if not isinstance(display_name, str):
             raise ValueError(f"{location} name must be a string")
-        preferred = _preset_name(display_name or model_id)
-        name = _choose_name(preferred, wire_id, existing, reserved, update_existing)
-        reserved.add(name)
-        existing_preset = _mapping(existing.get(name), f"existing preset {name!r}")
-        if "provider" in model:
-            override = _mapping(model["provider"], f"{location} provider")
-            if override != {"npm": npm}:
-                raise ValueError(
-                    f"{location} provider.npm override cannot be represented "
-                    "within the provider backend"
-                )
-        options = _mapping(model.get("options"), f"{location} options")
-        fields = _model_fields(npm, options, location)
-        limits = _mapping(model.get("limit"), f"{location} limit")
-        generated = {"model": wire_id}
-        if "context" in limits or "max_context" not in existing_preset:
-            generated["max_context"] = _positive_limit(
-                model, "context", 256000, location
+        preferred = _preset_name(display_name or alias)
+        if preferred in pending:
+            raise ValueError(f"Multiple OpenCode models map to preset {preferred!r}")
+        if "provider" in model and model["provider"] != {"npm": npm}:
+            raise ValueError(
+                f"{location} provider.npm override cannot be represented within the provider backend"
             )
-        if "output" in limits or "max_output" not in existing_preset:
-            generated["max_output"] = _positive_limit(model, "output", 65536, location)
-        generated.update(fields)
+        options = _mapping(model.get("options"), f"{location} options")
+        preset = {"model": wire_id, **_model_fields(npm, options, location)}
+        limits = _mapping(model.get("limit"), f"{location} limit")
+        for key, default in (("context", 256000), ("output", 65536)):
+            value = limits.get(key, default)
+            if type(value) is not int or value <= 0:
+                raise ValueError(
+                    f"{location} limit.{key} must be a positive whole number"
+                )
+            preset[f"max_{key}"] = value
         if npm == GOOGLE:
-            generated["api_dialect"] = "gemini"
-        preset = _deep_merge(existing_preset, generated)
-        base_fields = {
-            key: value for key, value in preset.items() if key != "variation_groups"
-        }
-        groups = _variations(npm, model, options, base_fields, location)
-        existing_groups = _mapping(
-            existing_preset.get("variation_groups"),
-            f"existing preset {name!r} variation_groups",
-        )
-        merged_groups = _merge_variation_groups(
-            existing_groups, groups, "variants" in model, base_fields
-        )
-        if merged_groups:
-            preset["variation_groups"] = merged_groups
-        else:
-            preset.pop("variation_groups", None)
+            preset["api_dialect"] = "gemini"
+        groups = _variations(npm, model, preset, location)
+        if groups:
+            preset["variation_groups"] = groups
+        pending[preferred] = preset
+
+    reserved = set(existing) | set(pending)
+    imported = {}
+    for preferred, preset in sorted(pending.items()):
+        name = preferred
+        if preferred in existing:
+            name = _fallback_name(preferred, preset["model"], reserved)
+            reserved.add(name)
         imported[name] = preset
-        considered.append(name)
-    return imported, considered
+        preview.append(f"ADD preset {provider}/{name}")
+    return imported
 
 
 def _provider_names(config: dict[str, Any], providers: dict[str, Any]) -> list[str]:
@@ -819,268 +498,89 @@ def _provider_names(config: dict[str, Any], providers: dict[str, Any]) -> list[s
     ]
 
 
-def _backend_type(backend: dict[str, Any]) -> str:
-    backend_type = backend.get("backend_type") or backend.get("provider", "openai")
-    return "codex" if backend_type == "codex-oauth" else backend_type
-
-
-def _check_new_backend_credentials(
-    provider: str,
-    source_backend: dict[str, Any],
-    effective: dict[str, Any] | None,
-    existing_backend: dict[str, Any],
-    stored_credentials: set[str] | None,
-) -> None:
-    options = _mapping(source_backend.get("options"), f"provider {provider!r} options")
-    api_key = options.get("apiKey", "")
-    key_env = _environment_name(api_key) if isinstance(api_key, str) else ""
-    credential_names = {provider}
-    if key_env:
-        credential_names.add(key_env)
-    if (
-        effective is None
-        and not existing_backend
-        and credential_names & (stored_credentials or set())
-    ):
-        raise ValueError(
-            f"Provider {provider!r} has stored credentials but no effective backend; "
-            "review the credential before importing a new endpoint"
-        )
-
-
 def import_config(
     source: dict[str, Any],
     destination: dict[str, Any],
     *,
-    update_existing: bool = False,
     effective_backends: dict[str, dict[str, Any]] | None = None,
     stored_credentials: set[str] | None = None,
-    selected_presets: dict[str, list[str]] | None = None,
+    preview: list[str] | None = None,
 ) -> tuple[dict[str, Any], int, int, list[str]]:
-    """Return merged profiles, processed backend and preset counts, and warnings."""
-    providers = _mapping(source.get("provider"), "OpenCode provider config")
-    names = _provider_names(source, providers)
-    if not names:
-        raise ValueError("No enabled OpenCode providers to import")
-
-    result = deepcopy(destination)
-    if _mapping(result.get("profiles"), "destination profiles"):
-        raise ValueError("Destination contains legacy profiles; migrate them first")
-    if not update_existing and not result.get("backends") and result.get("providers"):
-        raise ValueError(
-            "Destination uses legacy providers; run --update-existing once to migrate"
-        )
-    if result.get("backends"):
-        backends = _mapping(result["backends"], "destination backends")
-    else:
-        backends = _mapping(result.get("providers"), "destination backends")
-        if update_existing:
-            result.pop("providers", None)
-    presets = _mapping(result.get("presets"), "destination presets")
+    """Return a new configuration, addition counts and warnings without changing the inputs."""
+    version = destination.get("version", 3)
+    if type(version) is not int or version != 3:
+        raise ValueError("Unsupported llm_profiles.yaml version; expected version 3")
+    if destination.get("profiles") or destination.get("providers"):
+        raise ValueError("Migrate legacy profiles and providers in KT before importing")
+    backends = dict(_mapping(destination.get("backends"), "destination backends"))
+    presets = dict(_mapping(destination.get("presets"), "destination presets"))
     if any(
         isinstance(entry, dict) and isinstance(entry.get("model"), str)
         for entry in presets.values()
     ):
         raise ValueError("Destination contains legacy flat presets; migrate them first")
-    backend_count = 0
-    preset_count = 0
-    warnings: list[str] = []
+    providers = _mapping(source.get("provider"), "OpenCode provider config")
+    names = _provider_names(source, providers)
+    if not names:
+        raise ValueError("No enabled OpenCode providers to import")
+    catalog = get_all_presets()
+    backend_count = preset_count = 0
+    warnings = []
+    lines = []
     for provider in names:
         if (
             not isinstance(provider, str)
             or not provider
-            or re.search(r"[/ @]", provider)
+            or re.search(r"[/@\s]", provider)
         ):
             raise ValueError(f"Invalid OpenCode provider name {provider!r}")
-        source_backend = _mapping(providers[provider], f"provider {provider!r}")
-        npm = source_backend.get("npm")
-        if npm not in BACKEND_TYPES:
-            supported = ", ".join(sorted(BACKEND_TYPES))
-            raise ValueError(
-                f"Provider {provider!r} uses unsupported npm {npm!r}; expected {supported}"
-            )
-        existing_backend = _mapping(backends.get(provider), f"backend {provider!r}")
+        definition = _mapping(providers[provider], f"provider {provider!r}")
+        npm = definition.get("npm")
+        if not isinstance(npm, str) or npm not in BACKEND_TYPES:
+            raise ValueError(f"Provider {provider!r} uses unsupported npm {npm!r}")
+        existing = _mapping(presets.get(provider), f"presets for {provider!r}")
         effective = (effective_backends or {}).get(provider, backends.get(provider))
-        existing_presets = _mapping(presets.get(provider), f"presets for {provider!r}")
-        imported, considered = _presets(
-            npm, provider, source_backend, existing_presets, update_existing
-        )
-        if update_existing or effective is None:
-            _check_new_backend_credentials(
-                provider,
-                source_backend,
-                effective,
-                existing_backend,
-                stored_credentials,
-            )
-            backends[provider] = _backend(
-                provider, source_backend, existing_backend, warnings, effective
-            )
+        if provider in backends and not isinstance(backends[provider], dict):
+            raise ValueError(f"Invalid backend {provider!r}")
+        lines.append(f"{'ADD' if effective is None else 'SKIP'} backend {provider}")
+        occupied = {
+            name: body for (owner, name), body in catalog.items() if owner == provider
+        }
+        occupied.update(existing)
+        additions = _presets(npm, provider, definition, occupied, lines)
+        if effective is None:
+            backend = _connection(provider, definition, warnings)
+            bindings = {provider}
+            if "api_key_env" in backend:
+                bindings.add(backend["api_key_env"])
+            if bindings & (stored_credentials or set()):
+                raise ValueError(
+                    f"Provider {provider!r} has stored credentials but no effective backend; review the credential before importing a new endpoint"
+                )
+            display_name = definition.get("name") or provider
+            if not isinstance(display_name, str) or not display_name.strip():
+                raise ValueError(
+                    f"Provider {provider!r} name must be a non-empty string"
+                )
+            backends[provider] = {**backend, "provider_name": display_name}
             backend_count += 1
-        elif imported:
-            candidate = _backend(
-                provider, source_backend, existing_backend, warnings, effective
+        elif additions:
+            _check_connection(
+                provider, _connection(provider, definition, warnings), effective
             )
-            if candidate.get("api_key_env", "") != effective.get("api_key_env", ""):
-                raise ValueError(f"Provider {provider!r} credential binding mismatch")
-
-        if selected_presets is not None:
-            selected_presets[provider] = list(dict.fromkeys(considered))
-        presets[provider] = {**existing_presets, **imported}
-        preset_count += len(imported)
-
-    if update_existing:
-        result["version"] = 3
-    else:
+        if additions:
+            presets[provider] = {**existing, **additions}
+            preset_count += len(additions)
+    result = dict(destination)
+    if backend_count or preset_count:
         result.setdefault("version", 3)
-    result["backends"] = backends
-    result["presets"] = presets
-    return result, backend_count, preset_count, warnings
-
-
-_MISSING = object()
-
-
-def _sensitive_string(value: str) -> bool:
-    if value.lower().startswith(("bearer ", "basic ")) or "?" in value or "#" in value:
-        return True
-    try:
-        parsed = urlsplit(value)
-        return parsed.username is not None or parsed.password is not None
-    except ValueError:
-        return False
-
-
-def _contains_sensitive(value: Any) -> bool:
-    if isinstance(value, str):
-        return _sensitive_string(value)
-    if isinstance(value, dict):
-        return any(
-            _sensitive_key(str(key)) or _contains_sensitive(item)
-            for key, item in value.items()
-        )
-    if isinstance(value, list):
-        return any(_contains_sensitive(item) for item in value)
-    return False
-
-
-def _display_value(value: Any, path: str) -> str:
-    if _contains_sensitive(value) or any(
-        _sensitive_key(part) for part in path.split(".")
-    ):
-        return "<redacted>"
-    text = json.dumps(value, ensure_ascii=False, default=str)
-    return text if len(text) <= 160 else text[:157] + "..."
-
-
-def _field_changes(
-    before: dict[str, Any], after: dict[str, Any], path: str = ""
-) -> list[tuple[str, Any, Any]]:
-    changes = []
-    for key in sorted(set(before) | set(after), key=str):
-        if not path and key == "variation_groups":
-            continue
-        child = f"{path}.{key}" if path else str(key)
-        old = before.get(key, _MISSING)
-        new = after.get(key, _MISSING)
-        if old is _MISSING or new is _MISSING:
-            changes.append((child, old, new))
-        elif not _json_equal(old, new):
-            if isinstance(old, dict) and isinstance(new, dict):
-                changes.extend(_field_changes(old, new, child))
-            else:
-                changes.append((child, old, new))
-    return changes
-
-
-def _format_change(path: str, before: Any, after: Any) -> str:
-    if before is _MISSING:
-        return f"{path}: {_display_value(after, path)}"
-    if after is _MISSING:
-        return f"{path}: removed (was {_display_value(before, path)})"
-    return (
-        f"{path}: {_display_value(before, path)} -> " f"{_display_value(after, path)}"
-    )
-
-
-def _variation_changes(before: Any, after: Any) -> list[str]:
-    before = before if isinstance(before, dict) else {}
-    after = after if isinstance(after, dict) else {}
-    lines = []
-    for group in sorted(set(before) | set(after)):
-        old_options = before.get(group, _MISSING)
-        new_options = after.get(group, _MISSING)
-        if old_options is _MISSING:
-            options = ", ".join(new_options)
-            lines.append(f"variation_groups.{group}: added ({options})")
-            continue
-        if new_options is _MISSING:
-            options = ", ".join(sorted(old_options))
-            lines.append(f"variation_groups.{group}: removed ({options})")
-            continue
-        for option in sorted(set(old_options) | set(new_options)):
-            old = old_options.get(option, _MISSING)
-            new = new_options.get(option, _MISSING)
-            path = f"variation_groups.{group}.{option}"
-            if old is _MISSING:
-                lines.append(f"{path}: added")
-            elif new is _MISSING:
-                lines.append(f"{path}: removed")
-            elif not _json_equal(old, new):
-                lines.append(_format_change(path, old, new))
-    return lines
-
-
-def _entry_lines(label: str, before: Any, after: dict[str, Any]) -> list[str]:
-    added = before is _MISSING
-    before = {} if added else before
-    changed = added or not _json_equal(before, after)
-    action = "ADD" if added else "UPDATE" if changed else "UNCHANGED"
-    lines = [f"{action} {label}"]
-    if not changed:
-        return lines
-    for path, old, new in _field_changes(before, after):
-        lines.append("  " + _format_change(path, old, new))
-    groups_before = before.get("variation_groups", {})
-    groups_after = after.get("variation_groups", {})
-    lines.extend(
-        "  " + line for line in _variation_changes(groups_before, groups_after)
-    )
-    return lines
-
-
-def _dry_run_lines(
-    destination: dict[str, Any],
-    merged: dict[str, Any],
-    selected_presets: dict[str, list[str]],
-) -> list[str]:
-    old_backends = destination.get("backends") or destination.get("providers") or {}
-    old_presets = destination.get("presets") or {}
-    new_backends = merged["backends"]
-    new_presets = merged["presets"]
-    lines = []
-    for provider, preset_names in selected_presets.items():
-        if provider in new_backends:
-            lines.extend(
-                _entry_lines(
-                    f"backend {provider}",
-                    old_backends.get(provider, _MISSING),
-                    new_backends[provider],
-                )
-            )
-        else:
-            lines.append(f"UNCHANGED backend {provider} (existing effective backend)")
-        old_bucket = old_presets.get(provider, {})
-        for name in preset_names:
-            lines.extend(
-                _entry_lines(
-                    f"preset {provider}/{name}",
-                    old_bucket.get(name, _MISSING),
-                    new_presets[provider][name],
-                )
-            )
-    lines.append("Other existing backends, presets, and settings are preserved.")
-    return lines
+    if backend_count:
+        result["backends"] = backends
+    if preset_count:
+        result["presets"] = presets
+    if preview is not None:
+        preview.extend(lines)
+    return deepcopy(result), backend_count, preset_count, warnings
 
 
 def _atomic_write(path: Path, content: bytes, mode: int | None = None) -> None:
@@ -1119,17 +619,13 @@ def _same_file(left: Path, right: Path) -> bool:
 
 
 def _effective_backends() -> dict[str, dict[str, Any]]:
-    resolved = load_backends()
     return {
         name: {
             "backend_type": backend.backend_type or "openai",
             "base_url": backend.base_url,
             "api_key_env": backend.api_key_env,
-            "provider_name": backend.provider_name,
-            "provider_native_tools": backend.provider_native_tools,
-            "api_dialect": backend.api_dialect,
         }
-        for name, backend in resolved.items()
+        for name, backend in load_backends().items()
     }
 
 
@@ -1153,19 +649,13 @@ def _profile_environment(destination: Path, locked: bool):
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="OpenCode JSON config")
-    parser.add_argument("destination", type=Path, help="llm_profiles.yaml to update")
+    parser.add_argument("destination", type=Path, help="target llm_profiles.yaml")
     parser.add_argument(
         "--dry-run", action="store_true", help="validate and summarize without writing"
-    )
-    parser.add_argument(
-        "--update-existing",
-        action="store_true",
-        help="merge backends by provider ID and match presets by normalized name",
     )
     args = parser.parse_args(argv)
     source_path = args.source.expanduser()
     destination_path = args.destination.expanduser()
-
     try:
         if destination_path.name != "llm_profiles.yaml":
             raise ValueError("Destination must be named llm_profiles.yaml")
@@ -1177,34 +667,25 @@ def main(argv: list[str] | None = None) -> int:
         source = _read_source(source_path)
         with _profile_environment(destination_path, locked=not args.dry_run):
             destination = _read_destination(destination_path)
-            effective = _effective_backends()
-            credentials = set(list_api_keys())
-            selected_presets: dict[str, list[str]] = {}
+            preview = []
             merged, backends, presets, warnings = import_config(
                 source,
                 destination,
-                effective_backends=effective,
-                stored_credentials=credentials,
-                selected_presets=selected_presets,
-                update_existing=args.update_existing,
+                effective_backends=_effective_backends(),
+                stored_credentials=set(list_api_keys()),
+                preview=preview,
             )
             for warning in warnings:
                 print(f"warning: {warning}", file=sys.stderr)
             if args.dry_run:
-                action = "import" if args.update_existing else "add"
-                print(f"Would {action} {backends} backends and {presets} presets\n")
-                for line in _dry_run_lines(destination, merged, selected_presets):
+                print(f"Would add {backends} backends and {presets} presets")
+                for line in preview:
                     print(line)
-                if not args.update_existing:
-                    print(
-                        "Add-only mode skips model IDs already present on the target backend."
-                    )
-            elif _json_equal(merged, destination):
+            elif not backends and not presets:
                 print("No changes; destination and backup are unchanged")
             else:
                 backup = _write_yaml(destination_path, merged)
-                action = "Imported" if args.update_existing else "Added"
-                print(f"{action} {backends} backends and {presets} presets")
+                print(f"Added {backends} backends and {presets} presets")
                 print(f"Wrote {destination_path}")
                 if backup is not None:
                     print(f"Backup: {backup}")
