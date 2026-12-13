@@ -1,5 +1,6 @@
 """Export plugin lifecycle, context, management, and option validation APIs."""
 
+from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -13,6 +14,7 @@ from kohakuterrarium.modules.plugin.option_validation import (
 
 __all__ = [
     "BasePlugin",
+    "ModelIdentity",
     "PluginBlockError",
     "PluginContext",
     "PluginManager",
