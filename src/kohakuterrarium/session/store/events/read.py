@@ -64,7 +64,9 @@ class EventReadMixin:
         self, agent: str, since_event_id: int | None = None
     ) -> Iterator[dict]:
         """Iterate values in physical-key order inside the owning store operation."""
-        return (event for _, event in self._event_rows(agent, since_event_id))
+        return _share_branch_paths(
+            event for _, event in self._event_rows(agent, since_event_id)
+        )
 
     def _event_rows(
         self, agent: str, since_event_id: int | None = None, *, strict: bool = False
@@ -144,6 +146,23 @@ class EventReadMixin:
         """Event keys as text; buffered keys are flushed so they are visible."""
         self._flush_events_cache()
         return [key_text(key) for key in scan_keys(self.events)]
+
+
+def _share_branch_paths(events: Iterator[dict]) -> Iterator[dict]:
+    """Yield events whose equal ``parent_branch_path`` lists are one shared list."""
+    shared: dict[tuple, list] = {}
+    last: list | None = None
+    for event in events:
+        path = event.get("parent_branch_path") if isinstance(event, dict) else None
+        if isinstance(path, list) and path:
+            if path != last:
+                try:
+                    last = shared.setdefault(_freeze(path), path)
+                except TypeError:
+                    last = None
+            if last is not None:
+                event["parent_branch_path"] = last
+        yield event
 
 
 def _freeze(value: list) -> tuple:
