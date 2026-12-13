@@ -85,7 +85,7 @@ class OpenAIProvider(BaseLLMProvider):
         *,
         temperature: float = 0.7,
         max_tokens: int | None = None,
-        timeout: float = 120.0,
+        timeout: float = 300.0,
         extra_headers: dict[str, str] | None = None,
         extra_body: dict[str, Any] | None = None,
         max_retries: int = 3,

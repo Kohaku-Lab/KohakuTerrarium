@@ -84,12 +84,11 @@ async def test_default_options_use_provider_timeout(
             raising=False,
         )
         session_for(provider)._connect_factory()
-        timeout = 300.0 if isinstance(provider, CodexOAuthProvider) else 120.0
         assert calls[0]["websocket_connection_options"] == {
             "max_size": None,
             "compression": "deflate",
-            "open_timeout": timeout,
-            "ping_timeout": timeout,
+            "open_timeout": 300.0,
+            "ping_timeout": 300.0,
         }
         assert calls[0]["max_retries"] == 0
     finally:

@@ -277,8 +277,7 @@ with the provider's error takes the removed content's place, and the agent's
 stored conversation receives the same edit, so later turns do not resend it.
 A size refusal that survives all of this falls back to context compaction.
 
-The provider timeout defaults to **120 seconds for OpenAI** and **300 seconds
-for Codex**, or the `timeout` passed to the provider's Python constructor.
+The provider timeout defaults to **300 seconds** for OpenAI and Codex, or the `timeout` passed to the provider's Python constructor.
 Setting `open_timeout` or `ping_timeout` here overrides only the corresponding
 socket deadline. These are connection and heartbeat settings, not a deadline
 for completing generation. A responsive WebSocket can continue generating
