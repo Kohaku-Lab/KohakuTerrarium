@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.kt_ui.values import (
 )
 
 MAX_EXPR_CHARS = 2048
+MAX_QUOTED_CHARS = 80
 MAX_STEPS = 10_000
 MAX_DEPTH = 64
 
@@ -286,6 +287,13 @@ class _Parser:
         return items
 
 
+def quote_source(text: str) -> str:
+    """``text`` quoted for an error message, cut to :data:`MAX_QUOTED_CHARS`."""
+    if len(text) > MAX_QUOTED_CHARS:
+        text = text[: MAX_QUOTED_CHARS - 1] + "…"
+    return repr(text)
+
+
 def parse(text: str) -> tuple:
     """Parse an expression into an AST; raise :class:`ExprError` on bad input."""
     if not isinstance(text, str):
@@ -496,6 +504,7 @@ __all__ = [
     "normalize",
     "number_text",
     "parse",
+    "quote_source",
     "template_expression",
     "template_expressions",
     "to_display",

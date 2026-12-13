@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.kt_ui.expr import (
     evaluate,
     free_names,
     parse,
+    quote_source,
     template_expression,
     template_expressions,
 )
@@ -84,7 +85,7 @@ class _Checker:
         try:
             names = free_names(parse(text))
         except ExprError as exc:
-            self.error(path, f"bad expression {text!r}: {exc}")
+            self.error(path, f"bad expression {quote_source(text)}: {exc}")
             return
         for name in sorted(names - scope):
             self.error(path, f"unknown name {name!r} in {text!r}")

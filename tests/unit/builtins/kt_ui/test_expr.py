@@ -3,12 +3,14 @@
 import pytest
 
 from kohakuterrarium.builtins.kt_ui.expr import (
+    MAX_QUOTED_CHARS,
     ExprError,
     evaluate,
     free_names,
     normalize,
     number_text,
     parse,
+    quote_source,
     template_expression,
     template_expressions,
     to_display,
@@ -82,3 +84,9 @@ def test_template_helpers():
     assert template_expression("{{ a }} {{ b }}") is None
     assert template_expression("x {{ a }}") is None
     assert template_expressions("{{a}}-{{ b }}") == ["a", " b "]
+
+
+def test_quote_source_cuts_long_text():
+    assert quote_source("a + 1") == "'a + 1'"
+    quoted = quote_source("x" * 500)
+    assert len(quoted) == MAX_QUOTED_CHARS + 2 and quoted.endswith("…'")
