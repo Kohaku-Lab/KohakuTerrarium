@@ -1,6 +1,42 @@
 """Public API for building and running agent systems with KohakuTerrarium."""
 
 import importlib
+import os
+import sys
+
+
+def _canonical_path(path: str) -> str:
+    return os.path.normcase(os.path.realpath(path))
+
+
+def _adopt_own_launcher() -> None:
+    """Replace a launcher package loaded from another tree with this tree's own.
+
+    A desktop shell hands off to a release tree while keeping its bundled
+    ``kohakuterrarium.launcher`` modules loaded. This drops them so launcher
+    imports resolve inside this tree, and exports the shell's bundled-release
+    directory as ``KT_BUNDLED_RELEASE_DIR`` unless that is already set.
+    """
+    loaded = sys.modules.get("kohakuterrarium.launcher")
+    if loaded is None:
+        return
+    own = _canonical_path(os.path.join(os.path.dirname(__file__), "launcher"))
+    if any(_canonical_path(path) == own for path in getattr(loaded, "__path__", ())):
+        return
+    shell_paths = sys.modules.get("kohakuterrarium.launcher.paths")
+    locate = getattr(shell_paths, "bundled_release_dir", None)
+    if not os.environ.get("KT_BUNDLED_RELEASE_DIR") and callable(locate):
+        bundle = locate()
+        if bundle is not None:
+            os.environ["KT_BUNDLED_RELEASE_DIR"] = str(bundle)
+    for name in list(sys.modules):
+        if name == "kohakuterrarium.launcher" or name.startswith(
+            "kohakuterrarium.launcher."
+        ):
+            del sys.modules[name]
+
+
+_adopt_own_launcher()
 
 _EXPORTS = {
     "Activity": "kohakuterrarium.core.turn",
