@@ -2,7 +2,11 @@
 
 import pytest
 
-from kohakuterrarium.errors import ConfigNotFoundError, PackageNotInstalledError
+from kohakuterrarium.errors import (
+    ConfigError,
+    ConfigNotFoundError,
+    PackageNotInstalledError,
+)
 from kohakuterrarium.core.config import load as cfg_mod
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.core.config.load import (
@@ -26,12 +30,42 @@ from kohakuterrarium.core.config.load import (
     build_agent_config,
     load_agent_config,
 )
+from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
 )
 
 # ── file loaders ─────────────────────────────────────────────────
+
+
+def test_model_overrides_round_trip(tmp_path):
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "config.yaml").write_text(
+        "subagent_models: {explore: fast, critic: slow}\nchild_models: {default: fast}\n"
+    )
+    (tmp_path / "config.yaml").write_text(
+        'base_config: ./base\nsubagent_models: {explore: local}\nchild_models: {"@pkg/worker": strong}\n'
+    )
+    config = unpack_agent_config(pack_agent_config(load_agent_config(tmp_path)))
+    assert config.subagent_models == {"explore": "local", "critic": "slow"}
+    assert config.child_models == {"default": "fast", "@pkg/worker": "strong"}
+
+
+@pytest.mark.parametrize("field", ["subagent_models", "child_models"])
+@pytest.mark.parametrize("value", [[], {"worker": {}}, {"default": " "}, {1: "fast"}])
+def test_invalid_model_map(tmp_path, field, value):
+    with pytest.raises(ConfigError, match=field):
+        _construct_agent_config({field: value}, tmp_path)
+
+
+@pytest.mark.parametrize("field", ["subagent_models", "child_models"])
+def test_duplicate_model_key_after_trimming(tmp_path, field):
+    with pytest.raises(ConfigError, match=rf"{field}.*worker"):
+        _construct_agent_config(
+            {field: {"worker": "fast", " worker ": "slow"}}, tmp_path
+        )
 
 
 class TestFileLoaders:

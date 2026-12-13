@@ -679,6 +679,23 @@ presets:
 
 `child_models` 為 `group_add_node` 與 `group_spawn_child` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`。查表時按正規化的 `@pkg/...`，從目前 creature 到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、spawn 的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在 spawn 時讀取，修改只影響之後的 spawn。
 
+### 為單一 Creature 覆寫模型設定
+
+在**呼叫端**的 `config.yaml` 頂層設定任一對照表：
+
+```yaml
+subagent_models:
+  explore: fast
+child_models:
+  default: fast
+  "@kt-biome/creatures/swe": strong
+```
+
+鍵與模型選擇器都必須是非空字串。`base_config` 依鍵合併；區域項目只覆寫 `llm_profiles.yaml` 中的同名鍵。執行時建立的子 Creature 不會繼承呼叫端的對照表來決定自己後續呼叫的模型。
+
+- `subagents[].model` 指定的具體模型優先。否則即使寫了 `inherit`，也會先依 Subagent 名稱查表，未命中才繼承父模型。`subagent_models.default` 不是通用預設值。
+- 建立時明確傳入的 `llm` 優先。合併後由近到遠比對套件參照，因此全域精確參照優先於區域祖先參照。子 Creature 自身的具體模型優先於 `child_models.default`。
+
 ### 新增自訂 LLM backend provider
 
 多數 provider 只需要一個 backend entry 加上一個 preset：

@@ -49,8 +49,11 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         default_plugin_specs: list[dict[str, Any]] | None = None,
         strict: bool = False,
         working_dir: Path | None = None,
+        *,
+        subagent_models: dict[str, str] | None = None,
     ):
         """Initialize parent resources, depth limits, and job tracking."""
+        self._subagent_models = subagent_models
         self.parent_registry = parent_registry
         self.llm = llm
         self.job_store = job_store or JobStore()
@@ -82,6 +85,9 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
 
         self._interactive: dict[str, InteractiveSubAgent] = {}
         self._output_callbacks: dict[str, Callable[[InteractiveOutput], None]] = {}
+
+    def _resolve_subagent_llm(self, config: SubAgentConfig) -> LLMProvider:
+        return resolve_llm(self.llm, config, subagent_models=self._subagent_models)
 
     def _resolve_child_budget(self, config: SubAgentConfig) -> IterationBudget | None:
         """Select an isolated allocation, inherited budget, or no child budget."""
@@ -188,7 +194,7 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         plugin_manager = build_plugin_manager(
             config, self._loader, self._default_plugin_specs, strict=self._strict
         )
-        llm = resolve_llm(self.llm, config)
+        llm = self._resolve_subagent_llm(config)
         if snapshot is not None and llm is self.llm:
             raise ValueError(
                 "This provider cannot create an isolated context fork; implement fork()"

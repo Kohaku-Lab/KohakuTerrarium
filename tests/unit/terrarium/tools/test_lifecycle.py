@@ -37,7 +37,7 @@ class _FakeCreature:
         self.is_privileged = is_privileged
         self.is_running = is_running
         self.parent_creature_id = parent_creature_id
-        self.agent = SimpleNamespace(executor=None)
+        self.agent = SimpleNamespace(executor=None, config=AgentConfig(name=name))
         self._paused = False
         self._killed = False
 
@@ -379,7 +379,7 @@ def _preset_selector() -> str:
 
 def _caller_on(identifier):
     caller = _FakeCreature(cid="caller", name="root", is_privileged=True)
-    caller.agent = SimpleNamespace(executor=None, llm_identifier=lambda: identifier)
+    caller.agent.llm_identifier = lambda: identifier
     return caller
 
 
@@ -409,6 +409,14 @@ class TestSpawnedModel:
         r = await tool_cls()._execute({ref_key: "./c", **args})
         assert r.error is None
         return gctx.engine.add_creature.call_args.kwargs
+
+    @pytest.mark.parametrize("tool_cls,ref_key", _SPAWN_TOOLS)
+    async def test_caller_child_table(self, monkeypatch, tool_cls, ref_key):
+        caller = _caller_on("")
+        selector = _preset_selector()
+        caller.agent.config.child_models = {"default": selector}
+        kwargs = await self._spawn(monkeypatch, tool_cls, ref_key, caller)
+        assert kwargs["llm"] == selector
 
     @pytest.mark.parametrize("tool_cls,ref_key", _SPAWN_TOOLS)
     async def test_caller_model_is_the_fallback(self, monkeypatch, tool_cls, ref_key):

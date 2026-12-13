@@ -7,10 +7,7 @@ from kohakuterrarium.modules.subagent.interactive.interactive import (
     InteractiveOutput,
     InteractiveSubAgent,
 )
-from kohakuterrarium.modules.subagent.model_resolve import (
-    release_forked_llm,
-    resolve_subagent_llm,
-)
+from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -41,8 +38,7 @@ class InteractiveManagerMixin:
 
         effective_tool_format = config.tool_format or self._tool_format
 
-        # Interactive and task sub-agents must share model-resolution semantics.
-        llm = resolve_subagent_llm(self.llm, config)
+        llm = self._resolve_subagent_llm(config)
 
         agent = InteractiveSubAgent(
             config=config,
