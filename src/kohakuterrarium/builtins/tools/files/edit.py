@@ -19,6 +19,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.guard import check_read_before_write, is_binary_file
+from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -301,7 +302,14 @@ class EditTool(BaseTool):
                     exit_code=0,
                 )
 
-            async with aiofiles.open(file_path, "w", encoding="utf-8") as f:
+            ending = detect_newline(file_path)
+            if ending == CRLF:
+                # The write restores the file's own ending, so a CRLF that
+                # came in with the replacement text must not be doubled.
+                new_content = new_content.replace(CRLF, LF)
+            async with aiofiles.open(
+                file_path, "w", encoding="utf-8", newline=ending
+            ) as f:
                 await f.write(new_content)
 
             replaced = count if replace_all else 1
@@ -386,7 +394,14 @@ class EditTool(BaseTool):
                     exit_code=0,
                 )
 
-            async with aiofiles.open(file_path, "w", encoding="utf-8") as f:
+            ending = detect_newline(file_path)
+            if ending == CRLF:
+                # The write restores the file's own ending, so a CRLF that
+                # came in with the replacement text must not be doubled.
+                new_content = new_content.replace(CRLF, LF)
+            async with aiofiles.open(
+                file_path, "w", encoding="utf-8", newline=ending
+            ) as f:
                 await f.write(new_content)
 
             added = sum(1 for h in hunks for l in h.lines if l.startswith("+"))
