@@ -55,7 +55,7 @@ kt config key set openai
 
 ```bash
 kt model list
-kt model default gpt-5.4
+kt model default codex/gpt-6-sol
 ```
 
 ## 步驟 3：執行現成生物

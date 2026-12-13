@@ -98,6 +98,7 @@ async def resume_session(
         missing_images=missing_images,
         image_repair_confirmation=image_repair_confirmation,
     )
+    _drop_replay_history(engine, sid)
 
     # Lifecycle registries must contain resumed graphs so listing and lookup
     # treat them like newly started sessions.
@@ -149,6 +150,21 @@ def _read_classes_or_empty(path: Path) -> dict[str, str]:
             error=str(exc),
         )
         return {}
+
+
+def _drop_replay_history(engine, sid: str) -> None:
+    """Release the history a resumed creature holds for a terminal front end.
+
+    Studio clients page history from the session store, so nothing reads it.
+    """
+    for cid in engine.get_graph(sid).creature_ids:
+        try:
+            creature = engine.get_creature(cid)
+        except KeyError:
+            continue
+        agent = getattr(creature, "agent", None)
+        if agent is not None:
+            agent._pending_resume_events = None
 
 
 def _graph_has_recipe_root(engine, sid: str) -> bool:

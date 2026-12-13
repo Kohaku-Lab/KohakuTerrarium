@@ -205,13 +205,19 @@ export function setAttentionState({ waiting = 0, failed = 0, running = 0, finish
   })
 }
 
-/** Show these sessions in the tray menu: `{ waiting: [{ id, label }], sessions: [{ id, label }] }`. */
-export function setTraySessions({ waiting = [], sessions = [] } = {}) {
+/** Show these sessions (and optional localized labels) in the tray menu. */
+export function setTraySessions({ waiting = [], sessions = [], labels } = {}) {
   const entries = (list) => list.map(({ id, label }) => ({ id: String(id), label: String(label) }))
-  return callBoolean("set_tray_sessions", {
+  const payload = {
     waiting: entries(waiting),
     sessions: entries(sessions),
-  })
+  }
+  if (labels && typeof labels === "object") {
+    payload.labels = Object.fromEntries(
+      Object.entries(labels).map(([key, value]) => [key, String(value)]),
+    )
+  }
+  return callBoolean("set_tray_sessions", payload)
 }
 
 /** Replace the extension items in the tray menu with `[{ id, label }]`. Resolves ``false`` if the shell has no tray menu. */

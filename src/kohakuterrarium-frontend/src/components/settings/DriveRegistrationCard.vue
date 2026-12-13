@@ -11,8 +11,8 @@
             {{ stateChip.label }}
           </span>
         </div>
-        <div v-if="reg.description" class="text-[11px] text-warm-500 dark:text-warm-400 mt-1">
-          {{ reg.description }}
+        <div v-if="description" class="text-[11px] text-warm-500 dark:text-warm-400 mt-1">
+          {{ description }}
         </div>
         <div class="text-[10px] text-warm-400 font-mono mt-1 flex items-center gap-2 flex-wrap">
           <span>{{ sourceLabel }}</span>
@@ -29,33 +29,33 @@
     <!-- Conflict / load-error surfaced prominently, never as success -->
     <div v-if="reg.conflict" class="text-[11px] text-coral bg-coral/10 rounded px-2 py-1 flex items-start gap-1">
       <span class="i-carbon-warning-alt mt-0.5 shrink-0" />
-      <span>{{ reg.conflict_reason || "Kind is claimed by more than one registration; resolve before enabling." }}</span>
+      <span>{{ reg.conflict_reason || t("settings.drive.card.conflictFallback") }}</span>
     </div>
     <div v-else-if="reg.enabled && reg.loaded === false" class="text-[11px] text-coral bg-coral/10 rounded px-2 py-1 flex items-start gap-1">
       <span class="i-carbon-error mt-0.5 shrink-0" />
-      <span>Failed to load on this node: {{ reg.error || "unknown import error" }}</span>
+      <span>{{ t("settings.drive.card.loadFailed", { error: reg.error || t("settings.drive.card.unknownImportError") }) }}</span>
     </div>
 
     <!-- Prompt-preview summary (bounded), collapsed by default -->
     <div v-if="reg.has_prompt && promptPreview" class="text-[11px]">
       <button type="button" class="text-warm-500 hover:text-iolite inline-flex items-center gap-1" @click="showPrompt = !showPrompt">
         <span :class="showPrompt ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
-        Prompt contribution
+        {{ t("settings.drive.card.promptContribution") }}
       </button>
       <pre v-if="showPrompt" class="mt-1 whitespace-pre-wrap bg-warm-100 dark:bg-warm-800 rounded p-2 text-[10px] text-warm-600 dark:text-warm-400 max-h-40 overflow-auto">{{ promptPreview }}</pre>
     </div>
 
     <div class="flex items-start gap-3 border-t border-warm-100 dark:border-warm-800 pt-2 mt-1">
       <div class="flex-1 min-w-0">
-        <div class="text-xs text-warm-700 dark:text-warm-300">Auto-wake without conditions</div>
-        <div class="text-[11px] text-warm-500 dark:text-warm-400 mt-1">Automatically change waiting Drives to active when no start time or dependencies are set. Off keeps them waiting until explicitly resumed. Delivery still follows this Drive type's rules.</div>
+        <div class="text-xs text-warm-700 dark:text-warm-300">{{ t("settings.drive.card.autoWake") }}</div>
+        <div class="text-[11px] text-warm-500 dark:text-warm-400 mt-1">{{ t("settings.drive.card.autoWakeHint") }}</div>
       </div>
-      <el-switch :model-value="reg.unconditional_wake" :disabled="disabled || !reg.enabled || reg.conflict" :aria-label="`Auto-wake ${reg.name} without conditions`" @change="$emit('update-wake', reg.name, $event)" />
+      <el-switch :model-value="reg.unconditional_wake" :disabled="disabled || !reg.enabled || reg.conflict" :aria-label="t('settings.drive.card.autoWakeAria', { name: reg.name })" @change="$emit('update-wake', reg.name, $event)" />
     </div>
 
     <!-- Schema-driven options (only when enabled) -->
     <div v-if="reg.enabled" class="border-t border-warm-100 dark:border-warm-800 pt-2 mt-1">
-      <div class="text-[10px] uppercase tracking-wide text-warm-400 mb-1.5">Options</div>
+      <div class="text-[10px] uppercase tracking-wide text-warm-400 mb-1.5">{{ t("settings.drive.card.options") }}</div>
       <template v-if="schemaFields.length">
         <div v-for="field in schemaFields" :key="field.key" class="flex items-center gap-2 mb-1.5">
           <label class="text-[11px] text-warm-500 w-40 shrink-0 truncate" :title="field.description || field.key">{{ field.key }}</label>
@@ -71,7 +71,7 @@
         <!-- No declared schema: raw JSON options so nothing is silently dropped. -->
         <el-input :model-value="rawJson" type="textarea" :rows="3" size="small" :class="{ 'options-invalid': jsonError }" placeholder="{}" @update:model-value="onRawJson" />
         <div v-if="jsonError" class="text-[10px] text-coral mt-1">{{ jsonError }}</div>
-        <div v-else class="text-[10px] text-warm-400 mt-1">Registration exposes no option schema — edit options as JSON.</div>
+        <div v-else class="text-[10px] text-warm-400 mt-1">{{ t("settings.drive.card.noOptionSchema") }}</div>
       </template>
     </div>
   </div>
@@ -79,6 +79,8 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
+
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   /** Merged registration view: descriptor fields + draft enabled/options. */
@@ -88,7 +90,9 @@ const props = defineProps({
 
 const emit = defineEmits(["toggle", "update-wake", "update-option", "set-options"])
 
+const { t, driveRegistrationDescription } = useI18n()
 const showPrompt = ref(false)
+const description = computed(() => driveRegistrationDescription(props.reg.kind, props.reg.description || ""))
 
 // The catalog DTO exposes `has_prompt`; the full text arrives only when the
 // backend enriches the endpoint with `prompt_preview`. Render whichever is
@@ -111,13 +115,13 @@ const borderClass = computed(() => {
 const stateChip = computed(() => {
   switch (props.reg.displayState) {
     case "enabled":
-      return { label: "Enabled", icon: "i-carbon-checkmark-filled", class: "bg-aquamarine/15 text-aquamarine" }
+      return { label: t("settings.drive.card.state.enabled"), icon: "i-carbon-checkmark-filled", class: "bg-aquamarine/15 text-aquamarine" }
     case "conflict":
-      return { label: "Conflict", icon: "i-carbon-warning-alt", class: "bg-coral/15 text-coral" }
+      return { label: t("settings.drive.card.state.conflict"), icon: "i-carbon-warning-alt", class: "bg-coral/15 text-coral" }
     case "load-error":
-      return { label: "Load error", icon: "i-carbon-error", class: "bg-coral/15 text-coral" }
+      return { label: t("settings.drive.card.state.loadError"), icon: "i-carbon-error", class: "bg-coral/15 text-coral" }
     default:
-      return { label: "Available", icon: "i-carbon-circle-dash", class: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500 dark:text-warm-400" }
+      return { label: t("settings.drive.card.state.available"), icon: "i-carbon-circle-dash", class: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500 dark:text-warm-400" }
   }
 })
 
@@ -151,7 +155,8 @@ function optionValue(field) {
 
 // ── Raw-JSON options editor (fallback when no schema) ──
 const rawJson = ref(stringifyOptions(props.reg.options))
-const jsonError = ref("")
+const jsonErrorKey = ref("")
+const jsonError = computed(() => (jsonErrorKey.value ? t(jsonErrorKey.value) : ""))
 
 function stringifyOptions(opts) {
   try {
@@ -189,13 +194,13 @@ function onRawJson(text) {
   try {
     const parsed = text.trim() === "" ? {} : JSON.parse(text)
     if (typeof parsed !== "object" || Array.isArray(parsed)) {
-      jsonError.value = "Options must be a JSON object."
+      jsonErrorKey.value = "settings.drive.card.jsonObjectRequired"
       return
     }
-    jsonError.value = ""
+    jsonErrorKey.value = ""
     emit("set-options", props.reg.name, parsed)
   } catch {
-    jsonError.value = "Invalid JSON."
+    jsonErrorKey.value = "settings.drive.card.invalidJson"
   }
 }
 </script>

@@ -121,6 +121,7 @@ from kohakuterrarium.parsing import (
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.studio.attach.widget_frames import handle_widget_msg
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
@@ -1573,7 +1574,7 @@ class TestModulesIntegration:
             await agent.stop()
             store.close()
 
-    async def test_interactive_subagent_stays_alive(self, make_agent, tmp_path):
+    async def test_interactive_subagent_stays_alive(self, tmp_path, monkeypatch):
         """subagent protocol — an interactive sub-agent (``interactive:
         true``) is started through the real :class:`SubAgentManager`,
         stays alive across multiple ``push_context`` calls, and produces
@@ -1582,7 +1583,47 @@ class TestModulesIntegration:
         Mirrors: ``modules/subagent/interactive/manager.py`` +
         ``modules/subagent/interactive/interactive.py`` lifecycle.
         """
-        agent = make_agent(script=["interactive reply"])
+        selected = []
+
+        class WatcherLLM(ScriptedLLM):
+            def with_model(self, name):
+                selected.append(name)
+                return ScriptedLLM(["interactive reply"])
+
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        profiles = tmp_path / "llm_profiles.yaml"
+        profiles.write_text("subagent_models: {watcher: global-first}\n")
+        async with Terrarium() as engine:
+            managers = []
+            for name in ("alpha", "beta", "fallback"):
+                cfg = AgentConfig(
+                    name=name,
+                    subagent_models=(
+                        {"watcher": name} if name != "fallback" else {"other": "unused"}
+                    ),
+                )
+                creature = await engine.add_creature(
+                    cfg, llm=WatcherLLM([]), io="headless", start=True
+                )
+                manager = creature.agent.subagent_manager
+                manager.register(SubAgentConfig(name="watcher", max_turns=1))
+                managers.append(manager)
+            for manager in managers:
+                await manager.spawn("watcher", "check", background=False)
+            profiles.write_text("subagent_models: {watcher: global-updated}\n")
+            await managers[-1].spawn("watcher", "check again", background=False)
+            assert selected == ["alpha", "beta", "global-first", "global-updated"]
+        selected.clear()
+
+        agent = Agent(
+            AgentConfig(
+                name="interactive",
+                agent_path=tmp_path,
+                input=InputConfig(type="none"),
+                subagent_models={"watcher": "watcher-local"},
+            ),
+            llm=WatcherLLM(["interactive reply"]),
+        )
 
         workspace = tmp_path / "interactive-workspace"
         workspace.mkdir()
@@ -1627,6 +1668,7 @@ class TestModulesIntegration:
                 "watcher", on_output=outputs.append
             )
             # The sub-agent is alive and listed.
+            assert selected == ["watcher-local"]
             assert sub.is_active is True
             assert "watcher" in agent.subagent_manager.list_interactive()
 

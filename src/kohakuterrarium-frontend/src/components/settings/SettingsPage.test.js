@@ -39,6 +39,7 @@ vi.mock("@/utils/i18n", () => ({
 }))
 
 import BackendForm from "./BackendForm.vue"
+import SettingsLayout from "./layout/SettingsLayout.vue"
 import SettingsPage from "./SettingsPage.vue"
 import SettingsTab from "@/components/shell/tabs/SettingsTab.vue"
 import { useTabsStore } from "@/stores/tabs"
@@ -229,7 +230,7 @@ describe("SettingsPage model presets", () => {
       backends: [
         { name: "codex", backend_type: "codex", built_in: true, available: true },
         { name: "grok-subscription", backend_type: "grok-subscription", built_in: true },
-        { name: "openai", backend_type: "openai", built_in: true },
+        { name: "openai", backend_type: "openai", built_in: true, has_token: true },
         {
           name: "my-proxy",
           backend_type: "codex",
@@ -309,8 +310,9 @@ describe("SettingsPage model presets", () => {
     const wrapper = mountSettingsPage()
     await flushPromises()
     const keys = wrapper.get('[data-provider-section="keys"]')
+    await keys.get('[data-test="keys-fold-toggle"]').trigger("click")
     expect(keys.text()).toContain("settings.providers.unconfigured")
-    await keys.findAll("button")[0].trigger("click")
+    await keys.findAll(".provider-row button")[0].trigger("click")
     await keys.get("input").setValue("test-only-key")
     settingsAPI.getKeys.mockResolvedValue({
       providers: [{ provider: "openai", has_key: true, available: true }],
@@ -320,6 +322,120 @@ describe("SettingsPage model presets", () => {
     expect(settingsAPI.saveKey).toHaveBeenCalledWith("openai", "test-only-key", "_host")
     expect(keys.text()).toContain("settings.oauth.configured")
     expect(keys.find("input").exists()).toBe(false)
+  })
+
+  it("folds built-in key providers without a key, keeping configured and edited ones shown", async () => {
+    const layout = shallowMount(SettingsLayout, {
+      props: {
+        groups: [
+          { id: "settings", sections: [{ id: "providers" }, { id: "fill", width: "fill" }] },
+        ],
+        modelValue: "providers",
+      },
+    })
+    expect(layout.get("[data-settings-layout] > div").classes()).toContain(
+      "[scrollbar-gutter:stable]",
+    )
+    await layout.setProps({ modelValue: "fill" })
+    expect(layout.get("[data-settings-layout] > div").classes()).not.toContain(
+      "[scrollbar-gutter:stable]",
+    )
+    layout.unmount()
+    configAPI.getModels.mockResolvedValue([])
+    settingsAPI.getBackends.mockResolvedValue({
+      backends: [
+        { name: "openai", backend_type: "openai", built_in: true },
+        { name: "deepseek", backend_type: "openai", built_in: true },
+        { name: "gemini", backend_type: "openai", built_in: true },
+      ],
+    })
+    settingsAPI.getKeys.mockResolvedValue({
+      providers: [{ provider: "deepseek", has_key: true, available: true }],
+    })
+    const wrapper = mountSettingsPage()
+    await flushPromises()
+    const keys = wrapper.get('[data-provider-section="keys"]')
+    const names = () => keys.findAll(".provider-row").map((row) => row.text())
+    expect(names()).toHaveLength(1)
+    expect(names()[0]).toContain("DeepSeek")
+    const toggle = keys.get('[data-test="keys-fold-toggle"]')
+    const hintRow = toggle.element.parentElement
+    expect(toggle.element.previousElementSibling.textContent).toBe("settings.keys.storageHint")
+    expect(hintRow.nextElementSibling).toBe(keys.get(".provider-row").element)
+    expect(toggle.text()).toBe("")
+    expect(toggle.attributes("aria-expanded")).toBe("false")
+    expect(toggle.attributes("aria-label")).toBe("settings.providers.showUnconfigured")
+    expect(toggle.attributes("title")).toBe("settings.providers.showUnconfigured")
+    expect(toggle.get("span").classes()).toContain("i-carbon-chevron-down")
+
+    await toggle.trigger("click")
+    expect(names()).toHaveLength(3)
+    expect(toggle.attributes("aria-expanded")).toBe("true")
+    expect(toggle.attributes("aria-label")).toBe("settings.providers.hideUnconfigured")
+    expect(toggle.get("span").classes()).toContain("i-carbon-chevron-up")
+    expect(keys.get('[data-test="keys-fold-toggle"]').element.parentElement).toBe(hintRow)
+    await toggle.trigger("click")
+    expect(names()).toHaveLength(1)
+    expect(toggle.attributes("aria-expanded")).toBe("false")
+    expect(toggle.attributes("aria-label")).toBe("settings.providers.showUnconfigured")
+    expect(keys.get('[data-test="keys-fold-toggle"]').element.parentElement).toBe(hintRow)
+
+    // Configure from the Models page opens the folded row's key editor in place.
+    wrapper.vm.configureDiscovery("gemini")
+    await wrapper.vm.$nextTick()
+    expect(names()).toHaveLength(2)
+    expect(keys.find("input").exists()).toBe(true)
+    await keys
+      .findAll("button")
+      .find((b) => b.text() === "common.cancel")
+      .trigger("click")
+    expect(names()).toHaveLength(1)
+
+    settingsAPI.getKeys.mockResolvedValue({
+      providers: ["openai", "deepseek", "gemini"].map((provider) => ({ provider, has_key: true })),
+    })
+    await wrapper.vm.loadKeys()
+    await flushPromises()
+    expect(names()).toHaveLength(3)
+    expect(keys.find('[data-test="keys-fold-toggle"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("saves a folded provider's key once and keeps the row shown after its editor closes", async () => {
+    configAPI.getModels.mockResolvedValue([])
+    settingsAPI.getBackends.mockResolvedValue({
+      backends: [
+        { name: "openai", backend_type: "openai", built_in: true },
+        { name: "gemini", backend_type: "openai", built_in: true },
+      ],
+    })
+    settingsAPI.getKeys.mockResolvedValue({ providers: [] })
+    settingsAPI.saveKey.mockResolvedValue({})
+    vi.spyOn(ElMessage, "success").mockImplementation(() => {})
+    const wrapper = mountSettingsPage()
+    await flushPromises()
+    const keys = wrapper.get('[data-provider-section="keys"]')
+    const names = () => keys.findAll(".provider-row").map((row) => row.text())
+    expect(names()).toHaveLength(0)
+
+    wrapper.vm.configureDiscovery("gemini")
+    await wrapper.vm.$nextTick()
+    await keys.get("input").setValue("test-only-key")
+    settingsAPI.getKeys.mockResolvedValue({
+      providers: [{ provider: "gemini", has_key: true, available: true }],
+    })
+    // A second Enter while the reload is pending must not save again.
+    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await keys.get("input").trigger("keyup", { key: "Enter" })
+    await flushPromises()
+    expect(settingsAPI.saveKey).toHaveBeenCalledTimes(1)
+    expect(keys.find("input").exists()).toBe(false)
+    expect(names()).toHaveLength(1)
+    expect(names()[0]).toContain("settings.oauth.configured")
+    expect(keys.get('[data-test="keys-fold-toggle"]').attributes("aria-label")).toBe(
+      "settings.providers.showUnconfigured",
+    )
+    wrapper.unmount()
   })
 
   it("lists registered sections last, in the Extensions group, and renders the open one", async () => {

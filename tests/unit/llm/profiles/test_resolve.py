@@ -16,6 +16,7 @@ import pytest
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.profiles import api_keys as ak
+from kohakuterrarium.llm.presets.aliases import resolve_deprecated
 from kohakuterrarium.llm.presets.store import load_presets
 from kohakuterrarium.llm.presets import catalog as presets_mod
 from kohakuterrarium.llm.profiles import resolve as profiles_mod
@@ -85,10 +86,10 @@ def isolated_llm_store(tmp_path, monkeypatch):
 
 class TestSplitProviderPrefix:
     def test_no_slash_returns_empty_provider(self):
-        assert _split_provider_prefix("gpt-5.4") == ("", "gpt-5.4")
+        assert _split_provider_prefix("gpt-6-sol") == ("", "gpt-6-sol")
 
     def test_provider_slash_name(self):
-        assert _split_provider_prefix("codex/gpt-5.4") == ("codex", "gpt-5.4")
+        assert _split_provider_prefix("codex/gpt-6-sol") == ("codex", "gpt-6-sol")
 
     def test_only_first_slash_splits(self):
         assert _split_provider_prefix("openrouter/openai/gpt-5.4") == (
@@ -98,7 +99,7 @@ class TestSplitProviderPrefix:
 
     def test_empty_provider_half_raises(self):
         with pytest.raises(ValueError, match="both halves must be non-empty"):
-            _split_provider_prefix("/gpt-5.4")
+            _split_provider_prefix("/gpt-6-sol")
 
     def test_empty_name_half_raises(self):
         with pytest.raises(ValueError, match="both halves must be non-empty"):
@@ -112,19 +113,26 @@ class TestSplitProviderPrefix:
 
 class TestGetProfile:
     def test_qualified_name_resolves_builtin(self):
-        profile = get_profile("codex/gpt-5.4")
+        profile = get_profile("codex/gpt-6-sol")
         assert profile is not None
-        assert profile.name == "gpt-5.4"
-        assert profile.model == "gpt-5.4"
+        assert profile.name == "gpt-6-sol"
+        assert profile.model == "gpt-6-sol"
         assert profile.provider == "codex"
         assert profile.backend_type == "codex"
         assert profile.max_context == 272000
         assert profile.backend_native_tools == ["image_gen"]
 
-    def test_spark_opts_out_of_codex_image_generation(self):
-        profile = get_profile("codex/gpt-5.3-codex-spark")
-        assert profile is not None
-        assert profile.backend_native_tools == []
+    @pytest.mark.parametrize(
+        "name", ["gpt-5.3-codex-spark", "gpt-5.5", "gpt-5.4", "gpt-5.4-mini"]
+    )
+    def test_retired_codex_presets_are_removed_not_redirected(self, name):
+        assert get_profile(f"codex/{name}") is None
+        assert ("codex", name) not in presets_mod.get_all_presets()
+        assert resolve_deprecated(name, "codex") == []
+
+    @pytest.mark.parametrize("alias", ["gpt5", "gpt55", "gpt54"])
+    def test_retired_codex_short_aliases_are_removed(self, alias):
+        assert get_profile(alias) is None
 
     def test_custom_codex_backend_inherits_image_gen_unless_explicitly_empty(self):
         codex = {"backend_type": "codex", "provider_name": "codex"}
@@ -183,9 +191,9 @@ class TestGetProfile:
         assert profile.base_url == "https://openrouter.ai/api/v1"
 
     def test_ambiguous_bare_name_raises(self):
-        # 'gpt-5.4' exists under codex, openai, openrouter
+        # 'gpt-5.6-sol' exists under codex, openai, openrouter
         with pytest.raises(ValueError, match="exists under multiple providers"):
-            get_profile("gpt-5.4")
+            get_profile("gpt-5.6-sol")
 
     def test_alias_resolves(self):
         # 'opus' alias -> (anthropic, claude-opus-5.5)
@@ -216,11 +224,11 @@ class TestGetProfile:
         assert profile.api_key_env == "KIMI_CODE_API_KEY"
 
     def test_glm_coding_direct_profile_resolves_with_bearer_auth(self):
-        profile = get_profile("glm-coding/glm-5.2")
+        profile = get_profile("glm-coding/glm-5.3")
         assert profile is not None
         assert profile.provider == "glm-coding"
         assert profile.backend_type == "anthropic"
-        assert profile.model == "glm-5.2"
+        assert profile.model == "glm-5.3"
         assert profile.base_url == "https://open.bigmodel.cn/api/anthropic"
         assert profile.api_key_env == "GLM_CODING_API_KEY"
         assert profile.extra_body["auth_as_bearer"] is True
@@ -302,8 +310,8 @@ class TestVariationSelectors:
 
 class TestProfileToIdentifier:
     def test_basic_identifier(self):
-        profile = get_profile("codex/gpt-5.4")
-        assert profile_to_identifier(profile) == "codex/gpt-5.4"
+        profile = get_profile("codex/gpt-6-sol")
+        assert profile_to_identifier(profile) == "codex/gpt-6-sol"
 
     def test_identifier_with_variations(self):
         profile = get_profile("anthropic/claude-opus-4.7@reasoning=high")
@@ -329,30 +337,36 @@ class TestProfileToIdentifier:
 
 class TestResolveControllerLlm:
     def test_resolves_by_llm_field(self):
-        profile = resolve_controller_llm({"llm": "codex/gpt-5.4"})
+        profile = resolve_controller_llm({"llm": "codex/gpt-6-sol"})
         assert profile is not None
-        assert profile.model == "gpt-5.4"
+        assert profile.model == "gpt-6-sol"
 
     def test_llm_arg_wins_over_config(self):
-        profile = resolve_controller_llm({"llm": "codex/gpt-5.4"}, llm="openai/gpt-5.5")
+        profile = resolve_controller_llm(
+            {"llm": "codex/gpt-6-sol"}, llm="openai/gpt-5.5"
+        )
         assert profile.provider == "openai"
         assert profile.model == "gpt-5.5"
 
     def test_provider_field_disambiguates_bare_llm(self):
-        profile = resolve_controller_llm({"llm": "gpt-5.4", "provider": "openrouter"})
+        profile = resolve_controller_llm(
+            {"llm": "gpt-5.6-sol", "provider": "openrouter"}
+        )
         assert profile.provider == "openrouter"
 
     def test_temperature_override_applied(self):
-        profile = resolve_controller_llm({"llm": "codex/gpt-5.4", "temperature": 0.3})
+        profile = resolve_controller_llm({"llm": "codex/gpt-6-sol", "temperature": 0.3})
         assert profile.temperature == 0.3
 
     def test_max_tokens_override_maps_to_max_output(self):
-        profile = resolve_controller_llm({"llm": "codex/gpt-5.4", "max_tokens": 4096})
+        profile = resolve_controller_llm({"llm": "codex/gpt-6-sol", "max_tokens": 4096})
         assert profile.max_output == 4096
 
     def test_none_override_value_ignored(self):
-        baseline = resolve_controller_llm({"llm": "codex/gpt-5.4"})
-        profile = resolve_controller_llm({"llm": "codex/gpt-5.4", "temperature": None})
+        baseline = resolve_controller_llm({"llm": "codex/gpt-6-sol"})
+        profile = resolve_controller_llm(
+            {"llm": "codex/gpt-6-sol", "temperature": None}
+        )
         assert profile.temperature == baseline.temperature
 
     def test_extra_body_override_deep_merged(self):
@@ -390,7 +404,7 @@ class TestResolveControllerLlm:
     def test_legacy_codex_auth_mode_hint(self):
         # raw model id shared across providers, disambiguated by auth_mode
         profile = resolve_controller_llm(
-            {"model": "gpt-5.4", "auth_mode": "codex-oauth"}
+            {"model": "gpt-5.6-sol", "auth_mode": "codex-oauth"}
         )
         assert profile is not None
         assert profile.provider == "codex"
@@ -412,7 +426,7 @@ class TestResolveControllerLlm:
     def test_retry_policy_override_deep_copied(self):
         policy = {"max_attempts": 5, "backoff": [1, 2]}
         profile = resolve_controller_llm(
-            {"llm": "codex/gpt-5.4", "retry_policy": policy}
+            {"llm": "codex/gpt-6-sol", "retry_policy": policy}
         )
         assert profile.retry_policy == policy
         # deep-copied, not aliased
@@ -422,7 +436,7 @@ class TestResolveControllerLlm:
 
     def test_reasoning_effort_override_applied(self):
         profile = resolve_controller_llm(
-            {"llm": "codex/gpt-5.4", "reasoning_effort": "low"}
+            {"llm": "codex/gpt-6-sol", "reasoning_effort": "low"}
         )
         assert profile.reasoning_effort == "low"
 
@@ -460,10 +474,10 @@ class TestFindProfileByModel:
         assert profile.provider == "openai"
 
     def test_ambiguous_model_uses_preference_order(self):
-        # 'gpt-5.4' model id appears under openai + openrouter; preference
-        # order has codex first but codex's model id is 'gpt-5.4' too —
-        # so the first preferred provider that has it wins, deterministically.
-        profile = _find_profile_by_model("gpt-5.4")
+        # 'gpt-5.6-sol' model id appears under codex + openai (OpenRouter's is
+        # 'openai/gpt-5.6-sol'), so the first preferred provider that has it
+        # wins, deterministically.
+        profile = _find_profile_by_model("gpt-5.6-sol")
         assert profile is not None
         # codex is first in _LEGACY_MODEL_PROVIDER_PREFERENCE and has it
         assert profile.provider == "codex"
@@ -479,8 +493,8 @@ class TestDefaultModel:
         assert get_default_model() == ""
 
     def test_explicit_qualified_default_returned_verbatim(self):
-        set_default_model("openrouter/mimo-v2.5-pro")
-        assert get_default_model() == "openrouter/mimo-v2.5-pro"
+        set_default_model("openrouter/mimo-v2.6-pro")
+        assert get_default_model() == "openrouter/mimo-v2.6-pro"
 
     def test_explicit_bare_default_upgraded_to_qualified(self):
         # legacy bare default written by old builds. 'claude-opus-4.7'
@@ -496,7 +510,7 @@ class TestDefaultModel:
 
         save_api_key("openrouter", "sk-or-key")
         # codex unavailable (no tokens), openrouter is first available
-        assert get_default_model() == "openrouter/mimo-v2.5-pro"
+        assert get_default_model() == "openrouter/mimo-v2.6-pro"
 
     def test_default_picks_kimi_code_when_only_kimi_key_available(self):
         from kohakuterrarium.llm.profiles.api_keys import save_api_key
@@ -525,8 +539,8 @@ class TestDefaultModel:
         assert _upgrade_bare_default("not-a-model") == ""
 
     def test_upgrade_bare_default_prefers_provider_order(self):
-        # bare 'gpt-5.4' exists under codex/openai/openrouter; codex first
-        assert _upgrade_bare_default("gpt-5.4") == "codex/gpt-5.4"
+        # bare 'gpt-5.6-sol' exists under codex/openai/openrouter; codex first
+        assert _upgrade_bare_default("gpt-5.6-sol") == "codex/gpt-5.6-sol"
 
     def test_provider_default_models_point_at_real_presets(self):
         # every fallback entry must name an existing (provider, name)
@@ -733,9 +747,11 @@ class TestPresetCrud:
         assert profile.max_context == 123
 
     def test_user_preset_overrides_builtin_same_key(self):
-        # override the built-in (codex, gpt-5.4) with a custom model id
-        save_profile(LLMPreset(name="gpt-5.4", model="custom-model", provider="codex"))
-        profile = get_profile("codex/gpt-5.4")
+        # override the built-in (codex, gpt-6-sol) with a custom model id
+        save_profile(
+            LLMPreset(name="gpt-6-sol", model="custom-model", provider="codex")
+        )
+        profile = get_profile("codex/gpt-6-sol")
         assert profile.model == "custom-model"
 
     def test_delete_preset_by_provider(self):
@@ -819,8 +835,9 @@ class TestLoadProfilesAndListAll:
     def test_list_all_includes_builtin_presets(self):
         entries = list_all()
         keys = {(e["provider"], e["name"]) for e in entries}
-        assert ("codex", "gpt-5.3-codex-spark") in keys
-        assert ("codex", "gpt-5.4") in keys
+        assert ("codex", "gpt-6-sol") in keys
+        assert ("codex", "gpt-5.4") not in keys
+        assert ("openai", "gpt-5.4") in keys
         grok_names = {
             name for provider, name in keys if provider == "grok-subscription"
         }
@@ -842,7 +859,7 @@ class TestLoadProfilesAndListAll:
     def test_list_all_builtin_source_label(self):
         entries = list_all()
         codex = [
-            e for e in entries if e["provider"] == "codex" and e["name"] == "gpt-5.4"
+            e for e in entries if e["provider"] == "codex" and e["name"] == "gpt-6-sol"
         ]
         assert codex[0]["source"] == "preset"
 
@@ -857,23 +874,23 @@ class TestLoadProfilesAndListAll:
         assert gemini_entry["available"] is False
 
     def test_list_all_marks_default(self):
-        set_default_model("codex/gpt-5.4")
+        set_default_model("codex/gpt-6-sol")
         entries = list_all()
         defaults = [e for e in entries if e["is_default"]]
         assert len(defaults) == 1
-        assert (defaults[0]["provider"], defaults[0]["name"]) == ("codex", "gpt-5.4")
+        assert (defaults[0]["provider"], defaults[0]["name"]) == ("codex", "gpt-6-sol")
 
     def test_list_all_user_preset_overrides_builtin_pair(self):
-        # a user preset at (codex, gpt-5.4) replaces the builtin entry
-        save_profile(LLMPreset(name="gpt-5.4", model="my-custom", provider="codex"))
+        # a user preset at (codex, gpt-6-sol) replaces the builtin entry
+        save_profile(LLMPreset(name="gpt-6-sol", model="my-custom", provider="codex"))
         entries = list_all()
-        codex_54 = [
-            e for e in entries if e["provider"] == "codex" and e["name"] == "gpt-5.4"
+        codex_sol = [
+            e for e in entries if e["provider"] == "codex" and e["name"] == "gpt-6-sol"
         ]
         # exactly one entry — the user one wins, builtin not duplicated
-        assert len(codex_54) == 1
-        assert codex_54[0]["source"] == "user"
-        assert codex_54[0]["model"] == "my-custom"
+        assert len(codex_sol) == 1
+        assert codex_sol[0]["source"] == "user"
+        assert codex_sol[0]["model"] == "my-custom"
 
     def test_list_all_default_marking_handles_bare_default(self):
         # a legacy unqualified default falls back to name/model matching
@@ -897,8 +914,8 @@ class TestMiscHelpers:
     def test_get_preset_resolves_like_get_profile(self):
         from kohakuterrarium.llm.profiles.resolve import get_preset
 
-        a = get_preset("codex/gpt-5.4")
-        b = get_profile("codex/gpt-5.4")
+        a = get_preset("codex/gpt-6-sol")
+        b = get_profile("codex/gpt-6-sol")
         assert a.model == b.model
         assert a.provider == b.provider
 
@@ -928,8 +945,8 @@ class TestMiscHelpers:
 
 class TestContextSelection:
     def test_any_preset_accepts_a_numeric_context(self):
-        # gpt-5.4 never had a context group.
-        profile = get_profile("codex/gpt-5.4@context=150k")
+        # openai/gpt-5.4 never had a context group or window.
+        profile = get_profile("openai/gpt-5.4@context=150k")
         assert profile.max_context == 150_000
         assert profile.selected_variations == {"context": "150k"}
 
@@ -963,7 +980,7 @@ class TestContextSelection:
 
     def test_invalid_context_raises(self):
         with pytest.raises(ValueError, match="Invalid context size 'lots'"):
-            get_profile("codex/gpt-5.4@context=lots")
+            get_profile("codex/gpt-6-sol@context=lots")
 
     def test_controller_variation_selections_carry_context(self):
         profile = resolve_controller_llm(
@@ -978,7 +995,7 @@ class TestContextSelection:
 
     def test_raw_model_selector_carries_context(self):
         profile = resolve_controller_llm(
-            {"model": "gpt-5.4@context=64k", "provider": "codex"}
+            {"model": "gpt-6-sol@context=64k", "provider": "codex"}
         )
         assert profile.max_context == 64_000
 
@@ -1002,7 +1019,7 @@ class TestContextSelection:
         assert entries[("openai", "wide")]["context_window"] == 400_000
         assert entries[("openai", "wide")]["max_context"] == 300_000
         assert entries[("codex", "gpt-6-astra")]["context_window"] == 1_000_000
-        assert entries[("codex", "gpt-5.4")]["context_window"] is None
+        assert entries[("openai", "gpt-5.4")]["context_window"] is None
 
     def test_saving_a_profile_keeps_the_stored_context_window(self):
         save_profile(

@@ -6,7 +6,11 @@ every ALIAS target is a well-formed ``(provider, name)`` pair, and the
 aliases resolve against the real preset catalogue (no dangling targets).
 """
 
-from kohakuterrarium.llm.presets.aliases import ALIASES, _CANONICAL_NAMES
+from kohakuterrarium.llm.presets.aliases import (
+    ALIASES,
+    _CANONICAL_NAMES,
+    resolve_deprecated,
+)
 from kohakuterrarium.llm.presets.catalog import PRESETS, get_all_presets
 
 
@@ -50,9 +54,31 @@ class TestAliases:
         # the docstring promises short friendly names for frequent picks
         assert ALIASES["opus"][0] == "anthropic"
         assert ALIASES["fable"] == ("anthropic", "claude-fable-5.2")
-        assert ALIASES["gpt5"] == ("codex", "gpt-5.5")
+        assert ALIASES["gpt6"] == ("codex", "gpt-6-astra")
         assert ALIASES["kimi-code"] == ("kimi-code", "kimi-for-coding")
-        assert ALIASES["glm-code"] == ("glm-coding", "glm-5.2")
+        assert ALIASES["glm-code"] == ALIASES["glm-coding"] == ("glm-coding", "glm-5.3")
+
+    def test_deleted_aliases_and_canonical_keys_are_not_redirected(self):
+        for name in (
+            "gpt5",
+            "gpt54",
+            "gpt55",
+            "devstral",
+            "devstral-2",
+            "mimo-v2.5-pro",
+            "mimo-v2.5",
+            "mimo-v2.5-pro-direct",
+            "mimo-v2.5-direct",
+            "mimo-v2.5-pro-or",
+            "mimo-v2.5-or",
+            "glm-5.2-coding",
+            "glm-5.2-1m-coding",
+        ):
+            assert name not in ALIASES
+            assert name not in _CANONICAL_NAMES
+            assert resolve_deprecated(name) == []
+        for name in ("glm-5.2", "glm-5.2-1m"):
+            assert resolve_deprecated(name, "glm-coding") == []
 
     def test_canonical_name_keys_appear_in_flat_presets(self):
         # legacy keys in _CANONICAL_NAMES come from the flat PRESETS dict

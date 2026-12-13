@@ -474,42 +474,29 @@ Naming convention (post-2026-04 refactor):
   (`claude-opus-4.7`, `gemini-4-argon`, `mimo-v2-pro`).
 - OpenRouter-routed variants use the `-or` suffix
   (`claude-opus-4.7-or`).
-- OpenAI is an exception: `gpt-5.4` stays bound to the **Codex OAuth**
-  provider; the direct OpenAI API variant uses `-api`, OpenRouter uses
-  `-or`.
+- OpenAI model names without a route suffix can select **Codex OAuth**
+  (for example, `gpt-6-sol`). Use `-api` for the direct OpenAI API and
+  `-or` for OpenRouter, or specify the provider explicitly.
 - Legacy names (`claude-opus-4.6-direct`, `or-gpt-5.4`,
   `mimo-v2-pro-direct`, …) survive as aliases so existing configs keep
   working.
 
 ### OpenAI via Codex OAuth
 
-- `gpt-5.3-codex-spark` (ChatGPT Pro research preview; text-only)
-- `gpt-5.5`
-- `gpt-5.4` (aliases: `gpt5`, `gpt54`)
-- `gpt-5.3-codex` (`gpt53`)
-- `gpt-5.1`
-- `gpt-4o-codex` (aliases: `gpt4o`, `gpt-4o`)
-- `gpt-4o-mini-codex` (alias: `gpt-4o-mini`)
+- `gpt-6-astra` (`gpt6`), `gpt-6-sol`, and other `gpt-6` variants
+- `gpt-5.6-sol` (`gpt56`) and other `gpt-5.6` variants
 
 ### OpenAI Direct API (`-api` suffix)
 
 - `gpt-5.4-api` (legacy alias: `gpt-5.4-direct`)
 - `gpt-5.4-mini-api` (`gpt-5.4-mini-direct`)
 - `gpt-5.4-nano-api` (`gpt-5.4-nano-direct`)
-- `gpt-5.3-codex-api` (`gpt-5.3-codex-direct`)
-- `gpt-5.1-api` (`gpt-5.1-direct`)
-- `gpt-4o-api` (`gpt-4o-direct`)
-- `gpt-4o-mini-api` (`gpt-4o-mini-direct`)
+- `gpt-5.5-api`
 
 ### OpenAI via OpenRouter (`-or` suffix)
 
-- `gpt-5.4-or` (legacy alias: `or-gpt-5.4`)
-- `gpt-5.4-mini-or` (`or-gpt-5.4-mini`)
-- `gpt-5.4-nano-or` (`or-gpt-5.4-nano`)
-- `gpt-5.3-codex-or` (`or-gpt-5.3-codex`)
-- `gpt-5.1-or` (`or-gpt-5.1`)
-- `gpt-4o-or` (`or-gpt-4o`)
-- `gpt-4o-mini-or` (`or-gpt-4o-mini`)
+- `gpt-5.5-or` (aliases include `gpt-5.4-or` and `or-gpt-5.4`)
+- `gpt-6-luna-or` (aliases include `gpt-5.4-mini-or`, `gpt-5.4-nano-or`, and their `or-` forms)
 
 ### Anthropic Claude Direct (no suffix: primary)
 
@@ -533,7 +520,8 @@ Routed through the native Anthropic-compatible Messages API. Effort via
 
 ### Google Gemini Direct (OpenAI-compat)
 
-- `gemini-4-argon` (aliases: `gemini`, `gemini-pro`)
+- `gemini-4-carbon` (`gemini-pro`; implicit Gemini default)
+- `gemini-4-argon` (`gemini`)
 - `gemini-3.8-flash` (`gemini-flash`)
 - `gemini-3.5-flash-lite` (`gemini-lite`)
 
@@ -546,11 +534,12 @@ Routed through the native Anthropic-compatible Messages API. Effort via
 
 ### Deprecated presets
 
-Retired presets keep resolving to their successor on the same provider, with a
+Deprecated presets can still resolve to their successor on the same provider, with a
 logged warning: `gemini-3.1-pro` → `gemini-4-argon`, `gemini-3.5-flash` →
 `gemini-3.8-flash`, `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite` (on
-`gemini` and `openrouter`, including the `-direct` / `-or` names). A user
-preset with the same name takes precedence.
+`gemini` and `openrouter`, including the `-direct` / `-or` names).
+Deleted presets are unknown on their former routes. A user preset with the
+same name takes precedence.
 
 ### Google Gemma (OpenRouter)
 
@@ -582,11 +571,14 @@ preset with the same name takes precedence.
 
 ### Xiaomi MiMo Direct (no suffix: primary)
 
-- `mimo-v2-pro` (`mimo`; legacy alias: `mimo-v2-pro-direct`)
+- `mimo/mimo-v2.6-pro` (`mimo`)
+- `mimo/mimo-v2.6-flash`
+- `mimo-v2-pro` (legacy alias: `mimo-v2-pro-direct`)
 - `mimo-v2-flash` (legacy alias: `mimo-v2-flash-direct`)
 
 ### Xiaomi MiMo via OpenRouter (`-or` suffix)
 
+- `mimo-v2.6-pro-or` (implicit OpenRouter default)
 - `mimo-v2-pro-or`
 - `mimo-v2-flash-or`
 
@@ -597,7 +589,8 @@ preset with the same name takes precedence.
 
 ### GLM Coding Plan Direct (Anthropic-compatible)
 
-- `glm-5.1` (`glm-code`, `glm-coding`)
+- `glm-5.3` (`glm-code`, `glm-coding`)
+- `glm-5.1`
 - `glm-5-turbo`
 - `glm-4.7`
 - `glm-4.5-air`
@@ -637,7 +630,6 @@ provider. Adding these presets does not change an existing default model.
 - `magistral-medium` (`magistral`)
 - `magistral-small`
 - `codestral`
-- `devstral-2` (`devstral`)
 - `devstral-medium`
 - `devstral-small`
 - `pixtral-large`
@@ -667,13 +659,8 @@ fixed.
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-5.3-codex-spark` | `reasoning` | `low`, `medium`, `high`, `xhigh` |
-| `gpt-5.5` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
-| `gpt-5.5` | `speed` | `normal`, `fast` (maps to `service_tier: priority`) |
-| `gpt-5.4` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
-| `gpt-5.4` | `speed` | `normal`, `fast` (maps to `service_tier: priority`) |
-| `gpt-5.3-codex` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
-| `gpt-5.1` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
+| `gpt-6-sol` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
+| `gpt-6-sol` | `speed` | `normal`, `fast` (maps to `service_tier: priority`) |
 
 ### OpenAI: Direct API (`-api` suffix)
 
@@ -681,7 +668,7 @@ Patches `extra_body.reasoning.effort`.
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-5.4-api`, `gpt-5.4-mini-api`, `gpt-5.4-nano-api`, `gpt-5.3-codex-api`, `gpt-5.1-api` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
+| `gpt-5.4-api`, `gpt-5.4-mini-api`, `gpt-5.4-nano-api`, `gpt-5.5-api` | `reasoning` | `none`, `low`, `medium`, `high`, `xhigh` |
 
 ### OpenAI: OpenRouter (`-or` suffix)
 
@@ -689,7 +676,7 @@ Patches `extra_body.reasoning.effort` via OpenRouter's unified param.
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-5.4-or`, `gpt-5.4-mini-or`, `gpt-5.4-nano-or`, `gpt-5.3-codex-or`, `gpt-5.1-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
+| `gpt-5.5-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
 
 ### Anthropic: Direct
 

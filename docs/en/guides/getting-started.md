@@ -66,7 +66,7 @@ Pick one:
 **Codex (ChatGPT subscription, no API key)**
 ```bash
 kt login codex
-kt model default gpt-5.4
+kt model default codex/gpt-6-sol
 ```
 
 A browser window opens; finish the device-code flow; tokens land in `~/.kohakuterrarium/codex-auth.json`.
@@ -99,7 +99,7 @@ Modes:
 Override the model for one run:
 
 ```bash
-kt run @kt-biome/creatures/swe --llm claude-opus-4.7
+kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
 ```
 
 ## 5. Resume

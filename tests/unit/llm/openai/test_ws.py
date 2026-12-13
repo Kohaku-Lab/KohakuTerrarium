@@ -187,6 +187,33 @@ class TestBuildWsRequest:
             )
         assert items == expected
 
+    def test_multiple_system_messages_are_joined(self):
+        provider = make_provider(extra_body={"websocket_mode": True})
+        messages = [
+            {"role": "system", "content": "PRIMARY"},
+            {"role": "system", "content": "SECONDARY"},
+            {"role": "user", "content": "hi"},
+            {"role": "system", "content": [{"type": "text", "text": "LATE"}]},
+            {"role": "system", "content": ""},
+            {"role": "system", "content": None},
+        ]
+
+        event, items = build_ws_request(provider, messages, None, {})
+
+        assert event["instructions"] == "PRIMARY\n\nSECONDARY\n\nLATE"
+        assert [i["role"] for i in items] == ["user"]
+
+    def test_blank_system_messages_send_no_instructions(self):
+        provider = make_provider(extra_body={"websocket_mode": True})
+        messages = [
+            {"role": "system", "content": " "},
+            {"role": "user", "content": "hi"},
+        ]
+
+        event, _ = build_ws_request(provider, messages, None, {})
+
+        assert "instructions" not in event
+
     def test_splits_instructions_and_maps_fields(self):
         provider = make_provider(
             temperature=0.3,

@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-from kohakuterrarium.errors import ConfigNotFoundError
+from kohakuterrarium.errors import ConfigError, ConfigNotFoundError
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
     _merge_identity_list as _merge_identity_list,
@@ -361,6 +361,25 @@ def _resolve_inheritance(
     return merged
 
 
+def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
+    models = data.get(field, {})
+    if not isinstance(models, dict):
+        raise ConfigError(f"{field} must be a mapping")
+    result = {}
+    for key, value in models.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ConfigError(f"Invalid key in {field}: {key!r}")
+        key = key.strip()
+        if key in result:
+            raise ConfigError(f"Duplicate key in {field}: {key!r}")
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(
+                f"Expected a non-empty model selector for {field}[{key!r}]"
+            )
+        result[key] = value.strip()
+    return result
+
+
 def _construct_agent_config(
     config_data: dict[str, Any], agent_path: Path
 ) -> AgentConfig:
@@ -369,6 +388,8 @@ def _construct_agent_config(
 
     return AgentConfig(
         name=config_data.get("name", agent_path.name),
+        subagent_models=_model_overrides(config_data, "subagent_models"),
+        child_models=_model_overrides(config_data, "child_models"),
         version=config_data.get("version", "1.0"),
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the
         # dataclass field name) is accepted as an alias so writing the

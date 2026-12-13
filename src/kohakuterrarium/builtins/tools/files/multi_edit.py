@@ -18,6 +18,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -234,7 +235,14 @@ class MultiEditTool(BaseTool):
 
             file_changed = current != original
             if file_changed:
-                async with aiofiles.open(file_path, "w", encoding="utf-8") as f:
+                ending = detect_newline(file_path)
+                if ending == CRLF:
+                    # The write restores the file's own ending, so a CRLF that
+                    # came in with the replacement text must not be doubled.
+                    current = current.replace(CRLF, LF)
+                async with aiofiles.open(
+                    file_path, "w", encoding="utf-8", newline=ending
+                ) as f:
                     await f.write(current)
                 update_edit_read_state(file_path, context)
 

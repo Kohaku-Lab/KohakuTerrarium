@@ -31,10 +31,27 @@ export function buildTrayModel(targets, instances, labelOf) {
   return { waiting, sessions }
 }
 
+/** Build the localized tray menu labels and raw backend summary templates. */
+export function buildTrayLabels(t) {
+  return {
+    show: t("tray.show"),
+    waiting: t("tray.waiting"),
+    sessions: t("tray.sessions"),
+    newSession: t("tray.newSession"),
+    openFolder: t("tray.openFolder"),
+    toggleHud: t("tray.toggleHud"),
+    restartBackend: t("tray.restartBackend"),
+    exportDiagnostics: t("tray.exportDiagnostics"),
+    quit: t("tray.quit"),
+    backendRunning: t("tray.backendRunning"),
+    backendPhase: t("tray.backendPhase"),
+  }
+}
+
 /** Keep the tray menu's session entries current and carry out what the user picks there. */
 export function useDesktopTrayMenu() {
   const instances = useInstancesStore()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   let stopHostReady = () => {}
   let stopAttention = () => {}
   let stopWatch = () => {}
@@ -42,7 +59,10 @@ export function useDesktopTrayMenu() {
   let sent = ""
 
   function model() {
-    return buildTrayModel(waitingAttentionTargets(), instances.list, attentionTargetLabel)
+    return {
+      ...buildTrayModel(waitingAttentionTargets(), instances.list, attentionTargetLabel),
+      labels: buildTrayLabels(t),
+    }
   }
 
   function push() {
@@ -77,8 +97,12 @@ export function useDesktopTrayMenu() {
     stopHostReady = onHostReady(schedule)
     stopAttention = subscribeAttention(schedule)
     stopWatch = watch(
-      () =>
-        instances.list.map((it) => `${it.graph_id || it.id}:${it.session_name || it.config_name}`),
+      () => [
+        locale?.value,
+        ...instances.list.map(
+          (it) => `${it.graph_id || it.id}:${it.session_name || it.config_name}`,
+        ),
+      ],
       schedule,
     )
     window.addEventListener(TRAY_ACTION_EVENT, onAction)

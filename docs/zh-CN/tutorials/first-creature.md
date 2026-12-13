@@ -55,7 +55,7 @@ kt config key set openai
 
 ```bash
 kt model list
-kt model default gpt-5.4
+kt model default codex/gpt-6-sol
 ```
 
 ## 第 3 步：运行现成的 Creature

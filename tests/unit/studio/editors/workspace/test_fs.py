@@ -178,6 +178,21 @@ class TestScaffoldCreature:
 
 
 class TestSaveCreature:
+    def test_edit_preserves_model_overrides(self, tmp_path):
+        ws = wfs_mod.LocalWorkspace.open(tmp_path)
+        models = {
+            "subagent_models": {"explore": "fast"},
+            "child_models": {"default": "fast", "@pkg/worker": "strong"},
+        }
+        ws.save_creature("alice", {"config": {"name": "alice", **models}})
+        draft = ws.load_creature("alice")["config"]
+        draft["llm"] = "main"
+        ws.save_creature("alice", {"config": draft})
+        saved = ws.load_creature("alice")["config"]
+        assert saved["llm"] == "main"
+        for field, table in models.items():
+            assert saved[field] == table
+
     def test_round_trip(self, tmp_path, monkeypatch):
         monkeypatch.setattr(wfs_mod, "compute_effective", lambda p, d: {})
         ws = wfs_mod.LocalWorkspace.open(tmp_path)

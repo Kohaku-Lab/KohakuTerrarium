@@ -228,32 +228,23 @@ class TestSubAgentConversationRead:
 
 
 class TestInteractiveModelResolution:
-    async def test_start_interactive_resolves_child_model(self, monkeypatch):
-        # An interactive child must run on its resolved ``config.model``
-        # provider, not the parent's LLM.
-        from kohakuterrarium.modules.subagent.interactive import (
-            manager as interactive_mgr,
-        )
+    @pytest.mark.parametrize(
+        "model,expected", [("raw-explicit", "raw-explicit"), ("inherit", "raw-local")]
+    )
+    async def test_start_interactive_resolves_child_model(self, model, expected):
+        seen = []
 
-        child_llm = ScriptedLLM(["child"])
-        seen: dict[str, str] = {}
+        class Parent(ScriptedLLM):
+            def with_model(self, name):
+                seen.append(name)
+                return ScriptedLLM(["child"])
 
-        def fake_resolve(parent_llm, config):
-            seen["model"] = config.model
-            return child_llm
-
-        monkeypatch.setattr(interactive_mgr, "resolve_subagent_llm", fake_resolve)
-
-        mgr = _manager(ScriptedLLM(["parent"]))
-        mgr.register(
-            SubAgentConfig(
-                name="chat", interactive=True, model="anthropic/claude-opus-4.8"
-            )
-        )
+        mgr = _manager(Parent(["parent"]), subagent_models={"chat": "raw-local"})
+        mgr.register(SubAgentConfig(name="chat", interactive=True, model=model))
         agent = await mgr.start_interactive("chat")
         try:
-            assert agent.llm is child_llm
-            assert seen["model"] == "anthropic/claude-opus-4.8"
+            assert agent.llm is not mgr.llm
+            assert seen == [expected]
         finally:
             await mgr.stop_interactive("chat")
 

@@ -32,12 +32,17 @@ async def release_forked_llm(llm: LLMProvider) -> None:
 
 
 def resolve_subagent_llm(
-    parent_llm: LLMProvider, config: SubAgentConfig
+    parent_llm: LLMProvider,
+    config: SubAgentConfig,
+    *,
+    subagent_models: dict[str, str] | None = None,
 ) -> LLMProvider:
     """Resolve a profile selector or a same-provider model as the sub-agent's own provider."""
     configured = (config.model or "").strip()
     lowered = configured.lower()
-    table_name = get_subagent_models().get(config.name, "").strip()
+    table_name = (subagent_models or {}).get(config.name, "").strip()
+    if not table_name:
+        table_name = get_subagent_models().get(config.name, "").strip()
     uses_table = bool(table_name) and (
         not configured
         or lowered in _NAMED_DEFAULT_SENTINELS | _INHERIT_PARENT_SENTINELS

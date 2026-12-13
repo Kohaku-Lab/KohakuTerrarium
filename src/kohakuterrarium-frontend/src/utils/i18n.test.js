@@ -4,9 +4,11 @@ import { LOCALE_DISPLAY_NAMES } from "@/stores/locale"
 
 import {
   translate,
+  translateDriveRegistrationDescription,
   translatePanelDescription,
   translatePanelLabel,
   translatePresetLabel,
+  translateStarterText,
 } from "./i18n"
 
 describe("i18n helpers", () => {
@@ -88,5 +90,42 @@ describe("i18n helpers", () => {
     }
     // Hidden aliases carry no description.
     expect(translatePanelDescription("en", "file-tree", "")).toBe("")
+  })
+
+  it("translates starter labels and summaries and falls back to server text when missing", () => {
+    expect(translateStarterText("zh-CN", "creatures", "coder", "label", "Work in a folder")).toBe(
+      "在文件夹里干活",
+    )
+    expect(translateStarterText("zh-CN", "creatures", "coder", "summary", "Edits files.")).toBe(
+      "在工作目录里读取、编辑和运行文件，还带一个负责探索的助手。",
+    )
+    expect(translateStarterText("zh-TW", "creatures", "coder", "label", "Work in a folder")).toBe(
+      "在資料夾裡工作",
+    )
+    expect(translateStarterText("en", "creatures", "coder", "label", "Work in a folder")).toBe(
+      "Work in a folder",
+    )
+    expect(translateStarterText("zh-CN", "creatures", "unknown_starter", "label", "Custom")).toBe(
+      "Custom",
+    )
+  })
+
+  it("translates built-in Drive registration descriptions and falls back to server text", () => {
+    expect(
+      translateDriveRegistrationDescription(
+        "zh-CN",
+        "generic",
+        "Opaque-spec drive with manual terminal proposals.",
+      ),
+    ).toBe("不透明规格的 Drive，需手动提交终态提议。")
+    expect(
+      translateDriveRegistrationDescription("zh-TW", "goal", "Durable objective pursuit policy."),
+    ).toBe("持久目標推進策略。")
+    expect(
+      translateDriveRegistrationDescription("en", "goal", "Durable objective pursuit policy."),
+    ).toBe("Durable objective pursuit policy.")
+    expect(
+      translateDriveRegistrationDescription("zh-CN", "custom_kind", "Custom server description."),
+    ).toBe("Custom server description.")
   })
 })

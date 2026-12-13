@@ -68,7 +68,7 @@ every command:
 
 ```bash
 kt model list
-kt model default gpt-5.4
+kt model default codex/gpt-6-sol
 ```
 
 ## Step 3: Run an out-of-the-box creature

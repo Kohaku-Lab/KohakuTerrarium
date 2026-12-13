@@ -94,7 +94,7 @@ class TestGetProfile:
     async def test_builtin_profile_can_prewarm_worker_credentials(self):
         adapter = StudioIdentityAdapter(_FakeNode())
         out = await adapter._dispatch(
-            _msg("get_profile", {"provider": "codex", "name": "gpt-5.5"})
+            _msg("get_profile", {"provider": "codex", "name": "gpt-6-sol"})
         )
         assert out["profile"]["backend_type"] == "codex"
         assert out["profile"]["provider"] == "codex"

@@ -83,7 +83,7 @@ All fields may also be set at the top level for backward compatibility.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `gpt-5.4`, `claude-opus-4.7`). May carry an inline variation selector, e.g. `claude-opus-4.7@reasoning=xhigh`. |
+| `llm` | str | `""` | Profile reference in `~/.kohakuterrarium/llm_profiles.yaml` (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). May carry an inline variation selector, e.g. `anthropic/claude-opus-4.7@reasoning=xhigh`. |
 | `model` | str | `""` | Inline model id if `llm` unset. Also accepts a `name@group=option` selector. |
 | `provider` | str | `""` | Disambiguator when `model` is set and the same model id is bound to multiple backends (e.g. `openai` vs `openrouter`). |
 | `variation_selections` | dict[str,str] | `{}` | Per-group variation overrides, `{group_name: option_name}`. See [Variation selector](#variation-selector). |
@@ -98,7 +98,7 @@ All fields may also be set at the top level for backward compatibility.
 | `extra_body` | dict | `{}` | Deep-merged onto the resolved preset's `extra_body` (which may already carry variation patches). |
 | `tool_doc_mode`, `include_tools_in_prompt`, `include_hints_in_prompt`, `max_messages`, `ephemeral`, `tool_format` | | | Mirror top-level fields. |
 
-Canonical model identifiers are now `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4-api@reasoning=high` is stable.
+Canonical model identifiers are now `provider/name[@group=option,...]`. The runtime stores and surfaces this full identifier (for `/model`, session-info events, and UI display), so a round-trip like `/model openai/gpt-5.4@reasoning=high` is stable.
 
 Resolution order per turn (see `llm/profiles/resolve.py:resolve_controller_llm`):
 
@@ -119,9 +119,9 @@ on the controller.
 Shorthand forms (usable in `--llm`, `controller.llm`, or `controller.model`):
 
 ```text
-claude-opus-4.7@reasoning=xhigh                 # one group = option
-claude-opus-4.7@reasoning=xhigh,speed=fast      # multiple groups, comma-separated
-claude-opus-4.7@xhigh                           # bare option; auto-resolves
+anthropic/claude-opus-4.7@reasoning=xhigh                 # one group = option
+codex/gpt-6-sol@reasoning=xhigh,speed=fast      # multiple groups, comma-separated
+anthropic/claude-opus-4.7@xhigh                           # bare option; auto-resolves
                                                 # to the single matching group
                                                 # (fails if ambiguous)
 ```
@@ -130,7 +130,7 @@ Explicit form (preferred when the selector is assembled in config):
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   variation_selections:
     reasoning: xhigh
   # or, single-option shorthand:
@@ -181,7 +181,7 @@ different path; set the knob the provider actually honours:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | `reasoning_effort`: `none\|low\|medium\|high\|xhigh`. Fast mode: use the `speed=fast` variation on `gpt-5.4`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
+| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max\|ultra`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
 | OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
 | OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Unified scale `minimal\|low\|medium\|high`; `xhigh` only honoured by a handful of models (Opus 4.7, GPT-5.x). |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Opus 4.7: `low\|medium\|high\|xhigh\|max`; Opus 4.6 / Sonnet 4.6: `low\|medium\|high\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
@@ -277,8 +277,7 @@ with the provider's error takes the removed content's place, and the agent's
 stored conversation receives the same edit, so later turns do not resend it.
 A size refusal that survives all of this falls back to context compaction.
 
-The provider timeout defaults to **120 seconds for OpenAI** and **300 seconds
-for Codex**, or the `timeout` passed to the provider's Python constructor.
+The provider timeout defaults to **300 seconds** for OpenAI and Codex, or the `timeout` passed to the provider's Python constructor.
 Setting `open_timeout` or `ping_timeout` here overrides only the corresponding
 socket deadline. These are connection and heartbeat settings, not a deadline
 for completing generation. A responsive WebSocket can continue generating
@@ -969,14 +968,14 @@ default_model: <preset name>
 
 # Optional exact sub-agent name → default model selector mapping.
 subagent_models:
-  explore: openrouter/mimo-v2.5-pro
-  worker: codex/gpt-5.5
+  explore: openrouter/mimo-v2.6-pro
+  worker: codex/gpt-6-sol
 
 # Optional defaults for creatures spawned by group_add_node and
 # group_spawn_child. Keys are normalized @pkg/... refs; default is global.
 child_models:
-  default: openrouter/mimo-v2.5-pro
-  "@kt-biome/creatures/swe": codex/gpt-5.5
+  default: openrouter/mimo-v2.6-pro
+  "@kt-biome/creatures/swe": codex/gpt-6-sol
 
 backends:
   <provider-name>:
@@ -1075,6 +1074,29 @@ path. The table key `default` is the global child fallback. An unavailable table
 selector falls back to the caller model, then `default_model`, and the tool
 result reports `llm`, `llm_source`, and `llm_fallback_from`. The file is read
 when the child is spawned, so edits affect future spawns only.
+
+### Per-creature model overrides
+
+Set either map at the top level of the **caller's** `config.yaml`:
+
+```yaml
+subagent_models:
+  explore: fast
+child_models:
+  default: fast
+  "@kt-biome/creatures/swe": strong
+```
+
+Use non-empty strings for keys and selectors. `base_config` merges these maps
+by key. Local entries replace only the same keys in `llm_profiles.yaml`;
+spawned creatures do not inherit the caller's maps for their own calls.
+
+- A concrete `subagents[].model` wins. Otherwise, even with `inherit`, lookup
+  uses the sub-agent name, then falls back to the parent model. There is no
+  `subagent_models.default` catch-all.
+- An explicit spawn `llm` wins. Package refs are matched nearest first **after**
+  merging: a global exact ref beats a local ancestor ref. A concrete child
+  model takes precedence over `child_models.default`.
 
 ### OpenAI-compatible retries
 

@@ -57,7 +57,7 @@ Flags:
 | `--log-stderr` | `auto\|on\|off` | `auto` | Mirror logs to stderr. `auto` = on when the I/O mode is not cli/tui (e.g. `plain`, `stdout`, `custom`, `package`); `off` = never; `on` = always. |
 | `--session` | path | auto | Session file to write; absolute or name under `~/.kohakuterrarium/sessions/`. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
-| `--llm` | str | (none) | Override LLM profile (e.g. `gpt-5.4`, `claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
+| `--llm` | str | (none) | Override LLM profile (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui` | auto | Interaction mode. Defaults to `cli` on TTY, `plain` otherwise. |
 
 Behaviour:
@@ -308,7 +308,7 @@ Print the full preset: name, provider, backend type, model,
 `max_context` / `max_output`, base URL, `api_key_env`, temperature,
 reasoning effort, service tier, current variation selections (if any),
 the preset's declared variation groups with selector examples (e.g.
-`claude-opus-4.7@reasoning=xhigh`), and `extra_body`.
+`anthropic/claude-opus-4.7@reasoning=xhigh`), and `extra_body`.
 
 ```
 kt config llm show <name>

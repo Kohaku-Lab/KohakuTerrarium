@@ -73,6 +73,21 @@ describe("module settings translations", () => {
     }
     const layout = modulePresentation(module, {}, tFor("zh-CN"))
     expect(moduleDescription(module, tFor("zh-CN"))).toBe(module.description)
+    expect(
+      moduleDescription({ type: "tool", name: "image_gen", description: "English" }, tFor("zh-CN")),
+    ).toBe("使用 Codex 生成或编辑图片。")
+    expect(
+      moduleDescription({ type: "plugin", name: "browser", description: "English" }, tFor("zh-CN")),
+    ).toBe("通过 browser_* 工具操作交互式 Chromium 浏览器。")
+    expect(
+      moduleDescription(
+        { type: "plugin", name: "repeat_guard", description: "English" },
+        tFor("zh-CN"),
+      ),
+    ).toBe("拦截使用相同参数反复以相同方式失败的工具调用。")
+    expect(
+      moduleDescription({ type: "plugin", name: "ui.view", description: "English" }, tFor("zh-CN")),
+    ).toBe("允许代理提议视图更改，由用户决定是否应用。")
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",

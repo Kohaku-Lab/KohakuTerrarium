@@ -24,7 +24,7 @@
 
           <SitePicker v-model="onNode" :label="t('cluster.spawn.label')" :execution-target="mode === 'creature'" />
 
-          <LocalPathField v-model="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" test-id="new-pwd" @update:model-value="pwdTouched = true" />
+          <LocalPathField v-model="pwd" :label="t('lab.new.pwd')" placeholder="/home/user/my-project" :browse-label="t('lab.new.browse')" test-id="new-pwd" :projects="nodeProjects" :project-list-label="t('lab.new.projectList')" @update:model-value="pwdTouched = true" />
 
           <div class="flex flex-col gap-1 h-64 shrink-0">
             <span class="text-xs font-medium text-warm-600 dark:text-warm-300">{{ t(mode === "creature" ? "lab.new.config" : "lab.new.recipe") }}</span>
@@ -62,7 +62,7 @@ import ConfigPicker from "@/components/session-v2/add/ConfigPicker.vue"
 import LocalPathField from "@/components/session-v2/add/LocalPathField.vue"
 import { useClusterStore } from "@/stores/cluster"
 import { useTabsStore } from "@/stores/tabs"
-import { configAPI } from "@/utils/api"
+import { configAPI, projectsAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 import { randomNameFor } from "@/utils/randomName"
 
@@ -104,6 +104,12 @@ const namePlaceholder = ref(randomNameFor(mode.value))
 const onNode = ref(initialNode(mode.value))
 const pwd = ref(props.initialPwd)
 const pwdTouched = ref(Boolean(props.initialPwd))
+const projects = ref([])
+const nodeProjects = computed(() => {
+  const node = onNode.value || (cluster.isCluster ? "" : "_host")
+  if (!node) return []
+  return projects.value.filter((p) => !p.hidden && (p.node || "_host") === node)
+})
 const configPath = ref(props.initialConfig)
 const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "none")
 const starting = ref(false)
@@ -191,12 +197,19 @@ function close() {
 const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"
 function onKeydown(e) {
   if (e.key !== "Escape") return
+  if (e.target?.matches?.('[data-test="new-pwd-input"][aria-expanded="true"]')) return
   if ([...document.querySelectorAll(".el-select__popper, .el-overlay")].some(visible)) return
   e.stopPropagation()
   close()
 }
 onMounted(() => {
   refreshPwd()
+  projectsAPI
+    .list()
+    .then(({ projects: rows }) => {
+      projects.value = rows ?? []
+    })
+    .catch(() => {})
   window.addEventListener("keydown", onKeydown, true)
 })
 onBeforeUnmount(() => {

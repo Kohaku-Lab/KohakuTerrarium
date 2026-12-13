@@ -280,6 +280,18 @@ describe("hostBridge", () => {
       waiting: [{ id: "7", label: "A" }],
       sessions: [],
     })
+    expect(
+      await setTraySessions({
+        waiting: [],
+        sessions: [{ id: "s1", label: "S1" }],
+        labels: { show: "显示 KohakuTerrarium", backendRunning: "后端：运行中 - {mb} MB" },
+      }),
+    ).toBe(true)
+    expect(api.set_tray_sessions).toHaveBeenLastCalledWith({
+      waiting: [],
+      sessions: [{ id: "s1", label: "S1" }],
+      labels: { show: "显示 KohakuTerrarium", backendRunning: "后端：运行中 - {mb} MB" },
+    })
 
     api.set_close_to_tray.mockResolvedValue(false)
     expect(await setCloseToTray(true)).toBe(false)

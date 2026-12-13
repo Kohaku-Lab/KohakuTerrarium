@@ -36,13 +36,13 @@ def _scripted_agent(profile: str) -> Agent:
 
 class TestLeakRepro:
     def test_compaction_model_of_a_scripted_agent_is_not_a_real_provider(self):
-        agent = _scripted_agent("codex/gpt-5.4")
+        agent = _scripted_agent("codex/gpt-6-sol")
         compact_llm = agent._build_compact_llm(CompactConfig())
         assert not isinstance(compact_llm, BaseLLMProvider)
 
     def test_model_switch_of_a_scripted_agent_is_not_a_real_provider(self):
-        agent = _scripted_agent("codex/gpt-5.4")
-        agent.switch_model("codex/gpt-5.4")
+        agent = _scripted_agent("codex/gpt-6-sol")
+        agent.switch_model("codex/gpt-6-sol")
         assert not isinstance(agent.llm, BaseLLMProvider)
 
     def test_codex_cli_token_path_follows_home(self, tmp_path, monkeypatch):
@@ -72,7 +72,7 @@ class TestSeam:
         assert isinstance(OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider)
 
     def test_real_block_is_scoped(self):
-        agent = _scripted_agent("codex/gpt-5.4")
+        agent = _scripted_agent("codex/gpt-6-sol")
         with real_llm_providers():
             assert isinstance(
                 OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider

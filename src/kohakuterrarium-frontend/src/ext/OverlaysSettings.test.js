@@ -4,6 +4,7 @@ import { afterEach, expect, it } from "vitest"
 import { h } from "vue"
 import { ElSwitch } from "element-plus"
 import OverlaysSettings from "@/ext/OverlaysSettings.vue"
+import { OVERLAY_SETTINGS_ID, registerOverlaySettings } from "@/ext/overlaySettings"
 import {
   registerOverlay,
   clearOverlays,
@@ -12,8 +13,10 @@ import {
   petSelection,
   isOverlayVisible,
 } from "@/ext/overlays"
+import { useLocaleStore } from "@/stores/locale"
 import {
   registerSettingsSection,
+  settingsSections,
   unregisterSettingsSection,
 } from "@/stores/settingsSectionRegistry"
 import {
@@ -26,6 +29,7 @@ import { extState } from "@/ext/state"
 afterEach(() => {
   unregisterAllContributions()
   clearOverlays()
+  unregisterSettingsSection(OVERLAY_SETTINGS_ID)
   unregisterSettingsSection("ext:pet/preferences")
   unregisterSettingsSection("ext:other/preferences")
 })
@@ -136,4 +140,27 @@ it("accepts a local settings reference in registration and rejects cross-package
     { settingsSection: "preferences" },
   )
   expect(overlays.get("ext:pet/companion").options.settingsSection).toBe("preferences")
+})
+
+it("localizes overlays settings page and nav labelKey under zh-CN", () => {
+  setActivePinia(createPinia())
+  localStorage.clear()
+  useLocaleStore().setLocale("zh-CN")
+  registerOverlaySettings()
+  expect(settingsSections.get(OVERLAY_SETTINGS_ID)?.labelKey).toBe("overlays.section.title")
+  registerOverlay({
+    key: "ext:hud/panel",
+    pkg: "hud",
+    id: "panel",
+    label: "HUD",
+    component: { template: "<div/>" },
+    options: {},
+  })
+  const wrapper = mount(OverlaysSettings, { global: { components: { ElSwitch } } })
+  try {
+    expect(wrapper.text()).toContain("悬浮窗是浮在应用上方的小窗口")
+    expect(wrapper.get('[data-test="overlay-reset"]').text()).toBe("重置位置")
+  } finally {
+    wrapper.unmount()
+  }
 })

@@ -11,7 +11,10 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock("@/utils/studio/api", () => api)
 vi.mock("@/utils/i18n", () => ({
-  useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
+  useI18n: () => ({
+    t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k),
+    starterText: (_k, _id, _f, fallback) => fallback,
+  }),
 }))
 vi.mock("@/components/session-v2/add/ConfigPicker.vue", () => ({
   default: {

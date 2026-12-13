@@ -205,6 +205,55 @@ export default {
     "studioApp.kind.outputs.noun": "輸出",
     "studioApp.kind.outputs.title": "它的回覆送到哪裡",
     "studioApp.kind.outputs.what": "把每一輪的結果也送到別處：檔案、Webhook。",
+    "studio.starters.creatures.blank.label": "只聊天",
+    "studio.starters.creatures.blank.summary":
+      "不帶工具的 Creature。幫它設定性格和用途，之後再加入模組。",
+    "studio.starters.creatures.coder.label": "在資料夾裡工作",
+    "studio.starters.creatures.coder.summary":
+      "在工作目錄裡讀取、編輯和執行檔案，還帶一個負責探索的助手。",
+    "studio.starters.creatures.researcher.label": "上網研究",
+    "studio.starters.creatures.researcher.summary": "搜尋並閱讀網頁，然後寫出附帶來源的研究結果。",
+    "studio.starters.inputs.blank.label": "從檔案讀取行",
+    "studio.starters.inputs.blank.summary":
+      "檔案每附加一行，就作為一則訊息發給 Creature；在選項裡設定 path。",
+    "studio.starters.outputs.blank.label": "附加到檔案",
+    "studio.starters.outputs.blank.summary":
+      "把 Creature 說的話寫進檔案，每輪一段；在選項裡設定 path。",
+    "studio.starters.outputs.webhook.label": "傳送到 Webhook",
+    "studio.starters.outputs.webhook.summary":
+      "把 Creature 說的話以 JSON 傳送到一個 URL；在選項裡設定 url。",
+    "studio.starters.plugins.blank.label": "監視工具呼叫",
+    "studio.starters.plugins.blank.summary":
+      "在每次工具呼叫前後執行；這個範例會記錄每次呼叫與結果的長度。",
+    "studio.starters.plugins.llm_note.label": "附加到每次模型呼叫",
+    "studio.starters.plugins.llm_note.summary":
+      "在每次模型呼叫前執行；這個範例會附加一段模型每輪都會讀到的備註。",
+    "studio.starters.plugins.tool_guard.label": "攔截部分工具",
+    "studio.starters.plugins.tool_guard.summary":
+      "在工具呼叫執行前攔下它；模型會把攔截原因當作工具結果收到。",
+    "studio.starters.subagents.blank.label": "查資料",
+    "studio.starters.subagents.blank.summary":
+      "Creature 把問題交給這個助手；它只讀取和搜尋，從不修改。",
+    "studio.starters.subagents.editor.label": "做修改",
+    "studio.starters.subagents.editor.summary":
+      "Creature 把任務交給這個助手；它可以讀取和編輯檔案。",
+    "studio.starters.tools.blank.label": "回傳一個值",
+    "studio.starters.tools.blank.summary":
+      "模型帶參數呼叫它，拿回一段文字。修改函式本體來實作具體功能。",
+    "studio.starters.tools.long_job.label": "執行長任務",
+    "studio.starters.tools.long_job.summary":
+      "在背景執行；Creature 繼續工作，任務結束時會收到通知。",
+    "studio.starters.tools.web_api.label": "呼叫 Web API",
+    "studio.starters.tools.web_api.summary": "透過 HTTP 請求一個 URL，把回應內容交給模型。",
+    "studio.starters.tools.workspace_file.label": "操作工作區",
+    "studio.starters.tools.workspace_file.summary":
+      "取得 Creature 的上下文，路徑按它的工作目錄解析。",
+    "studio.starters.triggers.blank.label": "定時喚醒",
+    "studio.starters.triggers.blank.summary":
+      "每隔幾秒用它的提示詞喚醒 Creature；在選項裡設定 interval。",
+    "studio.starters.triggers.file_change.label": "檔案變更時喚醒",
+    "studio.starters.triggers.file_change.summary":
+      "輪詢一個檔案，檔案被修改時喚醒 Creature；在選項裡設定 path。",
   },
   "zh-CN": {
     "studioApp.ws.project": "本地项目",
@@ -302,5 +351,54 @@ export default {
     "studioApp.kind.outputs.noun": "输出",
     "studioApp.kind.outputs.title": "它的回复送到哪里",
     "studioApp.kind.outputs.what": "把每一轮的结果也送到别处：文件、Webhook。",
+    "studio.starters.creatures.blank.label": "只聊天",
+    "studio.starters.creatures.blank.summary":
+      "不带工具的 Creature。给它设定性格和用途，之后再加模块。",
+    "studio.starters.creatures.coder.label": "在文件夹里干活",
+    "studio.starters.creatures.coder.summary":
+      "在工作目录里读取、编辑和运行文件，还带一个负责探索的助手。",
+    "studio.starters.creatures.researcher.label": "上网调研",
+    "studio.starters.creatures.researcher.summary": "搜索并阅读网页，然后写出带来源的调研结果。",
+    "studio.starters.inputs.blank.label": "从文件读取行",
+    "studio.starters.inputs.blank.summary":
+      "文件每追加一行，就作为一条消息发给 Creature；在选项里设置 path。",
+    "studio.starters.outputs.blank.label": "追加到文件",
+    "studio.starters.outputs.blank.summary":
+      "把 Creature 说的话写进文件，每轮一段；在选项里设置 path。",
+    "studio.starters.outputs.webhook.label": "发送到 Webhook",
+    "studio.starters.outputs.webhook.summary":
+      "把 Creature 说的话以 JSON 发送到一个 URL；在选项里设置 url。",
+    "studio.starters.plugins.blank.label": "监视工具调用",
+    "studio.starters.plugins.blank.summary":
+      "在每次工具调用前后运行；这个示例记录每次调用和结果的长度。",
+    "studio.starters.plugins.llm_note.label": "附加到每次模型调用",
+    "studio.starters.plugins.llm_note.summary":
+      "在每次模型调用前运行；这个示例追加一段模型每轮都会读到的备注。",
+    "studio.starters.plugins.tool_guard.label": "拦截部分工具",
+    "studio.starters.plugins.tool_guard.summary":
+      "在工具调用执行前拦下它；模型会把拦截原因当作工具结果收到。",
+    "studio.starters.subagents.blank.label": "查资料",
+    "studio.starters.subagents.blank.summary":
+      "Creature 把问题交给这个助手；它只读取和搜索，从不修改。",
+    "studio.starters.subagents.editor.label": "做修改",
+    "studio.starters.subagents.editor.summary":
+      "Creature 把任务交给这个助手；它可以读取和编辑文件。",
+    "studio.starters.tools.blank.label": "返回一个值",
+    "studio.starters.tools.blank.summary":
+      "模型带参数调用它，拿回一段文本。修改函数体来实现具体功能。",
+    "studio.starters.tools.long_job.label": "运行长任务",
+    "studio.starters.tools.long_job.summary":
+      "在后台运行；Creature 继续工作，任务结束时会收到通知。",
+    "studio.starters.tools.web_api.label": "调用 Web API",
+    "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把响应内容交给模型。",
+    "studio.starters.tools.workspace_file.label": "操作工作区",
+    "studio.starters.tools.workspace_file.summary":
+      "拿到 Creature 的上下文，路径按它的工作目录解析。",
+    "studio.starters.triggers.blank.label": "定时唤醒",
+    "studio.starters.triggers.blank.summary":
+      "每隔几秒用它的提示词唤醒 Creature；在选项里设置 interval。",
+    "studio.starters.triggers.file_change.label": "文件变化时唤醒",
+    "studio.starters.triggers.file_change.summary":
+      "轮询一个文件，文件被修改时唤醒 Creature；在选项里设置 path。",
   },
 }

@@ -1,5 +1,15 @@
 export default {
   en: {
+    "overlays.section.title": "Overlays",
+    "overlays.description":
+      "Overlays are small windows that float above the app. Hide any of them here; the position and size you set are remembered.",
+    "overlays.resetPosition": "Reset position",
+    "overlays.showOnDesktop": "Show on the desktop, outside this window",
+    "overlays.retryDesktop": "Retry desktop",
+    "overlays.empty": "No installed extension provides an overlay.",
+    "overlays.desktopConfirmTitle": "Show on the desktop",
+    "overlays.desktopConfirm":
+      '"{label}" from {pkg} will draw its own always-on-top window on your desktop and can stay visible while this app is in the background. Allow it?',
     "overlays.pet.title": "Pet",
     "overlays.pet.type": "Pet type",
     "overlays.pet.show": "Show pet",
@@ -8,6 +18,16 @@ export default {
     "overlays.pet.unavailable": "Choose an available pet",
   },
   "zh-CN": {
+    "overlays.section.title": "悬浮窗",
+    "overlays.description":
+      "悬浮窗是浮在应用上方的小窗口。可在这里隐藏它们；调整后的位置和大小会自动记住。",
+    "overlays.resetPosition": "重置位置",
+    "overlays.showOnDesktop": "在桌面显示（独立于此窗口之外）",
+    "overlays.retryDesktop": "重试桌面模式",
+    "overlays.empty": "已安装的扩展均未提供悬浮窗。",
+    "overlays.desktopConfirmTitle": "在桌面显示",
+    "overlays.desktopConfirm":
+      "来自 {pkg} 的“{label}”将在桌面上绘制独立的置顶窗口，并且在本应用退到后台时也能保持显示。允许吗？",
     "overlays.pet.title": "宠物",
     "overlays.pet.type": "宠物类型",
     "overlays.pet.show": "显示宠物",
@@ -15,6 +35,16 @@ export default {
     "overlays.pet.unavailable": "请选择可用的宠物",
   },
   "zh-TW": {
+    "overlays.section.title": "懸浮視窗",
+    "overlays.description":
+      "懸浮視窗是浮在應用程式上方的小視窗。可在這裡隱藏它們；調整後的位置與大小會自動記住。",
+    "overlays.resetPosition": "重設位置",
+    "overlays.showOnDesktop": "在桌面顯示（獨立於此視窗之外）",
+    "overlays.retryDesktop": "重試桌面模式",
+    "overlays.empty": "已安裝的擴充功能均未提供懸浮視窗。",
+    "overlays.desktopConfirmTitle": "在桌面顯示",
+    "overlays.desktopConfirm":
+      "來自 {pkg} 的「{label}」將在桌面上繪製獨立的置頂視窗，並在本應用程式退到背景時也能保持顯示。允許嗎？",
     "overlays.pet.title": "寵物",
     "overlays.pet.type": "寵物類型",
     "overlays.pet.show": "顯示寵物",

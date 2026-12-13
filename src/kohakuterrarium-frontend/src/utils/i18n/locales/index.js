@@ -14,6 +14,7 @@ import studioApp from "./studioApp"
 import settingsModels from "./settingsModels"
 import settingsModules from "./settingsModules"
 import viewProposals from "./viewProposals"
+import newSession from "./newSession"
 import projectDrag from "./projectDrag"
 
 // ``media``/``links``/``slash``/``messageActions`` carry genuine
@@ -34,6 +35,7 @@ export const messages = {
     ...settingsModels.en,
     ...settingsModules.en,
     ...viewProposals.en,
+    ...newSession.en,
     ...projectDrag.en,
     "settings.imageContext.title": "Codex image context (default 50)",
   },
@@ -49,6 +51,7 @@ export const messages = {
     ...settingsModels["zh-TW"],
     ...settingsModules["zh-TW"],
     ...viewProposals["zh-TW"],
+    ...newSession["zh-TW"],
     ...projectDrag["zh-TW"],
     "settings.imageContext.title": "Codex 圖片上下文數量（預設 50）",
   },
@@ -64,10 +67,32 @@ export const messages = {
     ...settingsModels["zh-CN"],
     ...settingsModules["zh-CN"],
     ...viewProposals["zh-CN"],
+    ...newSession["zh-CN"],
     ...projectDrag["zh-CN"],
     "settings.imageContext.title": "Codex 图片上下文数量（默认 50）",
   },
-  ja: { ...ja, ...overlays.ja, ...settingsModules.ja, ...viewProposals.ja, ...projectDrag.ja },
-  de: { ...de, ...overlays.de, ...settingsModules.de, ...viewProposals.de, ...projectDrag.de },
-  ko: { ...ko, ...overlays.ko, ...settingsModules.ko, ...viewProposals.ko, ...projectDrag.ko },
+  ja: {
+    ...ja,
+    ...overlays.ja,
+    ...settingsModules.ja,
+    ...viewProposals.ja,
+    ...newSession.ja,
+    ...projectDrag.ja,
+  },
+  de: {
+    ...de,
+    ...overlays.de,
+    ...settingsModules.de,
+    ...viewProposals.de,
+    ...newSession.de,
+    ...projectDrag.de,
+  },
+  ko: {
+    ...ko,
+    ...overlays.ko,
+    ...settingsModules.ko,
+    ...viewProposals.ko,
+    ...newSession.ko,
+    ...projectDrag.ko,
+  },
 }

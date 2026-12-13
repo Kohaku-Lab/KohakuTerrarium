@@ -226,7 +226,7 @@ class TestBuiltinReasoningFallback:
             ("gpt-6.2-astra", "reasoning", "ultra", "websocket_mode"),
             ("GOOGLE/GEMINI-4-ARGON", "reasoning", "low", "cache_control"),
             ("qwen3.8-max-2026-11-01", "reasoning", "high", "cache_control"),
-            ("mimo-v2.5-pro", "thinking", "off", None),
+            ("mimo-v2.6-flash", "thinking", "off", None),
         ],
     )
     def test_custom_drafts_reuse_all_families(self, model, group, key, forbidden):

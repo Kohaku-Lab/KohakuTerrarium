@@ -10,7 +10,11 @@ from copy import deepcopy
 from typing import Any, AsyncIterator
 
 from kohakuterrarium.llm.base import NativeToolCall, ToolSchema
-from kohakuterrarium.llm.codex.format import fix_tool_call_pairing, to_responses_input
+from kohakuterrarium.llm.codex.format import (
+    extract_instructions,
+    fix_tool_call_pairing,
+    to_responses_input,
+)
 from kohakuterrarium.llm.openai.sanitize import strip_kt_extras, strip_surrogates
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.tools import function_tool
@@ -29,13 +33,7 @@ def build_ws_request(
     extra_body: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Build the ``response.create`` base body and the full input item list."""
-    instructions = ""
-    input_messages: list[dict[str, Any]] = []
-    for msg in strip_kt_extras(messages):
-        if msg.get("role") == "system":
-            instructions = msg.get("content", "")
-        else:
-            input_messages.append(msg)
+    instructions, input_messages = extract_instructions(strip_kt_extras(messages))
     model = kwargs.get("model", provider.config.model)
     merged_extra = (
         extra_body

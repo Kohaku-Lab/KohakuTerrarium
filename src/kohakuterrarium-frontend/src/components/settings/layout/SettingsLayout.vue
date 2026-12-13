@@ -37,7 +37,7 @@
       </template>
       <p v-if="!shown.length" class="px-3 py-4 text-xs text-warm-400">{{ t("settings.nav.empty") }}</p>
     </nav>
-    <div class="flex-1 min-w-0" :class="current?.width === 'fill' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'"><slot /></div>
+    <div class="flex-1 min-w-0" :class="current?.width === 'fill' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto [scrollbar-gutter:stable]'"><slot /></div>
   </div>
 </template>
 

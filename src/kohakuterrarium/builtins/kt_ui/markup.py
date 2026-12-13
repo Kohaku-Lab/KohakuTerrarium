@@ -12,7 +12,13 @@ import textwrap
 from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.components import COMMON_PROPS, COMPONENTS
-from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate, free_names, parse
+from kohakuterrarium.builtins.kt_ui.expr import (
+    ExprError,
+    evaluate,
+    free_names,
+    parse,
+    quote_source,
+)
 from kohakuterrarium.builtins.kt_ui.markup_lex import (
     RAW_CHILD,
     TEXT_CHILD,
@@ -46,7 +52,9 @@ def _parse(source: str, where: str) -> tuple:
     try:
         return parse(source)
     except ExprError as exc:
-        raise MarkupError(f"bad expression {source!r} in {where}: {exc}") from exc
+        raise MarkupError(
+            f"bad expression {quote_source(source)} in {where}: {exc}"
+        ) from exc
 
 
 def _constant(source: str, where: str) -> tuple[bool, Any]:
@@ -57,7 +65,9 @@ def _constant(source: str, where: str) -> tuple[bool, Any]:
     try:
         return True, _plain(evaluate(node))
     except ExprError as exc:
-        raise MarkupError(f"bad expression {source!r} in {where}: {exc}") from exc
+        raise MarkupError(
+            f"bad expression {quote_source(source)} in {where}: {exc}"
+        ) from exc
 
 
 def unparse(node: tuple) -> str:

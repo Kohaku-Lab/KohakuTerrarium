@@ -12,13 +12,19 @@ vi.mock("@/utils/api", () => ({
     listCreatures: vi.fn(),
     listTerrariums: vi.fn(),
   },
+  projectsAPI: { list: vi.fn() },
 }))
 vi.mock("@/stores/tabs", () => ({ useTabsStore: () => ({ createSession, openTab }) }))
 vi.mock("@/stores/cluster", () => ({ useClusterStore: () => cluster }))
 vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
 vi.mock("@/utils/randomName", () => ({ randomNameFor: (kind) => `random-${kind}` }))
 vi.mock("@/components/common/DirectoryPickerDialog.vue", () => ({
-  default: { name: "DirectoryPickerDialog", template: "<div />" },
+  default: {
+    name: "DirectoryPickerDialog",
+    props: ["modelValue", "initialPath"],
+    emits: ["pick"],
+    template: `<button v-if="modelValue" type="button" data-test="pick-folder" @click="$emit('pick', '/browsed')">{{ initialPath }}</button>`,
+  },
 }))
 vi.mock("@/components/cluster/SitePicker.vue", () => ({
   default: {
@@ -26,12 +32,12 @@ vi.mock("@/components/cluster/SitePicker.vue", () => ({
     props: ["modelValue", "label", "executionTarget"],
     emits: ["update:modelValue"],
     template: `<select data-testid="site" :value="modelValue" @change="$emit('update:modelValue', $event.target.value)">
-      <option value="">none</option><option value="_host">host</option><option value="worker-1">worker-1</option>
+      <option value="">none</option><option value="_host">host</option><option value="worker-1">worker-1</option><option value="worker-2">worker-2</option>
     </select>`,
   },
 }))
 
-import { configAPI } from "@/utils/api"
+import { configAPI, projectsAPI } from "@/utils/api"
 import NewSessionDialog from "./NewSessionDialog.vue"
 
 const row = (name, kind = "creatures") => ({ name, path: `@pkg/${kind}/${name}` })
@@ -54,6 +60,7 @@ beforeEach(() => {
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
   configAPI.listTerrariums.mockReset().mockResolvedValue([row("swe_team", "terrariums")])
+  projectsAPI.list.mockReset().mockResolvedValue({ projects: [] })
   createSession.mockReset().mockResolvedValue("sid")
   openTab.mockReset()
 })
@@ -165,6 +172,108 @@ describe("NewSessionDialog: creature", () => {
     expect(configAPI.getServerInfo).not.toHaveBeenCalled()
     expect(w.find('[role="alert"]').text()).toBe("Select a machine to run on.")
     expect(submit(w).element.disabled).toBe(true)
+    w.unmount()
+  })
+
+  it("filters and picks visible projects in the working-directory combobox", async () => {
+    projectsAPI.list.mockResolvedValue({
+      projects: [
+        { id: "p1", name: "Zeta", path: "/zeta", node: null, pinned: true },
+        { id: "p2", name: "Beta [Dev]", path: "/worker-team", node: "worker-1", pinned: true },
+        { id: "p3", name: "Gamma", path: "/work/gamma-folder", node: "_host" },
+        { id: "p4", name: "Alpha", path: "/alpha", node: null },
+        { id: "p5", name: "Hidden", path: "/hidden", node: null, hidden: true },
+      ],
+    })
+    const w = mount(NewSessionDialog, { props: { initialPwd: "/alpha" }, attachTo: document.body })
+    const input = pwdInput(w)
+    const sites = w.get('[data-testid="site"]')
+    const options = () => w.findAll('[role="listbox"] [role="option"]')
+    const choices = () =>
+      options().map((option) => option.get("[title]:last-child").attributes("title"))
+    const key = (key) => input.trigger("keydown", { key })
+    const hostPaths = ["/zeta", "/work/gamma-folder", "/alpha"]
+
+    await flushPromises()
+    expect(projectsAPI.list).toHaveBeenCalledWith()
+    expect(input.attributes("role")).toBe("combobox")
+    expect(configInput(w).attributes("role")).toBeUndefined()
+    expect(input.element.value).toBe("/alpha")
+    await input.trigger("focus")
+    expect(choices()).toEqual(hostPaths)
+    expect(options()[2].attributes("aria-selected")).toBe("true")
+    await input.setValue("")
+    expect(choices()).toEqual(hostPaths)
+    await key("ArrowUp")
+    await key("ArrowDown")
+    await key("Enter")
+    expect(input.element.value).toBe("/zeta")
+    expect(input.attributes("aria-expanded")).toBe("false")
+
+    await input.setValue("^ALP|FOLDER$")
+    expect(choices()).toEqual(["/work/gamma-folder", "/alpha"])
+    await options()[0].trigger("click")
+    expect(input.element.value).toBe("/work/gamma-folder")
+    await input.trigger("click")
+    await key("Escape")
+    expect(input.attributes("aria-expanded")).toBe("false")
+    expect(w.emitted("close")).toBeUndefined()
+
+    await sites.setValue("worker-1")
+    expect(input.element.value).toBe("/work/gamma-folder")
+    await input.setValue("[DEV")
+    expect(choices()).toEqual(["/worker-team"])
+    await key("ArrowDown")
+    await key("Enter")
+    expect(input.element.value).toBe("/worker-team")
+    await sites.setValue("worker-2")
+    await input.trigger("focus")
+    expect(choices()).toEqual([])
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    expect(w.find('[role="status"]').exists()).toBe(false)
+    expect(input.attributes("aria-expanded")).toBe("false")
+    await input.setValue("/nonexistent-path")
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    expect(input.attributes("aria-expanded")).toBe("false")
+    const toggle = w.get('[data-test="new-pwd-projects-toggle"]')
+    expect(toggle.attributes("aria-label")).toBe("lab.new.projectList")
+    expect(toggle.attributes("title")).toBe("lab.new.projectList")
+    await sites.setValue("_host")
+    await input.setValue("/no-match-anywhere")
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    expect(input.attributes("aria-expanded")).toBe("false")
+    await toggle.trigger("click")
+    expect(choices()).toEqual(hostPaths)
+    expect(input.attributes("aria-expanded")).toBe("true")
+    expect(toggle.attributes("aria-expanded")).toBe("true")
+    await options()[0].trigger("click")
+    expect(input.element.value).toBe("/zeta")
+    expect(input.attributes("aria-expanded")).toBe("false")
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    await input.setValue("/no-match-anywhere-2")
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    await toggle.trigger("click")
+    expect(choices()).toEqual(hostPaths)
+    expect(input.attributes("aria-expanded")).toBe("true")
+    await toggle.trigger("click")
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    expect(input.attributes("aria-expanded")).toBe("false")
+    await sites.setValue("worker-2")
+    await input.setValue("")
+    expect(w.find('[role="listbox"]').exists()).toBe(false)
+    expect(input.attributes("aria-expanded")).toBe("false")
+    await w.get('[data-test="new-pwd-browse"]').trigger("click")
+    expect(input.attributes("aria-expanded")).toBe("false")
+    expect(w.get('[data-test="pick-folder"]').text()).toBe("")
+    await w.get('[data-test="pick-folder"]').trigger("click")
+    expect(pwdInput(w).element.value).toBe("/browsed")
+    await pwdInput(w).setValue("/typed")
+    await w.get('[data-test="add-config-general"]').trigger("click")
+    await submit(w).trigger("click")
+    await flushPromises()
+    expect(createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ pwd: "/typed", onNode: "worker-2" }),
+    )
     w.unmount()
   })
 

@@ -66,7 +66,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 
 | 字段 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `gpt-5.4`、`claude-opus-4.7`)。可以挂行内 variation 选择器，例如 `claude-opus-4.7@reasoning=xhigh`。 |
+| `llm` | str | `""` | `~/.kohakuterrarium/llm_profiles.yaml` 里的 profile 参照 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以挂行内 variation 选择器，例如 `anthropic/claude-opus-4.7@reasoning=xhigh`。 |
 | `model` | str | `""` | 没设 `llm` 时用的行内 model id。也接受 `name@group=option` 选择器。 |
 | `provider` | str | `""` | 当 `model` 被设且同一个 model id 绑到多个 backend 时 (例如 `openai` 与 `openrouter`) 用来区分。 |
 | `variation_selections` | dict[str,str] | `{}` | 每个 group 的 variation 覆盖，形如 `{group_name: option_name}`。见 [Variation 选择器](#variation-选择器)。 |
@@ -96,9 +96,9 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 简写形式 (可用于 `--llm`、`controller.llm`、`controller.model`)：
 
 ```text
-claude-opus-4.7@reasoning=xhigh                 # 一个 group = option
-claude-opus-4.7@reasoning=xhigh,speed=fast      # 多个 group，逗号分隔
-claude-opus-4.7@xhigh                           # 裸 option；自动解析到
+anthropic/claude-opus-4.7@reasoning=xhigh                 # 一个 group = option
+codex/gpt-6-sol@reasoning=xhigh,speed=fast      # 多个 group，逗号分隔
+anthropic/claude-opus-4.7@xhigh                           # 裸 option；自动解析到
                                                 # 唯一匹配的 group
                                                 # (有歧义时会失败)
 ```
@@ -107,7 +107,7 @@ claude-opus-4.7@xhigh                           # 裸 option；自动解析到
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   variation_selections:
     reasoning: xhigh
   # 或者单一 option 简写：
@@ -138,7 +138,7 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 
 | Provider | 标准路径 | 说明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | `reasoning_effort`: `none\|low\|medium\|high\|xhigh`。Fast 模式：使用 `gpt-5.4` 的 `speed=fast` variation，它会映射到 `service_tier: priority`。直接设 `service_tier: fast` 会被 OpenAI API 拒绝。 |
+| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | GPT-6 Sol 档位：`low\|medium\|high\|xhigh\|max\|ultra`。Fast 模式：使用 `codex/gpt-6-sol` 的 `speed=fast` variation，它会映射到 `service_tier: priority`。直接设 `service_tier: fast` 会被 OpenAI API 拒绝。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 全量级 `none\|low\|medium\|high\|xhigh`。 |
 | OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 统一量级 `minimal\|low\|medium\|high`；`xhigh` 只有少数模型 (Opus 4.7、GPT-5.x) 会认。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 会默默丢掉顶层的 `reasoning_effort` / `service_tier`。Opus 4.7: `low\|medium\|high\|xhigh\|max`；Opus 4.6 / Sonnet 4.6: `low\|medium\|high\|max`。Haiku 4.5 使用较旧的 `thinking.budget_tokens`。 |
@@ -631,14 +631,14 @@ default_model: <preset name>
 
 # 可选：按 subagent 最终名称精确匹配的默认模型 selector。
 subagent_models:
-  explore: openrouter/mimo-v2.5-pro
-  worker: codex/gpt-5.5
+  explore: openrouter/mimo-v2.6-pro
+  worker: codex/gpt-6-sol
 
 # 可选：group_add_node 与 group_spawn_child 的子 creature 默认模型。
 # 键是规范化后的 @pkg/...；default 是全局 child 默认。
 child_models:
-  default: openrouter/mimo-v2.5-pro
-  "@kt-biome/creatures/swe": codex/gpt-5.5
+  default: openrouter/mimo-v2.6-pro
+  "@kt-biome/creatures/swe": codex/gpt-6-sol
 
 backends:
   <provider-name>:
@@ -677,6 +677,23 @@ presets:
 `subagent_models` 允许用户不修改上游 creature 包，直接设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户配置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 配置上的具体 selector 仍然优先；没有命中时继承父 LLM。该映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示规范化 profile selector，缺失时回退到 raw model id。
 
 `child_models` 为 `group_add_node` 和 `group_spawn_child` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 和直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 配置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 和 `fallback_reason`。查表时按规范化的 `@pkg/...`，从当前 creature 到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本地路径。表内 `default` 是全局 child 默认，和配置哨兵 `default` 不是同一个意思。表中的选择器不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 和 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
+
+### 为单个 Creature 覆盖模型配置
+
+在**调用方**的 `config.yaml` 顶层配置任一映射表：
+
+```yaml
+subagent_models:
+  explore: fast
+child_models:
+  default: fast
+  "@kt-biome/creatures/swe": strong
+```
+
+键和模型选择器都必须是非空字符串。`base_config` 按键合并；局部条目只覆盖 `llm_profiles.yaml` 中的同名键。运行时创建的子 Creature 不会继承调用方的映射表来决定自己后续调用的模型。
+
+- `subagents[].model` 指定的具体模型优先。否则即使写了 `inherit`，也会先按 Subagent 名称查表，未命中才继承父模型。`subagent_models.default` 不是通用默认值。
+- 创建时显式传入的 `llm` 优先。合并后按从近到远的顺序匹配包引用，因此全局精确引用优先于局部祖先引用。子 Creature 自身的具体模型优先于 `child_models.default`。
 
 ### 添加自定义 LLM backend provider
 

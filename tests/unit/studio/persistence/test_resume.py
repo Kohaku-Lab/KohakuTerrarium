@@ -170,3 +170,43 @@ async def test_resumed_terrarium_reports_has_root_only_for_a_recipe_root(tmp_pat
         hook = index_hooks.registry().pop(session.session_id, None)
         if hook is not None:
             await asyncio.to_thread(hook.detach)
+
+
+async def test_resume_drops_the_replay_history_studio_never_shows(tmp_path):
+    config = tmp_path / "worker.yaml"
+    config.write_text(
+        "name: worker\ninput: {type: none}\noutput: {type: none}\n", encoding="utf-8"
+    )
+    path = tmp_path / "saved.kohakutr"
+    with closing(SessionStore(path)) as store:
+        store.init_meta("saved", "agent", str(config), str(tmp_path), ["worker"])
+        store.append_event("worker", "user_input", {"content": "earlier turn"})
+    kept_path = tmp_path / "kept.kohakutr"
+    with closing(SessionStore(kept_path)) as store:
+        store.init_meta("kept", "agent", str(config), str(tmp_path), ["worker"])
+        store.append_event("worker", "user_input", {"content": "earlier turn"})
+
+    session_id = None
+    try:
+        async with Terrarium(session_dir=str(tmp_path)) as engine:
+            kept_id = await engine.adopt_session(kept_path, llm=ScriptedLLM(["ready"]))
+            kept = engine.get_creature(
+                next(iter(engine.get_graph(kept_id).creature_ids))
+            )
+            assert kept.agent._pending_resume_events
+
+            session = await resume_session(
+                LocalTerrariumService(engine), path, llm=ScriptedLLM(["ready"])
+            )
+            session_id = session.session_id
+            for cid in engine.get_graph(session_id).creature_ids:
+                agent = engine.get_creature(cid).agent
+                assert agent._pending_resume_events is None
+            assert kept.agent._pending_resume_events
+            store = engine._session_stores[session_id]
+            assert store.get_resumable_events("worker")
+    finally:
+        if session_id is not None:
+            hook = index_hooks.registry().pop(session_id, None)
+            if hook is not None:
+                await asyncio.to_thread(hook.detach)

@@ -535,7 +535,7 @@ class TestSessionIdHeaderGating:
 
 
 async def _http_turn(
-    tools=None, usage=None, *, response_fields=None
+    tools=None, usage=None, *, response_fields=None, messages=None
 ) -> tuple[dict, dict]:
     """Run one Codex HTTP turn through the real SDK; return (request body, usage)."""
     bodies = []
@@ -557,7 +557,8 @@ async def _http_turn(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
     )
     try:
-        async for _ in p.chat([{"role": "user", "content": "hi"}], tools=tools):
+        turn = messages or [{"role": "user", "content": "hi"}]
+        async for _ in p.chat(turn, tools=tools):
             pass
     finally:
         await p.close()
@@ -605,6 +606,24 @@ class TestHttpToolsField:
                 "strict": False,
             }
         ]
+
+
+class TestHttpInstructions:
+    """Every non-blank system message reaches ``instructions``, in order."""
+
+    async def test_multiple_system_messages_are_joined(self):
+        body, _ = await _http_turn(
+            messages=[
+                {"role": "system", "content": "PRIMARY"},
+                {"role": "system", "content": "SECONDARY"},
+                {"role": "user", "content": "hi"},
+                {"role": "system", "content": [{"type": "text", "text": "LATE"}]},
+                {"role": "system", "content": "  "},
+                {"role": "system", "content": None},
+            ]
+        )
+        assert body["instructions"] == "PRIMARY\n\nSECONDARY\n\nLATE"
+        assert [i["role"] for i in body["input"]] == ["user"]
 
 
 class TestHttpTerminalStatus:

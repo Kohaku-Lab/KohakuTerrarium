@@ -23,7 +23,7 @@ Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt c
 
 ```yaml
 controller:
-  llm: claude-opus-4.7
+  llm: anthropic/claude-opus-4.7
   reasoning_effort: high
 ```
 
@@ -31,7 +31,7 @@ You can also pin a **variation** of the preset: built-in presets expose groups l
 
 ```yaml
 controller:
-  llm: claude-opus-4.7@reasoning=xhigh
+  llm: anthropic/claude-opus-4.7@reasoning=xhigh
   # or, the explicit form
   variation_selections:
     reasoning: xhigh
@@ -48,7 +48,7 @@ if you are setting them by hand.
 Or override at the command line for one run:
 
 ```bash
-kt run path/to/creature --llm gpt-5.4
+kt run path/to/creature --llm codex/gpt-6-sol
 ```
 
 ### Browse a provider’s models and save a preset
@@ -103,11 +103,11 @@ kt config llm show deepseek/MODEL_ID
 
 ### GPT-6 through Codex OAuth
 
-After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
-`codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`, `codex/gpt-6-sol`,
-`codex/gpt-6-luna`, or `codex/gpt-6-astra`. Model availability still depends
-on the account and rollout; a local preset does not grant access. See the
-[official Codex model documentation](https://learn.chatgpt.com/docs/models).
+After `kt login codex`, select `codex/gpt-6.3-astra`, `codex/gpt-6.2-sol`,
+`codex/gpt-6.2-astra`, `codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`,
+`codex/gpt-6-sol`, `codex/gpt-6-luna`, or `codex/gpt-6-astra`. Model
+availability still depends on the account and rollout; a local preset does
+not grant access. See the [official Codex model documentation](https://learn.chatgpt.com/docs/models).
 
 ```yaml
 controller:
@@ -122,6 +122,15 @@ controls KT's compaction threshold, not the model's advertised API context
 size; the presets record the 1M window as `context_window`. Astra's existing defaults are unchanged.
 GPT-6 Sol and GPT-6.1 Sol expose low through ultra reasoning; Luna stops at max.
 These are subscription controls, separate from direct OpenAI API settings.
+
+GPT-6.3 Astra follows the
+[official Codex models.json catalog](https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json):
+its default reasoning effort is `low`, its operating context is the catalog's
+272K (`context=872k` and `speed=fast` variations stay available), and it adds
+the `persistent` reasoning level on top of the shared GPT-6 levels. The 128K
+max output is the family value kept locally — the catalog lists no
+`max_output` field.
+
 Existing aliases such as `sol` continue to resolve to their previous models;
 use the explicit provider/model identifiers to select the new presets.
 
@@ -600,7 +609,7 @@ kt run path/to/creature --pwd /path/to/project
 - **Child config "lost" a tool from the parent.** You declared `no_inherit: [tools]`. Remove it to extend instead.
 - **Config loads but tool isn't present.** Shorthand names are resolved against the built-in tool catalog, so typos fall through silently. Check `kt info path/to/creature`.
 - **Provider-native tool didn't appear.** Confirm the backend advertises it through `provider_native_tools`, and that you didn't opt out with `disable_provider_tools`.
-- **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-5.5`, `/model openai/gpt-5.4-api`).
+- **Model switching feels ambiguous.** Use the canonical `provider/name` form (`/model codex/gpt-6-sol`, `/model openai/gpt-5.4`).
 - **Two conflicting settings.** CLI overrides (`--llm`) win over config; config wins over `default_model` from `llm_profiles.yaml`.
 
 ## See also

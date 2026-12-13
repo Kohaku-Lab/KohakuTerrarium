@@ -135,7 +135,7 @@ class TestGetProfileAndMCP:
         cache = IdentityCache(
             _FakeSender(error={"kind": "not_found", "message": "missing"})
         )
-        assert (await cache.get_profile("codex/gpt-5.5"))["backend_type"] == "codex"
+        assert (await cache.get_profile("codex/gpt-6-sol"))["backend_type"] == "codex"
         wrong = IdentityCache(
             _FakeSender(responses={"get_profile": {"profile": {"provider": "other"}}})
         )
