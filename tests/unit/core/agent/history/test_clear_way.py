@@ -59,6 +59,11 @@ def _slow_reply(text, seconds=30.0):
     )
 
 
+def _active_run(agent):
+    """The agent's in-flight event run; the attribute exists only after a turn."""
+    return getattr(agent, "_active_event_run", None)
+
+
 async def _start_turn_in_background(agent, text):
     """Feed a user input and return once the turn is mid-flight.
 
@@ -68,7 +73,7 @@ async def _start_turn_in_background(agent, text):
     task = asyncio.ensure_future(agent._process_event(create_user_input_event(text)))
     for _ in range(400):
         await asyncio.sleep(0.01)
-        if agent._active_event_run is not None and any(
+        if _active_run(agent) is not None and any(
             m.role == "user" and m.get_text_content() == text
             for m in agent.controller.conversation.get_messages()
         ):
@@ -82,7 +87,7 @@ async def _drain_turn(agent, timeout_s: float = 10.0) -> None:
     while (
         len(agent._event_inbox) > 0
         or agent._turn_in_flight()
-        or agent._active_event_run is not None
+        or _active_run(agent) is not None
     ):
         if asyncio.get_running_loop().time() > deadline:
             raise AssertionError("consumer did not drain")
@@ -195,9 +200,9 @@ class TestHoldDiscipline:
                 assert not regen.done(), "clear flow finished too early"
                 assert agent._consumer_hold is not None
                 # Non-empty inbox + hold set => consumer must stay parked.
-                assert agent._active_event_run is None or all(
+                assert _active_run(agent) is None or all(
                     getattr(env.event, "content", None) != "later"
-                    for env in agent._active_event_run
+                    for env in _active_run(agent)
                     if not env.withdrawn
                 )
             gate.set()
@@ -436,7 +441,7 @@ class TestClearDuringGeneratingTurn:
             # second, not-yet-run envelope) is held by the consumer.
             for _ in range(400):
                 await asyncio.sleep(0.01)
-                if agent._active_event_run is not None and any(
+                if _active_run(agent) is not None and any(
                     m.role == "user" and m.get_text_content() == "first"
                     for m in agent.controller.conversation.get_messages()
                 ):
