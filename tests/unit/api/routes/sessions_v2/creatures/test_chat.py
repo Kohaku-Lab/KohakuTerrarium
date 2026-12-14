@@ -653,12 +653,12 @@ class TestSchemaDefaults:
     def test_regenerate_defaults(self):
         req = RegenerateRequest()
         assert req.on_busy == "reject"
-        assert "on_jobs" not in req.model_fields
+        assert "on_jobs" not in RegenerateRequest.model_fields
 
     def test_edit_defaults(self):
         req = MessageEdit(content="x")
         assert req.on_busy == "reject"
-        assert "on_jobs" not in req.model_fields
+        assert "on_jobs" not in MessageEdit.model_fields
 
     def test_all_on_busy_values_are_accepted(self):
         for busy in ("reject", "clear"):
