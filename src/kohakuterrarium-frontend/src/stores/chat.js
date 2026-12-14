@@ -4,6 +4,7 @@ import { snapshotContent } from "@/public/chat/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/utils/chatReasoning"
 import { reduceModelRecovery } from "./chatRecovery"
 import { inlineUiActions } from "./chatInlineUi"
+import { chatNameActions } from "./chatNames"
 import {
   ackLiveWidget,
   closeAllLiveWidgets,
@@ -37,6 +38,7 @@ import {
   releaseLocalCommandResultContext,
 } from "@/stores/chatCommandResults"
 import { useClusterStore } from "@/stores/cluster"
+import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
 import { useHostsStore } from "@/stores/hosts"
 import { getRuntimeScope } from "@/stores/runtimeScope"
@@ -47,6 +49,7 @@ import { useStatusStore } from "@/stores/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { createHistoryPageController } from "@/stores/historyPageController"
 import { translate } from "@/utils/i18n"
+import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
@@ -481,6 +484,15 @@ function toolResultPayload(result, data = {}) {
   }
 }
 
+function _workspaceMoveMessage(notice, eventId, fallbackId) {
+  return {
+    id: typeof eventId === "number" ? `workspace_moved_${eventId}` : fallbackId,
+    role: "system",
+    content: notice.replace(/^\[system\] /, ""),
+    timestamp: "",
+  }
+}
+
 /**
  * Convert OpenAI-format conversation history to frontend messages.
  */
@@ -500,8 +512,12 @@ export function _convertHistory(messages, options = {}) {
     if (msg.role === "tool") toolResults[msg.tool_call_id] = msg.content
   }
   for (const msg of messages) {
-    if (msg.role === "system" || msg.role === "tool") continue
-    if (msg.role === "user") {
+    if (msg.kind === "workspace_moved" && typeof msg.content === "string") {
+      const id = rowId(msg)
+      const message = _workspaceMoveMessage(msg.content, msg.event_id, id)
+      if (paged) message._historyKeys = [id]
+      result.push(message)
+    } else if (msg.role === "user") {
       const normalized = normalizeMessageContent(msg.content)
       const id = rowId(msg)
       result.push({
@@ -825,7 +841,15 @@ function _stableStringify(value) {
 function _dedupeAdjacentDuplicateEvents(events) {
   const out = []
   let previous = null
+  const workspaceMoveIds = new Set()
   for (const evt of events || []) {
+    if (evt?.type === "workspace_moved" && typeof evt.event_id === "number") {
+      if (workspaceMoveIds.has(evt.event_id)) continue
+      workspaceMoveIds.add(evt.event_id)
+      out.push(evt)
+      previous = null
+      continue
+    }
     const clone = { ...(evt || {}) }
     delete clone.event_id
     delete clone.ts
@@ -1224,7 +1248,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     }
 
     // ── Common types (both formats) ──
-    if (t === "user_input" || t === "user_message") {
+    if (t === "workspace_moved" && typeof evt.notice === "string") {
+      cur = null
+      pushKeyed(_workspaceMoveMessage(evt.notice, evt.event_id, stableId("h_")), evt)
+    } else if (t === "user_input" || t === "user_message") {
       // Live-agent flows emit BOTH user_input + user_message for every
       // user turn (the first carries the trigger, the second is the
       // state-bearing replay event). The migration-from-snapshot path
@@ -1662,6 +1689,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const normalized = normalizeMessageContent(evt.content)
       const channelMessage = {
         id: stableId("ch_"),
+        ...(evt.message_id != null ? { message_id: evt.message_id } : {}),
         role: "channel",
         sender: evt.sender || "",
         content: normalized.content,
@@ -2490,6 +2518,13 @@ const _chatStoreOptions = {
 
   actions: {
     ...inlineUiActions,
+    ...chatNameActions,
+    isWorkspaceMovePending(runtimeId) {
+      return useConversationsStore().isPwdChangePending(
+        runtimeId,
+        this._instanceRuntimeScope ?? getRuntimeScope(),
+      )
+    },
     _setEvents(tab, events) {
       if (!tab) return
       this.eventsByTab[tab] = markRaw(Array.isArray(events) ? events : [])
@@ -3006,6 +3041,10 @@ const _chatStoreOptions = {
         try {
           await terrariumAPI.sendToChannel(this._instanceGraphId, chName, contentParts, "human")
         } catch (err) {
+          if (isProjectMovePendingError(err)) {
+            this._removeUnacceptedInput(tab, eventId)
+            throw err
+          }
           console.error("Channel send failed:", err)
         }
       } else {
@@ -3023,6 +3062,22 @@ const _chatStoreOptions = {
         // correct tab even before the first chunk arrives.
         this.processingByTab[target] = true
       }
+    },
+
+    _removeUnacceptedInput(tab, eventId) {
+      if (!eventId) return false
+      const queue = this.queuedMessagesByTab[tab] || []
+      const optimistic = (row) => row.eventId === eventId && row._inputEchoPending
+      const index = queue.findIndex(optimistic)
+      if (index >= 0) {
+        queue.splice(index, 1)
+        return false
+      }
+      const rows = this.messagesByTab[tab] || []
+      const rowIndex = rows.findIndex(optimistic)
+      if (rowIndex < 0) return false
+      rows.splice(rowIndex, 1)
+      return true
     },
 
     async _loadHistory(target, generation = this._instanceGeneration) {
@@ -3055,7 +3110,7 @@ const _chatStoreOptions = {
      * ``terrariumAPI.getHistory`` path until the multi-tab session
      * shell is ported (Stage 3 work).
      */
-    _connectTerrarium(terrariumId, generation) {
+    _connectTerrarium(terrariumId, generation, { allTabs = false } = {}) {
       // Bind the WS to whichever tab was added first — the backend
       // routes per-message ``target`` so any sub-tab can drive its
       // own creature over this connection.
@@ -3064,6 +3119,7 @@ const _chatStoreOptions = {
         generation,
         url: wsUrl(`/ws/sessions/${terrariumId}/creatures/${target}/chat`),
         onOpen: () => {
+          const socket = this._ws
           // Load history for the *active* tab and the WS-bound tab
           // (tabs[0]) plus every channel tab. After a typeChanged
           // re-init the active tab may not be tabs[0] (we restore
@@ -3080,11 +3136,13 @@ const _chatStoreOptions = {
           if (this.tabs[0]) enqueue(this.tabs[0])
           if (this.activeTab) enqueue(this.activeTab)
           for (const tab of this.tabs) {
-            if (tab.startsWith("ch:")) enqueue(tab)
+            if (allTabs || tab.startsWith("ch:")) enqueue(tab)
           }
           Promise.all(loads)
             .catch((err) => console.error("Terrarium history load failed:", err))
-            .finally(() => this._flushWsBuffer(generation))
+            .finally(() => {
+              if (socket === this._ws) this._flushWsBuffer(generation)
+            })
         },
         reconnect: () => this._connectTerrarium(terrariumId, generation),
       })
@@ -3389,6 +3447,16 @@ const _chatStoreOptions = {
     /** Handle ALL incoming WS messages */
     _onMessage(data) {
       const source = this._tabForSource(data.source || "")
+      if (data.type === "workspace_moved") {
+        if (source && typeof data.event_id === "number" && typeof data.notice === "string") {
+          const message = _workspaceMoveMessage(data.notice, data.event_id)
+          if (!this.messagesByTab[source]?.some((row) => row.id === message.id)) {
+            this._closeStreamingAssistant(source)
+            this._addMsg(source, message)
+          }
+        }
+        return
+      }
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
       if (data.type === "tool_args_progress") {
@@ -3547,12 +3615,19 @@ const _chatStoreOptions = {
       } else if (data.type === "input_cancel_ack") {
         this._handlePendingAck(source, data, "cancel")
       } else if (data.type === "error") {
-        this._addMsg(source, {
-          id: "err_" + Date.now(),
-          role: "error",
-          content: data.content || "Unknown error",
-          timestamp: new Date().toISOString(),
-        })
+        if (data.code === "pwd_change_pending" && data.status === 409) {
+          if (this._instanceRuntimeScope === getRuntimeScope()) {
+            ElMessage.warning(translate(useLocaleStore().current || "en", PROJECT_MOVE_HINT))
+            void useConversationsStore().fetchAll({ force: true })
+          }
+        } else {
+          this._addMsg(source, {
+            id: "err_" + Date.now(),
+            role: "error",
+            content: data.content || "Unknown error",
+            timestamp: new Date().toISOString(),
+          })
+        }
         if (source) {
           this.processingByTab[source] = false
           this._failBranchOperation(source, data.content || "Branch operation failed")
@@ -5867,7 +5942,10 @@ const _chatStoreOptions = {
       const msgs = this.messagesByTab[tab]
       if (!Array.isArray(msgs)) return
       if (tab.startsWith("ch:")) {
-        for (const m of msgs) if (m?.id != null) idx.channelIds.add(m.id)
+        for (const m of msgs) {
+          if (m?.id != null) idx.channelIds.add(m.id)
+          if (m?.message_id != null) idx.channelIds.add(m.message_id)
+        }
       }
       for (const m of msgs) _indexMsgToolsInto(idx, m)
     },
@@ -5875,7 +5953,10 @@ const _chatStoreOptions = {
     _indexMessage(tab, msg) {
       if (!tab || !msg) return
       const idx = _tabIndexes(this, tab)
-      if (tab.startsWith("ch:") && msg.id != null) idx.channelIds.add(msg.id)
+      if (tab.startsWith("ch:")) {
+        if (msg.id != null) idx.channelIds.add(msg.id)
+        if (msg.message_id != null) idx.channelIds.add(msg.message_id)
+      }
       _indexMsgToolsInto(idx, msg)
     },
 
@@ -5903,7 +5984,10 @@ const _chatStoreOptions = {
       if (idx.channelIds.size === 0) {
         const msgs = this.messagesByTab[tab]
         if (Array.isArray(msgs)) {
-          for (const m of msgs) if (m?.id != null) idx.channelIds.add(m.id)
+          for (const m of msgs) {
+            if (m?.id != null) idx.channelIds.add(m.id)
+            if (m?.message_id != null) idx.channelIds.add(m.message_id)
+          }
         }
       }
       return idx.channelIds.has(id)

@@ -1,12 +1,17 @@
+import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
 import { useInstancesStore } from "@/stores/instances"
+import { useLocaleStore } from "@/stores/locale"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { useTabsStore } from "@/stores/tabs"
+import { useSessionRenameStore } from "@/stores/sessionRename"
 import { sessionAPI } from "@/utils/api"
+import { translate } from "@/utils/i18n"
+import { projectMoveMessage } from "@/utils/projectMove"
 
 const POLL_INTERVAL_MS = 5000
 
@@ -25,16 +30,32 @@ export const useConversationsStore = defineStore("conversations", {
     _unsubscribeAuth: null,
     _resumePromises: {},
     _endPromises: {},
+    _reportedMoveErrors: new Set(),
+    _workspaceMove: null,
   }),
 
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
+    isPwdChangePending:
+      (state) =>
+      (runtimeId, scope = getRuntimeScope()) =>
+        Boolean(
+          runtimeId &&
+          state.rows.some(
+            (row) =>
+              row.is_live &&
+              row._hostScope === scope &&
+              (row.runtime_id || row.id) === runtimeId &&
+              row.pwd_change_pending,
+          ),
+        ),
   },
 
   actions: {
     fetchAll({ force = false } = {}) {
       this._syncHostScope()
+      if (this._workspaceMove) return Promise.resolve()
       if (this._queuedFetch) return this._queuedFetch
       if (this._inflightFetch) {
         return force ? this._queueFetch() : this._inflightFetch
@@ -45,13 +66,19 @@ export const useConversationsStore = defineStore("conversations", {
     _startFetch() {
       const generation = this._fetchGeneration
       const hostScope = this._hostScope
+      const renameGeneration = useSessionRenameStore().generation
       this.loading = true
 
       const task = (async () => {
         try {
           const conversations = await sessionAPI.listOpen()
-          if (!this._ownsFetch(task, generation, hostScope)) return
+          if (
+            !this._ownsFetch(task, generation, hostScope) ||
+            renameGeneration !== useSessionRenameStore().generation
+          )
+            return
           this.rows = conversations.map((row) => mapConversation(row, hostScope))
+          this._warnMoveErrors(hostScope)
         } catch (err) {
           if (this._ownsFetch(task, generation, hostScope)) {
             console.error("Failed to fetch conversations:", err)
@@ -76,6 +103,7 @@ export const useConversationsStore = defineStore("conversations", {
       queued = (async () => {
         await current
         if (generation !== this._fetchGeneration || hostScope !== this._hostScope) return
+        this._queuedFetch = null
         return this._startFetch()
       })().finally(() => {
         if (this._queuedFetch === queued) {
@@ -85,6 +113,19 @@ export const useConversationsStore = defineStore("conversations", {
       })
       this._queuedFetch = queued
       return queued
+    },
+
+    _warnMoveErrors(hostScope) {
+      const reported = this._reportedMoveErrors
+      for (const row of this.liveRows) {
+        const error = row.pwd_change_error
+        if (!error) continue
+        const key = JSON.stringify([hostScope, row.runtime_id ?? row.id, error.code])
+        if (reported.has(key)) continue
+        reported.add(key)
+        const t = (name) => translate(useLocaleStore().current || "en", name)
+        ElMessage.warning(projectMoveMessage(t, error.code, error.detail))
+      }
     },
 
     _ownsFetch(task, generation, hostScope) {
@@ -118,7 +159,44 @@ export const useConversationsStore = defineStore("conversations", {
       this._scopeGeneration++
       this._resumePromises = {}
       this._endPromises = {}
+      this._workspaceMove = null
       if (clearRows) this.rows = []
+    },
+
+    beginWorkspaceMove(id, project) {
+      const scope = this._syncHostScope()
+      const row = this.rows.find((row) => row.id === id && row.is_live && row._hostScope === scope)
+      const snapshot = { scope, row, token: Symbol(id) }
+      this._workspaceMove = snapshot.token
+      this.applyWorkspaceMove(id, {
+        project: { id: project.id, name: project.name },
+        pwd: project.path,
+      })
+      return snapshot
+    },
+
+    finishWorkspaceMove(snapshot, rollback = false) {
+      if (this._syncHostScope() !== snapshot.scope || this._workspaceMove !== snapshot.token) return
+      this._invalidateListFetches()
+      if (rollback && snapshot.row)
+        this.rows = this.rows.map((row) => (row.id === snapshot.row.id ? snapshot.row : row))
+      this._workspaceMove = null
+    },
+
+    applyWorkspaceMove(id, move) {
+      const scope = this._syncHostScope()
+      const index = this.rows.findIndex(
+        (row) => row.id === id && row.is_live && row._hostScope === scope,
+      )
+      if (index === -1) return
+      this._invalidateListFetches()
+      this.rows[index] = {
+        ...this.rows[index],
+        pwd: move.pwd,
+        project: move.project,
+        pwd_change_pending: Boolean(move.pwd_change_pending),
+        pwd_change_error: null,
+      }
     },
 
     markRuntimeStopped(runtimeId, expectedScope = null) {
@@ -267,6 +345,7 @@ function mapConversation(data, hostScope) {
     conversation_id: data.conversation_id || data.id,
     runtime_id: data.runtime_id || null,
     saved_name: data.saved_name || null,
+    title: data.title,
     config_name: data.config_name || data.saved_name || data.id,
     type: data.type,
     status: data.status,
@@ -275,6 +354,11 @@ function mapConversation(data, hostScope) {
     node_id: data.node_id || "_host",
     creatures: data.creatures || [],
     last_active: data.last_active || null,
+    project: data.project || null,
+    turn: data.turn || null,
+    pwd_change_pending: Boolean(data.pwd_change_pending),
+    pwd_change_error: data.pwd_change_error || null,
+    _receivedAt: Date.now(),
     _hostScope: hostScope,
   }
 }

@@ -158,9 +158,11 @@ class TestSpawnTriggerRunner:
             ran.append(trigger_id)
             await asyncio.sleep(100)
 
-        manager = SimpleNamespace(_run_loop=_run_loop, _tasks={})
-        agent = SimpleNamespace(trigger_manager=manager)
         trigger = _Trigger()
+        manager = SimpleNamespace(
+            _run_loop=_run_loop, _tasks={}, _triggers={"t1": trigger}
+        )
+        agent = SimpleNamespace(trigger_manager=manager)
         channels_mod._spawn_trigger_runner(agent, "t1", trigger)
         # The outer _run coroutine is itself a task — let it run.
         await asyncio.sleep(0.05)

@@ -553,7 +553,7 @@ class SessionOutput(
                 self._begin_assistant_round()
             case "assistant_message":
                 self._finish_assistant_round(event.payload["message"])
-            case "model_recovery" | "tool_args_progress":
+            case "model_recovery" | "tool_args_progress" | "workspace_moved":
                 pass
             case "text":
                 content = event.content

@@ -2,7 +2,7 @@
   <header class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
     <div class="self-center flex items-center gap-2 min-w-0 max-w-56">
       <span class="w-2 h-2 rounded-full shrink-0" :class="running ? 'bg-aquamarine' : 'bg-warm-400'" />
-      <span class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name">{{ name }}</span>
+      <InlineName class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
     </div>
     <TabSwitcher />
     <span class="flex-1" />
@@ -13,6 +13,8 @@
 <script setup>
 import { computed } from "vue"
 
+import InlineName from "@/components/common/InlineName.vue"
+import { useSessionTitle } from "@/composables/useSessionTitle"
 import TabSwitcher from "@/components/session-v2/bar/TabSwitcher.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
@@ -21,10 +23,11 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 defineEmits(["stop"])
 
 const ctx = useSessionV2()
+const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value })
 const t = useV2T()
 const running = computed(() => ctx.instance.value?.status === "running")
 const name = computed(() => {
   const inst = ctx.instance.value
-  return inst?.config_name || inst?.creatures?.[0]?.name || ctx.instanceId.value
+  return sessionTitle.label.value || inst?.config_name || inst?.creatures?.[0]?.name || ctx.instanceId.value
 })
 </script>

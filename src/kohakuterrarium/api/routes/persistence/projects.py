@@ -8,10 +8,10 @@ from the same rows ``GET /api/sessions/open`` returns.
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
@@ -50,6 +50,25 @@ class ProjectPatchRequest(BaseModel):
     name: str | None = None
     pinned: bool = False
     hidden: bool = False
+
+
+class ProjectOrderEntry(BaseModel):
+    id: str
+    path: str | None = None
+    node: str | None = None
+
+
+class ProjectOrderRequest(BaseModel):
+    order: list[ProjectOrderEntry]
+    node: str | None = None
+    pinned: bool = False
+    include_hidden: bool = False
+
+
+class SessionOrderRequest(BaseModel):
+    order: list[
+        Annotated[str, StringConstraints(strict=True, min_length=1, max_length=255)]
+    ] = Field(max_length=10_000)
 
 
 def _user_id(user: User | None) -> int | None:
@@ -117,6 +136,65 @@ async def add_project(
         req.path,
         node=req.node,
         name=req.name,
+        user_id=_user_id(user),
+    )
+
+
+@router.put("/order")
+async def reorder_projects(
+    req: ProjectOrderRequest,
+    session_dir: Path = Depends(resolve_request_session_dir),
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
+):
+    """Replace the displayed order of one node and pin group."""
+    return await run_in_persistence_executor(
+        _with_live,
+        service,
+        session_dir,
+        projects.reorder_projects,
+        [entry.model_dump(exclude_unset=True) for entry in req.order],
+        node=req.node,
+        pinned=req.pinned,
+        include_hidden=req.include_hidden,
+        user_id=_user_id(user),
+    )
+
+
+@router.get("/{project_id}/session-order")
+async def get_session_order(
+    project_id: str,
+    session_dir: Path = Depends(resolve_request_session_dir),
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
+):
+    """Return or initialize the stored order for a project's saved sessions."""
+    return await run_in_persistence_executor(
+        _with_live,
+        service,
+        session_dir,
+        projects.get_session_order,
+        project_id,
+        user_id=_user_id(user),
+    )
+
+
+@router.put("/{project_id}/session-order")
+async def set_session_order(
+    project_id: str,
+    req: SessionOrderRequest,
+    session_dir: Path = Depends(resolve_request_session_dir),
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
+):
+    """Replace the stored order for a project's saved sessions."""
+    return await run_in_persistence_executor(
+        _with_live,
+        service,
+        session_dir,
+        projects.set_session_order,
+        project_id,
+        req.order,
         user_id=_user_id(user),
     )
 

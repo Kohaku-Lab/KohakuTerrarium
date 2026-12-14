@@ -25,6 +25,17 @@ class HistoryServiceProtocol(Protocol):
     ) -> dict: ...
 
 
+def _chat_snapshot(agent) -> list[dict] | None:
+    conversation = getattr(getattr(agent, "controller", None), "conversation", None)
+    if conversation is None:
+        return getattr(agent, "conversation_history", None)
+    messages = conversation.snapshot_messages()
+    for message in messages:
+        if message.get("metadata", {}).get("kind") != "workspace_moved":
+            message.pop("metadata", None)
+    return messages
+
+
 class LocalHistoryServiceMixin:
     async def chat_history_page(self, creature_id: str, **kwargs) -> dict:
         creature, store = self._history_source(creature_id)
@@ -33,7 +44,7 @@ class LocalHistoryServiceMixin:
             store,
             creature.name,
             session_id=creature.graph_id,
-            snapshot=getattr(creature.agent, "conversation_history", None),
+            snapshot=_chat_snapshot(creature.agent),
             is_processing=bool(creature.agent.is_processing),
             live_job_ids=tuple(sorted(agent_live_job_ids(creature.agent))),
             envelope={
@@ -51,7 +62,7 @@ class LocalHistoryServiceMixin:
             store,
             creature.name,
             session_id=creature.graph_id,
-            snapshot=getattr(creature.agent, "conversation_history", None),
+            snapshot=_chat_snapshot(creature.agent),
             **kwargs,
         )
 

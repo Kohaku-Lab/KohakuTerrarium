@@ -5,7 +5,7 @@
       <span class="text-aquamarine font-semibold leading-5 shrink-0">#</span>
       <button class="min-w-0 flex-1 text-left" @click="open(r)">
         <div class="flex items-center gap-1.5 text-[13px] text-warm-800 dark:text-warm-100 min-w-0">
-          <span class="truncate font-medium">{{ r.name }}</span>
+          <InlineName class="truncate font-medium" :value="r.name" :disabled="!ctx.canRenameChannel(r)" :rename="(name) => ctx.renameChannel(r, name)" />
           <span v-if="r.unread" class="px-1.5 rounded-full bg-amber text-white text-[9px] leading-4 font-bold shrink-0">{{ r.unread }}</span>
         </div>
         <div class="text-[11px] text-warm-400 truncate">{{ preview(r) || t("widget.channels.members", { n: r.members }) }}</div>
@@ -22,6 +22,7 @@
 <script setup>
 import { computed } from "vue"
 
+import InlineName from "@/components/common/InlineName.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { channelRows } from "@/components/session-v2/model/widgets/widgetData"

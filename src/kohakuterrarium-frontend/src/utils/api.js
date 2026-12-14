@@ -295,6 +295,14 @@ export const terrariumAPI = {
     return data
   },
 
+  async renameChannel(id, channel, name) {
+    const { data } = await api.post(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channel)}/rename`,
+      { name },
+    )
+    return data
+  },
+
   /** Remove a channel; every member is unwired and the graph may split. */
   async removeChannel(id, name) {
     const { data } = await api.delete(
@@ -836,6 +844,13 @@ export const sessionAPI = {
     const { data } = await api.delete(
       `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}`,
     )
+    return data
+  },
+
+  async moveToProject(sessionName, projectId) {
+    const { data } = await api.put(`/sessions/${encodeTarget(sessionName)}/project`, {
+      project_id: projectId,
+    })
     return data
   },
 
@@ -1562,6 +1577,27 @@ export const projectsAPI = {
     if (node) body.node = node
     if (name) body.name = name
     const { data } = await api.post("/projects", body)
+    return data
+  },
+
+  /** PUT /api/projects/order: replace the visible order of one node and pin group. */
+  async reorder({ order, node = null, pinned = false, includeHidden = false }) {
+    const { data } = await api.put("/projects/order", {
+      order,
+      node,
+      pinned,
+      include_hidden: includeHidden,
+    })
+    return data
+  },
+
+  async getSessionOrder(id) {
+    const { data } = await api.get(`/projects/${encodeURIComponent(id)}/session-order`)
+    return data
+  },
+
+  async setSessionOrder(id, order) {
+    const { data } = await api.put(`/projects/${encodeURIComponent(id)}/session-order`, { order })
     return data
   },
 

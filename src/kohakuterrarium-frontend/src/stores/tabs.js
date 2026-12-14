@@ -571,6 +571,13 @@ export const useTabsStore = defineStore("tabs", {
 
     // ─── live-attach lifecycle ────────────────────────────────
 
+    renameSavedViewer(name, title) {
+      for (const tab of Object.values(this.byId)) {
+        if (tab.kind === "session-viewer" && tab.name === name) tab.config_name = title
+      }
+      this._dirty()
+    },
+
     /** Refresh presentation fields without changing identity, placement, or focus. */
     updateSurfaceMeta(target, meta = {}) {
       let changed = false

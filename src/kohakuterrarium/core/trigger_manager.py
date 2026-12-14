@@ -296,6 +296,14 @@ class TriggerManager:
                     break
                 event = await trigger.wait_for_trigger()
                 if event:
+                    trigger_id = next(
+                        (
+                            key
+                            for key, value in self._triggers.items()
+                            if value is trigger
+                        ),
+                        trigger_id,
+                    )
                     logger.info(
                         "Trigger fired",
                         trigger_id=trigger_id,

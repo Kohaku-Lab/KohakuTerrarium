@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -20,11 +21,13 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.studio.persistence import workspace_move as move
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     build_view,
     live_locations,
 )
+from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
@@ -33,7 +36,9 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
 
+logger = get_logger(__name__)
 router = APIRouter()
 
 
@@ -63,6 +68,7 @@ def _live_rows(
     live_conversation_ids: set[str] = set()
     used_ids: set[str] = set()
     groups = cluster_groups(service)
+    engine = host_engine_or_none(service)
     meta_registry = lifecycle.meta_for(service)
 
     for listing in lifecycle.list_sessions(service):
@@ -112,6 +118,16 @@ def _live_rows(
             or session.has_root
             or len(session.creatures) > 1
         )
+        movement = move.live_move_state(engine, listing.session_id)
+        pwd = (
+            movement.pwd
+            if movement and movement.pending
+            else (
+                str(meta.get("pwd") or session.pwd or "")
+                if movement
+                else session.pwd or str(meta.get("pwd") or "")
+            )
+        )
         rows.append(
             {
                 "id": row_id,
@@ -122,7 +138,14 @@ def _live_rows(
                 "type": "terrarium" if is_terrarium else "creature",
                 "status": "running",
                 "is_live": True,
-                "pwd": session.pwd or str(meta.get("pwd", "") or ""),
+                "pwd": pwd,
+                "pwd_exists": (
+                    (not pwd or os.path.isdir(pwd))
+                    if not normalize_node(listing.node_id)
+                    else None
+                ),
+                "pwd_change_pending": bool(movement and movement.pending),
+                "pwd_change_error": movement.error if movement else None,
                 "node_id": listing.node_id,
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
@@ -143,14 +166,22 @@ def _dormant_row(row: dict[str, Any]) -> dict[str, Any]:
         "conversation_id": conversation_id,
         "runtime_id": None,
         "saved_name": saved_name,
+        "title": str(row.get("title") or ""),
         "config_name": display_name,
         "type": ("terrarium" if row.get("config_type") == "terrarium" else "creature"),
         "status": str(row.get("status", "") or "paused"),
         "is_live": False,
         "pwd": str(row.get("pwd", "") or ""),
+        "pwd_exists": (
+            None
+            if normalize_node(row.get("node_id"))
+            else not row.get("pwd") or os.path.isdir(row["pwd"])
+        ),
         "node_id": str(row.get("node_id", "") or "_host"),
         "creatures": [{"name": agent} for agent in agents],
         "last_active": str(row.get("last_active", "") or ""),
+        "pwd_change_pending": row.get("pwd_change_pending", False),
+        "pwd_change_error": row.get("pwd_change_error"),
     }
 
 
@@ -339,6 +370,74 @@ def build_open_rows_with_projects(
     return rows
 
 
+def _fold_turn(turns: list[dict | None]) -> dict | None:
+    if not turns or None in turns:
+        return None
+    for state in ("running", "waiting"):
+        active = [turn for turn in turns if turn["state"] == state]
+        if active:
+            return min(active, key=lambda turn: turn["started_at"] or "\uffff")
+    priority = {"idle": 0, "completed": 1, "interrupted": 2, "failed": 3}
+    terminal = max(
+        turns,
+        key=lambda turn: (turn["ended_at"] or "", priority.get(turn["state"], -1)),
+    )
+    return terminal if terminal["state"] in priority else None
+
+
+async def _node_turns(
+    service: TerrariumService, node: str | None = None
+) -> dict[str, list]:
+    by_graph: dict[str, list] = {}
+    try:
+        worker = service if node is None else service.service_for(node)
+        creatures = await asyncio.wait_for(worker.list_creatures(), 1.0)
+    except Exception:
+        return by_graph
+    for creature in creatures:
+        by_graph.setdefault(creature.graph_id, []).append(creature.turn)
+    return by_graph
+
+
+async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
+    live = [row for row in rows if row["is_live"]]
+    if not live:
+        return
+    if host_engine_or_none(service) is None:
+        groups = cluster_groups(service)
+        locations = {
+            graph: node
+            for link in getattr(service, "_cluster_links", ())
+            for node, graph in link
+        }
+        for row in live:
+            locations[row["runtime_id"]] = row["node_id"]
+        members = [groups.get(row["runtime_id"], {row["runtime_id"]}) for row in live]
+        nodes = tuple({locations[graph] for group in members for graph in group})
+        snapshots = dict(
+            zip(
+                nodes,
+                await asyncio.gather(*(_node_turns(service, node) for node in nodes)),
+            )
+        )
+        turns = [
+            _fold_turn(
+                [
+                    turn
+                    for graph in group
+                    for turn in snapshots[locations[graph]].get(graph, [None])
+                ]
+            )
+            for group in members
+        ]
+    else:
+        snapshot = await _node_turns(service)
+        turns = [_fold_turn(snapshot.get(row["runtime_id"], [])) for row in live]
+    now = datetime.now(timezone.utc).isoformat()
+    for row, turn in zip(live, turns):
+        row["turn"] = {**turn, "now": now} if turn is not None else None
+
+
 @router.get("/open")
 async def list_open_sessions(
     session_dir: Path = Depends(resolve_request_session_dir),
@@ -346,9 +445,17 @@ async def list_open_sessions(
     user: User | None = Depends(get_optional_user),
 ):
     """Return conversations that are live or not explicitly ended by the user."""
-    return await run_in_persistence_executor(
+    rows = await run_in_persistence_executor(
         build_open_rows_with_projects,
         service,
         session_dir,
         user.id if user is not None else None,
     )
+    try:
+        await _attach_turns(service, rows)
+    except Exception:
+        logger.warning("Failed to attach open session turns", exc_info=True)
+        for row in rows:
+            if row["is_live"]:
+                row["turn"] = None
+    return rows

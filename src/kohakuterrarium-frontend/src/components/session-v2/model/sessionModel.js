@@ -36,6 +36,7 @@ export function conversationOptions(instance, rootName = null) {
   const out = creatures.map((c) => ({
     key: tabKeyFor(c.name, rootName),
     kind: "creature",
+    creature: c,
     name: c.name,
     status: creatureStatus(c),
     privileged: isPrivileged(c),
@@ -44,6 +45,7 @@ export function conversationOptions(instance, rootName = null) {
     out.push({
       key: `ch:${ch.name}`,
       kind: "channel",
+      channel: ch,
       name: ch.name,
       status: null,
       privileged: false,

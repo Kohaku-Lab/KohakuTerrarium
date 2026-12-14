@@ -5,10 +5,10 @@
     <div class="px-4 py-3 flex items-center gap-3 shrink-0">
       <button class="btn-secondary" @click="goBack"><span class="i-carbon-arrow-left mr-1" /> Back</button>
       <div class="min-w-0 flex-1">
-        <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</h1>
+        <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
         <p class="text-secondary text-xs truncate">
           <template v-if="detail.meta">
-            {{ detail.meta.config_type || "session" }} · v{{ detail.meta.format_version || 1 }}
+            {{ detail.meta.config_type || "session" }} · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}
             <span v-if="detail.meta.last_active"> · {{ t("sessionViewer.overview.lastActive") }}: {{ formatDate(detail.meta.last_active) }}</span>
           </template>
           <template v-else>—</template>
@@ -34,7 +34,7 @@
       <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
         <!-- Tree pane (collapses on small screens) -->
         <div class="hidden lg:block min-h-0 overflow-hidden">
-          <SessionTreePane />
+          <SessionTreePane :display-name="displayName" />
         </div>
         <!-- Tab content -->
         <div class="min-h-0 overflow-hidden">
@@ -46,12 +46,13 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, ref, watch } from "vue"
+import { computed, onUnmounted, provide, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import SessionDetail from "@/components/sessions/SessionDetail.vue"
 import SessionTreePane from "@/components/sessions/SessionTreePane.vue"
 import { provideScope } from "@/composables/useScope"
+import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/composables/useSavedSessionTitle"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { drivesAPI } from "@/utils/drivesApi"
 import { useI18n } from "@/utils/i18n"
@@ -85,6 +86,15 @@ provideScope(sessionName.value)
 // descendants resolve. (Same-component caveat documented in
 // ``useScope.js``.)
 const detail = useSessionDetailStore(sessionName.value)
+const displayName = useSavedSessionTitle(
+  () => sessionName.value,
+  () => detail.meta?.name || detail.meta?.config_name || detail.meta?.agents?.[0] || "",
+  (title) => {
+    if (detail.name === sessionName.value && detail.meta) detail.meta.name = title
+  },
+)
+
+provide(SAVED_SESSION_TITLE, displayName)
 
 // Only surface the Drives tab when the session actually recorded Drives —
 // a session with none must look byte-identical to today (no new chrome).

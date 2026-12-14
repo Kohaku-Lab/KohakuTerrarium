@@ -6,6 +6,14 @@ import TabItem from "@/components/shell/TabItem.vue"
 import { tabMenuItems } from "@/components/shell/tabMenu"
 import { actions, clearActions, registerAction } from "@/ext/actions"
 import { useTabsStore } from "@/stores/tabs"
+import { useConversationsStore } from "@/stores/conversations"
+import { useProjectsStore } from "@/stores/projects"
+import { sessionAPI } from "@/utils/api"
+import SessionBar from "@/components/session-v2/bar/SessionBar.vue"
+import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { defineComponent, h, ref } from "vue"
+import RailItem from "./RailItem.vue"
+import RailProjectSession from "./rail/RailProjectSession.vue"
 import { CHOICE_EVENT, nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 
 const t = (key) => key
@@ -101,6 +109,116 @@ describe("TabItem in the Tauri shell", () => {
       global: { stubs: { TabContextMenu: { template: '<div data-test="web-menu" />' } } },
     })
   }
+
+  it("middle-clicks the session name to close only outside editing and preserves input caret clicks", async () => {
+    const wrapper = mountTab({
+      id: "saved",
+      kind: "session-viewer",
+      name: "saved",
+      config_name: "Saved",
+    })
+    try {
+      await wrapper.get(".truncate").trigger("mousedown", { button: 1 })
+      expect(wrapper.emitted("close")).toHaveLength(1)
+      await wrapper.get("button.i-carbon-close").trigger("mousedown", { button: 1 })
+      expect(wrapper.emitted("close")).toHaveLength(2)
+      await wrapper.get(".truncate").trigger("dblclick")
+      await wrapper.get(".truncate").trigger("mousedown", { button: 1 })
+      await wrapper.get("input").trigger("mousedown", { button: 1 })
+      expect(wrapper.emitted("close")).toHaveLength(2)
+      const caretClick = new Event("pointerdown", { bubbles: true, cancelable: true })
+      wrapper.get("input").element.dispatchEvent(caretClick)
+      expect(caretClick.defaultPrevented).toBe(false)
+      const chromeClick = new Event("pointerdown", { bubbles: true, cancelable: true })
+      wrapper.get(".group").element.dispatchEvent(chromeClick)
+      expect(chromeClick.defaultPrevented).toBe(true)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  it("renames only session tabs without dragging, activating or closing, and updates the header and rail", async () => {
+    const conversations = useConversationsStore()
+    conversations.rows = [
+      { id: "c", runtime_id: "sid", saved_name: "saved", config_name: "Config", is_live: true },
+    ]
+    const projects = useProjectsStore()
+    projects.sessions = { p: { rows: [{ name: "saved" }] } }
+    const setTitle = vi.spyOn(sessionAPI, "setTitle").mockResolvedValue({ data: {} })
+    const wrapper = mountTab({
+      id: "attach:sid",
+      kind: "attach",
+      target: "sid",
+      config_name: "Config",
+    })
+    const Host = defineComponent({
+      setup() {
+        provideSessionV2(
+          createSessionV2({
+            instance: ref({ config_name: "Config" }),
+            instanceId: ref("sid"),
+            chat: {},
+          }),
+        )
+      },
+      render: () => h(SessionBar),
+    })
+    const header = mount(Host)
+    const rail = mount(RailItem, { props: { instance: conversations.rows[0], label: "Config" } })
+    const savedRail = mount(RailProjectSession, { props: { session: projects.sessions.p.rows[0] } })
+    try {
+      await wrapper.get(".truncate").trigger("click")
+      expect(wrapper.emitted("activate")).toHaveLength(1)
+      await wrapper.get(".truncate").trigger("dblclick")
+      expect(wrapper.get(".group").attributes("draggable")).toBe("false")
+      await wrapper.get("input").trigger("click")
+      await wrapper.get("input").trigger("mousedown", { button: 1 })
+      await wrapper.get(".group").trigger("mousedown", { button: 1 })
+      await wrapper.get("button.i-carbon-close").trigger("click")
+      expect(wrapper.emitted("activate")).toHaveLength(1)
+      expect(wrapper.emitted("close")).toBeUndefined()
+      await wrapper.get("input").setValue("Shared title")
+      await wrapper.get("input").trigger("keydown", { key: "Enter" })
+      expect(wrapper.find("input").exists()).toBe(false)
+      await flushPromises()
+      expect(setTitle).toHaveBeenCalledExactlyOnceWith("saved", "Shared title")
+      expect(wrapper.text()).toContain("Shared title")
+      expect(header.text()).toContain("Shared title")
+      expect(rail.text()).toContain("Shared title")
+      await wrapper.setProps({ tab: { id: "saved", kind: "session-viewer", name: "saved" } })
+      await wrapper.get(".truncate").trigger("dblclick")
+      expect(wrapper.find("input").exists()).toBe(true)
+      await wrapper.get("input").trigger("keydown", { key: "Escape" })
+      await savedRail.get(".text-warm-700").trigger("dblclick")
+      await savedRail.get("input").setValue("Rail title")
+      await savedRail.get("input").trigger("keydown", { key: "Enter" })
+      await flushPromises()
+      expect(wrapper.text()).toContain("Rail title")
+      expect(header.text()).toContain("Rail title")
+      expect(rail.text()).toContain("Rail title")
+      await wrapper.setProps({
+        tab: { id: "unknown", kind: "attach", target: "unknown", config_name: "Unnamed" },
+      })
+      await wrapper.get(".truncate").trigger("dblclick")
+      expect(wrapper.find("input").exists()).toBe(false)
+      expect(wrapper.text()).toContain("Unnamed")
+      await wrapper.setProps({
+        tab: { id: "inspector:sid", kind: "inspector", target: "sid", config_name: "Config" },
+      })
+      await wrapper.get(".truncate").trigger("dblclick")
+      expect(wrapper.get("input").element.value).toBe("Rail title")
+      await wrapper.get("input").trigger("keydown", { key: "Escape" })
+      await wrapper.setProps({ tab: { id: "settings", kind: "settings" } })
+      await wrapper.get(".truncate").trigger("dblclick")
+      expect(wrapper.find("input").exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      header.unmount()
+      rail.unmount()
+      savedRail.unmount()
+      setTitle.mockRestore()
+    }
+  })
 
   it("shows the system menu and runs the chosen command", async () => {
     const invoke = vi.fn(async () => true)

@@ -30,6 +30,7 @@ describe("phone conversations", () => {
       {
         key: "root",
         kind: "creature",
+        creature: INSTANCE.creatures[1],
         name: "lead",
         status: "running",
         privileged: true,
@@ -41,6 +42,7 @@ describe("phone conversations", () => {
       {
         key: "worker",
         kind: "creature",
+        creature: INSTANCE.creatures[0],
         name: "worker",
         status: "running",
         privileged: false,
@@ -52,6 +54,7 @@ describe("phone conversations", () => {
       {
         key: "idle",
         kind: "creature",
+        creature: INSTANCE.creatures[2],
         name: "idle",
         status: "stopped",
         privileged: false,
@@ -63,6 +66,7 @@ describe("phone conversations", () => {
       {
         key: "ch:tasks",
         kind: "channel",
+        channel: INSTANCE.channels[0],
         name: "tasks",
         status: null,
         privileged: false,

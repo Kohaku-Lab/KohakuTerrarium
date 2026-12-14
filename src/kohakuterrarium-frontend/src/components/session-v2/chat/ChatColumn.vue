@@ -12,7 +12,7 @@
           <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
           <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
         </div>
-        <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" @show-pending="viewport.scrollToMessage" />
+        <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" />
       </div>
     </div>
     <div v-if="empty" class="flex-1 min-h-0" />
@@ -69,7 +69,8 @@ watch(
 )
 
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: ctx.column.scrollPositions })
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: ctx.column.attachments, onSent: () => viewport.followAfterSend() })
+const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: ctx.column.attachments, movePending, onSent: () => viewport.followAfterSend() })
 
 const columnEl = ref(null)
 const composerAreaEl = ref(null)
@@ -163,7 +164,7 @@ const {
 } = useFileDropHint((dropped) => composer.composerEl.value?.addFiles?.(dropped, undefined, "drop"))
 
 useDesktopFileDrop(columnEl, {
-  enabled: () => !!tabKey.value,
+  enabled: () => !!tabKey.value && !movePending.value,
   onHover: (value) => (dragOver.value = value),
   onPaths: (paths) => {
     const box = composer.composerEl.value?.textarea

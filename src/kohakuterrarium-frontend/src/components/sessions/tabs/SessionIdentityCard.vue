@@ -2,7 +2,7 @@
   <div class="card p-4 flex flex-col gap-2" data-test="viewer-identity">
     <div class="flex flex-wrap items-start gap-2">
       <div class="min-w-48 flex-1">
-        <div class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="viewer-title">{{ info.title || sessionName }}</div>
+        <div class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="viewer-title">{{ displayName }}</div>
         <div class="text-[12px] text-warm-600 dark:text-warm-300" data-test="viewer-summary">
           <span v-if="info.summary">{{ info.summary }}</span>
           <span v-else class="italic text-warm-400">{{ t("sessionViewer.overview.noSummary") }}</span>
@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="kt-identity-actions flex flex-wrap items-center gap-2">
-        <el-button size="small" plain data-test="viewer-rename" @click="act(renameSession(t, sessionName, info.title))"><span class="i-carbon-edit mr-1" />{{ t("lab.history.rename") }}</el-button>
+        <el-button size="small" plain data-test="viewer-rename" @click="act(renameSession(t, sessionName, displayName))"><span class="i-carbon-edit mr-1" />{{ t("lab.history.rename") }}</el-button>
         <el-button size="small" plain data-test="viewer-edit-summary" @click="act(editSummary(t, sessionName, info.summary))"><span class="i-carbon-text-short-paragraph mr-1" />{{ t("lab.history.editSummary") }}</el-button>
         <el-button size="small" plain :loading="regenerating" data-test="viewer-regenerate" @click="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-button>
       </div>
@@ -21,11 +21,12 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from "vue"
+import { inject, onMounted, ref, watch } from "vue"
 
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
 import { editSummary, regenerateSummary, renameSession } from "@/components/shell/history/sessionLabelActions"
 import { sessionAPI } from "@/utils/api"
+import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/composables/useSavedSessionTitle"
 import { useI18n } from "@/utils/i18n"
 
 /**
@@ -38,6 +39,14 @@ const props = defineProps({
 
 const { t } = useI18n()
 const info = ref({})
+const localTitle = useSavedSessionTitle(
+  () => props.sessionName,
+  () => info.value.title,
+  (title) => {
+    info.value = { ...info.value, title }
+  },
+)
+const displayName = inject(SAVED_SESSION_TITLE, localTitle)
 const reload = ref(0)
 const regenerating = ref(false)
 

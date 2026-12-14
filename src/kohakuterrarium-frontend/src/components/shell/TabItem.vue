@@ -1,10 +1,12 @@
 <template>
-  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 text-xs border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :draggable="true" @click="$emit('activate')" @mousedown.middle.prevent="onMiddleClick" @dragstart="onDragStart" @dragend="onDragEnd" @dragover.prevent @drop.stop.prevent="$emit('drop', $event)" @contextmenu.prevent="onContextMenu">
+  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 text-xs border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :draggable="!editingName" @pointerdown="blockEditingPointer" @click="activate" @mousedown.middle.prevent="onMiddleClick" @dragstart="onDragStart" @dragend="onDragEnd" @dragover.prevent @drop.stop.prevent="!editingName && $emit('drop', $event)" @contextmenu.prevent="onContextMenu">
     <span :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="text-sm shrink-0" />
-    <span class="truncate max-w-32">{{ label }}</span>
+    <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
+    <span v-else class="truncate max-w-32">{{ label }}</span>
+    <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
     <span v-if="badge" class="text-xs font-bold" :title="badge === '!' ? 'pending attention' : 'completed attention'">{{ badge }}</span>
     <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :title="t('shell.tab.refreshTip')" @click.stop="onRefresh" />
-    <button v-if="!isDashboard" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" @click.stop="$emit('close')" />
+    <button v-if="!isDashboard" :disabled="editingName" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" @click.stop="close" />
   </div>
 
   <TabContextMenu v-if="menuOpen" :tab="tab" :position="menuPos" :index="tabIndex" :total="totalTabs" @close="menuOpen = false" @refresh="onRefresh" @close-tab="$emit('close')" @close-left="closeLeft" @close-right="closeRight" @close-others="closeOthers" @close-all="closeAll" />
@@ -13,6 +15,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import InlineName from "@/components/common/InlineName.vue"
+import { useSessionTitle } from "@/composables/useSessionTitle"
 import TabContextMenu from "@/components/shell/TabContextMenu.vue"
 import { tabMenuItems } from "@/components/shell/tabMenu"
 import { runActionMenuId } from "@/ext/actions"
@@ -39,6 +43,23 @@ const props = defineProps({
 const emit = defineEmits(["activate", "close", "drop"])
 
 const tabs = useTabsStore()
+const editingName = ref(false)
+const isSession = computed(() => ["attach", "inspector", "session-viewer"].includes(props.tab.kind))
+const sessionTitle = useSessionTitle({
+  target: () => (isSession.value && props.tab.kind !== "session-viewer" ? props.tab.target : null),
+  savedName: () => (props.tab.kind === "session-viewer" ? props.tab.name : null),
+})
+function blockEditingPointer(event) {
+  if (!editingName.value || event.target?.closest?.("[data-test=inline-name-input]")) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+function activate() {
+  if (!editingName.value) emit("activate")
+}
+function close() {
+  if (!editingName.value) emit("close")
+}
 const prefs = useAttentionPrefs()
 const drag = useSplitDrag()
 const attentionTick = ref(0)
@@ -67,6 +88,10 @@ const tabIndex = computed(() => tabs.tabs.findIndex((t) => t.id === props.tab.id
 const totalTabs = computed(() => tabs.tabs.length)
 
 function onDragStart(ev) {
+  if (editingName.value) {
+    ev.preventDefault()
+    return
+  }
   if (props.groupId) {
     // Group member → typed payload (sets text/plain too) so the tab
     // can be moved or split across macro tab-groups.
@@ -78,6 +103,7 @@ function onDragStart(ev) {
 }
 
 function onDragEnd(ev) {
+  if (editingName.value) return
   if (props.tab.kind !== "attach" || !popoutWindowsSupported() || !endedOutsideWindow(ev)) return
   void moveTabToWindow(props.tab, dragOutPosition(ev))
 }
@@ -105,6 +131,7 @@ function runMenuChoice(id) {
 }
 
 async function onContextMenu(ev) {
+  if (editingName.value) return
   const position = contextMenuAnchor(ev)
   if (nativeMenuSupported()) {
     const items = tabMenuItems({
@@ -121,6 +148,7 @@ async function onContextMenu(ev) {
 }
 
 function onMiddleClick() {
+  if (editingName.value) return
   // Dashboard never closes. Other tabs use middle-click as a quick
   // close gesture (matches every browser tab strip).
   if (isDashboard.value) return
@@ -166,6 +194,11 @@ const iconClass = computed(
     "i-carbon-circle",
 )
 
+const sessionLabel = computed(() => {
+  if (sessionTitle.label.value) return sessionTitle.label.value
+  if (props.tab.kind === "session-viewer") return props.tab.config_name || props.tab.name || "session"
+  return props.tab.config_name ?? props.tab.target ?? (props.tab.kind === "inspector" ? "agent" : "attach")
+})
 const label = computed(() => {
   // Tab labels mix UI chrome ("Dashboard", "Catalog", section
   // suffixes like "watch" / "creature") with user data (config_name,

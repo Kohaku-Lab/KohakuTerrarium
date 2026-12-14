@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { flushPromises, mount } from "@vue/test-utils"
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { createRouter, createMemoryHistory } from "vue-router"
 
@@ -9,6 +9,12 @@ vi.mock("@/utils/api", () => ({
     list: vi.fn().mockResolvedValue({ sessions: [], total: 0 }),
     listActive: vi.fn().mockResolvedValue([]),
     listOpen: vi.fn().mockResolvedValue([]),
+  },
+  projectsAPI: {
+    getSessionOrder: vi.fn().mockResolvedValue({ order: [] }),
+    list: vi
+      .fn()
+      .mockResolvedValue({ projects: [{ id: "work", name: "Work", path: "/work", exists: true }] }),
   },
   runtimeGraphAPI: { snapshot: vi.fn().mockResolvedValue({ graphs: [] }) },
   configAPI: { listCreatures: vi.fn(), listTerrariums: vi.fn(), getServerInfo: vi.fn() },
@@ -40,13 +46,18 @@ vi.mock("@/components/studio/app/rail/StudioRailNav.vue", () => ({
   default: { template: "<div data-test='studio-rail-stub' />" },
 }))
 
+import CompactHeader from "./CompactHeader.vue"
 import MacroShell from "./MacroShell.vue"
 import RailItem from "./RailItem.vue"
+import RailPane from "./RailPane.vue"
 import TabGroupContainer from "./TabGroupContainer.vue"
 import { useTabsStore } from "@/stores/tabs"
 import { useConversationsStore } from "@/stores/conversations"
 import { sessionAPI } from "@/utils/api"
 import { tabKinds, inspectorInnerTabs, railGroups } from "@/stores/tabKindRegistry"
+import { _resetAppModeForTests } from "@/components/shell/rail/useAppMode"
+
+enableAutoUnmount(afterEach)
 
 let storage
 
@@ -54,7 +65,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   sessionAPI.listActive.mockResolvedValue([])
   sessionAPI.listOpen.mockResolvedValue([])
-  storage = new Map()
+  sessionAPI.list.mockImplementation(async ({ project } = {}) => ({
+    sessions:
+      project === "work" ? [{ name: "graph-1", title: "swe-graph", type: "terrarium" }] : [],
+  }))
+  storage = new Map([["kt.rail.projects.expanded", '["work"]']])
   vi.stubGlobal("localStorage", {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null),
     setItem: (k, v) => storage.set(k, String(v)),
@@ -66,6 +81,7 @@ beforeEach(() => {
     key: (i) => Array.from(storage.keys())[i] ?? null,
   })
   setActivePinia(createPinia())
+  _resetAppModeForTests()
   tabKinds.clear()
   inspectorInnerTabs.clear()
   railGroups.clear()
@@ -98,7 +114,7 @@ describe("MacroShell — render", () => {
     expect(wrapper.text()).not.toContain("Extensions")
     expect(wrapper.text()).toContain("Studio")
     expect(wrapper.text()).toContain("Settings")
-    expect(wrapper.text()).toContain("Nothing running.")
+    expect(wrapper.findComponent(RailPane).exists()).toBe(true)
     expect(wrapper.text()).not.toContain("Pinned")
   })
 
@@ -114,7 +130,7 @@ describe("MacroShell — render", () => {
     expect(tabs.tabs.some((t) => t.kind === "dashboard")).toBe(true)
   })
 
-  it("renders only live conversations in the rail", async () => {
+  it("renders assigned live and dormant conversations inside their project", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
     const rows = [
@@ -123,6 +139,7 @@ describe("MacroShell — render", () => {
         runtime_id: "agent-1",
         is_live: true,
         config_name: "alice",
+        project: { id: "work" },
         type: "creature",
         status: "running",
       },
@@ -132,6 +149,7 @@ describe("MacroShell — render", () => {
         saved_name: "graph-1",
         is_live: false,
         config_name: "swe-graph",
+        project: { id: "work" },
         type: "terrarium",
         status: "paused",
       },
@@ -142,10 +160,11 @@ describe("MacroShell — render", () => {
       global: { plugins: [router] },
     })
     await router.isReady()
-    const items = wrapper.findAllComponents(RailItem)
-    expect(items).toHaveLength(1)
-    expect(wrapper.text()).toContain("alice")
-    expect(wrapper.text()).not.toContain("swe-graph")
+    await flushPromises()
+    const project = wrapper.get('[data-test="project-work"]')
+    expect(project.findAllComponents(RailItem)).toHaveLength(1)
+    expect(project.text()).toMatch(/alice.*swe-graph/)
+    expect(wrapper.getComponent(RailPane).text()).not.toContain("Nothing running.")
   })
 })
 
@@ -160,19 +179,19 @@ describe("MacroShell — Studio mode", () => {
     await flushPromises()
     expect(wrapper.find("[data-test='studio-app-stub']").exists()).toBe(true)
     expect(wrapper.find("[data-test='studio-rail-stub']").exists()).toBe(true)
-    expect(wrapper.text()).not.toContain("Nothing running.")
+    expect(wrapper.getComponent(RailPane).find('[data-test="rail-projects"]').exists()).toBe(false)
     expect(wrapper.findComponent(TabGroupContainer).exists()).toBe(false)
     await wrapper.find("[data-test='rail-settings']").trigger("click")
     await flushPromises()
     expect(useAppMode().appMode.value).toBe("terrarium")
     expect(useTabsStore().activeId).toBe("settings")
     expect(wrapper.find("[data-test='studio-app-stub']").exists()).toBe(false)
-    expect(wrapper.text()).toContain("Nothing running.")
+    expect(wrapper.findComponent(RailPane).exists()).toBe(true)
   })
 })
 
 describe("MacroShell — density branch", () => {
-  it("renders CompactShell (not RailPane) at compact density", async () => {
+  it("uses the same project rail in the compact drawer without the removed sections", async () => {
     // Narrow viewport BEFORE the composable initializes.
     window.innerWidth = 600
     const { _resetDensityForTests } = await import("@/composables/useDensity")
@@ -183,10 +202,13 @@ describe("MacroShell — density branch", () => {
       global: { plugins: [router] },
     })
     await router.isReady()
-    // CompactShell renders a hamburger + density-override button; the
-    // regular shell renders the BrandMark with full "Kohaku Terrarium"
-    // text and rail group entries like "Nothing running.".
-    expect(wrapper.text()).not.toContain("Nothing running.")
+    await flushPromises()
+    expect(wrapper.findComponent(RailPane).exists()).toBe(false)
+    await wrapper.getComponent(CompactHeader).get("button").trigger("click")
+    await flushPromises()
+    const drawerRail = wrapper.getComponent(RailPane)
+    expect(drawerRail.find('[data-test="project-work"]').exists()).toBe(true)
+    expect(drawerRail.text()).not.toMatch(/Nothing running\.|No project/)
 
     // Restore for downstream tests.
     window.innerWidth = 1024
@@ -203,7 +225,7 @@ describe("MacroShell — density branch", () => {
       global: { plugins: [router] },
     })
     await router.isReady()
-    expect(wrapper.text()).toContain("Nothing running.")
+    expect(wrapper.findComponent(RailPane).exists()).toBe(true)
   })
 })
 
@@ -217,6 +239,7 @@ describe("MacroShell — surface indicators", () => {
         runtime_id: "agent-1",
         is_live: true,
         config_name: "alice",
+        project: { id: "work" },
         type: "creature",
         status: "running",
       },
@@ -227,6 +250,7 @@ describe("MacroShell — surface indicators", () => {
       global: { plugins: [router] },
     })
     await router.isReady()
+    await flushPromises()
     const tabs = useTabsStore()
     const railItem = wrapper.findComponent(RailItem)
     // Find the [C] button (first surface indicator)
@@ -249,6 +273,7 @@ describe("MacroShell — surface indicators", () => {
         runtime_id: "agent-1",
         is_live: true,
         config_name: "alice",
+        project: { id: "work" },
         type: "creature",
         status: "running",
       },
@@ -259,6 +284,7 @@ describe("MacroShell — surface indicators", () => {
       global: { plugins: [router] },
     })
     await router.isReady()
+    await flushPromises()
     const tabs = useTabsStore()
     const railItem = wrapper.findComponent(RailItem)
     const iBtn = railItem.findAll("button").find((b) => b.text() === "I")
@@ -267,7 +293,7 @@ describe("MacroShell — surface indicators", () => {
     expect(tabs.surfaceTabsForTarget("agent-1").inspector).toBeDefined()
   })
 
-  it("does not render dormant conversations in the rail", async () => {
+  it("does not render unassigned dormant conversations in the rail", async () => {
     const router = makeRouter()
     const conversations = useConversationsStore()
     const rows = [

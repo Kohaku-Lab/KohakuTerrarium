@@ -18,6 +18,23 @@ from kohakuterrarium.session.history.paging import (
 )
 
 
+def _snapshot_rows(messages: list[dict]) -> list[dict]:
+    """Expose workspace notice identity in chat snapshots."""
+    rows = []
+    for message in messages:
+        metadata = message.get("metadata")
+        if isinstance(metadata, dict) and metadata.get("kind") == "workspace_moved":
+            row = dict(message)
+            row.pop("metadata")
+            row["kind"] = "workspace_moved"
+            event_id = metadata.get("event_id")
+            if isinstance(event_id, int):
+                row["event_id"] = event_id
+            message = row
+        rows.append(message)
+    return rows
+
+
 def history_page(
     store: Any,
     target: str,
@@ -55,7 +72,7 @@ def history_page(
                 else store.load_conversation(target) or []
             )
             page = page_snapshot(
-                messages,
+                _snapshot_rows(messages),
                 target=target,
                 session_id=session_id,
                 envelope=envelope,
@@ -100,6 +117,7 @@ def history_detail(
         snapshot = (
             snapshot if snapshot is not None else store.load_conversation(name) or []
         )
+        snapshot = _snapshot_rows(snapshot)
         identity = _record_fingerprint([identity, _record_fingerprint(snapshot)])
     if history_id != identity or cursor.history_id != identity:
         raise ConflictError("history identity changed; reload history")
@@ -107,7 +125,7 @@ def history_detail(
     pattern = (
         r"(?:0|[1-9][0-9]*)"
         if indexed
-        else re.escape(name) + (r":e[0-9]+" if stream == "events" else r":m[0-9]+")
+        else (re.escape(name) + r":e[0-9]+" if stream == "events" else r".*:m[0-9]+")
     )
     if re.fullmatch(pattern, cursor.ref) is None:
         raise HistoryPagingError("invalid physical detail reference")
@@ -125,6 +143,12 @@ def history_detail(
         raise NotFoundError("history record unavailable") from exc
     if not isinstance(record, dict):
         raise NotFoundError("history record unavailable")
+    if (
+        stream == "channel"
+        and not indexed
+        and cursor.ref not in store.get_channel_message_keys(name)
+    ):
+        raise HistoryPagingError("invalid physical detail reference")
     if (
         cursor.fingerprint != _unavailable_fingerprint(cursor.ref)
         and _record_fingerprint(record) != cursor.fingerprint

@@ -21,7 +21,7 @@
       <!-- Focus -->
       <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-iolite/10 border border-iolite/30">
         <div class="w-1.5 h-1.5 rounded-full bg-iolite shrink-0" />
-        <span class="font-mono text-[12px] text-iolite truncate">{{ focus.label || focus.id }}</span>
+        <span class="font-mono text-[12px] text-iolite truncate" :title="detail.name" data-test="tree-focus">{{ displayName || focus.title || focus.label || focus.id }}</span>
       </div>
 
       <!-- Forked children -->
@@ -55,6 +55,8 @@ import { useRouter } from "vue-router"
 
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { useI18n } from "@/utils/i18n"
+
+defineProps({ displayName: { type: String, default: "" } })
 
 const { t } = useI18n()
 const router = useRouter()

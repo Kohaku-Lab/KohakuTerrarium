@@ -25,7 +25,12 @@ from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
-from kohakuterrarium.errors import ConflictError, KTError, NotFoundError
+from kohakuterrarium.errors import (
+    ConflictError,
+    KTError,
+    NotFoundError,
+    WorkspaceMoveError,
+)
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
     DriveError,
@@ -111,6 +116,7 @@ from kohakuterrarium.api.routes.persistence import saved as persistence_saved
 from kohakuterrarium.api.routes.persistence import subagents as persistence_subagents
 from kohakuterrarium.api.routes.persistence import (
     summary_edit as persistence_summary_edit,
+    workspace_move as persistence_workspace_move,
 )
 from kohakuterrarium.api.routes.persistence import viewer as persistence_viewer
 from kohakuterrarium.api.routes.persistence import saved_drives as persistence_drives
@@ -383,7 +389,10 @@ def kt_error_status(exc: KTError) -> int:
 async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     _ = request
-    return JSONResponse(status_code=kt_error_status(exc), content={"detail": str(exc)})
+    content = (
+        exc.payload() if isinstance(exc, WorkspaceMoveError) else {"detail": str(exc)}
+    )
+    return JSONResponse(status_code=kt_error_status(exc), content=content)
 
 
 def drive_error_status(exc: DriveError) -> int:
@@ -606,6 +615,9 @@ def create_app(
     )
     app.include_router(
         persistence_summary_edit.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        persistence_workspace_move.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_subagents.router, prefix="/api/sessions", tags=["sessions"]

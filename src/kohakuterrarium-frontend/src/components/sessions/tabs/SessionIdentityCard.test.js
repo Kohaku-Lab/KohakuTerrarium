@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
@@ -29,7 +30,9 @@ const mountCard = () =>
   mount(SessionIdentityCard, { props: { sessionName: "pair_ab12" }, global: { stubs } })
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   vi.clearAllMocks()
+  api.setTitle.mockResolvedValue({ title: "Triage" })
   api.getExchanges.mockResolvedValue({
     title: "Nightly triage",
     summary: "Triaging CI",
@@ -64,6 +67,14 @@ describe("SessionIdentityCard", () => {
     await w.find("[data-test='viewer-rename']").trigger("click")
     await flushPromises()
     expect(api.setTitle).toHaveBeenCalledWith("pair_ab12", "Triage")
+    expect(box.success).toHaveBeenCalledWith("lab.history.saved")
+    const reads = api.getExchanges.mock.calls.length
+    api.setTitle.mockRejectedValueOnce(new Error("Rename refused"))
+    box.prompt.mockResolvedValueOnce({ value: "Refused" })
+    await w.find("[data-test='viewer-rename']").trigger("click")
+    await flushPromises()
+    expect(box.error).toHaveBeenCalledWith("Rename refused")
+    expect(api.getExchanges).toHaveBeenCalledTimes(reads)
     box.prompt.mockResolvedValueOnce({ value: "" })
     await w.find("[data-test='viewer-edit-summary']").trigger("click")
     await flushPromises()

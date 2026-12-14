@@ -6,7 +6,7 @@
       <StatusDot :status="creatureStatus(c)" />
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-1.5 text-[13px] text-warm-800 dark:text-warm-100 min-w-0">
-          <span class="truncate font-medium">{{ c.name }}</span>
+          <InlineName class="truncate font-medium" :value="c.name" :disabled="!ctx.canRenameCreature(c)" :rename="(name) => ctx.renameCreature(c, name)" />
           <span v-if="isPrivileged(c)" class="i-carbon-security text-iolite text-xs shrink-0" :title="t('privileged')" />
           <span v-if="busy(c)" class="i-carbon-circle-dash animate-spin text-aquamarine text-xs shrink-0" :title="t('widget.busy')" />
           <SiteChip v-if="mode === 'side'" :node-id="c.home_node || '_host'" />
@@ -24,6 +24,7 @@
 import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
+import InlineName from "@/components/common/InlineName.vue"
 import StatusDot from "@/components/common/StatusDot.vue"
 import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"

@@ -5,6 +5,12 @@ import json
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 
 
+def is_user_turn_message(message: object) -> bool:
+    return getattr(message, "role", None) == "user" and (
+        (getattr(message, "metadata", None) or {}).get("kind") != "workspace_moved"
+    )
+
+
 def _content_signature(content: object) -> tuple[str, str]:
     """Return a stable text/attachment signature for persisted message content."""
     normalized = normalize_content_parts(content)  # type: ignore[arg-type]
@@ -34,7 +40,7 @@ def user_message_indices_for_turn(
     for idx, msg in enumerate(messages):
         metadata = getattr(msg, "metadata", None)
         if (
-            getattr(msg, "role", None) == "user"
+            is_user_turn_message(msg)
             and isinstance(metadata, dict)
             and metadata.get("kind") != "tool_results"
             and metadata.get("turn_index") == turn_index
@@ -52,6 +58,6 @@ def user_message_indices_for_content(
     return [
         idx
         for idx, msg in enumerate(messages)
-        if getattr(msg, "role", None) == "user"
+        if is_user_turn_message(msg)
         and _content_signature(getattr(msg, "content", None)) == signature
     ]

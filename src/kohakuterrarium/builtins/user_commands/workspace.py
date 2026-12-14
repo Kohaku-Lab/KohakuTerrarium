@@ -1,6 +1,7 @@
 """Show or change the agent workspace through its workspace controller."""
 
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -30,6 +31,8 @@ class WorkspaceCommand(BaseUserCommand):
             return UserCommandResult(output=f"Working directory: {ws.get()}")
         try:
             applied = ws.set(path)
+        except WorkspaceMoveError:
+            raise
         except (OSError, RuntimeError, ValueError) as exc:
             return UserCommandResult(error=str(exc))
         return UserCommandResult(output=f"Working directory → {applied}")

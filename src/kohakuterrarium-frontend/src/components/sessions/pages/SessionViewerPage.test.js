@@ -18,6 +18,9 @@ import { defineComponent, h, reactive } from "vue"
 import { useChatStore } from "@/stores/chat"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { useTurnRollupStore } from "@/stores/turnRollup"
+import { useProjectsStore } from "@/stores/projects"
+import { useTabsStore } from "@/stores/tabs"
+import { ElMessageBox } from "element-plus"
 
 let testRoute
 const routerMock = { push: vi.fn(), replace: vi.fn() }
@@ -61,6 +64,8 @@ vi.mock("@/utils/api", () => {
     getTimeline: vi.fn(),
     getEvents: vi.fn(),
     getHistoryDetail: vi.fn(),
+    getExchanges: vi.fn(),
+    setTitle: vi.fn(),
   }
   // The real chat / trace hierarchy imports these peers; only sessionAPI
   // is exercised here.
@@ -289,6 +294,92 @@ describe("SessionViewerPage — initial saved Conversation", () => {
 })
 
 describe("SessionViewerPage — real viewer workflow", () => {
+  it("shares display names across the header, tree and overview while preserving file identity", async () => {
+    const file = "preview_128f6170"
+    testRoute.params.name = file
+    sessionAPI.getHistoryIndex.mockResolvedValue({
+      meta: { name: "demo-failed", config_type: "creature", format_version: 2 },
+      targets: [],
+    })
+    sessionAPI.getTree.mockResolvedValue({
+      nodes: [
+        { id: "session-id", label: file, is_focus: true },
+        { id: "child-file", label: "child-file", is_child_stub: true },
+      ],
+    })
+    sessionAPI.getExchanges.mockResolvedValue({ title: "demo-failed", exchanges: [] })
+    sessionAPI.setTitle.mockImplementation(async (_file, title) => {
+      sessionAPI.getExchanges.mockResolvedValue({ title, exchanges: [] })
+      sessionAPI.getHistoryIndex.mockResolvedValue({
+        meta: { name: title, config_type: "creature", format_version: 2 },
+        targets: [],
+      })
+      return { title }
+    })
+    drivesAPI.savedList.mockResolvedValue({ drives: [] })
+    const tabs = useTabsStore()
+    tabs.openTab({
+      id: "viewer",
+      kind: "session-viewer",
+      name: file,
+      config_name: "stale persisted title",
+    })
+    const w = mountPage()
+    await flushPromises()
+    const assertTitle = (title) => {
+      expect(w.get("h1").text()).toBe(title)
+      expect(w.get('[data-test="viewer-title"]').text()).toBe(title)
+      expect(w.get('[data-test="tree-focus"]').text()).toBe(title)
+      expect(w.get('[data-test="tree-focus"]').attributes("title")).toBe(file)
+      expect(w.get("h1 + p").text()).toContain(`creature · v2 · ${file}`)
+    }
+    assertTitle("demo-failed")
+    const staleMeta = deferred()
+    sessionAPI.getHistoryIndex.mockReturnValueOnce(staleMeta.promise)
+    useSessionDetailStore(file).requestReload()
+    await useProjectsStore().renameSession(file, "Rail rename")
+    staleMeta.resolve({ meta: { name: "Stale before rename" }, targets: [] })
+    await flushPromises()
+    assertTitle("Rail rename")
+    vi.spyOn(ElMessageBox, "prompt").mockResolvedValue({ value: "Overview rename" })
+    await w.get('[data-test="viewer-rename"]').trigger("click")
+    await flushPromises()
+    assertTitle("Overview rename")
+    expect(tabs.byId.viewer.config_name).toBe("Overview rename")
+    expect(w.text()).toContain("child-file")
+    expect(sessionAPI.setTitle).toHaveBeenLastCalledWith(file, "Overview rename")
+    expect(ElMessageBox.prompt.mock.calls[0][2].inputValue).toBe("Rail rename")
+    delete tabs.byId.viewer
+    testRoute.params.name = "second-file"
+    sessionAPI.getHistoryIndex.mockResolvedValue({
+      meta: { name: "Second title", config_type: "creature", format_version: 2 },
+      targets: [],
+    })
+    sessionAPI.getExchanges.mockResolvedValue({ title: "Second title", exchanges: [] })
+    await nextTick()
+    await flushPromises()
+    expect(w.get("h1").text()).toBe("Second title")
+    await useProjectsStore().renameSession("second-file", "Renamed second")
+    await flushPromises()
+    expect(w.get("h1").text()).toBe("Renamed second")
+    expect(w.get('[data-test="viewer-title"]').text()).toBe("Renamed second")
+    expect(w.get('[data-test="tree-focus"]').text()).toBe("Renamed second")
+    for (const [meta, expected] of [
+      [{ name: "Fresh server title" }, "Fresh server title"],
+      [{ config_name: "Config fallback" }, "Config fallback"],
+      [{ agents: ["Agent fallback"] }, "Agent fallback"],
+      [{}, "second-file"],
+    ]) {
+      sessionAPI.getHistoryIndex.mockResolvedValue({ meta, targets: [] })
+      sessionAPI.getExchanges.mockResolvedValue({ title: meta.name || "", exchanges: [] })
+      useSessionDetailStore(file).requestReload()
+      await flushPromises()
+      expect(w.get("h1").text()).toBe(expected)
+      expect(w.get('[data-test="viewer-title"]').text()).toBe(expected)
+      expect(w.get('[data-test="tree-focus"]').text()).toBe(expected)
+    }
+  })
+
   it("opens ?tab=conv with zero summary and loads only legal history targets", async () => {
     testRoute.params.name = "saved"
     testRoute.query.tab = "conv"

@@ -75,6 +75,9 @@ class TestOpenSessions:
             status="completed",
             conversation_open=True,
         )
+        store = SessionStore(tmp_path / "open-team.kohakutr")
+        store.meta["name"] = "Renamed team"
+        store.close(update_status=False)
 
         try:
             rows = open_sessions.build_open_session_rows(service, tmp_path)
@@ -83,6 +86,7 @@ class TestOpenSessions:
             assert rows[0]["id"] != "open-team"
             assert rows[0]["saved_name"] == "open-team"
             assert rows[0]["config_name"] == "Pvpn"
+            assert rows[0]["title"] == "Renamed team"
             assert rows[0]["type"] == "terrarium"
             assert rows[0]["is_live"] is False
         finally:

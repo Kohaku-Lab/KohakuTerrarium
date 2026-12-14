@@ -2,8 +2,14 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({
-  projects: { list: vi.fn(), add: vi.fn(), update: vi.fn(), forget: vi.fn() },
-  sessions: { list: vi.fn() },
+  projects: {
+    list: vi.fn(),
+    add: vi.fn(),
+    update: vi.fn(),
+    forget: vi.fn(),
+    getSessionOrder: vi.fn(),
+  },
+  sessions: { list: vi.fn(), setTitle: vi.fn() },
 }))
 const messages = vi.hoisted(() => ({ error: vi.fn() }))
 
@@ -11,6 +17,7 @@ vi.mock("@/utils/api", () => ({ projectsAPI: api.projects, sessionAPI: api.sessi
 vi.mock("element-plus", () => ({ ElMessage: { error: messages.error } }))
 
 import { folderName, isRemoteProject, sortProjects, useProjectsStore } from "./projects"
+import { useTabsStore } from "./tabs"
 
 const P = (id, extra = {}) => ({
   id,
@@ -52,11 +59,60 @@ beforeEach(() => {
     unassigned: { session_count: 4, running_count: 1, last_active: null },
   }
   api.projects.list.mockImplementation(async () => structuredClone(serverList))
+  api.projects.getSessionOrder.mockResolvedValue({ order: ["s1"] })
   api.sessions.list.mockResolvedValue({ sessions: [{ name: "s1" }], total: 12 })
 })
 afterEach(() => vi.useRealTimers())
 
 describe("projects store: reading", () => {
+  it.each([
+    ["sessions", false],
+    ["projects", false],
+    ["sessions", true],
+    ["projects", true],
+  ])("rejects stale %s responses after rename with move hold=%s", async (kind, held) => {
+    const store = useProjectsStore()
+    await store.load()
+    api.sessions.list.mockResolvedValue({ sessions: [{ name: "saved", title: "Old" }] })
+    await store.loadSessions("zeta")
+    const stale = deferred()
+    const fresh = deferred()
+    const reconcile = vi.spyOn(store, "_reconcileSessions")
+    if (kind === "sessions") {
+      api.sessions.list.mockReturnValueOnce(stale.promise)
+      if (!held) api.sessions.list.mockReturnValueOnce(fresh.promise)
+    } else {
+      api.projects.list.mockReturnValueOnce(stale.promise)
+      if (!held) api.projects.list.mockReturnValueOnce(fresh.promise)
+    }
+    const pending =
+      kind === "sessions"
+        ? store.loadSessions("zeta", { force: true })
+        : store.load({ force: true })
+    await Promise.resolve()
+    api.sessions.setTitle.mockResolvedValue({})
+    await store.renameSession("saved", "New")
+    if (held) store._sessionMove = { sourceId: "zeta", targetId: "beta" }
+    stale.resolve(
+      kind === "sessions" ? { sessions: [{ name: "saved", title: "Old" }] } : { projects: [] },
+    )
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(store.sessions.zeta.rows[0].title).toBe("New")
+    expect(reconcile).not.toHaveBeenCalled()
+    if (held) {
+      await pending
+      expect(kind === "sessions" ? api.sessions.list : api.projects.list).toHaveBeenCalledTimes(2)
+      store._sessionMove = null
+      return
+    }
+    fresh.resolve(
+      kind === "sessions" ? { sessions: [{ name: "saved", title: "Later" }] } : serverList,
+    )
+    await pending
+    expect(store.sessions.zeta.rows[0].title).toBe(kind === "sessions" ? "Later" : "New")
+    expect(store.loading).toBe(false)
+    expect(store.sessions.zeta.pending).toBeNull()
+  })
   it("keeps the server's order and the No project bucket", async () => {
     const store = useProjectsStore()
     await store.load()
@@ -99,17 +155,42 @@ describe("projects store: reading", () => {
 })
 
 describe("projects store: editing", () => {
+  it("persists renamed titles to every matching saved viewer without changing other tabs", async () => {
+    const projects = useProjectsStore()
+    const tabs = useTabsStore()
+    tabs.openTab({ id: "v1", kind: "session-viewer", name: "saved", config_name: "Old" })
+    tabs.openTab({ id: "v2", kind: "session-viewer", name: "saved", config_name: "Old" })
+    tabs.openTab({ id: "other", kind: "session-viewer", name: "other", config_name: "Other" })
+    tabs.openTab({ id: "live", kind: "attach", target: "sid", name: "saved", config_name: "Live" })
+    const dirty = vi.spyOn(tabs, "_dirty")
+    const setTitle = vi.spyOn(api.sessions, "setTitle").mockResolvedValue({})
+    try {
+      await projects.renameSession("saved", "New title")
+      expect(setTitle).toHaveBeenCalledWith("saved", "New title")
+      expect(tabs.byId.v1.config_name).toBe("New title")
+      expect(tabs.byId.v2.config_name).toBe("New title")
+      expect(tabs.byId.other.config_name).toBe("Other")
+      expect(tabs.byId.live.config_name).toBe("Live")
+      expect(tabs.activeId).toBe("live")
+      expect(dirty).toHaveBeenCalledOnce()
+      setTitle.mockRejectedValueOnce(new Error("no rename"))
+      await expect(projects.renameSession("saved", "Failed")).rejects.toThrow("no rename")
+      expect(tabs.byId.v1.config_name).toBe("New title")
+    } finally {
+      setTitle.mockRestore()
+    }
+  })
   it("pins at once, re-sorts like the server, and takes the server's row", async () => {
     const store = useProjectsStore()
     await store.load()
     const sent = deferred()
     api.projects.update.mockReturnValueOnce(sent.promise)
     const done = store.setPinned("alpha", true)
-    expect(ids(store)).toEqual(["beta", "alpha", "zeta"])
+    expect(ids(store)).toEqual(["alpha", "beta", "zeta"])
     expect(api.projects.update).toHaveBeenCalledWith("alpha", { pinned: true })
     serverList.projects = [
-      serverList.projects[0],
       P("alpha", { pinned: true, name: "Alpha!" }),
+      serverList.projects[0],
       serverList.projects[1],
     ]
     sent.resolve(P("alpha", { pinned: true, name: "Alpha!" }))
@@ -238,25 +319,53 @@ describe("projects store: editing", () => {
 })
 
 describe("projects store: each project's sessions", () => {
-  it("loads the newest ten on first expand, once, and remembers what is expanded", async () => {
+  it("loads sessions on first expand, once, and remembers what is expanded", async () => {
     const store = useProjectsStore()
     await store.load()
     await store.toggleExpanded("beta")
-    expect(api.sessions.list).toHaveBeenCalledWith({
-      project: "beta",
-      limit: 10,
-      sort: "last_active",
-      order: "desc",
-    })
+    expect(api.sessions.list).toHaveBeenCalledWith(expect.objectContaining({ project: "beta" }))
     expect(store.sessions.beta.rows).toEqual([{ name: "s1" }])
-    expect(store.sessions.beta.total).toBe(12)
+    expect(store.sessions.beta.session_order).toEqual(["s1"])
     expect(JSON.parse(localStorage.getItem("kt.rail.projects.expanded"))).toEqual(["beta"])
     await store.toggleExpanded("beta")
     await store.toggleExpanded("beta")
     expect(api.sessions.list).toHaveBeenCalledTimes(1)
+    expect(api.projects.getSessionOrder).toHaveBeenCalledExactlyOnceWith("beta")
     expect(useProjectsStore().isExpanded("beta")).toBe(true)
     setActivePinia(createPinia())
     expect(useProjectsStore().isExpanded("beta")).toBe(true)
+  })
+
+  it("loads the first page alongside order and keeps the rows if order fails", async () => {
+    const store = useProjectsStore()
+    await store.load()
+    const order = deferred()
+    api.projects.getSessionOrder.mockReturnValueOnce(order.promise)
+    const load = store.toggleExpanded("beta")
+    await Promise.resolve()
+    const startedBeforeOrderSettled = api.sessions.list.mock.calls.length
+    order.reject(new Error("order unavailable"))
+    await load
+    expect(startedBeforeOrderSettled).toBe(1)
+    expect(store.sessions.beta).toMatchObject({
+      rows: [{ name: "s1" }],
+      loaded: true,
+      error: "",
+      session_order: [],
+    })
+    expect(messages.error).not.toHaveBeenCalled()
+
+    api.projects.getSessionOrder.mockResolvedValueOnce({ order: { s1: 0 } })
+    await store.loadSessions("beta", { force: true })
+    expect(store.sessions.beta.session_order).toEqual([])
+    expect(store.sessions.beta.error).toBe("")
+
+    const longest = "😀".repeat(255)
+    api.projects.getSessionOrder.mockResolvedValueOnce({
+      order: ["", "s1", "x".repeat(256), longest],
+    })
+    await store.loadSessions("beta", { force: true })
+    expect(store.sessions.beta.session_order).toEqual(["s1", longest])
   })
 
   it("never keeps project data in localStorage", async () => {
@@ -292,23 +401,37 @@ describe("projects store: each project's sessions", () => {
     const slow = deferred()
     api.sessions.list.mockReturnValueOnce(slow.promise)
     const first = store.loadSessions("alpha")
+    await Promise.resolve()
     const second = store.loadSessions("alpha", { force: true })
     await second
     slow.resolve({ sessions: [{ name: "old" }], total: 1 })
     await first
     expect(store.sessions.alpha.rows).toEqual([{ name: "s1" }])
+
+    const firstPage = deferred()
+    api.sessions.list.mockReturnValueOnce(firstPage.promise)
+    const unloaded = store.loadSessions("zeta")
+    await Promise.resolve()
+    store.removeCachedSession("zeta", "old")
+    expect(store.sessions.zeta).toBeUndefined()
+    await store.loadSessions("zeta")
+    firstPage.resolve({ sessions: [{ name: "old" }], total: 1 })
+    await unloaded
+    expect(store.sessions.zeta.rows).toEqual([{ name: "s1" }])
+
     serverList.projects = serverList.projects.filter((p) => p.id !== "alpha")
     await store.load({ force: true })
     expect(store.sessions.alpha).toBeUndefined()
   })
 
-  it("records a failed list and tries again on the next ask", async () => {
+  it("keeps the saved order on a failed list and tries the list again", async () => {
     const store = useProjectsStore()
     await store.load()
     api.sessions.list.mockRejectedValueOnce(new Error("boom"))
     await store.loadSessions("beta")
     expect(store.sessions.beta.error).toBe("boom")
     expect(store.sessions.beta.loaded).toBe(false)
+    expect(store.sessions.beta.session_order).toEqual(["s1"])
     await store.loadSessions("beta")
     expect(store.sessions.beta.loaded).toBe(true)
   })

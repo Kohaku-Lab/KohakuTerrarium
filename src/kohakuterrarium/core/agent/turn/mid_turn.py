@@ -76,6 +76,8 @@ class AgentMidTurnMixin:
 
     async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
         """Claim the leading foldable events into the active controller turn."""
+        if getattr(getattr(self, "workspace", None), "move_pending", False):
+            return 0
         claimed = self._event_inbox.drain_foldable()
         if not claimed:
             return 0

@@ -30,7 +30,11 @@ explicit admin tooling, not the standard service surface.
 from collections.abc import AsyncIterator
 from typing import Any
 
-from kohakuterrarium.errors import ConflictError, InvalidRequestError
+from kohakuterrarium.errors import (
+    ChannelRenameError,
+    ConflictError,
+    InvalidRequestError,
+)
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -773,6 +777,11 @@ class RemoteTerrariumService(
             )
         )
         return unpack_channel_info(body["channel"])
+
+    async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
+        raise ChannelRenameError(
+            "remote_node_unsupported", "The session is owned by a remote node"
+        )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
         body = _maybe_raise(

@@ -191,7 +191,7 @@ class OutputRouter(
             case "model_recovery":
                 self.model_recovery_status = dict(event.payload)
                 await self._fan_event_to_outputs(event)
-            case "tool_args_progress":
+            case "tool_args_progress" | "workspace_moved":
                 await self._fan_event_to_outputs(event)
             case "text":
                 content = event.content

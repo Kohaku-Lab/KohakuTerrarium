@@ -164,7 +164,20 @@ class AgentEventLoopMixin:
                     continue
                 batch = self._event_inbox.drain_all()
                 for run in segment_stackable(batch):
-                    await self._consumer_resume.wait()
+                    while self._running:
+                        await self._consumer_resume.wait()
+                        if not self._running or not self._consumer_resume.is_set():
+                            continue
+                        workspace = getattr(self, "workspace", None)
+                        boundary = getattr(workspace, "move_boundary", None)
+                        if boundary is None:
+                            break
+                        await boundary()
+                        if (
+                            self._consumer_resume.is_set()
+                            and workspace.move_boundary is boundary
+                        ):
+                            break
                     if not self._running:
                         self._reject_run(run, status="rejected")
                         continue

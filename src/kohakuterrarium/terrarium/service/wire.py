@@ -102,6 +102,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "config_name": c.config_name,
         "token_usage": dict(c.token_usage),
         "context_tokens": c.context_tokens,
+        "turn": c.turn,
     }
 
 
@@ -128,6 +129,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
             str(k): int(v or 0) for k, v in (d.get("token_usage") or {}).items()
         },
         context_tokens=int(d.get("context_tokens", 0) or 0),
+        turn=d.get("turn"),
     )
 
 

@@ -15,9 +15,12 @@ from kohakuterrarium.studio.persistence.projects.ops import (
     annotate_rows,
     build_view,
     forget_project,
+    get_session_order,
     list_projects,
     live_locations,
+    reorder_projects,
     session_scope,
+    set_session_order,
     update_project,
 )
 from kohakuterrarium.studio.persistence.projects.paths import (
@@ -35,12 +38,15 @@ __all__ = [
     "annotate_rows",
     "build_view",
     "forget_project",
+    "get_session_order",
     "list_projects",
     "live_locations",
     "normalize_node",
     "normalize_path",
     "project_id",
     "projects_path",
+    "reorder_projects",
     "session_scope",
+    "set_session_order",
     "update_project",
 ]

@@ -1,0 +1,43 @@
+import { computed, ref, watch } from "vue"
+
+const activeStates = new Set(["waiting", "running"])
+const knownStates = new Set([...activeStates, "idle", "completed", "failed", "interrupted"])
+const millis = (value) => (typeof value === "number" ? value : Date.parse(value))
+
+export function formatTurnElapsed(startedAt, endedAt) {
+  const duration = millis(endedAt) - millis(startedAt)
+  if (!Number.isFinite(duration)) return ""
+  const seconds = Math.floor(Math.max(0, duration) / 1000)
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const pad = (value) => String(value).padStart(2, "0")
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}` : `${minutes}:${pad(seconds % 60)}`
+}
+
+export function useRailTurn(getInstance) {
+  const turn = computed(() => (getInstance().is_live ? getInstance().turn : null))
+  const state = computed(() => (knownStates.has(turn.value?.state) ? turn.value.state : null))
+  const now = ref(Date.now())
+  watch(
+    () => activeStates.has(state.value) && turn.value?.started_at != null,
+    (active, _, onCleanup) => {
+      if (!active) return
+      now.value = Date.now()
+      const timer = setInterval(() => {
+        now.value = Date.now()
+      }, 1000)
+      onCleanup(() => clearInterval(timer))
+    },
+    { immediate: true },
+  )
+  const elapsed = computed(() => {
+    if (!state.value || state.value === "idle") return ""
+    const { started_at, ended_at, now: serverNow } = turn.value
+    const offset = millis(serverNow) - getInstance()._receivedAt
+    const end = activeStates.has(state.value)
+      ? now.value + (Number.isFinite(offset) ? offset : 0)
+      : ended_at
+    return formatTurnElapsed(started_at, end)
+  })
+  return { state, elapsed }
+}

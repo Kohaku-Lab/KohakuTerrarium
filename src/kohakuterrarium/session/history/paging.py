@@ -291,7 +291,7 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
 def page_channel_store(store: Any, channel: str, *, session_id: str, **kwargs) -> dict:
     """Page channel records without loading the full message log."""
     return _page(
-        physical_refs(store.channels, channel, "m"),
+        store.get_channel_message_keys(channel),
         lambda ref: store.channels[ref],
         stream="channel",
         target=channel,

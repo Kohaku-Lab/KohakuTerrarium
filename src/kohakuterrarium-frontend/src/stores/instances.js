@@ -1,5 +1,6 @@
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useTabsStore } from "@/stores/tabs"
+import { useSessionRenameStore } from "@/stores/sessionRename"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 
@@ -61,12 +62,18 @@ export const useInstancesStore = defineStore("instances", {
       if (this._inflightFetch) return this._inflightFetch
       this.loading = true
       const seq = this._fetchSeq
+      const renameGeneration = useSessionRenameStore().generation
       const before = new Map(this.list.map((item) => [item.id, item]))
       let task
       task = (async () => {
         try {
           const sessions = await sessionAPI.listActive()
-          if (scope !== this._syncHostScope() || seq !== this._fetchSeq) return
+          if (
+            scope !== this._syncHostScope() ||
+            seq !== this._fetchSeq ||
+            renameGeneration !== useSessionRenameStore().generation
+          )
+            return
           const previous = new Map(this.list.map((item) => [item.id, item]))
           if (this.current) previous.set(this.current.id, this.current)
           const refreshed = new Map([...previous].filter(([id, item]) => item !== before.get(id)))
@@ -118,9 +125,21 @@ export const useInstancesStore = defineStore("instances", {
       const isCurrent = () =>
         scope === this._syncHostScope() && this._inflightOne[id]?.promise === request.promise
       try {
-        const data = await sessionAPI.getActive(id)
+        let data
+        while (true) {
+          const renameGeneration = useSessionRenameStore().generation
+          try {
+            data = await sessionAPI.getActive(id)
+          } catch (error) {
+            if (!isCurrent()) return null
+            if (renameGeneration !== useSessionRenameStore().generation) continue
+            throw error
+          }
+          if (!isCurrent()) return null
+          if (renameGeneration === useSessionRenameStore().generation) break
+        }
         const loaded = _mapSession(data)
-        if (!isCurrent() || request.stopped.has(loaded.id)) return null
+        if (request.stopped.has(loaded.id)) return null
         useTabsStore().updateSurfaceMeta(id, loaded)
         if (id !== loaded.id) useTabsStore().updateSurfaceMeta(loaded.id, loaded)
         this.current = loaded
@@ -141,6 +160,18 @@ export const useInstancesStore = defineStore("instances", {
         throw err
       } finally {
         if (isCurrent()) this.loading = false
+      }
+    },
+
+    renameSession(id, title) {
+      for (const instance of new Set([...this.list, this.current])) {
+        if (instance?.id !== id) continue
+        if (instance.creatures?.length === 1) {
+          instance.creatures[0].name = title
+        }
+        instance.config_name = title
+        instance.session_name = title
+        useTabsStore().updateSurfaceMeta(id, instance)
       }
     },
 

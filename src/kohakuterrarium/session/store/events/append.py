@@ -137,15 +137,36 @@ class EventAppendMixin:
                 parent_branch_path=parent_branch_path,
             )
 
-        # Subscriber failures cannot invalidate a successfully appended event.
+        self.publish_event(key, data)
+        self._flush.appended()
+        return key, event_id
+
+    def publish_event(self, key: str, data: dict) -> None:
+        """Notify subscribers of an event already written to the store."""
         for cb in tuple(self._event_subscribers):
             try:
                 cb(key, data)
             except Exception as e:
                 logger.warning("Event subscriber failed", error=str(e), exc_info=True)
 
-        self._flush.appended()
-        return key, event_id
+    def prepare_workspace_move(self, agent: str, data: dict) -> tuple[str, dict]:
+        """Allocate a workspace history event without writing or publishing it."""
+        with self._flush.lock:
+            seq = self._next_event_seq(agent)
+            event_id = self._next_global_event_id()
+            self._reserve_through(event_id)
+            return f"{agent}:e{seq:06d}", {
+                **data,
+                "agent": agent,
+                "type": "workspace_moved",
+                "event_id": event_id,
+                "ts": time.time(),
+            }
+
+    def finish_workspace_move(self, key: str, event: dict) -> None:
+        self._event_keys.record(key, event["event_id"])
+        appended_to_point(self, event["agent"], event)
+        self.publish_event(key, event)
 
     def _buffer_event(
         self,

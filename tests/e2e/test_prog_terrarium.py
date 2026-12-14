@@ -302,6 +302,17 @@ class TestProgTerrariumJourney:
         assert channel_msgs[0].payload["sender"] == "scout"
         assert channel_msgs[0].payload["content"] == "found it"
 
+        await service.rename_channel(gid, "findings", "renamed_findings")
+        assert env.shared_channels.get("renamed_findings") is findings
+        assert "findings" not in engine.get_graph(gid).channels
+        assert set(findings._subscribers) == {
+            "scout_renamed_findings",
+            "writer_renamed_findings",
+            "root_renamed_findings",
+        }
+        await service.rename_channel(gid, "renamed_findings", "findings")
+        assert env.shared_channels.get("findings") is findings
+
         # --- 4. privileged node evolves the team mid-run ------------------
         worker_yaml = tmp_path / "analyst.yaml"
         worker_yaml.write_text(

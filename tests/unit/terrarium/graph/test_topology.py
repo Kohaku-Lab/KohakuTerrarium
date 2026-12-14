@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     new_graph_id,
     remove_channel,
     remove_creature,
+    rename_channel,
     set_listen,
     set_send,
 )
@@ -106,6 +107,31 @@ class TestAddCreature:
 
 
 # ── remove_creature ──────────────────────────────────────────────
+
+
+class TestRenameChannel:
+    def test_preserves_graph_edges_and_description(self):
+        state = TopologyState()
+        gid = add_creature(state, "a")
+        add_creature(state, "b", graph_id=gid)
+        add_channel(state, gid, "old", description="Shared work")
+        set_send(state, "a", "old", sending=True)
+        set_listen(state, "b", "old", listening=True)
+        graph = state.graphs[gid]
+        renamed = rename_channel(state, gid, "old", "new")
+        assert renamed.name == "new"
+        assert renamed.description == "Shared work"
+        assert graph.send_edges["a"] == {"new"}
+        assert graph.listen_edges["b"] == {"new"}
+        assert state.creature_to_graph == {"a": gid, "b": gid}
+        assert list(state.graphs) == [gid]
+        assert rename_channel(state, gid, "new", "new") is renamed
+        add_channel(state, gid, "taken")
+        with pytest.raises(ValueError):
+            rename_channel(state, gid, "new", "taken")
+        assert graph.channels["new"] is renamed
+        with pytest.raises(KeyError):
+            rename_channel(state, gid, "missing", "other")
 
 
 class TestRemoveCreature:

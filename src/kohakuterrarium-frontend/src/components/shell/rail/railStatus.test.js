@@ -1,0 +1,82 @@
+import { mount } from "@vue/test-utils"
+import { createPinia } from "pinia"
+import { expect, it } from "vitest"
+
+import RailItem from "@/components/shell/RailItem.vue"
+import { projectSessionRows, sessionSavedName } from "./projectSessions"
+
+it("puts live rows first, then unlisted activity before the stored order in each group", () => {
+  const session = (name, day) => ({ name, last_active: `2026-05-${day}T00:00:00Z` })
+  const saved = [
+    session("live-new", "09"),
+    session("saved-last", "11"),
+    session("live-last", "12"),
+    session("saved-first", "01"),
+    session("saved-newer", "08"),
+    session("live-first", "02"),
+    session("saved-new", "06"),
+  ]
+  const open = (id, savedName, day) => ({
+    id,
+    saved_name: savedName,
+    project: { id: "p" },
+    is_live: true,
+    last_active: `2026-05-${day}T00:00:00Z`,
+  })
+  const conversations = [
+    open("unpersisted", null, "07"),
+    open("new", "live-new", "08"),
+    open("first", "live-first", "02"),
+    open("last", "live-last", "12"),
+    open("pending", "incoming", "15"),
+  ]
+  const order = ["saved-first", "live-first", "incoming", "saved-last", "live-last", "unpersisted"]
+  expect(
+    projectSessionRows("p", saved, conversations, saved, order).map(
+      (row) => sessionSavedName(row) ?? row.open.id,
+    ),
+  ).toEqual([
+    "live-new",
+    "unpersisted",
+    "live-first",
+    "incoming",
+    "live-last",
+    "saved-newer",
+    "saved-new",
+    "saved-first",
+    "saved-last",
+  ])
+})
+
+it("matches the indexed project across a project mismatch and distinguishes unknown from idle", async () => {
+  const saved = [{ name: "saved", conversation_id: "conversation", title: "Indexed" }]
+  const open = {
+    id: "conversation",
+    conversation_id: "conversation",
+    saved_name: "previous-name",
+    project: { id: "other" },
+    is_live: true,
+    runtime_id: "runtime",
+    config_name: "Live",
+    turn: null,
+  }
+  const [row] = projectSessionRows("indexed", saved, [open])
+  expect(row.open).toBe(open)
+  const byName = { ...open, saved_name: "saved", conversation_id: null }
+  expect(projectSessionRows("indexed", saved, [byName])[0].open).toBe(byName)
+  expect(projectSessionRows("other", [], [open, byName], saved)).toEqual([])
+
+  const wrapper = mount(RailItem, {
+    props: { instance: row.open },
+    global: { plugins: [createPinia()] },
+  })
+  try {
+    expect(wrapper.find('[data-test="rail-turn"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="rail-turn-elapsed"]').exists()).toBe(false)
+    await wrapper.setProps({ instance: { ...open, turn: { state: "idle" } } })
+    expect(wrapper.get('[data-test="rail-turn"]').text()).toBe("Idle")
+    expect(wrapper.find('[data-test="rail-turn-elapsed"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})

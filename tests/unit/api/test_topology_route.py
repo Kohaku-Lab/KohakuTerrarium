@@ -6,7 +6,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_engine, get_service
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.api.routes.sessions_v2 import topology as topology_mod
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
 class _FakeService:
@@ -77,6 +79,67 @@ def _app(engine=None, service=None):
 
 
 # ── list_session_channels ──────────────────────────────────────
+
+
+class TestRenameChannel:
+    async def test_local_rename_contract(self, monkeypatch):
+        engine = await (
+            TestTerrariumBuilder()
+            .with_creature("alice")
+            .with_creature("bob")
+            .with_connection("alice", "bob", channel="chat")
+            .build()
+        )
+        try:
+            gid = engine.get_creature("alice").graph_id
+            service = LocalTerrariumService(engine)
+            await engine.add_channel(gid, "private", direct=True)
+            client = TestClient(_app(engine, service))
+            url = f"/topology/{gid}/channels/chat/rename"
+            for invalid in ("", "   ", "a:b", "x" * 65):
+                assert client.post(url, json={"name": invalid}).status_code == 400
+            for name in ("private", "bob"):
+                response = client.post(url, json={"name": name})
+                assert response.status_code == 409
+                assert response.json()["code"] == "name_taken"
+                assert "detail" in response.json()
+            assert client.post(url, json={"name": "chat"}).json() == {"name": "chat"}
+            response = client.post(url, json={"name": " news "})
+            assert response.status_code == 200
+            assert response.json() == {"name": "news"}
+            assert engine.get_creature("bob").listen_channels == ["news"]
+            failures = TestClient(_app(engine, service), raise_server_exceptions=False)
+            news_url = f"/topology/{gid}/channels/news/rename"
+            original_rename = service.rename_channel
+            for failure in (KeyError("internal key"), ValueError("checkpoint failed")):
+
+                async def fail(*args):
+                    if isinstance(failure, ValueError):
+                        await original_rename(*args)
+                    raise failure
+
+                monkeypatch.setattr(service, "rename_channel", fail)
+                assert (
+                    failures.post(news_url, json={"name": "other"}).status_code == 500
+                )
+                if isinstance(failure, ValueError):
+                    assert "other" in engine.get_graph(gid).channels
+                    await original_rename(gid, "other", "news")
+            monkeypatch.setattr(service, "rename_channel", original_rename)
+            assert client.post(url, json={"name": "other"}).status_code == 404
+            direct = client.post(
+                f"/topology/{gid}/channels/private/rename", json={"name": "other"}
+            )
+            assert direct.status_code == 409
+            assert direct.json()["code"] == "direct_channel_unsupported"
+            assert (
+                client.post(
+                    "/topology/missing/channels/chat/rename", json={"name": "x"}
+                ).status_code
+                == 404
+            )
+        finally:
+            await engine.shutdown()
 
 
 class TestListChannels:

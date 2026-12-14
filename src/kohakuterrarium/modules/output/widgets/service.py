@@ -135,6 +135,12 @@ class WidgetRegistry:
                 if not self._records[wid].consumers:
                     del self._records[wid]
 
+    def has_waiter(self) -> bool:
+        return any(
+            not record.closed and any(c.once for c in record.consumers)
+            for record in self._records.copy().values()
+        )
+
     def __contains__(self, widget_id: object) -> bool:
         return widget_id in self._records
 
@@ -275,6 +281,12 @@ class WidgetService(LegacyWidgetsMixin):
     @property
     def agent(self) -> Any:
         return self._agent_ref() if self._agent_ref else None
+
+    def has_pending_reply(self) -> bool:
+        return (
+            any(not reply.done() for reply in self.pending_replies.copy().values())
+            or self.registry.has_waiter()
+        )
 
     async def open(
         self,

@@ -15,15 +15,29 @@ from kohakuterrarium.api.schemas import (
     MessageEdit,
     RegenerateRequest,
 )
-from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.errors import ConflictError, NotFoundError, WorkspaceMoveError
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     require_bounded_history_page,
 )
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
+
+
+def require_chat_workspace(service, creature_id: str) -> None:
+    engine = host_engine_or_none(service)
+    if engine is None:
+        return
+    try:
+        creature = engine.get_creature(creature_id)
+    except Exception:
+        return
+    workspace = getattr(getattr(creature, "agent", None), "workspace", None)
+    if workspace is not None:
+        workspace.require_input_available()
 
 
 @router.post("/{session_id}/creatures/{creature_id}/chat")
@@ -42,6 +56,8 @@ async def chat_creature(
     )
     try:
         chunks: list[str] = []
+        if not (isinstance(content, str) and content.strip() == "/status"):
+            require_chat_workspace(service, cid)
         async for chunk in service.chat(cid, content):
             chunks.append(chunk)
         return {"response": "".join(chunks)}
@@ -77,9 +93,12 @@ async def regenerate_creature(
         }
         if target is not None:
             kwargs["target"] = target
+        require_chat_workspace(service, cid)
         return await service.regenerate(cid, **kwargs)
     except (NotFoundError, KeyError) as exc:
         raise HTTPException(404, str(exc)) from exc
+    except WorkspaceMoveError:
+        raise
     except (ConflictError, ValueError) as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -115,10 +134,13 @@ async def edit_creature_message(
         }
         if target is not None:
             kwargs["target"] = target
+        require_chat_workspace(service, cid)
         edited = await service.edit_message(cid, msg_idx, content, **kwargs)
         return edited
     except (NotFoundError, KeyError) as exc:
         raise HTTPException(404, str(exc)) from exc
+    except WorkspaceMoveError:
+        raise
     except (ConflictError, ValueError) as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -136,6 +158,8 @@ async def rewind_creature(
         return {"status": "rewound"}
     except (NotFoundError, KeyError) as exc:
         raise HTTPException(404, str(exc)) from exc
+    except WorkspaceMoveError:
+        raise
     except (ConflictError, ValueError) as exc:
         raise HTTPException(409, str(exc)) from exc
 

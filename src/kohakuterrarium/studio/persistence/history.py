@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundError
-from kohakuterrarium.session.history.paging import physical_refs
 from kohakuterrarium.session.history.records import history_page
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.store import (
@@ -134,7 +133,7 @@ def history_page_from_store(
     meta = store.load_meta()
     known = target in set(session_targets(store, meta))
     if not known and target.startswith("ch:"):
-        known = bool(physical_refs(store.channels, target[3:], "m"))
+        known = bool(store.get_channel_message_keys(target[3:]))
     if not known:
         raise NotFoundError(f"Target not found in session: {target}")
     return history_page(

@@ -8,7 +8,7 @@ can split them; the resulting deltas drive session-store coordination.
 """
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
 
@@ -240,6 +240,27 @@ def add_channel(
     info = ChannelInfo(name=name, description=description, direct=direct)
     g.channels[name] = info
     return info
+
+
+def rename_channel(
+    state: TopologyState, graph_id: str, old: str, new: str
+) -> ChannelInfo:
+    """Rename a channel and its edges without changing graph membership."""
+    graph = state.graphs[graph_id]
+    info = graph.channels[old]
+    if old == new:
+        return info
+    if new in graph.channels:
+        raise ValueError(f"channel {new!r} already declared in graph {graph_id!r}")
+    renamed = replace(info, name=new)
+    graph.channels[new] = renamed
+    del graph.channels[old]
+    for edges in (graph.listen_edges, graph.send_edges):
+        for names in edges.values():
+            if old in names:
+                names.remove(old)
+                names.add(new)
+    return renamed
 
 
 def remove_channel(state: TopologyState, graph_id: str, name: str) -> TopologyDelta:

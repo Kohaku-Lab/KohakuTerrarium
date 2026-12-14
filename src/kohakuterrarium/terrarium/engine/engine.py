@@ -34,6 +34,7 @@ import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     CreatureBuildInput,
@@ -121,6 +122,9 @@ class Terrarium:
         self._recipe_graph_locks: dict[str, asyncio.Lock] = {}
         self._environments: dict[str, Environment] = {}
         self._session_stores: dict[str, "SessionStore"] = {}
+        self._workspace_move_stop_hook: (
+            Callable[[Terrarium, str], Awaitable[None]] | None
+        ) = None
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
@@ -470,6 +474,13 @@ class Terrarium:
         await _checkpoint.checkpoint(self, gid)
         return info
 
+    async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
+        """Rename a local channel while retaining its live delivery queues."""
+        gid = self._resolve_graph_id(graph)
+        name = rename_live_channel(self, gid, old, new)
+        await _checkpoint.checkpoint(self, gid)
+        return name
+
     def environment(self, graph: GraphRef):
         """Public handle for a graph's live :class:`Environment`.
 
@@ -796,6 +807,15 @@ class Terrarium:
                         _shutdown_log_warning(c.creature_id, str(e))
         finally:
             for graph_id in sorted(self._session_stores):
+                try:
+                    if self._workspace_move_stop_hook is not None:
+                        await self._workspace_move_stop_hook(self, graph_id)
+                except Exception:
+                    _logger.warning(
+                        "workspace move settlement failed",
+                        graph_id=graph_id,
+                        exc_info=True,
+                    )
                 try:
                     await _checkpoint.checkpoint(self, graph_id)
                 except Exception as e:
