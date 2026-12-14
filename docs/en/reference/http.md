@@ -217,7 +217,7 @@ List running agents.
 
 ### `GET /api/agents/{agent_id}`
 
-Return `{"agent_id", "name", "model", "running", "is_processing", ...}`. The status payload also includes tool/sub-agent and context details.
+Return `{"agent_id", "name", "model", "running", "is_processing", ...}`. The status payload also includes tool/sub-agent and context details, and `capabilities: {"history_edit": bool}`: `false` means the creature cannot regenerate, edit, or rewind its history (for example an external harness creature). A missing field means supported.
 
 ### `DELETE /api/agents/{agent_id}`
 
@@ -232,14 +232,23 @@ Interrupt current processing.
 Re-run the last assistant response using current model/settings.
 Response: `{"status": "regenerating"}`.
 
+- Optional body field `on_busy`: `"reject"` (default) or `"clear"`. See the edit route below.
+
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/edit`
 
 Mutate a user message and replay from that point.
 
-- Body: `MessageEdit` (`content`).
+- Body: `MessageEdit` (`content`, optional `on_busy`).
 - Response: `{"status": "edited"}`.
 - Side effects: truncates history at `msg_idx`, injects new message,
   replays.
+- `on_busy: "reject"` (default) returns 409 while a turn, a compaction,
+  queued input, or a background job is in progress. `on_busy: "clear"`
+  (used by the web UI) stops the running turn, cancels a running
+  compaction and the jobs started by the replaced turns, then reruns
+  ahead of queued input; jobs from earlier turns keep running.
+- A refused history mutation returns 409 with
+  `detail: {"code", "message"}`; other conflicts keep a string `detail`.
 
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/rewind`
 
