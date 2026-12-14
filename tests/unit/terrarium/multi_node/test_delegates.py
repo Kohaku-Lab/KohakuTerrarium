@@ -62,10 +62,29 @@ class TestPerCreatureDelegatesLocal:
         assert out["status"] == "completed"
         assert out["turn_index"] == 2
 
+    async def test_regenerate_forwards_on_busy(self):
+        svc = _make_service(remote_specs={"w1": [_info("c1")]})
+        await svc.regenerate("c1", on_busy="clear")
+        assert (
+            "regenerate",
+            "c1",
+            {"on_busy": "clear"},
+        ) in svc._remotes["w1"].calls
+
     async def test_edit_message(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
         out = await svc.edit_message("c1", 0, "new")
         assert out["status"] == "completed"
+
+    async def test_edit_message_forwards_on_busy(self):
+        svc = _make_service(remote_specs={"w1": [_info("c1")]})
+        await svc.edit_message("c1", 0, "new", on_busy="clear")
+        assert (
+            "edit_message",
+            "c1",
+            0,
+            {"on_busy": "clear"},
+        ) in svc._remotes["w1"].calls
 
     async def test_rewind(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})

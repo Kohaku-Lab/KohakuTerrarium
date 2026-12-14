@@ -31,12 +31,17 @@ from kohakuterrarium.core.compact.branch import (
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )
 from kohakuterrarium.core.conversation.settled_refresh import prepare_mutation_prefix
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    HistoryMutationConflictError,
+    InvalidRequestError,
+)
 from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
@@ -48,9 +53,19 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_ON_BUSY_MODES = frozenset({"reject", "clear"})
+
 
 class AgentMessagesMixin:
     """Message edit / regenerate / rewind operations."""
+
+    def _validate_busy_options(self, on_busy: str) -> None:
+        """Reject unsupported busy modes before any state is touched."""
+        if on_busy not in _ON_BUSY_MODES:
+            raise InvalidRequestError(
+                f"Unsupported on_busy {on_busy!r}; expected one of "
+                f"{sorted(_ON_BUSY_MODES)}"
+            )
 
     async def regenerate_last_response(
         self,
@@ -59,6 +74,7 @@ class AgentMessagesMixin:
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> None:
         """Regenerate an assistant response.
 
@@ -80,7 +96,13 @@ class AgentMessagesMixin:
         original response was generated. Opens a new ``branch_id`` for
         the resolved ``turn_index`` so the original branch is preserved
         and addressable via the ``<x/N>`` navigator.
+
+        ``on_busy="clear"`` interrupts the active turn and reruns as soon
+        as the agent settles (see :mod:`core.agent.history.clear_way`);
+        jobs from retained turns keep running and deliver their results
+        as separate messages (PR3).
         """
+        self._validate_busy_options(on_busy)
         if target is not None:
             await self.edit_and_rerun(
                 message_idx=-1,
@@ -89,6 +111,7 @@ class AgentMessagesMixin:
                 branch_view=branch_view,
                 request_id=request_id,
                 target=target,
+                on_busy=on_busy,
             )
             return
 
@@ -120,14 +143,40 @@ class AgentMessagesMixin:
                 user_position=user_position,
                 branch_view=branch_view,
                 request_id=request_id,
+                on_busy=on_busy,
             )
             return
 
+        if on_busy == "clear":
+            await self._clear_and_regenerate_tail(request_id=request_id)
+            return
         async with self._get_message_mutation_lock():
             rerun = await self._regenerate_tail_response(request_id=request_id)
         if rerun:
             try:
                 await self._rerun_from_last()
+            finally:
+                self._branch_request_id = None
+
+    async def _clear_and_regenerate_tail(self, *, request_id: str | None) -> None:
+        """Regenerate the tail via the clear flow: interrupt, mutate, rerun.
+
+        The discarded window is the tail turn itself — jobs it spawned are
+        cancelled; queued events re-run after the rerun envelope."""
+        async with self._get_message_mutation_lock():
+            await self._clear_the_way(target_turn_index=self._turn_index)
+            try:
+                rerun = await self._regenerate_tail_response(
+                    request_id=request_id, tolerate_queued_input=True
+                )
+                staged = self._stage_rerun_envelope() if rerun else None
+            except BaseException:
+                self._release_consumer_hold()
+                raise
+            self._release_consumer_hold()
+        if staged is not None:
+            try:
+                await self._await_staged_rerun(staged)
             finally:
                 self._branch_request_id = None
 
@@ -163,11 +212,13 @@ class AgentMessagesMixin:
             source=source,
         )
 
-    async def _regenerate_tail_response(self, *, request_id: str | None) -> bool:
+    async def _regenerate_tail_response(
+        self, *, request_id: str | None, tolerate_queued_input: bool = False
+    ) -> bool:
         """Commit a sibling branch of the current tail, then return whether to rerun."""
         await self._wait_for_history_finalization()
-        self._ensure_history_mutation_idle()
-        self._ensure_rerun_available()
+        self._ensure_history_mutation_idle(tolerate_queued_input=tolerate_queued_input)
+        self._ensure_rerun_available(allow_running_jobs=tolerate_queued_input)
         source = PreparedHistorySource.capture(self)
         source = self._prepare_changed_summary_inputs(
             source, source.turn_index, source.branch_id
@@ -224,8 +275,25 @@ class AgentMessagesMixin:
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> bool:
-        """Serialize conversation reconstruction; the rerun turn runs after the lock."""
+        """Serialize conversation reconstruction; the rerun turn runs after the lock.
+
+        ``on_busy="clear"`` interrupts the active turn and cancels jobs the
+        discarded turns spawned before mutating (see
+        :mod:`core.agent.history.clear_way`); jobs from retained turns keep
+        running and deliver later as separate messages (PR3)."""
+        self._validate_busy_options(on_busy)
+        if on_busy == "clear":
+            return await self._clear_and_edit(
+                message_idx,
+                new_content,
+                turn_index=turn_index,
+                user_position=user_position,
+                branch_view=branch_view,
+                request_id=request_id,
+                target=target,
+            )
         async with self._get_message_mutation_lock():
             prepared = await self._edit_and_rerun_locked(
                 message_idx,
@@ -244,7 +312,7 @@ class AgentMessagesMixin:
             return True
         return False
 
-    async def _edit_and_rerun_locked(
+    async def _clear_and_edit(
         self,
         message_idx: int,
         new_content: str,
@@ -255,13 +323,100 @@ class AgentMessagesMixin:
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> bool:
+        """Edit via the clear flow: hold, settle, mutate, rerun at the front.
+
+        Runs ``_clear_the_way`` (interrupt + job/compaction settlement under
+        the mutation lock), then the standard mutation, then installs the
+        rerun envelope at the inbox FRONT so it runs before every queued
+        event."""
+        async with self._get_message_mutation_lock():
+            discard_from = (
+                target.turn_index
+                if target is not None and target.turn_index is not None
+                else (
+                    turn_index
+                    if turn_index is not None
+                    else self._resolve_discard_turn_index(
+                        message_idx,
+                        user_position=user_position,
+                        branch_view=branch_view,
+                    )
+                )
+            )
+            await self._clear_the_way(target_turn_index=discard_from)
+            try:
+                prepared = await self._edit_and_rerun_locked(
+                    message_idx,
+                    new_content,
+                    turn_index=turn_index,
+                    user_position=user_position,
+                    branch_view=branch_view,
+                    request_id=request_id,
+                    target=target,
+                    tolerate_queued_input=True,
+                )
+                staged = (
+                    self._stage_rerun_envelope(new_user_content=new_content)
+                    if prepared
+                    else None
+                )
+            except BaseException:
+                self._release_consumer_hold()
+                raise
+            self._release_consumer_hold()
+        if staged is not None:
+            try:
+                await self._await_staged_rerun(staged)
+            finally:
+                self._branch_request_id = None
+            return True
+        return False
+
+    def _resolve_discard_turn_index(
+        self,
+        message_idx: int,
+        *,
+        user_position: int | None = None,
+        branch_view: dict[int, int] | None = None,
+    ) -> int | None:
+        """Cheap pre-lock turn resolution for the clear flow's job window."""
+        if user_position is not None:
+            return self._turn_index_for_user_position(
+                user_position, branch_view=branch_view
+            )
+        msgs = self.controller.conversation.get_messages()
+        if 0 <= message_idx < len(msgs):
+            resolved = msgs[message_idx].metadata.get("turn_index")
+            if isinstance(resolved, int):
+                return resolved
+            position = (
+                sum(1 for m in msgs[: message_idx + 1] if is_user_turn_message(m)) - 1
+            )
+            if position >= 0:
+                return self._turn_index_for_user_position(
+                    position, branch_view=branch_view
+                )
+        return None
+
+    async def _edit_and_rerun_locked(
+        self,
+        message_idx: int,
+        new_content: str,
+        *,
+        turn_index: int | None = None,
+        user_position: int | None = None,
+        branch_view: dict[int, int] | None = None,
+        request_id: str | None = None,
+        target: UserMessageSelector | None = None,
+        tolerate_queued_input: bool = False,
+    ) -> bool:
         """Prepare the selected source, replace its user target, and open a sibling.
 
         Accepts canonical targets, turn/user coordinates, or a legacy message index.
         """
         await self._wait_for_history_finalization()
-        self._ensure_history_mutation_idle()
-        self._ensure_rerun_available()
+        self._ensure_history_mutation_idle(tolerate_queued_input=tolerate_queued_input)
+        self._ensure_rerun_available(allow_running_jobs=tolerate_queued_input)
         source = PreparedHistorySource.capture(self)
         if target is not None:
             source = prepare_raw_prefix_for_target(
@@ -432,45 +587,120 @@ class AgentMessagesMixin:
                 self, getattr(self, "_turn_completion", None)
             )
 
-    def _ensure_history_mutation_idle(self) -> None:
-        """Reject destructive history changes while another turn can observe it."""
+    def _ensure_history_mutation_idle(
+        self, *, tolerate_queued_input: bool = False
+    ) -> None:
+        """Reject destructive history changes while another turn can observe it.
+
+        ``tolerate_queued_input`` admits inbox-resident events (the clear flow
+        re-queues them behind the rerun envelope it is about to install)."""
         require_no_active_compact(self)
         processing_lock = getattr(self, "_processing_lock", None)
         inbox = getattr(self, "_event_inbox", None)
         turn_active = processing_lock is not None and processing_lock.locked()
         input_pending = inbox is not None and len(inbox) > 0
-        if getattr(self, "_active_event_run", None) or turn_active or input_pending:
-            raise ConflictError(
-                "Cannot mutate conversation history while a turn is active"
+        if getattr(self, "_active_event_run", None) or turn_active:
+            raise HistoryMutationConflictError(
+                "Cannot mutate conversation history while a turn is active",
+                code="turn_active",
+            )
+        if input_pending and not tolerate_queued_input:
+            raise HistoryMutationConflictError(
+                "Cannot mutate conversation history while a turn is active",
+                code="input_queued",
             )
 
-    def _ensure_rerun_available(self) -> None:
-        """Reject reruns before mutation when the event loop cannot admit them."""
+    def _ensure_rerun_available(self, *, allow_running_jobs: bool = False) -> None:
+        """Reject reruns before mutation when the event loop cannot admit them.
+
+        The clear flow passes ``allow_running_jobs``: it has already settled
+        every obstacle it must, and retained-turn jobs are allowed to keep
+        running (PR3) — their results arrive later as separate messages.
+        The reject path keeps the strict refusal."""
         if getattr(self, "_paused", False):
-            raise ConflictError("Cannot rerun conversation while the agent is paused")
-        if getattr(self, "_running", True) is False:
-            raise ConflictError(
-                "Cannot rerun conversation while the agent is not running"
+            raise HistoryMutationConflictError(
+                "Cannot rerun conversation while the agent is paused",
+                code="paused",
             )
-        require_no_running_jobs(self)
+        if getattr(self, "_running", True) is False:
+            raise HistoryMutationConflictError(
+                "Cannot rerun conversation while the agent is not running",
+                code="not_running",
+            )
+        if not allow_running_jobs:
+            require_no_running_jobs(self)
 
-    async def _rerun_from_last(self, new_user_content: str | list = "") -> None:
-        """Trigger a regeneration or edit turn with normalized content parts."""
+    async def _rerun_from_last(
+        self, new_user_content: str | list = "", *, at_front: bool = False
+    ) -> None:
+        """Trigger a regeneration or edit turn with normalized content parts.
+
+        ``at_front`` installs the envelope at the inbox FRONT (clear flow):
+        the rerun runs before every event already queued."""
+        event = self._build_rerun_event(new_user_content, at_front=at_front)
+        await self._process_event(event)
+
+    def _stage_rerun_envelope(
+        self, new_user_content: str | list = "", *, at_front: bool = True
+    ) -> asyncio.Future:
+        """Enqueue the rerun envelope directly and return its pending future.
+
+        Used by the clear flow, which must install the envelope at the inbox
+        FRONT while the consumer hold is still set and only then release the
+        hold and await the turn (via :meth:`_await_staged_rerun`). A stopped
+        or paused agent raises instead of enqueueing into an inbox nobody
+        drains (the staged future would hang forever)."""
+        if not getattr(self, "_running", True):
+            raise HistoryMutationConflictError(
+                "Cannot rerun conversation while the agent is not running",
+                code="not_running",
+            )
+        if getattr(self, "_paused", False):
+            raise HistoryMutationConflictError(
+                "Cannot rerun conversation while the agent is paused",
+                code="paused",
+            )
+        event = self._build_rerun_event(new_user_content, at_front=at_front)
+        # A late notification can land between the clear flow's sweep and
+        # this staging call (the mutation awaits finalization in between):
+        # re-sweep right before the envelope takes the front slot.
+        floor = getattr(self, "_clear_discard_floor", None)
+        if floor is not None:
+            self._sweep_discarded_notifications(floor)
+        fut = asyncio.get_running_loop().create_future()
+        env = EventEnvelope(event, future=fut)
+        if event.context.get("insert_front"):
+            self._event_inbox.put_front([env])
+        else:
+            self._event_inbox.put(env)
+        self._flush_trigger_backlog_stash()
+        return fut
+
+    def _build_rerun_event(
+        self, new_user_content: str | list = "", *, at_front: bool = False
+    ) -> TriggerEvent:
+        """Build the non-stackable rerun event with normalized content parts."""
         edited = bool(new_user_content)
         normalised = normalize_content_parts(new_user_content)
         if normalised is None:
             normalised = new_user_content if isinstance(new_user_content, str) else ""
-        event = TriggerEvent(
+        context = {
+            "rerun": True,
+            "edited": edited,
+            "request_id": getattr(self, "_branch_request_id", None),
+        }
+        if at_front:
+            context["insert_front"] = True
+        return TriggerEvent(
             type=EventType.USER_INPUT,
             content=normalised,
-            context={
-                "rerun": True,
-                "edited": edited,
-                "request_id": getattr(self, "_branch_request_id", None),
-            },
+            context=context,
             stackable=False,
         )
-        await self._process_event(event)
+
+    async def _await_staged_rerun(self, fut: asyncio.Future) -> None:
+        """Await the turn that consumes a staged rerun envelope."""
+        await fut
 
     def _resolve_edit_message_index(
         self,

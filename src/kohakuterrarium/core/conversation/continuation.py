@@ -10,7 +10,11 @@ from typing import Any
 from kohakuterrarium.core.agent.history.message_history import (
     apply_prepared_branch_view,
 )
-from kohakuterrarium.errors import AgentNotRunningError, ConflictError
+from kohakuterrarium.errors import (
+    AgentNotRunningError,
+    ConflictError,
+    HistoryMutationConflictError,
+)
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
     resolve_branch_view_strict,
@@ -135,8 +139,9 @@ def compact_in_flight(agent: Any) -> bool:
 def require_no_active_compact(agent: Any) -> None:
     """Reject history mutation while a compaction round can still splice it."""
     if compact_in_flight(agent):
-        raise ConflictError(
-            "Cannot change conversation history while compaction is running"
+        raise HistoryMutationConflictError(
+            "Cannot change conversation history while compaction is running",
+            code="compaction_running",
         )
 
 
@@ -149,22 +154,44 @@ def interruption_settlement_failed(agent: Any) -> bool:
 def require_no_running_jobs(agent: Any) -> None:
     """Reject history changes until running jobs and promoted handoffs settle."""
     if interruption_settlement_failed(agent):
-        raise ConflictError(
-            "Cannot continue a selected branch while interruption settlement is pending"
+        raise HistoryMutationConflictError(
+            "Cannot continue a selected branch while interruption settlement is pending",
+            code="interrupt_settling",
         )
     promoted = any(
         handle.promoted for handle in getattr(agent, "_active_handles", {}).values()
     )
-    if _running_jobs(agent) or promoted:
-        raise ConflictError(
-            "Cannot continue a selected branch while a tool or background job is running"
+    jobs = _running_jobs(agent)
+    if jobs or promoted:
+        raise HistoryMutationConflictError(
+            "Cannot continue a selected branch while a tool or background job is running",
+            code="jobs_running",
+            data={"jobs": _job_infos(agent, jobs)},
         )
+
+
+def _job_infos(agent: Any, jobs: list[Any]) -> list[dict[str, Any]]:
+    """JobInfo dicts for a jobs_running refusal (frontend decide prompt)."""
+    job_info = getattr(agent, "_job_info", None)
+    if callable(job_info):
+        return [job_info(status.job_id) for status in jobs]
+    return [
+        {
+            "job_id": status.job_id,
+            "name": getattr(status, "type_name", None)
+            or status.job_id.rsplit("_", 1)[0],
+            "kind": "subagent" if status.job_id.startswith("agent_") else "tool",
+            "turn_index": None,
+        }
+        for status in jobs
+    ]
 
 
 def _require_history_switch_available(agent: Any) -> None:
     if _history_mutation_in_flight(agent):
-        raise ConflictError(
-            "Cannot continue a selected branch while history is mutating"
+        raise HistoryMutationConflictError(
+            "Cannot continue a selected branch while history is mutating",
+            code="turn_active",
         )
     agent._ensure_history_mutation_idle()
     if getattr(agent, "_running", True) is False:
@@ -173,7 +200,10 @@ def _require_history_switch_available(agent: Any) -> None:
             "start() it before injecting input"
         )
     if getattr(agent, "_paused", False):
-        raise ConflictError("Cannot continue a selected branch while paused")
+        raise HistoryMutationConflictError(
+            "Cannot continue a selected branch while paused",
+            code="paused",
+        )
     require_no_running_jobs(agent)
 
 

@@ -1,10 +1,15 @@
 """Unit tests for :mod:`kohakuterrarium.api.routes.sessions_v2.creatures.chat`."""
 
+import asyncio
+
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat as chat_mod
+from kohakuterrarium.api.schemas import MessageEdit, RegenerateRequest
+from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import (
     CreatureInfo,
@@ -71,10 +76,24 @@ class _FakeService:
         return gen()
 
     async def regenerate(
-        self, cid, *, turn_index=None, branch_view=None, request_id=None
+        self,
+        cid,
+        *,
+        turn_index=None,
+        branch_view=None,
+        request_id=None,
+        target=None,
+        on_busy="reject",
     ):
         if "regenerate" in self._raise:
             raise self._raise["regenerate"]
+        self.regen_kwargs = {
+            "turn_index": turn_index,
+            "branch_view": branch_view,
+            "request_id": request_id,
+            "target": target,
+            "on_busy": on_busy,
+        }
         return self._regen or {
             "status": "completed",
             "request_id": request_id or "generated",
@@ -83,17 +102,37 @@ class _FakeService:
             "parent_branch_path": [],
         }
 
-    async def edit_message(self, cid, idx, content, **kw):
+    async def edit_message(
+        self,
+        cid,
+        idx,
+        content,
+        *,
+        turn_index=None,
+        user_position=None,
+        branch_view=None,
+        request_id=None,
+        target=None,
+        on_busy="reject",
+    ):
         if "edit_message" in self._raise:
             raise self._raise["edit_message"]
         if self._edit_returns is False:
             raise ValueError("invalid edit target")
+        self.edit_kwargs = {
+            "turn_index": turn_index,
+            "user_position": user_position,
+            "branch_view": branch_view,
+            "request_id": request_id,
+            "target": target,
+            "on_busy": on_busy,
+        }
         if self._edit_returns not in (None, True):
             return self._edit_returns
         return {
             "status": "completed",
-            "request_id": kw.get("request_id") or "generated",
-            "turn_index": kw.get("turn_index") or 0,
+            "request_id": request_id or "generated",
+            "turn_index": turn_index or 0,
             "branch_id": 0,
             "parent_branch_path": [],
         }
@@ -230,6 +269,62 @@ class TestRegenerate:
         assert resp.status_code == 200
         assert resp.json()["status"] == "completed"
 
+    def test_on_busy_reaches_the_service(self):
+        svc = _FakeService()
+        client = _client(svc)
+        resp = client.post(
+            "/sessions/g/creatures/alice/regenerate",
+            json={"on_busy": "clear"},
+        )
+        assert resp.status_code == 200
+        assert svc.regen_kwargs["on_busy"] == "clear"
+
+    def test_on_busy_defaults_to_reject(self):
+        svc = _FakeService()
+        client = _client(svc)
+        resp = client.post("/sessions/g/creatures/alice/regenerate", json={})
+        assert resp.status_code == 200
+        assert svc.regen_kwargs["on_busy"] == "reject"
+
+    def test_unknown_on_busy_value_is_422(self):
+        client = _client(_FakeService())
+        resp = client.post(
+            "/sessions/g/creatures/alice/regenerate",
+            json={"on_busy": "explode"},
+        )
+        assert resp.status_code == 422
+
+    def test_on_jobs_field_is_ignored(self):
+        svc = _FakeService()
+        client = _client(svc)
+        resp = client.post(
+            "/sessions/g/creatures/alice/regenerate",
+            json={"on_jobs": "cancel"},
+        )
+        assert resp.status_code == 200
+        assert "on_jobs" not in svc.regen_kwargs
+
+    def test_history_conflict_returns_object_detail(self):
+        jobs = [{"id": "j1", "label": "tool"}]
+        exc = HistoryMutationConflictError(
+            "jobs running", code="jobs_running", data={"jobs": jobs}
+        )
+        client = _client(_FakeService(raise_on={"regenerate": exc}))
+        resp = client.post("/sessions/g/creatures/alice/regenerate", json={})
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == {
+            "code": "jobs_running",
+            "message": "jobs running",
+            "jobs": jobs,
+        }
+
+    def test_plain_conflict_keeps_string_detail(self):
+        exc = ConflictError("busy")
+        client = _client(_FakeService(raise_on={"regenerate": exc}))
+        resp = client.post("/sessions/g/creatures/alice/regenerate", json={})
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "busy"
+
     def test_with_turn_index(self):
         client = _client(_FakeService())
         resp = client.post(
@@ -250,6 +345,55 @@ class TestRegenerate:
         resp = client.post("/sessions/g/creatures/alice/regenerate", json={})
         assert resp.status_code == 404
 
+    def test_conflict_logs_one_warning_with_context(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(
+            chat_mod.logger, "warning", lambda msg, **kw: seen.append((msg, kw))
+        )
+        svc = _FakeService(
+            raise_on={"regenerate": ConflictError("harness owns the history")}
+        )
+        client = _client(svc)
+        resp = client.post("/sessions/g/creatures/alice/regenerate", json={})
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "harness owns the history"
+        assert seen == [
+            (
+                "regenerate refused",
+                {
+                    "operation": "regenerate",
+                    "session_id": "g",
+                    "creature_id": "cid",
+                    "error": "harness owns the history",
+                },
+            )
+        ]
+
+    def test_history_conflict_logs_one_warning_with_context(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(
+            chat_mod.logger, "warning", lambda msg, **kw: seen.append((msg, kw))
+        )
+        exc = HistoryMutationConflictError(
+            "jobs running", code="jobs_running", data={"jobs": [{"id": "j1"}]}
+        )
+        svc = _FakeService(raise_on={"regenerate": exc})
+        client = _client(svc)
+        resp = client.post("/sessions/g/creatures/alice/regenerate", json={})
+        assert resp.status_code == 409
+        assert resp.json()["detail"]["code"] == "jobs_running"
+        assert seen == [
+            (
+                "regenerate refused",
+                {
+                    "operation": "regenerate",
+                    "session_id": "g",
+                    "creature_id": "cid",
+                    "error": "jobs running",
+                },
+            )
+        ]
+
 
 # ── edit_message ──────────────────────────────────────────────
 
@@ -263,6 +407,42 @@ class TestEditMessage:
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "completed"
+
+    def test_on_busy_reaches_the_service(self):
+        svc = _FakeService(edit_returns=True)
+        client = _client(svc)
+        resp = client.post(
+            "/sessions/g/creatures/alice/messages/0/edit",
+            json={"content": "x", "on_busy": "clear"},
+        )
+        assert resp.status_code == 200
+        assert svc.edit_kwargs["on_busy"] == "clear"
+
+    def test_on_busy_defaults_to_reject(self):
+        svc = _FakeService(edit_returns=True)
+        client = _client(svc)
+        resp = client.post(
+            "/sessions/g/creatures/alice/messages/0/edit",
+            json={"content": "x"},
+        )
+        assert resp.status_code == 200
+        assert svc.edit_kwargs["on_busy"] == "reject"
+
+    def test_history_conflict_returns_object_detail(self):
+        exc = HistoryMutationConflictError(
+            "turn active", code="turn_active", data={"turn": 3}
+        )
+        client = _client(_FakeService(raise_on={"edit_message": exc}))
+        resp = client.post(
+            "/sessions/g/creatures/alice/messages/0/edit",
+            json={"content": "x"},
+        )
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == {
+            "code": "turn_active",
+            "message": "turn active",
+            "turn": 3,
+        }
 
     def test_with_content_list(self):
         client = _client(_FakeService(edit_returns=True))
@@ -289,6 +469,33 @@ class TestEditMessage:
         )
         assert resp.status_code == 404
 
+    def test_conflict_logs_one_warning_with_context(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(
+            chat_mod.logger, "warning", lambda msg, **kw: seen.append((msg, kw))
+        )
+        svc = _FakeService(
+            raise_on={"edit_message": ConflictError("harness owns the history")}
+        )
+        client = _client(svc)
+        resp = client.post(
+            "/sessions/g/creatures/alice/messages/0/edit",
+            json={"content": "x"},
+        )
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "harness owns the history"
+        assert seen == [
+            (
+                "edit_message refused",
+                {
+                    "operation": "edit_message",
+                    "session_id": "g",
+                    "creature_id": "cid",
+                    "error": "harness owns the history",
+                },
+            )
+        ]
+
 
 # ── rewind ────────────────────────────────────────────────────
 
@@ -305,6 +512,30 @@ class TestRewind:
         client = _client(svc)
         resp = client.post("/sessions/g/creatures/alice/messages/0/rewind")
         assert resp.status_code == 404
+
+    def test_conflict_logs_one_warning_with_context(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(
+            chat_mod.logger, "warning", lambda msg, **kw: seen.append((msg, kw))
+        )
+        svc = _FakeService(
+            raise_on={"rewind": ConflictError("harness owns the history")}
+        )
+        client = _client(svc)
+        resp = client.post("/sessions/g/creatures/alice/messages/0/rewind")
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "harness owns the history"
+        assert seen == [
+            (
+                "rewind refused",
+                {
+                    "operation": "rewind",
+                    "session_id": "g",
+                    "creature_id": "cid",
+                    "error": "harness owns the history",
+                },
+            )
+        ]
 
 
 # ── history / branches ────────────────────────────────────────
@@ -393,3 +624,215 @@ class TestHistoryBranches:
         client = _client(svc)
         resp = client.get("/sessions/g/creatures/alice/branches")
         assert resp.status_code == 404
+
+
+class TestRewindConflictDetail:
+    def test_history_conflict_returns_object_detail(self):
+        jobs = [{"id": "j9"}]
+        exc = HistoryMutationConflictError(
+            "jobs running", code="jobs_running", data={"jobs": jobs}
+        )
+        client = _client(_FakeService(raise_on={"rewind": exc}))
+        resp = client.post("/sessions/g/creatures/alice/messages/5/rewind")
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == {
+            "code": "jobs_running",
+            "message": "jobs running",
+            "jobs": jobs,
+        }
+
+    def test_plain_conflict_keeps_string_detail(self):
+        exc = ConflictError("busy")
+        client = _client(_FakeService(raise_on={"rewind": exc}))
+        resp = client.post("/sessions/g/creatures/alice/messages/5/rewind")
+        assert resp.status_code == 409
+        assert resp.json()["detail"] == "busy"
+
+
+class TestSchemaDefaults:
+    def test_regenerate_defaults(self):
+        req = RegenerateRequest()
+        assert req.on_busy == "reject"
+        assert "on_jobs" not in req.model_fields
+
+    def test_edit_defaults(self):
+        req = MessageEdit(content="x")
+        assert req.on_busy == "reject"
+        assert "on_jobs" not in req.model_fields
+
+    def test_all_on_busy_values_are_accepted(self):
+        for busy in ("reject", "clear"):
+            assert RegenerateRequest(on_busy=busy).on_busy == busy
+            assert MessageEdit(content="x", on_busy=busy).on_busy == busy
+
+
+class TestDisconnectCancellation:
+    """on_busy="clear" mutations are cancelled when the client goes away."""
+
+    def _fake_request(self, *, flip_after: int):
+        state = {"polls": 0}
+
+        class _Req:
+            async def is_disconnected(self):
+                state["polls"] += 1
+                return state["polls"] > flip_after
+
+        return _Req()
+
+    async def test_helper_cancels_the_operation_on_disconnect(self):
+        started = asyncio.Event()
+        cancelled = []
+
+        async def slow_mutation():
+            started.set()
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.append(True)
+                raise
+
+        req = self._fake_request(flip_after=2)
+        out = await chat_mod.run_mutation_or_disconnect(
+            req,
+            slow_mutation(),
+            operation_name="edit_message",
+            session_id="g",
+            creature_id="cid",
+        )
+        assert out is None
+        assert cancelled == [True]
+
+    async def test_cancelling_the_handler_cancels_the_operation(self):
+        started = asyncio.Event()
+        cancelled = []
+
+        async def slow_mutation():
+            started.set()
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.append(True)
+                raise
+
+        req = self._fake_request(flip_after=1000)
+        handler = asyncio.ensure_future(
+            chat_mod.run_mutation_or_disconnect(
+                req,
+                slow_mutation(),
+                operation_name="edit_message",
+                session_id="g",
+                creature_id="cid",
+            )
+        )
+        await started.wait()
+        handler.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await handler
+        assert cancelled == [True]
+
+    async def test_helper_returns_the_result_when_connected(self):
+
+        async def quick_mutation():
+            return {"status": "completed"}
+
+        req = self._fake_request(flip_after=1000)
+        out = await chat_mod.run_mutation_or_disconnect(
+            req,
+            quick_mutation(),
+            operation_name="regenerate",
+            session_id="g",
+            creature_id="cid",
+        )
+        assert out == {"status": "completed"}
+
+    async def test_helper_propagates_conflict_errors(self):
+        exc = HistoryMutationConflictError(
+            "jobs running", code="jobs_running", data={"jobs": []}
+        )
+
+        async def refused_mutation():
+            raise exc
+
+        req = self._fake_request(flip_after=1000)
+        with pytest.raises(HistoryMutationConflictError):
+            await chat_mod.run_mutation_or_disconnect(
+                req,
+                refused_mutation(),
+                operation_name="edit_message",
+                session_id="g",
+                creature_id="cid",
+            )
+
+    async def test_helper_no_exception_leaks_from_cancellation(self):
+        cancelled = []
+
+        async def slow_mutation():
+            try:
+                await asyncio.sleep(30)
+            except asyncio.CancelledError:
+                cancelled.append(True)
+                raise
+
+        req = self._fake_request(flip_after=1)
+        out = await chat_mod.run_mutation_or_disconnect(
+            req,
+            slow_mutation(),
+            operation_name="regenerate",
+            session_id="g",
+            creature_id="cid",
+        )
+        assert out is None
+        assert cancelled == [True]
+
+    def test_reject_path_never_polls_the_connection(self):
+        polls = []
+
+        class _Req:
+            async def is_disconnected(self):
+                polls.append(True)
+                return True
+
+        original = chat_mod.run_mutation_or_disconnect
+
+        async def spy(request, operation, **kwargs):
+            polls.append("helper-called")
+            return await original(request, operation, **kwargs)
+
+        chat_mod.run_mutation_or_disconnect = spy
+        try:
+            client = _client(_FakeService())
+            resp = client.post(
+                "/sessions/g/creatures/alice/messages/0/edit",
+                json={"content": "x", "on_busy": "reject"},
+            )
+            assert resp.status_code == 200
+            assert resp.json()["status"] == "completed"
+        finally:
+            chat_mod.run_mutation_or_disconnect = original
+        assert polls == []
+
+    def test_clear_path_runs_through_the_disconnect_helper(self):
+        helper_calls = []
+        original = chat_mod.run_mutation_or_disconnect
+
+        async def spy(request, operation, **kwargs):
+            helper_calls.append(kwargs["operation_name"])
+            return await original(request, operation, **kwargs)
+
+        chat_mod.run_mutation_or_disconnect = spy
+        try:
+            client = _client(_FakeService())
+            resp = client.post(
+                "/sessions/g/creatures/alice/messages/0/edit",
+                json={"content": "x", "on_busy": "clear"},
+            )
+            assert resp.status_code == 200
+            assert resp.json()["status"] == "completed"
+            resp = client.post(
+                "/sessions/g/creatures/alice/regenerate",
+                json={"on_busy": "clear"},
+            )
+            assert resp.status_code == 200
+            assert helper_calls == ["edit_message", "regenerate"]
+        finally:
+            chat_mod.run_mutation_or_disconnect = original

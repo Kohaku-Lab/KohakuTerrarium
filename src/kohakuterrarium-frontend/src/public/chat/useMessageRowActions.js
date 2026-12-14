@@ -11,6 +11,7 @@ import {
   MAX_IMAGE_BYTES,
   validateAttachment,
 } from "@/utils/chatAttachments"
+import { apiErrorDetail } from "@/utils/apiErrors"
 import { snapshotContent } from "./contentSnapshot.js"
 import { useMessageActions } from "./messageActions.js"
 
@@ -103,6 +104,26 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
   const branchOperationError = computed(
     () => chat.branchOperationErrorByTab[messageTab.value] || "",
   )
+  const branchOperationPhase = computed(() => branchOperation.value?.phase || null)
+  /** True only on the row that owns the pending branch operation:
+   *  the user row whose ``turnIndex`` matches the operation's
+   *  (edit: the edited row; regenerate: the turn's user row); when the
+   *  operation carries no turnIndex, the last user row of the tab.
+   *  Rows compare via ``logicalKey`` — reactive proxies never compare
+   *  equal by reference. */
+  const ownsBranchOperation = computed(() => {
+    const op = branchOperation.value
+    if (!op) return false
+    const msgs = chat?.messagesByTab?.[messageTab.value]
+    if (!Array.isArray(msgs)) return false
+    if (props.message?.role !== "user") return false
+    if (op.turnIndex != null) return props.message?.turnIndex === op.turnIndex
+    const rowKey = logicalKey(props.message)
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i]?.role === "user") return logicalKey(msgs[i]) === rowKey
+    }
+    return false
+  })
 
   async function _writeClipboard(text) {
     const ownsTarget = captureTarget()
@@ -324,7 +345,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     } catch (err) {
       if (viewIsCurrent()) {
         state.editing = true
-        state.editError = err instanceof Error ? err.message : String(err)
+        state.editError = apiErrorDetail(err)
       }
     } finally {
       state.editSaving = false
@@ -332,14 +353,16 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     }
   }
 
-  function regenerate() {
+  async function regenerate(event) {
+    if (isComposingKey(event)) return
     // Pass the clicked message's turnIndex so the backend regenerates at THIS
     // turn (creates a new branch under the current subtree) rather than silently
     // retargeting the conversation tail. Falls back to the legacy tail-regen
     // path when the message lacks a turn_index (e.g. pre-v2 sessions).
+    const sourceTab = messageTab.value
     const tIdx = props.message?.turnIndex
-    if (tIdx != null) chat.regenerateLastResponse({ turnIndex: tIdx, tabId: messageTab.value })
-    else chat.regenerateLastResponse({ tabId: messageTab.value })
+    const opts = tIdx != null ? { turnIndex: tIdx, tabId: sourceTab } : { tabId: sourceTab }
+    return await chat.regenerateLastResponse(opts)
   }
 
   // ── Branch navigator ──
@@ -422,6 +445,8 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     branchOperation,
     branchOperationBusy,
     branchOperationError,
+    branchOperationPhase,
+    ownsBranchOperation,
     copyMessage,
     copyAssistantText,
     startEdit,

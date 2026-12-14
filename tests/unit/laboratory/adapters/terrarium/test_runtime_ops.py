@@ -280,7 +280,13 @@ class TestChatOps:
             creature = adapter._engine.get_creature("alice")
             calls = []
 
-            async def _regen(*, turn_index, branch_view, request_id=None):
+            async def _regen(
+                *,
+                turn_index,
+                branch_view,
+                request_id=None,
+                on_busy="reject",
+            ):
                 calls.append((turn_index, branch_view, request_id))
                 creature.agent._branch_execution_error = (request_id, "missing media")
 
@@ -321,7 +327,13 @@ class TestChatOps:
         try:
             creature = adapter._engine.get_creature("alice")
 
-            async def _regen(*, turn_index, branch_view, request_id=None):
+            async def _regen(
+                *,
+                turn_index,
+                branch_view,
+                request_id=None,
+                on_busy="reject",
+            ):
                 pass
 
             creature.agent = SimpleNamespace(

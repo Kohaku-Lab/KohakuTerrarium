@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 
-from kohakuterrarium.errors import ConversationSealedError
+from kohakuterrarium.errors import ConversationSealedError, HistoryMutationConflictError
 from kohakuterrarium.core.compact import manager as compact_module
 from kohakuterrarium.core.compact import splice as splice_module
 from kohakuterrarium.core.compact.branch import (
@@ -61,9 +61,10 @@ class _Router:
 class _LLM:
     """Async streaming LLM mock."""
 
-    def __init__(self, chunks=None, raises=None):
+    def __init__(self, chunks=None, raises=None, chunk_delay=0.0):
         self.chunks = chunks if chunks is not None else ["sum", "mary"]
         self.raises = raises
+        self.chunk_delay = chunk_delay
         self.calls: list = []
 
     async def chat(self, messages, **kwargs):
@@ -71,6 +72,8 @@ class _LLM:
         if self.raises is not None:
             raise self.raises
         for c in self.chunks:
+            if self.chunk_delay:
+                await asyncio.sleep(self.chunk_delay)
             yield c
 
 
@@ -1742,6 +1745,54 @@ class TestCancel:
     async def test_cancel_idle(self):
         mgr = CompactManager()
         # No active task — must not crash.
+        await mgr.cancel()
+
+
+class TestCancelCompaction:
+    async def test_idle_when_no_round_runs(self):
+        mgr = _build_mgr(conversation=_build_conversation())
+        assert await mgr.cancel_compaction() == "idle"
+
+    async def test_cancelled_before_splice_and_waiter_settles(self):
+        """cancel_compaction stops a running round; a waiter on it returns.
+
+        The waiter must settle even though the round was cancelled by the
+        manager — and a SECOND genuine cancellation of a later waiter must
+        still re-raise (no sticky cancel flag)."""
+        conv = _build_conversation(n_user=10)
+        router, llm = _Router(), _LLM(chunks=["summary"], chunk_delay=0.05)
+        mgr = _build_mgr(conversation=conv, llm=llm, router=router)
+        assert mgr.trigger_compact()
+        task = mgr._compact_task
+        waiter = asyncio.ensure_future(mgr.wait_for_current())
+        await asyncio.sleep(0)
+        assert await mgr.cancel_compaction() == "cancelled"
+        await asyncio.wait_for(waiter, timeout=5)
+        assert task.cancelled() or task.done()
+        assert mgr._compact_task is None
+        # The sticky-flag regression: a genuine cancellation of a waiter on
+        # a LATER round re-raises instead of being swallowed.
+        assert mgr.trigger_compact()
+        waiter2 = asyncio.ensure_future(mgr.wait_for_current())
+        await asyncio.sleep(0)
+        waiter2.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiter2
+        await mgr.cancel()
+
+    async def test_compaction_finishing_once_splice_starts(self):
+        conv = _build_conversation(n_user=10)
+        mgr = _build_mgr(
+            conversation=conv,
+            llm=_LLM(chunks=["summary"], chunk_delay=0.05),
+            router=_Router(),
+        )
+        assert mgr.trigger_compact()
+        mgr._splicing = True
+        with pytest.raises(HistoryMutationConflictError) as excinfo:
+            await mgr.cancel_compaction()
+        assert excinfo.value.code == "compaction_finishing"
+        mgr._splicing = False
         await mgr.cancel()
 
 

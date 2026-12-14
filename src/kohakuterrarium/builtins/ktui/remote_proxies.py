@@ -204,9 +204,14 @@ class RemoteAgent:
         return body
 
     async def regenerate_last_response(
-        self, turn_index: int | None = None, branch_view: dict | None = None
+        self,
+        turn_index: int | None = None,
+        branch_view: dict | None = None,
+        *,
+        on_busy: str = "reject",
     ) -> None:
         body = self._branch_body(turn_index, branch_view)
+        body["on_busy"] = on_busy
         _raise_failed(
             await self.session.post(self._path("regenerate"), body, timeout=None)
         )
@@ -217,8 +222,14 @@ class RemoteAgent:
         content: Any,
         turn_index: int | None = None,
         branch_view: dict | None = None,
+        *,
+        on_busy: str = "reject",
     ) -> None:
-        body = {"content": content, **self._branch_body(turn_index, branch_view)}
+        body = {
+            "content": content,
+            "on_busy": on_busy,
+            **self._branch_body(turn_index, branch_view),
+        }
         _raise_failed(
             await self.session.post(
                 self._path(f"messages/{msg_idx}/edit"), body, timeout=None

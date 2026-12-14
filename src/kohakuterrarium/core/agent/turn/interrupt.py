@@ -27,6 +27,11 @@ class AgentInterruptMixin:
         self._interrupt_fence_wakeup = asyncio.Event()
         self._direct_job_meta: dict[str, dict[str, Any]] = {}
         self._bg_controller_notify: dict[str, bool] = {}
+        # Turn that spawned each running job — the clear flow cancels jobs
+        # whose spawn turn the mutation discards; None = unknown (retained).
+        self._job_spawn_turn: dict[str, int | None] = {}
+        # Jobs whose completion notifications the clear flow drops.
+        self._cleared_job_ids: set[str] = set()
         # Deliverable background jobs (notify=True, non-stateful/-interactive)
         # this turn spawned; the output-wiring guard defers only on these.
         self._turn_dispatched_bg: set[str] = set()

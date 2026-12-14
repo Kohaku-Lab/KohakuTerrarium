@@ -152,7 +152,10 @@ class _FakeService:
         turn_index=None,
         branch_view=None,
         request_id=None,
+        target=None,
+        on_busy="reject",
     ):
+        self.calls.append(("regenerate", cid, {"on_busy": on_busy}))
         return {
             "status": "completed",
             "request_id": request_id,
@@ -161,11 +164,24 @@ class _FakeService:
             "parent_branch_path": [],
         }
 
-    async def edit_message(self, cid, idx, content, **kw):
+    async def edit_message(
+        self,
+        cid,
+        idx,
+        content,
+        *,
+        turn_index=None,
+        user_position=None,
+        branch_view=None,
+        request_id=None,
+        target=None,
+        on_busy="reject",
+    ):
+        self.calls.append(("edit_message", cid, idx, {"on_busy": on_busy}))
         return {
             "status": "completed",
-            "request_id": kw.get("request_id"),
-            "turn_index": kw.get("turn_index") or 0,
+            "request_id": request_id,
+            "turn_index": turn_index or 0,
             "branch_id": 1,
             "parent_branch_path": [],
         }

@@ -41,6 +41,7 @@ async def regenerate(
     branch_view: dict[int, int] | None = None,
     request_id: str | None = None,
     target: UserMessageSelector | None = None,
+    on_busy: str = "reject",
 ) -> dict[str, Any]:
     """Regenerate an assistant response.
 
@@ -65,6 +66,7 @@ async def regenerate(
         "turn_index": turn_index,
         "branch_view": branch_view,
         "request_id": request_id,
+        "on_busy": on_busy,
     }
     if target is not None:
         kwargs["target"] = target
@@ -83,6 +85,7 @@ async def edit_message(
     branch_view: dict[int, int] | None = None,
     request_id: str | None = None,
     target: UserMessageSelector | None = None,
+    on_busy: str = "reject",
 ) -> dict[str, Any]:
     """Edit a user message at ``msg_idx`` and re-run from there.
 
@@ -101,6 +104,7 @@ async def edit_message(
         "user_position": user_position,
         "branch_view": branch_view,
         "request_id": request_id,
+        "on_busy": on_busy,
     }
     if target is not None:
         kwargs["target"] = target

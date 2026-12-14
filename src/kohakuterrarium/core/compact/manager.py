@@ -5,7 +5,8 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.errors import ConversationSealedError
+from kohakuterrarium.errors import ConversationSealedError, HistoryMutationConflictError
+from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.compact.branch import (
     capture_compact_metadata,
     live_turn_window,
@@ -70,6 +71,9 @@ class CompactManager:
         self._dispatch = SingleFlightDispatch()
         self._compact_task: asyncio.Task | None = None
         self._active_lease: SingleFlightLease | None = None
+        # Splice phase flag: once the atomic splice begins the round can
+        # no longer be cancelled — ``cancel_compaction`` refuses then.
+        self._splicing = False
         self._last_compact_time: float = 0
         self._compact_count: int = 0
         self._last_summary_error: str = ""
@@ -287,6 +291,7 @@ class CompactManager:
         self._active_lease = lease
         terminal_sent = False
         abort_reason = "aborted"
+        self._splicing = False
         try:
             conversation = self._controller.conversation
             messages = conversation.get_messages()
@@ -414,7 +419,10 @@ class CompactManager:
                 self._last_compact_time = time.time()
                 return
 
-            # Atomic splice: replace compact zone with summary
+            # Atomic splice: replace compact zone with summary. Once it
+            # begins the round can no longer be cancelled — it either
+            # completes the swap or aborts on a shape change.
+            self._splicing = True
             applied = self._splice_conversation(
                 conversation,
                 boundary,
@@ -524,6 +532,7 @@ class CompactManager:
                 except Exception:  # pragma: no cover - defensive
                     pass
             self._dispatch.release(lease)
+            self._splicing = False
             if self._active_lease is lease:
                 self._active_lease = None
                 self._compact_task = None
@@ -608,11 +617,20 @@ class CompactManager:
         )
 
     async def wait_for_current(self) -> None:
-        """Await the in-flight compact round, if any."""
+        """Await the in-flight compact round, if any.
+
+        A round cancelled by :meth:`cancel_compaction` counts as settled;
+        a cancellation aimed at THIS waiter (client disconnect) re-raises."""
         task = self._compact_task
         if task is not None and not task.done():
             try:
                 await asyncio.shield(task)
+            except asyncio.CancelledError:
+                if task.cancelled() and not cancellation_requested(
+                    asyncio.current_task()
+                ):
+                    return
+                raise
             except Exception:
                 pass
 
@@ -631,3 +649,20 @@ class CompactManager:
             self._finalize_cancelled_task(task, lease)
         if self._compact_task is task:
             self._compact_task = None
+
+    async def cancel_compaction(self) -> str:
+        """Cancel the in-flight compaction round for a history mutation.
+
+        Returns ``"cancelled"`` when a running round was cancelled before its
+        splice, ``"idle"`` when nothing runs. Raises
+        ``HistoryMutationConflictError`` (``compaction_finishing``) once the
+        splice has started: the round completes and cannot be stopped."""
+        if self._compact_task is None or self._compact_task.done():
+            return "idle"
+        if self._splicing:
+            raise HistoryMutationConflictError(
+                "Compaction is finishing its splice and cannot be cancelled",
+                code="compaction_finishing",
+            )
+        await self.cancel()
+        return "cancelled"

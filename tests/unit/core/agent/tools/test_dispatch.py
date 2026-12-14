@@ -583,7 +583,35 @@ class TestHandlePromotion:
         )
         last = agent.controller.conversation.get_messages()[-1]
         assert last.role == "tool"
-        assert "Promoted to background" in last.content
+        assert "running in background as job" in last.content
+        assert "separate message" in last.content
+        # PR3: the slot closes immediately with a definitive ack.
+        assert last.metadata["tool_result_phase"] == "final"
+        assert "bash_x" in last.content
+
+    def test_promoted_slot_closed_no_later_pairing(self, agent):
+        """PR3: the promotion ack is definitive — no response slot stays
+        open, so a later completion cannot (and need not) pair."""
+        agent.controller.conversation.append(
+            "assistant", "", tool_calls=[{"id": "call_1"}]
+        )
+        agent._register_direct_job(
+            "bash_x", kind="tool", name="bash", tool_call_id="call_1"
+        )
+        agent._handle_promotion(
+            "bash_x",
+            agent.controller,
+            tool_call_ids={"bash_x": "call_1"},
+            native_mode=True,
+        )
+        announcement = agent._direct_job_meta["bash_x"].get("announcement")
+        assert announcement is not None
+        assert (
+            agent.controller.conversation.owes_tool_response("call_1", announcement)
+            is False
+        )
+        # Unanswered tool call no longer exists after the ack.
+        assert agent.controller.conversation.unanswered_tool_call("call_1") is None
 
     def test_non_native_no_append(self, agent):
         before = len(agent.controller.conversation.get_messages())
@@ -668,8 +696,9 @@ class TestWaitHandles:
             assert placeholder.tool_call_id == "call_1"
             assert placeholder.metadata == {
                 "job_id": "x",
-                "tool_result_phase": "pending",
+                "tool_result_phase": "final",
             }
+            assert "running in background as job x" in placeholder.content
             release.set()
             await asyncio.wait_for(admitted.wait(), 2)
             queued = agent._event_inbox.drain_all()
@@ -1678,3 +1707,46 @@ class TestEmitDirectCompletionSubagentErrorMetadata:
         )
         assert meta["turns"] == 2
         assert meta["tools_used"] == ["bash"]
+
+
+class TestPR3PromotionInterrupt:
+    async def test_interrupt_keeps_promoted_slot_closed(self, agent):
+        """Interrupting the turn after a promotion leaves the closed slot
+        closed: the promoted job keeps running and its result later
+        arrives via _on_bg_complete, unpaired."""
+        agent.controller.conversation.append(
+            "assistant", "", tool_calls=[{"id": "call_1"}]
+        )
+        agent._register_direct_job(
+            "bash_x", kind="tool", name="bash", tool_call_id="call_1"
+        )
+        agent._handle_promotion(
+            "bash_x",
+            agent.controller,
+            tool_call_ids={"bash_x": "call_1"},
+            native_mode=True,
+        )
+        assert agent.controller.conversation.unanswered_tool_call("call_1") is None
+
+        # Interrupt: non-promoted handles get cancelled, promoted survive.
+        release = asyncio.Event()
+
+        async def finish():
+            await release.wait()
+            return JobResult(job_id="bash_x", output="late result")
+
+        task = asyncio.create_task(finish())
+        handle = BackgroundifyHandle(task, job_id="bash_x")
+        assert handle.promote()
+        agent._active_handles["bash_x"] = handle
+        agent._cancel_handles({"bash_x": handle})
+        assert not task.cancelled(), "promoted job must survive the interrupt"
+
+        # The late completion goes through the bg path, unpaired.
+        release.set()
+        result = await task
+        assert (
+            agent.controller.conversation.owes_tool_response("call_1", None) is False
+            or agent.controller.conversation.unanswered_tool_call("call_1") is None
+        )
+        assert result.output == "late result"

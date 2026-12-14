@@ -113,6 +113,33 @@ class TestCreatureInfoRoundTrip:
         assert out.token_usage == {}
         assert out.context_tokens == 0
 
+    def test_capabilities_round_trip(self):
+        c = CreatureInfo(
+            creature_id="cid",
+            name="n",
+            graph_id="g",
+            is_running=True,
+            is_privileged=False,
+            listen_channels=(),
+            send_channels=(),
+            parent_creature_id=None,
+            capabilities={"history_edit": False},
+        )
+        out = unpack_creature_info(pack_creature_info(c))
+        assert out.capabilities == {"history_edit": False}
+
+    def test_older_worker_without_capabilities_defaults_to_capable(self):
+        out = unpack_creature_info(
+            {
+                "creature_id": "cid",
+                "name": "n",
+                "graph_id": "g",
+                "is_running": True,
+                "is_privileged": False,
+            }
+        )
+        assert out.capabilities == {"history_edit": True}
+
 
 # ── ChannelInfo round-trip ──────────────────────────────────────
 

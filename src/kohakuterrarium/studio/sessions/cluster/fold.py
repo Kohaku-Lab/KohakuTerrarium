@@ -9,6 +9,7 @@ session lifecycle state.
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
@@ -130,6 +131,7 @@ def fold_session_creatures(
                     "llm_name": str(entry.get("llm_name", "") or ""),
                     "token_usage": dict(entry.get("token_usage") or {}),
                     "context_tokens": int(entry.get("context_tokens", 0) or 0),
+                    "capabilities": normalize_capabilities(entry.get("capabilities")),
                 }
             )
     for sid in sorted(members):
@@ -155,6 +157,7 @@ def fold_session_creatures(
                 "llm_name": str(meta.get("llm_name", "") or ""),
                 "token_usage": dict(meta.get("token_usage") or {}),
                 "context_tokens": int(meta.get("context_tokens", 0) or 0),
+                "capabilities": normalize_capabilities(meta.get("capabilities")),
             }
         )
     return creatures or None
@@ -210,6 +213,9 @@ async def refresh_cluster_creatures_live(
                 "llm_name": str(getattr(info, "llm_name", "") or ""),
                 "token_usage": dict(getattr(info, "token_usage", None) or {}),
                 "context_tokens": int(getattr(info, "context_tokens", 0) or 0),
+                "capabilities": normalize_capabilities(
+                    getattr(info, "capabilities", None)
+                ),
             }
         )
     return live_for_cluster or None

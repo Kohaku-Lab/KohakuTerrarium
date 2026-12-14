@@ -175,6 +175,7 @@ class RegenerateRequest(BaseModel):
     branch_view: dict[int, int] | None = None
     request_id: str | None = None
     target: PersistedMessageLocator | None = None
+    on_busy: Literal["reject", "clear"] = "reject"
 
 
 class BranchMutationResponse(BaseModel):
@@ -201,6 +202,7 @@ class MessageEdit(BaseModel):
     branch_view: dict[int, int] | None = None
     request_id: str | None = None
     target: PersistedMessageLocator | None = None
+    on_busy: Literal["reject", "clear"] = "reject"
 
 
 class SlashCommand(BaseModel):

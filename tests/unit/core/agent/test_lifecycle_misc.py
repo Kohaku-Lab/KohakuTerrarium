@@ -345,12 +345,25 @@ class TestAgentLifecycle:
         expected = ["previous occurrence"]
         if slot in ("pending", "final"):
             expected.append(slot)
-        elif slot == "open":
+        # PR3: the promotion ack is definitive — when the call's slot is
+        # still open, promotion closes it with the background ack instead
+        # of leaving a pending placeholder for a later completion to pair
+        # into. A stop that settles the slot first wins (open+stop → the
+        # stop message); when the stop's own pairing check fails on a
+        # stale owner, promotion still closes the slot (stale_owner → ack
+        # in both orders).
+        if slot == "stale_owner":
             expected.append(
-                "[job] Promoted to background. Result arrives in a later turn."
-                if first == "collector"
-                else "Agent stopped while this job was still running."
+                "[job running in background as job job. "
+                "The result will arrive as a separate message.]"
             )
+        elif first == "collector" and slot == "open":
+            expected.append(
+                "[job running in background as job job. "
+                "The result will arrive as a separate message.]"
+            )
+        elif first == "stop" and slot == "open":
+            expected.append("Agent stopped while this job was still running.")
         assert replies == expected
 
     async def test_cancel_executor_tasks_no_executor(self):

@@ -10,6 +10,7 @@ from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
 from kohakuterrarium.core.agent.construct import AgentConstructMixin
 from kohakuterrarium.core.agent.extensions import AgentExtensionsMixin
 from kohakuterrarium.core.agent.helpers import attach_session_helpers
+from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
@@ -47,6 +48,7 @@ class Agent(
     AgentStartupMixin,
     AgentSessionMixin,
     AgentDriveMixin,
+    AgentClearWayMixin,
     AgentInterruptMixin,
     AgentConstructMixin,
     AgentTurnMixin,

@@ -68,6 +68,24 @@ class PluginToolConflictError(ConflictError, ValueError):
     """A plugin contributed a tool whose name is already taken."""
 
 
+class HistoryMutationConflictError(ConflictError):
+    """A history edit, regenerate, or rewind cannot run in the current state.
+
+    ``code`` names the obstacle (for example ``turn_active`` or
+    ``jobs_running``) so clients can explain or resolve it; ``data`` carries
+    structured details such as the jobs that are still running.
+    """
+
+    def __init__(self, message: str, *, code: str, data: dict | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.data = dict(data or {})
+
+    def detail(self) -> dict:
+        """Return the API ``detail`` body: code, message, and structured data."""
+        return {"code": self.code, "message": str(self), **self.data}
+
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------

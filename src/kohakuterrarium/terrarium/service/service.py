@@ -298,6 +298,7 @@ class TerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         """Regenerate an assistant response (whole tail by default).
 
@@ -319,6 +320,7 @@ class TerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         """Edit the user message at ``msg_idx`` and re-run from there."""
         ...
@@ -759,6 +761,7 @@ class LocalTerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
         request_id = request_id or uuid.uuid4().hex
@@ -766,6 +769,7 @@ class LocalTerrariumService(
             "turn_index": turn_index,
             "branch_view": branch_view,
             "request_id": request_id,
+            "on_busy": on_busy,
         }
         if target is not None:
             kwargs["target"] = target
@@ -783,6 +787,7 @@ class LocalTerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
         request_id = request_id or uuid.uuid4().hex
@@ -791,6 +796,7 @@ class LocalTerrariumService(
             "user_position": user_position,
             "branch_view": branch_view,
             "request_id": request_id,
+            "on_busy": on_busy,
         }
         if target is not None:
             kwargs["target"] = target

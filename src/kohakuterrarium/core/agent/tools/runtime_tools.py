@@ -1,3 +1,5 @@
+from typing import Any
+
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.event_inbox import EventEnvelope
@@ -8,7 +10,11 @@ from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import content_parts_to_dicts
-from kohakuterrarium.parsing import CommandResultEvent, SubAgentCallEvent, ToolCallEvent
+from kohakuterrarium.parsing import (
+    CommandResultEvent,
+    SubAgentCallEvent,
+    ToolCallEvent,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -160,6 +166,28 @@ class AgentRuntimeToolsMixin:
             )
             return f"error_{event.name}", True
 
+    def _record_job_spawn_turn(self, job_id: str, task: Any = None) -> None:
+        """Record the spawn turn only while the job is actually tracked.
+
+        A job that completed inside ``_start_tool_async`` /
+        ``_start_subagent_async`` returns a done task: its entry would
+        otherwise be written after the completion callback popped it,
+        leaking a spawn-turn entry nothing will ever clean up."""
+        if not hasattr(self, "_job_spawn_turn"):
+            return
+        executor = getattr(self, "executor", None)
+        manager = getattr(self, "subagent_manager", None)
+        tracked = (
+            (executor is not None and job_id in getattr(executor, "_tasks", {}))
+            or (manager is not None and job_id in getattr(manager, "_tasks", {}))
+            or (task is not None and not task.done())
+            or job_id in getattr(self, "_active_handles", {})
+        )
+        if tracked:
+            self._job_spawn_turn[job_id] = getattr(self, "_turn_index", None)
+        else:
+            self._job_spawn_turn.pop(job_id, None)
+
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
         if not self._running:
@@ -267,6 +295,34 @@ class AgentRuntimeToolsMixin:
             )
 
         logger.info("Background job completed", job_id=job_id)
+        # Stamp the spawn turn BEFORE the tracking pops: a notification
+        # queued after its job finished (and after the spawn entry is gone)
+        # must still carry the turn it belongs to so a clear flow sweeping
+        # the discarded window can drop it.
+        spawn_turn = (getattr(self, "_job_spawn_turn", {}) or {}).get(job_id)
+        floor = getattr(self, "_clear_discard_floor", None)
+        if spawn_turn is None and floor is not None:
+            # A job that completed between submit and spawn-turn recording
+            # has no entry: during a clear it can only belong to the turn
+            # being discarded (the rerun has not started yet), so stamp the
+            # current turn to keep the floor check meaningful.
+            spawn_turn = getattr(self, "_turn_index", None)
+        if spawn_turn is not None:
+            if event.context is None:
+                event.context = {}
+            event.context["spawned_in_turn"] = spawn_turn
+        if job_id in getattr(self, "_cleared_job_ids", set()):
+            # A clear flow discarded this job's turn: its output must not
+            # re-enter the conversation that is being rerun.
+            self._clear_direct_job_tracking(job_id)
+            return
+        if floor is not None and spawn_turn is not None and spawn_turn >= floor:
+            # The job finished while a clear flow holds the discard floor:
+            # its turn is being discarded, so drop instead of enqueue.
+            self._clear_direct_job_tracking(job_id)
+            return
+        if hasattr(self, "_job_spawn_turn"):
+            self._job_spawn_turn.pop(job_id, None)
         if self._should_notify_controller_on_background_complete(job_id):
             stamp_pending_id(event)
             self._event_inbox.put(EventEnvelope(event))

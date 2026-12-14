@@ -33,6 +33,7 @@ from typing import Any
 from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,
+    HistoryMutationConflictError,
     InvalidRequestError,
 )
 from kohakuterrarium.laboratory.protocols import LabSender
@@ -122,6 +123,14 @@ def _maybe_raise(body: Any) -> dict[str, Any]:
         if kind == "not_found":
             raise KeyError(message)
         if kind == "conflict":
+            # A coded conflict carries the structured mutation detail
+            # (code + data) so the HTTP layer can answer with the object
+            # detail the UI branches on (e.g. jobs_running job lists).
+            code = err.get("code")
+            if isinstance(code, str):
+                raise HistoryMutationConflictError(
+                    message, code=code, data=err.get("data")
+                )
             raise ConflictError(message)
         if kind == "invalid":
             raise InvalidRequestError(message)
@@ -384,6 +393,7 @@ class RemoteTerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         body = _maybe_raise(
             await self._req_turn_mutation(
@@ -393,6 +403,7 @@ class RemoteTerrariumService(
                     "turn_index": turn_index,
                     "branch_view": branch_view,
                     "request_id": request_id,
+                    "on_busy": on_busy,
                     "target": (
                         {
                             "event_id": target.event_id,
@@ -418,6 +429,7 @@ class RemoteTerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         body = _maybe_raise(
             await self._req_turn_mutation(
@@ -430,6 +442,7 @@ class RemoteTerrariumService(
                     "user_position": user_position,
                     "branch_view": branch_view,
                     "request_id": request_id,
+                    "on_busy": on_busy,
                     "target": (
                         {
                             "event_id": target.event_id,

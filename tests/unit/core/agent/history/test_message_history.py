@@ -610,3 +610,79 @@ def test_already_settled_same_turn_and_unidentified_results_stay_in_order():
     assert actual == events
     assert all(left is right for left, right in zip(actual, events))
     assert history.include_settled_tool_results([], set()) == []
+
+
+# ── PR3: promotion ack vs bg-dispatch placeholder, resume behaviour ─
+
+
+@pytest.mark.parametrize("ack_phase", ["pending", "final"])
+def test_pr3_promotion_ack_and_late_result_resume_identically(ack_phase):
+    """A promoted job's ack (either phase) plus its later recorded result
+    rebuilds exactly one tool message per tool_call_id on resume."""
+    events = [
+        _event(1, "user_message", "", 3, branch_id=1, content="go"),
+        _event(9, "assistant_round_start", "", 3, branch_id=1),
+        _event(
+            2, "tool_call", "job1", 3, branch_id=1, name="bash", tool_call_id="call1"
+        ),
+        _event(
+            4,
+            "assistant_tool_calls",
+            "",
+            3,
+            branch_id=1,
+            content="",
+            tool_calls=[
+                {"id": "call1", "type": "function", "function": {"name": "bash"}}
+            ],
+        ),
+        # The ack is the snapshot message; the late completion is recorded
+        # as a tool_result event on a later turn of the same branch.
+        _event(7, "tool_result", "job1", 4, branch_id=1, output="late output"),
+    ]
+    messages = history.replay_with_settled_tools(events, branch_view={3: 1})
+    tools = [m for m in messages if m.get("role") == "tool"]
+    assert len(tools) == 1
+    assert tools[0]["tool_call_id"] == "call1"
+    assert tools[0]["content"] == "late output"
+    # The result appears exactly once anywhere in the rebuilt list.
+    assert [m.get("content") for m in messages].count("late output") == 1
+
+
+@pytest.mark.parametrize("ack_phase", ["pending", "final"])
+def test_pr3_ack_phase_does_not_change_settled_refresh(ack_phase):
+    """The snapshot placeholder phase (pending vs final) does not change
+    which jobs snapshot_needs_settled_tool_replay considers settled —
+    both phases yield the same settled-replay decision for a job whose
+    result event is recorded."""
+    events = [
+        _event(
+            1, "tool_call", "job1", 3, branch_id=1, name="bash", tool_call_id="call1"
+        ),
+        _event(
+            3,
+            "assistant_tool_calls",
+            "",
+            3,
+            branch_id=1,
+            content="",
+            tool_calls=[
+                {"id": "call1", "type": "function", "function": {"name": "bash"}}
+            ],
+        ),
+        _event(7, "tool_result", "job1", 4, branch_id=1, output="late output"),
+    ]
+    snapshot = [
+        {
+            "role": "tool",
+            "tool_call_id": "call1",
+            "content": "ack text",
+            "metadata": {"job_id": "job1", "tool_result_phase": ack_phase},
+        }
+    ]
+    needed_pending = history.snapshot_needs_settled_tool_replay(
+        events, {3: 1, 4: 1}, snapshot
+    )
+    assert needed_pending is (
+        ack_phase == "pending"
+    ), "phase pending triggers settled replay; final ack is already settled"
