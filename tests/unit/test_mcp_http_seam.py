@@ -1,9 +1,14 @@
 """Unit tests for ``kohakuterrarium.testing.mcp_http``: the bearer-protected
 streamable-HTTP MCP server the MCP integration and e2e tiers connect to."""
 
+import asyncio
+import socket
+import threading
+
 import httpx
 import pytest
 
+from kohakuterrarium.testing import mcp_http
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server, closed_loopback_port
 
 _INIT = {
@@ -38,6 +43,63 @@ def test_server_stops_when_the_context_exits():
         pass
     with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
         httpx.post(f"{base}/mcp", json=_INIT, timeout=5)
+
+
+def _stub_app(on_request, on_shutdown):
+    """ASGI app that runs ``on_request`` per request and ``on_shutdown`` at lifespan end."""
+
+    async def app(scope, receive, send):
+        if scope["type"] != "lifespan":
+            await on_request()
+            return
+        while True:
+            message = await receive()
+            match message["type"]:
+                case "lifespan.startup":
+                    await send({"type": "lifespan.startup.complete"})
+                case "lifespan.shutdown":
+                    await on_shutdown()
+                    await send({"type": "lifespan.shutdown.complete"})
+                    return
+
+    return app
+
+
+async def _noop():
+    pass
+
+
+def test_shutdown_cancels_a_request_that_never_finishes(monkeypatch):
+    entered = threading.Event()
+
+    async def hang():
+        entered.set()
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(mcp_http, "_bearer_app", lambda token: _stub_app(hang, _noop))
+    monkeypatch.setattr(mcp_http, "_GRACEFUL_SHUTDOWN_SECONDS", 1)
+    with socket.socket() as client:
+        with bearer_mcp_server("tok") as base:
+            client.connect(("127.0.0.1", int(base.rsplit(":", 1)[1])))
+            client.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            assert entered.wait(5)
+
+
+def test_stalled_shutdown_raises_a_clear_error(monkeypatch):
+    release = threading.Event()
+
+    async def stall():
+        while not release.is_set():
+            await asyncio.sleep(0.05)
+
+    monkeypatch.setattr(mcp_http, "_bearer_app", lambda token: _stub_app(_noop, stall))
+    monkeypatch.setattr(mcp_http, "_STOP_TIMEOUT_SECONDS", 1.0)
+    try:
+        with pytest.raises(RuntimeError, match="did not stop within"):
+            with bearer_mcp_server("tok"):
+                pass
+    finally:
+        release.set()
 
 
 def test_closed_loopback_port_refuses_connections():

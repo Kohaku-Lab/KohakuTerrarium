@@ -18,6 +18,8 @@ import uvicorn
 from mcp.server.fastmcp import FastMCP
 
 _START_TIMEOUT_SECONDS = 15.0
+_GRACEFUL_SHUTDOWN_SECONDS = 5
+_STOP_TIMEOUT_SECONDS = 15.0
 
 
 def _bearer_app(token: str) -> Any:
@@ -64,6 +66,7 @@ def bearer_mcp_server(token: str) -> Iterator[str]:
         port=0,
         log_level="warning",
         lifespan="on",
+        timeout_graceful_shutdown=_GRACEFUL_SHUTDOWN_SECONDS,
     )
     server = uvicorn.Server(config)
     loop = asyncio.new_event_loop()
@@ -81,5 +84,9 @@ def bearer_mcp_server(token: str) -> Iterator[str]:
         yield f"http://127.0.0.1:{port}"
     finally:
         server.should_exit = True
-        thread.join(timeout=_START_TIMEOUT_SECONDS)
+        thread.join(timeout=_STOP_TIMEOUT_SECONDS)
+        if thread.is_alive():
+            raise RuntimeError(
+                f"bearer MCP test server did not stop within {_STOP_TIMEOUT_SECONDS}s"
+            )
         loop.close()
