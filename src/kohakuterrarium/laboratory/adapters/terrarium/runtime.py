@@ -559,7 +559,9 @@ class TerrariumRuntimeAdapter:
                 return {"branches": chat_branches_for(self._engine, cid)}
 
             case "regenerate":
-                agent = self._require_hosted(msg.body["creature_id"]).agent
+                creature = self._require_hosted(msg.body["creature_id"])
+                await self._engine.wake(creature)
+                agent = creature.agent
                 request_id = msg.body.get("request_id") or uuid.uuid4().hex
                 raw_target = msg.body.get("target")
                 target = UserMessageSelector(**raw_target) if raw_target else None
@@ -574,7 +576,9 @@ class TerrariumRuntimeAdapter:
                 return _completed_branch_result(agent, request_id)
 
             case "edit_message":
-                agent = self._require_hosted(msg.body["creature_id"]).agent
+                creature = self._require_hosted(msg.body["creature_id"])
+                await self._engine.wake(creature)
+                agent = creature.agent
                 request_id = msg.body.get("request_id") or uuid.uuid4().hex
                 raw_target = msg.body.get("target")
                 target = UserMessageSelector(**raw_target) if raw_target else None

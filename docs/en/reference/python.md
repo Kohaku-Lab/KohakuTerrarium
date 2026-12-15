@@ -367,8 +367,9 @@ Lifecycle and output wiring:
 - `await engine.wake(creature) -> bool`: start the creature unless it is
   running (no-op once shutdown began); True when it was started. User input
   from the web chat (WebSocket attach, HTTP chat, lab workers) and
-  `TerrariumService.inject_input` / `chat` go through it, so a message to a
-  stopped (not removed) creature reactivates it.
+  `TerrariumService.inject_input` / `chat` / `regenerate` / `edit_message`
+  go through it, so a message or branch rerun on a stopped (not removed)
+  creature reactivates it.
 - `await engine.shutdown()`: stop everything, close every store the
   engine minted, terminate subscribers; idempotent.
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`

@@ -285,7 +285,7 @@ class TestChatOps:
                 creature.agent._branch_execution_error = (request_id, "missing media")
 
             creature.agent = SimpleNamespace(
-                is_running=False, regenerate_last_response=_regen
+                is_running=True, regenerate_last_response=_regen
             )
             out = await adapter._dispatch(
                 _msg(
@@ -325,7 +325,7 @@ class TestChatOps:
                 pass
 
             creature.agent = SimpleNamespace(
-                is_running=False,
+                is_running=True,
                 regenerate_last_response=_regen,
                 _turn_index=3,
                 _branch_id=2,
@@ -360,7 +360,7 @@ class TestChatOps:
                 )
                 return msg_idx == 2
 
-            creature.agent = SimpleNamespace(is_running=False, edit_and_rerun=_edit)
+            creature.agent = SimpleNamespace(is_running=True, edit_and_rerun=_edit)
             out = await adapter._dispatch(
                 _msg(
                     "edit_message",
@@ -396,7 +396,7 @@ class TestChatOps:
                 return True
 
             creature.agent = SimpleNamespace(
-                is_running=False,
+                is_running=True,
                 edit_and_rerun=_edit,
                 _turn_index=4,
                 _branch_id=3,
@@ -433,7 +433,7 @@ class TestChatOps:
                 return False
 
             creature.agent = SimpleNamespace(
-                is_running=False,
+                is_running=True,
                 edit_and_rerun=_edit,
                 _turn_index=7,
                 _branch_id=9,
@@ -449,6 +449,52 @@ class TestChatOps:
                 )
             )
             assert out["error"]["kind"] == "invalid"
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_regenerate_wakes_a_stopped_creature(self):
+        adapter = await _make_adapter()
+        try:
+            creature = adapter._engine.get_creature("alice")
+            seen_running: list[bool] = []
+
+            async def _regen(*, turn_index, branch_view, request_id=None):
+                seen_running.append(creature.is_running)
+
+            creature.agent.regenerate_last_response = _regen
+            await adapter._engine.stop("alice")
+            out = await adapter._dispatch(
+                _msg("regenerate", {"creature_id": "alice", "turn_index": 1})
+            )
+            assert out["status"] == "completed"
+            assert seen_running == [True]
+            assert creature.is_running is True
+            assert creature.agent.start_calls == 2
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_edit_message_wakes_a_stopped_creature(self):
+        adapter = await _make_adapter()
+        try:
+            creature = adapter._engine.get_creature("alice")
+            seen_running: list[bool] = []
+
+            async def _edit(msg_idx, content, **kwargs):
+                seen_running.append(creature.is_running)
+                return True
+
+            creature.agent.edit_and_rerun = _edit
+            await adapter._engine.stop("alice")
+            out = await adapter._dispatch(
+                _msg(
+                    "edit_message",
+                    {"creature_id": "alice", "msg_idx": 1, "content": "edited"},
+                )
+            )
+            assert out["status"] == "completed"
+            assert seen_running == [True]
+            assert creature.is_running is True
+            assert creature.agent.start_calls == 2
         finally:
             await adapter._engine.shutdown()
 

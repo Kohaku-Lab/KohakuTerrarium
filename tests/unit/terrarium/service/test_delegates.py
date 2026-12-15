@@ -325,6 +325,45 @@ class TestPerCreatureOps:
         assert out["request_id"]
         c.agent.edit_and_rerun.assert_awaited()
 
+    async def test_regenerate_wakes_stopped_creature_before_mutating(self):
+        svc, c = _build_service()
+        c.is_running = False
+        seen_running: list[bool] = []
+
+        async def _wake(creature):
+            creature.is_running = True
+            return True
+
+        async def _regen(**kwargs):
+            seen_running.append(c.is_running)
+
+        svc._engine.wake = AsyncMock(side_effect=_wake)
+        c.agent.regenerate_last_response = AsyncMock(side_effect=_regen)
+        out = await svc.regenerate("cid", turn_index=1)
+        assert out["status"] == "completed"
+        svc._engine.wake.assert_awaited_once_with(c)
+        assert seen_running == [True]
+
+    async def test_edit_message_wakes_stopped_creature_before_mutating(self):
+        svc, c = _build_service()
+        c.is_running = False
+        seen_running: list[bool] = []
+
+        async def _wake(creature):
+            creature.is_running = True
+            return True
+
+        async def _edit(*args, **kwargs):
+            seen_running.append(c.is_running)
+            return True
+
+        svc._engine.wake = AsyncMock(side_effect=_wake)
+        c.agent.edit_and_rerun = AsyncMock(side_effect=_edit)
+        out = await svc.edit_message("cid", 2, "new content")
+        assert out["status"] == "completed"
+        svc._engine.wake.assert_awaited_once_with(c)
+        assert seen_running == [True]
+
     async def test_edit_message_rejected_target_returns_false(self):
         # Edits that name a non-user message must surface as a plain
         # ``False`` so the route hands the client a 400. Returning the

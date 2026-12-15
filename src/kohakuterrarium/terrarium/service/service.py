@@ -760,7 +760,9 @@ class LocalTerrariumService(
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
-        agent = self._agent(creature_id)
+        creature = self._engine.get_creature(creature_id)
+        await self._engine.wake(creature)
+        agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -784,7 +786,9 @@ class LocalTerrariumService(
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
-        agent = self._agent(creature_id)
+        creature = self._engine.get_creature(creature_id)
+        await self._engine.wake(creature)
+        agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
