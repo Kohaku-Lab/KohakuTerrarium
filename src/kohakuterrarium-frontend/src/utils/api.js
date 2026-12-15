@@ -1222,12 +1222,19 @@ export const settingsAPI = {
     const { data } = await api.get("/settings/backends")
     return data
   },
-  async discoverModels(name, { refresh = false } = {}) {
+  async discoverModels(name, { refresh = false, revalidate = false } = {}) {
     const url = `/settings/backends/${encodeURIComponent(name)}/models`
     const { data } = await api.post(
       url,
       undefined,
-      refresh ? { params: { refresh: true } } : undefined,
+      refresh || revalidate
+        ? {
+            params: {
+              ...(refresh ? { refresh: true } : {}),
+              ...(revalidate ? { revalidate: true } : {}),
+            },
+          }
+        : undefined,
     )
     return data
   },

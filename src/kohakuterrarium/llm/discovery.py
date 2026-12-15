@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import urlsplit
 
 import httpx
@@ -17,6 +17,13 @@ from kohakuterrarium.llm.codex.auth import valid_subscription_tokens
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
 from kohakuterrarium.llm.grok.auth import GrokTokens
+from kohakuterrarium.llm.model_registry import (
+    _BACKGROUND_TASKS,
+    _swallow_task_error,
+    is_local_endpoint,
+    load_index,
+    lookup,
+)
 from kohakuterrarium.llm.presets.drafts import suggest_drafts
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
@@ -53,6 +60,13 @@ class DiscoveredModel:
     reasoning_levels: tuple[str, ...] = ()
     # Package backends may suggest preset fields; see llm/presets/drafts.py.
     preset: dict | None = None
+    # Field names whose final value came from the models.dev registry
+    # rather than the endpoint; registry values still sit behind builtins.
+    registry_fields: frozenset[str] = frozenset()
+    # The endpoint's own default reasoning level, if it reported one.
+    default_reasoning_level: str = ""
+    # (mode, service_tier) speed options, e.g. ("fast", "priority").
+    speed_tiers: tuple[tuple[str, str], ...] = ()
 
 
 def _catalog_kind(backend: LLMBackend, base_url: str) -> str:
@@ -203,6 +217,22 @@ async def _qwen_models(client, base_url):
     raise ModelDiscoveryError("Qwen exceeded the model catalog page limit.")
 
 
+def _reasoning_level(value) -> str:
+    """A normalized reasoning level name, or "" when unusable."""
+    if not isinstance(value, str):
+        return ""
+    level = value.strip().lower()
+    return level if _LEVEL_NAME.fullmatch(level) else ""
+
+
+_LEVEL_NAME = re.compile(r"[a-z0-9_-]+")
+
+# The catalog's context_window is the client's budget; the model's total
+# window is the max_context_window ceiling plus this output reservation
+# (872k + 128k = 1M = CODEX_CONTEXT_WINDOW).
+_CODEX_OUTPUT_RESERVE = 128000
+
+
 async def _fetch_catalog(client, kind, base_url):
     if kind in {"anthropic", "gemini"}:
         return await _paged_models(client, kind, base_url)
@@ -213,12 +243,26 @@ async def _fetch_catalog(client, kind, base_url):
             DiscoveredModel(
                 id=_model_id(row, "slug"),
                 name=row.get("display_name") or row["slug"],
-                max_context=_positive(row.get("context_window")),
+                # The catalog's ``context_window`` is the Codex client's own
+                # operating budget and is never used. The total window is
+                # ``max_context_window`` plus the output reservation: the
+                # 872k ceiling plus 128k output equals CODEX_CONTEXT_WINDOW.
+                max_context=(
+                    (
+                        (_positive(row.get("max_context_window")) or 0)
+                        + _CODEX_OUTPUT_RESERVE
+                    )
+                    if _positive(row.get("max_context_window"))
+                    else None
+                ),
                 input_modalities=_strings(row.get("input_modalities")),
                 reasoning_levels=tuple(
-                    level["effort"]
+                    _reasoning_level(level.get("effort"))
                     for level in row.get("supported_reasoning_levels") or []
-                    if isinstance(level, dict) and isinstance(level.get("effort"), str)
+                    if isinstance(level, dict) and _reasoning_level(level.get("effort"))
+                ),
+                default_reasoning_level=_reasoning_level(
+                    row.get("default_reasoning_level")
                 ),
             )
             for row in _rows(data, "models")
@@ -290,6 +334,9 @@ async def _fetch_catalog(client, kind, base_url):
             output_modalities=_strings(row.get("output_modalities")),
             reasoning_levels=_strings(
                 _object(row.get("effort")).get("supported_levels")
+            ),
+            default_reasoning_level=_reasoning_level(
+                _object(row.get("effort")).get("default_level")
             ),
         )
         for row in rows
@@ -417,6 +464,93 @@ async def _catalog_connection(backend, kind, base_url):
     return base_url, headers
 
 
+def _skips_registry(base_url: str) -> bool:
+    """Whether models.dev must not be consulted for this catalog endpoint."""
+    return base_url == "https://api.openai.com/v1" or is_local_endpoint(base_url)
+
+
+async def _fill_codex_speed_from_registry(
+    models: list[DiscoveredModel],
+    transport: httpx.AsyncBaseTransport | None,
+    *,
+    refresh: bool = False,
+) -> list[DiscoveredModel]:
+    """Take only speed tiers from models.dev for Codex catalog rows.
+
+    The Codex catalog and the 1M rule stay the authority for context,
+    output, modalities and reasoning levels; models.dev contributes the
+    fast/ultrafast modes alone. A registry failure leaves the rows as the
+    catalog reported them.
+    """
+    index = await load_index(transport, refresh=refresh)
+    filled = []
+    for model in models:
+        entry = lookup(index, model.id)
+        if entry is None or not entry.speed_tiers:
+            filled.append(model)
+            continue
+        filled.append(
+            replace(
+                model,
+                speed_tiers=entry.speed_tiers,
+                registry_fields=model.registry_fields | {"speed_tiers"},
+            )
+        )
+    return filled
+
+
+async def _fill_from_registry(
+    models: list[DiscoveredModel],
+    transport: httpx.AsyncBaseTransport | None,
+    *,
+    refresh: bool = False,
+) -> list[DiscoveredModel]:
+    """Override endpoint facts with first-party models.dev entries.
+
+    models.dev values take priority over what the endpoint reports for
+    max_context, max_output, modalities, reasoning levels and speed tiers;
+    fields the registry lacks keep the endpoint's value. Fields whose final
+    value came from the registry are recorded in ``registry_fields`` so
+    preset drafts keep built-in KT presets ahead of registry values. Models
+    the registry does not know, or a registry that fails to load, leave the
+    discovery results exactly as the endpoint reported them.
+    """
+    index = await load_index(transport, refresh=refresh)
+    filled = []
+    for model in models:
+        entry = lookup(index, model.id)
+        if entry is None:
+            filled.append(model)
+            continue
+        updates: dict = {}
+        if entry.max_context is not None:
+            updates["max_context"] = entry.max_context
+        if entry.max_output is not None:
+            updates["max_output"] = entry.max_output
+        if entry.input_modalities:
+            updates["input_modalities"] = entry.input_modalities
+        if entry.output_modalities:
+            updates["output_modalities"] = entry.output_modalities
+        if entry.reasoning_levels:
+            updates["reasoning_levels"] = entry.reasoning_levels
+        if entry.speed_tiers:
+            updates["speed_tiers"] = entry.speed_tiers
+        if updates:
+            # A registry levels list has no default of its own; an endpoint
+            # default naming a level the registry dropped no longer fits.
+            if (
+                model.default_reasoning_level
+                and "reasoning_levels" in updates
+                and model.default_reasoning_level not in updates["reasoning_levels"]
+            ):
+                updates["default_reasoning_level"] = ""
+            updates["registry_fields"] = model.registry_fields | frozenset(updates)
+            filled.append(replace(model, **updates))
+        else:
+            filled.append(model)
+    return filled
+
+
 async def _read_catalog(kind, base_url, headers, transport):
     async with httpx.AsyncClient(
         transport=transport, timeout=15, follow_redirects=False, headers=headers
@@ -441,10 +575,26 @@ async def _grok_catalog(transport):
     raise failure
 
 
+def _needs_registry(kind: str, base_url: str) -> bool:
+    """Whether this catalog endpoint's models get models.dev facts."""
+    if kind == "codex":
+        return True
+    return kind == "openai-compatible" and not _skips_registry(base_url)
+
+
 async def discover_models(
-    backend_name: str, *, transport: httpx.AsyncBaseTransport | None = None
+    backend_name: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    registry_transport: httpx.AsyncBaseTransport | None = None,
+    registry_refresh: bool = False,
 ) -> list[DiscoveredModel]:
-    """Read one catalog without sending a prompt or modifying a profile."""
+    """Read one catalog without sending a prompt or modifying a profile.
+
+    ``registry_refresh`` forwards a user-initiated catalog refresh so the
+    models.dev check may revalidate early (after one hour, never during
+    backoff); automatic loads always wait out the check interval.
+    """
     backend = (await asyncio.to_thread(load_backends)).get(backend_name)
     if backend is None:
         raise ModelDiscoveryError(f"Unknown provider: {backend_name}", 404)
@@ -475,7 +625,50 @@ async def discover_models(
         base_url, headers = await _catalog_connection(
             backend, kind, base_url.rstrip("/")
         )
-        models = await _read_catalog(kind, base_url, headers, transport)
+        # Start the models.dev download concurrently with the catalog read
+        # so the ~3 s cold registry fetch overlaps the provider round trip
+        # instead of running after it. The flag threads a user-initiated
+        # refresh (early recheck after 1 h, never during backoff) through;
+        # nothing is fetched at startup — a discovery is the only trigger.
+        # When the registry is not consulted for this backend no request
+        # happens at all.
+        if _needs_registry(kind, base_url):
+            prefetch = asyncio.ensure_future(
+                load_index(registry_transport, refresh=registry_refresh)
+            )
+            try:
+                models = await _read_catalog(kind, base_url, headers, transport)
+            except BaseException:
+                # A provider failure must not cancel the registry download:
+                # with no cached data a cancelled prefetch records no
+                # checked_at and no backoff, so every retry would hit
+                # models.dev again. Let it finish detached (it never raises
+                # and its result lands in the cache) while the error
+                # propagates to the caller.
+                _BACKGROUND_TASKS.add(prefetch)
+                prefetch.add_done_callback(_BACKGROUND_TASKS.discard)
+                prefetch.add_done_callback(_swallow_task_error)
+                raise
+            # The prefetch either lands the registry data or records the
+            # backoff; the fills below then serve from the merged cache.
+            await asyncio.gather(prefetch, return_exceptions=True)
+        else:
+            models = await _read_catalog(kind, base_url, headers, transport)
+        if kind == "codex":
+            # Codex rows keep the catalog's own facts; models.dev only adds
+            # the fast/ultrafast speed modes.
+            models = await _fill_codex_speed_from_registry(
+                models, registry_transport, refresh=registry_refresh
+            )
+        elif kind == "openai-compatible" and not _skips_registry(base_url):
+            # Custom OpenAI-compatible endpoints list bare IDs; first-party
+            # models.dev facts take priority over what the endpoint reports.
+            # The official OpenAI catalog and local servers are skipped: the
+            # former already has reasoning defaults, the latter serves
+            # weights whose limits the registry knows nothing about.
+            models = await _fill_from_registry(
+                models, registry_transport, refresh=registry_refresh
+            )
     unique = {}
     for model in models:
         unique.setdefault(model.id, model)

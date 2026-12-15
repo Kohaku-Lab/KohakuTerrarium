@@ -550,15 +550,15 @@ class TestDiscoveryRows:
 
         reads = []
 
-        async def catalog(name, *, transport=None):
+        async def catalog(name, *, transport=None, registry_refresh=False):
             assert name == "codex"
             reads.append(name)
             return [
                 DiscoveredModel(
-                    "gpt-6.1-sol", max_context=500000, reasoning_levels=levels
+                    "gpt-6.1-sol", max_context=1_000_000, reasoning_levels=levels
                 ),
                 DiscoveredModel(
-                    "gpt-6.7-sol", max_context=500000, reasoning_levels=levels
+                    "gpt-6.7-sol", max_context=1_000_000, reasoning_levels=levels
                 ),
             ]
 
@@ -576,26 +576,26 @@ class TestDiscoveryRows:
         assert refreshed["models"] == first["models"]
         assert known["has_preset"] is True
         assert known["reasoning_levels"] == list(levels)
-        assert known["context_window"] == 500000
+        assert known["context_window"] == 1_000_000
         assert known["preset"]["name"] == "gpt-6.1-sol"
         assert new["has_preset"] is False
-        assert new["context_window"] == 500000
+        assert new["context_window"] == 1_000_000
         draft = new["preset"]
         assert list(draft["variation_groups"]) == ["reasoning", "speed"]
         assert list(draft["variation_groups"]["reasoning"]) == list(levels)
-        assert draft["max_context"] == 500000
-        assert draft["context_window"] == 500000
+        assert draft["max_context"] == 1_000_000
+        assert draft["context_window"] == 1_000_000
 
         # The draft posts back unchanged through the editor route.
         assert client.post("/profiles", json=draft).is_success
         saved = profiles.get_profile("gpt-6.7-sol@context=700k", "codex")
-        assert (saved.max_context, saved.context_window) == (700000, 500000)
+        assert (saved.max_context, saved.context_window) == (700000, 1_000_000)
         assert saved.reasoning_effort == draft["reasoning_effort"]
         listed = {
             (p["provider"], p["name"]): p
             for p in client.get("/profiles").json()["profiles"]
         }
-        assert listed[("codex", "gpt-6.7-sol")]["context_window"] == 500000
+        assert listed[("codex", "gpt-6.7-sol")]["context_window"] == 1_000_000
         # Rows are rebuilt per request, so a cached catalog sees the new preset.
         rows = client.post("/backends/codex/models").json()["models"]
         assert reads == ["codex", "codex"]
@@ -614,3 +614,33 @@ class TestDiscoveryRows:
         )
         assert resp.status_code == 400
         assert "Unsupported variation patch target" in resp.json()["detail"]
+
+
+class TestModelDiscoveryFlags:
+    def test_revalidate_waits_but_never_rechecks_the_registry(self, monkeypatch):
+        """revalidate is for automatic clients: fresh catalog, no registry hit."""
+        calls = []
+
+        async def catalog(name, *, transport=None, registry_refresh=False):
+            calls.append(registry_refresh)
+            return [
+                DiscoveredModel(
+                    "gpt-6.1-sol", max_context=1_000_000, reasoning_levels=()
+                )
+            ]
+
+        monkeypatch.setattr(discovery, "discover_models", catalog)
+        monkeypatch.setattr(catalog_cache, "_cache", catalog_cache.DiscoveryCache())
+        client = TestClient(_app(llm_mod.router))
+        # A plain automatic call: no wait, no registry recheck.
+        client.post("/backends/codex/models")
+        assert calls == [False]
+        # revalidate=true waits for fresh data but keeps registry_refresh off.
+        client.post("/backends/codex/models?revalidate=true")
+        assert calls == [False, False]
+        # refresh=true is the user asking: the registry may recheck early.
+        client.post("/backends/codex/models?refresh=true")
+        assert calls == [False, False, True]
+        # Both flags: only refresh turns the registry flag on.
+        client.post("/backends/codex/models?revalidate=true&refresh=true")
+        assert calls == [False, False, True, True]

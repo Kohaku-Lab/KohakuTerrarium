@@ -181,7 +181,9 @@ def _trim_reasoning(fields: dict[str, Any], levels: tuple[str, ...]) -> dict[str
     return fields
 
 
-def _inherit(sibling: dict[str, Any], levels: tuple[str, ...]) -> dict[str, Any]:
+def _inherit(
+    sibling: dict[str, Any], levels: tuple[str, ...], default_level: str = ""
+) -> dict[str, Any]:
     fields = {key: deepcopy(sibling[key]) for key in _INHERITED if key in sibling}
     groups = {
         name: deepcopy(options)
@@ -190,7 +192,61 @@ def _inherit(sibling: dict[str, Any], levels: tuple[str, ...]) -> dict[str, Any]
     }
     if groups:
         fields["variation_groups"] = groups
-    return _trim_reasoning(fields, levels)
+    _append_reported_levels(fields, levels)
+    fields = _trim_reasoning(fields, levels)
+    return _apply_reported_default(fields, levels, default_level)
+
+
+def _append_reported_levels(fields: dict[str, Any], levels: tuple[str, ...]) -> None:
+    """Extend sibling reasoning groups with reported levels the sibling lacks.
+
+    Only when the sibling group already offers at least one of the reported
+    levels: the group is then the same scale with holes to fill (for example
+    ``persistent`` on a GPT-6.3 catalog row). Without an intersection the
+    sibling group is a different scale — a toggle like MiMo's off/on or a
+    naming mismatch — and stays exactly as the sibling defines it, so the
+    trim below also keeps it intact.
+    """
+    groups = fields.get("variation_groups") or {}
+    for group_name in _REASONING_GROUPS:
+        options = groups.get(group_name)
+        if not options or not levels or not _level_shaped(options):
+            continue
+        if not (set(options) & set(levels)):
+            continue  # different scale: keep the sibling group untouched
+        additions = {
+            level: _level_patch(options, level)
+            for level in levels
+            if level not in options
+        }
+        if additions:
+            fields["variation_groups"][group_name] = {**options, **additions}
+
+
+def _level_shaped(options: dict[str, dict[str, Any]]) -> bool:
+    """Whether a variation group's patches look like reasoning levels."""
+    for patch in options.values():
+        if len(patch) != 1:
+            return False
+        (sample,) = patch.values()
+        if not isinstance(sample, str):
+            return False
+    return True
+
+
+def _apply_reported_default(
+    fields: dict[str, Any], levels: tuple[str, ...], default_level: str
+) -> dict[str, Any]:
+    """Use the endpoint's default level when the final group offers it."""
+    if not default_level or default_level not in levels:
+        return fields
+    groups = fields.get("variation_groups") or {}
+    for group_name in _REASONING_GROUPS:
+        options = groups.get(group_name)
+        if not options or default_level not in options:
+            continue
+        fields.update(apply_patch_map(fields, options[default_level]))
+    return fields
 
 
 def _level_patch(template: dict[str, dict[str, Any]], level: str) -> dict[str, Any]:
@@ -198,6 +254,18 @@ def _level_patch(template: dict[str, dict[str, Any]], level: str) -> dict[str, A
         return deepcopy(template[level])
     ((path, sample),) = template[next(reversed(template))].items()
     return {path: level.upper() if sample.isupper() else level}
+
+
+def _wire_kind(kind: str, backend: LLMBackend | None) -> str:
+    """The request shape reported levels map onto.
+
+    Custom OpenAI-compatible relays have no catalog kind, but their chat
+    endpoints accept the same ``extra_body.reasoning.effort`` path the
+    builtin inference already emits for them, so reported levels use it.
+    """
+    if kind or backend is None or backend.backend_type != "openai":
+        return kind
+    return "openai"
 
 
 def _kind_reasoning(kind: str, levels: tuple[str, ...]) -> dict[str, Any]:
@@ -424,7 +492,18 @@ def draft_with_matches(
             if groups:
                 existing["variation_groups"] = groups
         if data.get("model") == model.id:
-            existing.setdefault("context_window", model.max_context)
+            # A registry-sourced context is not a better fact than this
+            # very preset: the family window covers it.
+            window = (
+                max(
+                    model.max_context or 0,
+                    data.get("context_window") or 0,
+                    data.get("max_context") or 0,
+                )
+                if "max_context" in getattr(model, "registry_fields", ())
+                else model.max_context
+            )
+            existing.setdefault("context_window", window)
         return {k: v for k, v in existing.items() if v is not None}, matches
     fields: dict[str, Any] = {
         "provider": provider,
@@ -432,6 +511,18 @@ def draft_with_matches(
         "model": model.id,
     }
     levels = tuple(model.reasoning_levels or ())
+    # Registry-sourced fields lose to shipped presets: a builtin group (with
+    # its default level and group name, e.g. gemini "thinking") and the
+    # family limits beat what models.dev happens to carry.
+    registry_fields = frozenset(getattr(model, "registry_fields", ()))
+    registry_levels = "reasoning_levels" in registry_fields
+    effective_levels = () if registry_levels else levels
+    # The endpoint's own default level, kept only when it names a level
+    # the final levels list still offers (a registry replacement may drop
+    # the level the endpoint defaulted to).
+    default_level = getattr(model, "default_reasoning_level", "") or ""
+    if default_level and default_level not in levels:
+        default_level = ""
     dated = _DATED.fullmatch(model.id)
     if dated:
         sibling = next(
@@ -446,29 +537,95 @@ def draft_with_matches(
         sibling = nearest_sibling(provider, model.id, catalog)
     if sibling is not None:
         # A dated snapshot is the same model, so its reported context wins.
-        context = (
-            (model.max_context or sibling.get("max_context"))
-            if dated
-            else (sibling.get("max_context") or model.max_context)
-        )
-        limits = {
-            "max_context": context,
-            "max_output": model.max_output or sibling.get("max_output"),
-        }
-        fields |= _inherit(sibling, levels)
+        # Limits from the registry also lose to the sibling, exactly like
+        # registry reasoning levels: the shipped family values are better
+        # facts than a models.dev row behind the relay.
+        if "max_context" in registry_fields:
+            context = sibling.get("max_context")
+        elif dated:
+            context = model.max_context or sibling.get("max_context")
+        else:
+            context = sibling.get("max_context") or model.max_context
+        if "max_output" in registry_fields:
+            output = sibling.get("max_output")
+        else:
+            output = model.max_output or sibling.get("max_output")
+        limits = {"max_context": context, "max_output": output}
+        # Registry levels must not trim a user's saved sibling group either.
+        fields |= _inherit(sibling, effective_levels, default_level)
     else:
         limits = {key: getattr(model, key) for key in ("max_context", "max_output")}
-        fields |= (
-            _kind_reasoning(kind, levels)
-            if levels
-            else builtin_reasoning(model.id, provider, kind, catalog, backend)
+        if not levels:
+            fields |= builtin_reasoning(model.id, provider, kind, catalog, backend)
+        elif registry_levels:
+            fields |= _apply_reported_default(
+                builtin_reasoning(model.id, provider, kind, catalog, backend)
+                or _kind_reasoning(_wire_kind(kind, backend), levels),
+                levels,
+                default_level,
+            )
+        else:
+            fields |= _apply_reported_default(
+                _kind_reasoning(_wire_kind(kind, backend), levels),
+                levels,
+                default_level,
+            )
+    # The window never sits below the operating budget the draft ends up
+    # using: when a sibling's larger context (or a registry ceiling) wins,
+    # the recorded window covers it.
+    if limits["max_context"]:
+        limits["context_window"] = max(
+            limits["max_context"], model.max_context or limits["max_context"]
         )
-    limits["context_window"] = model.max_context
+    else:
+        limits["context_window"] = model.max_context
     fields |= {key: value for key, value in limits.items() if value}
+    _add_speed_group(fields, model, backend, kind)
     return (
         fold_preset_fields(fields | _package_fields(provider, model, fields)),
         matches,
     )
+
+
+def _add_speed_group(
+    fields: dict[str, Any], model: Any, backend: LLMBackend | None, kind: str = ""
+) -> None:
+    """Offer the reported speed modes when the draft lacks them.
+
+    A draft with no ``speed`` group gains one from the model's tiers
+    (registry modes) with plain normal as the default. On the Codex request
+    shape a group a sibling or builtin already defined keeps its options
+    but gains any reported tier it lacks (ultrafast on a row whose family
+    preset only knew fast); when models.dev reports tiers for the model
+    itself, modes it does not list are dropped so an inherited ultrafast
+    does not leak onto a family member that lacks it (gpt-6.3-astra).
+    Normal stays the default; on the Codex shape, options models.dev does
+    not list for the model are dropped. Relay drafts keep the rule that an
+    existing speed group stays untouched.
+    """
+    tiers = getattr(model, "speed_tiers", ()) or ()
+    if not tiers or backend is None or backend.backend_type not in ("openai", "codex"):
+        return
+    options = fields.setdefault("variation_groups", {}).get("speed")
+    if options is None:
+        fields["variation_groups"]["speed"] = {
+            "normal": {},
+            **{mode: {"service_tier": tier} for mode, tier in tiers},
+        }
+        return
+    if not isinstance(options, dict):
+        return
+    if kind != "codex":
+        # Relay drafts: a sibling's speed group owns the options; registry
+        # tiers may create a group but never edit an existing one.
+        return
+    supported = {"normal"} | {mode for mode, _ in tiers}
+    merged = {k: v for k, v in options.items() if k in supported}
+    merged.update(
+        {mode: {"service_tier": tier} for mode, tier in tiers if mode not in merged}
+    )
+    if merged != options:
+        fields["variation_groups"]["speed"] = merged
 
 
 def draft_preset(
@@ -494,8 +651,40 @@ def suggest_drafts(provider: str, models: list[Any]) -> list[dict[str, Any]]:
     ]
 
 
+# Preset fields that describe the provider's model rather than a user choice.
+_PROVIDER_FACTS = (
+    "max_context",
+    "max_output",
+    "context_window",
+    "reasoning_effort",
+    "service_tier",
+    "variation_groups",
+)
+
+
+def _latest_preset(saved: dict[str, Any], fresh: dict[str, Any]) -> dict | None:
+    """``saved`` refreshed with the provider's current facts, or None if current.
+
+    Only facts the fresh draft knows replace saved values; the name and user
+    choices such as temperature stay. ``extra_body`` keys and variation groups
+    merge, so a group the user added survives while provider groups update.
+    """
+    facts = {key: fresh[key] for key in _PROVIDER_FACTS if fresh.get(key)}
+    for key in ("extra_body", "variation_groups"):
+        if fresh.get(key):
+            facts[key] = {**(saved.get(key) or {}), **fresh[key]}
+    if all(saved.get(key) == value for key, value in facts.items()):
+        return None
+    return {**saved, **facts}
+
+
 def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
-    """Discovery rows for the Settings picker: model metadata plus its draft."""
+    """Discovery rows for the Settings picker: model metadata plus its draft.
+
+    The listed facts always describe the provider's current model. When the
+    row maps to one saved preset whose settings are older than that,
+    ``latest_preset`` carries the saved preset refreshed with current facts.
+    """
     backend = load_backends().get(provider)
     kind = draft_kind(backend)
     owner = exclusive_to(backend.backend_type if backend else provider)
@@ -506,10 +695,34 @@ def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
         draft, matches = draft_with_matches(
             provider, model, kind, catalog, saved, backend
         )
+        # The listed facts describe the provider's current model, not a preset
+        # the user saved earlier; ``preset`` still carries the saved identity.
+        saved_names = [name for name in matches if (provider, name) in saved]
+        latest = (
+            draft_with_matches(provider, model, kind, catalog, {}, backend)[0]
+            if saved_names
+            else draft
+        )
+        registry_fields = getattr(model, "registry_fields", frozenset())
+        # Registry levels lose to a builtin group, so show what the draft uses.
+        reported = (
+            () if "reasoning_levels" in registry_fields else model.reasoning_levels
+        )
+        # A reasoning group may be named after the backend shape (gemini
+        # uses "thinking"); show whichever one the draft actually uses.
+        groups = latest.get("variation_groups") or {}
+        drafted_levels: list[str] = []
+        for group_name in _REASONING_GROUPS:
+            options = groups.get(group_name)
+            if options:
+                drafted_levels = list(options)
+                break
         row = {
             **asdict(model),
-            "reasoning_levels": list(model.reasoning_levels or ())
-            or list((draft.get("variation_groups") or {}).get("reasoning") or ()),
+            "registry_fields": sorted(registry_fields),
+            "reasoning_levels": list(reported or ())
+            or drafted_levels
+            or list(model.reasoning_levels or ()),
             "context_window": model.max_context,
             "has_preset": bool(matches),
             "preset": draft,
@@ -517,5 +730,9 @@ def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
         }
         if len(matches) > 1:
             row["preset_choices"] = matches
+        elif saved_names:
+            refreshed = _latest_preset(draft, latest)
+            if refreshed is not None:
+                row["latest_preset"] = refreshed
         rows.append(row)
     return rows

@@ -119,7 +119,7 @@ class TestGetProfile:
         assert profile.model == "gpt-6-sol"
         assert profile.provider == "codex"
         assert profile.backend_type == "codex"
-        assert profile.max_context == 272000
+        assert profile.max_context == 1_000_000
         assert profile.backend_native_tools == ["image_gen"]
 
     @pytest.mark.parametrize(
@@ -951,7 +951,7 @@ class TestContextSelection:
         assert profile.selected_variations == {"context": "150k"}
 
     def test_default_max_context_is_unchanged_without_a_selection(self):
-        assert get_profile("codex/gpt-6.1-sol").max_context == 272_000
+        assert get_profile("codex/gpt-6.1-sol").max_context == 1_000_000
         assert get_profile("codex/gpt-6-astra").max_context == 1_000_000
 
     @pytest.mark.parametrize(

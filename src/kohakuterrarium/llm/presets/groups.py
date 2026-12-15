@@ -39,6 +39,15 @@ _CODEX_SPEED_GROUP: dict[str, dict[str, Any]] = {
     "fast": {"service_tier": "priority"},
 }
 
+# Same group plus ultrafast, for the models models.dev lists with an
+# ultrafast mode (experimental.modes): gpt-6-astra, gpt-6.1-sol,
+# gpt-6.2-astra and gpt-6.2-sol. The others keep normal/fast.
+_CODEX_ULTRAFAST_SPEED_GROUP: dict[str, dict[str, Any]] = {
+    "normal": {},
+    "fast": {"service_tier": "priority"},
+    "ultrafast": {"service_tier": "ultrafast"},
+}
+
 # GPT-5.6 execution mode: ``reasoning.mode = standard | pro`` on the Responses
 # API, independent of ``reasoning.effort``. Direct-API and OpenRouter routes
 # only — the Codex OAuth backend rejects ``pro`` outright ("`reasoning.mode` is

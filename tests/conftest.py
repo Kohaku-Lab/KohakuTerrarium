@@ -303,6 +303,20 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_model_registry():
+    """Isolate the models.dev registry cache around every test.
+
+    A cached success or failure from one test must not change what another
+    test (unit or integration) sees from ``load_index``.
+    """
+    from kohakuterrarium.llm import model_registry
+
+    model_registry.reset()
+    yield
+    model_registry.reset()
+
+
+@pytest.fixture(autouse=True)
 def _default_isolated_config_dir(tmp_path, monkeypatch):
     """Belt-and-braces: every test gets a tmp ``KT_CONFIG_DIR``.
 
