@@ -8,17 +8,19 @@ a fake `LabRegistrar`, and `creature.agent` stubbed per-op where the
 test-builder's `_FakeAgent` lacks the production agent surface.
 """
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.errors import ConflictError
-
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.testing.llm import ScriptEntry, ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
@@ -57,6 +59,72 @@ async def _make_adapter():
         .build()
     )
     return TerrariumRuntimeAdapter(engine, _FakeNode())
+
+
+def _runtime_agent_config(tmp_path, *, startup_trigger=None):
+    config = AgentConfig(
+        name="alice",
+        llm_profile="test/scripted",
+        model="scripted-model",
+        provider="test",
+        api_key_env="",
+        system_prompt="You are alice.",
+        include_tools_in_prompt=True,
+        include_hints_in_prompt=False,
+        tool_format="bracket",
+        agent_path=tmp_path,
+        input=InputConfig(type="none"),
+        output=OutputConfig(type="none"),
+        tools=[],
+    )
+    if startup_trigger is not None:
+        config.startup_trigger = startup_trigger
+    return config
+
+
+@asynccontextmanager
+async def _stopped_worker_adapter(
+    tmp_path, script, *, prompts=(), startup_trigger=None
+):
+    sessions = tmp_path / "sessions"
+    sessions.mkdir(exist_ok=True)
+    async with Terrarium(pwd=str(tmp_path), session_dir=str(sessions)) as engine:
+        llm = ScriptedLLM(script)
+        creature = await engine.add_creature(
+            _runtime_agent_config(tmp_path, startup_trigger=startup_trigger),
+            llm=llm,
+            io="headless",
+        )
+        if startup_trigger:
+            await creature.wait_restoration_ready()
+        for prompt in prompts:
+            result = await creature.run(prompt, timeout=5)
+            assert result.ok, result.error
+        if creature.is_running:
+            await engine.stop(creature)
+        yield TerrariumRuntimeAdapter(engine, _FakeNode()), creature, llm
+
+
+def _worker_events(creature):
+    store = creature.agent.session_store
+    return [
+        (
+            event.get("event_id"),
+            event.get("type"),
+            event.get("turn_index"),
+            event.get("branch_id"),
+            event.get("content"),
+        )
+        for event in store.get_events(creature.agent.config.name)
+    ]
+
+
+def _worker_dialogue(creature):
+    return [
+        (message["role"], message["content"])
+        for message in creature.agent.controller.conversation.to_messages()
+        if message["role"] != "system"
+    ]
 
 
 # ── connect / disconnect ────────────────────────────────────────
@@ -453,112 +521,171 @@ class TestChatOps:
         finally:
             await adapter._engine.shutdown()
 
-    async def test_regenerate_wakes_a_stopped_creature(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen_running: list[bool] = []
-
-            async def _regen(*, turn_index, branch_view, request_id=None):
-                seen_running.append(creature.is_running)
-
-            events = [
-                {
-                    "event_id": 1,
-                    "type": "user_message",
-                    "turn_index": 1,
-                    "branch_id": 1,
-                    "content": "hello",
-                    "parent_branch_path": [],
-                }
-            ]
-            creature.agent.session_store = SimpleNamespace(
-                get_events=lambda name: events
-            )
-            creature.agent.regenerate_last_response = _regen
-            await adapter._engine.stop("alice")
-            out = await adapter._dispatch(
-                _msg("regenerate", {"creature_id": "alice", "turn_index": 1})
-            )
-            assert out["status"] == "completed"
-            assert seen_running == [True]
-            assert creature.is_running is True
-            assert creature.agent.start_calls == 2
-        finally:
-            await adapter._engine.shutdown()
-
-    async def test_edit_message_wakes_a_stopped_creature(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            seen_running: list[bool] = []
-
-            async def _edit(msg_idx, content, **kwargs):
-                seen_running.append(creature.is_running)
-                return True
-
-            creature.agent.edit_and_rerun = _edit
-            await adapter._engine.stop("alice")
-            out = await adapter._dispatch(
-                _msg(
-                    "edit_message",
-                    {"creature_id": "alice", "msg_idx": 1, "content": "edited"},
+    @pytest.mark.parametrize(
+        ("action", "script", "body_update", "last_user", "reply"),
+        [
+            (
+                "regenerate",
+                ["first reply", "second reply", "turn one reply"],
+                {"turn_index": 1},
+                "first prompt",
+                "turn one reply",
+            ),
+            (
+                "edit_message",
+                ["first reply", "second reply", "edited reply"],
+                {"content": "edited prompt"},
+                "edited prompt",
+                "edited reply",
+            ),
+        ],
+    )
+    async def test_stopped_worker_rerun_wakes_with_real_target_and_branch(
+        self, tmp_path, action, script, body_update, last_user, reply
+    ):
+        async with _stopped_worker_adapter(
+            tmp_path, script, prompts=("first prompt", "second prompt")
+        ) as (adapter, creature, llm):
+            assert creature.is_running is False
+            body = {
+                "creature_id": creature.creature_id,
+                "request_id": f"req-{action}",
+                **body_update,
+            }
+            if action == "edit_message":
+                body["msg_idx"] = next(
+                    i
+                    for i, message in enumerate(
+                        creature.agent.controller.conversation.get_messages()
+                    )
+                    if message.role == "user"
                 )
-            )
+            out = await adapter._dispatch(_msg(action, body))
             assert out["status"] == "completed"
-            assert seen_running == [True]
+            assert out["request_id"] == f"req-{action}"
+            assert (out["turn_index"], out["branch_id"]) == (1, 2)
+            assert out["parent_branch_path"] == []
             assert creature.is_running is True
-            assert creature.agent.start_calls == 2
-        finally:
-            await adapter._engine.shutdown()
+            assert creature.status == "idle"
+            assert llm.call_count == 3
+            assert llm.last_user_message == last_user
+            assert _worker_dialogue(creature) == [
+                ("user", last_user),
+                ("assistant", reply),
+            ]
+            assert [
+                (kind, content)
+                for _, kind, turn, branch, content in _worker_events(creature)
+                if (turn, branch) == (1, 2) and kind in ("user_message", "text_chunk")
+            ] == [("user_message", last_user), ("text_chunk", reply)]
 
-    async def test_stale_rerun_targets_do_not_wake_a_stopped_creature(self):
-        adapter = await _make_adapter()
-        try:
-            creature = adapter._engine.get_creature("alice")
-            creature.agent.controller = SimpleNamespace(
-                conversation=Conversation(), config=None
+    async def test_stale_worker_rerun_args_stay_stopped_without_writes(self, tmp_path):
+        async with _stopped_worker_adapter(
+            tmp_path,
+            ["first reply", "second reply"],
+            prompts=("first prompt", "second prompt"),
+        ) as (adapter, creature, llm):
+            cid = creature.creature_id
+            user_idx = next(
+                i
+                for i, message in enumerate(
+                    creature.agent.controller.conversation.get_messages()
+                )
+                if message.role == "user"
             )
-            creature.agent.session_store = SimpleNamespace(get_events=lambda name: [])
-
-            edit_calls = []
-            regen_calls = []
-
-            async def _edit(msg_idx, content, **kwargs):
-                edit_calls.append(msg_idx)
-                return True
-
-            async def _regen(**kwargs):
-                regen_calls.append(kwargs)
-
-            creature.agent.edit_and_rerun = _edit
-            creature.agent.regenerate_last_response = _regen
-            await adapter._engine.stop("alice")
-            out = await adapter._dispatch(
+            events_before = _worker_events(creature)
+            dialogue_before = _worker_dialogue(creature)
+            stale_branch = await adapter._dispatch(
                 _msg(
                     "edit_message",
                     {
-                        "creature_id": "alice",
-                        "msg_idx": 0,
+                        "creature_id": cid,
+                        "msg_idx": user_idx,
                         "content": "edited",
                         "branch_view": {"1": 99},
                     },
                 )
             )
-            assert out["error"]["kind"] == "invalid"
-            assert creature.is_running is False
-            assert creature.agent.start_calls == 1
-            creature.agent.session_store = None
-            out = await adapter._dispatch(
-                _msg("regenerate", {"creature_id": "alice", "turn_index": 99})
+            assert stale_branch["error"]["kind"] == "invalid"
+            bad_index = await adapter._dispatch(
+                _msg(
+                    "edit_message",
+                    {"creature_id": cid, "msg_idx": 99, "content": "edited"},
+                )
             )
-            assert out["status"] == "completed"
+            assert bad_index["error"]["kind"] == "invalid"
+            stale_turn = await adapter._dispatch(
+                _msg("regenerate", {"creature_id": cid, "turn_index": 99})
+            )
+            assert stale_turn["status"] == "completed"
+            assert (stale_turn["turn_index"], stale_turn["branch_id"]) == (2, 1)
+            stale_target = await adapter._dispatch(
+                _msg(
+                    "regenerate",
+                    {
+                        "creature_id": cid,
+                        "target": {
+                            "event_id": 99,
+                            "turn_index": 1,
+                            "branch_id": 1,
+                        },
+                    },
+                )
+            )
+            assert stale_target["error"]["kind"] == "invalid"
             assert creature.is_running is False
-            assert creature.agent.start_calls == 1
-            assert edit_calls == []
-            assert regen_calls == []
-        finally:
-            await adapter._engine.shutdown()
+            assert creature.status == "stopped"
+            assert llm.call_count == 2
+            assert _worker_events(creature) == events_before
+            assert _worker_dialogue(creature) == dialogue_before
+
+    @pytest.mark.parametrize("action", ["regenerate", "edit_message"])
+    async def test_stopped_worker_startup_trigger_rerun_conflicts_without_wake_or_writes(
+        self, tmp_path, action
+    ):
+        script = [
+            ScriptEntry("boot first", match="startup prompt"),
+            ScriptEntry("seed reply", match="seed prompt"),
+            ScriptEntry("boot second", match="startup prompt"),
+        ]
+        async with _stopped_worker_adapter(
+            tmp_path,
+            script,
+            prompts=("seed prompt",),
+            startup_trigger={"prompt": "startup prompt"},
+        ) as (adapter, creature, llm):
+            assert creature.is_running is False
+            events_before = _worker_events(creature)
+            dialogue_before = _worker_dialogue(creature)
+            assert dialogue_before == [
+                ("user", "startup prompt"),
+                ("assistant", "boot first"),
+                ("user", "seed prompt"),
+                ("assistant", "seed reply"),
+            ]
+            calls_before = llm.call_count
+            body = {"creature_id": creature.creature_id}
+            if action == "regenerate":
+                body["turn_index"] = 1
+            else:
+                body.update(
+                    msg_idx=next(
+                        i
+                        for i, message in enumerate(
+                            creature.agent.controller.conversation.get_messages()
+                        )
+                        if message.role == "user"
+                    ),
+                    content="edited",
+                )
+            out = await adapter._dispatch(_msg(action, body))
+            assert out["error"]["kind"] == "conflict"
+            assert "startup_trigger" in out["error"]["message"]
+            assert creature.is_running is False
+            assert creature.status == "stopped"
+            assert llm.call_count == calls_before
+            assert _worker_events(creature) == events_before
+            assert _worker_dialogue(creature) == dialogue_before
 
     async def test_rewind_forwards_index_to_agent(self):
         adapter = await _make_adapter()

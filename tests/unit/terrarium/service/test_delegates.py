@@ -8,12 +8,15 @@ service delegates exercise.  This file targets those delegates with a
 mock-style agent so each branch flips.
 """
 
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
@@ -21,8 +24,10 @@ from kohakuterrarium.session.history.raw import (
     TargetUserMessageNotFoundError,
     UserMessageSelector,
 )
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service import service as svc_mod
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm import ScriptEntry, ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
@@ -147,6 +152,101 @@ async def _real_service(*names, separate_graphs=False):
         builder = builder.with_separate_graphs()
     engine = await builder.build()
     return LocalTerrariumService(engine), engine
+
+
+def _real_agent_config(name, tmp_path, *, startup_trigger=None):
+    config = AgentConfig(
+        name=name,
+        llm_profile="test/scripted",
+        model="scripted-model",
+        provider="test",
+        api_key_env="",
+        system_prompt=f"You are {name}.",
+        include_tools_in_prompt=True,
+        include_hints_in_prompt=False,
+        tool_format="bracket",
+        agent_path=tmp_path,
+        input=InputConfig(type="none"),
+        output=OutputConfig(type="none"),
+        tools=[],
+    )
+    if startup_trigger is not None:
+        config.startup_trigger = startup_trigger
+    return config
+
+
+@asynccontextmanager
+async def _stopped_real_service(
+    tmp_path,
+    script,
+    *,
+    prompts=(),
+    startup_trigger=None,
+    session=None,
+):
+    sessions = tmp_path / "sessions"
+    sessions.mkdir(exist_ok=True)
+    async with Terrarium(pwd=str(tmp_path), session_dir=str(sessions)) as engine:
+        llm = ScriptedLLM(script)
+        creature = await engine.add_creature(
+            _real_agent_config("alice", tmp_path, startup_trigger=startup_trigger),
+            llm=llm,
+            io="headless",
+            session=session,
+        )
+        if startup_trigger:
+            await creature.wait_restoration_ready()
+        for prompt in prompts:
+            result = await creature.run(prompt, timeout=5)
+            assert result.ok, result.error
+        if creature.is_running:
+            await engine.stop(creature)
+        yield LocalTerrariumService(engine), creature, llm
+
+
+def _assert_rerun(creature, llm, turn, prompt, reply):
+    assert llm.call_count == 3
+    assert llm.last_user_message == prompt
+    store = creature.agent.session_store
+    name = creature.agent.config.name
+    view = load_persisted_branch_view(store, name)
+    assert view[turn] == 2
+    events = [
+        e
+        for e in store.get_events(name)
+        if e.get("turn_index") == turn
+        and e.get("branch_id") == 2
+        and e["type"] in ("user_message", "text_chunk")
+    ]
+    assert [(e["type"], e["content"]) for e in events] == [
+        ("user_message", prompt),
+        ("text_chunk", reply),
+    ]
+    assert events[0]["parent_branch_path"] == ([[1, 1]] if turn == 2 else [])
+
+
+def _dialogue(creature):
+    return [
+        (message["role"], message["content"])
+        for message in creature.agent.controller.conversation.to_messages()
+        if message["role"] != "system"
+    ]
+
+
+def _event_log(creature):
+    store = creature.agent.session_store
+    if store is None:
+        return None
+    return [
+        (
+            event.get("event_id"),
+            event.get("type"),
+            event.get("turn_index"),
+            event.get("branch_id"),
+            event.get("content"),
+        )
+        for event in store.get_events(creature.agent.config.name)
+    ]
 
 
 # ── lifecycle (lines 555-565, 567-577) ────────────────────────
@@ -331,127 +431,176 @@ class TestPerCreatureOps:
         assert out["request_id"]
         c.agent.edit_and_rerun.assert_awaited()
 
-    async def test_regenerate_wakes_stopped_creature_before_mutating(self):
-        svc, c = _build_service()
-        c.is_running = False
-        seen_running: list[bool] = []
+    async def test_stopped_tail_regenerate_wakes_and_reruns_tail(self, tmp_path):
+        async with _stopped_real_service(
+            tmp_path,
+            ["first reply", "second reply", "tail reply"],
+            prompts=("first prompt", "second prompt"),
+        ) as (svc, creature, llm):
+            assert creature.is_running is False
+            out = await svc.regenerate(creature.creature_id)
+            assert out["status"] == "completed"
+            assert (out["turn_index"], out["branch_id"]) == (2, 2)
+            _assert_rerun(creature, llm, 2, "second prompt", "tail reply")
+            assert creature.is_running is True
+            assert creature.status == "idle"
+            assert _dialogue(creature) == [
+                ("user", "first prompt"),
+                ("assistant", "first reply"),
+                ("user", "second prompt"),
+                ("assistant", "tail reply"),
+            ]
 
-        async def _wake(creature):
-            creature.is_running = True
-            return True
+    async def test_stopped_explicit_regenerate_wakes_and_targets_turn(self, tmp_path):
+        async with _stopped_real_service(
+            tmp_path,
+            ["first reply", "second reply", "turn one reply"],
+            prompts=("first prompt", "second prompt"),
+        ) as (svc, creature, llm):
+            out = await svc.regenerate(creature.creature_id, turn_index=1)
+            _assert_rerun(creature, llm, 1, "first prompt", "turn one reply")
+            assert out["status"] == "completed"
+            assert (out["turn_index"], out["branch_id"]) == (1, 2)
+            assert creature.is_running is True
+            assert creature.status == "idle"
+            assert _dialogue(creature) == [
+                ("user", "first prompt"),
+                ("assistant", "turn one reply"),
+            ]
 
-        async def _regen(**kwargs):
-            seen_running.append(c.is_running)
+    async def test_stopped_edit_wakes_and_replaces_target(self, tmp_path):
+        async with _stopped_real_service(
+            tmp_path,
+            ["first reply", "second reply", "edited reply"],
+            prompts=("first prompt", "second prompt"),
+        ) as (svc, creature, llm):
+            msg_idx = next(
+                i
+                for i, message in enumerate(
+                    creature.agent.controller.conversation.get_messages()
+                )
+                if message.role == "user"
+            )
+            out = await svc.edit_message(creature.creature_id, msg_idx, "edited prompt")
+            _assert_rerun(creature, llm, 1, "edited prompt", "edited reply")
+            assert out["status"] == "completed"
+            assert (out["turn_index"], out["branch_id"]) == (1, 2)
+            assert creature.is_running is True
+            assert creature.status == "idle"
+            assert _dialogue(creature) == [
+                ("user", "edited prompt"),
+                ("assistant", "edited reply"),
+            ]
 
-        events = [
-            {
-                "event_id": 1,
-                "type": "user_message",
-                "turn_index": 1,
-                "branch_id": 1,
-                "content": "hello",
-                "parent_branch_path": [],
-            }
+    async def test_invalid_and_stale_targets_stay_stopped_without_writes(
+        self, tmp_path
+    ):
+        async with _stopped_real_service(
+            tmp_path,
+            ["first reply", "second reply"],
+            prompts=("first prompt", "second prompt"),
+        ) as (svc, creature, llm):
+            cid = creature.creature_id
+            events_before = _event_log(creature)
+            dialogue_before = _dialogue(creature)
+            calls_before = llm.call_count
+            with pytest.raises(ValueError, match="cannot be edited"):
+                await svc.edit_message(cid, 0, "bad edit")
+            with pytest.raises(ValueError, match="cannot be edited"):
+                await svc.edit_message(cid, 99, "bad edit", branch_view={})
+            with pytest.raises(InvalidBranchViewError):
+                await svc.edit_message(cid, 0, "bad edit", branch_view={1: 99})
+            target = UserMessageSelector(event_id=999_999, turn_index=1, branch_id=1)
+            with pytest.raises(TargetUserMessageNotFoundError):
+                await svc.edit_message(cid, 0, "bad edit", target=target)
+            with pytest.raises(TargetUserMessageNotFoundError):
+                await svc.regenerate(cid, target=target)
+            out = await svc.regenerate(cid, turn_index=99)
+            assert out["status"] == "completed"
+            assert creature.is_running is False
+            assert creature.status == "stopped"
+            assert _event_log(creature) == events_before
+            assert _dialogue(creature) == dialogue_before
+            assert llm.call_count == calls_before
+
+    async def test_empty_history_regenerate_stays_stopped_without_writes(
+        self, tmp_path
+    ):
+        async with _stopped_real_service(tmp_path, ["unused"]) as (svc, creature, llm):
+            events_before = _event_log(creature)
+            dialogue_before = _dialogue(creature)
+            calls_before = llm.call_count
+            out = await svc.regenerate(creature.creature_id)
+            assert out["status"] == "completed"
+            assert creature.is_running is False
+            assert creature.status == "stopped"
+            assert _event_log(creature) == events_before
+            assert _dialogue(creature) == dialogue_before
+            assert llm.call_count == calls_before
+
+    async def test_no_session_invalid_turn_stays_stopped(self, tmp_path):
+        async with _stopped_real_service(
+            tmp_path,
+            ["seed reply"],
+            prompts=("seed prompt",),
+            session=False,
+        ) as (svc, creature, llm):
+            assert creature.agent.session_store is None
+            dialogue_before = _dialogue(creature)
+            calls_before = llm.call_count
+            out = await svc.regenerate(creature.creature_id, turn_index=99)
+            assert out["status"] == "completed"
+            assert creature.is_running is False
+            assert creature.status == "stopped"
+            assert _dialogue(creature) == dialogue_before
+            assert llm.call_count == calls_before
+
+    @pytest.mark.parametrize("action", ["regenerate", "edit"])
+    async def test_stopped_startup_trigger_rerun_conflicts_before_wake(
+        self, tmp_path, action
+    ):
+        script = [
+            ScriptEntry("boot first", match="startup prompt"),
+            ScriptEntry("seed reply", match="seed prompt"),
+            ScriptEntry("boot second", match="startup prompt"),
         ]
-        c.agent.session_store = SimpleNamespace(get_events=lambda name: events)
-        svc._engine.wake = AsyncMock(side_effect=_wake)
-        c.agent.regenerate_last_response = AsyncMock(side_effect=_regen)
-        out = await svc.regenerate("cid", turn_index=1)
-        assert out["status"] == "completed"
-        svc._engine.wake.assert_awaited_once_with(c)
-        assert seen_running == [True]
+        async with _stopped_real_service(
+            tmp_path,
+            script,
+            prompts=("seed prompt",),
+            startup_trigger={"prompt": "startup prompt"},
+        ) as (svc, creature, llm):
+            cid = creature.creature_id
+            events_before = _event_log(creature)
+            dialogue_before = _dialogue(creature)
+            calls_before = llm.call_count
 
-    async def test_edit_message_wakes_stopped_creature_before_mutating(self):
-        svc, c = _build_service()
-        c.is_running = False
-        seen_running: list[bool] = []
+            async def rerun():
+                if action == "regenerate":
+                    return await svc.regenerate(cid)
+                messages = creature.agent.controller.conversation.get_messages()
+                idx = next(
+                    i for i, m in enumerate(messages) if m.content == "seed prompt"
+                )
+                return await svc.edit_message(cid, idx, "edited")
 
-        async def _wake(creature):
-            creature.is_running = True
-            return True
-
-        async def _edit(*args, **kwargs):
-            seen_running.append(c.is_running)
-            return True
-
-        svc._engine.wake = AsyncMock(side_effect=_wake)
-        c.agent.edit_and_rerun = AsyncMock(side_effect=_edit)
-        out = await svc.edit_message("cid", 2, "new content")
-        assert out["status"] == "completed"
-        svc._engine.wake.assert_awaited_once_with(c)
-        assert seen_running == [True]
-
-    async def test_invalid_edit_target_does_not_wake_stopped_creature(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.controller = SimpleNamespace(
-            conversation=SimpleNamespace(get_messages=lambda: [])
-        )
-        with pytest.raises(ValueError, match="cannot be edited"):
-            await svc.edit_message("cid", 0, "new content")
-        svc._engine.wake.assert_not_awaited()
-        c.agent.edit_and_rerun.assert_not_awaited()
-
-    async def test_invalid_edit_with_empty_branch_view_does_not_wake(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.controller = SimpleNamespace(
-            conversation=SimpleNamespace(get_messages=lambda: [])
-        )
-        with pytest.raises(ValueError, match="cannot be edited"):
-            await svc.edit_message("cid", 99, "new content", branch_view={})
-        svc._engine.wake.assert_not_awaited()
-        c.agent.edit_and_rerun.assert_not_awaited()
-
-    async def test_stale_branch_view_does_not_wake_stopped_creature(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.controller = SimpleNamespace(conversation=Conversation(), config=None)
-        c.agent.session_store = SimpleNamespace(get_events=lambda name: [])
-        with pytest.raises(InvalidBranchViewError):
-            await svc.edit_message("cid", 0, "new content", branch_view={1: 99})
-        svc._engine.wake.assert_not_awaited()
-        c.agent.edit_and_rerun.assert_not_awaited()
-
-    async def test_empty_history_regenerate_does_not_wake_stopped_creature(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.controller = SimpleNamespace(conversation=Conversation())
-        out = await svc.regenerate("cid")
-        assert out["status"] == "completed"
-        svc._engine.wake.assert_not_awaited()
-        c.agent.regenerate_last_response.assert_not_awaited()
-
-    async def test_no_session_invalid_turn_does_not_wake_stopped_creature(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.session_store = None
-        out = await svc.regenerate("cid", turn_index=99)
-        assert out["status"] == "completed"
-        svc._engine.wake.assert_not_awaited()
-        c.agent.regenerate_last_response.assert_not_awaited()
-
-    async def test_stale_targets_do_not_wake_stopped_creature(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.session_store = SimpleNamespace(get_events=lambda name: [])
-        target = UserMessageSelector(event_id=99, turn_index=1, branch_id=1)
-        with pytest.raises(TargetUserMessageNotFoundError):
-            await svc.edit_message("cid", 0, "new content", target=target)
-        with pytest.raises(TargetUserMessageNotFoundError):
-            await svc.regenerate("cid", target=target)
-        svc._engine.wake.assert_not_awaited()
-        c.agent.edit_and_rerun.assert_not_awaited()
-        c.agent.regenerate_last_response.assert_not_awaited()
-
-    async def test_stale_regenerate_turn_does_not_wake_stopped_creature(self):
-        svc, c = _build_service()
-        c.is_running = False
-        c.agent.session_store = SimpleNamespace(get_events=lambda name: [])
-        out = await svc.regenerate("cid", turn_index=99)
-        assert out["status"] == "completed"
-        svc._engine.wake.assert_not_awaited()
-        c.agent.regenerate_last_response.assert_not_awaited()
+            with pytest.raises(ConflictError, match="startup_trigger"):
+                await rerun()
+            assert creature.is_running is False
+            assert creature.status == "stopped"
+            assert _event_log(creature) == events_before
+            assert _dialogue(creature) == dialogue_before
+            assert llm.call_count == calls_before
+            await svc.engine.start(creature)
+            with pytest.raises(ConflictError, match="startup_trigger"):
+                await rerun()
+            await creature.wait_restoration_ready()
+            assert creature.is_running is True
+            assert llm.call_count == calls_before + 1
+            assert _dialogue(creature)[-2:] == [
+                ("user", "startup prompt"),
+                ("assistant", "boot second"),
+            ]
 
     async def test_edit_message_rejected_target_returns_false(self):
         # Edits that name a non-user message must surface as a plain

@@ -34,6 +34,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
@@ -753,6 +754,21 @@ class LocalTerrariumService(
     async def chat_branches(self, creature_id: str) -> list[dict[str, Any]]:
         return _chat_branches_for(self._engine, creature_id)
 
+    def _rerun_creature(self, creature_id: str):
+        """Reject implicit or unfinished startup turns before a history rewrite."""
+        creature = self._engine.get_creature(creature_id)
+        config = getattr(creature.agent, "config", None)
+        if getattr(config, "startup_trigger", None):
+            if not creature.is_running:
+                raise ConflictError(
+                    "This creature has a startup_trigger. Start it explicitly before rerunning."
+                )
+            if not creature.restoration_ready:
+                raise ConflictError(
+                    "Wait for the startup_trigger to finish before rerunning."
+                )
+        return creature
+
     async def regenerate(
         self,
         creature_id: str,
@@ -762,7 +778,7 @@ class LocalTerrariumService(
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
-        creature = self._engine.get_creature(creature_id)
+        creature = self._rerun_creature(creature_id)
         agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
@@ -793,7 +809,7 @@ class LocalTerrariumService(
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
-        creature = self._engine.get_creature(creature_id)
+        creature = self._rerun_creature(creature_id)
         agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
