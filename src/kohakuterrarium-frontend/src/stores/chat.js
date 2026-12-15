@@ -873,6 +873,18 @@ export function _replayEvents(messages, events, branchView = null, tab = "") {
   return _replayPreparedEvents(messages, _prepareReplayEvents(events, branchView), tab)
 }
 
+function _errorOwnsResponse(rows, end, turnIndex, branchId) {
+  if (typeof turnIndex !== "number") return false
+  for (let i = end - 1; i >= 0; i--) {
+    const row = rows[i]
+    if (row.role === "user" && !row.injectedMidTurn) break
+    if (row.turnIndex != null && row.turnIndex !== turnIndex) continue
+    if (row.branchId != null && branchId != null && row.branchId !== branchId) continue
+    if (row.isResponse || (row.role === "assistant" && row.parts?.length)) return false
+  }
+  return true
+}
+
 function _replayPreparedEvents(messages, prepared, tab = "") {
   // A terminal event is authoritative: liveness comes from the backend,
   // which withholds a job's terminal (``normalize_resumable_events`` with
@@ -1958,8 +1970,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
 
   let userMsgIdx = 0
   let assistantMsgIdx = 0
-  const assistantNavKeys = new Set()
-  for (const msg of result) {
+  for (const [index, msg] of result.entries()) {
     if (msg.role === "user") {
       if (msg.injectedMidTurn) continue
       const ti = typeof msg.turnIndex === "number" ? msg.turnIndex : userTurnsForResult[userMsgIdx]
@@ -1984,23 +1995,15 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         if (typeof bi === "number") msg.branchId = bi
         if (Array.isArray(msg.parts) && msg.parts.length > 0) {
           _attachAssistantNav(msg, ti)
-          if (msg.branchAnchor === "assistant" && typeof bi === "number") {
-            assistantNavKeys.add(`${ti}/${bi}`)
-          }
         }
       }
+    } else if (
+      msg.role === "error" &&
+      _errorOwnsResponse(result, index, msg.turnIndex, msg.branchId)
+    ) {
+      msg.isResponse = true
+      _attachAssistantNav(msg, msg.turnIndex)
     }
-  }
-  // Error rows own the regen navigator when no visible assistant row does.
-  for (const msg of result) {
-    if (msg.role !== "error") continue
-    const ti = msg.turnIndex
-    const bi = msg.branchId
-    if (typeof ti !== "number" || typeof bi !== "number") continue
-    const key = `${ti}/${bi}`
-    if (assistantNavKeys.has(key)) continue
-    assistantNavKeys.add(key)
-    _attachAssistantNav(msg, ti)
   }
 
   return {
@@ -4362,6 +4365,7 @@ const _chatStoreOptions = {
           role: "error",
           errorType,
           content: errorMsg,
+          isResponse: _errorOwnsResponse(msgs, msgs.length, data.turn_index, data.branch_id),
           timestamp: new Date().toISOString(),
           ...(typeof data.turn_index === "number" ? { turnIndex: data.turn_index } : {}),
           ...(typeof data.branch_id === "number" ? { branchId: data.branch_id } : {}),

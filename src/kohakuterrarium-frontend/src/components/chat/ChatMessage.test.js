@@ -427,11 +427,51 @@ describe("ChatMessage branch operations", () => {
     const wrapper = mountTranscriptMessage(pinia, error, errorIdx)
 
     expect(wrapper.text()).toContain("APIError")
-    expect(wrapper.text()).toContain("2/3")
-    await wrapper.get('[aria-label="Previous regen"]').trigger("click")
+    const toolbar = wrapper.get(".group.relative > .hover-only-action.chat-msg-actions--left")
+    expect(toolbar.text()).toContain("2/3")
+    expect(wrapper.get(".is-error").find(".msg-action-btn").exists()).toBe(false)
+    const retry = vi.spyOn(store, "regenerateLastResponse").mockResolvedValue(true)
+    await toolbar.get('[aria-label="Regenerate response"]').trigger("click")
+    expect(retry).toHaveBeenCalledWith({ turnIndex: 1, tabId: "main" })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    try {
+      await toolbar.get('[aria-label="Copy response"]').trigger("click")
+      expect(writeText).toHaveBeenCalledWith("boom")
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    await toolbar.get('[aria-label="Previous regen"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 1, "main")
     await wrapper.get('[aria-label="Next regen"]').trigger("click")
     expect(selectSpy).toHaveBeenLastCalledWith(1, 3, "main")
+  })
+
+  it.each([false, true])("keeps one toolbar for a live failure (partial: %s)", (partial) => {
+    const store = useChatStore()
+    store._instanceId = "instance"
+    store.activeTab = "main"
+    store.messagesByTab.main = [{ role: "user", content: "hi" }]
+    const messages = store.messagesByTab.main
+    const assistant = store._ensureAssistantMsg(messages)
+    if (partial) assistant.parts.push({ type: "text", content: "partial" })
+    messages.push({ role: "trigger" })
+    store._handleActivity("main", {
+      activity_type: "processing_error",
+      error: "boom",
+      turn_index: 1,
+    })
+    const error = messages.at(-1)
+    expect(error.role).toBe("error")
+    for (const row of [assistant, error]) {
+      const wrapper = mountTranscriptMessage(pinia, row, messages.indexOf(row))
+      expect(wrapper.find('[aria-label="Copy response"]').exists()).toBe(
+        row === (partial ? assistant : error),
+      )
+      expect(wrapper.find('[aria-label="Regenerate response"]').exists()).toBe(
+        row === (partial ? assistant : error),
+      )
+    }
   })
 
   it("does not duplicate the regen navigator on an error after partial output", () => {
@@ -449,6 +489,7 @@ describe("ChatMessage branch operations", () => {
     expect(assistantWrapper.findAll('[aria-label="Next regen"]')).toHaveLength(1)
     const errorWrapper = mountTranscriptMessage(pinia, error, 1)
     expect(errorWrapper.text()).toContain("APIError")
+    expect(errorWrapper.find(".chat-msg-actions").exists()).toBe(false)
     expect(errorWrapper.find('[aria-label="Previous regen"]').exists()).toBe(false)
     expect(errorWrapper.find('[aria-label="Next regen"]').exists()).toBe(false)
   })

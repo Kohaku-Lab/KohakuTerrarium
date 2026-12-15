@@ -16,34 +16,6 @@
     <div class="flex-1 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
   </div>
 
-  <!-- Processing error -->
-  <div v-else-if="message.role === 'error'" class="kt-conversation-banner is-error overflow-hidden chat-cv">
-    <div class="flex items-center gap-2 py-2 px-3 hover:bg-coral/12 dark:hover:bg-coral/18">
-      <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex min-w-0 flex-1 items-center gap-2 cursor-pointer select-none" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
-        <span class="text-coral font-bold text-sm">&#x2717;</span>
-        <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">
-          {{ message.errorType || "Processing Error" }}
-        </span>
-        <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">
-          {{ errorFirstLine }}
-        </span>
-        <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
-      </div>
-      <div v-if="hasAssistantBranches" class="flex shrink-0 items-center gap-0.5 select-none">
-        <button class="msg-action-btn" title="Previous regen" aria-label="Previous regen" :disabled="branchOperationBusy || !hasPrevAssistantBranch" :aria-busy="branchOperationBusy" @click="goToPrevAssistantBranch">
-          <span class="i-carbon-chevron-left text-xs" />
-        </button>
-        <span class="text-[10px] tabular-nums text-warm-500 px-1">{{ message.currentAssistantIdx + 1 }}/{{ message.assistantBranchCount }}</span>
-        <button class="msg-action-btn" title="Next regen" aria-label="Next regen" :disabled="branchOperationBusy || !hasNextAssistantBranch" :aria-busy="branchOperationBusy" @click="goToNextAssistantBranch">
-          <span class="i-carbon-chevron-right text-xs" />
-        </button>
-      </div>
-    </div>
-    <div v-if="errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
-      {{ message.content }}
-    </div>
-  </div>
-
   <!-- Trigger fired (expandable if has message content) -->
   <!-- Inbound output-wiring delivery — another creature's turn-end
        fired this creature via output_wiring. Rendered as a compact
@@ -159,14 +131,27 @@
        parts, text, and images break the run — the batch identity is
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
-  <div v-else-if="message.role === 'assistant' && message.parts" class="max-w-[90%] group relative">
-    <MessageDecorators position="header" :message="messageInfo" />
-    <div class="chat-cv">
-      <ConversationMessage :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" bare />
+  <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
+    <div v-if="message.role === 'error'" class="kt-conversation-banner is-error overflow-hidden chat-cv">
+      <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none hover:bg-coral/12 dark:hover:bg-coral/18" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
+        <span class="text-coral font-bold text-sm">&#x2717;</span>
+        <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">{{ message.errorType || "Processing Error" }}</span>
+        <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">{{ errorFirstLine }}</span>
+        <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+      </div>
+      <div v-if="errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
+        {{ message.content }}
+      </div>
     </div>
-    <MessageDecorators position="footer" :message="messageInfo" />
+    <template v-else>
+      <MessageDecorators position="header" :message="messageInfo" />
+      <div class="chat-cv">
+        <ConversationMessage :message="message" :render-text="renderSharedText" :render-content-part="renderSharedAssistantPart" bare />
+      </div>
+      <MessageDecorators position="footer" :message="messageInfo" />
+    </template>
     <!-- Hover actions -->
-    <div class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
+    <div v-if="message.parts?.length || message.isResponse" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
       <!-- Branch navigator on the assistant bubble: shown only when
            the current user-content group has more than one regen
            alternative. Edit-only branching does NOT light this up —
@@ -190,7 +175,7 @@
       <button class="msg-action-btn" title="Regenerate" aria-label="Regenerate response" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew text-xs" />
       </button>
-      <ActionButtons target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
+      <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
     </div>
   </div>
 
