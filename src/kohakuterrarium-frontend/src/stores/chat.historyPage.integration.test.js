@@ -447,7 +447,8 @@ describe("paged history consumers", () => {
   })
 
   it("treats live job ids as authoritative and retains result-first tools across page boundaries", async () => {
-    const call = event(20, "tool_call", { name: "read", call_id: "job", args: {} })
+    // The replayed job predates the next live-job snapshot, even within one clock tick.
+    const call = event(20, "tool_call", { name: "read", call_id: "job", args: {}, ts: 1 })
     const api = vi
       .spyOn(terrariumAPI, "getHistoryPage")
       .mockResolvedValueOnce(page([call], { live_job_ids: ["job"], is_processing: true }))
@@ -460,7 +461,7 @@ describe("paged history consumers", () => {
     expect(chat.runningJobs.job).toBeUndefined()
     expect(chat.processingByTab.root).toBe(false)
     chat.eventsByTab.root.push(
-      event(25, "tool_call", { name: "read", call_id: "new-job", args: {} }),
+      event(25, "tool_call", { name: "read", call_id: "new-job", args: {}, ts: 2 }),
     )
     chat._rebuildMessages("root")
     expect(
