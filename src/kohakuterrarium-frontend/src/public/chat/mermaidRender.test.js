@@ -32,6 +32,8 @@ describe("mermaid rendering", () => {
     expect(mermaid.initialize).toHaveBeenCalledWith({
       startOnLoad: false,
       securityLevel: "strict",
+      flowchart: { wrappingWidth: 220 },
+      themeCSS: "foreignObject { overflow-wrap: normal; word-break: normal; }",
       theme: "default",
     })
     await renderMermaid("graph LR; A1 --> B1", document)
@@ -44,6 +46,8 @@ describe("mermaid rendering", () => {
     expect(mermaid.initialize).toHaveBeenLastCalledWith({
       startOnLoad: false,
       securityLevel: "strict",
+      flowchart: { wrappingWidth: 220 },
+      themeCSS: "foreignObject { overflow-wrap: normal; word-break: normal; }",
       theme: "dark",
     })
   })
