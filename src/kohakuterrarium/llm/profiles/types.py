@@ -233,6 +233,28 @@ class ModelIdentity:
             selections = MappingProxyType(dict(self.selected_variations))
             object.__setattr__(self, "selected_variations", selections)
 
+    @classmethod
+    def from_profile(cls, profile: "LLMProfile") -> "ModelIdentity":
+        """Capture the resolved selection when a provider or handle is built."""
+        return cls(
+            provider=profile.provider or None,
+            provider_name=profile.backend_provider_name or None,
+            preset=profile.name or None,
+            model=profile.model or None,
+            selected_variations=profile.selected_variations,
+        )
+
+
+def model_identity_for(llm: object) -> ModelIdentity:
+    """Read the captured selection or just the model for unprofiled clients."""
+    identity = getattr(llm, "_model_identity", None)
+    if isinstance(identity, ModelIdentity):
+        return identity
+    model = getattr(llm, "model", None)
+    if not isinstance(model, str) or not model:
+        model = getattr(getattr(llm, "config", None), "model", None)
+    return ModelIdentity(model=model if isinstance(model, str) and model else None)
+
 
 @dataclass
 class LLMProfile:

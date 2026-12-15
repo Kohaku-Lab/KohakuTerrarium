@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
-from kohakuterrarium.llm.profiles.types import ModelIdentity
+from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
@@ -106,11 +106,9 @@ class PluginContext:
         llm = getattr(self.controller, "llm", None)
         if llm is None:
             llm = getattr(self._host_agent, "llm", None)
-        identity = getattr(llm, "_model_identity", None)
-        if isinstance(identity, ModelIdentity):
-            return identity
-        model = self.model if llm is None else getattr(llm, "model", None)
-        return ModelIdentity(model=model or None)
+        if llm is None:
+            return ModelIdentity(model=self.model or None)
+        return model_identity_for(llm)
 
     @property
     def session_store(self) -> "SessionStore | None":

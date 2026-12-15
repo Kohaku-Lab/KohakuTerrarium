@@ -58,6 +58,9 @@ read-only `ModelIdentity` with `provider` (configuration key), `provider_name`
 (configured name), `preset`, `model`, and `selected_variations` (normalized
 choices). Unknown values are `None`; an empty mapping means a known profile
 with no variations selected. A saved identity stays unchanged across switches.
+Clients without a profile may report only the model name. For external creatures,
+this reflects KT's selection even while the harness is considering a switch. If
+it rejects the switch, the next read reflects the restored selection.
 This describes the host controller, not a separate sub-agent or compaction call.
 
 ---

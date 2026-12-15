@@ -319,13 +319,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
 def _apply_backend_native_identity(provider: LLMProvider, profile: LLMProfile) -> None:
     """Apply canonical selector, known window, backend identity, and tool capabilities."""
     if isinstance(profile, LLMProfile):
-        provider._model_identity = ModelIdentity(
-            provider=profile.provider or None,
-            provider_name=profile.backend_provider_name or None,
-            preset=profile.name or None,
-            model=profile.model or None,
-            selected_variations=profile.selected_variations,
-        )
+        provider._model_identity = ModelIdentity.from_profile(profile)
         provider._llm_identifier = profile_to_identifier(profile)
         provider._profile_context_window = profile.context_window
     backend_name = getattr(profile, "backend_provider_name", "")

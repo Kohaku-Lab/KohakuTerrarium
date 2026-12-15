@@ -36,6 +36,8 @@ tags:
 
 在 Hook 中读取 `context.model_identity` 可获取宿主 Controller 当前选择的只读 `ModelIdentity`，包括仅切换变体的情况。它包含 `provider`（配置标识）、`provider_name`（配置的名称）、`preset`（预设名）、`model`（请求模型名）和 `selected_variations`（规范化的变体选择）。未知值为 `None`；空映射表示已知预设未选择变体。切换后请重新读取，之前取得的对象不会改变。此属性不代表独立子代理或压缩请求所用的模型。
 
+没有预设配置的客户端可能只提供模型名。对于外部 Creature，即使外部运行器尚未确认切换，此属性也反映 KT 当前的选择。若运行器拒绝切换，再次读取时会得到恢复后的选择。
+
 ---
 
 ## LLM Hook

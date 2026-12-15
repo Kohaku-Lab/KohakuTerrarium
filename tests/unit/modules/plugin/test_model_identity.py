@@ -7,10 +7,31 @@ import pytest
 
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.modules.plugin import ModelIdentity, PluginContext
 
 pytestmark = pytest.mark.real_llm_provider
+
+
+async def test_direct_provider_reports_its_configured_request_model():
+    provider = OpenAIProvider(model="direct", api_key="offline")
+    try:
+        llm = coerce_llm_provider(provider, AgentConfig(name="probe"))
+        ctx = PluginContext(model="old", _host_agent=SimpleNamespace(llm=llm))
+        assert ctx.model_identity == ModelIdentity(model="direct")
+    finally:
+        await provider.close()
+
+
+def test_unprofiled_client_prefers_a_usable_live_model():
+    llm = SimpleNamespace(model="live", config=SimpleNamespace(model="configured"))
+    ctx = PluginContext(model="old", _host_agent=SimpleNamespace(llm=llm))
+    assert ctx.model_identity == ModelIdentity(model="live")
+    llm.model = ""
+    assert ctx.model_identity == ModelIdentity(model="configured")
+    llm.config.model = None
+    assert ctx.model_identity == ModelIdentity()
 
 
 def test_profile_identity_is_detached_and_read_only(monkeypatch):
