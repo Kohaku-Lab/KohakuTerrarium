@@ -1953,12 +1953,22 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     msg.latestBranch = byTurn.get(ti)?.latestBranch
   }
 
-  function _attachAssistantNav(msg, ti) {
-    const groups = _userGroupsForTurn(ti)
-    if (!groups) return
+  function _syncAssistantNav(msg, ownsResponse) {
+    const ti = msg.turnIndex
+    const groups = ownsResponse && typeof ti === "number" ? _userGroupsForTurn(ti) : null
     const sel = branchSelection.get(ti)
-    const group = groups.find((g) => g.branches.includes(sel)) || groups[0]
-    if (!group || group.branches.length <= 1) return
+    const group = groups?.find((g) => g.branches.includes(sel)) || groups?.[0]
+    if (!group || group.branches.length <= 1) {
+      // Paged replay merges into stable rows; omitted fields retain their old values.
+      msg.branchAnchor = undefined
+      msg.assistantBranchCount = undefined
+      msg.currentAssistantIdx = undefined
+      msg.assistantBranches = undefined
+      msg.branches = undefined
+      msg.currentBranch = undefined
+      msg.latestBranch = undefined
+      return
+    }
     msg.branchAnchor = "assistant"
     msg.assistantBranchCount = group.branches.length
     msg.currentAssistantIdx = group.branches.indexOf(sel)
@@ -1993,16 +2003,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (typeof ti === "number") {
         msg.turnIndex = ti
         if (typeof bi === "number") msg.branchId = bi
-        if (Array.isArray(msg.parts) && msg.parts.length > 0) {
-          _attachAssistantNav(msg, ti)
-        }
       }
-    } else if (
-      msg.role === "error" &&
-      _errorOwnsResponse(result, index, msg.turnIndex, msg.branchId)
-    ) {
-      msg.isResponse = true
-      _attachAssistantNav(msg, msg.turnIndex)
+      _syncAssistantNav(msg, msg.parts?.length > 0)
+    } else if (msg.role === "error") {
+      msg.isResponse = _errorOwnsResponse(result, index, msg.turnIndex, msg.branchId)
+      _syncAssistantNav(msg, msg.isResponse)
     }
   }
 
