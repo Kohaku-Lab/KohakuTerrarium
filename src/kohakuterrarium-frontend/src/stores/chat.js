@@ -1919,9 +1919,19 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     }
   }
 
-  function _attachUserNav(msg, ti) {
+  function _syncUserNav(msg, ti) {
     const groups = _userGroupsForTurn(ti)
-    if (!groups || groups.length <= 1) return
+    if (!groups || groups.length <= 1) {
+      // Paged replay merges into stable rows; omitted fields retain their old values.
+      msg.branchAnchor = undefined
+      msg.userGroupCount = undefined
+      msg.currentUserGroupIdx = undefined
+      msg.userGroupBranches = undefined
+      msg.branches = undefined
+      msg.currentBranch = undefined
+      msg.latestBranch = undefined
+      return
+    }
     const sel = branchSelection.get(ti)
     let groupIdx = groups.findIndex((g) => g.branches.includes(sel))
     if (groupIdx < 0) groupIdx = 0
@@ -1968,7 +1978,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       // message instead of the clicked one.
       if (typeof ti === "number") {
         msg.turnIndex = ti
-        _attachUserNav(msg, ti)
+        _syncUserNav(msg, ti)
       }
     } else if (msg.role === "assistant") {
       const ti = assistantTurnsForResult[assistantMsgIdx]

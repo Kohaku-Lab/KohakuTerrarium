@@ -61,6 +61,45 @@ afterEach(() => {
 })
 
 describe("paged history consumers", () => {
+  it("drops stale edit targets on a narrower reload and restores them with older history", async () => {
+    const edits = [1, 2].map((branch) =>
+      event(branch, "user_message", {
+        turn_index: 1,
+        branch_id: branch,
+        content: `edit ${branch}`,
+      }),
+    )
+    vi.spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page(edits, { older: false }))
+      .mockResolvedValueOnce(page([edits[1]]))
+      .mockResolvedValueOnce(page([edits[0]], { before: "b1", older: false }))
+
+    await chat.initHistoryPage("root")
+    const user = chat.messagesByTab.root[0]
+    expect(user.userGroupBranches).toEqual([1, 2])
+    await chat.initHistoryPage("root")
+    expect(chat.messagesByTab.root[0]).toBe(user)
+    expect(user).toMatchObject({ turnIndex: 1, content: "edit 2" })
+    expect(user.branchAnchor).toBeUndefined()
+    expect(user.userGroupCount).toBeUndefined()
+    expect(user.currentUserGroupIdx).toBeUndefined()
+    expect(user.userGroupBranches).toBeUndefined()
+    expect(user.branches).toBeUndefined()
+    expect(user.currentBranch).toBeUndefined()
+    expect(user.latestBranch).toBeUndefined()
+
+    await chat.prefetchOlderHistory("root")
+    expect(chat.materializeOlderHistory("root").applied).toBe(true)
+    expect(chat.messagesByTab.root[0]).toBe(user)
+    expect(user).toMatchObject({
+      branchAnchor: "user",
+      userGroupCount: 2,
+      currentUserGroupIdx: 1,
+      userGroupBranches: [1, 2],
+      currentBranch: 2,
+    })
+  })
+
   it("loads the real live entry point with a bounded request and refreshes after the loaded head", async () => {
     const full = vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({ events: [] })
     const api = vi
