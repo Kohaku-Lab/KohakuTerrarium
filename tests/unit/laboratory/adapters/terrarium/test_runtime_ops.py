@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.errors import ConflictError
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
@@ -461,6 +462,19 @@ class TestChatOps:
             async def _regen(*, turn_index, branch_view, request_id=None):
                 seen_running.append(creature.is_running)
 
+            events = [
+                {
+                    "event_id": 1,
+                    "type": "user_message",
+                    "turn_index": 1,
+                    "branch_id": 1,
+                    "content": "hello",
+                    "parent_branch_path": [],
+                }
+            ]
+            creature.agent.session_store = SimpleNamespace(
+                get_events=lambda name: events
+            )
             creature.agent.regenerate_last_response = _regen
             await adapter._engine.stop("alice")
             out = await adapter._dispatch(
@@ -495,6 +509,54 @@ class TestChatOps:
             assert seen_running == [True]
             assert creature.is_running is True
             assert creature.agent.start_calls == 2
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_stale_rerun_targets_do_not_wake_a_stopped_creature(self):
+        adapter = await _make_adapter()
+        try:
+            creature = adapter._engine.get_creature("alice")
+            creature.agent.controller = SimpleNamespace(
+                conversation=Conversation(), config=None
+            )
+            creature.agent.session_store = SimpleNamespace(get_events=lambda name: [])
+
+            edit_calls = []
+            regen_calls = []
+
+            async def _edit(msg_idx, content, **kwargs):
+                edit_calls.append(msg_idx)
+                return True
+
+            async def _regen(**kwargs):
+                regen_calls.append(kwargs)
+
+            creature.agent.edit_and_rerun = _edit
+            creature.agent.regenerate_last_response = _regen
+            await adapter._engine.stop("alice")
+            out = await adapter._dispatch(
+                _msg(
+                    "edit_message",
+                    {
+                        "creature_id": "alice",
+                        "msg_idx": 0,
+                        "content": "edited",
+                        "branch_view": {"1": 99},
+                    },
+                )
+            )
+            assert out["error"]["kind"] == "invalid"
+            assert creature.is_running is False
+            assert creature.agent.start_calls == 1
+            creature.agent.session_store = None
+            out = await adapter._dispatch(
+                _msg("regenerate", {"creature_id": "alice", "turn_index": 99})
+            )
+            assert out["status"] == "completed"
+            assert creature.is_running is False
+            assert creature.agent.start_calls == 1
+            assert edit_calls == []
+            assert regen_calls == []
         finally:
             await adapter._engine.shutdown()
 

@@ -13,8 +13,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
+from kohakuterrarium.session.history.raw import (
+    TargetUserMessageNotFoundError,
+    UserMessageSelector,
+)
 from kohakuterrarium.terrarium.service import service as svc_mod
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -337,6 +343,17 @@ class TestPerCreatureOps:
         async def _regen(**kwargs):
             seen_running.append(c.is_running)
 
+        events = [
+            {
+                "event_id": 1,
+                "type": "user_message",
+                "turn_index": 1,
+                "branch_id": 1,
+                "content": "hello",
+                "parent_branch_path": [],
+            }
+        ]
+        c.agent.session_store = SimpleNamespace(get_events=lambda name: events)
         svc._engine.wake = AsyncMock(side_effect=_wake)
         c.agent.regenerate_last_response = AsyncMock(side_effect=_regen)
         out = await svc.regenerate("cid", turn_index=1)
@@ -363,6 +380,78 @@ class TestPerCreatureOps:
         assert out["status"] == "completed"
         svc._engine.wake.assert_awaited_once_with(c)
         assert seen_running == [True]
+
+    async def test_invalid_edit_target_does_not_wake_stopped_creature(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.controller = SimpleNamespace(
+            conversation=SimpleNamespace(get_messages=lambda: [])
+        )
+        with pytest.raises(ValueError, match="cannot be edited"):
+            await svc.edit_message("cid", 0, "new content")
+        svc._engine.wake.assert_not_awaited()
+        c.agent.edit_and_rerun.assert_not_awaited()
+
+    async def test_invalid_edit_with_empty_branch_view_does_not_wake(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.controller = SimpleNamespace(
+            conversation=SimpleNamespace(get_messages=lambda: [])
+        )
+        with pytest.raises(ValueError, match="cannot be edited"):
+            await svc.edit_message("cid", 99, "new content", branch_view={})
+        svc._engine.wake.assert_not_awaited()
+        c.agent.edit_and_rerun.assert_not_awaited()
+
+    async def test_stale_branch_view_does_not_wake_stopped_creature(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.controller = SimpleNamespace(conversation=Conversation(), config=None)
+        c.agent.session_store = SimpleNamespace(get_events=lambda name: [])
+        with pytest.raises(InvalidBranchViewError):
+            await svc.edit_message("cid", 0, "new content", branch_view={1: 99})
+        svc._engine.wake.assert_not_awaited()
+        c.agent.edit_and_rerun.assert_not_awaited()
+
+    async def test_empty_history_regenerate_does_not_wake_stopped_creature(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.controller = SimpleNamespace(conversation=Conversation())
+        out = await svc.regenerate("cid")
+        assert out["status"] == "completed"
+        svc._engine.wake.assert_not_awaited()
+        c.agent.regenerate_last_response.assert_not_awaited()
+
+    async def test_no_session_invalid_turn_does_not_wake_stopped_creature(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.session_store = None
+        out = await svc.regenerate("cid", turn_index=99)
+        assert out["status"] == "completed"
+        svc._engine.wake.assert_not_awaited()
+        c.agent.regenerate_last_response.assert_not_awaited()
+
+    async def test_stale_targets_do_not_wake_stopped_creature(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.session_store = SimpleNamespace(get_events=lambda name: [])
+        target = UserMessageSelector(event_id=99, turn_index=1, branch_id=1)
+        with pytest.raises(TargetUserMessageNotFoundError):
+            await svc.edit_message("cid", 0, "new content", target=target)
+        with pytest.raises(TargetUserMessageNotFoundError):
+            await svc.regenerate("cid", target=target)
+        svc._engine.wake.assert_not_awaited()
+        c.agent.edit_and_rerun.assert_not_awaited()
+        c.agent.regenerate_last_response.assert_not_awaited()
+
+    async def test_stale_regenerate_turn_does_not_wake_stopped_creature(self):
+        svc, c = _build_service()
+        c.is_running = False
+        c.agent.session_store = SimpleNamespace(get_events=lambda name: [])
+        out = await svc.regenerate("cid", turn_index=99)
+        assert out["status"] == "completed"
+        svc._engine.wake.assert_not_awaited()
+        c.agent.regenerate_last_response.assert_not_awaited()
 
     async def test_edit_message_rejected_target_returns_false(self):
         # Edits that name a non-user message must surface as a plain

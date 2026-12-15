@@ -51,6 +51,7 @@ from kohakuterrarium.terrarium.service.dto import (
     creature_to_info,
 )
 from kohakuterrarium.terrarium.creature.ops import (
+    agent_edit_target_resolves as _agent_edit_target_resolves,
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
     agent_get_native_tool_options as _agent_get_native_tool_options,
@@ -58,6 +59,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
     agent_patch_scratchpad as _agent_patch_scratchpad,
+    agent_regenerate_target_resolves as _agent_regenerate_target_resolves,
     agent_scratchpad as _agent_scratchpad,
     agent_set_module_options as _agent_set_module_options,
     agent_set_native_tool_options as _agent_set_native_tool_options,
@@ -761,7 +763,6 @@ class LocalTerrariumService(
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
         creature = self._engine.get_creature(creature_id)
-        await self._engine.wake(creature)
         agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
@@ -771,6 +772,12 @@ class LocalTerrariumService(
         }
         if target is not None:
             kwargs["target"] = target
+        if not creature.is_running:
+            if not _agent_regenerate_target_resolves(
+                agent, turn_index=turn_index, branch_view=branch_view, target=target
+            ):
+                return _completed_branch_result(agent, request_id)
+            await self._engine.wake(creature)
         await agent.regenerate_last_response(**kwargs)
         return _completed_branch_result(agent, request_id)
 
@@ -787,7 +794,6 @@ class LocalTerrariumService(
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
         creature = self._engine.get_creature(creature_id)
-        await self._engine.wake(creature)
         agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
@@ -798,6 +804,17 @@ class LocalTerrariumService(
         }
         if target is not None:
             kwargs["target"] = target
+        if not creature.is_running:
+            if not _agent_edit_target_resolves(
+                agent,
+                msg_idx,
+                turn_index=turn_index,
+                user_position=user_position,
+                branch_view=branch_view,
+                target=target,
+            ):
+                raise ValueError(f"message {msg_idx} cannot be edited")
+            await self._engine.wake(creature)
         ok = await agent.edit_and_rerun(msg_idx, content, **kwargs)
         if not ok:
             raise ValueError(f"message {msg_idx} cannot be edited")
