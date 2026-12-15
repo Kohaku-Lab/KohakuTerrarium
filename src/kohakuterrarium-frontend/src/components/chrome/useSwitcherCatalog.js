@@ -114,5 +114,12 @@ export function useSwitcherCatalog(inventory, open, provider) {
       else refreshIndex.value++
       return entry.value?.inFlight
     },
+    // Plain (non-forced) reload of the current entry. After saveProfile
+    // invalidated the provider-models cache this rebinds rows against the new
+    // saved preset without an upstream fetch or manual registry recheck.
+    load() {
+      if (!entry.value) return Promise.resolve()
+      return loadProviderModels(api, provider.value, {})
+    },
   }
 }

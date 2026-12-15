@@ -85,18 +85,35 @@ async def get_backends():
 
 
 @router.post("/backends/{name}/models", dependencies=[Depends(verify_admin_token)])
-async def discover_backend_models(name: str, refresh: bool = False):
+async def discover_backend_models(
+    name: str, refresh: bool = False, revalidate: bool = False
+):
     """Read the named host provider's catalog without saving presets.
 
-    Catalogs are cached in-process; ``refresh=true`` bypasses and replaces
-    the cached entry. ``fetched_at`` is when the list was read upstream.
+    Catalogs are cached in-process; ``fetched_at`` is when the list was read
+    upstream. ``stale`` is true when the data served is older than the cache
+    TTL and a background refresh is in flight — it may be shown as-is
+    meanwhile.
+
+    ``refresh=true`` marks a user-initiated refresh: it waits for a fresh
+    catalog and may recheck models.dev early (after one hour, never during
+    backoff). ``revalidate=true`` is for automatic clients: it waits for a
+    fresh catalog too but never triggers the manual registry recheck.
     """
     try:
-        snapshot = await cached_discover_models(name, refresh=refresh)
+        snapshot = await cached_discover_models(
+            name,
+            refresh=refresh or revalidate,
+            registry_refresh=refresh,
+        )
     except ModelDiscoveryError as exc:
         raise HTTPException(exc.status, str(exc)) from None
     rows = await asyncio.to_thread(catalog_rows, name, list(snapshot.models))
-    return {"models": rows, "fetched_at": snapshot.fetched_at_iso}
+    return {
+        "models": rows,
+        "fetched_at": snapshot.fetched_at_iso,
+        "stale": snapshot.stale,
+    }
 
 
 @router.get("/backend-types")

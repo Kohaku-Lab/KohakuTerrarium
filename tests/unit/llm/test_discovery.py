@@ -1,5 +1,6 @@
 """Provider catalogs through real profile stores and in-memory HTTP."""
 
+import asyncio
 import json
 import sys
 import time
@@ -26,6 +27,16 @@ from tests.unit._fakes.package_backend import (
     install_backend_package,
     kt_home,  # noqa: F401
 )
+
+
+def _empty_registry(request):
+    """A models.dev transport that answers with an empty index.
+
+    Tests that exercise the provider catalog, not the registry, still pass
+    one so a forgotten mock fails loudly instead of reaching models.dev
+    through the un-transported registry load.
+    """
+    return httpx.Response(200, json={})
 
 
 async def test_provider_failures_do_not_become_empty_results():
@@ -293,13 +304,19 @@ class CatalogProvider(EchoProvider):
     assert suggested["variation_groups"] == {
         "effort": {"deep": {"extra_body.effort": "deep"}}
     }
-    assert (suggested["max_context"], suggested["context_window"]) == (48000, 32000)
+    # The sibling's 48000 budget wins, and the recorded window now covers
+    # it (never below the operating budget the draft uses).
+    assert (suggested["max_context"], suggested["context_window"]) == (
+        48000,
+        48000,
+    )
     # An invalid suggestion is dropped; the draft inferred from team-model-2 remains.
     assert invalid == {
         "provider": "echo",
         "name": "team-model-4",
         "model": "team-model-4",
         "max_context": 48000,
+        "context_window": 48000,
         "reasoning_effort": "quick",
     }
 
@@ -392,7 +409,10 @@ async def test_custom_catalog_refresh_reads_only_configured_endpoint(monkeypatch
     transport = httpx.MockTransport(respond)
     for expected in ("old", "new"):
         assert [
-            m.id for m in await discover_models("deepseek", transport=transport)
+            m.id
+            for m in await discover_models(
+                "deepseek", transport=transport, registry_transport=_empty_registry
+            )
         ] == [expected]
 
 
@@ -580,9 +600,11 @@ async def test_subscription_catalog_uses_its_own_login(kt_home, monkeypatch):
             },
         )
 
-    assert await discover_models("codex", transport=httpx.MockTransport(codex)) == [
-        DiscoveredModel("new", "New", 8192, reasoning_levels=("medium",))
-    ]
+    assert await discover_models(
+        "codex",
+        transport=httpx.MockTransport(codex),
+        registry_transport=_empty_registry,
+    ) == [DiscoveredModel("new", "New", reasoning_levels=("medium",))]
     grok_file = kt_home / "grok-login.json"
     monkeypatch.setenv("OPENCODE_AUTH_FILE", str(grok_file))
     with pytest.raises(ModelDiscoveryError, match="Sign in"):
@@ -671,10 +693,894 @@ async def test_custom_endpoint_hides_dedicated_media_models_without_modalities()
             },
         )
 
-    models = await discover_models("magic-relay", transport=httpx.MockTransport(reply))
+    models = await discover_models(
+        "magic-relay",
+        transport=httpx.MockTransport(reply),
+        registry_transport=_empty_registry,
+    )
     assert [model.id for model in models] == [
         "gpt-6.1-sol",
         "openai/gpt-5-image",
         "google/gemini-3-pro-image",
         "gemini-2.5-flash-image",
     ]
+
+
+async def test_id_only_custom_endpoint_is_filled_from_registry():
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        assert str(request.url) == "https://relay.example/v1/models"
+        return httpx.Response(200, json={"data": [{"id": "gpt-6.3-astra"}]})
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "gpt-6.3-astra": {
+                            "limit": {
+                                "context": 922000,
+                                "output": 128000,
+                            },
+                            "modalities": {
+                                "input": ["text", "image"],
+                                "output": ["text"],
+                            },
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    (model,) = models
+    assert model.max_context == 922000
+    assert model.max_output == 128000  # from the registry
+    assert model.input_modalities == ("text", "image")
+    assert model.output_modalities == ("text",)
+    assert model.reasoning_levels == ("low", "high")
+
+
+async def test_registry_values_beat_endpoint_reported_fields():
+    """models.dev values take priority over endpoint-reported ones."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "gpt-6.3-astra",
+                        "context_window": 100000,
+                        "max_output_tokens": 4096,
+                        "input_modalities": ["audio"],
+                        "output_modalities": ["text"],
+                        "effort": {"supported_levels": ["medium"]},
+                    }
+                ]
+            },
+        )
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "gpt-6.3-astra": {
+                            "limit": {
+                                "context": 1050000,
+                                "input": 922000,
+                                "output": 99000,
+                            },
+                            "modalities": {
+                                "input": ["text", "image", "pdf"],
+                                "output": ["text"],
+                            },
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    (model,) = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    assert model.max_context == 1050000  # the registry beats 100000
+    assert model.max_output == 99000  # the registry beats 4096
+    assert model.input_modalities == ("text", "image", "pdf")  # beats audio
+    assert model.reasoning_levels == ("low", "high")  # beats medium
+    assert model.registry_fields == {
+        "max_context",
+        "max_output",
+        "input_modalities",
+        "output_modalities",
+        "reasoning_levels",
+    }
+
+
+async def test_prefixed_id_matches_registry_entry():
+    save_backend(LLMBackend("relay", "codex", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "google/gemini-4-carbon"}]})
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "google": {
+                    "models": {
+                        "gemini-4-carbon": {
+                            "limit": {"context": 1048576, "output": 32768},
+                            "modalities": {
+                                "input": ["text", "video"],
+                                "output": ["text"],
+                            },
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    (model,) = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    assert model.max_context == 1048576
+    assert model.input_modalities == ("text", "video")
+
+
+async def test_unknown_model_stays_as_reported():
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "private-model"}]})
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200, json={"openai": {"models": {"gpt-6.3-astra": {"limit": {}}}}}
+        )
+    )
+
+    (model,) = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    assert model.id == "private-model"
+    assert model.max_context is None
+    assert model.reasoning_levels == ()
+
+
+async def test_official_openai_endpoint_never_touches_models_dev():
+    save_backend(
+        LLMBackend("official", "openai", "https://api.openai.com/v1", "OPENAI_API_KEY")
+    )
+    save_api_key("official", "secret")
+
+    registry_calls = {"n": 0}
+
+    def registry(request):
+        registry_calls["n"] += 1
+        return httpx.Response(200, json={})
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "gpt-6.3-astra",
+                        "context_window": 922000,
+                        "max_output_tokens": 128000,
+                        "input_modalities": ["text"],
+                        "output_modalities": ["text"],
+                        "supported_reasoning_levels": ["low", "high"],
+                    }
+                ]
+            },
+        )
+
+    models = await discover_models(
+        "official",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=httpx.MockTransport(registry),
+    )
+    assert registry_calls["n"] == 0
+    assert models[0].max_context == 922000
+
+
+async def test_registry_failure_leaves_models_untouched():
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "gpt-6.3-astra"}]})
+
+    def refuse(request):
+        raise httpx.ConnectError("models.dev unreachable")
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=httpx.MockTransport(refuse),
+    )
+    (model,) = models
+    assert model.id == "gpt-6.3-astra"
+    assert model.max_context is None
+
+
+async def test_provider_credentials_do_not_reach_models_dev():
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "gpt-6.3-astra"}]})
+
+    seen = {}
+
+    def registry(request):
+        seen["authorization"] = request.headers.get("authorization")
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={})
+
+    await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=httpx.MockTransport(registry),
+    )
+    assert seen["url"] == "https://models.dev/api.json"
+    assert seen["authorization"] is None
+
+
+async def test_registry_levels_fallback_behind_builtin_group():
+    """A model KT knows keeps its builtin reasoning, registry or not."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "gpt-6.2-astra"}]})
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "gpt-6.2-astra": {
+                            "limit": {"context": 922000},
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["weird", "custom"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    (model,) = models
+    # The registry filled context and levels on the discovered model...
+    assert model.max_context == 922000
+    assert model.reasoning_levels == ("weird", "custom")
+    assert model.registry_fields == frozenset({"max_context", "reasoning_levels"})
+    # ...but the preset draft keeps the builtin group (with its default),
+    # exactly as when the registry did not exist.
+    (draft,) = suggested_presets("relay", [model])
+    groups = draft["variation_groups"]["reasoning"]
+    assert "low" in groups and "high" in groups and "ultra" in groups
+    assert "weird" not in groups
+    assert draft["extra_body"] == {"reasoning": {"effort": "xhigh"}}
+
+
+async def test_registry_levels_used_for_unknown_models():
+    """A model KT does not know falls back to the registry levels."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "totally-unknown"}]})
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "totally-unknown": {
+                            "limit": {"input": 400000},
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    (model,) = models
+    (draft,) = suggested_presets("relay", [model])
+    assert list(draft["variation_groups"]["reasoning"]) == ["low", "high"]
+
+
+async def test_local_endpoint_skips_the_registry():
+    save_backend(
+        LLMBackend("ollama", "openai", "http://localhost:11434/v1", "OLLAMA_KEY")
+    )
+    save_api_key("ollama", "secret")
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "qwen3:32b"}]})
+
+    registry_calls = {"n": 0}
+
+    def registry(request):
+        registry_calls["n"] += 1
+        return httpx.Response(200, json={})
+
+    models = await discover_models(
+        "ollama",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=httpx.MockTransport(registry),
+    )
+    (model,) = models
+    assert registry_calls["n"] == 0
+    assert model.max_context is None
+    assert model.reasoning_levels == ()
+
+
+async def test_registry_without_limits_still_overrides_levels():
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={"data": [{"id": "totally-unknown", "context_window": 123456}]},
+        )
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "totally-unknown": {
+                            "limit": {"input": 400000},
+                            "modalities": {
+                                "input": ["text"],
+                                "output": ["text"],
+                            },
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    (model,) = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    # The registry lists no usable limits, so the endpoint's context stays;
+    # modalities and levels still come from the registry.
+    assert model.max_context == 123456
+    assert model.input_modalities == ("text",)
+    assert model.output_modalities == ("text",)
+    assert model.reasoning_levels == ("low",)
+    assert model.registry_fields == {
+        "input_modalities",
+        "output_modalities",
+        "reasoning_levels",
+    }
+
+
+async def test_codex_catalog_default_level_is_read(kt_home, monkeypatch):
+    (kt_home / "codex-auth.json").write_text(
+        json.dumps(
+            {
+                "access_token": "codex-login",
+                "account_id": "account",
+                "expires_at": time.time() + 3600,
+            }
+        )
+    )
+
+    def codex(req):
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "slug": "gpt-6.3-astra",
+                        "context_window": 272000,
+                        "max_context_window": 872000,
+                        "default_reasoning_level": "LOW",
+                        "supported_reasoning_levels": [
+                            {"effort": "low", "description": "Low"},
+                            {"effort": "medium"},
+                            {"effort": "high"},
+                            {"effort": "xhigh"},
+                            {"effort": "max"},
+                            {"effort": "ultra"},
+                            {"effort": "persistent"},
+                        ],
+                    },
+                    {
+                        "slug": "broken-default",
+                        "default_reasoning_level": "not a level!",
+                        "supported_reasoning_levels": [{"effort": "low"}],
+                    },
+                ]
+            },
+        )
+
+    models = await discover_models(
+        "codex",
+        transport=httpx.MockTransport(codex),
+        registry_transport=_empty_registry,
+    )
+    by_id = {m.id: m for m in models}
+    # Normalized to lower case; levels keep their reported order.
+    assert by_id["gpt-6.3-astra"].default_reasoning_level == "low"
+    assert by_id["gpt-6.3-astra"].reasoning_levels[-1] == "persistent"
+    # An unusable default is dropped, not carried through.
+    assert by_id["broken-default"].default_reasoning_level == ""
+
+
+async def test_openai_relay_effort_default_level_is_read():
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "dsv4",
+                        "effort": {
+                            "supported_levels": ["low", "high"],
+                            "default_level": "HIGH",
+                        },
+                    },
+                    {"id": "broken", "effort": {"default_level": 42}},
+                ]
+            },
+        )
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=_empty_registry,
+    )
+    by_id = {m.id: m for m in models}
+    assert by_id["dsv4"].default_reasoning_level == "high"
+    assert by_id["broken"].default_reasoning_level == ""
+
+
+async def test_endpoint_fills_fields_the_registry_lacks():
+    """Fields models.dev does not list keep the endpoint's values."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "totally-unknown",
+                        "context_window": 123456,
+                        "max_output_tokens": 4096,
+                        "input_modalities": ["audio"],
+                        "output_modalities": ["text"],
+                    }
+                ]
+            },
+        )
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        # context, modalities and levels known; no output cap.
+                        "totally-unknown": {
+                            "limit": {"context": 400000},
+                            "modalities": {
+                                "input": ["text"],
+                                "output": ["text"],
+                            },
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    (model,) = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    # The registry's context, modalities and levels win...
+    assert model.max_context == 400000
+    assert model.input_modalities == ("text",)
+    assert model.output_modalities == ("text",)
+    assert model.reasoning_levels == ("low",)
+    # ...but the endpoint's output cap stays and is not registry-sourced.
+    assert model.max_output == 4096
+    assert model.registry_fields == {
+        "max_context",
+        "input_modalities",
+        "output_modalities",
+        "reasoning_levels",
+    }
+
+
+async def test_default_level_dropped_by_registry_levels_is_cleared():
+    """An endpoint default the registry levels no longer list is cleared."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "totally-unknown",
+                        "effort": {
+                            "supported_levels": ["low", "medium"],
+                            "default_level": "medium",
+                        },
+                    }
+                ]
+            },
+        )
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "totally-unknown": {
+                            "limit": {"context": 400000},
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    (model,) = models
+    # "medium" is gone from the registry's levels, so the default is cleared.
+    assert model.reasoning_levels == ("low", "high")
+    assert model.default_reasoning_level == ""
+    (draft,) = suggested_presets("relay", [model])
+    # The registry levels build the group; no default survives to apply.
+    assert list(draft["variation_groups"]["reasoning"]) == ["low", "high"]
+    assert "extra_body" not in draft
+
+
+async def test_default_level_surviving_registry_levels_applies():
+    """An endpoint default still listed by the registry drives the draft."""
+    save_backend(LLMBackend("relay", "openai", "https://relay.example/v1", "RELAY_KEY"))
+    save_api_key("relay", "secret")
+
+    def endpoint(request):
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "totally-unknown",
+                        "effort": {
+                            "supported_levels": ["low", "medium", "high"],
+                            "default_level": "high",
+                        },
+                    }
+                ]
+            },
+        )
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "totally-unknown": {
+                            "limit": {"context": 400000},
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                        }
+                    }
+                }
+            },
+        )
+    )
+
+    models = await discover_models(
+        "relay",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=registry,
+    )
+    (model,) = models
+    # "high" is still among the registry's levels: the default survives.
+    assert model.default_reasoning_level == "high"
+    (draft,) = suggested_presets("relay", [model])
+    assert list(draft["variation_groups"]["reasoning"]) == ["low", "high"]
+    assert draft["extra_body"] == {"reasoning": {"effort": "high"}}
+
+
+async def test_codex_catalog_speed_tiers_come_from_models_dev(kt_home, monkeypatch):
+    """Codex rows take only speed tiers from models.dev, nothing else."""
+    (kt_home / "codex-auth.json").write_text(
+        json.dumps(
+            {
+                "access_token": "codex-login",
+                "account_id": "account",
+                "expires_at": time.time() + 3600,
+            }
+        )
+    )
+
+    def codex(req):
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "slug": "gpt-6.3-astra",
+                        "context_window": 272000,
+                        "max_context_window": 872000,
+                        "default_reasoning_level": "LOW",
+                        "supported_reasoning_levels": [{"effort": "low"}],
+                    },
+                    {"slug": "gpt-6.2-sol"},
+                ]
+            },
+        )
+
+    registry = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={
+                "openai": {
+                    "models": {
+                        "gpt-6.3-astra": {
+                            "limit": {
+                                "context": 1050000,
+                                "input": 922000,
+                                "output": 99000,
+                            },
+                            "modalities": {
+                                "input": ["text", "image", "pdf"],
+                                "output": ["text"],
+                            },
+                            "reasoning": True,
+                            "reasoning_options": [
+                                {"type": "effort", "values": ["low", "high"]}
+                            ],
+                            "experimental": {
+                                "modes": {
+                                    "fast": {
+                                        "provider": {
+                                            "body": {"service_tier": "priority"}
+                                        }
+                                    },
+                                    "ultrafast": {
+                                        "provider": {
+                                            "body": {"service_tier": "ultrafast"}
+                                        }
+                                    },
+                                }
+                            },
+                        },
+                        "gpt-6.2-sol": {
+                            "experimental": {
+                                "modes": {
+                                    "fast": {
+                                        "provider": {
+                                            "body": {"service_tier": "priority"}
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    }
+                }
+            },
+        )
+    )
+
+    models = await discover_models(
+        "codex",
+        transport=httpx.MockTransport(codex),
+        registry_transport=registry,
+    )
+    by_id = {m.id: m for m in models}
+    astra = by_id["gpt-6.3-astra"]
+    # Only the speed tiers come from models.dev...
+    assert astra.speed_tiers == (
+        ("fast", "priority"),
+        ("ultrafast", "ultrafast"),
+    )
+    assert astra.registry_fields == {"speed_tiers"}
+    # ...the catalog and the 1M rule stay the authority for the rest.
+    assert astra.max_context == 872000 + 128000
+    assert astra.reasoning_levels == ("low",)
+    # Modalities stay empty: the registry lists text/image/pdf but the
+    # codex catalog does not report any, and it stays the authority.
+    # A registry entry with only fast gives the plain fast tier.
+    sol = by_id["gpt-6.2-sol"]
+    assert sol.speed_tiers == (("fast", "priority"),)
+    assert sol.registry_fields == {"speed_tiers"}
+
+
+async def test_codex_catalog_speed_tiers_registry_failure_is_silent(
+    kt_home, monkeypatch
+):
+    """A models.dev failure leaves Codex rows exactly as the catalog left them."""
+    (kt_home / "codex-auth.json").write_text(
+        json.dumps(
+            {
+                "access_token": "codex-login",
+                "account_id": "account",
+                "expires_at": time.time() + 3600,
+            }
+        )
+    )
+
+    def codex(req):
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "slug": "gpt-6.3-astra",
+                        "context_window": 272000,
+                        "max_context_window": 872000,
+                        "supported_reasoning_levels": [{"effort": "low"}],
+                    }
+                ]
+            },
+        )
+
+    def registry_failure(request):
+        raise httpx.ConnectError("models.dev unreachable")
+
+    models = await discover_models(
+        "codex",
+        transport=httpx.MockTransport(codex),
+        registry_transport=httpx.MockTransport(registry_failure),
+    )
+    (model,) = models
+    assert model.speed_tiers == ()
+    assert model.registry_fields == frozenset()
+    assert model.max_context == 872000 + 128000
+
+
+async def test_provider_failure_leaves_the_registry_prefetch_detached(kt_home):
+    """A 401 from the provider no longer cancels the models.dev prefetch.
+
+    The registry request finishes detached, records checked_at and lands
+    its data, so a retry inside the check window makes no second request.
+    """
+    save_api_key("relay-401", "secret")
+    save_backend(LLMBackend("relay-401", "openai", "https://relay-401.example/v1"))
+    registry_calls = {"n": 0}
+    registry_done = asyncio.Event()
+
+    def registry(request):
+        registry_calls["n"] += 1
+        registry_done.set()
+        return httpx.Response(
+            200,
+            json={
+                "openai": {"models": {"gpt-6.3-astra": {"limit": {"context": 1050000}}}}
+            },
+        )
+
+    def refuse(request):
+        return httpx.Response(401, json={"error": "bad key"})
+
+    with pytest.raises(ModelDiscoveryError, match="401"):
+        await discover_models(
+            "relay-401",
+            transport=httpx.MockTransport(refuse),
+            registry_transport=httpx.MockTransport(registry),
+        )
+    # The prefetch was not cancelled: it completed and recorded the check.
+    await asyncio.wait_for(registry_done.wait(), timeout=5)
+    from kohakuterrarium.llm import model_registry as _registry
+
+    # Deterministically land the detached prefetch and its recorded check.
+    for task in list(_registry._BACKGROUND_TASKS):
+        if not task.done() and task.get_loop() is asyncio.get_running_loop():
+            try:
+                await asyncio.wait_for(asyncio.shield(task), 5)
+            except Exception:  # noqa: BLE001 - product swallows these
+                pass
+    assert registry_calls["n"] == 1
+
+    def endpoint(request):
+        return httpx.Response(200, json={"data": [{"id": "gpt-6.3-astra"}]})
+
+    models = await discover_models(
+        "relay-401",
+        transport=httpx.MockTransport(endpoint),
+        registry_transport=httpx.MockTransport(registry),
+    )
+    # Within the check window: no second registry request, and the
+    # previously-fetched data still fills the provider's bare row.
+    assert registry_calls["n"] == 1
+    (model,) = models
+    assert model.max_context == 1_050_000

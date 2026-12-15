@@ -535,7 +535,7 @@ class TestSessionIdHeaderGating:
 
 
 async def _http_turn(
-    tools=None, usage=None, *, response_fields=None, messages=None
+    tools=None, usage=None, *, response_fields=None, messages=None, service_tier=None
 ) -> tuple[dict, dict]:
     """Run one Codex HTTP turn through the real SDK; return (request body, usage)."""
     bodies = []
@@ -551,7 +551,9 @@ async def _http_turn(
             200, headers={"content-type": "text/event-stream"}, content=sse
         )
 
-    p = CodexOAuthProvider(model="m", api_key="sk", base_url="https://h/v1")
+    p = CodexOAuthProvider(
+        model="m", api_key="sk", base_url="https://h/v1", service_tier=service_tier
+    )
     await p.ensure_authenticated()
     p._client = p._client.with_options(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond))
@@ -1628,3 +1630,19 @@ class TestWebsocketMode:
         assert (
             fork._borrowed_client and fork._ws_session_options == p._ws_session_options
         )
+
+
+class TestHttpServiceTier:
+    """The wire body carries the resolved ``service_tier`` value verbatim."""
+
+    async def test_ultrafast_tier_is_sent_through_unchanged(self):
+        body, _ = await _http_turn(service_tier="ultrafast")
+        assert body["service_tier"] == "ultrafast"
+
+    async def test_priority_tier_is_sent_through_unchanged(self):
+        body, _ = await _http_turn(service_tier="priority")
+        assert body["service_tier"] == "priority"
+
+    async def test_no_tier_omits_the_field(self):
+        body, _ = await _http_turn()
+        assert "service_tier" not in body

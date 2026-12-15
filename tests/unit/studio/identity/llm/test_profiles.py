@@ -142,6 +142,24 @@ class TestContextWindowOnSave:
         ]
         assert (preset.max_context, preset.context_window) == (350000, 400000)
 
+    def test_editor_save_keeps_the_stored_retry_policy(self):
+        """The route cannot send retry_policy, so a re-save must keep it."""
+        from kohakuterrarium.llm.profiles.resolve import save_profile
+        from kohakuterrarium.llm.profiles.types import LLMPreset
+
+        save_profile(
+            LLMPreset(
+                "retrying",
+                "m",
+                "openai",
+                max_context=300000,
+                retry_policy={"attempts": 5},
+            )
+        )
+        save_profile_record("retrying", "m", "openai", max_context=350000)
+        preset = load_presets()[("openai", "retrying")]
+        assert (preset.max_context, preset.retry_policy) == (350000, {"attempts": 5})
+
     def test_overriding_a_builtin_keeps_its_window(self):
         save_profile_record("gpt-6-astra", "gpt-6-astra", "codex", max_context=500000)
         preset = load_presets()[("codex", "gpt-6-astra")]
@@ -150,13 +168,13 @@ class TestContextWindowOnSave:
     def test_discovered_model_saves_its_draft_fields(self):
         model = DiscoveredModel(
             "gpt-6.9-sol",
-            max_context=500000,
             reasoning_levels=("low", "medium", "high"),
         )
         preset, created = save_discovered_model("codex", model)
         assert created
-        assert preset.context_window == 500000
-        assert preset.max_context == 500000
+        assert preset.max_context == 1_000_000
+        # The draft folds the 1M window in as context_window on save.
+        assert preset.context_window == 1_000_000
         assert list(preset.variation_groups["reasoning"]) == ["low", "medium", "high"]
         assert preset.reasoning_effort == "medium"
         stored = load_presets()[("codex", "gpt-6.9-sol")]

@@ -81,7 +81,7 @@ class TestGetAllPresets:
         codex_entry = allp[("codex", "gpt-6-sol")]
         assert "provider" not in codex_entry
         assert codex_entry["model"] == "gpt-6-sol"
-        assert codex_entry["max_context"] == 272000
+        assert codex_entry["max_context"] == 1_000_000
 
     def test_or_variant_has_distinct_model_id(self):
         allp = get_all_presets()
@@ -271,8 +271,15 @@ class TestPresetsDataIntegrity:
         assert PRESETS["gpt-6-astra"]["max_context"] == 1_000_000
         for name in ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"):
             assert PRESETS[name]["max_context"] == 400_000, name
-        for name in ("gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna"):
-            assert PRESETS[name]["max_context"] == 272_000, name
+        for name in (
+            "gpt-6.1-sol",
+            "gpt-6-sol",
+            "gpt-6-luna",
+            "gpt-6.2-sol",
+            "gpt-6.2-astra",
+            "gpt-6.1-terra",
+        ):
+            assert PRESETS[name]["max_context"] == 1_000_000, name
 
         for name, data in PRESETS.items():
             if data.get("provider") == "codex":

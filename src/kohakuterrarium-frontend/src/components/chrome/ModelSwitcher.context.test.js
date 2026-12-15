@@ -34,6 +34,13 @@ const MODELS = [
     max_context: 128000,
     variation_groups: { context: { "1m": { max_context: 1000000 } } },
   },
+  {
+    provider: "deepseek",
+    name: "deepseek-chat",
+    model: "deepseek-chat",
+    available: true,
+    max_context: 64000,
+  },
 ]
 
 // The shared picker through its host contract, with the live context length
@@ -146,6 +153,40 @@ describe("model switcher context length", () => {
     expect(warning(wrapper).exists()).toBe(false)
   })
 
+  it("switching provider tabs lands on that provider's default, unpinned", async () => {
+    // Pin a context on the codex draft, then switch to the deepseek tab: the
+    // pin does not carry — the field restarts from deepseek's own default.
+    const wrapper = await openSwitcher(makeContext())
+    await type(wrapper, "2m")
+    expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high,context=2000000")
+    const deepseekTab = wrapper
+      .findAll('[data-test="model-provider-tabs"] .provider-tab')
+      .find((t) => t.text().includes("deepseek"))
+    if (!deepseekTab) throw new Error("deepseek provider tab not found")
+    await deepseekTab.trigger("click")
+    await flushPromises()
+    // The draft now points at deepseek's first row: unpinned, its own default.
+    expect(field(wrapper).element.value).toBe("64k")
+    expect(selector(wrapper)).toBe("deepseek/deepseek-chat")
+    // No above-window warning from the codex pin.
+    expect(warning(wrapper).exists()).toBe(false)
+  })
+
+  it("keeps the drafted context while a list reload clears the row", async () => {
+    // Resetting to no row while a list reloads keeps the draft: selectedId
+    // "" must not reset the drafted context or choices.
+    const context = makeContext()
+    const wrapper = await openSwitcher(context)
+    await type(wrapper, "2m")
+    expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high,context=2000000")
+    // Reload the inventory list (e.g. target change refetch): the models list
+    // is replaced, clearing the active row, but the draft keeps its pin.
+    context.inventory.refresh()
+    await flushPromises()
+    expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high,context=2000000")
+    expect(field(wrapper).element.value).toBe("2m")
+  })
+
   it("starts from the current context= and drops it when the field is cleared", async () => {
     const context = makeContext({
       current: "codex/gpt-6@context=1m,reasoning=low",
@@ -177,18 +218,26 @@ describe("model switcher context length", () => {
 
   it("follows another preset's default and window while unpinned", async () => {
     const wrapper = await openSwitcher(makeContext())
+    // Pin a context on the current preset first.
+    await type(wrapper, "2m")
+    expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high,context=2000000")
+    // Picking a non-current preset (gpt-6-sol): the pin does not leak — the
+    // field is unpinned and shows that preset's own default (400k), no context=.
     await presetRow(wrapper, "gpt-6-sol").trigger("click")
     await flushPromises()
     expect(field(wrapper).element.value).toBe("400k")
     expect(selector(wrapper)).toBe("codex/gpt-6-sol")
     expect(wrapper.get('[data-test="model-context-note"]').text()).toContain("Model window: 1M")
     expect(wrapper.find('[data-context-pick="1000000"]').text()).toBe("1M (model)")
+    // Picking the current preset back (gpt-6 @ reasoning=high, no pin in the
+    // current selector): restores its choices and its current context (2m is
+    // gone — the prefill is the effective length again).
     await type(wrapper, "2m")
     expect(warning(wrapper).text()).toContain("1M")
     await presetRow(wrapper, "gpt-6").trigger("click")
     await flushPromises()
-    expect(field(wrapper).element.value).toBe("2m")
-    expect(selector(wrapper)).toBe("codex/gpt-6@context=2000000")
+    expect(field(wrapper).element.value).toBe("300k")
+    expect(selector(wrapper)).toBe("codex/gpt-6@reasoning=high")
   })
 
   it("leaves context= to a preset that has its own context group", async () => {

@@ -79,6 +79,29 @@ In the desktop or web chat switcher, a provider with user presets opens on
 explicit choice when you move to another provider that supports it.
 Saved presets remain visible when discovery is offline.
 
+Custom OpenAI-compatible endpoints — relays with their own base URL, not
+the official OpenAI catalog — usually list bare model IDs. This applies to
+OpenAI and Codex relays with their own base URL; local servers (`localhost`,
+loopback or private addresses) are skipped because their limits are their
+own. For such an endpoint, KT checks the model's vendor entry on
+[models.dev](https://models.dev) — first-party providers only, so a
+`kimi-k3` row comes from Moonshot, not a gateway copy — and the models.dev
+values take priority over what the endpoint reports for context, max
+output, modality, reasoning-level, and speed facts; fields models.dev
+lacks keep the endpoint's value. Built-in KT presets still win: registry
+reasoning levels and limits only apply when KT has no builtin preset or
+family preset for the model (a shipped family always wins), and the
+context and output values are the vendor's ceilings — pick any smaller
+`context=` budget in the preset editor. Fast and ultrafast speed modes (as
+`service_tier`, marked experimental in models.dev) become a speed group when
+the draft has none of its own. The lookup is gentle on models.dev: KT
+checks at most once per day per machine, sending the stored ETag so
+unchanged data costs a 304 with no body, and backs off (10 minutes,
+doubling, up to a day) while it is unreachable; a manual catalog refresh can
+recheck after an hour. The request carries no provider credentials, and if
+the registry is unreachable the discovery waits at most ~30 seconds and
+then behaves exactly as before.
+
 A saved preset is identified by `provider/name`. When a catalog suggestion
 has the same name as your preset, switching uses your preset's model and
 settings. Multiple names can point to the same model ID with different
@@ -103,9 +126,19 @@ kt config llm show deepseek/MODEL_ID
 
 ### GPT-6 through Codex OAuth
 
-After `kt login codex`, select `codex/gpt-6.3-astra`, `codex/gpt-6.2-sol`,
-`codex/gpt-6.2-astra`, `codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`,
-`codex/gpt-6-sol`, `codex/gpt-6-luna`, or `codex/gpt-6-astra`. Model
+After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
+`codex/gpt-6.1-sol`, `codex/gpt-6.1-terra`, `codex/gpt-6-sol`,
+`codex/gpt-6-luna`, or `codex/gpt-6-astra`. Newer Codex models arrive
+through the Codex model catalog: their default and selectable reasoning
+levels follow the catalog (for example GPT-6.3 Astra defaults to `low` and
+offers `persistent`), and you first save the model from the catalog's model
+list before it can be selected as `codex/<model>`; a preset you saved
+earlier keeps working unchanged. Speed options (fast/ultrafast) follow
+[models.dev](https://models.dev), which marks these modes experimental;
+normal stays the default. A
+discovered model's `context_window` is
+its catalog `max_context_window` plus the 128K Codex output reservation —
+872K + 128K = 1M, the family window. Model
 availability still depends on the account and rollout; a local preset does
 not grant access. See the [official Codex model documentation](https://learn.chatgpt.com/docs/models).
 
@@ -114,22 +147,14 @@ controller:
   llm: codex/gpt-6.1-sol@reasoning=high,speed=fast
 ```
 
-The GPT-6 and GPT-6.1 Sol and Luna presets default to medium reasoning and a
-conservative 272K operating context; GPT-6.2 Sol and GPT-6.1 Terra use the
-catalog's 500K, GPT-6.2 Astra its 272K. `context=<size>` (for example
-`context=1m` or `context=700000`) picks any other budget. This operating limit
-controls KT's compaction threshold, not the model's advertised API context
-size; the presets record the 1M window as `context_window`. Astra's existing defaults are unchanged.
+The GPT-6 family presets use the models' full 1M total window (input plus
+output) as `max_context`. The 272K/500K figures the Codex client itself
+applies are its own operating limits and are not imposed here; `context=<size>`
+(for example `context=872k` or `context=272000`) picks any smaller budget for
+KT's compaction threshold. The presets record the 1M window as
+`context_window`.
 GPT-6 Sol and GPT-6.1 Sol expose low through ultra reasoning; Luna stops at max.
 These are subscription controls, separate from direct OpenAI API settings.
-
-GPT-6.3 Astra follows the
-[official Codex models.json catalog](https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json):
-its default reasoning effort is `low`, its operating context is the catalog's
-272K (`context=872k` and `speed=fast` variations stay available), and it adds
-the `persistent` reasoning level on top of the shared GPT-6 levels. The 128K
-max output is the family value kept locally — the catalog lists no
-`max_output` field.
 
 Existing aliases such as `sol` continue to resolve to their previous models;
 use the explicit provider/model identifiers to select the new presets.

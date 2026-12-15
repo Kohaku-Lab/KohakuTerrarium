@@ -146,6 +146,9 @@ def save_profile_record(
         api_dialect=None if api_dialect is _Unset.VALUE else api_dialect,
     )
     preset.inherit_context_fold(stored)
+    if stored is not None and preset.retry_policy is None:
+        # The request has no retry_policy field; an edit must not drop it.
+        preset.retry_policy = stored.retry_policy
     if create_only:
         result, created = create_preset(
             preset, reuse_model=catalog_model_id is not None

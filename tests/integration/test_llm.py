@@ -399,12 +399,136 @@ class TestLlmIntegration:
             "codex",
             [DiscoveredModel("gpt-6.8-astra", reasoning_levels=("high", "xhigh"))],
         )
-        # The newest Astra defaults to low; trim to this catalog's first supported level.
-        assert sibling_draft["reasoning_effort"] == "high"
+        # The nearest shipped Astra (6.2) defaults to xhigh, a reported
+        # level, so the default survives the trim.
+        assert sibling_draft["reasoning_effort"] == "xhigh"
         assert list(sibling_draft["variation_groups"]["reasoning"]) == ["high", "xhigh"]
-        assert sibling_draft["max_context"] == 272000
+        assert sibling_draft["max_context"] == 1_000_000
         assert delete_profile("deepseek-new", provider="deepseek")
         ak.save_api_key("deepseek", "")
+
+    def test_custom_endpoint_registry_backfill_workflow(self):
+        """An ID-only custom endpoint gets models.dev facts, end to end.
+
+        Discover through a relay that lists bare IDs -> the models.dev
+        registry fills context, output and reasoning -> the suggested preset
+        carries them -> saving and resolving ``@reasoning=high`` works, and a
+        smaller ``context=`` selection still wins over the vendor ceiling.
+        """
+        save_backend(
+            LLMBackend(
+                name="relay",
+                backend_type="openai",
+                base_url="https://relay.example/v1",
+                api_key_env="RELAY_KEY",
+            )
+        )
+        ak.save_api_key("relay", "relay-secret")
+
+        def endpoint(request):
+            assert str(request.url) == "https://relay.example/v1/models"
+            assert request.headers["Authorization"] == "Bearer relay-secret"
+            return httpx.Response(200, json={"data": [{"id": "gpt-6.3-astra"}]})
+
+        def registry(request):
+            assert str(request.url) == "https://models.dev/api.json"
+            assert "authorization" not in request.headers
+            return httpx.Response(
+                200,
+                json={
+                    "openai": {
+                        "models": {
+                            "gpt-6.3-astra": {
+                                "limit": {
+                                    "context": 922000,
+                                    "output": 128000,
+                                },
+                                "modalities": {
+                                    "input": ["text", "image"],
+                                    "output": ["text"],
+                                },
+                                "reasoning": True,
+                                "reasoning_options": [
+                                    {"type": "effort", "values": ["low", "high"]}
+                                ],
+                            }
+                        }
+                    }
+                },
+            )
+
+        (found,) = asyncio.run(
+            discover_models(
+                "relay",
+                transport=httpx.MockTransport(endpoint),
+                registry_transport=httpx.MockTransport(registry),
+            )
+        )
+        assert found.max_context == 922000
+        (draft,) = suggested_presets("relay", [found])
+        assert draft["context_window"] == 922000
+        assert draft["max_output"] == 128000  # from the registry
+        assert list(draft["variation_groups"]["reasoning"]) == ["low", "high"]
+        save_profile_record(**draft)
+
+        selected = resolve_controller_llm({}, "relay/gpt-6.3-astra@reasoning=high")
+        assert (selected.model, selected.extra_body) == (
+            "gpt-6.3-astra",
+            {"reasoning": {"effort": "high"}},
+        )
+
+        # The vendor ceiling is only a default: the user may pick 200k.
+        smaller = resolve_controller_llm(
+            {"variation_selections": {"context": "200000"}},
+            "relay/gpt-6.3-astra@reasoning=high",
+        )
+        assert (smaller.max_context, smaller.context_window) == (200000, 922000)
+        ident = profile_to_identifier(smaller)
+        assert ident == "relay/gpt-6.3-astra@context=200k,reasoning=high"
+        assert delete_profile("gpt-6.3-astra", provider="relay")
+        ak.save_api_key("relay", "")
+
+    def test_codex_catalog_discovery_creates_a_persistent_level_preset(self):
+        """A catalog-discovered 6.3 Astra saves and resolves @persistent.
+
+        The catalog's own default (low) and its persistent level — which no
+        shipped sibling has — survive into the saved preset.
+        """
+        (found,) = suggested_presets(
+            "codex",
+            [
+                DiscoveredModel(
+                    "gpt-6.3-astra",
+                    # The discovery layer turns the catalog's 872k
+                    # max_context_window into the 1M total window.
+                    max_context=1_000_000,
+                    reasoning_levels=(
+                        "low",
+                        "medium",
+                        "high",
+                        "xhigh",
+                        "max",
+                        "ultra",
+                        "persistent",
+                    ),
+                    default_reasoning_level="low",
+                )
+            ],
+        )
+        assert found["reasoning_effort"] == "low"
+        assert found["context_window"] == 1_000_000
+        assert found["variation_groups"]["reasoning"]["persistent"] == {
+            "reasoning_effort": "persistent"
+        }
+        save_profile_record(**found)
+
+        selected = resolve_controller_llm(
+            {}, "codex/gpt-6.3-astra@reasoning=persistent"
+        )
+        assert selected.reasoning_effort == "persistent"
+        assert (selected.max_context, selected.max_output) == (1_000_000, 128000)
+        assert selected.extra_body == {"websocket_mode": True}
+        assert delete_profile("gpt-6.3-astra", provider="codex")
 
         # 1. Define a custom OpenAI-compatible backend + a preset on it.
         backend = LLMBackend(
@@ -798,7 +922,7 @@ class TestLlmIntegration:
         for model in ("gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna"):
             profile = resolve_controller_llm({}, llm=f"codex/{model}")
             assert profile.model == model
-            assert profile.max_context == 272000
+            assert profile.max_context == 1_000_000
             assert profile.reasoning_effort == "medium"
             selected = resolve_controller_llm(
                 {}, llm=f"codex/{model}@reasoning=max,context=1m,speed=fast"

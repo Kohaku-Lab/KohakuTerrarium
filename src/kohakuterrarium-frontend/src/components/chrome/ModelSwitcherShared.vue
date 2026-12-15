@@ -118,7 +118,7 @@
           </div>
           <div class="flex items-center gap-2 justify-end shrink-0">
             <el-button size="small" @click="popoverVisible = false">Cancel</el-button>
-            <el-button size="small" type="primary" :disabled="!canPickModel || applying || !draftSelector || isCurrent(draftSelector) || contextInvalid || draftPresetData?.provider_missing || (showCatalog && !catalogBackend.available)" :loading="applying" @click="applySelection">{{ needsSave ? "Save & switch" : "Switch" }}</el-button>
+            <el-button size="small" type="primary" :disabled="!canPickModel || applying || !draftSelector || (!needsUpdate && isCurrent(draftSelector)) || contextInvalid || draftPresetData?.provider_missing || (showCatalog && !catalogBackend.available)" :loading="applying" @click="applySelection">{{ buttonLabel }}</el-button>
           </div>
         </div>
       </div>
@@ -192,6 +192,8 @@ const filteredCatalog = computed(() => {
   return catalog.rows.value.filter((row) => rowSelectable({ ...row, backend_type: backendType }, access.value)).filter((row) => [row.name, row.id, row.preset?.name, row.preset?.model, ...(row.preset_choices || []), draftProvider.value].some((s) => s?.toLowerCase().includes(q)))
 })
 const needsSave = computed(() => showCatalog.value && catalog.selected.value && !catalog.selected.value.has_preset)
+// A row whose saved preset is behind the provider's current facts updates it on switch.
+const needsUpdate = computed(() => showCatalog.value && !!catalog.selected.value?.latest_preset && !catalog.selected.value.preset_choices?.length)
 async function selectSavedAlias(name) {
   searchQuery.value = ""
   showSaved.value = true
@@ -278,7 +280,10 @@ const filteredPresets = computed(() => {
 const draftPresetData = computed(() => {
   if (showCatalog.value) {
     const row = catalog.selected.value
-    if (!row?.preset_choices?.length) return row?.preset
+    // Provider models show the provider's current facts: when the row's saved
+    // preset is outdated, ``latest_preset`` is that preset with current facts
+    // merged in, so the variations panel, default context and window follow it.
+    if (!row?.preset_choices?.length) return row?.latest_preset || row?.preset
     const current = currentPreset.value
     return current && providerOf(current) === draftProvider.value && current.model === row.id && row.preset_choices.includes(current.name) ? current : null
   }
@@ -332,11 +337,20 @@ const contextClash = computed(() => !!draftPresetData.value?.variation_groups &&
 const draftDefaultContext = computed(() => {
   const draft = draftPresetData.value
   if (!draft) return 0
+  // A catalog row carrying ``latest_preset`` shows the provider's current
+  // facts even for the current model's row: its default context is the latest
+  // one, not the live session's (possibly outdated) value.
+  const latestRow = showCatalog.value && catalog.selected.value?.latest_preset ? catalog.selected.value : null
+  if (latestRow) return draft.max_context || 0
   const live = toValue(ctx.currentMaxContext)
   if (sameAsCurrent.value && live && !currentContextOverride.value) return live
   return draft.max_context || 0
 })
 const draftContextWindow = computed(() => {
+  // Same as the default context above: a row with ``latest_preset`` follows
+  // the latest window, not the live session's stale one.
+  const latestRow = showCatalog.value && catalog.selected.value?.latest_preset ? catalog.selected.value : null
+  if (latestRow) return draftPresetData.value?.context_window || null
   const own = draftPresetData.value?.context_window || (showCatalog.value && draftPresetData.value?.model === selectedId.value ? catalog.selected.value?.context_window : null)
   if (own) return own
   return (sameAsCurrent.value && toValue(ctx.currentContextWindow)) || null
@@ -391,11 +405,16 @@ function isCurrentPreset(entry) {
   return !!entry && !!current && entry.name === current.name && entry.model === current.model && (providerOf(entry) || draftProvider.value) === providerOf(current)
 }
 
-// The drafted entry's variations: the current model's choices and context when it is the current preset, none otherwise.
+// The drafted entry's variations: the current model's choices and context when it is the current preset, its own defaults otherwise.
 function syncDraftChoices() {
   Object.keys(draftSelections).forEach((k) => delete draftSelections[k])
   const entry = draftPresetData.value
-  if (!isCurrentPreset(entry)) return false
+  if (!isCurrentPreset(entry)) {
+    // Not the current preset: the draft starts from the entry's own defaults,
+    // so a context pinned to a previous model doesn't leak into this one.
+    contextDraft.start("")
+    return false
+  }
   const picks = takeContext(currentParsed.value.selections, entry.variation_groups)
   Object.entries(picks.selections).forEach(([g, o]) => (draftSelections[g] = o))
   contextDraft.start(picks.context)
@@ -406,7 +425,7 @@ function resetDraftFromCurrent() {
   const matched = currentPreset.value || (!currentParsed.value.provider && models.value[0])
   draftProvider.value = matched ? providerOf(matched) : currentParsed.value.provider || providerOptions.value[0]?.name || ""
   draftPreset.value = matched?.name || ""
-  if (!syncDraftChoices()) contextDraft.start("")
+  syncDraftChoices()
 }
 
 function selectProvider(provider) {
@@ -418,13 +437,17 @@ function selectProvider(provider) {
   } else {
     draftPreset.value = ""
   }
-  Object.keys(draftSelections).forEach((k) => delete draftSelections[k])
+  // Going through syncDraftChoices restores the current preset's own
+  // choices and context, or starts the newly picked entry from its defaults.
+  syncDraftChoices()
 }
 
 function selectPreset(name) {
   if (draftPreset.value === name) return
   draftPreset.value = name
-  Object.keys(draftSelections).forEach((k) => delete draftSelections[k])
+  // Same: picking the current preset restores its choices, any other starts
+  // from that preset's defaults (context included).
+  syncDraftChoices()
 }
 
 // Picking a catalog row starts from its defaults; the reset to no row while a list reloads keeps the draft.
@@ -436,6 +459,18 @@ watch(
   { flush: "sync" },
 )
 watch(showSaved, syncDraftChoices, { flush: "sync" })
+// Latest-provider facts may rename or drop variation options; keep the draft
+// pointing at choices that still exist.
+watch(draftPresetData, () => reconcileDraftChoices())
+
+function reconcileDraftChoices() {
+  const entry = draftPresetData.value
+  if (!entry) return
+  const groups = entry.variation_groups || {}
+  for (const [group, option] of Object.entries(draftSelections)) {
+    if (!groups[group]?.[option]) delete draftSelections[group]
+  }
+}
 
 // A freshly listed catalog marks the row that is the current model, with the current choices.
 watch(catalog.rows, (rows) => {
@@ -493,6 +528,11 @@ function onPickTarget(target) {
   ctx.selectTarget(target)
 }
 
+const buttonLabel = computed(() => {
+  if (needsUpdate.value) return "Update & switch"
+  return needsSave.value ? "Save & switch" : "Switch"
+})
+
 async function saveCatalogSelection(row) {
   // Keep this catalog selection while the refresh adds the first saved preset.
   showSaved.value = false
@@ -511,13 +551,38 @@ async function saveCatalogSelection(row) {
   return owner === selectionVersion
 }
 
+// A row whose saved preset is behind the provider's current facts: overwrite
+// the same-name preset with the latest payload. The plain profile POST upserts
+// by name and preserves api_dialect because it is omitted.
+async function updateCatalogSelection(row) {
+  // Keep this catalog selection while the refresh recomputes its preset facts.
+  showSaved.value = false
+  const owner = selectionVersion
+  try {
+    // The plain profile POST upserts the same-name preset and preserves
+    // api_dialect because it is omitted; it cannot 409 (no create_only), so
+    // unlike saveCatalogSelection there is no conflict branch here.
+    await ctx.inventory.catalog.saveProfile({ ...row.latest_preset })
+  } catch (err) {
+    if (owner !== selectionVersion) return false
+    throw err
+  }
+  if (owner !== selectionVersion) return false
+  // saveProfile invalidates the provider-models cache, so a plain load now
+  // rebinds rows against the updated preset: the backend serves its fresh
+  // memory snapshot and latest_preset disappears without an upstream fetch.
+  await Promise.all([refreshModels(), catalog.load()])
+  return owner === selectionVersion
+}
+
 async function applySelection() {
   const modelName = draftSelector.value
-  if (!canPickModel.value || applying.value || !modelName || isCurrent(modelName) || contextInvalid.value || draftPresetData.value?.provider_missing || (showCatalog.value && !catalogBackend.value.available)) return
+  if (!canPickModel.value || applying.value || !modelName || (!needsUpdate.value && isCurrent(modelName)) || contextInvalid.value || draftPresetData.value?.provider_missing || (showCatalog.value && !catalogBackend.value.available)) return
   const target = selectedTarget.value
   const wasTerrarium = isTerrarium.value
   applying.value = true
   try {
+    if (needsUpdate.value && !(await updateCatalogSelection(catalog.selected.value))) return
     if (needsSave.value && !(await saveCatalogSelection(catalog.selected.value))) return
     // The host context owns the route/session/target resolution and state
     // update; it returns the canonical ``provider/name[@variations]`` the

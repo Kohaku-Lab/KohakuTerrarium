@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   PROVIDER_MODELS_TTL_MS,
   _resetProviderModelsForTests,
+  bindProviderPresets,
   invalidateProviderModels,
   isProviderModelsStale,
   loadProviderModels,
@@ -32,6 +33,12 @@ function catalogApi(scope = "") {
 }
 
 const rows = (...ids) => ids.map((id) => ({ id, name: id }))
+
+// Drain the microtask queue enough for a flight (then → finally → chained
+// then) and any revalidation it arms to run.
+const drain = async () => {
+  for (let i = 0; i < 8; i++) await Promise.resolve()
+}
 
 beforeEach(() => {
   _resetProviderModelsForTests()
@@ -185,5 +192,205 @@ describe("provider models cache", () => {
     expect(await first).toEqual([])
     vi.setSystemTime(new Date("2026-11-26T09:00:00Z"))
     expect(isProviderModelsStale(providerModelsEntry(api, "qwen"))).toBe(true)
+  })
+
+  it("shows stale rows immediately, revalidates in the background and swaps them in", async () => {
+    const api = catalogApi()
+    const first = loadProviderModels(api, "qwen")
+    const entry = providerModelsEntry(api, "qwen")
+    api.pending[0].resolve({ models: rows("cached"), stale: true, fetched_at: "old" })
+    await drain()
+    // The stale rows are already in the entry, and busy (loading without rows)
+    // is false because the load has landed.
+    expect(entry.rows.value).toEqual(rows("cached"))
+    expect(entry.hasLoaded.value).toBe(true)
+    expect(entry.fetchedAt.value).toBe("old")
+    // An automatic revalidation started at once — never a user refresh, which
+    // the backend treats as manual and may recheck models.dev for.
+    expect(api.discoverModels.mock.calls).toEqual([["qwen"], ["qwen", { revalidate: true }]])
+    api.pending[1].resolve({ models: rows("fresh") })
+    expect(await first).toEqual(rows("fresh"))
+    expect(entry.rows.value).toEqual(rows("fresh"))
+    // The revalidated response is not stale, so no further load is armed.
+    expect(api.discoverModels).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the stale rows when the automatic revalidation fails", async () => {
+    const api = catalogApi()
+    const first = loadProviderModels(api, "qwen")
+    const entry = providerModelsEntry(api, "qwen")
+    api.pending[0].resolve({ models: rows("cached"), stale: true })
+    // Let the stale rows land and the revalidation call start.
+    await drain()
+    api.pending[1].reject({ response: { data: { detail: "offline" } } })
+    expect(await first).toEqual(rows("cached"))
+    // Rows stay, and the entry is not failed while rows exist: no blank list,
+    // no blocking error.
+    expect(entry.rows.value).toEqual(rows("cached"))
+    expect(entry.failed.value).toBe(false)
+    expect(entry.errorDetail.value).toBe("")
+    expect(entry.loading.value).toBe(false)
+    // The next plain load reuses the fresh TTL window without another request.
+    expect(await loadProviderModels(api, "qwen")).toEqual(rows("cached"))
+    expect(api.discoverModels).toHaveBeenCalledTimes(2)
+  })
+
+  it("treats a stale response after an epoch change as superseded", async () => {
+    const api = catalogApi()
+    const first = loadProviderModels(api, "qwen")
+    invalidateProviderModels("qwen")
+    api.pending[0].resolve({ models: rows("cached"), stale: true })
+    // The response raced an invalidation, so it lands in the orphaned entry
+    // while the live entry stays empty until its own load resolves.
+    await drain()
+    const entry = providerModelsEntry(api, "qwen")
+    expect(entry.rows.value).toEqual([])
+    expect(entry.hasLoaded.value).toBe(false)
+    // The revalidation flight feeds the live entry, not the orphan.
+    api.pending[1].resolve({ models: rows("fresh") })
+    await drain()
+    expect(entry.rows.value).toEqual(rows("fresh"))
+  })
+
+  it("does not arm a revalidation without the stale flag", async () => {
+    const api = catalogApi()
+    const first = loadProviderModels(api, "qwen")
+    api.pending[0].resolve({ models: rows("a") })
+    expect(await first).toEqual(rows("a"))
+    expect(api.discoverModels).toHaveBeenCalledTimes(1)
+    // Fresh response: no background refresh.
+    expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("a"))
+  })
+
+  it("shows stale rows without a prior cache and keeps single-flight revalidation", async () => {
+    // First ever load (e.g. after a KT restart): the backend still answers the
+    // non-refresh call from its disk cache with the stale flag.
+    const api = catalogApi()
+    const one = loadProviderModels(api, "qwen")
+    const two = loadProviderModels(api, "qwen")
+    expect(one).toBe(two)
+    api.pending[0].resolve({ models: rows("cached"), stale: true })
+    await drain()
+    // One plain call plus one revalidating load, shared.
+    expect(api.discoverModels.mock.calls).toEqual([["qwen"], ["qwen", { revalidate: true }]])
+    expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("cached"))
+    api.pending[1].resolve({ models: rows("fresh") })
+    await one
+    expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("fresh"))
+  })
+
+  it("a user refresh during a revalidation sends its own refresh: true", async () => {
+    // The revalidation is in flight (pending[1]); a manual refresh must NOT
+    // join it on the frontend. It sends its own refresh: true request — the
+    // backend joins the in-flight fetch and also performs the manual
+    // models.dev registry recheck that only a user request may trigger.
+    const api = catalogApi()
+    const first = loadProviderModels(api, "qwen")
+    api.pending[0].resolve({ models: rows("cached"), stale: true })
+    await drain()
+    const manual = loadProviderModels(api, "qwen", { refresh: true })
+    expect(api.discoverModels.mock.calls).toEqual([
+      ["qwen"],
+      ["qwen", { revalidate: true }],
+      ["qwen", { refresh: true }],
+    ])
+    // The refresh supersedes the revalidation: resolving it alone is enough.
+    api.pending[2].resolve({ models: rows("fresh") })
+    expect(await manual).toEqual(rows("fresh"))
+    expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("fresh"))
+    // The superseded revalidation's late write is discarded.
+    api.pending[1].resolve({ models: rows("too-late") })
+    await drain()
+    expect(providerModelsEntry(api, "qwen").rows.value).toEqual(rows("fresh"))
+  })
+
+  it("still sends refresh for the manual refresh path", async () => {
+    // The refresh button reaches the backend with ?refresh=true exactly as
+    // before the revalidate parameter existed.
+    const api = catalogApi()
+    const first = loadProviderModels(api, "qwen")
+    api.pending[0].resolve({ models: rows("a") })
+    await first
+    const manual = loadProviderModels(api, "qwen", { refresh: true })
+    api.pending[1].resolve({ models: rows("a") })
+    await manual
+    expect(api.discoverModels.mock.calls).toEqual([["qwen"], ["qwen", { refresh: true }]])
+  })
+})
+
+describe("bindProviderPresets latest_preset", () => {
+  const latest = (extra = {}) => ({
+    name: "kept",
+    model: "m",
+    provider: "qwen",
+    max_context: 2000000,
+    ...extra,
+  })
+  const row = (extra = {}) => ({
+    id: "m",
+    name: "Model",
+    has_preset: true,
+    preset: { name: "kept", model: "m", provider: "qwen", max_context: 1000 },
+    latest_preset: latest(),
+    ...extra,
+  })
+  const saved = (extra = {}) => ({
+    name: "kept",
+    model: "m",
+    provider: "qwen",
+    source: "user",
+    ...extra,
+  })
+
+  it("keeps latest_preset when the bound saved preset matches it", () => {
+    const bound = bindProviderPresets([row()], [saved()], "qwen", true)
+    expect(bound[0].latest_preset).toEqual(latest())
+    expect(bound[0].preset.name).toBe("kept")
+  })
+
+  it("drops latest_preset when the bound saved preset is missing or stale", () => {
+    // Stale branch: discovery knew a preset the saved inventory no longer has.
+    const bound = bindProviderPresets([row()], [], "qwen", true)
+    expect(bound[0].stalePreset).toBe(true)
+    expect(bound[0].latest_preset).toBeUndefined()
+    // Before the saved inventory loads the row is untouched and still shows it.
+    const unloaded = bindProviderPresets([row()], [], "qwen", false)
+    expect(unloaded[0].latest_preset).toEqual(latest())
+  })
+
+  it("drops latest_preset when the bound preset's name differs from the latest one", () => {
+    // A user preset aliased to the same model takes binding priority and
+    // renames the row; the latest payload no longer describes it.
+    const other = bindProviderPresets([row()], [saved({ name: "renamed" })], "qwen", true)
+    expect(other[0].preset.name).toBe("renamed")
+    expect(other[0].latest_preset).toBeUndefined()
+    // Same-name path: draft binding where the bound preset name mismatches.
+    const renamed = bindProviderPresets(
+      [row({ preset: { name: "other", model: "m", provider: "qwen", source: "draft" } })],
+      [{ name: "other", model: "m", provider: "qwen", source: "draft" }],
+      "qwen",
+      false,
+    )
+    expect(renamed[0].preset.name).toBe("other")
+    expect(renamed[0].latest_preset).toBeUndefined()
+  })
+
+  it("drops latest_preset when a same-name override points at a different model", () => {
+    // The preset under the latest name now models a different row's model.
+    const bound = bindProviderPresets(
+      [row(), { id: "elsewhere", name: "Other", has_preset: false }],
+      [saved({ model: "elsewhere" })],
+      "qwen",
+      true,
+    )
+    expect(bound[1].preset.model).toBe("elsewhere")
+    expect(bound[1].latest_preset).toBeUndefined()
+    expect(bound[0].stalePreset).toBe(true)
+  })
+
+  it("never carries latest_preset for multi-alias rows", () => {
+    const bound = bindProviderPresets([row()], [saved(), saved({ name: "second" })], "qwen", true)
+    expect(bound[0].preset_choices).toEqual(["kept", "second"])
+    expect(bound[0].latest_preset).toBeUndefined()
   })
 })
