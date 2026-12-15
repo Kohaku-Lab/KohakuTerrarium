@@ -1908,7 +1908,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const seenUserKey = new Set()
   for (const evt of events) {
     const eid = evt?.event_id
-    if (typeof eid === "number" && !liveIds.has(eid)) continue
+    if (typeof eid === "number" && (!liveIds.has(eid) || replacedIds.has(eid))) continue
     const ti = evt?.turn_index
     const bi = evt?.branch_id
     if (typeof ti !== "number") continue

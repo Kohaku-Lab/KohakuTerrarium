@@ -723,4 +723,64 @@ describe("chat store — error branches keep the regen navigator", () => {
     expect(error?.assistantBranchCount).toBeUndefined()
     expect(error?.currentAssistantIdx).toBeUndefined()
   })
+
+  it("does not shift later branch metadata when compact_replace hides an earlier regen turn", () => {
+    let eventId = 0
+    const events = []
+    const push = (evt) => events.push({ ...evt, event_id: ++eventId })
+    const turn = (turnIndex, branchId, content, text, { error = false } = {}) => {
+      push({ type: "user_input", content, turn_index: turnIndex, branch_id: branchId })
+      push({ type: "user_message", content, turn_index: turnIndex, branch_id: branchId })
+      push({ type: "processing_start", turn_index: turnIndex, branch_id: branchId })
+      push({
+        type: "text_chunk",
+        content: text,
+        chunk_seq: 0,
+        turn_index: turnIndex,
+        branch_id: branchId,
+      })
+      if (error) {
+        push({
+          type: "processing_error",
+          error_type: "APIError",
+          error: "boom",
+          turn_index: turnIndex,
+          branch_id: branchId,
+        })
+      }
+      push({ type: "processing_end", turn_index: turnIndex, branch_id: branchId })
+    }
+    turn(1, 1, "old", "old1")
+    turn(1, 2, "old", "old2")
+    push({
+      type: "compact_replace",
+      round: 1,
+      summary_text: "summary",
+      messages_compacted: 4,
+      replaced_from_event_id: 1,
+      replaced_to_event_id: eventId,
+    })
+    turn(2, 1, "hi", "good1")
+    turn(2, 2, "hi", "partial", { error: true })
+    turn(2, 3, "hi", "good3")
+
+    const { messages } = _replayEvents([], events, { 2: 2 })
+    const user = messages.find((m) => m.role === "user")
+    expect(user?.content).toBe("hi")
+    expect(user?.turnIndex).toBe(2)
+    const assistants = messages.filter((m) => m.role === "assistant")
+    expect(assistants).toHaveLength(1)
+    expect(assistants[0].turnIndex).toBe(2)
+    expect(assistants[0].branchId).toBe(2)
+    expect(assistants[0].branchAnchor).toBe("assistant")
+    expect(assistants[0].assistantBranchCount).toBe(3)
+    expect(assistants[0].currentAssistantIdx).toBe(1)
+    expect(assistants[0].assistantBranches).toEqual([1, 2, 3])
+    const error = messages.find((m) => m.role === "error")
+    expect(error?.turnIndex).toBe(2)
+    expect(error?.branchId).toBe(2)
+    expect(error?.branchAnchor).toBeFalsy()
+    expect(error?.assistantBranchCount).toBeUndefined()
+    expect(messages.filter((m) => m.branchAnchor === "assistant")).toHaveLength(1)
+  })
 })
