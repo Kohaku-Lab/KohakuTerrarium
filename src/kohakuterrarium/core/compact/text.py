@@ -89,3 +89,15 @@ def format_messages_for_summary(messages: list) -> str:
             parts.append(f"[{role}]: {content}")
 
     return "\n\n".join(parts)
+
+
+EARLIER_SUMMARY_PREFIX = "[Summary of the earlier part of this conversation]\n"
+
+
+def split_for_summary(text: str) -> tuple[str, str]:
+    """Split ``text`` at the line break nearest its middle; the tail is empty if it cannot split."""
+    middle = len(text) // 2
+    before, after = text.rfind("\n", 0, middle), text.find("\n", middle)
+    cuts = [cut for cut in (before, after) if 0 < cut < len(text) - 1]
+    cut = min(cuts, key=lambda c: abs(c - middle)) if cuts else middle
+    return (text[:cut], text[cut:]) if 0 < cut < len(text) else (text, "")
