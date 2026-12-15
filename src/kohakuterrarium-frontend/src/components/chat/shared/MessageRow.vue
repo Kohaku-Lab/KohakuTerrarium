@@ -18,15 +18,26 @@
 
   <!-- Processing error -->
   <div v-else-if="message.role === 'error'" class="kt-conversation-banner is-error overflow-hidden chat-cv">
-    <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none hover:bg-coral/12 dark:hover:bg-coral/18" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
-      <span class="text-coral font-bold text-sm">&#x2717;</span>
-      <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">
-        {{ message.errorType || "Processing Error" }}
-      </span>
-      <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">
-        {{ errorFirstLine }}
-      </span>
-      <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+    <div class="flex items-center gap-2 py-2 px-3 hover:bg-coral/12 dark:hover:bg-coral/18">
+      <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex min-w-0 flex-1 items-center gap-2 cursor-pointer select-none" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
+        <span class="text-coral font-bold text-sm">&#x2717;</span>
+        <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">
+          {{ message.errorType || "Processing Error" }}
+        </span>
+        <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">
+          {{ errorFirstLine }}
+        </span>
+        <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+      </div>
+      <div v-if="hasAssistantBranches" class="flex shrink-0 items-center gap-0.5 select-none">
+        <button class="msg-action-btn" title="Previous regen" aria-label="Previous regen" :disabled="branchOperationBusy || !hasPrevAssistantBranch" :aria-busy="branchOperationBusy" @click="goToPrevAssistantBranch">
+          <span class="i-carbon-chevron-left text-xs" />
+        </button>
+        <span class="text-[10px] tabular-nums text-warm-500 px-1">{{ message.currentAssistantIdx + 1 }}/{{ message.assistantBranchCount }}</span>
+        <button class="msg-action-btn" title="Next regen" aria-label="Next regen" :disabled="branchOperationBusy || !hasNextAssistantBranch" :aria-busy="branchOperationBusy" @click="goToNextAssistantBranch">
+          <span class="i-carbon-chevron-right text-xs" />
+        </button>
+      </div>
     </div>
     <div v-if="errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
       {{ message.content }}

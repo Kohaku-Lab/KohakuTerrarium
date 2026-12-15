@@ -1450,6 +1450,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             errorType: evt.error_type || "Error",
             content: evt.error || evt.detail || "Unknown error",
             timestamp: "",
+            ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
+            ...(typeof evt.branch_id === "number" ? { branchId: evt.branch_id } : {}),
           },
           evt,
         )
@@ -1765,6 +1767,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           errorType: evt.error_type || "Error",
           content: evt.error || "",
           timestamp: "",
+          ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
+          ...(typeof evt.branch_id === "number" ? { branchId: evt.branch_id } : {}),
         },
         evt,
       )
@@ -1954,6 +1958,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
 
   let userMsgIdx = 0
   let assistantMsgIdx = 0
+  const assistantNavKeys = new Set()
   for (const msg of result) {
     if (msg.role === "user") {
       if (msg.injectedMidTurn) continue
@@ -1977,9 +1982,25 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (typeof ti === "number") {
         msg.turnIndex = ti
         if (typeof bi === "number") msg.branchId = bi
-        _attachAssistantNav(msg, ti)
+        if (Array.isArray(msg.parts) && msg.parts.length > 0) {
+          _attachAssistantNav(msg, ti)
+          if (msg.branchAnchor === "assistant" && typeof bi === "number") {
+            assistantNavKeys.add(`${ti}/${bi}`)
+          }
+        }
       }
     }
+  }
+  // Error rows own the regen navigator when no visible assistant row does.
+  for (const msg of result) {
+    if (msg.role !== "error") continue
+    const ti = msg.turnIndex
+    const bi = msg.branchId
+    if (typeof ti !== "number" || typeof bi !== "number") continue
+    const key = `${ti}/${bi}`
+    if (assistantNavKeys.has(key)) continue
+    assistantNavKeys.add(key)
+    _attachAssistantNav(msg, ti)
   }
 
   return {
@@ -4342,6 +4363,8 @@ const _chatStoreOptions = {
           errorType,
           content: errorMsg,
           timestamp: new Date().toISOString(),
+          ...(typeof data.turn_index === "number" ? { turnIndex: data.turn_index } : {}),
+          ...(typeof data.branch_id === "number" ? { branchId: data.branch_id } : {}),
         })
         if (source) this.processingByTab[source] = false
         return

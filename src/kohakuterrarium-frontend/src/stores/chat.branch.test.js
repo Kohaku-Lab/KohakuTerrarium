@@ -652,3 +652,75 @@ describe("chat store — nested branches", () => {
     expect(text).not.toContain("n2-a")
   })
 })
+
+describe("chat store — error branches keep the regen navigator", () => {
+  function goodErrorGoodEvents({ errorShape = "processing_error", partial = false } = {}) {
+    let id = 0
+    const next = () => ++id
+    const branch = (branchId, body) => [
+      { type: "user_input", content: "hi", event_id: next(), turn_index: 1, branch_id: branchId },
+      { type: "user_message", content: "hi", event_id: next(), turn_index: 1, branch_id: branchId },
+      { type: "processing_start", event_id: next(), turn_index: 1, branch_id: branchId },
+      ...body(branchId),
+      { type: "processing_end", event_id: next(), turn_index: 1, branch_id: branchId },
+    ]
+    const errorEvent =
+      errorShape === "activity"
+        ? {
+            type: "activity",
+            activity_type: "processing_error",
+            error_type: "APIError",
+            error: "boom",
+          }
+        : { type: "processing_error", error_type: "APIError", error: "boom" }
+    const textEvent = (content, branchId) => ({
+      type: "text_chunk",
+      content,
+      chunk_seq: 0,
+      event_id: next(),
+      turn_index: 1,
+      branch_id: branchId,
+    })
+    return [
+      ...branch(1, (b) => [textEvent("good1", b)]),
+      ...branch(2, (b) => [
+        ...(partial ? [textEvent("partial", b)] : []),
+        { ...errorEvent, event_id: next(), turn_index: 1, branch_id: b },
+      ]),
+      ...branch(3, (b) => [textEvent("good3", b)]),
+    ]
+  }
+
+  it.each(["processing_error", "activity"])(
+    "selecting the error regen branch attaches the navigator to the error row (%s)",
+    (errorShape) => {
+      const { messages } = _replayEvents([], goodErrorGoodEvents({ errorShape }), { 1: 2 })
+      const error = messages.find((m) => m.role === "error")
+      expect(error).toBeTruthy()
+      expect(error.turnIndex).toBe(1)
+      expect(error.branchId).toBe(2)
+      expect(error.branchAnchor).toBe("assistant")
+      expect(error.assistantBranchCount).toBe(3)
+      expect(error.currentAssistantIdx).toBe(1)
+      expect(error.assistantBranches).toEqual([1, 2, 3])
+      expect(error.branches).toEqual([1, 2, 3])
+      expect(error.currentBranch).toBe(2)
+      expect(error.latestBranch).toBe(3)
+      const assistant = messages.find((m) => m.role === "assistant")
+      expect(assistant?.branchAnchor).toBeFalsy()
+    },
+  )
+
+  it("keeps a partial assistant output's navigator off the error row", () => {
+    const { messages } = _replayEvents([], goodErrorGoodEvents({ partial: true }), { 1: 2 })
+    const assistant = messages.find((m) => m.role === "assistant")
+    expect(assistant?.branchAnchor).toBe("assistant")
+    expect(assistant?.assistantBranchCount).toBe(3)
+    expect(assistant?.currentAssistantIdx).toBe(1)
+    expect((assistant?.parts || []).map((p) => p.content).join("")).toBe("partial")
+    const error = messages.find((m) => m.role === "error")
+    expect(error?.branchAnchor).toBeFalsy()
+    expect(error?.assistantBranchCount).toBeUndefined()
+    expect(error?.currentAssistantIdx).toBeUndefined()
+  })
+})
