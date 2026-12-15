@@ -90,15 +90,24 @@ def find_free_port(
     """
     for offset in range(max_tries):
         port = start + offset
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            try:
-                if os.name == "posix":
-                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                sock.bind((host, port))
-                return port
-            except OSError:
-                continue
+        try:
+            wildcard = host in ("", "0.0.0.0")
+            darwin = sys.platform == "darwin"
+            _probe_bind(host, port, reuse=not (darwin and wildcard))
+            if darwin and not wildcard:
+                # Darwin permits overlapping wildcard and specific reuse binds.
+                _probe_bind("0.0.0.0", port, reuse=True)
+            return port
+        except OSError:
+            continue
     raise RuntimeError(f"No free port found in range {start}-{start + max_tries - 1}")
+
+
+def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        if reuse and os.name == "posix":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((host, port))
 
 
 def start_uvicorn_with_port_fallback(

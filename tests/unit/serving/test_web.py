@@ -121,6 +121,14 @@ class TestFindFreePort:
         with socket.create_server((host, port)) as restarted:
             assert restarted.getsockname() == (host, port)
 
+    @pytest.mark.skipif(os.name != "posix", reason="POSIX TCP address reuse")
+    @pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0"])
+    def test_wildcard_and_loopback_listeners_conflict(self, host):
+        other = "0.0.0.0" if host == "127.0.0.1" else "127.0.0.1"
+        with socket.create_server((other, 0)) as listener:
+            with pytest.raises(RuntimeError, match="No free port"):
+                find_free_port(start=listener.getsockname()[1], host=host, max_tries=1)
+
     def test_raises_when_no_port_free(self, monkeypatch):
         # Force every bind to fail.
         original_socket = socket.socket
