@@ -215,6 +215,10 @@ class AgentSessionMixin:
             sys_msg.content += "\n\n" + content
         else:
             return
+        if self._system_prompt_override is not None:
+            sys_msg.metadata.pop("generated_prompt", None)
+            sys_msg.metadata["prompt_override"] = self._system_prompt_override
+            sys_msg.metadata["prompt_appends"] = list(self._system_prompt_appends)
         self._controller_config.system_prompt = sys_msg.content
 
         logger.info("System prompt updated", replace=replace, added_length=len(content))

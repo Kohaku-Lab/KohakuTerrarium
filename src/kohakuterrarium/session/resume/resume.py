@@ -443,18 +443,34 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
             "Resumable triggers loaded", agent=agent_name, count=len(saved_triggers)
         )
 
+    message = None
+    if isinstance(agent, Agent):
+        message = agent.controller.conversation.get_system_message()
+        if message is not None and isinstance(message.content, str):
+            override = message.metadata.get("prompt_override")
+            if isinstance(override, str):
+                agent._system_prompt_override = override
+                agent._system_prompt_appends = list(
+                    message.metadata.get("prompt_appends", [])
+                )
+                agent._controller_config.system_prompt = message.content
+
     # Restore persisted model/plugin selections before the store is attached.
     try:
         restore_selections(agent, store)
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
 
-    if isinstance(agent, Agent):
-        message = agent.controller.conversation.get_system_message()
-        if message is not None and isinstance(message.content, str):
-            message.content = sync_skill_index(
-                message.content, agent._controller_config.system_prompt
-            )
+    if (
+        message is not None
+        and isinstance(message.content, str)
+        and agent._system_prompt_override is None
+    ):
+        message.content = sync_skill_index(
+            message.content,
+            agent._controller_config.system_prompt,
+            generated_base=message.metadata.get("generated_prompt") is True,
+        )
     stage_resume_compact_state(agent, store, agent_name, prepared)
 
 

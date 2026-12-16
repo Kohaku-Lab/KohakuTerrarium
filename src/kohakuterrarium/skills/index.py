@@ -32,7 +32,7 @@ def _without_index(prompt: str, block: re.Match[str]) -> str:
     return head + tail.removeprefix("\n\n")
 
 
-def sync_skill_index(saved: str, current: str) -> str:
+def sync_skill_index(saved: str, current: str, *, generated_base: bool = False) -> str:
     """Reconcile the generated index without replacing saved prompt instructions."""
     old = _INDEX_BLOCK.search(saved)
     new = _INDEX_BLOCK.search(current)
@@ -41,10 +41,12 @@ def sync_skill_index(saved: str, current: str) -> str:
             return saved[: old.start()] + new.group() + saved[old.end() :]
         return _without_index(saved, old)
     if new:
-        # Only extend a recognizable generated prompt, not a user replacement.
-        base = _without_index(current, new)
-        if saved == base or saved.startswith(base + "\n\n"):
-            return current + saved[len(base) :]
+        if not generated_base:
+            # Older snapshots lack prompt ownership metadata.
+            base = _without_index(current, new)
+            if saved != base and not saved.startswith(base + "\n\n"):
+                return saved
+        return saved + ("\n\n" if saved else "") + new.group()
     return saved
 
 

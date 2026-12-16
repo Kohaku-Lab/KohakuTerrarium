@@ -292,6 +292,12 @@ class TestSessionIntegration:
             encoding="utf-8",
         )
         plain_path = tmp_path / "skills.kohakutr.v2"
+        probe_dir = tmp_path / "prompt-probe"
+        probe_dir.mkdir()
+        (probe_dir / "config.yaml").write_text(
+            'name: scribe\nsystem_prompt: "Working in {{ pwd }}"\ninput: {type: none}\n',
+            encoding="utf-8",
+        )
         for i, (source, expected) in enumerate(
             (
                 ("claude", "previous-source"),
@@ -307,17 +313,19 @@ class TestSessionIntegration:
             llm = ScriptedLLM(["ok"])
             if not i:
                 probe = await Agent.build(
-                    config_path, llm=llm, io="headless", pwd=str(tmp_path)
+                    probe_dir, llm=llm, io="headless", pwd=str(tmp_path)
                 )
                 saved = _new_store(
-                    plain_path, config_path=config_path, agents=["scribe"]
+                    plain_path, config_path=str(probe_dir), agents=["scribe"]
                 )
                 probe.attach_session_store(saved)
                 probe.update_system_prompt(
                     "Keep this saved instruction.", replace=False
                 )
             else:
-                probe, saved = await resume_agent_async(plain_path, llm=llm)
+                probe, saved = await resume_agent_async(
+                    plain_path, llm=llm, pwd_override=str(probe_dir) if i == 3 else None
+                )
             try:
                 await probe.start()
                 assert (await probe.run(f"probe {i}")).ok
@@ -329,6 +337,29 @@ class TestSessionIntegration:
             finally:
                 await probe.stop()
                 saved.close()
+
+        probe, saved = await resume_agent_async(plain_path, llm=ScriptedLLM(["ok"]))
+        try:
+            await probe.start()
+            probe.update_system_prompt("Only these instructions", replace=True)
+            probe.update_system_prompt("Saved appendix")
+            assert (await probe.run("save replacement")).ok
+        finally:
+            await probe.stop()
+            saved.close()
+        llm = ScriptedLLM(["ok"])
+        probe, saved = await resume_agent_async(plain_path, llm=llm)
+        try:
+            await probe.start()
+            probe.refresh_system_prompt()
+            assert (await probe.run("check replacement")).ok
+            assert (
+                llm.call_log[-1][0]["content"]
+                == "Only these instructions\n\nSaved appendix"
+            )
+        finally:
+            await probe.stop()
+            saved.close()
 
         agent = Agent.from_path(config_path)
         assert "previous-source" in agent.skills.names()

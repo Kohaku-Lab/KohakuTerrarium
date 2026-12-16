@@ -17,12 +17,16 @@ def test_index_replacement_preserves_other_sections_and_budget():
     assert sync_skill_index(prefix + full + suffix, short) == prefix + short + suffix
     assert sync_skill_index(prefix, "") == prefix
     generated = "Example.\n\n" + full
-    assert sync_skill_index("User replacement.", generated) == "User replacement."
+    assert sync_skill_index("Legacy replacement.", generated) == "Legacy replacement."
+    assert (
+        sync_skill_index("Old directory.", generated, generated_base=True)
+        == "Old directory.\n\n" + full
+    )
     assert sync_skill_index(generated, "Example.") == "Example."
     assert sync_skill_index("Example.", generated) == generated
     first = full + "\n\nExample."
     assert sync_skill_index(first, "Example.") == "Example."
-    assert sync_skill_index("Example.", first) == first
+    assert sync_skill_index("Example.", first) == generated
 
 
 def test_previous_info_based_index_is_removed():
