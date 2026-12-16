@@ -23,8 +23,13 @@ Runs a command and returns its combined output and exit status.
 
 - Commands run through bash on every platform unless `type` says otherwise;
   the ambient `$SHELL` is not consulted.
-- Shell commands are opaque, so they take a serial lock by default. Set
-  `allow_concurrent` for calls you know are independent.
+- By default bash holds the executor's shared lock until exit, even with
+  `run_in_background=true`. Other default bash calls, `write`, `edit` and
+  `multi_edit` queue behind it, even on unrelated files. Reads do not.
+- Set `allow_concurrent=true` on each independent command to skip both
+  waiting for and holding the lock. Set it at launch for long independent
+  jobs. Keep the lock for conflicting operations such as edits and builds
+  that consume the same files.
 - `timeout` covers waiting for that lock as well as the command itself, so a
   call can time out before the command starts.
 
@@ -43,6 +48,7 @@ Runs a command and returns its combined output and exit status.
 
 ### Chaining
 
-Run independent commands as separate calls so they parallelize. Chain with
+Separate calls still serialize by default. To run independent commands in
+parallel, set `allow_concurrent=true` on each call. Chain with
 `&&` when a later command depends on an earlier one, `;` when failure is
 acceptable.

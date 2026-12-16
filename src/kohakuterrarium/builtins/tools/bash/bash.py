@@ -279,7 +279,10 @@ class ShellTool(BaseTool):
         """Redirect the shell habits that have a structured tool."""
         return (
             "Use `read` not cat/head/tail, `glob` not find/ls, `grep` not "
-            "grep/rg, `write` and `multi_edit` not sed/awk/heredocs."
+            "grep/rg, `write` and `multi_edit` not sed/awk/heredocs. "
+            "Even background bash blocks other bash and edits across files until "
+            "exit by default. Set `allow_concurrent=true` only for independent "
+            "commands like `git log`."
         )
 
     def get_parameters_schema(self) -> dict:
@@ -307,8 +310,8 @@ class ShellTool(BaseTool):
                 "allow_concurrent": {
                     "type": "boolean",
                     "description": (
-                        "Skip the unsafe-tool concurrency lock only when it is safe "
-                        "to run concurrently."
+                        "True skips the shared bash/write/edit lock for this call. "
+                        "Use only for independent work. Background calls lock by default."
                     ),
                 },
             },
