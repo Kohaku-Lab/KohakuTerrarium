@@ -25,8 +25,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "allow_concurrent": {
                 "type": "boolean",
                 "description": (
-                    "Skip the unsafe-tool concurrency lock only when it is safe "
-                    "to run concurrently."
+                    "True skips the shared bash/write/edit lock for this call. "
+                    "Use only for independent work. Background calls lock by default."
                 ),
             },
         },

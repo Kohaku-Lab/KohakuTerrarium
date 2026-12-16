@@ -145,6 +145,9 @@ class TestPromptBudget:
                         schema.name in BACKGROUND_CAPABLE
                     ), f"{schema.name} background flag is wrong"
 
+            assert any(schema.name == "bash" for schema in schemas)
+            assert "allow_concurrent=true" in prompt
+            assert "background bash blocks other bash and edits across files" in prompt
             if "## Tool guidance" in prompt:
                 section = prompt.split("## Tool guidance", 1)[1].split("\n## ", 1)[0]
                 assert len(section) <= MAX_TOOL_GUIDANCE_CHARS
