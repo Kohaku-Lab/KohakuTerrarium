@@ -1,6 +1,6 @@
 ---
 name: skill
-description: 'Run a procedural skill by name and return its instructions. Use it whenever a listed skill matches your task. Not for reading its docs - use info.'
+description: 'Use it directly when a skill matches. Follow the full instructions it returns. Not for preview only - use info.'
 category: builtin
 tags: [skills]
 ---

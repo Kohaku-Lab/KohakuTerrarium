@@ -20,14 +20,12 @@ def build_skill_index(
 
     header = "## Skills\n\n"
     preamble = (
-        "Procedural skills loaded for this session. Invoke explicitly with "
-        "the `skill` tool (`name`, optional `arguments`) or read full docs "
-        "via the `info` tool.\n\n"
+        "Call `skill` directly (`name`, optional `arguments`) and follow the "
+        "returned instructions. It loads the full body; do not call `info` first.\n\n"
     )
-    footer = "\nRun `info` for the full body before executing a skill.\n"
 
     lines: list[str] = [header, preamble]
-    used = len(header) + len(preamble) + len(footer)
+    used = len(header) + len(preamble)
     omitted = 0
     for skill in eligible:
         line = _format_entry(skill)
@@ -44,7 +42,6 @@ def build_skill_index(
             "the `skill` tool directly.)*\n"
         )
         lines.append(overflow)
-    lines.append(footer)
     return "".join(lines).rstrip() + "\n"
 
 
