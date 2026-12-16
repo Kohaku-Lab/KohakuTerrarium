@@ -72,8 +72,8 @@ class GroupAddNodeTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Spawn a creature into your group from a config path. Use it to add a "
-            "long-lived teammate. Not for one-shot work - dispatch a sub-agent."
+            "Spawn without a task or implicit parent wire. Use it with group_wire before "
+            "group_send for automatic turn-end replies."
         )
 
     @property
@@ -380,8 +380,8 @@ class GroupSpawnChildTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Spawn a linked child creature, optionally with a first task. Use it to "
-            "start a worker in one call. Not for one-shot work - dispatch a sub-agent."
+            "Use it to spawn a child with an optional immediate task. No implicit "
+            "parent wire. Ask it to reply via group_send or wire it before sending work."
         )
 
     @property

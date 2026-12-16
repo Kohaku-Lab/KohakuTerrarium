@@ -781,6 +781,13 @@ class TestStatusPromptContribution:
         assert "unbounded sub-agent" in prompt
         # The one-call shortcut is taught.
         assert "group_spawn_child" in prompt
+        assert "implicit parent wire" in prompt
+        assert "output_wiring" in prompt
+        assert (
+            prompt.index("spawn without a task")
+            < prompt.index("from=child, to=your_name")
+            < prompt.index("dispatch with `group_send`")
+        )
         # Distinct lifecycle verbs, and the false "stop == pause" claim is gone.
         assert "group_pause_node" in prompt
         assert "group_kill_node" in prompt
