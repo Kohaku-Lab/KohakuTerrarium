@@ -11,6 +11,7 @@ from kohakuterrarium.errors import ExternalBackendBindingError
 from kohakuterrarium.llm.base import ChatResponse, NativeToolCall
 from kohakuterrarium.llm.message import Message
 from kohakuterrarium.llm.profiles.resolve import LLMProfile, profile_to_identifier
+from kohakuterrarium.llm.profiles.types import ModelIdentity
 
 DEFAULT_MAX_CONTEXT = 256000
 
@@ -22,6 +23,11 @@ class ExternalModelHandle:
 
     def __init__(self, profile: LLMProfile | None, creature_name: str = "") -> None:
         self.profile = profile
+        self._model_identity = (
+            ModelIdentity.from_profile(profile)
+            if profile is not None
+            else ModelIdentity()
+        )
         self.creature_name = creature_name
         self.model = profile.model if profile is not None else ""
         self.provider_name = (

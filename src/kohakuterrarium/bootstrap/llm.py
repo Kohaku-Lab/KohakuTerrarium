@@ -23,6 +23,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
 )
+from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.logging import get_logger
 
@@ -318,6 +319,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
 def _apply_backend_native_identity(provider: LLMProvider, profile: LLMProfile) -> None:
     """Apply canonical selector, known window, backend identity, and tool capabilities."""
     if isinstance(profile, LLMProfile):
+        provider._model_identity = ModelIdentity.from_profile(profile)
         provider._llm_identifier = profile_to_identifier(profile)
         provider._profile_context_window = profile.context_window
     backend_name = getattr(profile, "backend_provider_name", "")

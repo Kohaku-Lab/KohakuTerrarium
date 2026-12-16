@@ -1,6 +1,7 @@
 """``external/model.py``: model identity, switching and the KT compaction default."""
 
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -19,6 +20,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.external.handle import ExternalModelHandle
 from kohakuterrarium.llm.profiles.backend_registry import load_creature_class
+from kohakuterrarium.modules.plugin import ModelIdentity, PluginContext
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -50,6 +52,13 @@ class TestIdentity:
         assert agent.controller.llm is agent.llm
         assert agent.subagent_manager.llm is agent.llm
         assert fakes.HarnessProvider.built == []
+        assert PluginContext(_host_agent=agent).model_identity == ModelIdentity(
+            provider="fakeh",
+            provider_name="fakeh",
+            preset="h-1",
+            model="m1",
+            selected_variations={},
+        )
 
     def test_explicit_model_of_another_backend_is_refused(self, kt_home):
         install_harness_package(kt_home)
@@ -71,6 +80,7 @@ class TestIdentity:
     def test_an_unbound_default_model_is_ignored(self):
         creature, _ = build()
         assert creature.llm.model == "" and creature.llm_identifier() == ""
+        assert PluginContext(_host_agent=creature).model_identity == ModelIdentity()
 
     def test_compaction_is_off_and_the_command_says_so(self):
         creature, _ = build()
@@ -99,8 +109,27 @@ class TestSwitch:
         assert options["identifier"] == "fakeh/h-2"
         assert options["backend_type"] == "fakeh"
 
+    def test_variation_only_switch_captures_a_detached_identity(
+        self, kt_home, monkeypatch
+    ):
+        agent, _ = _harness(kt_home)
+        ctx = PluginContext(_host_agent=agent)
+        before = ctx.model_identity
+        profile = replace(agent.llm.profile, selected_variations={"reasoning": "high"})
+        monkeypatch.setattr(
+            "kohakuterrarium.external.model.resolve_controller_llm",
+            lambda *args, **kwargs: profile,
+        )
+        agent.switch_model("fakeh/h-1@reasoning=high")
+        profile.selected_variations.clear()
+        assert ctx.model_identity.model == before.model
+        assert ctx.model_identity.selected_variations == {"reasoning": "high"}
+        assert before.selected_variations == {}
+
     async def test_failed_set_model_restores_the_previous_model(self, kt_home):
         agent, _ = _harness(kt_home)
+        ctx = PluginContext(_host_agent=agent)
+        before = ctx.model_identity
 
         async def refuse(model, options):
             raise RuntimeError("model unavailable")
@@ -108,9 +137,11 @@ class TestSwitch:
         agent.set_model = refuse
         async with agent:
             agent.switch_model("fakeh/h-2")
+            assert ctx.model_identity.preset == "h-2"
             with pytest.raises(TurnError, match="model unavailable"):
                 await agent.run("go")
         assert agent.llm.model == "m1" and agent.llm_identifier() == "fakeh/h-1"
+        assert ctx.model_identity == before
 
     async def test_without_flags_another_backend_goes_to_set_model(self, kt_home):
         agent, _ = _harness(kt_home)

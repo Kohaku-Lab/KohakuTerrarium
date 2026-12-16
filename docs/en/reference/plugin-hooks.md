@@ -52,6 +52,17 @@ scratchpad, registry, controller, subagent manager, and helper methods like
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
 Plugins can also declare a static filter with `applies_to = {agent_names, model_patterns}`.
 
+Read `context.model_identity` inside a hook to get the host controller's current
+selection, including switches that change only a variation. Each read returns a
+read-only `ModelIdentity` with `provider` (configuration key), `provider_name`
+(configured name), `preset`, `model`, and `selected_variations` (normalized
+choices). Unknown values are `None`; an empty mapping means a known profile
+with no variations selected. A saved identity stays unchanged across switches.
+Clients without a profile may report only the model name. For external creatures,
+this reflects KT's selection even while the harness is considering a switch. If
+it rejects the switch, the next read reflects the restored selection.
+This describes the host controller, not a separate sub-agent or compaction call.
+
 ---
 
 ## LLM hooks

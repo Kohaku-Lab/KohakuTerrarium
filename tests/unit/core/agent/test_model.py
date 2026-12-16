@@ -15,6 +15,7 @@ from kohakuterrarium.core.agent.history.selection import restore_selections
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -218,6 +219,21 @@ def _build_agent(
 
 
 class TestSwitchModel:
+    @pytest.mark.real_llm_provider
+    def test_plugin_identity_tracks_variation_only_switch(self, monkeypatch):
+        monkeypatch.setattr(am, "sync_provider_tools", lambda agent: None)
+        agent = _build_agent(has_compact=False)
+        agent._init_model_state(agent.llm)
+        ctx = PluginContext(model="prev", _host_agent=agent)
+        agent.switch_model("codex/gpt-6.1-sol@reasoning=medium,context=500000")
+        before = ctx.model_identity
+        agent.switch_model("codex/gpt-6.1-sol@context=500k,reasoning=high")
+        after = ctx.model_identity
+        assert before.model == after.model == agent.llm.model
+        assert before.selected_variations == {"reasoning": "medium", "context": "500k"}
+        assert after.selected_variations == {"reasoning": "high", "context": "500k"}
+        assert ctx.model == "prev"
+
     def test_unknown_profile_raises(self, monkeypatch):
         monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: None)
         a = _build_agent()

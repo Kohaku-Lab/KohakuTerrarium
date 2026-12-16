@@ -58,6 +58,7 @@ from kohakuterrarium.llm.profiles.backends import (
     load_yaml_store,
     validate_backend_type,
 )
+from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from examples.packages.live2d_pet.kt_live2d.actions import ACTION_SETS
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -984,12 +985,22 @@ class TestPackagesIntegration:
                 agent = creature.agent
                 assert type(agent.llm).__name__ == "EchoProvider"
                 assert agent.llm.config.model == "small-1"
+                ctx = PluginContext(_host_agent=agent)
+                before = ctx.model_identity
+                assert (before.provider, before.preset, before.model) == (
+                    "echo",
+                    "echo-small",
+                    "small-1",
+                )
                 result = await agent.run("ping")
                 assert "small-1 heard ping" in result.text
                 # Model switch goes through the same package dispatch.
                 with real_llm_providers():
                     assert agent.switch_model("echo/echo-large") == "echo/echo-large"
                 assert agent.llm.config.model == "large-1"
+                assert ctx.model_identity.preset == "echo-large"
+                assert ctx.model_identity.model == "large-1"
+                assert before.model == "small-1"
                 result = await agent.run("again")
                 assert "large-1 heard again" in result.text
             finally:

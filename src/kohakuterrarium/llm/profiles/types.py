@@ -1,5 +1,7 @@
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
+from types import MappingProxyType
 from typing import Any
 
 from kohakuterrarium.llm.dialect import validate_api_dialect
@@ -214,6 +216,44 @@ class LLMPreset:
             api_dialect=data.get("api_dialect"),
             context_aliases=context_aliases(data.get("context_aliases")),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ModelIdentity:
+    """Read-only model selection; None means the corresponding fact is unknown."""
+
+    provider: str | None = None
+    provider_name: str | None = None
+    preset: str | None = None
+    model: str | None = None
+    selected_variations: Mapping[str, str] | None = None
+
+    def __post_init__(self) -> None:
+        if self.selected_variations is not None:
+            selections = MappingProxyType(dict(self.selected_variations))
+            object.__setattr__(self, "selected_variations", selections)
+
+    @classmethod
+    def from_profile(cls, profile: "LLMProfile") -> "ModelIdentity":
+        """Capture the resolved selection when a provider or handle is built."""
+        return cls(
+            provider=profile.provider or None,
+            provider_name=profile.backend_provider_name or None,
+            preset=profile.name or None,
+            model=profile.model or None,
+            selected_variations=profile.selected_variations,
+        )
+
+
+def model_identity_for(llm: object) -> ModelIdentity:
+    """Read the captured selection or just the model for unprofiled clients."""
+    identity = getattr(llm, "_model_identity", None)
+    if isinstance(identity, ModelIdentity):
+        return identity
+    model = getattr(llm, "model", None)
+    if not isinstance(model, str) or not model:
+        model = getattr(getattr(llm, "config", None), "model", None)
+    return ModelIdentity(model=model if isinstance(model, str) and model else None)
 
 
 @dataclass
