@@ -520,6 +520,42 @@ tool_format: native         # provider-native function calling
 
 See the Tool format section of the [creatures guide](creatures.md) for the concrete shape of each, and [`tool_format` in reference/configuration.md](../reference/configuration.md) for fully custom delimiter configs.
 
+## How do I choose which skill directories a creature scans?
+
+Create `~/.kohakuterrarium/skill-settings.yaml` (or `$KT_CONFIG_DIR/skill-settings.yaml`)
+on the host building the agent. For example, keep most creatures KT-only but
+let work creatures use skills installed for other tools:
+
+```yaml
+skill_discovery:
+  default: {user: [kt], project: [kt]}
+  "@example/creatures/work": {user: [kt, claude, agents]}
+  "@example/creatures/reviewer": {project: []}
+```
+
+Each scope takes the first explicit list from the creature's package reference,
+its nearest packaged `base_config` ancestors, then `default`. If `reviewer`
+derives from `work`, it scans all three user roots and no project roots. Studio's
+workspace catalog and toggles use `default` without creature-specific entries.
+
+| Source | User (home) | Project (working directory) |
+| --- | --- | --- |
+| `kt` | `.kohakuterrarium/skills` | `.kt/skills` |
+| `claude` | `.claude/skills` | `.claude/skills` |
+| `agents` | `.agents/skills` | `.agents/skills` |
+
+Without a matching list, all three sources are scanned. Lists select directories,
+not priority: later rows win name collisions, and project skills override user
+skills. Use exact package references as in `child_models`, including local
+project references such as `"@/creatures/work"`. Rebuilding or resuming an agent
+reads the current settings. This does not restrict filesystem access or change
+`prompts/skills` or the `skills:` declarations for package skills.
+
+Only matching entries are checked for invalid scopes or sources. If the file
+cannot be parsed or a required entry is invalid, the agent logs a discovery
+warning and continues with an empty skill registry. The Studio catalog reports
+discovery errors instead of listing skills from unselected directories.
+
 ## How do I choose dynamic vs static skill mode?
 
 ```yaml

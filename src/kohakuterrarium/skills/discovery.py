@@ -10,22 +10,17 @@ from kohakuterrarium.packages.locations import get_package_path
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.skill_docs import parse_frontmatter, read_skill_text
 from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.skills.settings import (
+    PROJECT_SKILL_ROOTS as PROJECT_SKILL_ROOTS,
+    USER_SKILL_ROOTS as USER_SKILL_ROOTS,
+    SkillRoots,
+    resolve_skill_roots,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-# Root order favors native KT paths before interoperability paths.
-PROJECT_SKILL_ROOTS: tuple[str, ...] = (
-    ".kt/skills",
-    ".claude/skills",
-    ".agents/skills",
-)
-USER_SKILL_ROOTS: tuple[str, ...] = (
-    ".kohakuterrarium/skills",
-    ".claude/skills",
-    ".agents/skills",
-)
 # Procedural skills remain separate from prompts/tools reference documentation.
 CREATURE_SKILL_SUBDIR: str = "prompts/skills"
 
@@ -178,6 +173,7 @@ def discover_skills(
     cwd: Path | None = None,
     home: Path | None = None,
     agent_path: Path | None = None,
+    roots: SkillRoots | None = None,
     declared_package_skills: list[str] | None = None,
     default_enabled_origins: tuple[str, ...] = (
         "project",
@@ -190,6 +186,7 @@ def discover_skills(
     Package skills default disabled unless declared, enabled by wildcard, or
     included in ``default_enabled_origins``.
     """
+    roots = roots or resolve_skill_roots()
     cwd = cwd or Path.cwd()
     home = home or Path.home()
     declared = set(declared_package_skills or [])
@@ -237,7 +234,7 @@ def discover_skills(
             lambda: _scan_root(creature_root, origin="creature"),
         )
 
-    for rel in USER_SKILL_ROOTS:
+    for rel in roots.user:
         user_root = home / rel
         _safe_extend(
             "user",
@@ -245,7 +242,7 @@ def discover_skills(
             lambda root=user_root: _scan_root(root, origin="user"),
         )
 
-    for rel in PROJECT_SKILL_ROOTS:
+    for rel in roots.project:
         project_root = cwd / rel
         _safe_extend(
             "project",

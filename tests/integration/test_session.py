@@ -276,7 +276,15 @@ class TestSessionIntegration:
             "[/echo]persisted[echo/]",
             "The echo tool ran and I recorded it.",
         ]
+        external = Path.home() / ".claude/skills/previous-source"
+        external.mkdir(parents=True)
+        (external / "SKILL.md").write_text(
+            "---\nname: previous-source\ndescription: example\n---\nbody",
+            encoding="utf-8",
+        )
         agent = Agent.from_path(config_path)
+        assert "previous-source" in agent.skills.names()
+        assert "`previous-source`" in agent.get_system_prompt()
         echo = _EchoTool()
         agent.registry.register_tool(echo)
         agent.executor.register_tool(echo)
@@ -870,7 +878,13 @@ class TestSessionIntegration:
         finally:
             reopened.close()
 
+        settings = Path(os.environ["KT_CONFIG_DIR"]) / "skill-settings.yaml"
+        settings.write_text(
+            "skill_discovery: {default: {user: [kt]}}", encoding="utf-8"
+        )
         resumed_agent, resumed_store = resume_agent(session_path)
+        assert "previous-source" not in resumed_agent.skills.names()
+        assert "previous-source" not in resumed_agent.get_system_prompt()
         # The saved tool switch is applied before the agent runs anything.
         assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs
