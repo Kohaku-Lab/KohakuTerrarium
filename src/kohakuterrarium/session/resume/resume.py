@@ -17,6 +17,7 @@ from kohakuterrarium.core.conversation.elide import (
     estimate_tokens,
 )
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.skills.index import sync_skill_index
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
@@ -448,6 +449,12 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
 
+    if isinstance(agent, Agent):
+        message = agent.controller.conversation.get_system_message()
+        if message is not None and isinstance(message.content, str):
+            message.content = sync_skill_index(
+                message.content, agent._controller_config.system_prompt
+            )
     stage_resume_compact_state(agent, store, agent_name, prepared)
 
 

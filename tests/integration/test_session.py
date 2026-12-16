@@ -282,6 +282,54 @@ class TestSessionIntegration:
             "---\nname: previous-source\ndescription: example\n---\nbody",
             encoding="utf-8",
         )
+        # Resume without any tool, plugin or model switches.
+        settings = Path(os.environ["KT_CONFIG_DIR"]) / "skill-settings.yaml"
+        settings.parent.mkdir(exist_ok=True)
+        fresh = Path.home() / ".agents/skills/current-source"
+        fresh.mkdir(parents=True)
+        (fresh / "SKILL.md").write_text(
+            "---\nname: current-source\ndescription: example\n---\nbody",
+            encoding="utf-8",
+        )
+        plain_path = tmp_path / "skills.kohakutr.v2"
+        for i, (source, expected) in enumerate(
+            (
+                ("claude", "previous-source"),
+                ("agents", "current-source"),
+                ("", None),
+                ("claude", "previous-source"),
+            )
+        ):
+            settings.write_text(
+                f"skill_discovery:\n  default: {{user: [{source}], project: []}}",
+                encoding="utf-8",
+            )
+            llm = ScriptedLLM(["ok"])
+            if not i:
+                probe = await Agent.build(
+                    config_path, llm=llm, io="headless", pwd=str(tmp_path)
+                )
+                saved = _new_store(
+                    plain_path, config_path=config_path, agents=["scribe"]
+                )
+                probe.attach_session_store(saved)
+                probe.update_system_prompt(
+                    "Keep this saved instruction.", replace=False
+                )
+            else:
+                probe, saved = await resume_agent_async(plain_path, llm=llm)
+            try:
+                await probe.start()
+                assert (await probe.run(f"probe {i}")).ok
+                prompt = llm.call_log[-1][0]["content"]
+                assert "Keep this saved instruction." in prompt
+                for name in ("previous-source", "current-source"):
+                    assert (name in probe.skills.names()) == (name == expected)
+                    assert (f"`{name}`" in prompt) == (name == expected)
+            finally:
+                await probe.stop()
+                saved.close()
+
         agent = Agent.from_path(config_path)
         assert "previous-source" in agent.skills.names()
         assert "`previous-source`" in agent.get_system_prompt()
