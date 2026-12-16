@@ -1,6 +1,6 @@
 ---
 name: info
-description: 'Load the full documentation for a tool, sub-agent or skill by name. Use it before a first call you are unsure about. Not for running a skill - use skill.'
+description: 'Use it for tool and sub-agent docs or skill previews. Not for applying a skill - use skill directly.'
 category: builtin
 tags: [docs]
 ---

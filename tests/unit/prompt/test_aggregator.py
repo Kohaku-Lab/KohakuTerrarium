@@ -408,6 +408,8 @@ class TestSkillIndexGate:
             "Base.", registry=reg, skill_registry=self._skills()
         )
         assert "## Skills" in out and "deploy" in out
+        assert "Call `skill` directly" in out
+        assert "Run `info` for the full body" not in out
 
     def test_absent_while_the_skill_tool_is_hidden(self):
         reg = _registry(_tool("skill", "Load a skill."), _tool("read", "Read."))
