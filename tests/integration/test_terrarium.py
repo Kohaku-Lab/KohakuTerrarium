@@ -676,6 +676,7 @@ class TestTerrariumIntegration:
         helper = engine.get_creature(helper_id)
         assert helper.graph_id == gid
         assert helper.parent_creature_id == "lead"
+        assert engine.list_output_wiring(helper_id) == []
         assert helper.agent.llm_identifier() == lead_model
         assert helper.listen_channels == [] and helper.send_channels == []
         assert set(engine.get_graph(gid).channels) == channels_before_spawn
@@ -685,6 +686,45 @@ class TestTerrariumIntegration:
         )
         assert helper_send.error is None, helper_send.error
         assert json.loads(helper_send.output)["to"] == helper_id
+
+        reporter = await GroupSpawnChildTool()._execute(
+            {"config_ref": str(helper_yaml), "name": "reporter"}, context=ctx
+        )
+        assert reporter.error is None, reporter.error
+        reporter_id = json.loads(reporter.output)["creature_id"]
+        assert not json.loads(reporter.output)["task_delivered"]
+        wire = await GroupWireTool()._execute(
+            {"action": "add", "from": "reporter", "to": "lead"}, context=ctx
+        )
+        assert wire.error is None, wire.error
+        sent = await GroupSendTool()._execute(
+            {"to": "reporter", "message": "report now"}, context=ctx
+        )
+        assert sent.error is None, sent.error
+
+        async def wait_for_report():
+            while True:
+                history = await service.chat_history("lead")
+                for message in history["messages"]:
+                    if (
+                        message.get("content")
+                        == f"[output-wire from {reporter_id}] ack"
+                    ):
+                        return
+                await asyncio.sleep(0.01)
+
+        await asyncio.wait_for(wait_for_report(), timeout=5)
+        removed = await GroupWireTool()._execute(
+            {
+                "action": "remove",
+                "from": "reporter",
+                "edge_id": json.loads(wire.output)["edge_id"],
+            },
+            context=ctx,
+        )
+        assert removed.error is None, removed.error
+        assert engine.list_output_wiring(reporter_id) == []
+        await engine.remove_creature(reporter_id)
 
         # --- group_channel error paths — every rejection branch --------
         # At this point ``tasks`` + ``orders`` are both live in the graph.

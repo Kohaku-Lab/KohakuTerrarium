@@ -1,6 +1,6 @@
 ---
 name: group_add_node
-description: 'Spawn a creature into your group from a config path. Use it to add a long-lived teammate. Not for one-shot work - dispatch a sub-agent.'
+description: 'Spawn without a task or implicit parent wire. Use it with group_wire before group_send for automatic turn-end replies.'
 category: builtin
 tags: [group]
 ---
@@ -20,8 +20,10 @@ Adds a new creature to your graph and links it to you as its parent.
 
 ## Behavior
 
-- The new member joins your graph but is wired to nothing. Draw its channels
-  with `group_channel` or its wires with `group_wire`, or it hears nothing.
+- Neither spawn tool adds an implicit parent wire. Check `group_status`
+  for existing edges from the child's `output_wiring`. `group_send` works
+  directly by name. For an immediate task use `group_spawn_child` and ask
+  the child to reply via `group_send`.
 - Spawning is refused once the graph reaches its population cap; remove a
   member first.
 - Spawned creatures are never privileged.
