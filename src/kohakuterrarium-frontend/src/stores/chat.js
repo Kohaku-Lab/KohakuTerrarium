@@ -875,6 +875,18 @@ export function _replayEvents(messages, events, branchView = null, tab = "") {
   return _replayPreparedEvents(messages, _prepareReplayEvents(events, branchView), tab)
 }
 
+function _errorOwnsResponse(rows, end, turnIndex, branchId) {
+  if (typeof turnIndex !== "number") return false
+  for (let i = end - 1; i >= 0; i--) {
+    const row = rows[i]
+    if (row.role === "user" && !row.injectedMidTurn) break
+    if (row.turnIndex != null && row.turnIndex !== turnIndex) continue
+    if (row.branchId != null && branchId != null && row.branchId !== branchId) continue
+    if (row.isResponse || (row.role === "assistant" && row.parts?.length)) return false
+  }
+  return true
+}
+
 function _replayPreparedEvents(messages, prepared, tab = "") {
   // A terminal event is authoritative: liveness comes from the backend,
   // which withholds a job's terminal (``normalize_resumable_events`` with
@@ -1452,6 +1464,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             errorType: evt.error_type || "Error",
             content: evt.error || evt.detail || "Unknown error",
             timestamp: "",
+            ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
+            ...(typeof evt.branch_id === "number" ? { branchId: evt.branch_id } : {}),
           },
           evt,
         )
@@ -1767,6 +1781,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           errorType: evt.error_type || "Error",
           content: evt.error || "",
           timestamp: "",
+          ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
+          ...(typeof evt.branch_id === "number" ? { branchId: evt.branch_id } : {}),
         },
         evt,
       )
@@ -1906,7 +1922,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const seenUserKey = new Set()
   for (const evt of events) {
     const eid = evt?.event_id
-    if (typeof eid === "number" && !liveIds.has(eid)) continue
+    if (typeof eid === "number" && (!liveIds.has(eid) || replacedIds.has(eid))) continue
     const ti = evt?.turn_index
     const bi = evt?.branch_id
     if (typeof ti !== "number") continue
@@ -1939,12 +1955,22 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     msg.latestBranch = byTurn.get(ti)?.latestBranch
   }
 
-  function _attachAssistantNav(msg, ti) {
-    const groups = _userGroupsForTurn(ti)
-    if (!groups) return
+  function _syncAssistantNav(msg, ownsResponse) {
+    const ti = msg.turnIndex
+    const groups = ownsResponse && typeof ti === "number" ? _userGroupsForTurn(ti) : null
     const sel = branchSelection.get(ti)
-    const group = groups.find((g) => g.branches.includes(sel)) || groups[0]
-    if (!group || group.branches.length <= 1) return
+    const group = groups?.find((g) => g.branches.includes(sel)) || groups?.[0]
+    if (!group || group.branches.length <= 1) {
+      // Paged replay merges into stable rows; omitted fields retain their old values.
+      msg.branchAnchor = undefined
+      msg.assistantBranchCount = undefined
+      msg.currentAssistantIdx = undefined
+      msg.assistantBranches = undefined
+      msg.branches = undefined
+      msg.currentBranch = undefined
+      msg.latestBranch = undefined
+      return
+    }
     msg.branchAnchor = "assistant"
     msg.assistantBranchCount = group.branches.length
     msg.currentAssistantIdx = group.branches.indexOf(sel)
@@ -1956,7 +1982,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
 
   let userMsgIdx = 0
   let assistantMsgIdx = 0
-  for (const msg of result) {
+  for (const [index, msg] of result.entries()) {
     if (msg.role === "user") {
       if (msg.injectedMidTurn) continue
       const ti = typeof msg.turnIndex === "number" ? msg.turnIndex : userTurnsForResult[userMsgIdx]
@@ -1979,8 +2005,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (typeof ti === "number") {
         msg.turnIndex = ti
         if (typeof bi === "number") msg.branchId = bi
-        _attachAssistantNav(msg, ti)
       }
+      _syncAssistantNav(msg, msg.parts?.length > 0)
+    } else if (msg.role === "error") {
+      msg.isResponse = _errorOwnsResponse(result, index, msg.turnIndex, msg.branchId)
+      _syncAssistantNav(msg, msg.isResponse)
     }
   }
 
@@ -4369,7 +4398,10 @@ const _chatStoreOptions = {
           role: "error",
           errorType,
           content: errorMsg,
+          isResponse: _errorOwnsResponse(msgs, msgs.length, data.turn_index, data.branch_id),
           timestamp: new Date().toISOString(),
+          ...(typeof data.turn_index === "number" ? { turnIndex: data.turn_index } : {}),
+          ...(typeof data.branch_id === "number" ? { branchId: data.branch_id } : {}),
         })
         if (source) this.processingByTab[source] = false
         return

@@ -652,3 +652,135 @@ describe("chat store — nested branches", () => {
     expect(text).not.toContain("n2-a")
   })
 })
+
+describe("chat store — error branches keep the regen navigator", () => {
+  function goodErrorGoodEvents({ errorShape = "processing_error", partial = false } = {}) {
+    let id = 0
+    const next = () => ++id
+    const branch = (branchId, body) => [
+      { type: "user_input", content: "hi", event_id: next(), turn_index: 1, branch_id: branchId },
+      { type: "user_message", content: "hi", event_id: next(), turn_index: 1, branch_id: branchId },
+      { type: "processing_start", event_id: next(), turn_index: 1, branch_id: branchId },
+      ...body(branchId),
+      { type: "processing_end", event_id: next(), turn_index: 1, branch_id: branchId },
+    ]
+    const errorEvent =
+      errorShape === "activity"
+        ? {
+            type: "activity",
+            activity_type: "processing_error",
+            error_type: "APIError",
+            error: "boom",
+          }
+        : { type: "processing_error", error_type: "APIError", error: "boom" }
+    const textEvent = (content, branchId) => ({
+      type: "text_chunk",
+      content,
+      chunk_seq: 0,
+      event_id: next(),
+      turn_index: 1,
+      branch_id: branchId,
+    })
+    return [
+      ...branch(1, (b) => [textEvent("good1", b)]),
+      ...branch(2, (b) => [
+        ...(partial ? [textEvent("partial", b)] : []),
+        { ...errorEvent, event_id: next(), turn_index: 1, branch_id: b },
+      ]),
+      ...branch(3, (b) => [textEvent("good3", b)]),
+    ]
+  }
+
+  it.each(["processing_error", "activity"])(
+    "selecting the error regen branch attaches the navigator to the error row (%s)",
+    (errorShape) => {
+      const { messages } = _replayEvents([], goodErrorGoodEvents({ errorShape }), { 1: 2 })
+      const error = messages.find((m) => m.role === "error")
+      expect(error).toBeTruthy()
+      expect(error.turnIndex).toBe(1)
+      expect(error.branchId).toBe(2)
+      expect(error.branchAnchor).toBe("assistant")
+      expect(error.assistantBranchCount).toBe(3)
+      expect(error.currentAssistantIdx).toBe(1)
+      expect(error.assistantBranches).toEqual([1, 2, 3])
+      expect(error.branches).toEqual([1, 2, 3])
+      expect(error.currentBranch).toBe(2)
+      expect(error.latestBranch).toBe(3)
+      const assistant = messages.find((m) => m.role === "assistant")
+      expect(assistant?.branchAnchor).toBeFalsy()
+    },
+  )
+
+  it("keeps a partial assistant output's navigator off the error row", () => {
+    const { messages } = _replayEvents([], goodErrorGoodEvents({ partial: true }), { 1: 2 })
+    const assistant = messages.find((m) => m.role === "assistant")
+    expect(assistant?.branchAnchor).toBe("assistant")
+    expect(assistant?.assistantBranchCount).toBe(3)
+    expect(assistant?.currentAssistantIdx).toBe(1)
+    expect((assistant?.parts || []).map((p) => p.content).join("")).toBe("partial")
+    const error = messages.find((m) => m.role === "error")
+    expect(error?.branchAnchor).toBeFalsy()
+    expect(error?.assistantBranchCount).toBeUndefined()
+    expect(error?.currentAssistantIdx).toBeUndefined()
+  })
+
+  it("does not shift later branch metadata when compact_replace hides an earlier regen turn", () => {
+    let eventId = 0
+    const events = []
+    const push = (evt) => events.push({ ...evt, event_id: ++eventId })
+    const turn = (turnIndex, branchId, content, text, { error = false } = {}) => {
+      push({ type: "user_input", content, turn_index: turnIndex, branch_id: branchId })
+      push({ type: "user_message", content, turn_index: turnIndex, branch_id: branchId })
+      push({ type: "processing_start", turn_index: turnIndex, branch_id: branchId })
+      push({
+        type: "text_chunk",
+        content: text,
+        chunk_seq: 0,
+        turn_index: turnIndex,
+        branch_id: branchId,
+      })
+      if (error) {
+        push({
+          type: "processing_error",
+          error_type: "APIError",
+          error: "boom",
+          turn_index: turnIndex,
+          branch_id: branchId,
+        })
+      }
+      push({ type: "processing_end", turn_index: turnIndex, branch_id: branchId })
+    }
+    turn(1, 1, "old", "old1")
+    turn(1, 2, "old", "old2")
+    push({
+      type: "compact_replace",
+      round: 1,
+      summary_text: "summary",
+      messages_compacted: 4,
+      replaced_from_event_id: 1,
+      replaced_to_event_id: eventId,
+    })
+    turn(2, 1, "hi", "good1")
+    turn(2, 2, "hi", "partial", { error: true })
+    turn(2, 3, "hi", "good3")
+
+    const { messages } = _replayEvents([], events, { 2: 2 })
+    const user = messages.find((m) => m.role === "user")
+    expect(user?.content).toBe("hi")
+    expect(user?.turnIndex).toBe(2)
+    const assistants = messages.filter((m) => m.role === "assistant")
+    expect(assistants).toHaveLength(1)
+    expect(assistants[0].turnIndex).toBe(2)
+    expect(assistants[0].branchId).toBe(2)
+    expect(assistants[0].branchAnchor).toBe("assistant")
+    expect(assistants[0].assistantBranchCount).toBe(3)
+    expect(assistants[0].currentAssistantIdx).toBe(1)
+    expect(assistants[0].assistantBranches).toEqual([1, 2, 3])
+    const error = messages.find((m) => m.role === "error")
+    expect(error?.turnIndex).toBe(2)
+    expect(error?.branchId).toBe(2)
+    expect(error?.branchAnchor).toBeFalsy()
+    expect(error?.assistantBranchCount).toBeUndefined()
+    expect(messages.filter((m) => m.branchAnchor === "assistant")).toHaveLength(1)
+  })
+})

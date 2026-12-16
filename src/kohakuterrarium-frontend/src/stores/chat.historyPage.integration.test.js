@@ -378,6 +378,70 @@ describe("paged history consumers", () => {
     expect(reply).toMatchObject({ turnIndex: 1, branchId: 1 })
   })
 
+  it.each([false, true])(
+    "reconciles response controls across a split error (partial: %s)",
+    async (partial) => {
+      const turn = (id, type, branch, extra = {}) =>
+        event(id, type, { turn_index: 1, branch_id: branch, content: "hi", ...extra })
+      const older = [
+        turn(1, "user_message", 1),
+        turn(2, "processing_start", 1),
+        turn(3, "text_chunk", 1),
+        turn(4, "processing_end", 1),
+        turn(5, "user_message", 2),
+        turn(6, "processing_start", 2),
+        ...(partial ? [turn(7, "text_chunk", 2, { content: "partial" })] : []),
+      ]
+      const newer = [
+        turn(8, "processing_error", 2, { error: "boom" }),
+        turn(9, "processing_end", 2),
+      ]
+      vi.spyOn(terrariumAPI, "getHistoryPage")
+        .mockResolvedValueOnce(page(newer))
+        .mockResolvedValueOnce(page(older, { older: false }))
+        .mockResolvedValueOnce(page([...older, ...newer], { older: false }))
+        .mockResolvedValueOnce(page([...older.slice(4), ...newer]))
+        .mockResolvedValueOnce(page([...older.filter((e) => e.event_id !== 7), ...newer]))
+        .mockResolvedValueOnce(page([...older, ...newer], { older: false }))
+      await chat.initHistoryPage("root")
+      const error = chat.messagesByTab.root.find((row) => row.role === "error")
+      expect(error.isResponse).toBe(true)
+      await chat.prefetchOlderHistory("root")
+      expect(chat.materializeOlderHistory("root").applied).toBe(true)
+      expect(chat.messagesByTab.root.find((row) => row.role === "error")).toBe(error)
+      const owners = () =>
+        chat.messagesByTab.root.filter((row) => row.parts?.length || row.isResponse)
+      expect(owners().map((row) => row.role)).toEqual([partial ? "assistant" : "error"])
+      expect(owners()[0].assistantBranches).toEqual([1, 2])
+      const owner = owners()[0]
+      await chat.initHistoryPage("root")
+      expect(owners().map((row) => row.role)).toEqual([partial ? "assistant" : "error"])
+      await chat.initHistoryPage("root")
+      expect(owners()[0]).toBe(owner)
+      function expectNoNavigator(row) {
+        expect(row.branchAnchor).toBeUndefined()
+        expect(row.assistantBranchCount).toBeUndefined()
+        expect(row.currentAssistantIdx).toBeUndefined()
+        expect(row.assistantBranches).toBeUndefined()
+        expect(row.branches).toBeUndefined()
+        expect(row.currentBranch).toBeUndefined()
+        expect(row.latestBranch).toBeUndefined()
+        expect(row.branchId).toBe(2)
+      }
+      expectNoNavigator(owner)
+
+      // A resync can restore partial output after an error already had a navigator.
+      await chat.initHistoryPage("root")
+      expect(error.isResponse).toBe(true)
+      expect(error.assistantBranches).toEqual([1, 2])
+      await chat.initHistoryPage("root")
+      expect(error.isResponse).toBe(!partial)
+      if (partial) expectNoNavigator(error)
+      expect(owners()).toHaveLength(1)
+      expect(owners()[0].assistantBranches).toEqual([1, 2])
+    },
+  )
+
   it("preserves duplicate provenance and remaps an assistant boundary after older text merges", async () => {
     vi.spyOn(terrariumAPI, "getHistoryPage")
       .mockResolvedValueOnce(page([event(20, "text", { content: "later" })]))

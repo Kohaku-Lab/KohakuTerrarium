@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import ChatMessage from "./ChatMessage.vue"
-import { useChatStore } from "@/stores/chat"
+import { _replayEvents, useChatStore } from "@/stores/chat"
 
 vi.mock("@/utils/chatAttachments", async (importOriginal) => {
   const actual = await importOriginal()
@@ -38,6 +38,55 @@ function mountMessage(store, pinia) {
         ContentParts: true,
       },
     },
+  })
+}
+
+function goodErrorGoodEvents({ partial = false } = {}) {
+  let id = 0
+  const next = () => ++id
+  const branch = (branchId, body) => [
+    { type: "user_input", content: "hi", event_id: next(), turn_index: 1, branch_id: branchId },
+    { type: "user_message", content: "hi", event_id: next(), turn_index: 1, branch_id: branchId },
+    { type: "processing_start", event_id: next(), turn_index: 1, branch_id: branchId },
+    ...body(branchId),
+    { type: "processing_end", event_id: next(), turn_index: 1, branch_id: branchId },
+  ]
+  const textEvent = (content, branchId) => ({
+    type: "text_chunk",
+    content,
+    chunk_seq: 0,
+    event_id: next(),
+    turn_index: 1,
+    branch_id: branchId,
+  })
+  return [
+    ...branch(1, (b) => [textEvent("good1", b)]),
+    ...branch(2, (b) => [
+      ...(partial ? [textEvent("partial", b)] : []),
+      {
+        type: "processing_error",
+        error_type: "APIError",
+        error: "boom",
+        event_id: next(),
+        turn_index: 1,
+        branch_id: b,
+      },
+    ]),
+    ...branch(3, (b) => [textEvent("good3", b)]),
+  ]
+}
+
+const messageStubs = {
+  MarkdownRenderer: true,
+  ToolCallBlock: true,
+  ToolCallBatch: true,
+  UIEventBlock: true,
+}
+
+function mountTranscriptMessage(pinia, message, messageIdx = 0) {
+  return mount(ChatMessage, {
+    props: { message, messageIdx, tabId: "main" },
+    global: { plugins: [pinia], stubs: messageStubs },
   })
 }
 
@@ -363,5 +412,85 @@ describe("ChatMessage branch operations", () => {
 
     expect(editSpy).toHaveBeenCalledWith(0, original, expect.objectContaining({ tabId: "main" }))
     expect(original[1].text).toBe("caption")
+  })
+
+  it("shows the regen navigator on an error branch and switches to a sibling branch", async () => {
+    const store = useChatStore()
+    store._instanceId = "instance"
+    const { messages } = _replayEvents([], goodErrorGoodEvents(), { 1: 2 })
+    const errorIdx = messages.findIndex((m) => m.role === "error")
+    expect(errorIdx).toBeGreaterThanOrEqual(0)
+    const error = messages[errorIdx]
+    store.messagesByTab.main = messages
+    store.activeTab = "main"
+    const selectSpy = vi.spyOn(store, "selectBranch").mockReturnValue(true)
+    const wrapper = mountTranscriptMessage(pinia, error, errorIdx)
+
+    expect(wrapper.text()).toContain("APIError")
+    const toolbar = wrapper.get(".group.relative > .hover-only-action.chat-msg-actions--left")
+    expect(toolbar.text()).toContain("2/3")
+    expect(wrapper.get(".is-error").find(".msg-action-btn").exists()).toBe(false)
+    const retry = vi.spyOn(store, "regenerateLastResponse").mockResolvedValue(true)
+    await toolbar.get('[aria-label="Regenerate response"]').trigger("click")
+    expect(retry).toHaveBeenCalledWith({ turnIndex: 1, tabId: "main" })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    try {
+      await toolbar.get('[aria-label="Copy response"]').trigger("click")
+      expect(writeText).toHaveBeenCalledWith("boom")
+    } finally {
+      vi.unstubAllGlobals()
+    }
+    await toolbar.get('[aria-label="Previous regen"]').trigger("click")
+    expect(selectSpy).toHaveBeenLastCalledWith(1, 1, "main")
+    await wrapper.get('[aria-label="Next regen"]').trigger("click")
+    expect(selectSpy).toHaveBeenLastCalledWith(1, 3, "main")
+  })
+
+  it.each([false, true])("keeps one toolbar for a live failure (partial: %s)", (partial) => {
+    const store = useChatStore()
+    store._instanceId = "instance"
+    store.activeTab = "main"
+    store.messagesByTab.main = [{ role: "user", content: "hi" }]
+    const messages = store.messagesByTab.main
+    const assistant = store._ensureAssistantMsg(messages)
+    if (partial) assistant.parts.push({ type: "text", content: "partial" })
+    messages.push({ role: "trigger" })
+    store._handleActivity("main", {
+      activity_type: "processing_error",
+      error: "boom",
+      turn_index: 1,
+    })
+    const error = messages.at(-1)
+    expect(error.role).toBe("error")
+    for (const row of [assistant, error]) {
+      const wrapper = mountTranscriptMessage(pinia, row, messages.indexOf(row))
+      expect(wrapper.find('[aria-label="Copy response"]').exists()).toBe(
+        row === (partial ? assistant : error),
+      )
+      expect(wrapper.find('[aria-label="Regenerate response"]').exists()).toBe(
+        row === (partial ? assistant : error),
+      )
+    }
+  })
+
+  it("does not duplicate the regen navigator on an error after partial output", () => {
+    const store = useChatStore()
+    store._instanceId = "instance"
+    const { messages } = _replayEvents([], goodErrorGoodEvents({ partial: true }), { 1: 2 })
+    const assistant = messages.find((m) => m.role === "assistant")
+    const error = messages.find((m) => m.role === "error")
+    store.messagesByTab.main = messages
+    store.activeTab = "main"
+
+    expect(assistant.parts.map((part) => part.content).join("")).toBe("partial")
+    const assistantWrapper = mountTranscriptMessage(pinia, assistant)
+    expect(assistantWrapper.findAll('[aria-label="Previous regen"]')).toHaveLength(1)
+    expect(assistantWrapper.findAll('[aria-label="Next regen"]')).toHaveLength(1)
+    const errorWrapper = mountTranscriptMessage(pinia, error, 1)
+    expect(errorWrapper.text()).toContain("APIError")
+    expect(errorWrapper.find(".chat-msg-actions").exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Previous regen"]').exists()).toBe(false)
+    expect(errorWrapper.find('[aria-label="Next regen"]').exists()).toBe(false)
   })
 })
