@@ -1876,6 +1876,22 @@ class TestTerrariumIntegration:
         writer_log = (await service.chat_history("writer"))["messages"]
         assert len(writer_log) == writer_pre + 2
         assert "are you there" in str(writer_log[-2])
+        # Edit & rerun and regenerate reactivate a stopped creature too.
+        await service.stop_creature("writer")
+        assert engine.get_creature("writer").is_running is False
+        stopped_log = (await service.chat_history("writer"))["messages"]
+        edit_idx = max(i for i, m in enumerate(stopped_log) if m.get("role") == "user")
+        edited = await service.edit_message("writer", edit_idx, "edited while stopped")
+        assert edited["status"] == "completed"
+        assert engine.get_creature("writer").status == "idle"
+        assert "edited while stopped" in str(
+            (await service.chat_history("writer"))["messages"]
+        )
+        await service.stop_creature("writer")
+        assert engine.get_creature("writer").is_running is False
+        regenerated = await service.regenerate("writer")
+        assert regenerated["status"] == "completed"
+        assert engine.get_creature("writer").status == "idle"
         # Unknown targets fail closed at wiring time; no dead edge is stored.
         from kohakuterrarium.terrarium.graph.identity import TargetNotFoundError
 

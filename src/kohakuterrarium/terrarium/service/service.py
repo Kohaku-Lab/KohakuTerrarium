@@ -34,6 +34,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
@@ -51,6 +52,7 @@ from kohakuterrarium.terrarium.service.dto import (
     creature_to_info,
 )
 from kohakuterrarium.terrarium.creature.ops import (
+    agent_edit_target_resolves as _agent_edit_target_resolves,
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
     agent_get_native_tool_options as _agent_get_native_tool_options,
@@ -58,6 +60,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
     agent_patch_scratchpad as _agent_patch_scratchpad,
+    agent_regenerate_target_resolves as _agent_regenerate_target_resolves,
     agent_scratchpad as _agent_scratchpad,
     agent_set_module_options as _agent_set_module_options,
     agent_set_native_tool_options as _agent_set_native_tool_options,
@@ -751,6 +754,21 @@ class LocalTerrariumService(
     async def chat_branches(self, creature_id: str) -> list[dict[str, Any]]:
         return _chat_branches_for(self._engine, creature_id)
 
+    def _rerun_creature(self, creature_id: str):
+        """Reject implicit or unfinished startup turns before a history rewrite."""
+        creature = self._engine.get_creature(creature_id)
+        config = getattr(creature.agent, "config", None)
+        if getattr(config, "startup_trigger", None):
+            if not creature.is_running:
+                raise ConflictError(
+                    "This creature has a startup_trigger. Start it explicitly before rerunning."
+                )
+            if not creature.restoration_ready:
+                raise ConflictError(
+                    "Wait for the startup_trigger to finish before rerunning."
+                )
+        return creature
+
     async def regenerate(
         self,
         creature_id: str,
@@ -760,7 +778,8 @@ class LocalTerrariumService(
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
-        agent = self._agent(creature_id)
+        creature = self._rerun_creature(creature_id)
+        agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -769,6 +788,12 @@ class LocalTerrariumService(
         }
         if target is not None:
             kwargs["target"] = target
+        if not creature.is_running:
+            if not _agent_regenerate_target_resolves(
+                agent, turn_index=turn_index, branch_view=branch_view, target=target
+            ):
+                return _completed_branch_result(agent, request_id)
+            await self._engine.wake(creature)
         await agent.regenerate_last_response(**kwargs)
         return _completed_branch_result(agent, request_id)
 
@@ -784,7 +809,8 @@ class LocalTerrariumService(
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
     ) -> BranchMutationResult:
-        agent = self._agent(creature_id)
+        creature = self._rerun_creature(creature_id)
+        agent = creature.agent
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -794,6 +820,17 @@ class LocalTerrariumService(
         }
         if target is not None:
             kwargs["target"] = target
+        if not creature.is_running:
+            if not _agent_edit_target_resolves(
+                agent,
+                msg_idx,
+                turn_index=turn_index,
+                user_position=user_position,
+                branch_view=branch_view,
+                target=target,
+            ):
+                raise ValueError(f"message {msg_idx} cannot be edited")
+            await self._engine.wake(creature)
         ok = await agent.edit_and_rerun(msg_idx, content, **kwargs)
         if not ok:
             raise ValueError(f"message {msg_idx} cannot be edited")

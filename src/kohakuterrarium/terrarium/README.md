@@ -130,7 +130,7 @@ await engine.shutdown()
 - `await engine.wire_output(creature, target)`: deterministic turn-output routing.
 - `await engine.assign_root(...)`: promote a privileged node.
 - `engine.subscribe(EventFilter(...))`: observe structure events (topology changes, channel messages, creature lifecycle, output wiring, Drive).
-- `await engine.wake(creature)`: start a stopped creature; user input calls it so a message reactivates a stopped creature.
+- `await engine.wake(creature)`: reactivate a stopped creature for incoming messages. Edit and regenerate also wake stopped creatures without a `startup_trigger`; otherwise they require explicit startup before rerunning.
 - `await engine.shutdown()`: stop all creatures.
 
 Use `Studio` when you also need the package catalog, settings and identity,

@@ -1,6 +1,5 @@
 """Expose a Terrarium engine through the ``terrarium.runtime`` namespace."""
 
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +48,6 @@ from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shield
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
-    _completed_branch_result,
     _normalize_command_args,
     creature_to_info,
 )
@@ -233,7 +231,7 @@ class TerrariumRuntimeAdapter:
         set_remote_preset(provider, name_part, preset)
 
     def _local_service(self) -> LocalTerrariumService:
-        """Return the adapter's lazily constructed local Drive service."""
+        """Return the adapter's local service for operations on hosted creatures."""
         if self._drive_service is None:
             self._drive_service = LocalTerrariumService(
                 self._engine, node_id=self._node_id
@@ -558,42 +556,26 @@ class TerrariumRuntimeAdapter:
                 self._require_hosted(cid)
                 return {"branches": chat_branches_for(self._engine, cid)}
 
-            case "regenerate":
-                agent = self._require_hosted(msg.body["creature_id"]).agent
-                request_id = msg.body.get("request_id") or uuid.uuid4().hex
+            case "regenerate" | "edit_message":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
                 raw_target = msg.body.get("target")
-                target = UserMessageSelector(**raw_target) if raw_target else None
                 kwargs = {
                     "turn_index": msg.body.get("turn_index"),
                     "branch_view": msg.body.get("branch_view"),
-                    "request_id": request_id,
+                    "request_id": msg.body.get("request_id"),
+                    "target": UserMessageSelector(**raw_target) if raw_target else None,
                 }
-                if target is not None:
-                    kwargs["target"] = target
-                await agent.regenerate_last_response(**kwargs)
-                return _completed_branch_result(agent, request_id)
-
-            case "edit_message":
-                agent = self._require_hosted(msg.body["creature_id"]).agent
-                request_id = msg.body.get("request_id") or uuid.uuid4().hex
-                raw_target = msg.body.get("target")
-                target = UserMessageSelector(**raw_target) if raw_target else None
-                kwargs = {
-                    "turn_index": msg.body.get("turn_index"),
-                    "user_position": msg.body.get("user_position"),
-                    "branch_view": msg.body.get("branch_view"),
-                    "request_id": request_id,
-                }
-                if target is not None:
-                    kwargs["target"] = target
-                ok = await agent.edit_and_rerun(
+                service = self._local_service()
+                if msg.type == "regenerate":
+                    return await service.regenerate(cid, **kwargs)
+                return await service.edit_message(
+                    cid,
                     msg.body["msg_idx"],
                     unpack_content(msg.body["content"]),
+                    user_position=msg.body.get("user_position"),
                     **kwargs,
                 )
-                if not ok:
-                    raise ValueError(f"message {msg.body['msg_idx']} cannot be edited")
-                return _completed_branch_result(agent, request_id)
 
             case "rewind":
                 await self._require_hosted(msg.body["creature_id"]).agent.rewind_to(

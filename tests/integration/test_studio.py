@@ -1087,6 +1087,34 @@ class TestStudioIntegration:
                 == "Quick answer."
             )
 
+            # Two stopped creatures whose cold-resume first actions will be
+            # edit & rerun and regenerate, independently.
+            coldedit = await studio.sessions.start_creature(
+                str(creature_dir), name="coldedit"
+            )
+            coldedit_cid = coldedit.creatures[0]["creature_id"]
+            assert (
+                await _drain_chat(
+                    studio, coldedit.session_id, coldedit_cid, "cold edit seed"
+                )
+                == "OK"
+            )
+            await studio.service.stop_creature(coldedit_cid)
+            coldregen = await studio.sessions.start_creature(
+                str(creature_dir), name="coldregen"
+            )
+            coldregen_cid = coldregen.creatures[0]["creature_id"]
+            assert (
+                await _drain_chat(
+                    studio,
+                    coldregen.session_id,
+                    coldregen_cid,
+                    "cold regenerate seed",
+                )
+                == "OK"
+            )
+            await studio.service.stop_creature(coldregen_cid)
+
             gone = await studio.sessions.start_creature(str(creature_dir), name="gone")
             gone_store = studio.engine._session_stores[gone.session_id]
             gone_path = str(gone_store.path)
@@ -1145,7 +1173,7 @@ class TestStudioIntegration:
 
             rows = {Path(r["path"]).name for r in live_sessions().rows()}
             assert Path(gone_path).name not in rows
-            assert len(rows) == 5
+            assert len(rows) == 7
             assert run_state.read_lifecycle(beta_store)["live"] is True
             alpha_store = studio.engine._session_stores[alpha.session_id]
             alpha_path = str(alpha_store.path)
@@ -1181,15 +1209,19 @@ class TestStudioIntegration:
             leftover.unlink()
 
         monkeypatch.setattr(run_state, "BOOT_ID", "next-boot")
+        scripted_llm["script"] = list(scripted_llm["script"]) + [
+            ScriptEntry("Cold edit response.", match="cold edit prompt"),
+            ScriptEntry("Cold regenerate response.", match="cold regenerate seed"),
+        ]
         async with Studio() as studio:
             outcomes = await restore_live_sessions(lambda _dir: studio.service)
             missing = [o for o in outcomes if o["status"] == "missing"]
             assert [Path(o["path"]).name for o in missing] == [Path(doomed_path).name]
             outcomes = [o for o in outcomes if o["status"] != "missing"]
-            assert [o["status"] for o in outcomes] == ["restored"] * 4
+            assert [o["status"] for o in outcomes] == ["restored"] * 6
             assert [r["claimed_by"] for r in live_sessions().rows()] == [
                 "next-boot"
-            ] * 4
+            ] * 6
             by_session = {o["session_id"]: o for o in outcomes}
             names = {s.session_id: s.name for s in studio.sessions.list()}
             by_name = {names[sid]: o for sid, o in by_session.items()}
@@ -1201,10 +1233,16 @@ class TestStudioIntegration:
                 [],
                 ["beta"],
             )
-            pair_name = next(
-                n for n in by_name if n not in ("alpha", "beta", "epsilon")
-            )
-            assert pair_name == "pair-run"
+            assert (
+                by_name["coldedit"]["stopped"],
+                by_name["coldedit"]["interrupted"],
+            ) == (["coldedit"], [])
+            assert (
+                by_name["coldregen"]["stopped"],
+                by_name["coldregen"]["interrupted"],
+            ) == (["coldregen"], [])
+            pair_name = "pair-run"
+            assert pair_name in by_name
 
             # The graceful shutdown cancelled epsilon's background job; epsilon
             # is told so once, and the job is not reported on a later restore.
@@ -1326,6 +1364,56 @@ class TestStudioIntegration:
             assert (
                 await _drain_chat(studio, alpha_sid, alpha_cid2, "quick question")
                 == "Quick answer."
+            )
+
+            # Each cold-resumed stopped creature's first branch action is
+            # independent and auto-starts it: edit & rerun one, regenerate the
+            # other, asserting the scripted reply and the settled idle state.
+            coldedit_sid = by_name["coldedit"]["session_id"]
+            coldedit_obj = studio.sessions.get(coldedit_sid)
+            coldedit_cid2 = coldedit_obj.creatures[0]["creature_id"]
+            coldedit_live = studio.engine.get_creature(coldedit_cid2)
+            assert coldedit_live.is_running is False
+            coldedit_history = await studio.sessions.chat.history(
+                coldedit_sid, coldedit_cid2
+            )
+            coldedit_idx = next(
+                i
+                for i, m in enumerate(coldedit_history["messages"])
+                if m.get("role") == "user"
+            )
+            edited = await studio.sessions.chat.edit_message(
+                coldedit_sid,
+                coldedit_cid2,
+                coldedit_idx,
+                "cold edit prompt",
+                branch_view={1: 1},
+            )
+            assert edited["status"] == "completed"
+            assert coldedit_live.status == "idle"
+            coldedit_after = await studio.sessions.chat.history(
+                coldedit_sid, coldedit_cid2
+            )
+            assert coldedit_after["messages"][-1]["content"] == "Cold edit response."
+
+            coldregen_sid = by_name["coldregen"]["session_id"]
+            coldregen_obj = studio.sessions.get(coldregen_sid)
+            coldregen_cid2 = coldregen_obj.creatures[0]["creature_id"]
+            coldregen_live = studio.engine.get_creature(coldregen_cid2)
+            assert coldregen_live.is_running is False
+            regenerated = await studio.sessions.chat.regenerate(
+                coldregen_sid,
+                coldregen_cid2,
+                turn_index=1,
+                branch_view={1: 1},
+            )
+            assert regenerated["status"] == "completed"
+            assert coldregen_live.status == "idle"
+            coldregen_after = await studio.sessions.chat.history(
+                coldregen_sid, coldregen_cid2
+            )
+            assert coldregen_after["messages"][-1]["content"] == (
+                "Cold regenerate response."
             )
             # Rows restored by this boot are skipped by a second pass.
             assert await restore_live_sessions(lambda _dir: studio.service) == []

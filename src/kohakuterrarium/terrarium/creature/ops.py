@@ -27,6 +27,13 @@ import kohakuterrarium.terrarium.graph.topology as _terrarium_topology
 import kohakuterrarium.terrarium.graph.snapshot as _terrarium_topology_snap
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.user_commands import get_builtin_user_command
+from kohakuterrarium.core.agent.history.message_history import (
+    reload_conversation_under_branch_view,
+    resolve_edit_message_index,
+    user_message_content_for_turn,
+    user_position_for_turn_index,
+)
+from kohakuterrarium.core.agent.history.raw_history import raw_target_content
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import (
@@ -38,8 +45,14 @@ from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.source import (
+    PreparedHistorySource,
+    prepare_branch_source,
+)
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.history.raw import select_raw_history_prefix
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -48,6 +61,93 @@ from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _edit_preflight_messages(
+    agent: Any, branch_view: dict[int, int] | None
+) -> list[object] | None:
+    controller = getattr(agent, "controller", None)
+    conversation = getattr(controller, "conversation", None)
+    if conversation is None:
+        return None
+    if branch_view and getattr(agent, "session_store", None) is not None:
+        source = PreparedHistorySource.capture(agent)
+        prepared = reload_conversation_under_branch_view(
+            agent, branch_view, apply=False
+        )
+        source = prepare_branch_source(agent, source, prepared)
+        return source.conversation.get_messages()
+    return conversation.get_messages()
+
+
+def _tail_regenerate_target_resolves(agent: Any) -> bool:
+    controller = getattr(agent, "controller", None)
+    conversation = getattr(controller, "conversation", None)
+    if conversation is None:
+        return True
+    prepare = getattr(agent, "_prepare_changed_summary_inputs", None)
+    if prepare is None:
+        return conversation.find_last_user_index() >= 0
+    source = PreparedHistorySource.capture(agent)
+    source = prepare(source, source.turn_index, source.branch_id)
+    return source.conversation.find_last_user_index() >= 0
+
+
+def agent_edit_target_resolves(
+    agent: Any,
+    message_idx: int,
+    *,
+    turn_index: int | None = None,
+    user_position: int | None = None,
+    branch_view: dict[int, int] | None = None,
+    target: Any = None,
+) -> bool:
+    """Preflight an edit target so invalid requests do not wake a stopped creature."""
+    if target is not None:
+        store = getattr(agent, "session_store", None)
+        if store is None:
+            raise ValueError("raw persisted history is unavailable")
+        select_raw_history_prefix(
+            store.get_events(agent.config.name),
+            selector=target,
+            branch_view=branch_view,
+        )
+        return True
+    msgs = _edit_preflight_messages(agent, branch_view)
+    if msgs is None:
+        return True
+    resolved = resolve_edit_message_index(
+        agent,
+        msgs,
+        message_idx,
+        turn_index=turn_index,
+        user_position=user_position,
+        branch_view=branch_view,
+    )
+    return resolved is not None and is_user_turn_message(msgs[resolved])
+
+
+def agent_regenerate_target_resolves(
+    agent: Any,
+    *,
+    turn_index: int | None = None,
+    branch_view: dict[int, int] | None = None,
+    target: Any = None,
+) -> bool:
+    """Preflight a regenerate target so stale requests do not wake a stopped creature."""
+    if target is not None:
+        raw_target_content(agent, target, branch_view=branch_view)
+        return True
+    if turn_index is not None:
+        if getattr(agent, "session_store", None) is None:
+            return False
+        return (
+            user_message_content_for_turn(agent, turn_index, branch_view=branch_view)
+            is not None
+            and user_position_for_turn_index(agent, turn_index, branch_view=branch_view)
+            is not None
+        )
+    return _tail_regenerate_target_resolves(agent)
 
 
 # ---------------------------------------------------------------------------
