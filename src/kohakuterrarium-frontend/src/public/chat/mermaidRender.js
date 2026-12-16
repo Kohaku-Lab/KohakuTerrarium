@@ -57,7 +57,14 @@ export async function renderMermaid(source, doc = null) {
   if (svgs.has(key)) return svgs.get(key)
   if (failures.has(key)) throw new Error(failures.get(key))
   const mermaid = await loadMermaid()
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme })
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    theme,
+    flowchart: { wrappingWidth: 220 },
+    // Keep HTML labels under the same wrapping rules during measurement and display.
+    themeCSS: "foreignObject { overflow-wrap: normal; word-break: normal; }",
+  })
   const id = `kt-mermaid-${++seq}`
   try {
     const { svg } = await mermaid.render(id, source)
