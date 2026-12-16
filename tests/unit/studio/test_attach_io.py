@@ -15,6 +15,7 @@ from kohakuterrarium.studio.attach import io as io_mod
 from kohakuterrarium.studio.attach import io_cluster as io_cluster_mod
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -1122,6 +1123,50 @@ def _registrations(engine, channel):
         ].creature_ids
     }
     return sinks, len(channel._on_send_callbacks)
+
+
+async def test_membership_changes_during_attach_and_disconnect():
+    engine, alice, channel = await _graph_with_channel()
+    before = _registrations(engine, channel)
+    subscribers = len(engine._subscribers)
+    bob = engine._creatures.pop("bob")
+    router = bob.agent.output_router
+    seen = asyncio.Event()
+
+    class Socket(_FakeWebSocket):
+        async def send_json(self, data):
+            await super().send_json(data)
+            if data.get("source") == "bob":
+                seen.set()
+
+        async def receive_json(self):
+            if self._frames:
+                return await super().receive_json()
+            engine._creatures["bob"] = bob
+            engine._emit(EngineEvent(kind=EventKind.CREATURE_ADDED, creature_id="bob"))
+            await asyncio.wait_for(seen.wait(), timeout=2)
+            assert router._secondary_outputs[-1].ui_renderers() == {"kt.ui": 1}
+            engine._emit(
+                EngineEvent(kind=EventKind.CREATURE_STARTED, creature_id="bob")
+            )
+            await asyncio.sleep(0)
+            assert len(router._secondary_outputs) == before[0]["bob"] + 1
+            engine._creatures["alice"] = SimpleNamespace(creature_id="alice")
+            engine._emit(EngineEvent(kind=EventKind.TOPOLOGY_CHANGED))
+            await asyncio.sleep(0)
+            assert len(router._secondary_outputs) == before[0]["bob"]
+            raise RuntimeError("disconnect")
+
+    ws = Socket([{"type": "client_hello", "renderers": {"kt.ui": 1}}])
+    try:
+        with pytest.raises(RuntimeError, match="disconnect"):
+            await io_mod.attach_io(ws, engine, alice.graph_id, "alice")
+        engine._creatures["alice"] = alice
+        assert _registrations(engine, channel) == before
+        assert len(engine._subscribers) == subscribers
+    finally:
+        engine._creatures.update(alice=alice, bob=bob)
+        await engine.shutdown()
 
 
 class TestAttachIoReleasesRegistrationsOnEarlyFailure:
