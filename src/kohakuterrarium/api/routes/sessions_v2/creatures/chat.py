@@ -3,9 +3,11 @@
 Service routing sends remote creature operations to their home workers.
 """
 
+import asyncio
+from contextlib import suppress
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
@@ -15,7 +17,12 @@ from kohakuterrarium.api.schemas import (
     MessageEdit,
     RegenerateRequest,
 )
-from kohakuterrarium.errors import ConflictError, NotFoundError, WorkspaceMoveError
+from kohakuterrarium.errors import (
+    ConflictError,
+    HistoryMutationConflictError,
+    NotFoundError,
+    WorkspaceMoveError,
+)
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     require_bounded_history_page,
@@ -23,6 +30,9 @@ from kohakuterrarium.session.history.paging import (
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter()
 
@@ -38,6 +48,65 @@ def require_chat_workspace(service, creature_id: str) -> None:
     workspace = getattr(getattr(creature, "agent", None), "workspace", None)
     if workspace is not None:
         workspace.require_input_available()
+
+
+_DISCONNECT_POLL_S = 0.5
+
+
+async def run_mutation_or_disconnect(
+    request: Request,
+    operation: Any,
+    *,
+    operation_name: str,
+    session_id: str,
+    creature_id: str,
+):
+    """Await a clear-way mutation while polling for client disconnect.
+
+    FastAPI does not cancel endpoint tasks on disconnect, and a clear-way
+    mutation (``on_busy="clear"``) may hold the creature's consumer while
+    it settles the busy obstacles. Poll the connection; on disconnect,
+    cancel the mutation — the agent releases its hold on cancellation —
+    and return without a body (the client is gone). Failures raised before
+    a disconnect propagate unchanged.
+    """
+    task = asyncio.ensure_future(operation)
+    try:
+        while not task.done():
+            await asyncio.wait({task}, timeout=_DISCONNECT_POLL_S)
+            if task.done():
+                break
+            if await request.is_disconnected():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+                logger.info(
+                    "History mutation cancelled: client disconnected",
+                    operation=operation_name,
+                    session_id=session_id,
+                    creature_id=creature_id,
+                )
+                return None
+    except BaseException:
+        # The handler itself was cancelled (e.g. shutdown): never orphan the
+        # mutation, or it would keep the creature's consumer held.
+        if not task.done():
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+        raise
+    return task.result()
+
+
+def _mutation_conflict(exc: Exception) -> HTTPException:
+    """Map a history-mutation failure to its HTTP 409 form.
+
+    ``HistoryMutationConflictError`` carries a structured ``detail()`` (code,
+    message, job list); any other conflict keeps the plain string detail.
+    """
+    if isinstance(exc, HistoryMutationConflictError):
+        return HTTPException(409, exc.detail())
+    return HTTPException(409, str(exc))
 
 
 @router.post("/{session_id}/creatures/{creature_id}/chat")
@@ -75,11 +144,13 @@ async def regenerate_creature(
     req: RegenerateRequest | None = None,
     request_id: str | None = Header(default=None, alias="X-Request-ID"),
     service: TerrariumService = Depends(get_service),
+    request: Request = None,  # noqa: B008
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
     turn_index = req.turn_index if req is not None else None
     branch_view = req.branch_view if req is not None else None
     request_id = request_id or (req.request_id if req is not None else None)
+    on_busy = req.on_busy if req is not None else "reject"
     target = (
         UserMessageSelector(**req.target.model_dump())
         if req is not None and req.target is not None
@@ -90,17 +161,33 @@ async def regenerate_creature(
             "turn_index": turn_index,
             "branch_view": branch_view,
             "request_id": request_id,
+            "on_busy": on_busy,
         }
         if target is not None:
             kwargs["target"] = target
         require_chat_workspace(service, cid)
+        if on_busy == "clear":
+            return await run_mutation_or_disconnect(
+                request,
+                service.regenerate(cid, **kwargs),
+                operation_name="regenerate",
+                session_id=session_id,
+                creature_id=cid,
+            )
         return await service.regenerate(cid, **kwargs)
     except (NotFoundError, KeyError) as exc:
         raise HTTPException(404, str(exc)) from exc
     except WorkspaceMoveError:
         raise
     except (ConflictError, ValueError) as exc:
-        raise HTTPException(409, str(exc)) from exc
+        logger.warning(
+            "regenerate refused",
+            operation="regenerate",
+            session_id=session_id,
+            creature_id=cid,
+            error=str(exc),
+        )
+        raise _mutation_conflict(exc) from exc
 
 
 @router.post(
@@ -114,6 +201,7 @@ async def edit_creature_message(
     req: MessageEdit,
     request_id: str | None = Header(default=None, alias="X-Request-ID"),
     service: TerrariumService = Depends(get_service),
+    request: Request = None,  # noqa: B008
 ):
     if isinstance(req.content, list):
         content: str | list[dict] = [
@@ -131,10 +219,19 @@ async def edit_creature_message(
             "user_position": req.user_position,
             "branch_view": req.branch_view,
             "request_id": request_id,
+            "on_busy": req.on_busy,
         }
         if target is not None:
             kwargs["target"] = target
         require_chat_workspace(service, cid)
+        if req.on_busy == "clear":
+            return await run_mutation_or_disconnect(
+                request,
+                service.edit_message(cid, msg_idx, content, **kwargs),
+                operation_name="edit_message",
+                session_id=session_id,
+                creature_id=cid,
+            )
         edited = await service.edit_message(cid, msg_idx, content, **kwargs)
         return edited
     except (NotFoundError, KeyError) as exc:
@@ -142,7 +239,14 @@ async def edit_creature_message(
     except WorkspaceMoveError:
         raise
     except (ConflictError, ValueError) as exc:
-        raise HTTPException(409, str(exc)) from exc
+        logger.warning(
+            "edit_message refused",
+            operation="edit_message",
+            session_id=session_id,
+            creature_id=cid,
+            error=str(exc),
+        )
+        raise _mutation_conflict(exc) from exc
 
 
 @router.post("/{session_id}/creatures/{creature_id}/messages/{msg_idx}/rewind")
@@ -161,7 +265,14 @@ async def rewind_creature(
     except WorkspaceMoveError:
         raise
     except (ConflictError, ValueError) as exc:
-        raise HTTPException(409, str(exc)) from exc
+        logger.warning(
+            "rewind refused",
+            operation="rewind",
+            session_id=session_id,
+            creature_id=cid,
+            error=str(exc),
+        )
+        raise _mutation_conflict(exc) from exc
 
 
 @router.get("/{session_id}/creatures/{creature_id}/history")

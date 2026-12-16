@@ -140,4 +140,148 @@ describe("chat store — edit/rerun semantic guards", () => {
     editSpy.mockRestore()
     chat._clearBranchResyncTimers()
   })
+
+  it("reports the backend detail of a 409 instead of the axios status text", async () => {
+    const chat = useChatStore()
+    chat._instanceId = "graph_1"
+    chat._instanceGraphId = "graph_1"
+    chat.tabs = ["main"]
+    chat.activeTab = "main"
+    const events = [
+      { type: "user_input", event_id: 1, content: "main draft", turn_index: 1, branch_id: 1 },
+      { type: "user_message", event_id: 2, content: "main draft", turn_index: 1, branch_id: 1 },
+      { type: "processing_end", event_id: 3, turn_index: 1, branch_id: 1 },
+    ]
+    chat.messagesByTab = { main: _replayEvents([], events).messages }
+    chat.eventsByTab = { main: [...events] }
+    chat.branchViewByTab = { main: { 1: 1 } }
+    chat.processingByTab = { main: false }
+
+    const { agentAPI } = await import("@/utils/api")
+    const detail = "This creature's harness owns its conversation history"
+    const editSpy = vi.spyOn(agentAPI, "editMessage").mockRejectedValue(
+      Object.assign(new Error("Request failed with status code 409"), {
+        response: { status: 409, data: { detail } },
+      }),
+    )
+
+    const result = await chat.editMessage(0, "edited main draft", {
+      tabId: "main",
+      turnIndex: 1,
+      userPosition: 0,
+      latestBranch: 1,
+    })
+
+    expect(result.ok).toBe(false)
+    expect(chat.branchOperationErrorByTab.main).toBe(detail)
+
+    editSpy.mockRestore()
+    chat._clearBranchResyncTimers()
+  })
+
+  it("falls back to the thrown error's message when no backend detail exists", async () => {
+    const chat = useChatStore()
+    chat._instanceId = "graph_1"
+    chat._instanceGraphId = "graph_1"
+    chat.tabs = ["main"]
+    chat.activeTab = "main"
+    const events = [
+      { type: "user_input", event_id: 1, content: "main draft", turn_index: 1, branch_id: 1 },
+      { type: "user_message", event_id: 2, content: "main draft", turn_index: 1, branch_id: 1 },
+      { type: "processing_end", event_id: 3, turn_index: 1, branch_id: 1 },
+    ]
+    chat.messagesByTab = { main: _replayEvents([], events).messages }
+    chat.eventsByTab = { main: [...events] }
+    chat.branchViewByTab = { main: { 1: 1 } }
+    chat.processingByTab = { main: false }
+
+    const { agentAPI } = await import("@/utils/api")
+    const editSpy = vi
+      .spyOn(agentAPI, "editMessage")
+      .mockRejectedValue(new Error("Request failed with status code 500"))
+
+    const result = await chat.editMessage(0, "edited main draft", {
+      tabId: "main",
+      turnIndex: 1,
+      userPosition: 0,
+      latestBranch: 1,
+    })
+
+    expect(result.ok).toBe(false)
+    expect(chat.branchOperationErrorByTab.main).toBe("Request failed with status code 500")
+
+    editSpy.mockRestore()
+    chat._clearBranchResyncTimers()
+  })
+
+  it("refuses edit/regenerate/rewind on tabs whose creature cannot edit history", async () => {
+    const chat = useChatStore()
+    chat._instanceId = "graph_1"
+    chat._instanceGraphId = "graph_1"
+    chat.tabs = ["main", "harness"]
+    chat.activeTab = "harness"
+    chat.capabilitiesByTab = { harness: { history_edit: false }, main: null }
+
+    expect(chat.historyEditSupported("harness")).toBe(false)
+    expect(chat.historyEditSupported("main")).toBe(true)
+    expect(chat.historyEditSupported("unknown")).toBe(true)
+    expect(chat.historyEditSupported(null)).toBe(true)
+
+    const { agentAPI } = await import("@/utils/api")
+    const editSpy = vi.spyOn(agentAPI, "editMessage").mockResolvedValue({})
+    const regenSpy = vi.spyOn(agentAPI, "regenerate").mockResolvedValue({})
+    const rewindSpy = vi.spyOn(agentAPI, "rewindTo").mockResolvedValue({})
+
+    const blocked = await chat.editMessage(0, "nope", { tabId: "harness" })
+    expect(blocked.ok).toBe(false)
+    expect(blocked.error).toContain("cannot edit")
+
+    const blockedRegen = await chat.regenerateLastResponse({ tabId: "harness" })
+    expect(blockedRegen.ok).toBe(false)
+    expect(blockedRegen.error).toContain("cannot regenerate")
+
+    await chat.rewindTo(0)
+    expect(chat.branchOperationErrorByTab.harness).toContain("cannot rewind")
+
+    expect(editSpy).not.toHaveBeenCalled()
+    expect(regenSpy).not.toHaveBeenCalled()
+    expect(rewindSpy).not.toHaveBeenCalled()
+
+    editSpy.mockRestore()
+    regenSpy.mockRestore()
+    rewindSpy.mockRestore()
+  })
+
+  it("rewind failures record a message without clearing an in-flight branch operation", async () => {
+    const chat = useChatStore()
+    chat._instanceId = "graph_1"
+    chat._instanceGraphId = "graph_1"
+    chat.tabs = ["main", "harness"]
+    chat.activeTab = "harness"
+    chat.capabilitiesByTab = { harness: { history_edit: false }, main: null }
+
+    // An edit is running on the same tab: its busy marker must survive
+    // both the rewind guard and a failed rewind call.
+    chat.branchOperationByTab = { harness: { kind: "edit", turnIndex: 1 } }
+    const busyBefore = chat.branchOperationByTab.harness
+
+    await chat.rewindTo(0)
+    expect(chat.branchOperationErrorByTab.harness).toContain("cannot rewind")
+    expect(chat.branchOperationByTab.harness).toBe(busyBefore)
+
+    const { agentAPI } = await import("@/utils/api")
+    const rewindSpy = vi.spyOn(agentAPI, "rewindTo").mockRejectedValue(
+      Object.assign(new Error("Request failed with status code 409"), {
+        response: { status: 409, data: { detail: "harness owns this conversation" } },
+      }),
+    )
+    chat.capabilitiesByTab = { harness: null }
+    chat.branchOperationErrorByTab.harness = null
+
+    await chat.rewindTo(0)
+    expect(chat.branchOperationErrorByTab.harness).toBe("harness owns this conversation")
+    expect(chat.branchOperationByTab.harness).toBe(busyBefore)
+
+    rewindSpy.mockRestore()
+  })
 })

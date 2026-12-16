@@ -64,7 +64,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_creature_build_input,
 )
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 
 logger = get_logger(__name__)
 
@@ -147,7 +147,13 @@ class TerrariumRuntimeAdapter:
         except (KeyError, FileNotFoundError) as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except ConflictError as e:
-            return {"error": {"kind": "conflict", "message": str(e)}}
+            # Coded conflicts carry their structured detail (code + data)
+            # so the caller can rebuild HistoryMutationConflictError.
+            error = {"kind": "conflict", "message": str(e)}
+            if isinstance(e, HistoryMutationConflictError):
+                error["code"] = e.code
+                error["data"] = e.data
+            return {"error": error}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
@@ -567,6 +573,7 @@ class TerrariumRuntimeAdapter:
                     "turn_index": msg.body.get("turn_index"),
                     "branch_view": msg.body.get("branch_view"),
                     "request_id": request_id,
+                    "on_busy": msg.body.get("on_busy", "reject"),
                 }
                 if target is not None:
                     kwargs["target"] = target
@@ -583,6 +590,7 @@ class TerrariumRuntimeAdapter:
                     "user_position": msg.body.get("user_position"),
                     "branch_view": msg.body.get("branch_view"),
                     "request_id": request_id,
+                    "on_busy": msg.body.get("on_busy", "reject"),
                 }
                 if target is not None:
                     kwargs["target"] = target

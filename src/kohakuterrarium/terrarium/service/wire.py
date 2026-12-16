@@ -40,6 +40,7 @@ from kohakuterrarium.core.config.serde import (
     unpack_agent_config,
 )
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.terrarium.drive.errors import (
     CrossNodeDriveNotSupportedError,
     DriveBackpressureError,
@@ -103,6 +104,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "token_usage": dict(c.token_usage),
         "context_tokens": c.context_tokens,
         "turn": c.turn,
+        "capabilities": dict(c.capabilities),
     }
 
 
@@ -130,6 +132,9 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         },
         context_tokens=int(d.get("context_tokens", 0) or 0),
         turn=d.get("turn"),
+        # Older workers omit capabilities; decode as "fully capable" so the
+        # UI keeps edit affordances visible rather than hiding them.
+        capabilities=normalize_capabilities(d.get("capabilities")),
     )
 
 

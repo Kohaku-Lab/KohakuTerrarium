@@ -73,7 +73,19 @@ async def refresh_remote_creature_meta(
         meta["is_privileged"] = bool(
             getattr(info, "is_privileged", meta.get("is_privileged", False))
         )
+        copy_capabilities_meta(meta, info)
         copy_usage_meta(meta, info)
+
+
+def copy_capabilities_meta(meta: dict[str, Any], info: Any) -> None:
+    """Cache a remote creature's ``capabilities`` flags if it declares any.
+
+    Older workers omit the field entirely; absence leaves the cached entry
+    untouched (readers treat a missing key as "fully capable").
+    """
+    caps = getattr(info, "capabilities", None)
+    if isinstance(caps, dict) and caps:
+        meta["capabilities"] = {str(k): bool(v) for k, v in caps.items()}
 
 
 def copy_usage_meta(meta: dict[str, Any], info: Any) -> None:
@@ -130,4 +142,5 @@ async def refresh_all_remote_creature_meta(
         meta["is_privileged"] = bool(
             getattr(info, "is_privileged", meta.get("is_privileged", False))
         )
+        copy_capabilities_meta(meta, info)
         copy_usage_meta(meta, info)

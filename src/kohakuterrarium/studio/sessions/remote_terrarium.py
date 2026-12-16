@@ -4,6 +4,7 @@ import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
 
+from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
@@ -126,6 +127,11 @@ async def start_remote_terrarium(
                 "creature_id": creature.creature_id,
                 "name": creature.name,
                 "home_node": on_node,
+                # CreatureInfo capabilities pass straight through; older
+                # workers omit the field and default to "fully capable".
+                "capabilities": normalize_capabilities(
+                    getattr(creature, "capabilities", None)
+                ),
             }
             for creature in creatures
         ],

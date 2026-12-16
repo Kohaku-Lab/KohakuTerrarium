@@ -162,6 +162,34 @@ class TestGetStatusBranches:
         out = c.get_status()
         assert out["session_id"] == "sid-x"
 
+    def test_status_advertises_history_edit_capability(self):
+        agent = _FakeAgent()
+        c = Creature(creature_id="c", name="alice", agent=agent)
+        out = c.get_status()
+        assert out["capabilities"] == {"history_edit": True}
+
+    def test_status_external_without_interface_has_no_history_edit(self):
+        agent = _FakeAgent()
+        type(agent).is_external_creature = True
+        try:
+            agent.supports = lambda interface: interface != "history_edit"
+            c = Creature(creature_id="c", name="alice", agent=agent)
+            out = c.get_status()
+            assert out["capabilities"] == {"history_edit": False}
+        finally:
+            del type(agent).is_external_creature
+
+    def test_status_external_declaring_interface_has_history_edit(self):
+        agent = _FakeAgent()
+        type(agent).is_external_creature = True
+        try:
+            agent.supports = lambda interface: interface == "history_edit"
+            c = Creature(creature_id="c", name="alice", agent=agent)
+            out = c.get_status()
+            assert out["capabilities"] == {"history_edit": True}
+        finally:
+            del type(agent).is_external_creature
+
     def test_status_session_store_load_fails(self):
         agent = _FakeAgent()
 

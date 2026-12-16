@@ -230,6 +230,7 @@ describe("instances store", () => {
           running: true,
           listen_channels: [],
           send_channels: [],
+          capabilities: { history_edit: false },
         },
         {
           name: "worker",
@@ -256,6 +257,9 @@ describe("instances store", () => {
     })
     expect(result.creatures[1].context_tokens).toBe(650)
     expect(result.creatures[0].token_usage).toBe(null)
+    // Capability flags survive the mapping; absent stays null (older backends).
+    expect(result.creatures[0].capabilities).toEqual({ history_edit: false })
+    expect(result.creatures[1].capabilities).toBe(null)
 
     expect(result.id).toBe("graph_team")
     expect(result.graph_id).toBe("graph_team")

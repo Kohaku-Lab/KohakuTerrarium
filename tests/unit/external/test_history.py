@@ -54,6 +54,17 @@ class TestHistoryEdits:
             )
         assert "not supported by this creature" in result.error
 
+    async def test_clear_mode_still_refuses(self):
+        """on_busy="clear" cannot clear a harness-owned conversation (g)."""
+        creature, _ = build()
+        async with creature:
+            await creature.run("x")
+            with pytest.raises(ExternalCreatureUnsupportedError):
+                await creature.regenerate_last_response(on_busy="clear")
+            with pytest.raises(ExternalCreatureUnsupportedError):
+                await creature.edit_and_rerun(0, "y", on_busy="clear")
+        assert len(creature.received) == 1
+
     async def test_declared_history_edit_uses_the_subclass(self):
         creature, _ = build(EditsHistory)
         await creature.regenerate_last_response()

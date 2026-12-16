@@ -12,6 +12,10 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypedDict
 
 from kohakuterrarium.core.token_ledger import token_snapshot
+from kohakuterrarium.external.access import (
+    creature_capabilities,
+    normalize_capabilities,
+)
 
 
 class _BranchExecutionResult(TypedDict, total=False):
@@ -94,6 +98,12 @@ class CreatureInfo:
     token_usage: dict[str, int] = field(default_factory=dict, compare=False)
     context_tokens: int = field(default=0, compare=False)
     turn: dict[str, str | None] | None = field(default=None, compare=False)
+    # ``history_edit`` False means the creature cannot mutate its conversation
+    # history (external harness without the ``history_edit`` interface). Cached
+    # telemetry, not identity: excluded from eq/hash.
+    capabilities: dict[str, bool] = field(
+        default_factory=lambda: normalize_capabilities(None), compare=False
+    )
 
 
 def _channel_message_to_dict(m: Any) -> dict[str, Any]:
@@ -154,6 +164,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         config_name=str(config_name or ""),
         token_usage=tokens["token_usage"],
         context_tokens=tokens["context_tokens"],
+        capabilities=creature_capabilities(agent),
     )
 
 

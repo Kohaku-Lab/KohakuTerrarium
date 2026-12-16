@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.remote_meta`."""
 
 from kohakuterrarium.studio.sessions.remote_meta import (
+    copy_capabilities_meta,
     copy_usage_meta,
     refresh_all_remote_creature_meta,
     refresh_remote_creature_meta,
@@ -25,6 +26,18 @@ def _info(**overrides) -> CreatureInfo:
     )
     fields.update(overrides)
     return CreatureInfo(**fields)
+
+
+def _bare_info(**overrides) -> object:
+    """A worker payload without ``capabilities`` (an older worker)."""
+
+    class _Older:
+        pass
+
+    older = _Older()
+    for key, value in overrides.items():
+        setattr(older, key, value)
+    return older
 
 
 class _Service:
@@ -55,6 +68,18 @@ class TestCopyUsageMeta:
         assert meta == {"token_usage": {"total": 5}, "context_tokens": 5}
 
 
+class TestCopyCapabilitiesMeta:
+    def test_copies_declared_capabilities(self):
+        meta: dict = {}
+        copy_capabilities_meta(meta, _info(capabilities={"history_edit": False}))
+        assert meta["capabilities"] == {"history_edit": False}
+
+    def test_missing_field_keeps_cached_state(self):
+        meta = {"capabilities": {"history_edit": False}}
+        copy_capabilities_meta(meta, _bare_info())
+        assert meta == {"capabilities": {"history_edit": False}}
+
+
 class TestRefreshCopiesUsage:
     async def test_single_session_refresh(self):
         registry = _registry()
@@ -67,3 +92,27 @@ class TestRefreshCopiesUsage:
         await refresh_all_remote_creature_meta(registry, _Service(_info()))
         assert registry["g1"]["token_usage"]["completion"] == 80
         assert registry["g1"]["context_tokens"] == 300
+
+
+class TestRefreshCopiesCapabilities:
+    async def test_single_session_refresh(self):
+        registry = _registry()
+        await refresh_remote_creature_meta(
+            registry, _Service(_info(capabilities={"history_edit": False})), "g1"
+        )
+        assert registry["g1"]["capabilities"] == {"history_edit": False}
+
+    async def test_fan_out_refresh(self):
+        registry = _registry()
+        await refresh_all_remote_creature_meta(
+            registry, _Service(_info(capabilities={"history_edit": False}))
+        )
+        assert registry["g1"]["capabilities"] == {"history_edit": False}
+
+    async def test_older_worker_payload_leaves_cache_untouched(self):
+        registry = _registry()
+        registry["g1"]["capabilities"] = {"history_edit": False}
+        service = _Service(_info())
+        service._info = _bare_info(creature_id="w1")
+        await refresh_all_remote_creature_meta(registry, service)
+        assert registry["g1"]["capabilities"] == {"history_edit": False}

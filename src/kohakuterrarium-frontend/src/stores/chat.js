@@ -47,9 +47,11 @@ import { useMessagesStore } from "@/stores/messages"
 import { useNotificationsStore } from "@/stores/notifications"
 import { useStatusStore } from "@/stores/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
+import { apiErrorDetail } from "@/utils/apiErrors"
 import { createHistoryPageController } from "@/stores/historyPageController"
 import { translate } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
+import { conflictCodeText } from "@/utils/i18n/locales/messageActions"
 import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
@@ -2252,6 +2254,14 @@ const _chatStoreOptions = {
      * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number}>}
      */
     modelByTab: {},
+    /** Per-creature backend capability flags, keyed by tab/source
+     * name, mirroring ``modelByTab``. ``history_edit === false``
+     * means the creature cannot mutate its conversation history
+     * (external harness creatures); a missing entry or a missing
+     * ``capabilities`` field means SUPPORTED (older backends).
+     * @type {Object<string, {history_edit?: boolean} | null>}
+     */
+    capabilitiesByTab: {},
     /** Real creature name behind the ``root`` tab alias (recipe
      *  terrariums), so source-keyed WS events also refresh the
      *  ``root`` entry. @type {string | null} */
@@ -2488,6 +2498,13 @@ const _chatStoreOptions = {
     activeModelInfo() {
       return this.activeCreatureInfo
     },
+    /** True when the tab's creature can mutate its conversation history
+     *  (edit / regenerate / rewind). Absent capabilities mean supported —
+     *  older backends and remote fallbacks never had the field. */
+    historyEditSupported: (state) => (tab) => {
+      if (!tab) return true
+      return state.capabilitiesByTab[tab]?.history_edit !== false
+    },
     /**
      * Canonical display form of the ACTIVE tab's model, preferring the
      * ``provider/name[@variations]`` identifier so every display surface
@@ -2660,6 +2677,7 @@ const _chatStoreOptions = {
       // privileged creature; mirror its entry and remember the real
       // name so source-keyed WS events refresh both.
       this.modelByTab = {}
+      this.capabilitiesByTab = {}
       this._rootSourceName = null
       for (const c of instance.creatures || []) {
         if (!c?.name) continue
@@ -2673,9 +2691,11 @@ const _chatStoreOptions = {
           compactThreshold: c.compact_threshold || 0,
         }
         this.modelByTab[c.name] = info
+        this.capabilitiesByTab[c.name] = c.capabilities || null
         if (c.is_root && instance.has_root) {
           this._rootSourceName = c.name
           this.modelByTab["root"] = { ...info }
+          this.capabilitiesByTab["root"] = c.capabilities || null
         }
       }
       this._adoptCreatureUsage(instance)
@@ -4128,6 +4148,14 @@ const _chatStoreOptions = {
             this.modelByTab["root"] = { ...(this.modelByTab["root"] || {}), ...info }
           }
         }
+        // Capability flags ride the same frame (older servers omit them,
+        // which keeps the previous per-tab value intact).
+        if (tab && data.capabilities) {
+          this.capabilitiesByTab[tab] = data.capabilities
+          if (tab === this._rootSourceName && this.tabs.includes("root")) {
+            this.capabilitiesByTab["root"] = data.capabilities
+          }
+        }
         // The global sessionInfo keeps tracking the PRIMARY (bound)
         // creature only — it is the fallback for tabs with no entry.
         const isPrimary =
@@ -4921,11 +4949,52 @@ const _chatStoreOptions = {
     },
 
     _failBranchOperation(tab, error) {
-      const message =
-        error instanceof Error ? error.message : String(error || "Branch operation failed")
+      const message = this._localizedBranchError(error)
       this.branchOperationByTab[tab] = null
       this.branchOperationErrorByTab[tab] = message
       return message
+    },
+
+    /** Localized text for a 409 object detail whose ``code`` is a known
+     *  "clear the way" conflict code; otherwise ``apiErrorDetail``. */
+    _localizedBranchError(error) {
+      const detail = error?.response?.data?.detail
+      const code = detail && typeof detail === "object" ? detail.code : null
+      const text = conflictCodeText(this._currentLocale(), code)
+      if (text) return text
+      return apiErrorDetail(error, "Branch operation failed")
+    },
+
+    _currentLocale() {
+      const locale = useLocaleStore()
+      return locale.current || "en"
+    },
+
+    /** Waiting-feedback phase for a branch operation being submitted:
+     *  "stopping" when a turn is streaming, else null (plain starting). */
+    _initialBranchPhase(tab) {
+      if (tab && this.processingByTab[tab]) return "stopping"
+      return null
+    },
+
+    _rollbackRegenerateOptimistic(tab, ctx) {
+      const {
+        optimisticApplied,
+        previousEvents,
+        previousBranchView,
+        previousStreaming,
+        previousProcessing,
+      } = ctx
+      if (optimisticApplied && tab) {
+        if (previousEvents == null) delete this.eventsByTab[tab]
+        else this._setEvents(tab, previousEvents)
+        if (previousBranchView != null) this.branchViewByTab[tab] = previousBranchView
+        else delete this.branchViewByTab[tab]
+        if (previousStreaming != null) this._streamingBranchByTab[tab] = previousStreaming
+        else delete this._streamingBranchByTab[tab]
+        this.processingByTab[tab] = previousProcessing
+        this._rebuildMessages(tab)
+      }
     },
 
     _reconcileBranchOperation(tab, turnIndex, branchId, requestId = null, prediction = null) {
@@ -5070,6 +5139,14 @@ const _chatStoreOptions = {
           "This tab cannot start a branch operation",
         )
       }
+      if (!this.historyEditSupported(tab)) {
+        return this._branchOperationResult(
+          false,
+          tab,
+          null,
+          "This creature cannot regenerate its conversation history",
+        )
+      }
       const owner = this._branchOpOwner(tab)
       this._markBranchResyncPending(tab, { baselineFromCache: true })
       const msgs = this.messagesByTab[tab] || []
@@ -5123,6 +5200,9 @@ const _chatStoreOptions = {
         tab && this.branchViewByTab[tab] ? { ...this.branchViewByTab[tab] } : null
       const previousStreaming = tab ? this._streamingBranchByTab[tab] : null
       const previousProcessing = !!this.processingByTab[tab]
+      // Waiting-phase probe must run BEFORE the optimistic injection sets
+      // processing/streaming state (otherwise every regen reads "stopping").
+      const initialPhase = this._initialBranchPhase(tab)
       // Optimistic branch promotion: when we know the turn AND its
       // current latest branch, synthesise placeholder events into the
       // event log so the navigator promotes to <N+1/N+1> immediately
@@ -5163,7 +5243,7 @@ const _chatStoreOptions = {
       const requestId = owner.requestId
       this._setBranchOperation(tab, {
         type: "regenerate",
-        phase: "starting",
+        phase: initialPhase || "starting",
         turnIndex: resolvedTurnIndex,
         predictedBranch,
         requestId,
@@ -5191,6 +5271,7 @@ const _chatStoreOptions = {
             branchView,
             requestId,
             locator: targetUserMsg?.locator,
+            onBusy: "clear",
           })
         } catch (e) {
           // A dead view must not roll back or resync against new state.
@@ -5205,16 +5286,13 @@ const _chatStoreOptions = {
           }
           console.warn("Failed to regenerate:", e)
           delete this._branchResyncPendingByTab[tab]
-          if (optimisticApplied && tab) {
-            if (previousEvents == null) delete this.eventsByTab[tab]
-            else this._setEvents(tab, previousEvents)
-            if (previousBranchView != null) this.branchViewByTab[tab] = previousBranchView
-            else delete this.branchViewByTab[tab]
-            if (previousStreaming != null) this._streamingBranchByTab[tab] = previousStreaming
-            else delete this._streamingBranchByTab[tab]
-            this.processingByTab[tab] = previousProcessing
-            this._rebuildMessages(tab)
-          }
+          this._rollbackRegenerateOptimistic(tab, {
+            optimisticApplied,
+            previousEvents,
+            previousBranchView,
+            previousStreaming,
+            previousProcessing,
+          })
           if (e?.superseded) {
             this.branchOperationByTab[tab] = null
             return this._branchOpSuperseded(tab)
@@ -5288,6 +5366,13 @@ const _chatStoreOptions = {
         return this._branchOperationResult(false, tab, null, "No message selected")
       if (tab?.startsWith("ch:"))
         return this._branchOperationResult(false, tab, null, "Channel messages cannot be edited")
+      if (!this.historyEditSupported(tab))
+        return this._branchOperationResult(
+          false,
+          tab,
+          null,
+          "This creature cannot edit its conversation history",
+        )
       if (this.branchOperationByTab[tab]) {
         return this._branchOperationResult(
           false,
@@ -5338,6 +5423,9 @@ const _chatStoreOptions = {
         tab && this.branchViewByTab[tab] ? { ...this.branchViewByTab[tab] } : null
       const previousStreaming = tab ? this._streamingBranchByTab[tab] : null
       const previousProcessing = tab ? !!this.processingByTab[tab] : false
+      // Waiting-phase probe must run BEFORE the optimistic splice trims
+      // the trailing rows.
+      const initialPhase = this._initialBranchPhase(tab)
       // Optimistic branch promotion: predict the new branch_id and
       // splice synthetic events so the navigator flips to <N+1/N+1>
       // BEFORE the API round-trip. ``latestBranch`` came from the
@@ -5394,7 +5482,7 @@ const _chatStoreOptions = {
       const requestId = owner.requestId
       this._setBranchOperation(tab, {
         type: "edit",
-        phase: "starting",
+        phase: initialPhase || "starting",
         turnIndex,
         predictedBranch,
         requestId,
@@ -5420,6 +5508,7 @@ const _chatStoreOptions = {
             attachments: Array.isArray(target.attachments) ? target.attachments : [],
             requestId,
             locator,
+            onBusy: "clear",
           })
         } catch (e) {
           // A dead view must not roll back or resync against new state.
@@ -5506,6 +5595,13 @@ const _chatStoreOptions = {
       if (!this._instanceId) return
       const tab = this.activeTab
       if (!tab || tab.startsWith("ch:")) return
+      // Rewind failures only record a message; going through
+      // ``_failBranchOperation`` would clear the busy marker of an
+      // edit/regenerate still running on the same tab.
+      if (!this.historyEditSupported(tab)) {
+        this.branchOperationErrorByTab[tab] = "This creature cannot rewind its conversation history"
+        return
+      }
       try {
         const { agentAPI } = await import("@/utils/api")
         const [sid, cid] = [this._instanceGraphId, tab]
@@ -5513,6 +5609,7 @@ const _chatStoreOptions = {
         await this._resyncHistory(tab)
       } catch (e) {
         console.warn("Failed to rewind:", e)
+        this.branchOperationErrorByTab[tab] = apiErrorDetail(e)
       }
     },
 
@@ -6565,6 +6662,7 @@ const _chatStoreOptions = {
         homeNode: "_host",
       }
       this.modelByTab = {}
+      this.capabilitiesByTab = {}
       this._rootSourceName = null
       const statusStore = useStatusStore(scopeOfStoreId(this.$id))
       statusStore.reset()

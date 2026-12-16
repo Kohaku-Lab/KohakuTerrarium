@@ -68,6 +68,42 @@ class TestNoFlags:
         }
 
 
+class TestNormalizeCapabilities:
+    def test_missing_or_invalid_means_fully_capable(self):
+        assert access.normalize_capabilities(None) == {"history_edit": True}
+        assert access.normalize_capabilities({}) == {"history_edit": True}
+        assert access.normalize_capabilities("nonsense") == {"history_edit": True}
+
+    def test_known_keys_coerced_to_bool_and_fresh_copy(self):
+        raw = {"history_edit": 0}
+        out = access.normalize_capabilities(raw)
+        assert out == {"history_edit": False}
+        out["history_edit"] = True
+        assert raw["history_edit"] == 0
+
+    def test_extra_flags_pass_through(self):
+        assert access.normalize_capabilities({"history_edit": True, "other": 1}) == {
+            "history_edit": True,
+            "other": True,
+        }
+
+
+class TestHistoryEditCapability:
+    def test_plain_agent_can_edit_history(self, kt_home):
+        _, plain, _ = _setup(kt_home)
+        assert access.supports_history_edit(plain) is True
+
+    def test_external_without_interface_cannot(self, kt_home):
+        external, _, _ = _setup(kt_home)
+        assert access.supports_history_edit(external) is False
+
+    def test_external_declaring_interface_can(self, kt_home):
+        _, _, fakes = _setup(kt_home)
+        editing = fakes.FakeHarness(AgentConfig(name="ed"), **_io())
+        editing.interfaces = frozenset({"converse", "history_edit"})
+        assert access.supports_history_edit(editing) is True
+
+
 class TestExclusiveModels:
     def test_a_normal_creature_is_refused(self, kt_home):
         _, plain, _ = _setup(kt_home, exclusive_models=True)

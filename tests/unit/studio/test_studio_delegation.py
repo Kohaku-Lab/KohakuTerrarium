@@ -164,12 +164,21 @@ def _attach_chat_agent(engine, creature_id="alice"):
     control surface, recording forwarded args for observation. Mutating
     the existing agent keeps its lifecycle attrs intact for teardown."""
     agent = engine.get_creature(creature_id).agent
-    recorder = SimpleNamespace(regenerate_args=None, edit_args=None, rewind_args=None)
+    recorder = SimpleNamespace(
+        regenerate_args=None, edit_args=None, rewind_args=None, mutation_policy=None
+    )
     agent.conversation_history = [{"role": "user", "content": "hi"}]
     agent.session_store = None
 
-    async def _regen(*, turn_index=None, branch_view=None, request_id=None):
+    async def _regen(
+        *,
+        turn_index=None,
+        branch_view=None,
+        request_id=None,
+        on_busy="reject",
+    ):
         recorder.regenerate_args = (turn_index, branch_view, request_id)
+        recorder.mutation_policy = (on_busy,)
 
     async def _edit(
         idx,
@@ -179,8 +188,10 @@ def _attach_chat_agent(engine, creature_id="alice"):
         user_position=None,
         branch_view=None,
         request_id=None,
+        on_busy="reject",
     ):
         recorder.edit_args = (idx, content, request_id)
+        recorder.mutation_policy = (on_busy,)
         return True
 
     async def _rewind(idx):
@@ -202,6 +213,8 @@ class TestSessionsChatControlForward:
         assert result["status"] == "completed"
         assert result["request_id"]
         assert agent.regenerate_args == (None, None, result["request_id"])
+        # Default on_busy flows through to the agent untouched.
+        assert agent.mutation_policy == ("reject",)
 
     async def test_edit_message_forwards_idx_and_content_and_returns_result(
         self, studio_engine

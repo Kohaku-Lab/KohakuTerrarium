@@ -8,6 +8,7 @@ from typing import Any, Awaitable
 
 from kohakuterrarium.errors import (
     ConflictError,
+    HistoryMutationConflictError,
     InvalidRequestError,
     ShutdownIncompleteError,
 )
@@ -41,8 +42,9 @@ async def wait_for_turn_completion(
     try:
         await asyncio.wait_for(asyncio.shield(completion), timeout=timeout)
     except asyncio.TimeoutError as exc:
-        raise ConflictError(
-            "The previous turn is still finishing; retry after it stops"
+        raise HistoryMutationConflictError(
+            "The previous turn is still finishing; retry after it stops",
+            code="turn_finishing",
         ) from exc
 
 

@@ -128,6 +128,36 @@ def creature_class_id(agent: Any) -> str | None:
     return None
 
 
+def supports_history_edit(agent: Any) -> bool:
+    """Whether ``agent`` can edit its conversation history (regenerate / edit / rewind).
+
+    Normal agents own KT-side history and always can; an external creature can
+    only when it declares the ``history_edit`` interface.
+    """
+    if not _is_external(agent):
+        return True
+    supports = getattr(agent, "supports", None)
+    if not callable(supports):
+        return False
+    return bool(supports("history_edit"))
+
+
+def creature_capabilities(agent: Any) -> dict[str, bool]:
+    """The capability flags a creature listing advertises for its agent."""
+    return {"history_edit": supports_history_edit(agent)}
+
+
+def normalize_capabilities(raw: Any) -> dict[str, bool]:
+    """A fresh capabilities dict, fully capable when ``raw`` is unusable.
+
+    Unknown shapes normalize to ``{"history_edit": True}`` (the safe default:
+    UIs keep edit affordances visible); known keys are coerced to ``bool``.
+    """
+    if not isinstance(raw, dict) or not raw:
+        return {"history_edit": True}
+    return {str(key): bool(value) for key, value in raw.items()}
+
+
 def selection_status(agent: Any) -> dict[str, str | None]:
     """``creature_class`` and ``locked_backend`` of ``agent`` for status payloads."""
     locks = _locks_of(agent)

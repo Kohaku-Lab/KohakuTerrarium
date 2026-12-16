@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 from kohakuterrarium.studio.sessions.creature import ctl as creature_ctl
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -25,6 +25,8 @@ async def interrupt_creature(
     try:
         await creature_ctl.interrupt(service, session_id, cid)
         return {"status": "interrupted"}
+    except HistoryMutationConflictError as exc:
+        raise HTTPException(409, exc.detail()) from exc
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except KeyError:

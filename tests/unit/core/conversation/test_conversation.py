@@ -644,3 +644,89 @@ class TestSealing:
         restored = Conversation.from_json(conv.to_json())
         assert not restored.sealed
         restored.append("user", "y")
+
+
+# ── PR3: background-job ack model on the wire ────────────────────
+
+
+class TestPR3BackgroundAckOnWire:
+    """A backgrounded tool call answers its slot immediately with a final
+    ack; the real result later arrives as a separate user-role message."""
+
+    def _bg_conversation(self) -> Conversation:
+        c = Conversation()
+        c.append("user", "start a long job")
+        c.append(
+            "assistant",
+            "",
+            tool_calls=[{"id": "call_bg", "type": "function"}],
+        )
+        c.append(
+            "tool",
+            "[bash running in background as job tool_x. "
+            "The result will arrive as a separate message.]",
+            tool_call_id="call_bg",
+            name="bash",
+            metadata={"job_id": "tool_x", "tool_result_phase": "final"},
+        )
+        c.append("assistant", "noted, I'll continue other work")
+        c.append(
+            "user",
+            "[Tool bash completed]\nthe long job's real output",
+        )
+        return c
+
+    def test_openai_messages_valid_after_bg_ack_and_late_result(self):
+        msgs = self._bg_conversation().to_messages()
+        roles = [m["role"] for m in msgs]
+        # The call's slot is closed by the ack (tool follows the call).
+        assert roles.count("tool") == 1
+        tool = next(m for m in msgs if m["role"] == "tool")
+        assert tool["tool_call_id"] == "call_bg"
+        # The late result is an ordinary user message — nothing orphaned.
+        sanitizer = Conversation.sanitize_orphan_tool_pairs(msgs)
+        assert len(sanitizer) == len(msgs)
+
+    def test_conversation_is_valid_for_providers(self):
+        c = self._bg_conversation()
+        # Unanswered native call must not exist.
+        assert c.unanswered_tool_call("call_bg") is None
+        # Round trip preserves the model.
+        recovered = Conversation.from_json(c.to_json())
+        recovered_roles = [m.role for m in recovered.get_messages()]
+        assert recovered_roles == [
+            "user",
+            "assistant",
+            "tool",
+            "assistant",
+            "user",
+        ]
+
+    def test_codex_pairing_fixes_nothing(self):
+        from kohakuterrarium.llm.codex.format import fix_tool_call_pairing
+
+        msgs = self._bg_conversation().to_messages()
+        items: list[dict] = []
+        for msg in msgs:
+            role = msg.get("role")
+            if role == "assistant":
+                items.extend(
+                    {
+                        "type": "function_call",
+                        "call_id": tc["id"],
+                        "name": "bash",
+                        "arguments": "{}",
+                    }
+                    for tc in msg.get("tool_calls", [])
+                )
+            elif role == "tool":
+                items.append(
+                    {
+                        "type": "function_call_output",
+                        "call_id": msg["tool_call_id"],
+                        "output": msg["content"],
+                    }
+                )
+        fixed = fix_tool_call_pairing(items)
+        # The single call already has its output; nothing added or dropped.
+        assert fixed == items

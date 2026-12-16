@@ -12,6 +12,7 @@ from typing import Any
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium, stop as _stop
+from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
@@ -236,6 +237,9 @@ async def start_creature(
         "llm_name": str(getattr(info, "llm_name", "") or ""),
         "is_privileged": bool(getattr(info, "is_privileged", False)),
         "running": bool(defaults) or info.is_running,
+        # Cached capability flags keep remote listings informative without
+        # a live status fetch; older workers omit the field.
+        "capabilities": normalize_capabilities(getattr(info, "capabilities", None)),
     }
     logger.info(
         "Remote creature session started",
@@ -258,6 +262,9 @@ async def start_creature(
                 "model": getattr(info, "model", "") or "",
                 # The canonical LLM identifier takes precedence over the display model.
                 "llm_name": getattr(info, "llm_name", "") or "",
+                "capabilities": normalize_capabilities(
+                    getattr(info, "capabilities", None)
+                ),
             }
         ],
         channels=[],
@@ -558,6 +565,7 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
                     "is_privileged": bool(meta.get("is_privileged", False)),
                     "token_usage": dict(meta.get("token_usage") or {}),
                     "context_tokens": int(meta.get("context_tokens", 0) or 0),
+                    "capabilities": normalize_capabilities(meta.get("capabilities")),
                 }
             ],
             channels=[],
@@ -857,6 +865,7 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
                 "llm_name": str(meta.get("llm_name", "") or ""),
                 "token_usage": dict(meta.get("token_usage") or {}),
                 "context_tokens": int(meta.get("context_tokens", 0) or 0),
+                "capabilities": normalize_capabilities(meta.get("capabilities")),
             }
         ]
     raise KeyError(f"session {session_id!r} not found")

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { LOCALE_DISPLAY_NAMES } from "@/stores/locale"
 
+import { conflictCodeText } from "./i18n/locales/messageActions"
+
 import {
   translate,
   translateDriveRegistrationDescription,
@@ -12,6 +14,36 @@ import {
 } from "./i18n"
 
 describe("i18n helpers", () => {
+  it("localizes every clear-the-way conflict code in en/zh-CN/zh-TW", () => {
+    const codes = [
+      "turn_active",
+      "input_queued",
+      "compaction_running",
+      "jobs_running",
+      "interrupt_settling",
+      "turn_finishing",
+      "paused",
+      "not_running",
+    ]
+    for (const locale of ["en", "zh-CN", "zh-TW"]) {
+      for (const code of codes) {
+        const text = conflictCodeText(locale, code)
+        expect(text, `${locale}/${code}`).toBeTruthy()
+        expect(text).not.toBe(`chat.conflict.${code}`)
+      }
+    }
+    expect(conflictCodeText("en", "unknown_code")).toBe(null)
+    expect(conflictCodeText("en", null)).toBe(null)
+    // Unlisted locales fall back to English text.
+    expect(conflictCodeText("fr", "turn_active")).toBe(conflictCodeText("en", "turn_active"))
+  })
+
+  it("translates the PR2 waiting-phase keys", () => {
+    for (const locale of ["zh-CN", "zh-TW"]) {
+      expect(translate(locale, "chat.phase.stopping")).not.toBe("chat.phase.stopping")
+    }
+  })
+
   it("translates plain string keys", () => {
     expect(translate("zh-CN", "common.settings")).toBe("设置")
     expect(translate("zh-TW", "common.settings")).toBe("設定")

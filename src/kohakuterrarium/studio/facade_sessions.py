@@ -236,6 +236,7 @@ class _SessionsChat:
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> dict[str, Any]:
         return await _session_chat.regenerate(
             self._studio._service,
@@ -245,6 +246,7 @@ class _SessionsChat:
             branch_view=branch_view,
             request_id=request_id,
             target=target,
+            on_busy=on_busy,
         )
 
     async def edit_message(
@@ -259,6 +261,7 @@ class _SessionsChat:
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> dict[str, Any]:
         return await _session_chat.edit_message(
             self._studio._service,
@@ -271,6 +274,7 @@ class _SessionsChat:
             branch_view=branch_view,
             request_id=request_id,
             target=target,
+            on_busy=on_busy,
         )
 
     async def rewind(self, session_id: str, creature_id: str, msg_idx: int) -> None:

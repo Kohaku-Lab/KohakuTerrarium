@@ -241,6 +241,56 @@ describe("chat store — websocket ownership", () => {
     expect(chat.modelByTab.root.llmName).toBe("p/root")
   })
 
+  it("seeds capabilitiesByTab from the roster including the root alias copy", async () => {
+    const values = new Map()
+    vi.stubGlobal("localStorage", {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
+      removeItem: (key) => values.delete(key),
+    })
+    const sockets = installFakeWebSocket()
+    const history = vi
+      .spyOn(terrariumAPI, "getHistory")
+      .mockResolvedValue({ messages: [], events: [] })
+    vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
+      session_id: "graph_caps",
+      name: "caps",
+      has_root: true,
+      creatures: [
+        {
+          name: "gamma",
+          creature_id: "gamma",
+          is_privileged: false,
+          running: true,
+          capabilities: { history_edit: false },
+        },
+        {
+          name: "root",
+          creature_id: "root",
+          is_privileged: true,
+          llm_name: "p/root",
+          capabilities: { history_edit: true },
+        },
+        { name: "legacy", creature_id: "legacy", is_privileged: false, running: true },
+      ],
+      channels: [],
+    })
+    const chat = useChatStore()
+    chat.initForInstance(await useInstancesStore().fetchOne("graph_caps"))
+    sockets[0].readyState = 1
+    sockets[0].send = vi.fn()
+    sockets[0].onopen()
+    await vi.waitFor(() => expect(history).toHaveBeenCalled())
+
+    expect(chat.capabilitiesByTab.gamma).toEqual({ history_edit: false })
+    expect(chat.capabilitiesByTab.legacy).toBe(null)
+    expect(chat.historyEditSupported("gamma")).toBe(false)
+    // The root alias mirrors the privileged creature's entry.
+    expect(chat.capabilitiesByTab.root).toEqual({ history_edit: true })
+    expect(chat.historyEditSupported("root")).toBe(true)
+    expect(chat.historyEditSupported("legacy")).toBe(true)
+  })
+
   it("stores the socket raw, closes the previous owner, and rejects all stale callbacks", async () => {
     const sockets = installFakeWebSocket()
     const chat = useChatStore()
@@ -2322,6 +2372,50 @@ describe("chat store — background result banner", () => {
     expect(banners).toHaveLength(1)
     expect(banners[0].label).toBe("grep[1], explore[2]")
   })
+
+  it("a promoted job's late tool_done updates the running card by job_id and the banner lands separately", () => {
+    // Claude-Code-model promotion: the tool slot is closed server-side
+    // with an immediate ack conversation message (never a tool_done
+    // activity), so the live card stays "running" until the late
+    // tool_done arrives and is applied to the SAME part via job_id.
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.activeTab = "main"
+    chat._handleActivity("main", {
+      activity_type: "tool_start",
+      name: "bash",
+      job_id: "job_p1",
+      args: { cmd: "sleep 5" },
+    })
+    chat._handleActivity("main", {
+      activity_type: "task_promoted",
+      job_id: "job_p1",
+    })
+    let part = chat.messagesByTab.main.flatMap((m) => m.parts || []).find((p) => p.type === "tool")
+    expect(part.status).toBe("running")
+    expect(chat.runningJobs.job_p1.promotable).toBe(false)
+
+    chat._handleActivity("main", {
+      activity_type: "tool_done",
+      name: "bash",
+      job_id: "job_p1",
+      result: "final output",
+    })
+    chat._handleActivity("main", {
+      activity_type: "background_result",
+      job_id: "job_p1",
+      kind: "tool",
+      label: "bash[p1]",
+    })
+
+    part = chat.messagesByTab.main.flatMap((m) => m.parts || []).find((p) => p.type === "tool")
+    expect(part.status).toBe("done")
+    expect(part.result).toBe("final output")
+    expect(chat.runningJobCountForTab("main")).toBe(0)
+    const banner = chat.messagesByTab.main.find((m) => m.role === "bg_result")
+    expect(banner).toBeTruthy()
+    expect(banner.jobId).toBe("job_p1")
+  })
 })
 
 describe("chat store — compact round handling", () => {
@@ -2983,6 +3077,36 @@ describe("chat store — per-creature model info", () => {
     chat._handleActivity("bob", { activity_type: "session_info", context_window: null })
     expect(chat.modelByTab.bob.contextWindow).toBe(null)
     expect(chat.modelByTab.bob.maxContext).toBe(200000)
+  })
+
+  it("syncs capabilitiesByTab from session_info frames, root copy included, absent keeps value", () => {
+    const chat = useChatStore()
+    chat.tabs = ["root", "gamma"]
+    chat.activeTab = "gamma"
+    chat._rootSourceName = "kohaku"
+    chat.capabilitiesByTab = { gamma: null, kohaku: null, root: null }
+
+    // Frame WITH capabilities replaces the per-tab entry (and the root
+    // alias mirrors the emitting creature).
+    chat._handleActivity("gamma", {
+      activity_type: "session_info",
+      capabilities: { history_edit: false },
+    })
+    expect(chat.capabilitiesByTab.gamma).toEqual({ history_edit: false })
+    expect(chat.historyEditSupported("gamma")).toBe(false)
+
+    chat._handleActivity("kohaku", {
+      activity_type: "session_info",
+      capabilities: { history_edit: true },
+    })
+    expect(chat.capabilitiesByTab.root).toEqual({ history_edit: true })
+    expect(chat.historyEditSupported("root")).toBe(true)
+
+    // Frame WITHOUT capabilities keeps the previous per-tab value
+    // (older servers omit the field).
+    chat._handleActivity("gamma", { activity_type: "session_info", model: "m2" })
+    expect(chat.capabilitiesByTab.gamma).toEqual({ history_edit: false })
+    expect(chat.historyEditSupported("gamma")).toBe(false)
   })
 
   it("keeps config identity with the active creature tab", () => {

@@ -105,6 +105,20 @@ class TestSessionInfoFrame:
         assert frame["token_usage"]["total"] == 0
         assert frame["context_tokens"] == 0
 
+    def test_carries_history_edit_capability_for_a_plain_agent(self):
+        frame = session_info_frame(self._creature())
+        assert frame["capabilities"] == {"history_edit": True}
+
+    def test_carries_no_history_edit_for_external_without_interface(self):
+        creature = self._creature()
+        type(creature.agent).is_external_creature = True
+        try:
+            creature.agent.supports = lambda interface: interface != "history_edit"
+            frame = session_info_frame(creature)
+            assert frame["capabilities"] == {"history_edit": False}
+        finally:
+            del type(creature.agent).is_external_creature
+
 
 class TestTokenFramePassthrough:
     def test_running_totals_reach_the_client(self):

@@ -291,6 +291,8 @@ function _mapSession(data) {
     context_tokens: c.context_tokens || 0,
     listen_channels: c.listen_channels || [],
     send_channels: c.send_channels || [],
+    // Backend capability flags; absent means SUPPORTED (older backends).
+    capabilities: c.capabilities || null,
     is_root: i === rootIndex,
     // Per-creature lab cluster site; fall back to session-level home.
     home_node: c.home_node || sessionHome,

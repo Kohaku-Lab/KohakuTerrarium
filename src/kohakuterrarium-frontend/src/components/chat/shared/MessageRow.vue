@@ -116,6 +116,10 @@
       </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
       <p v-if="editError || branchOperationError" class="mt-1 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ editError || branchOperationError }}</p>
+      <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 text-sm text-warm-500 dark:text-warm-400 flex items-center gap-2" data-testid="branch-waiting-phase">
+        <span class="i-carbon-circle-dash animate-spin text-xs" />
+        <span>{{ waitingPhaseLabel }}</span>
+      </p>
     </div>
     <MessageDecorators position="footer" :message="messageInfo" />
     <!-- Hover actions for user messages -->
@@ -135,7 +139,7 @@
       <button class="msg-action-btn" title="Copy" aria-label="Copy message" @click="copyMessage">
         <span class="i-carbon-copy text-xs" />
       </button>
-      <button class="msg-action-btn" title="Edit & rerun" aria-label="Edit and rerun message" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
+      <button v-if="historyEditSupported" class="msg-action-btn" title="Edit & rerun" aria-label="Edit and rerun message" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
         <span class="i-carbon-edit text-xs" />
       </button>
       <ActionButtons target="message" role="user" :context="actionContext" button-class="msg-action-btn" />
@@ -175,8 +179,9 @@
       <!-- Regenerate: opens a new branch of this turn. Always visible
            on assistant messages — the previous duplicate "Retry"
            button was identical and only hid the affordance when an
-           interrupt left the turn in a non-"last" state. -->
-      <button class="msg-action-btn" title="Regenerate" aria-label="Regenerate response" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
+           interrupt left the turn in a non-"last" state. Hidden when
+           the tab's creature cannot mutate history (harness creatures). -->
+      <button v-if="historyEditSupported" class="msg-action-btn" title="Regenerate" aria-label="Regenerate response" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew text-xs" />
       </button>
       <ActionButtons target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
@@ -354,6 +359,10 @@ function renderSharedContentPart(part) {
 const chat = inject("chatStore", null) || useChatStore()
 const canvasStore = inject("canvasStore", null) || useCanvasStore()
 const messageTab = computed(() => props.tabId || chat.activeTab)
+// History-mutating affordances (Edit & rerun, Regenerate) require a creature
+// whose backend can edit its conversation history; read-only branch
+// navigation below stays visible either way.
+const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))
 
 // Phase B UI event reply: route through the host seam so the VS Code webview
@@ -413,7 +422,12 @@ const senderHomeNode = computed(() => resolveHomeNode(props.message))
 const siteChipNode = computed(() => (renderSiteChip ? renderSiteChip(senderHomeNode.value) : null))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
-const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, copyMessage, copyAssistantText, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copyMessage, copyAssistantText, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+
+const waitingPhaseLabel = computed(() => {
+  if (branchOperationPhase.value === "stopping") return t("chat.phase.stopping")
+  return ""
+})
 </script>
 
 <style scoped>

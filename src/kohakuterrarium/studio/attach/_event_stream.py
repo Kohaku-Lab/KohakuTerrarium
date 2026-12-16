@@ -15,6 +15,7 @@ from kohakuterrarium.core.token_ledger import (
     model_context_window,
     token_snapshot,
 )
+from kohakuterrarium.external.access import creature_capabilities
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -84,6 +85,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "compact_threshold": compact_at,
         "token_usage": tokens["token_usage"],
         "context_tokens": tokens["context_tokens"],
+        "capabilities": creature_capabilities(agent),
         "model_recovery": model_recovery_snapshot(agent),
         "branch_view": encode_branch_view(selected_branch_view(agent)),
         "ts": time.time(),

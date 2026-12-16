@@ -93,6 +93,13 @@ class AgentEventLoopMixin:
         # Warm-pause gate for the consumer: set = draining, cleared = paused.
         self._consumer_resume = asyncio.Event()
         self._consumer_resume.set()
+        # "Clear the way" hold for edit / regenerate: while set, the consumer
+        # parks before draining so a history mutation can install its rerun
+        # envelope at the inbox front. ``_consumer_quiescent`` is set while the
+        # consumer is parked at the top of the loop with nothing drained in
+        # hand — the signal a clear flow awaits before enqueueing its rerun.
+        self._consumer_hold: asyncio.Event | None = None
+        self._consumer_quiescent = asyncio.Event()
         # A trigger's drained backlog stashed by ``admit_ready_events`` and
         # flushed onto the inbox right after its primary (UXI-08b).
         self._trigger_backlog_stash: list[TriggerEvent] = []
@@ -137,10 +144,14 @@ class AgentEventLoopMixin:
         The only park is ``inbox.wait_nonempty()`` (woken by ``put``) plus
         the warm-pause gate; both re-checked each loop so an event landing
         at any boundary is never lost and a paused agent processes nothing
-        until resume."""
+        until resume. A ``_consumer_hold`` ("clear the way" for edit /
+        regenerate) parks the consumer BEFORE it drains, and re-queues any
+        runs already drained into the local batch back to the inbox front
+        so the mutation can install its rerun envelope ahead of them."""
         batch: list[EventEnvelope] = []
         try:
             while self._running:
+                self._consumer_quiescent.set()
                 await self._consumer_resume.wait()
                 if not self._running:
                     break
@@ -162,6 +173,12 @@ class AgentEventLoopMixin:
                 # queue may hold events while paused; they drain on resume).
                 if not self._consumer_resume.is_set():
                     continue
+                if self._consumer_hold is not None:
+                    self._consumer_quiescent.set()
+                    await self._consumer_hold.wait()
+                    self._consumer_quiescent.clear()
+                    continue
+                self._consumer_quiescent.clear()
                 batch = self._event_inbox.drain_all()
                 for run in segment_stackable(batch):
                     while self._running:
@@ -181,6 +198,10 @@ class AgentEventLoopMixin:
                     if not self._running:
                         self._reject_run(run, status="rejected")
                         continue
+                    if self._consumer_hold is not None:
+                        remaining = self._requeue_in_front(batch, run)
+                        batch = remaining
+                        break
                     try:
                         await self._run_turn_for_batch(run)
                     except asyncio.CancelledError:
@@ -195,6 +216,24 @@ class AgentEventLoopMixin:
         finally:
             self._reject_run(batch)
             self._drain_and_reject_inbox()
+
+    def _requeue_in_front(
+        self, batch: list[EventEnvelope], run: list[EventEnvelope]
+    ) -> list[EventEnvelope]:
+        """Return ``run`` and everything after it to the inbox front, order kept.
+
+        The consumer must never park on the hold while still holding drained
+        envelopes: a rerun envelope installed at the front while it parks
+        must run before every re-queued run."""
+        start = len(batch)
+        if run:
+            first = run[0]
+            for i, env in enumerate(batch):
+                if env is first:
+                    start = i
+                    break
+        self._event_inbox.put_front(batch[start:])
+        return []
 
     async def _run_turn_for_batch(self, run: list[EventEnvelope]) -> None:
         """Run ONE turn for a stackable run and resolve its futures.

@@ -20,7 +20,7 @@ from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.jobs.job import JobResult, JobState
 from kohakuterrarium.core.tools.dispatch import start_tool_task
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.llm.message import Message, content_parts_to_dicts
+from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -65,11 +65,6 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         results: dict[str, Any] = {}
         had_promotions = False
         pending = dict(handles)
-        announcement = (
-            controller.conversation.get_last_assistant_message()
-            if native_mode
-            else None
-        )
         waiters = {
             jid: asyncio.create_task(handle.wait()) for jid, handle in pending.items()
         }
@@ -97,7 +92,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 for jid, handle in pending.items():
                     if handle.promoted:
                         self._handle_promotion(
-                            jid, controller, tool_call_ids, native_mode, announcement
+                            jid, controller, tool_call_ids, native_mode
                         )
                         self._direct_job_meta.pop(jid, None)
                 if results:
@@ -132,9 +127,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     result = exc
 
                 if isinstance(result, PromotionResult):
-                    self._handle_promotion(
-                        jid, controller, tool_call_ids, native_mode, announcement
-                    )
+                    self._handle_promotion(jid, controller, tool_call_ids, native_mode)
                     self._direct_job_meta.pop(jid, None)
                     had_promotions = True
                 else:
@@ -150,34 +143,30 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         controller: Controller,
         tool_call_ids: dict[str, str],
         native_mode: bool,
-        collector_announcement: Message | None = None,
     ) -> None:
         """Handle a task that was promoted to background mid-wait."""
         tool_name, label = _make_job_label(job_id)
         logger.info("Task promoted to background", job_id=job_id)
 
-        # Native tool-call protocols require a result even when the real result
-        # will arrive in a later turn.
+        # Native tool-call protocols require a tool result for every call;
+        # the promotion ack IS that result, delivered immediately and
+        # definitive — the real output arrives later as a separate,
+        # unpaired message (the background-dispatch model), so no
+        # response slot stays open for a later completion to pair into.
         tool_call_id = tool_call_ids.get(job_id)
         meta = self._direct_job_meta.get(job_id)
         if (
             native_mode
             and tool_call_id
-            and controller.conversation.owes_tool_response(
-                tool_call_id,
-                (
-                    meta.get("announcement")
-                    if meta is not None
-                    else collector_announcement
-                ),
-            )
+            and controller.conversation.unanswered_tool_call(tool_call_id) is not None
         ):
             controller.conversation.append(
                 "tool",
-                f"[{tool_name}] Promoted to background. Result arrives in a later turn.",
+                f"[{tool_name} running in background as job {job_id}. "
+                "The result will arrive as a separate message.]",
                 tool_call_id=tool_call_id,
                 name=tool_name,
-                metadata={"job_id": job_id, "tool_result_phase": "pending"},
+                metadata={"job_id": job_id, "tool_result_phase": "final"},
             )
 
         if hasattr(self, "plugins") and self.plugins:
@@ -282,6 +271,10 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         self._active_handles.pop(job_id, None)
         self._direct_job_meta.pop(job_id, None)
         self._bg_controller_notify.pop(job_id, None)
+        if hasattr(self, "_job_spawn_turn"):
+            self._job_spawn_turn.pop(job_id, None)
+        if hasattr(self, "_cleared_job_ids"):
+            self._cleared_job_ids.discard(job_id)
 
     def _emit_interrupted_activity(self, job_id: str, result: Any) -> None:
         """Emit terminal activity for an interrupted direct job."""

@@ -149,7 +149,14 @@ class _ServiceWithMutators:
         self._branches_result = branches_result or []
 
     async def regenerate(
-        self, creature_id, *, turn_index=None, branch_view=None, request_id=None
+        self,
+        creature_id,
+        *,
+        turn_index=None,
+        branch_view=None,
+        request_id=None,
+        target=None,
+        on_busy="reject",
     ):
         self.regenerate_calls.append(
             {
@@ -157,6 +164,8 @@ class _ServiceWithMutators:
                 "turn_index": turn_index,
                 "branch_view": branch_view,
                 "request_id": request_id,
+                "target": target,
+                "on_busy": on_busy,
             }
         )
         return self._regenerate_result
@@ -171,6 +180,8 @@ class _ServiceWithMutators:
         user_position=None,
         branch_view=None,
         request_id=None,
+        target=None,
+        on_busy="reject",
     ):
         self.edit_calls.append(
             {
@@ -181,6 +192,8 @@ class _ServiceWithMutators:
                 "user_position": user_position,
                 "branch_view": branch_view,
                 "request_id": request_id,
+                "target": target,
+                "on_busy": on_busy,
             }
         )
         return self._edit_result
@@ -209,6 +222,7 @@ class TestRegenerate:
             turn_index=2,
             branch_view={1: 1},
             request_id="regen-1",
+            on_busy="clear",
         )
         assert out == {"ok": True}
         assert service.regenerate_calls == [
@@ -217,6 +231,8 @@ class TestRegenerate:
                 "turn_index": 2,
                 "branch_view": {1: 1},
                 "request_id": "regen-1",
+                "target": None,
+                "on_busy": "clear",
             }
         ]
 
@@ -239,6 +255,7 @@ class TestEditMessage:
             user_position=2,
             branch_view={0: 1},
             request_id="edit-1",
+            on_busy="clear",
         )
         assert out == {"ok": True, "event_id": 7}
         assert service.edit_calls == [
@@ -250,6 +267,8 @@ class TestEditMessage:
                 "user_position": 2,
                 "branch_view": {0: 1},
                 "request_id": "edit-1",
+                "target": None,
+                "on_busy": "clear",
             }
         ]
 

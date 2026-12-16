@@ -9,10 +9,14 @@ import { mount } from "@vue/test-utils"
 import { defineComponent, h, nextTick, reactive, ref } from "vue"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const { errorSpy } = vi.hoisted(() => ({ errorSpy: vi.fn() }))
-vi.mock("element-plus", () => ({ ElMessage: { error: errorSpy } }))
-
+const { errorSpy } = vi.hoisted(() => ({
+  errorSpy: vi.fn(),
+}))
+vi.mock("element-plus", () => ({
+  ElMessage: { error: errorSpy },
+}))
 import { useMessageRowActions } from "./useMessageRowActions"
+import { translate } from "../../utils/i18n"
 import { provideMessageEditDrafts } from "../../components/chat/shared/messageEditDrafts"
 
 function deferred() {
@@ -77,6 +81,7 @@ function mountActions({
         branchOperationErrorByTab: {},
         messagesByTab: messagesByTab || { main: [message] },
         editMessage: editMessage || vi.fn(async () => ({ ok: true })),
+        regenerateLastResponse: vi.fn(async () => ({ ok: true })),
       })
       Object.assign(
         api,
@@ -85,7 +90,7 @@ function mountActions({
           chat,
           messageTab,
           writeClipboard: writeClipboard || (() => Promise.resolve()),
-          t: (key) => key,
+          t: (key, params) => translate("en", key, params) || key,
           getViewOwner,
         }),
       )
@@ -505,7 +510,9 @@ describe("useMessageRowActions order-preserving save", () => {
     const { api } = mountActions({ message, editMessage, messagesByTab: { main: [message] } })
     api.startEdit()
     expect(api.editing.value).toBe(false)
-    expect(api.editError.value).toBe("chat.editUnsupportedParts")
+    expect(api.editError.value).toBe(
+      "This message contains unsupported content blocks and cannot be edited. The original history is unchanged.",
+    )
     expect(editMessage).not.toHaveBeenCalled()
     expect(message.rawContent).toEqual(rawContent)
   })

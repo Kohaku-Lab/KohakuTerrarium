@@ -194,7 +194,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         # Primary: enqueue with a future and await the turn that consumes it.
         fut = asyncio.get_running_loop().create_future()
-        self._event_inbox.put(EventEnvelope(event, future=fut))
+        env = EventEnvelope(event, future=fut)
+        if event.context.get("insert_front"):
+            self._event_inbox.put_front([env])
+        else:
+            self._event_inbox.put(env)
         self._flush_trigger_backlog_stash()
         outcome = await fut
         return bool(getattr(outcome, "was_primary", True))
@@ -347,6 +351,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         run_bg = parse_event.args.pop("run_in_background", False)
 
         job_id, task, is_direct = await self._start_tool_async(parse_event)
+        self._record_job_spawn_turn(job_id, task)
         # A tool the executor submitted as background (is_direct=False at
         # submit time) gets its completion delivered by the executor's own
         # ``_on_complete`` callback. The backgroundify handle below must
@@ -454,6 +459,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         sa_tool_call_id = parse_event.args.pop("_tool_call_id", None)
         full_task = parse_event.args.get("task", "")
         job_id, is_bg = await self._start_subagent_async(parse_event)
+        self._record_job_spawn_turn(job_id, None)
         cfg = self.subagent_manager._configs.get(parse_event.name)
         notify_controller_on_background_complete = True
         if cfg is not None:

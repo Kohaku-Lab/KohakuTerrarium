@@ -630,11 +630,13 @@ class MultiNodeTerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         kwargs = {
             "turn_index": turn_index,
             "branch_view": branch_view,
             "request_id": request_id,
+            "on_busy": on_busy,
         }
         if target is not None:
             kwargs["target"] = target
@@ -654,12 +656,14 @@ class MultiNodeTerrariumService(
         branch_view: dict[int, int] | None = None,
         request_id: str | None = None,
         target: UserMessageSelector | None = None,
+        on_busy: str = "reject",
     ) -> BranchMutationResult:
         kwargs = {
             "turn_index": turn_index,
             "user_position": user_position,
             "branch_view": branch_view,
             "request_id": request_id,
+            "on_busy": on_busy,
         }
         if target is not None:
             kwargs["target"] = target

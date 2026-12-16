@@ -188,7 +188,7 @@ Creature名称到状态 dict 的 map。
 
 ### `GET /api/agents/{agent_id}`
 
-回 `{"agent_id", "name", "model", "running", "is_processing", ...}`。status payload 也包含工具/子代理与 context 细节。
+回 `{"agent_id", "name", "model", "running", "is_processing", ...}`。status payload 也包含工具/子代理与 context 细节，以及 `capabilities: {"history_edit": bool}`：`false` 表示该 creature 不能重新生成、编辑或回退历史（例如外部 harness creature）。缺少该字段表示支持。
 
 ### `DELETE /api/agents/{agent_id}`
 
@@ -202,13 +202,17 @@ Creature名称到状态 dict 的 map。
 
 用目前 model/settings 重跑上一则 assistant 回应。Response：`{"status": "regenerating"}`。
 
+- 可选 body 字段 `on_busy`：`"reject"`（默认）或 `"clear"`，含义见下方编辑路由。
+
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/edit`
 
 改一则 user message 并从该点重播。
 
-- Body：`MessageEdit` (`content`)。
+- Body：`MessageEdit` (`content`，可选 `on_busy`)。
 - Response：`{"status": "edited"}`。
 - Side effect：从 `msg_idx` 截断历程、注入新消息、重播。
+- `on_busy: "reject"`（默认）在有回合进行中、正在压缩、有排队输入或后台任务运行时返回 409。`on_busy: "clear"`（网页端使用）会先停掉进行中的回合，取消正在进行的压缩和被替换回合启动的任务，然后排在排队输入之前重跑；更早回合启动的任务继续运行。
+- 被拒绝的历史修改返回 409，`detail` 为 `{"code", "message"}`；其他冲突的 `detail` 仍是字符串。
 
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/rewind`
 
