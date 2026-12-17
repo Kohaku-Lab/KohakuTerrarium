@@ -115,6 +115,27 @@ export function translateDriveRegistrationDescription(locale, kind, fallback = "
   return typeof message === "function" ? message({ kind }) : message
 }
 
+const BUILTIN_PLUGIN_COMMAND_ORIGINS = new Set(["goal"])
+
+export function translateSlashCommandDescription(locale, name, source, origin, fallback = "") {
+  if (!name) return fallback
+  const builtin =
+    source === "builtin" ||
+    (source === "plugin" && Boolean(origin) && BUILTIN_PLUGIN_COMMAND_ORIGINS.has(origin))
+  if (!builtin) return fallback
+  const message = resolveMessage(locale, `chat.slash.command.${name}.description`)
+  if (typeof message !== "string" || !message) return fallback
+  return message
+}
+
+export function translateSkillDescription(locale, descriptionI18n, fallback = "") {
+  if (!descriptionI18n || typeof descriptionI18n !== "object") return fallback
+  const message = descriptionI18n[locale]
+  if (typeof message !== "string") return fallback
+  const text = message.trim()
+  return text || fallback
+}
+
 export function useI18n() {
   const localeStore = useLocaleStore()
 
@@ -133,6 +154,14 @@ export function useI18n() {
       translateStarterText(localeStore.locale, kind, id, field, fallback),
     driveRegistrationDescription: (kind, fallback = "") =>
       translateDriveRegistrationDescription(localeStore.locale, kind, fallback),
+    slashCommandDescription: (name, source, origin, fallback = "") =>
+      translateSlashCommandDescription(localeStore.locale, name, source, origin, fallback),
+    skillDescription: (entry) =>
+      translateSkillDescription(
+        localeStore.locale,
+        entry?.description_i18n,
+        entry?.description || "",
+      ),
     localeStore,
   }
 }
