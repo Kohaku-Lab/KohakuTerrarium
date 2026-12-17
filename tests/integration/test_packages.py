@@ -29,8 +29,13 @@ uninstall the SAME way a real ``kt install`` user (and the recipe
 loader) goes through it.
 """
 
-import os
+import base64
+import hashlib
+import importlib.util
 import json
+import os
+import sys
+import zipfile
 from copy import deepcopy
 from pathlib import Path
 
@@ -52,7 +57,9 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.errors import PackageNotInstalledError
+from kohakuterrarium.errors import PackageError, PackageNotInstalledError
+from kohakuterrarium.launcher import paths as launcher_paths
+from kohakuterrarium.packages import manifest as manifest_mod
 from kohakuterrarium.llm.profiles.backends import (
     load_backends,
     load_yaml_store,
@@ -120,6 +127,63 @@ def _write(path: Path, text: str) -> None:
     """Write ``text`` to ``path``, creating parent dirs."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+
+
+def _write_wheel(
+    wheel_dir: Path,
+    dist_name: str,
+    version: str,
+    files: dict[str, str],
+    *,
+    requires: tuple[str, ...] = (),
+) -> Path:
+    """Write a minimal pure-Python wheel for a fake dependency package."""
+    fn = dist_name.replace("-", "_")
+    distinfo = f"{fn}-{version}.dist-info"
+    meta = ["Metadata-Version: 2.1", f"Name: {dist_name}", f"Version: {version}"]
+    meta += [f"Requires-Dist: {req}" for req in requires]
+    entries = dict(files)
+    entries[f"{distinfo}/METADATA"] = "\n".join(meta) + "\n"
+    entries[f"{distinfo}/WHEEL"] = (
+        "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
+    )
+    records = []
+    path = wheel_dir / f"{fn}-{version}-py3-none-any.whl"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, text in entries.items():
+            data = text.encode("utf-8")
+            digest = (
+                base64.urlsafe_b64encode(hashlib.sha256(data).digest())
+                .rstrip(b"=")
+                .decode()
+            )
+            records.append(f"{name},sha256={digest},{len(data)}")
+            zf.writestr(name, data)
+        records.append(f"{distinfo}/RECORD,,")
+        zf.writestr(f"{distinfo}/RECORD", "\n".join(records) + "\n")
+    return path
+
+
+def _write_dist_info(site_dir: Path, dist_name: str, version: str) -> None:
+    """Write only the dist-info metadata of a release-shipped distribution."""
+    fn = dist_name.replace("-", "_")
+    _write(
+        site_dir / f"{fn}-{version}.dist-info" / "METADATA",
+        f"Metadata-Version: 2.1\nName: {dist_name}\nVersion: {version}\n",
+    )
+
+
+def _sha_tree(root: Path) -> dict[str, str]:
+    """Return {relative path: sha256} for every file under ``root``."""
+    if not root.exists():
+        return {}
+    out = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            out[path.relative_to(root).as_posix()] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+    return out
 
 
 def _make_creature_bundle(
@@ -398,7 +462,7 @@ class TestPackagesIntegration:
     """
 
     async def test_install_list_info_resolve_uninstall_lifecycle(
-        self, packages_dir, bundle_root
+        self, packages_dir, bundle_root, tmp_path, monkeypatch
     ):
         """The full ``kt install`` → ``list`` → ``info`` → ``resolve`` →
         install-2nd → ``uninstall`` → ``list`` lifecycle.
@@ -1129,6 +1193,102 @@ class TestPackagesIntegration:
         assert resolve_ui_asset(renamed_pet, "index.js").is_file()
         assert uninstall_package("pet-alias") is True
         assert get_package_ui("pet-alias") is None
+
+        # ---- real pip: a launcher install whose interpreter site-packages is
+        # read-only redirects package dependencies into the private prefix,
+        # pinned to the versions the release ships ----
+        wheel_dir = tmp_path / "wheels"
+        wheel_dir.mkdir()
+        _write_wheel(
+            wheel_dir,
+            "demo-shipped",
+            "1.0.0",
+            {"demo_shipped/__init__.py": "VALUE = 'shipped'\n"},
+        )
+        _write_wheel(
+            wheel_dir,
+            "demo-lib",
+            "1.0.0",
+            {"demo_lib/__init__.py": "VALUE = 'lib'\n"},
+            requires=("demo-shipped>=1.0",),
+        )
+        _write_wheel(
+            wheel_dir,
+            "demo-lib",
+            "2.0.0",
+            {"demo_lib/__init__.py": "VALUE = 'lib2'\n"},
+            requires=("demo-shipped>=2.0",),
+        )
+        fake_release = tmp_path / "fake-release-site"
+        _write_dist_info(fake_release, "demo-shipped", "1.0.0")
+        prefix = tmp_path / "deps-prefix"
+        deps_dirs = launcher_paths.scheme_site_dirs(prefix)
+        blocker = tmp_path / "blocker-file"
+        blocker.write_text("not a dir", encoding="utf-8")
+        probe_payload = {
+            "site_dirs": [str(blocker / "site-packages")],
+            "prefix": str(prefix),
+            "deps_dirs": [str(d) for d in deps_dirs],
+            "release_site": str(fake_release),
+        }
+        pip_args = ["--no-index", "--find-links", str(wheel_dir)]
+        with monkeypatch.context() as patch:
+            patch.setattr(manifest_mod, "is_launcher_install", lambda: True)
+            patch.setattr(manifest_mod, "python_command", lambda: [sys.executable])
+            patch.setenv("UV_CACHE_DIR", str(tmp_path / "uv-cache"))
+            patch.setattr(
+                manifest_mod, "_probe_environment", lambda python: probe_payload
+            )
+            assert (
+                manifest_mod._pip_install(
+                    [*pip_args, "demo-lib==1.0.0"], what="integration"
+                )
+                is True
+            )
+            assert any(
+                (d / "demo_lib-1.0.0.dist-info").is_dir()
+                and (d / "demo_shipped-1.0.0.dist-info").is_dir()
+                for d in deps_dirs
+            ), sorted(p.name for p in prefix.rglob("*"))
+            prefix_before = _sha_tree(prefix)
+            release_before = _sha_tree(fake_release)
+            with pytest.raises(PackageError, match="Nothing was installed"):
+                manifest_mod._pip_install(
+                    [*pip_args, "demo-lib==2.0.0"], what="integration"
+                )
+            assert _sha_tree(prefix) == prefix_before
+            assert _sha_tree(fake_release) == release_before
+
+            # D3: with the release site on PYTHONPATH the pip interpreter
+            # already satisfies demo-shipped from the release, so the
+            # --prefix install puts only demo-lib into the prefix. (The uv
+            # fallback does not treat PYTHONPATH distributions as installed,
+            # so the D3 assertion is pinned for the pip path only.)
+            if importlib.util.find_spec("pip") is not None:
+                d3_prefix = tmp_path / "d3-prefix"
+                d3_deps_dirs = launcher_paths.scheme_site_dirs(d3_prefix)
+                patch.setattr(
+                    manifest_mod,
+                    "_probe_environment",
+                    lambda python: {
+                        "site_dirs": [str(blocker / "site-packages")],
+                        "prefix": str(d3_prefix),
+                        "deps_dirs": [str(d) for d in d3_deps_dirs],
+                        "release_site": str(fake_release),
+                    },
+                )
+                patch.setenv("PYTHONPATH", str(fake_release))
+                manifest_mod._pip_install(
+                    [*pip_args, "demo-lib==1.0.0"], what="integration-d3"
+                )
+                installed = sorted(
+                    p.name
+                    for d in d3_deps_dirs
+                    if d.is_dir()
+                    for p in d.iterdir()
+                    if p.name.endswith(".dist-info")
+                )
+                assert installed == ["demo_lib-1.0.0.dist-info"]
 
         # ---- kt uninstall alpha ----
         assert studio_packages.uninstall_package_op("alpha") is True

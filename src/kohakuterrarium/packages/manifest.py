@@ -1,19 +1,36 @@
 """Manifest IO + validation + dependency installation helpers."""
 
+import importlib
+import importlib.metadata
+import json
 import os
+import re
 import shutil
+import site
 import stat
 import subprocess
 import sys
+import tempfile
+import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
+from kohakuterrarium import __version__
 from kohakuterrarium.errors import PackageError
+from kohakuterrarium.launcher.migration import is_launcher_install
+from kohakuterrarium.launcher.paths import (
+    config_home,
+    package_deps_prefix,
+    scheme_site_dirs,
+)
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_PIP_LOCK = threading.Lock()
 
 
 def _force_rmtree(path: Path) -> None:
@@ -99,43 +116,233 @@ def _install_without_pip(python: list[str], args: list[str]) -> None:
     _run([*python, "-m", "pip", "install", *args])
 
 
-def _pip_install(args: list[str], *, what: str) -> None:
-    """Install ``args`` into this interpreter's environment; raise on failure.
+_ENV_PROBE = """
+import importlib.util, json, pathlib, sys, sysconfig
 
-    Runs ``<this interpreter> -m pip install`` — a bare PATH ``pip`` may belong
-    to a different Python entirely — and falls back to uv or a bootstrapped pip
-    when the interpreter ships without pip.
+
+def _dirs(prefix=None):
+    keys = (
+        "installed_base",
+        "base",
+        "installed_platbase",
+        "platbase",
+        "prefix",
+        "exec_prefix",
+    )
+    scheme = sysconfig.get_preferred_scheme("prefix")
+    if scheme == "osx_framework_library":
+        scheme = "posix_prefix"
+    vars_ = {key: prefix for key in keys} if prefix else None
+    paths = sysconfig.get_paths(scheme, vars=vars_)
+    out = []
+    for key in ("purelib", "platlib"):
+        if paths[key] not in out:
+            out.append(paths[key])
+    return out
+
+
+prefix = sys.argv[1] if len(sys.argv) > 1 else ""
+spec = importlib.util.find_spec("kohakuterrarium")
+origin = pathlib.Path(spec.origin).resolve() if spec and spec.origin else None
+print(
+    json.dumps(
+        {
+            "site_dirs": _dirs(),
+            "prefix": prefix,
+            "deps_dirs": _dirs(prefix),
+            "release_site": str(origin.parents[1]) if origin is not None else "",
+        }
+    )
+)
+"""
+
+
+@dataclass
+class _InstallTarget:
+    """Redirected package-dependency install: the prefix and its constraint pins."""
+
+    prefix: str
+    constraints: list[str]
+
+
+def _probe_writable(path: Path, *, create: bool) -> bool:
+    """Return whether a probe file can be created in ``path`` (ACL-accurate on Windows)."""
+    if create:
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return False
+    else:
+        while not path.exists() and path.parent != path:
+            path = path.parent
+    try:
+        fd, name = tempfile.mkstemp(dir=path)
+    except OSError:
+        return False
+    os.close(fd)
+    os.unlink(name)
+    return True
+
+
+def _probe_environment(python: list[str]) -> dict:
+    """Inspect the interpreter that runs pip: its site dirs, deps dirs and release site."""
+    try:
+        completed = subprocess.run(
+            [*python, "-c", _ENV_PROBE, str(package_deps_prefix())],
+            check=True,
+            capture_output=True,
+            cwd=tempfile.gettempdir(),
+        )
+    except subprocess.CalledProcessError as exc:
+        raise PackageError(
+            "Could not inspect the Python environment for dependency installation: "
+            f"{_stderr_of(exc)[-300:].strip()}"
+        ) from exc
+    try:
+        payload = json.loads((completed.stdout or b"").decode(errors="replace"))
+    except ValueError as exc:
+        raise PackageError(
+            "Could not inspect the Python environment for dependency installation."
+        ) from exc
+    if not isinstance(payload, dict):
+        raise PackageError(
+            "Could not inspect the Python environment for dependency installation."
+        )
+    return payload
+
+
+def _release_constraints(release_site: Path) -> list[str]:
+    """Return ``name==version`` pins for every distribution the release ships."""
+    seen: set[str] = set()
+    lines: list[str] = []
+    for dist in importlib.metadata.distributions(path=[str(release_site)]):
+        name, version = dist.metadata["Name"], dist.version
+        if not name or not version:
+            continue
+        key = re.sub(r"[-_.]+", "-", name).lower()
+        if key not in seen:
+            seen.add(key)
+            lines.append(f"{name}=={version}")
+    return lines
+
+
+def _redirected_install_target(python: list[str], what: str) -> _InstallTarget | None:
+    """Return the private-prefix plan when a launcher release's site is read-only."""
+    if not is_launcher_install():
+        return None
+    env = _probe_environment(python)
+    site_dirs = [Path(p) for p in env.get("site_dirs") or []]
+    if site_dirs and all(_probe_writable(d, create=False) for d in site_dirs):
+        return None
+    deps_dirs = [Path(p) for p in env.get("deps_dirs") or []]
+    if not deps_dirs or not all(_probe_writable(d, create=True) for d in deps_dirs):
+        raise PackageError(
+            f"Cannot install Python dependencies ({what}): the interpreter's site-packages "
+            f"({', '.join(str(d) for d in site_dirs) or 'unknown'}) is not writable and "
+            "KohakuTerrarium's package dependency directory "
+            f"({', '.join(str(d) for d in deps_dirs) or 'unknown'}) cannot be written "
+            f"either. Make {config_home()} writable and try again."
+        )
+    release_site = (env.get("release_site") or "").strip()
+    if not release_site:
+        raise PackageError(
+            f"Cannot install Python dependencies ({what}): could not locate the active "
+            "KohakuTerrarium release to keep its bundled libraries intact. Nothing was "
+            "installed."
+        )
+    return _InstallTarget(
+        prefix=str(env.get("prefix") or package_deps_prefix()),
+        constraints=_release_constraints(Path(release_site)),
+    )
+
+
+def _conflict_detail(stderr: str) -> str:
+    marker = "The conflict is caused by"
+    index = stderr.find(marker)
+    detail = stderr[index:] if index != -1 else stderr
+    return detail.strip()[-1500:]
+
+
+def _dependency_conflict_error(what: str, stderr: str) -> PackageError:
+    return PackageError(
+        f"Dependency install failed ({what}): it needs a different version of a "
+        f"library that KohakuTerrarium {__version__} ships, and replacing a bundled "
+        "library would break the app. Nothing was installed. Update KohakuTerrarium, "
+        "or use a package version that works with the bundled libraries.\n"
+        f"pip: {_conflict_detail(stderr)}"
+    )
+
+
+def _run_pip(python: list[str], args: list[str]) -> None:
+    """Run pip for ``args``, falling back to uv or a bootstrapped pip without pip."""
+    try:
+        _run([*python, "-m", "pip", "install", *args])
+    except subprocess.CalledProcessError as e:
+        if NO_PIP not in _stderr_of(e):
+            raise
+        _install_without_pip(python, args)
+
+
+def _activate_installed_deps() -> None:
+    """Make the redirected package-dependency sites importable in this process."""
+    for deps in scheme_site_dirs(package_deps_prefix()):
+        if deps.is_dir():
+            site.addsitedir(str(deps))
+    importlib.invalidate_caches()
+
+
+def _pip_install(args: list[str], *, what: str) -> bool:
+    """Install ``args`` into the interpreter environment, or a private prefix when redirected.
+
+    In launcher installs whose interpreter site-packages is read-only, pip targets
+    KohakuTerrarium's per-ABI prefix with the release's own distributions pinned as
+    constraints. Returns whether the install was redirected.
     """
     python = python_command()
-    try:
+    target = _redirected_install_target(python, what)
+    with _PIP_LOCK:
         try:
-            _run([*python, "-m", "pip", "install", *args])
+            if target is None:
+                _run_pip(python, args)
+            else:
+                with tempfile.TemporaryDirectory() as tmp:
+                    constraints = Path(tmp) / "constraints.txt"
+                    constraints.write_text(
+                        "\n".join(target.constraints) + "\n", encoding="utf-8"
+                    )
+                    _run_pip(
+                        python,
+                        ["--prefix", target.prefix, "-c", str(constraints), *args],
+                    )
         except subprocess.CalledProcessError as e:
-            if NO_PIP not in _stderr_of(e):
-                raise
-            _install_without_pip(python, args)
-    except subprocess.CalledProcessError as e:
-        stderr = _stderr_of(e)[-500:]
-        raise PackageError(
-            f"Dependency install failed ({what}). The package files are "
-            f"installed but its Python dependencies are not — install them "
-            f"manually or re-run with the issue fixed.\npip stderr: {stderr}"
-        ) from e
+            stderr = _stderr_of(e)
+            if target is not None and (
+                "ResolutionImpossible" in stderr or "No solution found" in stderr
+            ):
+                raise _dependency_conflict_error(what, stderr) from e
+            tail = stderr[-500:]
+            raise PackageError(
+                f"Dependency install failed ({what}). The package files are "
+                f"installed but its Python dependencies are not — install them "
+                f"manually or re-run with the issue fixed.\npip stderr: {tail}"
+            ) from e
+    return target is not None
 
 
 def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
     """Install a package's declared Python dependencies.
 
     Args:
-        pkg_dir: Package root holding ``kohaku.yaml`` /
-            ``requirements.txt``.
-        deps: ``"auto"`` installs ``python_dependencies`` +
-            ``requirements.txt`` into the *running interpreter's*
-            environment (``sys.executable -m pip``); ``"never"`` skips
-            dependency installation entirely.
+        pkg_dir: Package root holding ``kohaku.yaml`` / ``requirements.txt``.
+        deps: ``"auto"`` installs ``python_dependencies`` + ``requirements.txt``
+            into the running interpreter's environment, or — for a launcher
+            release whose site-packages is read-only — into KohakuTerrarium's
+            private per-ABI prefix, constrained to the versions the release
+            ships; ``"never"`` skips dependency installation entirely.
 
     Raises:
-        PackageError: ``deps`` is not a known policy, or pip failed.
+        PackageError: ``deps`` is not a known policy, pip failed, or a redirected
+            install has no writable destination.
     """
     if deps not in DEP_POLICIES:
         raise PackageError(
@@ -153,12 +360,21 @@ def _install_python_deps(pkg_dir: Path, *, deps: str = "auto") -> None:
             )
         return
 
+    redirected = False
     if declared:
         logger.info("Installing Python dependencies", count=len(declared))
-        _pip_install([*declared], what="python_dependencies in kohaku.yaml")
+        redirected = (
+            _pip_install([*declared], what="python_dependencies in kohaku.yaml")
+            or redirected
+        )
 
     if req_file.exists():
-        _pip_install(["-r", str(req_file)], what="requirements.txt")
+        redirected = (
+            _pip_install(["-r", str(req_file)], what="requirements.txt") or redirected
+        )
+
+    if redirected:
+        _activate_installed_deps()
 
 
 def get_package_framework_hints(pkg_root: Path | None) -> dict[str, str]:
