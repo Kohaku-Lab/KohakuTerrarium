@@ -579,6 +579,7 @@ async def test_stale_hit_then_immediate_refresh_makes_one_fetch(upstream):
     joined = asyncio.create_task(
         cache.get("deepseek", refresh=True, transport=upstream.transport)
     )
+    await _wait_until_tasks_pass_flight_decision(cache, [joined])
     while not upstream.calls[1:2]:
         await asyncio.sleep(0.005)
     assert len(upstream.calls) == 2  # first fill + one refresh, that's all
