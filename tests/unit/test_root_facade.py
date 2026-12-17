@@ -9,6 +9,7 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
+from kohakuterrarium.launcher.paths import package_deps_prefix, scheme_site_dirs
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -237,6 +238,76 @@ def test_current_shell_activate_release_adopts_release_launcher(tmp_path):
     assert report["same_logger"] is True
     assert report["same_handlers"] is True
     assert report["handler_count"] == 2
+
+
+OLD_SHELL_RELEASE_RUN = """
+import importlib.util, json, os, subprocess, sys
+sys.path.insert(0, {shell!r})
+import kohakuterrarium.launcher.paths
+sys.path.insert(0, {release!r})
+os.environ["PYTHONPATH"] = os.pathsep.join([{release!r}, {shell!r}])
+{handoff}
+import kohakuterrarium
+import yaml
+probe = "import kt_old_shell_dep; print(kt_old_shell_dep.VALUE)"
+child = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
+found = importlib.util.find_spec("kt_old_shell_dep")
+print(json.dumps({{
+    "here": found is not None,
+    "pth": importlib.util.find_spec("kt_old_shell_pth_dep") is not None,
+    "child": child.stdout.strip(),
+    "yaml": yaml.__file__,
+    "path": sys.path,
+    "exported": os.environ["PYTHONPATH"].split(os.pathsep),
+}}))
+"""
+
+
+@pytest.mark.parametrize("installed", [True, False], ids=["installed", "none-yet"])
+def test_release_started_by_older_shell_imports_package_deps(
+    tmp_path, monkeypatch, installed
+):
+    config = tmp_path / "config"
+    monkeypatch.setenv("KT_CONFIG_DIR", str(config))
+    deps_dirs = scheme_site_dirs(package_deps_prefix())
+    if installed:
+        deps = deps_dirs[0]
+        (deps / "extra").mkdir(parents=True)
+        (deps / "kt_old_shell_dep.py").write_text("VALUE = 'deps'\n", encoding="utf-8")
+        (deps / "extra.pth").write_text("extra\n", encoding="utf-8")
+        (deps / "extra" / "kt_old_shell_pth_dep.py").write_text("", encoding="utf-8")
+    # A release directory of its own, so its libraries differ from the interpreter's.
+    release = tmp_path / "versions" / "9.9.9" / "site-packages"
+    shutil.copytree(
+        SRC / "kohakuterrarium" / "launcher",
+        release / "kohakuterrarium" / "launcher",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copy2(SRC / "kohakuterrarium" / "__init__.py", release / "kohakuterrarium")
+    (release / "yaml.py").write_text("", encoding="utf-8")
+    for deps in deps_dirs if installed else ():
+        (deps / "yaml.py").write_text("", encoding="utf-8")
+    shell = _old_shell(tmp_path, None)
+
+    report = _fresh_python(
+        OLD_SHELL_RELEASE_RUN.format(
+            shell=str(shell), release=str(release), handoff=LEGACY_HANDOFF
+        ),
+        {"KT_CONFIG_DIR": str(config)},
+    )
+
+    assert report["here"] is installed
+    assert report["pth"] is installed
+    assert report["child"] == ("deps" if installed else "")
+    assert Path(report["yaml"]).parent == release
+    deps_paths = [str(deps) for deps in deps_dirs]
+    assert report["exported"] == [str(release), *deps_paths, str(shell)]
+    if installed:
+        order = [report["path"].index(p) for p in (str(release), *deps_paths)]
+        assert order == sorted(order)
+        assert order[-1] < report["path"].index(str(shell))
+    else:
+        assert not set(deps_paths) & set(report["path"])
 
 
 def test_same_tree_launcher_keeps_its_module_identity():

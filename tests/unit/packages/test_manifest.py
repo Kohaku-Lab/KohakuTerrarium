@@ -600,7 +600,9 @@ class TestRedirectedInstall:
             deps_dirs=[str(d) for d in deps_dirs],
             release_site=str(self._release_site(tmp_path / "release-site")),
         )
-        monkeypatch.setattr(sys, "path", list(sys.path))
+        release = str(Path(man_mod.__file__).parents[2])
+        others = [entry for entry in sys.path if entry != release]
+        monkeypatch.setattr(sys, "path", [release, "interpreter-site", *others])
 
         def run(cmd, **kw):
             for deps in deps_dirs:
@@ -613,9 +615,9 @@ class TestRedirectedInstall:
         monkeypatch.setattr(man_mod.subprocess, "run", run)
         _install_python_deps(tmp_path)
 
-        assert [str(d) for d in deps_dirs] == [
-            p for p in sys.path if p in {str(d) for d in deps_dirs}
-        ]
+        # Same place a restart gives them: after the release, before the interpreter.
+        expected = [release, *(str(d) for d in deps_dirs), "interpreter-site"]
+        assert sys.path[: len(expected)] == expected
         assert importlib.util.find_spec("kt_new_package_dep") is not None
 
     def test_constraints_pin_every_release_distribution(self, tmp_path):

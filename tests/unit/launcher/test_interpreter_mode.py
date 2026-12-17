@@ -174,6 +174,34 @@ def test_release_copy_wins_over_package_deps(tmp_path, release_home, monkeypatch
     assert result.stdout.strip() == "from-release-tree"
 
 
+@pytest.mark.parametrize("release_exported", [True, False])
+def test_package_deps_reach_child_processes_that_import_the_release(
+    tmp_path, release_home, monkeypatch, release_exported
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(release_home))
+    deps = [str(d) for d in paths.scheme_site_dirs(paths.package_deps_prefix())]
+    release = str(release_home / "runtime" / "versions" / "9.9.9" / "site-packages")
+    inherited = [release, "boot"] if release_exported else ["boot"]
+    script = textwrap.dedent(f"""
+        import json, os
+        from kohakuterrarium.launcher import interpreter_mode
+        os.environ["PYTHONPATH"] = os.pathsep.join({inherited!r})
+        for _ in range(2):
+            interpreter_mode.activate_release({release!r})
+        print(json.dumps(os.environ["PYTHONPATH"].split(os.pathsep)))
+        """)
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    expected = [release, *deps, "boot"] if release_exported else ["boot"]
+    assert json.loads(result.stdout) == expected
+
+
 def test_without_a_pointer_nothing_is_added(tmp_path):
     home = tmp_path / "empty"
     home.mkdir()

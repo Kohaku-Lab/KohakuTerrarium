@@ -6,7 +6,6 @@ import json
 import os
 import re
 import shutil
-import site
 import stat
 import subprocess
 import sys
@@ -19,12 +18,9 @@ import yaml
 
 from kohakuterrarium import __version__
 from kohakuterrarium.errors import PackageError
+from kohakuterrarium.launcher.interpreter_mode import activate_package_deps
 from kohakuterrarium.launcher.migration import is_launcher_install
-from kohakuterrarium.launcher.paths import (
-    config_home,
-    package_deps_prefix,
-    scheme_site_dirs,
-)
+from kohakuterrarium.launcher.paths import config_home, package_deps_prefix
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger
 
@@ -285,9 +281,7 @@ def _run_pip(python: list[str], args: list[str]) -> None:
 
 def _activate_installed_deps() -> None:
     """Make the redirected package-dependency sites importable in this process."""
-    for deps in scheme_site_dirs(package_deps_prefix()):
-        if deps.is_dir():
-            site.addsitedir(str(deps))
+    activate_package_deps(str(Path(__file__).resolve().parents[2]))
     importlib.invalidate_caches()
 
 
