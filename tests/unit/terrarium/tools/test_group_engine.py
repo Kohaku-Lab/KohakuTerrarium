@@ -23,10 +23,15 @@ from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools import group as tg
 from kohakuterrarium.terrarium.tools import channel as channel_mod
+from kohakuterrarium.terrarium.tools import lifecycle as lifecycle_mod
 from kohakuterrarium.terrarium.tools import send as send_mod
 from kohakuterrarium.terrarium.tools import status as status_mod
 from kohakuterrarium.terrarium.events import EventKind
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.terrarium.child_model import resolve_spawn_model
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 
 
 class _RegistryAgent:
@@ -152,6 +157,21 @@ class TestGroupStatusBehaviour:
             # Both creatures share the graph → both in the snapshot.
             assert ids == {"root", "bob"}
             assert body["graph_id"] == root.graph_id
+        finally:
+            await t.shutdown()
+
+    async def test_status_reports_each_members_parent(self):
+        t = await _privileged_pair()
+        try:
+            root = t.get_creature("root")
+            t.get_creature("bob").parent_creature_id = "root"
+            result = await status_mod.GroupStatusTool()._execute(
+                {}, context=_ctx_for(t, root)
+            )
+            parents = {
+                c["creature_id"]: c["parent_id"] for c in _parse(result)["creatures"]
+            }
+            assert parents == {"root": None, "bob": "root"}
         finally:
             await t.shutdown()
 
@@ -542,6 +562,207 @@ class TestGroupChannelWire:
             body = _parse(result)
             assert body["unwired"] == "chat"
             assert "chat" not in root.send_channels
+        finally:
+            await t.shutdown()
+
+    async def test_wire_both_directions_for_several_members(self):
+        """One call gives every named member both edges and lists each one."""
+        t = await (
+            TestTerrariumBuilder()
+            .with_creature("root")
+            .with_creature("bob")
+            .with_creature("eve")
+            .with_channel("team")
+            .build()
+        )
+        t.get_creature("root").is_privileged = True
+        try:
+            root = t.get_creature("root")
+            result = await channel_mod.GroupChannelTool()._execute(
+                {
+                    "action": "wire",
+                    "channel": "team",
+                    "creature_ids": ["bob", "eve", "bob"],
+                    "direction": "both",
+                },
+                context=_ctx_for(t, root),
+            )
+            body = _parse(result)
+            assert body["wired"] == "team"
+            assert [(e["creature_id"], e["direction"]) for e in body["edges"]] == [
+                ("bob", "send"),
+                ("bob", "listen"),
+                ("eve", "send"),
+                ("eve", "listen"),
+            ]
+            graph = t.get_graph(root.graph_id)
+            for name in ("bob", "eve"):
+                member = t.get_creature(name)
+                assert member.listen_channels == ["team"]
+                assert member.send_channels == ["team"]
+                assert graph.listen_edges[name] == {"team"}
+                assert graph.send_edges[name] == {"team"}
+            assert "team" not in root.listen_channels
+        finally:
+            await t.shutdown()
+
+    async def test_wire_several_members_changes_nothing_when_one_is_unknown(self):
+        """A bad name is refused before any member is wired."""
+        t = await (
+            TestTerrariumBuilder()
+            .with_creature("root")
+            .with_creature("bob")
+            .with_channel("team")
+            .build()
+        )
+        t.get_creature("root").is_privileged = True
+        try:
+            root = t.get_creature("root")
+            result = await channel_mod.GroupChannelTool()._execute(
+                {
+                    "action": "wire",
+                    "channel": "team",
+                    "creature_ids": ["bob", "nobody"],
+                    "direction": "both",
+                },
+                context=_ctx_for(t, root),
+            )
+            assert result.error
+            bob = t.get_creature("bob")
+            assert bob.listen_channels == [] and bob.send_channels == []
+        finally:
+            await t.shutdown()
+
+    async def test_unwire_both_directions_reports_each_edge(self):
+        t = await (
+            TestTerrariumBuilder()
+            .with_creature("root")
+            .with_creature("bob")
+            .with_channel("chat")
+            .with_channel("team")
+            .with_connection("root", "bob", channel="chat")
+            .build()
+        )
+        t.get_creature("root").is_privileged = True
+        try:
+            root = t.get_creature("root")
+            bob = t.get_creature("bob")
+            tool = channel_mod.GroupChannelTool()
+            args = {"channel": "team", "creature_id": "bob", "direction": "both"}
+            await tool._execute({"action": "wire", **args}, context=_ctx_for(t, root))
+            assert "team" in bob.listen_channels and "team" in bob.send_channels
+            result = await tool._execute(
+                {"action": "unwire", **args}, context=_ctx_for(t, root)
+            )
+            body = _parse(result)
+            assert body["unwired"] == "team"
+            assert [(e["direction"], e["delta_kind"]) for e in body["edges"]] == [
+                ("send", "nothing"),
+                ("listen", "nothing"),
+            ]
+            assert "team" not in bob.listen_channels
+            assert "team" not in bob.send_channels
+            assert bob.listen_channels == ["chat"]
+        finally:
+            await t.shutdown()
+
+
+class TestSpawnChildChannels:
+    """``group_spawn_child(channels=[...])`` against a real engine."""
+
+    def _stub_spawn(self, monkeypatch, engine, seen_at_delivery):
+        """Let the tool add a fake-agent child through the real engine."""
+
+        deliver = lifecycle_mod._deliver_initial_task
+
+        def record_then_deliver(caller, child, task):
+            seen_at_delivery.append(
+                (sorted(child.listen_channels), sorted(child.send_channels))
+            )
+            return deliver(caller, child, task)
+
+        monkeypatch.setattr(lifecycle_mod, "_deliver_initial_task", record_then_deliver)
+        real_add = engine.add_creature
+
+        async def add_creature(_config, *, graph, parent_creature_id, **_kw):
+            return await real_add(
+                Creature(
+                    creature_id="kid",
+                    name="kid",
+                    agent=_FakeAgent(name="kid"),
+                    config_snapshot=pack_agent_config(AgentConfig(name="kid")),
+                    build_pwd=".",
+                ),
+                graph=graph,
+                parent_creature_id=parent_creature_id,
+            )
+
+        async def attach(*_args, **_kw):
+            return None
+
+        root = engine.get_creature("root")
+        monkeypatch.setattr(root.agent, "config", AgentConfig(name="root"))
+        monkeypatch.setattr(engine, "add_creature", add_creature)
+        monkeypatch.setattr(
+            lifecycle_mod, "load_agent_config", lambda _ref: AgentConfig(name="kid")
+        )
+        monkeypatch.setattr(
+            lifecycle_mod,
+            "resolve_spawn_model",
+            lambda loaded, llm, caller, **_kw: resolve_spawn_model(
+                loaded, llm, None, **_kw
+            ),
+        )
+        monkeypatch.setattr(lifecycle_mod.group_hooks, "attach_session_store", attach)
+
+    async def test_child_is_wired_both_ways_before_its_task_arrives(self, monkeypatch):
+        import asyncio
+
+        t = await (
+            TestTerrariumBuilder()
+            .with_creature("root")
+            .with_channel("team")
+            .with_channel("ops")
+            .build()
+        )
+        t.get_creature("root").is_privileged = True
+        try:
+            root = t.get_creature("root")
+            seen: list = []
+            self._stub_spawn(monkeypatch, t, seen)
+            result = await lifecycle_mod.GroupSpawnChildTool()._execute(
+                {"config_ref": "./kid", "task": "go", "channels": ["team", "ops"]},
+                context=_ctx_for(t, root),
+            )
+            await asyncio.sleep(0.05)
+            assert not result.error, result.error
+            body = _parse(result)
+            assert body["channels"] == ["team", "ops"]
+            assert body["task_delivered"] is True
+            assert seen == [(["ops", "team"], ["ops", "team"])]
+            assert len(t.get_creature("kid").agent.processed_events) == 1
+            graph = t.get_graph(root.graph_id)
+            assert graph.listen_edges["kid"] == {"team", "ops"}
+            assert graph.send_edges["kid"] == {"team", "ops"}
+        finally:
+            await t.shutdown()
+
+    async def test_unknown_channel_is_refused_before_anything_is_spawned(
+        self, monkeypatch
+    ):
+        t = await (
+            TestTerrariumBuilder().with_creature("root").with_channel("team").build()
+        )
+        t.get_creature("root").is_privileged = True
+        try:
+            root = t.get_creature("root")
+            self._stub_spawn(monkeypatch, t, [])
+            result = await lifecycle_mod.GroupSpawnChildTool()._execute(
+                {"config_ref": "./kid", "task": "go", "channels": ["team", "typo"]},
+                context=_ctx_for(t, root),
+            )
+            assert "'typo' does not exist" in result.error
+            assert [c.creature_id for c in t.list_creatures()] == ["root"]
         finally:
             await t.shutdown()
 

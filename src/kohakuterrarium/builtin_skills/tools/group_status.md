@@ -19,4 +19,6 @@ Reports the current graph as the engine sees it.
 
 - Read this before a structural change; removing a bridge member splits the
   graph.
+- Each member carries `parent_id`, the creature that spawned it, so members
+  sharing a parent read as one team.
 - Cheap to call, but it is a snapshot, not a subscription. Do not poll it.
