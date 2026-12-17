@@ -655,9 +655,14 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Creature id (or name) to wire/unwire.",
             },
+            "creature_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Several creatures to wire/unwire in one call.",
+            },
             "direction": {
                 "type": "string",
-                "enum": ["send", "listen"],
+                "enum": ["send", "listen", "both"],
                 "description": "Edge direction for wire/unwire.",
             },
         },
