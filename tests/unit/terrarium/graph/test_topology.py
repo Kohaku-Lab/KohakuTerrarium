@@ -13,6 +13,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     add_creature,
     connect,
     disconnect,
+    enroll_members,
     find_components,
     link_parent,
     new_graph_id,
@@ -20,6 +21,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     remove_creature,
     rename_channel,
     set_listen,
+    set_member_group,
     set_send,
 )
 
@@ -242,6 +244,86 @@ class TestParentLinks:
         assert s.graph_of("b").parent_links == {"b_kid": "b"}
         assert s.graph_of("a_kid") is s.graph_of("a")
         assert s.graph_of("b_kid") is s.graph_of("b")
+
+
+# ── member groups ────────────────────────────────────────────────
+
+
+class TestMemberGroups:
+    def _session(self):
+        """Three creatures in one graph, none sharing a channel."""
+        s = TopologyState()
+        gid = add_creature(s, "a")
+        add_creature(s, "b", graph_id=gid)
+        add_creature(s, "c", graph_id=gid)
+        return s, gid
+
+    def test_enrolled_members_connect_like_a_channel(self):
+        s, gid = self._session()
+        assert len(find_components(s.graphs[gid])) == 3
+        key = enroll_members(s, gid)
+        assert s.graphs[gid].member_groups == {"a": key, "b": key, "c": key}
+        assert find_components(s.graphs[gid]) == [{"a", "b", "c"}]
+
+    def test_unrelated_changes_keep_enrolled_members(self):
+        s, gid = self._session()
+        enroll_members(s, gid)
+        add_channel(s, gid, "scratch")
+        assert remove_channel(s, gid, "scratch").kind == "nothing"
+        connect(s, "a", "b", channel="ops")
+        assert disconnect(s, "a", "b", channel="ops").kind == "nothing"
+        assert s.graph_count() == 1
+        assert s.graphs[gid].creature_ids == {"a", "b", "c"}
+
+    def test_removing_the_first_member_keeps_the_rest(self):
+        s, gid = self._session()
+        key = enroll_members(s, gid)
+        assert remove_creature(s, "a").kind == "nothing"
+        assert s.graphs[gid].creature_ids == {"b", "c"}
+        assert s.graphs[gid].member_groups == {"b": key, "c": key}
+
+    def test_unenrolled_newcomer_still_splits_off(self):
+        s, gid = self._session()
+        enroll_members(s, gid)
+        add_creature(s, "x", graph_id=gid)
+        delta = remove_creature(s, "c")
+        assert delta.kind == "split"
+        assert s.graphs[gid].creature_ids == {"a", "b"}
+        assert "c" not in s.graphs[gid].member_groups
+        assert "x" not in s.graphs[gid].member_groups
+        assert s.graph_of("x").graph_id != gid
+
+    def test_merge_unions_groups_and_split_keeps_each_group_whole(self):
+        s = TopologyState()
+        g1 = add_creature(s, "a")
+        add_creature(s, "b", graph_id=g1)
+        k1 = enroll_members(s, g1)
+        g2 = add_creature(s, "c")
+        add_creature(s, "d", graph_id=g2)
+        k2 = enroll_members(s, g2)
+        connect(s, "a", "c", channel="bridge")
+        assert s.graph_count() == 1
+        assert s.graph_of("a").member_groups == {"a": k1, "b": k1, "c": k2, "d": k2}
+        assert disconnect(s, "a", "c", channel="bridge").kind == "split"
+        assert s.graph_of("a").creature_ids == {"a", "b"}
+        assert s.graph_of("c").creature_ids == {"c", "d"}
+        assert s.graph_of("a").member_groups == {"a": k1, "b": k1}
+        assert s.graph_of("c").member_groups == {"c": k2, "d": k2}
+
+    def test_enroll_unknown_graph_raises(self):
+        with pytest.raises(KeyError):
+            enroll_members(TopologyState(), "ghost")
+
+    def test_set_member_group_restores_a_saved_key(self):
+        s, gid = self._session()
+        set_member_group(s, "a", "members_saved")
+        set_member_group(s, "b", "members_saved")
+        assert find_components(s.graphs[gid]) in (
+            [{"a", "b"}, {"c"}],
+            [{"c"}, {"a", "b"}],
+        )
+        with pytest.raises(KeyError):
+            set_member_group(s, "ghost", "members_saved")
 
 
 # ── add_channel / remove_channel ─────────────────────────────────

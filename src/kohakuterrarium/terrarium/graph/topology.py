@@ -57,6 +57,8 @@ class GraphTopology:
     send_edges: dict[str, set[str]] = field(default_factory=dict)
     # child creature_id -> parent creature_id; a link connects like a channel.
     parent_links: dict[str, str] = field(default_factory=dict)
+    # creature_id -> membership key; members sharing a key connect like a channel.
+    member_groups: dict[str, str] = field(default_factory=dict)
     # Population cap for runtime spawning; 0 means unbounded.
     max_creatures: int = 0
 
@@ -186,6 +188,7 @@ def remove_creature(
     g.parent_links.pop(creature_id, None)
     for child in [c for c, p in g.parent_links.items() if p == creature_id]:
         del g.parent_links[child]
+    g.member_groups.pop(creature_id, None)
     state.creature_to_graph.pop(creature_id, None)
 
     if not g.creature_ids:
@@ -219,6 +222,25 @@ def link_parent(state: TopologyState, child_id: str, parent_id: str) -> bool:
         return False
     state.graphs[graph_id].parent_links[child_id] = parent_id
     return True
+
+
+def enroll_members(state: TopologyState, graph_id: str) -> str:
+    """Put every current member of a graph into one fresh membership group.
+
+    Members of one group stay connected without a channel until each is
+    removed. Returns the group key.
+    """
+    g = state.graphs.get(graph_id)
+    if g is None:
+        raise KeyError(f"graph {graph_id!r} does not exist")
+    key = f"members_{uuid4().hex[:12]}"
+    g.member_groups = {cid: key for cid in g.creature_ids}
+    return key
+
+
+def set_member_group(state: TopologyState, creature_id: str, key: str) -> None:
+    """Restore a creature's saved membership key in its current graph."""
+    state.graph_of(creature_id).member_groups[creature_id] = key
 
 
 def add_channel(
@@ -402,7 +424,8 @@ def find_components(g: GraphTopology) -> list[set[str]]:
     """Return the connected components of a graph as creature-id sets.
 
     Two creatures are connected when they share at least one channel
-    (either side listening or sending) or one is the other's parent.
+    (either side listening or sending), one is the other's parent, or
+    both are in one membership group.
     Uses BFS over a bipartite adjacency.
     """
     if not g.creature_ids:
@@ -418,6 +441,12 @@ def find_components(g: GraphTopology) -> list[set[str]]:
             c2ch[child].add(link)
             c2ch[parent].add(link)
             ch2c[link] = {child, parent}
+    # A membership group is a private pseudo-channel shared by its members.
+    for cid, key in g.member_groups.items():
+        if cid in c2ch:
+            group = ("members", key)
+            c2ch[cid].add(group)
+            ch2c.setdefault(group, set()).add(cid)
     for cid, listens in g.listen_edges.items():
         for ch in listens:
             if ch in ch2c:
@@ -488,6 +517,7 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
     for cid, sends in gb.send_edges.items():
         ga.send_edges.setdefault(cid, set()).update(sends)
     ga.parent_links.update(gb.parent_links)
+    ga.member_groups.update(gb.member_groups)
     for cid in gb.creature_ids:
         state.creature_to_graph[cid] = a
     del state.graphs[b]
@@ -520,6 +550,7 @@ def _normalize_components(
     old_listen = {cid: set(edges) for cid, edges in g.listen_edges.items()}
     old_send = {cid: set(edges) for cid, edges in g.send_edges.items()}
     old_links = dict(g.parent_links)
+    old_groups = dict(g.member_groups)
     original_id = g.graph_id
 
     # biggest component keeps the original graph_id
@@ -532,6 +563,7 @@ def _normalize_components(
     g.listen_edges = {cid: set(old_listen.get(cid, ())) for cid in keep}
     g.send_edges = {cid: set(old_send.get(cid, ())) for cid in keep}
     g.parent_links = {c: p for c, p in old_links.items() if c in keep}
+    g.member_groups = {c: k for c, k in old_groups.items() if c in keep}
     used = _channels_used_by(keep, old_listen, old_send)
     g.channels = {n: info for n, info in old_channels.items() if n in used}
 
@@ -549,6 +581,7 @@ def _normalize_components(
             listen_edges=comp_listen,
             send_edges=comp_send,
             parent_links={c: p for c, p in old_links.items() if c in comp},
+            member_groups={c: k for c, k in old_groups.items() if c in comp},
         )
         state.graphs[new_id] = new_g
         for cid in comp:
