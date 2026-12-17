@@ -113,10 +113,10 @@ import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
 import KButton from "@/components/common/ActionButton.vue"
 import { formatMemory, formatUptime, useBackendStatus } from "@/composables/useBackendStatus"
 import { useShellSettings } from "@/composables/useShellSettings"
+import { useTerminalCommand } from "@/composables/useTerminalCommand"
 import { acceleratorFromEvent, displayAccelerator } from "@/utils/accelerator"
 import { appUpdateAPI } from "@/utils/appUpdateApi"
 import { appSecretsAPI } from "@/utils/appSecretsApi"
-import { appShimsAPI } from "@/utils/appShimsApi"
 import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/utils/hostBridge"
 import { openExternal } from "@/utils/externalLinks"
 import { useI18n } from "@/utils/i18n"
@@ -127,17 +127,11 @@ const { t } = useI18n()
 const MATERIALS = ["none", "auto", "mica", "acrylic"]
 const RELEASES_URL = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases"
 
-const shims = ref({ supported: false, installed: [], commands: [], target_dir: "", on_path: false })
-const available = ref(false)
-const busy = ref(false)
-const error = ref("")
-const justChanged = ref(false)
 const autostart = ref(false)
 const hostReady = ref(hasDesktopHost())
 const sourceDevelopment = ref(hasDesktopHost() ? null : false)
 
-const terminalEnabled = computed(() => shims.value.commands.length > 0 && shims.value.installed.length === shims.value.commands.length)
-const showTerminal = computed(() => sourceDevelopment.value === false && available.value && shims.value.supported && shims.value.local)
+const { shims, busy, error, justChanged, terminalEnabled, showTerminal, loadShims, setTerminal } = useTerminalCommand({ sourceDevelopment })
 const showAutostart = computed(() => sourceDevelopment.value === false && hostReady.value && hostSupports("get_autostart"))
 const shell = useShellSettings()
 const backend = useBackendStatus()
@@ -260,15 +254,6 @@ async function setKeychain(enabled) {
   }
 }
 
-async function loadShims() {
-  try {
-    shims.value = await appShimsAPI.status()
-    available.value = true
-  } catch {
-    available.value = false
-  }
-}
-
 async function loadAutostart() {
   hostReady.value = hasDesktopHost()
   const current = await getAutostart()
@@ -326,19 +311,6 @@ async function clearSummon() {
 async function setTray(enabled) {
   const applied = await setCloseToTray(enabled)
   if (applied !== null) closeToTray.value = applied
-}
-
-async function setTerminal(enabled) {
-  busy.value = true
-  error.value = ""
-  try {
-    shims.value = enabled ? await appShimsAPI.install({ addToPath: true }) : await appShimsAPI.uninstall({ removeFromPath: true })
-    justChanged.value = true
-  } catch (err) {
-    error.value = err.response?.data?.detail || t("settings.desktop.terminalFailed")
-  } finally {
-    busy.value = false
-  }
 }
 
 async function setLogin(enabled) {

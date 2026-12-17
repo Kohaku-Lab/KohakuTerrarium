@@ -6,6 +6,11 @@ vi.mock("@/utils/i18n", () => ({
   useI18n: () => ({ t: (key) => key }),
 }))
 
+const { shimsApi } = vi.hoisted(() => ({
+  shimsApi: { status: vi.fn(), install: vi.fn(), uninstall: vi.fn() },
+}))
+vi.mock("@/utils/appShimsApi", () => ({ appShimsAPI: shimsApi }))
+
 import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import DesktopStatusChip from "@/components/chrome/DesktopStatusChip.vue"
 import { resetShellSettings } from "@/composables/useShellSettings"
@@ -50,6 +55,8 @@ beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
   resetShellSettings()
+  Object.values(shimsApi).forEach((fn) => fn.mockReset())
+  shimsApi.status.mockRejectedValue(new Error("not configured"))
 })
 
 afterEach(() => {
@@ -169,5 +176,141 @@ describe("DesktopFirstRun", () => {
       args: [{ firstRunDismissed: true }],
     })
     expect(useTabsStore().byId.settings).toBeTruthy()
+  })
+})
+
+const COMMANDS = ["kt", "kt-cli", "kt-tui"]
+
+function shimsStatus(overrides = {}) {
+  return {
+    local: true,
+    supported: true,
+    commands: COMMANDS,
+    installed: [],
+    target_dir: "C:/kt/bin",
+    on_path: false,
+    ...overrides,
+  }
+}
+
+function mountFirstRun() {
+  return mount(DesktopFirstRun, { global: { stubs } })
+}
+
+describe("DesktopFirstRun terminal command", () => {
+  beforeEach(() => {
+    shimsApi.status.mockResolvedValue(shimsStatus())
+  })
+
+  it("shows the terminal command row when the local app supports it", async () => {
+    shell()
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(true)
+    expect(wrapper.get('[data-first-run="terminal"] .switch').attributes("data-on")).toBe("false")
+    wrapper.unmount()
+  })
+
+  it("keeps the terminal command off until the switch is clicked", async () => {
+    shell()
+    shimsApi.install.mockResolvedValue(shimsStatus({ installed: COMMANDS, on_path: true }))
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(shimsApi.install).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-first-run="terminal"] .switch').trigger("click")
+    await flushPromises()
+
+    expect(shimsApi.install).toHaveBeenCalledWith({ addToPath: true })
+    expect(wrapper.get('[data-first-run="terminal"] .switch').attributes("data-on")).toBe("true")
+    expect(wrapper.find("[data-first-run-terminal-reopen]").text()).toBe(
+      "settings.desktop.terminalReopen",
+    )
+    wrapper.unmount()
+  })
+
+  it("removes the commands when switched back off", async () => {
+    shell()
+    shimsApi.status.mockResolvedValue(shimsStatus({ installed: COMMANDS, on_path: true }))
+    shimsApi.uninstall.mockResolvedValue(shimsStatus())
+    const wrapper = mountFirstRun()
+    await flushPromises()
+
+    await wrapper.get('[data-first-run="terminal"] .switch').trigger("click")
+    await flushPromises()
+
+    expect(shimsApi.uninstall).toHaveBeenCalledWith({ removeFromPath: true })
+    expect(wrapper.get('[data-first-run="terminal"] .switch').attributes("data-on")).toBe("false")
+    wrapper.unmount()
+  })
+
+  it("shows the server's reason and stays off when installing fails", async () => {
+    shell()
+    shimsApi.install.mockRejectedValue({ response: { data: { detail: "read-only home" } } })
+    const wrapper = mountFirstRun()
+    await flushPromises()
+
+    await wrapper.get('[data-first-run="terminal"] .switch').trigger("click")
+    await flushPromises()
+
+    expect(wrapper.find("[data-first-run-terminal-error]").text()).toBe("read-only home")
+    expect(wrapper.get('[data-first-run="terminal"] .switch').attributes("data-on")).toBe("false")
+    wrapper.unmount()
+  })
+
+  it("hides the terminal command row when the app does not support shims", async () => {
+    shell()
+    shimsApi.status.mockResolvedValue(shimsStatus({ supported: false }))
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("hides the terminal command row for a browser on another machine", async () => {
+    shell()
+    shimsApi.status.mockResolvedValue(shimsStatus({ local: false }))
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("hides the terminal command row in source development", async () => {
+    const invoke = vi.fn(async (name) => {
+      if (name === "get_desktop_capabilities")
+        return { surface: "desktop", protocol: 1, sourceDevelopment: true }
+      return null
+    })
+    window.__TAURI_INTERNALS__ = { invoke }
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
+    expect(shimsApi.status).not.toHaveBeenCalled()
+    wrapper.unmount()
+    delete window.__TAURI_INTERNALS__
+  })
+
+  it("hides the terminal command row when the server cannot manage shims", async () => {
+    shell()
+    shimsApi.status.mockRejectedValue(new Error("404"))
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("dismisses the card and its terminal switch with Done", async () => {
+    shell()
+    const wrapper = mountFirstRun()
+    await flushPromises()
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(true)
+
+    await wrapper.get('[data-first-run="done"]').trigger("click")
+    await flushPromises()
+
+    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="desktop-first-run"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
