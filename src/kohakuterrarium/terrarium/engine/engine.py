@@ -664,6 +664,17 @@ class Terrarium:
         """All currently-active graphs."""
         return list(self._topology.graphs.values())
 
+    async def enroll_members(self, graph: GraphRef) -> str:
+        """Record every current member of ``graph`` as one session member group.
+
+        Group members stay in one graph until removed, even with no shared
+        channel. Persists the graph and returns the group key.
+        """
+        gid = self._resolve_graph_id(graph)
+        key = _topo.enroll_members(self._topology, gid)
+        await _checkpoint.checkpoint(self, gid)
+        return key
+
     # ------------------------------------------------------------------
     # recipe
     # ------------------------------------------------------------------

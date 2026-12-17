@@ -244,6 +244,7 @@ class TestRuntimeTopologyResume:
             is_privileged=True,
             io="headless",
         )
+        await engine1.enroll_members(gid)
         child_path = tmp_path / "inheriting.yaml"
         child_path.write_text(
             "name: inheriting\ninput: {type: none}\noutput: {type: none}\n",
@@ -431,6 +432,13 @@ class TestRuntimeTopologyResume:
             channels5 = {channel.name for channel in await service5.list_channels(sid5)}
             assert "override_checkpoint" in channels5
             assert _saved_model_selectors(store_path) == saved_selectors
+            delta = await service5.remove_channel(sid5, "override_checkpoint")
+            assert delta.kind == "nothing"
+            names = {
+                engine5.get_creature(cid).name
+                for cid in engine5.get_graph(sid5).creature_ids
+            }
+            assert {"alice", "bob", "selector-root", "inherited-worker"} == names
         finally:
             await engine5.shutdown()
 
