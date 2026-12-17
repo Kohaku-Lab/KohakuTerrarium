@@ -64,11 +64,15 @@ composer (browser default).
 ## Sending queued messages now
 
 In the v2 chat composer, each queued message has a **Send now** action beside
-Edit and Cancel. It stops that conversation's current reply so the existing
-queue can continue. It does not cancel, duplicate, or reorder queued messages;
-when several are pending, the action interrupts the conversation rather than
-promoting just the clicked message. Other conversations are not interrupted.
-The button is disabled while that message's cancellation is pending.
+Edit and Cancel. It stops that conversation's current reply and promotes the
+clicked message so it opens the next turn by itself; the other queued messages
+stay queued in their original order and are not cancelled, duplicated, or
+reordered. Held messages are delivered the way queued messages normally are:
+they may be folded into the promoted turn after its first tool call rather
+than waiting for that turn to finish. If the clicked message is no longer
+queued, the action only interrupts the conversation. Other conversations are
+not interrupted. The button is disabled while that message's cancellation is
+pending or while another Send now is in flight.
 
 ## Persistence
 
