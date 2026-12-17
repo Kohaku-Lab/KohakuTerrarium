@@ -11,9 +11,20 @@ const api = vi.hoisted(() => ({
     forget: vi.fn(),
     getSessionOrder: vi.fn(),
   },
-  sessions: { list: vi.fn(), listOpen: vi.fn(), endConversation: vi.fn(), setTitle: vi.fn() },
+  sessions: {
+    list: vi.fn(),
+    listOpen: vi.fn(),
+    endConversation: vi.fn(),
+    setTitle: vi.fn(),
+    delete: vi.fn(),
+  },
 }))
-const messages = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), prompt: vi.fn() }))
+const messages = vi.hoisted(() => ({
+  error: vi.fn(),
+  success: vi.fn(),
+  prompt: vi.fn(),
+  confirm: vi.fn(),
+}))
 
 vi.mock("@/utils/api", () => ({
   projectsAPI: api.projects,
@@ -30,7 +41,7 @@ vi.mock("@/utils/nativeMenu", () => ({
 }))
 vi.mock("element-plus", () => ({
   ElMessage: { error: messages.error, success: messages.success },
-  ElMessageBox: { prompt: messages.prompt },
+  ElMessageBox: { prompt: messages.prompt, confirm: messages.confirm },
 }))
 vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
   default: {
@@ -278,6 +289,175 @@ describe("RailProjects: a project's sessions", () => {
       expect.objectContaining({ saved_name: "old_s" }),
       "chat",
     )
+    w.unmount()
+  })
+})
+
+describe("RailProjects: a saved session's context menu", () => {
+  const sessionRow = (w, name) => w.find(`[data-test="project-session-${name}"]`)
+  const menu = (w) => w.find('[data-test="session-menu"]')
+  const deleteButton = (w) => menu(w).find('[data-test="session-action-delete"]')
+  async function expand(w, id = "busy") {
+    await projectRow(w, id).find('[data-test="project-row"]').trigger("click")
+    await flushPromises()
+  }
+
+  it("opens an in-page menu with Delete on right-click", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    const event = new window.MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 10,
+      clientY: 10,
+    })
+    sessionRow(w, "old_s").element.dispatchEvent(event)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(true)
+    expect(menu(w).exists()).toBe(true)
+    expect(deleteButton(w).exists()).toBe(true)
+    expect(deleteButton(w).text()).toBe("common.delete")
+    w.unmount()
+  })
+
+  it("does not open the menu at all on a remote node's session", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w, "far")
+    const event = new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+    const row = sessionRow(w, "old_s")
+    row.element.dispatchEvent(event)
+    await flushPromises()
+    expect(event.defaultPrevented).toBe(false)
+    expect(menu(w).exists()).toBe(false)
+    expect(api.sessions.delete).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it("deletes nothing when the confirmation is cancelled", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+    messages.confirm.mockRejectedValueOnce(new Error("cancel"))
+    await deleteButton(w).trigger("click")
+    await flushPromises()
+    expect(api.sessions.delete).not.toHaveBeenCalled()
+    expect(messages.success).not.toHaveBeenCalled()
+    expect(sessionRow(w, "old_s").exists()).toBe(true)
+    w.unmount()
+  })
+
+  it("deletes the session by its saved name and drops the row", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    const before = useProjectsStore().sessions.busy.rows.length
+    api.projects.list.mockImplementation(async () => ({
+      projects: [P("pinned", { pinned: true, saved: true }), P("busy", { session_count: 1 })],
+      unassigned: { session_count: 5, running_count: 0, last_active: null },
+    }))
+    api.sessions.list.mockImplementation(async ({ project }) => ({
+      sessions: project === "busy" ? [{ name: "live_s", title: "Live one" }] : [],
+      total: 1,
+    }))
+    api.sessions.delete.mockResolvedValueOnce({})
+    messages.confirm.mockResolvedValueOnce("confirm")
+    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+    await deleteButton(w).trigger("click")
+    await flushPromises()
+    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s")
+    expect(messages.confirm).toHaveBeenCalledWith(
+      "sessions.deleteConfirm",
+      "common.delete",
+      expect.objectContaining({ type: "warning" }),
+    )
+    expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
+    expect(useProjectsStore().sessions.busy.rows).toHaveLength(before - 1)
+    expect(useProjectsStore().byId("busy").session_count).toBe(1)
+    expect(sessionRow(w, "old_s").exists()).toBe(false)
+    w.unmount()
+  })
+
+  it("drops the deleted row before the project list refresh lands", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    let resolveRefresh
+    const refresh = new Promise((resolve) => {
+      resolveRefresh = resolve
+    })
+    api.projects.list.mockImplementation(async () => {
+      await refresh
+      return {
+        projects: [P("pinned", { pinned: true, saved: true }), P("busy")],
+        unassigned: { session_count: 5, running_count: 0, last_active: null },
+      }
+    })
+    api.sessions.delete.mockResolvedValueOnce({})
+    messages.confirm.mockResolvedValueOnce("confirm")
+    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+    await deleteButton(w).trigger("click")
+    await flushPromises()
+    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s")
+    expect(sessionRow(w, "old_s").exists()).toBe(false)
+    expect(useProjectsStore().sessions.busy.rows.map((r) => r.name)).toEqual(["live_s"])
+    resolveRefresh()
+    await flushPromises()
+    w.unmount()
+  })
+
+  it("reports a failed delete and keeps the row", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    api.sessions.delete.mockRejectedValueOnce({ response: { data: { detail: "locked" } } })
+    messages.confirm.mockResolvedValueOnce("confirm")
+    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+    await deleteButton(w).trigger("click")
+    await flushPromises()
+    expect(messages.error).toHaveBeenCalledWith(expect.stringContaining("sessions.deleteFailed"))
+    expect(messages.error).toHaveBeenLastCalledWith(
+      expect.stringContaining("sessions.deleteFailed"),
+    )
+    expect(messages.success).not.toHaveBeenCalled()
+    expect(sessionRow(w, "old_s").exists()).toBe(true)
+    expect(useProjectsStore().sessions.busy.rows).toHaveLength(2)
+    w.unmount()
+  })
+
+  it("uses the system menu in the Tauri shell and deletes from its choice", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    nativeMenuSupported.mockReturnValueOnce(true)
+    showNativeMenu.mockResolvedValueOnce(true)
+    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+    await flushPromises()
+    expect(menu(w).exists()).toBe(false)
+    const [items, choose] = showNativeMenu.mock.calls.at(-1)
+    expect(items).toEqual([{ id: "delete", label: "common.delete" }])
+    api.sessions.delete.mockResolvedValueOnce({})
+    messages.confirm.mockResolvedValueOnce("confirm")
+    choose("delete")
+    await flushPromises()
+    expect(api.sessions.delete).toHaveBeenCalledExactlyOnceWith("old_s")
+    expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
+    w.unmount()
+  })
+
+  it("falls back to the in-page menu when the system menu shows nothing", async () => {
+    const w = mountRail()
+    await flushPromises()
+    await expand(w)
+    nativeMenuSupported.mockReturnValueOnce(true)
+    showNativeMenu.mockResolvedValueOnce(false)
+    await sessionRow(w, "old_s").trigger("contextmenu", { clientX: 10, clientY: 10 })
+    await flushPromises()
+    expect(showNativeMenu).toHaveBeenCalledOnce()
+    expect(menu(w).exists()).toBe(true)
+    expect(deleteButton(w).exists()).toBe(true)
     w.unmount()
   })
 })
