@@ -13,6 +13,7 @@ vi.mock("@/utils/api", () => ({
     listTerrariums: vi.fn(),
   },
   projectsAPI: { list: vi.fn() },
+  settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
 }))
 vi.mock("@/stores/tabs", () => ({ useTabsStore: () => ({ createSession, openTab }) }))
 vi.mock("@/stores/cluster", () => ({ useClusterStore: () => cluster }))
@@ -38,6 +39,7 @@ vi.mock("@/components/cluster/SitePicker.vue", () => ({
 }))
 
 import { configAPI, projectsAPI } from "@/utils/api"
+import { _resetUIPrefsForTests } from "@/utils/uiPrefs"
 import NewSessionDialog from "./NewSessionDialog.vue"
 
 const row = (name, kind = "creatures") => ({ name, path: `@pkg/${kind}/${name}` })
@@ -55,6 +57,8 @@ const pwdInput = (w) => w.find('[data-test="new-pwd-input"]')
 const configInput = (w) => w.find('[data-test="new-config-path-input"]')
 
 beforeEach(() => {
+  localStorage.clear()
+  _resetUIPrefsForTests()
   setActivePinia(createPinia())
   cluster.isCluster = false
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
@@ -288,6 +292,108 @@ describe("NewSessionDialog: creature", () => {
     await flushPromises()
     expect(configAPI.getServerInfo).toHaveBeenLastCalledWith({ onNode: "worker-1" })
     expect(pwdInput(w).element.value).toBe("/my/project")
+    w.unmount()
+  })
+})
+
+describe("NewSessionDialog: last working directory", () => {
+  const open = async (props = {}) => {
+    const w = mount(NewSessionDialog, { props, attachTo: document.body })
+    await flushPromises()
+    return w
+  }
+  const start = async (w, path) => {
+    if (path) await pwdInput(w).setValue(path)
+    await w.find('[data-test="add-config-general"]').trigger("click")
+    await submit(w).trigger("click")
+    await flushPromises()
+  }
+
+  it("offers the folder of the last started session, and a given folder still wins", async () => {
+    let w = await open()
+    expect(pwdInput(w).element.value).toBe("/host")
+    await start(w, " /work/app ")
+    w.unmount()
+
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/work/app")
+    await start(w)
+    expect(createSession).toHaveBeenLastCalledWith(expect.objectContaining({ pwd: "/work/app" }))
+    w.unmount()
+
+    w = await open({ initialPwd: "/project" })
+    expect(pwdInput(w).element.value).toBe("/project")
+    await start(w)
+    w.unmount()
+
+    w = await open({ mode: "terrarium" })
+    expect(pwdInput(w).element.value).toBe("/project")
+    w.unmount()
+  })
+
+  it("does not remember a folder that was only typed or that failed to start", async () => {
+    let w = await open()
+    await pwdInput(w).setValue("/typed")
+    w.unmount()
+    createSession.mockRejectedValueOnce(new Error("Working directory does not exist: /gone"))
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/host")
+    await start(w, "/gone")
+    expect(w.find('[data-test="new-error"]').text()).toContain("/gone")
+    w.unmount()
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/host")
+    w.unmount()
+  })
+
+  it("still reports a started session when the browser cannot store the folder", async () => {
+    const w = await open()
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError")
+    })
+    await start(w, "/work/app")
+    full.mockRestore()
+    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
+    expect(w.emitted("close")).toHaveLength(1)
+    expect(w.find('[data-test="new-error"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it("switches to the new machine's own folder and falls back to its default", async () => {
+    configAPI.getServerInfo.mockImplementation(async ({ onNode }) => ({
+      cwd: `/default/${onNode}`,
+    }))
+    let w = await open()
+    await w.find('[data-testid="site"]').setValue("worker-1")
+    await flushPromises()
+    await start(w, "/srv/app")
+    w.unmount()
+
+    w = await open()
+    expect(pwdInput(w).element.value).toBe("/default/_host")
+    await w.find('[data-testid="site"]').setValue("worker-1")
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/srv/app")
+    await w.find('[data-testid="site"]').setValue("worker-2")
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/default/worker-2")
+    w.unmount()
+  })
+
+  it("is not overwritten by another machine's late default", async () => {
+    let w = await open()
+    await w.find('[data-testid="site"]').setValue("worker-1")
+    await flushPromises()
+    await start(w, "/srv/app")
+    w.unmount()
+
+    const late = deferred()
+    configAPI.getServerInfo.mockReset().mockReturnValueOnce(late.promise)
+    w = mount(NewSessionDialog, { attachTo: document.body })
+    await w.find('[data-testid="site"]').setValue("worker-1")
+    late.resolve({ cwd: "/late-host" })
+    await flushPromises()
+    expect(pwdInput(w).element.value).toBe("/srv/app")
     w.unmount()
   })
 })

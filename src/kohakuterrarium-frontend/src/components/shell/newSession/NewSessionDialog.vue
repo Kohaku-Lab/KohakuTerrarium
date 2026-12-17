@@ -60,6 +60,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import SitePicker from "@/components/cluster/SitePicker.vue"
 import ConfigPicker from "@/components/session-v2/add/ConfigPicker.vue"
 import LocalPathField from "@/components/session-v2/add/LocalPathField.vue"
+import { lastWorkdir, rememberWorkdir } from "@/components/shell/newSession/lastWorkdir"
 import { useClusterStore } from "@/stores/cluster"
 import { useTabsStore } from "@/stores/tabs"
 import { configAPI, projectsAPI } from "@/utils/api"
@@ -69,8 +70,9 @@ import { randomNameFor } from "@/utils/randomName"
 /**
  * The one way to start a session: a creature or a terrarium recipe, picked
  * from the catalog or given as a local / @package path, with a name, the
- * machine it runs on and its working directory. By default nothing opens and
- * the view stays put; the user may pick Chat or Chat + inspector instead.
+ * machine it runs on and its working directory, which starts as the one last
+ * used on that machine. By default nothing opens and the view stays put; the
+ * user may pick Chat or Chat + inspector instead.
  * `silent` hides that choice (the graph editor stays in view); `initialConfig`
  * arrives with the config already chosen (Studio's Run); `initialPwd` with the
  * working directory already chosen (a folder opened from the desktop). `started` fires once
@@ -144,7 +146,10 @@ function rerollName() {
 
 async function refreshPwd() {
   const request = ++pwdRequest
-  if (!pwdTouched.value) pwd.value = ""
+  if (!pwdTouched.value) {
+    pwd.value = lastWorkdir(onNode.value)
+    if (pwd.value) return
+  }
   if (!onNode.value) return
   try {
     const info = await configAPI.getServerInfo({ onNode: onNode.value })
@@ -154,7 +159,7 @@ async function refreshPwd() {
   }
 }
 
-// Paths are machine-specific: a new machine clears the chosen config and re-reads its default directory.
+// Paths are machine-specific: a new machine clears the chosen config and re-reads its directory.
 watch(onNode, () => {
   configPath.value = ""
   error.value = ""
@@ -167,14 +172,16 @@ async function submit() {
   error.value = ""
   try {
     const openMode = props.silent ? "none" : attachMode.value
+    const workdir = pwd.value.trim()
     const id = await tabs.createSession({
       kind: mode.value,
       configPath: configPath.value.trim(),
-      pwd: pwd.value.trim(),
+      pwd: workdir,
       name: name.value.trim() || namePlaceholder.value,
       attachMode: openMode,
       onNode: onNode.value,
     })
+    rememberWorkdir(onNode.value, workdir)
     emit("started", { id, opened: openMode !== "none" })
     emit("close")
   } catch (err) {
