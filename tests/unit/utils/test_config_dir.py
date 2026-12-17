@@ -54,6 +54,18 @@ class TestConfigDir:
         assert out == tmp_path / "kt-test-cd"
         assert out.is_dir()
 
+    def test_relative_env_override_is_made_absolute(self, monkeypatch, tmp_path):
+        # The docstring promises an absolute path; a relative override must
+        # not be created under the working directory as-is.
+        cwd = tmp_path / "cwd"
+        cwd.mkdir()
+        monkeypatch.chdir(cwd)
+        monkeypatch.setenv("KT_CONFIG_DIR", "rel-config")
+        out = config_dir()
+        assert out.is_absolute()
+        assert out == cwd / "rel-config"
+        assert out.is_dir()
+
     def test_idempotent_creation(self, tmp_path):
         a = config_dir()
         b = config_dir()

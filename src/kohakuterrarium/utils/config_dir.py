@@ -31,6 +31,10 @@ def config_dir() -> Path:
     """
     raw = os.environ.get("KT_CONFIG_DIR") or _DEFAULT
     path = coerce_fs_path(raw)
+    if not path.is_absolute():
+        # A relative override would otherwise be created under whatever the
+        # working directory happens to be, and move with it.
+        path = Path(os.path.abspath(path))
     path.mkdir(parents=True, exist_ok=True)
     return path
 
