@@ -44,7 +44,7 @@ describe("ChatComposerBar", () => {
 
     await wrapper.find("button[title='Send now (stops the current reply)']").trigger("click")
 
-    expect(chat.interrupt).toHaveBeenCalledWith("alice")
+    expect(chat.interrupt).toHaveBeenCalledWith("alice", "c_1")
     expect(chat.cancelQueuedMessage).not.toHaveBeenCalled()
     expect(
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),
@@ -67,6 +67,30 @@ describe("ChatComposerBar", () => {
     expect(button.attributes("disabled")).toBeDefined()
     await button.trigger("click")
     expect(chat.interrupt).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it("disables every Send now while one send-now is in flight", () => {
+    const chat = reactive({
+      queuedMessagesByTab: {
+        alice: [
+          { id: "u_1", eventId: "c_1", content: "first" },
+          { id: "u_2", eventId: "c_2", content: "second" },
+        ],
+      },
+      messagesByTab: {},
+      sendNowByTab: { alice: "c_1" },
+      interrupt: vi.fn(),
+    })
+    const wrapper = shallowMount(ChatComposerBar, {
+      props: { composer: makeComposer(), chat, tabKey: "alice" },
+    })
+
+    const buttons = wrapper.findAll("button[title='Send now (stops the current reply)']")
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) {
+      expect(button.attributes("disabled")).toBeDefined()
+    }
     wrapper.unmount()
   })
 

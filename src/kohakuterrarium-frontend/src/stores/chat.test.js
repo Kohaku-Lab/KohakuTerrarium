@@ -5282,6 +5282,203 @@ describe("chat store — queued-message UI freeze regressions", () => {
     expect(chat.messagesByTab.main.some((m) => m.content === "B")).toBe(true)
   })
 
+  function _sendNowChat() {
+    const chat = useChatStore()
+    chat._instanceId = "agent_1"
+    chat._instanceGraphId = "graph_1"
+    chat.activeTab = "main"
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [] }
+    chat.processingByTab = { main: true }
+    chat.queuedMessagesByTab = {
+      main: ["a", "b", "c"].map((key) => ({
+        id: `q_${key}`,
+        role: "user",
+        content: key.toUpperCase(),
+        contentParts: [{ type: "text", text: key.toUpperCase() }],
+        queued: true,
+        queuedTab: "main",
+        eventId: key,
+        timestamp: "",
+      })),
+    }
+    return chat
+  }
+
+  it("send-now moves only the clicked message into chat until the next turn starts", async () => {
+    const chat = _sendNowChat()
+    const importActual = await vi.importActual("@/utils/api")
+    const interruptSpy = vi
+      .spyOn(importActual.terrariumAPI, "interruptCreature")
+      .mockResolvedValue({ status: "interrupted", promoted: true })
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+
+    await chat.interrupt("main", "b")
+
+    expect(interruptSpy).toHaveBeenCalledWith("graph_1", "main", "b")
+    expect(chat.sendNowByTab.main).toBe("b")
+
+    // Interrupt activity: only the send-now message moves into chat.
+    chat._onMessage({
+      type: "activity",
+      activity_type: "interrupt",
+      source: "main",
+      detail: "[system] Processing interrupted",
+    })
+    expect(chat.messagesByTab.main.map((m) => m.content)).toEqual(["B"])
+    expect(chat.queuedMessagesByTab.main.map((m) => m.eventId)).toEqual(["a", "c"])
+    expect(chat.sendNowByTab.main).toBe("b")
+
+    // processing_start of the promoted turn: queue unchanged, marker cleared.
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    expect(chat.queuedMessagesByTab.main.map((m) => m.eventId)).toEqual(["a", "c"])
+    expect(chat.sendNowByTab.main).toBeUndefined()
+
+    // user_input_injected pops c exactly.
+    chat._onMessage({
+      type: "activity",
+      activity_type: "user_input_injected",
+      source: "main",
+      content: "C",
+      pending_id: "c",
+      turn_index: 2,
+      branch_id: 1,
+    })
+    expect(chat.queuedMessagesByTab.main.map((m) => m.eventId)).toEqual(["a"])
+    expect(chat.messagesByTab.main.map((m) => m.content)).toEqual(["B", "C"])
+
+    // A later processing_start moves the remaining held message.
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 3, branch_id: 1 })
+    expect(chat.queuedMessagesByTab.main).toEqual([])
+    expect(chat.messagesByTab.main.map((m) => m.content)).toEqual(["B", "C", "A"])
+
+    resync.mockRestore()
+    interruptSpy.mockRestore()
+  })
+
+  it("cancelling the send-now message before the interrupt response clears the marker", async () => {
+    const chat = _sendNowChat()
+    const importActual = await vi.importActual("@/utils/api")
+    let resolveInterrupt
+    const pending = new Promise((resolve) => {
+      resolveInterrupt = resolve
+    })
+    const interruptSpy = vi
+      .spyOn(importActual.terrariumAPI, "interruptCreature")
+      .mockReturnValue(pending)
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+
+    const call = chat.interrupt("main", "b")
+    expect(chat.sendNowByTab.main).toBe("b")
+
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "main",
+      event_id: "b",
+      status: "cancelled",
+    })
+    chat._onMessage({
+      type: "activity",
+      activity_type: "interrupt",
+      source: "main",
+      detail: "[system] Processing interrupted",
+    })
+    resolveInterrupt({ status: "interrupted", promoted: true })
+    await call
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+
+    expect(chat.queuedMessagesByTab.main).toEqual([])
+    expect(chat.sendNowByTab).not.toHaveProperty("main")
+    resync.mockRestore()
+    interruptSpy.mockRestore()
+  })
+
+  it("cancelling another queued message keeps the send-now marker", async () => {
+    const chat = _sendNowChat()
+    const importActual = await vi.importActual("@/utils/api")
+    let resolveInterrupt
+    const pending = new Promise((resolve) => {
+      resolveInterrupt = resolve
+    })
+    const interruptSpy = vi
+      .spyOn(importActual.terrariumAPI, "interruptCreature")
+      .mockReturnValue(pending)
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+
+    const call = chat.interrupt("main", "b")
+    expect(chat.sendNowByTab.main).toBe("b")
+
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "main",
+      event_id: "a",
+      status: "cancelled",
+    })
+
+    expect(chat.sendNowByTab.main).toBe("b")
+    expect(chat.queuedMessagesByTab.main.map((m) => m.eventId)).toEqual(["b", "c"])
+
+    resolveInterrupt({ status: "interrupted", promoted: true })
+    await call
+    resync.mockRestore()
+    interruptSpy.mockRestore()
+  })
+
+  it("send-now falls back to moving the whole queue when the backend did not promote", async () => {
+    const chat = _sendNowChat()
+    const importActual = await vi.importActual("@/utils/api")
+    const interruptSpy = vi
+      .spyOn(importActual.terrariumAPI, "interruptCreature")
+      .mockResolvedValue({ status: "interrupted", promoted: false })
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+
+    await chat.interrupt("main", "b")
+
+    expect(chat.sendNowByTab.main).toBeUndefined()
+    expect(chat.queuedMessagesByTab.main).toEqual([])
+    expect(chat.messagesByTab.main.map((m) => m.content)).toEqual(["A", "B", "C"])
+    resync.mockRestore()
+    interruptSpy.mockRestore()
+  })
+
+  it("a rejected send-now clears the marker and leaves the queue as it was", async () => {
+    const chat = _sendNowChat()
+    const importActual = await vi.importActual("@/utils/api")
+    const interruptSpy = vi
+      .spyOn(importActual.terrariumAPI, "interruptCreature")
+      .mockRejectedValue(new Error("boom"))
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    await chat.interrupt("main", "b")
+
+    expect(interruptSpy).toHaveBeenCalledWith("graph_1", "main", "b")
+    expect(chat.sendNowByTab.main).toBeUndefined()
+    expect(chat.queuedMessagesByTab.main.map((m) => m.eventId)).toEqual(["a", "b", "c"])
+    expect(chat.messagesByTab.main).toEqual([])
+    expect(resync).not.toHaveBeenCalled()
+    logged.mockRestore()
+    resync.mockRestore()
+    interruptSpy.mockRestore()
+  })
+
+  it("an event id that is not queued still uses the two-argument interrupt", async () => {
+    const chat = _sendNowChat()
+    const importActual = await vi.importActual("@/utils/api")
+    const interruptSpy = vi
+      .spyOn(importActual.terrariumAPI, "interruptCreature")
+      .mockResolvedValue({ status: "interrupted" })
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+
+    await chat.interrupt("main", "stale")
+
+    expect(interruptSpy).toHaveBeenCalledWith("graph_1", "main")
+    expect(chat.sendNowByTab.main).toBeUndefined()
+    expect(chat.queuedMessagesByTab.main.map((m) => m.eventId)).toEqual(["a", "b", "c"])
+    resync.mockRestore()
+    interruptSpy.mockRestore()
+  })
+
   // -------------------------------------------------------------------------
   // Bug B: mid-turn drain emits ``user_input_injected`` but NEVER a new
   // ``processing_start`` — so ``_promoteQueuedMessages`` (the bulk

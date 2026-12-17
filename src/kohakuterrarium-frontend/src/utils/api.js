@@ -403,8 +403,13 @@ export const terrariumAPI = {
     return data
   },
 
-  async interruptCreature(id, name) {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`)
+  async interruptCreature(id, name, eventId = null) {
+    const config = eventId ? { params: { event_id: eventId } } : undefined
+    const { data } = await api.post(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/interrupt`,
+      null,
+      config,
+    )
     return data
   },
 

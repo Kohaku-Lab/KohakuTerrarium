@@ -2345,6 +2345,8 @@ const _chatStoreOptions = {
      * @type {Object<string, Array<{id: string, content: string, timestamp: string}>>}
      */
     queuedMessagesByTab: {},
+    /** @type {Record<string, string>} Per-tab queued message id sent now; only it moves into chat until the next turn starts */
+    sendNowByTab: {},
     /** @type {number} Monotonic token to ignore stale history/WS callbacks after instance switches */
     _instanceGeneration: 0,
     /** @type {Record<string, {active: boolean, expectedBranchByTurn?: Record<string, number>}>} Tabs needing canonical replay after regen/edit streaming finishes */
@@ -2667,6 +2669,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.sendNowByTab = {}
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
@@ -2897,7 +2900,7 @@ const _chatStoreOptions = {
     },
 
     /** Interrupt the active tab's agent. Also stops its streaming flag. */
-    async interrupt(tab) {
+    async interrupt(tab, eventId = null) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -2909,10 +2912,26 @@ const _chatStoreOptions = {
         // they have their own lifecycle and must be stopped individually
         // via stopTask() from the running jobs panel.
         if (this.processingByTab[target]) {
-          // Unified routing: every session has a session_id (graph_id)
-          // and creatures keyed by name. ``interruptCreature`` works
-          // for both solo (1-creature graph) and multi-creature.
-          await terrariumAPI.interruptCreature(this._instanceGraphId, target)
+          const solo =
+            eventId && (this.queuedMessagesByTab[target] || []).some((m) => m.eventId === eventId)
+          if (solo) this.sendNowByTab[target] = eventId
+          let data
+          try {
+            // Unified routing: every session has a session_id (graph_id)
+            // and creatures keyed by name. ``interruptCreature`` works
+            // for both solo (1-creature graph) and multi-creature.
+            data = solo
+              ? await terrariumAPI.interruptCreature(this._instanceGraphId, target, eventId)
+              : await terrariumAPI.interruptCreature(this._instanceGraphId, target)
+          } catch (err) {
+            if (solo) delete this.sendNowByTab[target]
+            throw err
+          }
+          if (solo && data?.promoted !== true) {
+            // Stale id / old backend: fall back to the old move-everything path.
+            delete this.sendNowByTab[target]
+            this._promoteQueuedMessages(target)
+          }
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
           }
@@ -3626,7 +3645,7 @@ const _chatStoreOptions = {
           )
         }
         // Promote queued user messages (agent is now processing them)
-        this._promoteQueuedMessages(source)
+        this._promoteQueuedMessages(source, { turnStarted: true })
       } else if (data.type === "processing_end") {
         if (source) this.branchOperationByTab[source] = null
         this._finishStream(source)
@@ -4070,6 +4089,13 @@ const _chatStoreOptions = {
       // drain's user_input_injected to promote. Every other outcome
       // (cancelled, or already_sent for edit/cancel) drops the slot.
       if (kind === "edit" && data.status === "edited") return
+      if (
+        kind === "cancel" &&
+        data.status === "cancelled" &&
+        this.sendNowByTab[source || ""] === data.event_id
+      ) {
+        delete this.sendNowByTab[source || ""]
+      }
       queue.splice(idx, 1)
     },
 
@@ -6389,14 +6415,20 @@ const _chatStoreOptions = {
 
     /** Move queued messages for ``source`` from its hold queue into the
      *  main message list. Other tabs' queues are untouched — they each
-     *  flush on their own ``processing_start``. */
-    _promoteQueuedMessages(source) {
+     *  flush on their own ``processing_start``. With a send-now marker only
+     *  that message moves until the next turn starts. */
+    _promoteQueuedMessages(source, { turnStarted = false } = {}) {
       if (!source) return
-      const queue = this.queuedMessagesByTab[source]
-      if (!queue || !queue.length) return
+      const queue = this.queuedMessagesByTab[source] || []
+      const solo = this.sendNowByTab[source]
       const msgs = this.messagesByTab[source]
-      if (!msgs) return
-      for (const msg of queue) {
+      if (!msgs) {
+        if (turnStarted) delete this.sendNowByTab[source]
+        return
+      }
+      const moving = solo ? queue.filter((m) => m.eventId === solo) : queue
+      const kept = solo ? queue.filter((m) => m.eventId !== solo) : []
+      for (const msg of moving) {
         delete msg.queued
         delete msg.queuedTab
         const existing = msg.eventId
@@ -6405,7 +6437,8 @@ const _chatStoreOptions = {
         if (existing) Object.assign(existing, msg)
         else msgs.push(msg)
       }
-      this.queuedMessagesByTab[source] = []
+      if (moving.length || kept.length) this.queuedMessagesByTab[source] = kept
+      if (turnStarted) delete this.sendNowByTab[source]
     },
 
     _ensureAssistantMsg(msgs) {
@@ -6668,6 +6701,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.sendNowByTab = {}
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}

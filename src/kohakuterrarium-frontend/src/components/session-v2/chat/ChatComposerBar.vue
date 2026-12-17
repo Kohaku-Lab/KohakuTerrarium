@@ -11,7 +11,7 @@
         <template v-else>
           <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
           <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
-          <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
+          <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling || sendNowBusy" @click="chat.interrupt(tabKey, qm.eventId)" />
           <button class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
           <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="chat.cancelQueuedMessage(tabKey, qm.eventId)" />
         </template>
@@ -97,6 +97,7 @@ const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await 
 
 const queue = computed(() => (props.tabKey ? props.chat.queuedMessagesByTab[props.tabKey] || [] : []))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))
+const sendNowBusy = computed(() => Boolean(props.tabKey && props.chat.sendNowByTab?.[props.tabKey]))
 
 const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []
