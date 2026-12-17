@@ -282,85 +282,6 @@ class TestSessionIntegration:
             "---\nname: previous-source\ndescription: example\n---\nbody",
             encoding="utf-8",
         )
-        # Resume without any tool, plugin or model switches.
-        settings = Path(os.environ["KT_CONFIG_DIR"]) / "skill-settings.yaml"
-        settings.parent.mkdir(exist_ok=True)
-        fresh = Path.home() / ".agents/skills/current-source"
-        fresh.mkdir(parents=True)
-        (fresh / "SKILL.md").write_text(
-            "---\nname: current-source\ndescription: example\n---\nbody",
-            encoding="utf-8",
-        )
-        plain_path = tmp_path / "skills.kohakutr.v2"
-        probe_dir = tmp_path / "prompt-probe"
-        probe_dir.mkdir()
-        (probe_dir / "config.yaml").write_text(
-            'name: scribe\nsystem_prompt: "Working in {{ pwd }}"\ninput: {type: none}\n',
-            encoding="utf-8",
-        )
-        for i, (source, expected) in enumerate(
-            (
-                ("claude", "previous-source"),
-                ("agents", "current-source"),
-                ("", None),
-                ("claude", "previous-source"),
-            )
-        ):
-            settings.write_text(
-                f"skill_discovery:\n  default: {{user: [{source}], project: []}}",
-                encoding="utf-8",
-            )
-            llm = ScriptedLLM(["ok"])
-            if not i:
-                probe = await Agent.build(
-                    probe_dir, llm=llm, io="headless", pwd=str(tmp_path)
-                )
-                saved = _new_store(
-                    plain_path, config_path=str(probe_dir), agents=["scribe"]
-                )
-                probe.attach_session_store(saved)
-                probe.update_system_prompt(
-                    "Keep this saved instruction.", replace=False
-                )
-            else:
-                probe, saved = await resume_agent_async(
-                    plain_path, llm=llm, pwd_override=str(probe_dir) if i == 3 else None
-                )
-            try:
-                await probe.start()
-                assert (await probe.run(f"probe {i}")).ok
-                prompt = llm.call_log[-1][0]["content"]
-                assert "Keep this saved instruction." in prompt
-                for name in ("previous-source", "current-source"):
-                    assert (name in probe.skills.names()) == (name == expected)
-                    assert (f"`{name}`" in prompt) == (name == expected)
-            finally:
-                await probe.stop()
-                saved.close()
-
-        probe, saved = await resume_agent_async(plain_path, llm=ScriptedLLM(["ok"]))
-        try:
-            await probe.start()
-            probe.update_system_prompt("Only these instructions", replace=True)
-            probe.update_system_prompt("Saved appendix")
-            assert (await probe.run("save replacement")).ok
-        finally:
-            await probe.stop()
-            saved.close()
-        llm = ScriptedLLM(["ok"])
-        probe, saved = await resume_agent_async(plain_path, llm=llm)
-        try:
-            await probe.start()
-            probe.refresh_system_prompt()
-            assert (await probe.run("check replacement")).ok
-            assert (
-                llm.call_log[-1][0]["content"]
-                == "Only these instructions\n\nSaved appendix"
-            )
-        finally:
-            await probe.stop()
-            saved.close()
-
         agent = Agent.from_path(config_path)
         assert "previous-source" in agent.skills.names()
         assert "`previous-source`" in agent.get_system_prompt()
@@ -963,7 +884,6 @@ class TestSessionIntegration:
         )
         resumed_agent, resumed_store = resume_agent(session_path)
         assert "previous-source" not in resumed_agent.skills.names()
-        assert "previous-source" not in resumed_agent.get_system_prompt()
         # The saved tool switch is applied before the agent runs anything.
         assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs

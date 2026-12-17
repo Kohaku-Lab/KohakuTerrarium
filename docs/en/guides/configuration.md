@@ -547,8 +547,10 @@ workspace catalog and toggles use `default` without creature-specific entries.
 Without a matching list, all three sources are scanned. Lists select directories,
 not priority: later rows win name collisions, and project skills override user
 skills. Use exact package references as in `child_models`, including local
-project references such as `"@/creatures/work"`. Rebuilding or resuming an agent
-reads the current settings. This does not restrict filesystem access or change
+project references such as `"@/creatures/work"`. When an agent is rebuilt on
+resume, its registry uses the current settings. A restored system message can
+still list previously discovered skills. Start a new session for a fresh index.
+This does not restrict filesystem access or change
 `prompts/skills` or the `skills:` declarations for package skills.
 
 Only matching entries are checked for invalid scopes or sources. If the file

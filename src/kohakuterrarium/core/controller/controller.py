@@ -335,9 +335,7 @@ class Controller:
 
         # Join and add to conversation
         full_prompt = "\n\n".join(prompt_parts)
-        self.conversation.append(
-            "system", full_prompt, metadata={"generated_prompt": True}
-        )
+        self.conversation.append("system", full_prompt)
 
     async def push_event(self, event: TriggerEvent) -> None:
         """
