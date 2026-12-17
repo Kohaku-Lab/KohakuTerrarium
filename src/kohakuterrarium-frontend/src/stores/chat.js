@@ -2395,6 +2395,18 @@ const _chatStoreOptions = {
      * @type {Record<string, Array<[number, number]>>}
      */
     _pendingBranchPathByTab: {},
+    /**
+     * Tabs whose interrupt promoted queued messages the backend had
+     * confirmed (``backendQueued``), so the interrupted turn's
+     * ``processing_end`` may be followed by a fresh turn. ``ids`` are the
+     * confirmed queued eventIds at the moment the interrupt activity
+     * arrived; ``holding`` turns true when that turn's ``processing_end``
+     * is reached, keeping ``processingByTab`` true (and history snapshots
+     * paused) until the follow-up turn's ``processing_start``, or until
+     * the last id is cancelled, idle or an error releases it.
+     * @type {Record<string, {ids: string[], holding: boolean}>}
+     */
+    _queuedFollowUpByTab: {},
 
     // ── Multi-chat-panel state (Option E) ───────────────────────
     //
@@ -2673,6 +2685,7 @@ const _chatStoreOptions = {
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
+      this._queuedFollowUpByTab = {}
       this.commandInventoryByTab = {}
       this.commandInventoryRevisionByTab = {}
       this._commandInventoryFetchedAtByTab = {}
@@ -3255,6 +3268,8 @@ const _chatStoreOptions = {
         const wasOpen = this.wsStatus === "open"
         this.wsStatus = "reconnecting"
         this.modelRecoveryByTab = {}
+        // The follow-up marker only describes frames on this connection.
+        this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
         for (const tab of Object.keys(this.branchOperationByTab)) {
           this._failBranchOperation(tab, "Connection closed before the operation completed.")
@@ -3612,7 +3627,10 @@ const _chatStoreOptions = {
           this._appendStreamChunk(source, data.content)
         }
       } else if (data.type === "processing_start") {
-        if (source) this.processingByTab[source] = true
+        if (source) {
+          this.processingByTab[source] = true
+          delete this._queuedFollowUpByTab[source]
+        }
         // Update the streaming-branch target whenever the backend
         // tells us which (turn, branch) it just started on. The
         // optimistic prediction we made in regenerate/editMessage
@@ -3629,7 +3647,12 @@ const _chatStoreOptions = {
         this._promoteQueuedMessages(source)
       } else if (data.type === "processing_end") {
         if (source) this.branchOperationByTab[source] = null
-        this._finishStream(source)
+        // A confirmed queued follow-up starts its own turn right after this
+        // frame; hold ``processingByTab`` true (and history snapshots
+        // paused) until that turn's processing_start or a release below.
+        const followUp = source ? this._queuedFollowUpByTab[source] : null
+        if (followUp) followUp.holding = true
+        this._finishStream(source, { keepProcessing: Boolean(followUp) })
         this._scheduleBranchResync(source)
       } else if (data.type === "idle") {
         if (source) {
@@ -3637,6 +3660,7 @@ const _chatStoreOptions = {
           this.branchOperationByTab[source] = null
         }
         this._finishStream(source)
+        this._finishQueuedFollowUpHold(source)
         this._scheduleBranchResync(source)
       } else if (data.type === "activity") {
         this._handleActivity(source, data, runningKey)
@@ -3672,6 +3696,7 @@ const _chatStoreOptions = {
       } else if (data.type === "input_edit_ack") {
         this._handlePendingAck(source, data, "edit")
       } else if (data.type === "input_cancel_ack") {
+        if (data.status === "cancelled") this._dropQueuedFollowUpInput(source, data.event_id)
         this._handlePendingAck(source, data, "cancel")
       } else if (data.type === "error") {
         if (data.code === "pwd_change_pending" && data.status === 409) {
@@ -3689,6 +3714,7 @@ const _chatStoreOptions = {
         }
         if (source) {
           this.processingByTab[source] = false
+          delete this._queuedFollowUpByTab[source]
           this._failBranchOperation(source, data.content || "Branch operation failed")
           delete this._pendingBranchPathByTab[source]
         }
@@ -4264,6 +4290,11 @@ const _chatStoreOptions = {
         // user still sees what they typed; the next turn (started by
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
+        const queued = source ? this.queuedMessagesByTab[source] || [] : []
+        const confirmed = queued.filter((msg) => msg.backendQueued).map((msg) => msg.eventId)
+        if (source && confirmed.length) {
+          this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
+        }
         this._promoteQueuedMessages(source)
         return
       }
@@ -5739,7 +5770,8 @@ const _chatStoreOptions = {
         requestId === this._historyRequestSeqByTab[tab] &&
         this._instanceId === requestedInstanceId &&
         this._instanceGeneration === instanceGeneration &&
-        (this._historyMutationSeqByTab[tab] || 0) === mutationGeneration
+        (this._historyMutationSeqByTab[tab] || 0) === mutationGeneration &&
+        !this._queuedFollowUpByTab[tab]?.holding
       const preFetchMessages = options.initialLoad ? this.messagesByTab[tab] || [] : null
       try {
         const { terrariumAPI } = await import("@/utils/api")
@@ -6475,8 +6507,8 @@ const _chatStoreOptions = {
       })
     },
 
-    _finishStream(source) {
-      if (source) this.processingByTab[source] = false
+    _finishStream(source, { keepProcessing = false } = {}) {
+      if (source && !keepProcessing) this.processingByTab[source] = false
       // The branch the user just generated on becomes "frozen" — no
       // more chunks arrive for it. The next resync rebuilds messages
       // from canonical events (including the persisted text_chunks),
@@ -6496,6 +6528,31 @@ const _chatStoreOptions = {
           }
         }
       }
+    },
+
+    /** Drop a cancelled queued input from the interrupt's follow-up marker. */
+    _dropQueuedFollowUpInput(source, eventId) {
+      const pending = source ? this._queuedFollowUpByTab[source] : null
+      if (!pending || !eventId) return
+      pending.ids = pending.ids.filter((id) => id !== eventId)
+      if (pending.ids.length) return
+      delete this._queuedFollowUpByTab[source]
+      if (!pending.holding) return
+      // The flush that would have opened the next turn lost its last
+      // confirmed input: close the held turn the way processing_end does
+      // and resync the now-final history.
+      this.branchOperationByTab[source] = null
+      this._finishStream(source)
+      this._scheduleBranchResync(source)
+      void this._resyncHistory(source).catch(() => {})
+    },
+
+    /** Release a held follow-up marker on idle, resyncing the final history. */
+    _finishQueuedFollowUpHold(source) {
+      const pending = source ? this._queuedFollowUpByTab[source] : null
+      if (!pending) return
+      delete this._queuedFollowUpByTab[source]
+      if (pending.holding) void this._resyncHistory(source).catch(() => {})
     },
 
     _addMsg(tabKey, msg) {
@@ -6681,6 +6738,7 @@ const _chatStoreOptions = {
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
+      this._queuedFollowUpByTab = {}
       this._historyRequestSeqByTab = {}
       this._appliedMaxEventIdByTab = {}
       this._branchRequestIdByTab = {}
@@ -6727,6 +6785,7 @@ const _chatStoreOptions = {
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
+      this._queuedFollowUpByTab = {}
       this._historyRequestSeqByTab = {}
       this._pendingCommandResultContextsByTab = {}
       this._appliedMaxEventIdByTab = {}

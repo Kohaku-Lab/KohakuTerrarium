@@ -185,6 +185,73 @@ describe("chat store — websocket ownership", () => {
     }
   })
 
+  it("clears a held follow-up marker on WebSocket close so the reconnect history load applies", async () => {
+    vi.useFakeTimers()
+    try {
+      const sockets = installFakeWebSocket()
+      const chat = useChatStore()
+      chat._openWs({
+        generation: chat._instanceGeneration,
+        url: "ws://dashboard",
+        onOpen: vi.fn(),
+        reconnect: vi.fn(),
+      })
+      chat._instanceId = "agent_1"
+      chat._instanceGraphId = "agent_1"
+      chat.activeTab = "main"
+      chat.tabs = ["main"]
+      chat.processingByTab = { main: true }
+      chat.branchViewByTab = {}
+      chat.messagesByTab = { main: [] }
+      chat.queuedMessagesByTab = {
+        main: [
+          {
+            id: "u_a",
+            role: "user",
+            content: "q-a",
+            contentParts: [{ type: "text", text: "q-a" }],
+            eventId: "c_a",
+            queued: true,
+            queuedTab: "main",
+            backendQueued: true,
+            timestamp: "",
+          },
+        ],
+      }
+      chat._onMessage({
+        type: "activity",
+        activity_type: "interrupt",
+        source: "main",
+        detail: "[system] Processing interrupted",
+      })
+      chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+      expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: true })
+      expect(chat.processing).toBe(true)
+
+      sockets[0].onclose()
+
+      expect(chat._queuedFollowUpByTab).toEqual({})
+      // A late processing_end after the reconnect cannot re-enter the hold.
+      chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+      expect(chat.processing).toBe(false)
+
+      const events = [
+        { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "first" },
+        { type: "processing_start", event_id: 2, turn_index: 1, branch_id: 1 },
+      ]
+      const getHistorySpy = vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({
+        events,
+        is_processing: false,
+      })
+      const applied = await chat._loadHistory("main")
+      expect(applied).toBe(true)
+      expect(chat.eventsByTab.main.map((event) => event.event_id)).toEqual([1, 2])
+      getHistorySpy.mockRestore()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("binds a terrarium to a creature that exists, with or without a root", async () => {
     const values = new Map()
     vi.stubGlobal("localStorage", {
@@ -6010,6 +6077,425 @@ describe("chat store — interrupt targets the given tab", () => {
     spy.mockRestore()
     history.mockRestore()
     chat._clearBranchResyncTimers()
+  })
+})
+
+describe("chat store — interrupt with a confirmed queued follow-up keeps processing", () => {
+  function _handoverChat({ keys = ["a", "b"], backendQueued = true } = {}) {
+    const chat = useChatStore()
+    chat._instanceId = "agent_1"
+    chat._instanceGraphId = "graph_1"
+    chat._instanceGeneration = 1
+    chat.activeTab = "main"
+    chat.tabs = ["main"]
+    chat.processingByTab = { main: true }
+    chat._streamingBranchByTab = { main: { turnIndex: 1, branchId: 1 } }
+    chat.branchViewByTab = {}
+    chat.queuedMessagesByTab = {
+      main: keys.map((key) => ({
+        id: `u_${key}`,
+        role: "user",
+        content: `q-${key}`,
+        contentParts: [{ type: "text", text: `q-${key}` }],
+        rawContent: `q-${key}`,
+        eventId: `c_${key}`,
+        _inputEchoPending: true,
+        queued: true,
+        queuedTab: "main",
+        ...(backendQueued ? { backendQueued: true } : {}),
+        timestamp: new Date().toISOString(),
+      })),
+    }
+    chat.messagesByTab = {
+      main: [
+        {
+          id: "u_0",
+          role: "user",
+          content: "first",
+          contentParts: [{ type: "text", text: "first" }],
+          timestamp: "",
+        },
+        {
+          id: "m_1",
+          role: "assistant",
+          parts: [{ type: "text", content: "partial", _streaming: true }],
+          _streaming: true,
+          timestamp: "",
+        },
+      ],
+    }
+    return chat
+  }
+
+  function _derived(chat) {
+    return {
+      queue: (chat.queuedMessagesByTab.main || []).length,
+      composer: chat.processing,
+      transcript: Boolean(chat.processing && chat.viewingRunningBranch),
+    }
+  }
+
+  function _interruptActivity(chat) {
+    chat._onMessage({
+      type: "activity",
+      activity_type: "interrupt",
+      source: "main",
+      detail: "[system] Processing interrupted",
+    })
+  }
+
+  it("keeps composer and transcript processing true across the interrupt-to-next-turn handover", async () => {
+    const chat = _handoverChat()
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    const observed = [_derived(chat)]
+    _interruptActivity(chat)
+    observed.push(_derived(chat))
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    observed.push(_derived(chat))
+    chat._onMessage({
+      type: "activity",
+      activity_type: "user_input_injected",
+      source: "main",
+      content: "q-b",
+      pending_id: "c_b",
+      turn_index: 2,
+      branch_id: 1,
+    })
+    observed.push(_derived(chat))
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    observed.push(_derived(chat))
+
+    // Neither the composer's processing nor the transcript's derived flag
+    // ever turns false before the follow-up turn ends.
+    expect(observed.map((s) => s.composer)).toEqual([true, true, true, true, true])
+    expect(observed.map((s) => s.transcript)).toEqual([true, true, true, true, true])
+    // The queued rows leave exactly once (2 -> 0).
+    expect(observed.map((s) => s.queue)).toEqual([2, 0, 0, 0, 0])
+
+    // The follow-up turn's own processing_end finally clears processing.
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 2, branch_id: 1 })
+    expect(_derived(chat).composer).toBe(false)
+    expect(_derived(chat).transcript).toBe(false)
+  })
+
+  it("clears processing on processing_end when nothing was queued (Stop / Esc path)", async () => {
+    const chat = _handoverChat({ keys: [] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    _interruptActivity(chat)
+    expect(chat.processing).toBe(true)
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(false)
+    expect(_derived(chat).transcript).toBe(false)
+  })
+
+  it("clears processing on processing_end when no queued message was confirmed by the backend", async () => {
+    const chat = _handoverChat({ keys: ["a", "b"], backendQueued: false })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    _interruptActivity(chat)
+    expect(chat.queuedMessagesByTab.main).toHaveLength(0)
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(false)
+  })
+
+  it("clears the marker and processing when idle arrives instead of the next turn", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+    resync.mockClear()
+
+    _interruptActivity(chat)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: false })
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(true)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: true })
+    chat._onMessage({ type: "idle", source: "main" })
+    expect(chat.processing).toBe(false)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+    expect(resync).toHaveBeenCalledWith("main")
+  })
+
+  it("clears the marker and processing when an error frame arrives", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    _interruptActivity(chat)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: false })
+    chat._onMessage({ type: "error", source: "main", content: "boom" })
+    expect(chat.processing).toBe(false)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+  })
+
+  it("clears the marker on a processing_start that arrives without a processing_end", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    _interruptActivity(chat)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: false })
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    expect(chat._queuedFollowUpByTab).toEqual({})
+    expect(chat.processing).toBe(true)
+    // The marker is gone, so the closing processing_end clears processing.
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 2, branch_id: 1 })
+    expect(chat.processing).toBe(false)
+  })
+
+  it("clears the marker before the hold when the only confirmed queued input is cancelled (trigger-launched turn, no idle)", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+    resync.mockClear()
+
+    _interruptActivity(chat)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: false })
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "main",
+      event_id: "c_a",
+      status: "cancelled",
+    })
+    expect(chat._queuedFollowUpByTab).toEqual({})
+    expect(resync).not.toHaveBeenCalled()
+    // No follow-up turn and no idle arrive: the interrupted turn's own
+    // processing_end then closes normally instead of holding.
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(false)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+  })
+
+  it("releases the hold and resyncs when the last confirmed queued input is cancelled during it", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    const resync = vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+    resync.mockClear()
+
+    _interruptActivity(chat)
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(true)
+    expect(chat._queuedFollowUpByTab.main.holding).toBe(true)
+
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "main",
+      event_id: "c_a",
+      status: "cancelled",
+    })
+    expect(chat.processing).toBe(false)
+    expect(_derived(chat).transcript).toBe(false)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+    expect(resync).toHaveBeenCalledWith("main")
+  })
+
+  it("keeps holding when only one of two confirmed queued inputs is cancelled", async () => {
+    const chat = _handoverChat({ keys: ["a", "b"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    _interruptActivity(chat)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a", "c_b"], holding: false })
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(true)
+
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "main",
+      event_id: "c_a",
+      status: "cancelled",
+    })
+    expect(chat.processing).toBe(true)
+    expect(_derived(chat).transcript).toBe(true)
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_b"], holding: true })
+
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    expect(chat.processing).toBe(true)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+  })
+
+  it("never applies a stale history snapshot while the handover is held (sequence B)", async () => {
+    const chat = _handoverChat({ keys: ["a", "b"] })
+    let resolveInterrupt
+    vi.spyOn(terrariumAPI, "interruptCreature").mockReturnValue(
+      new Promise((resolve) => {
+        resolveInterrupt = resolve
+      }),
+    )
+    let resolveHistory
+    const historySpy = vi
+      .spyOn(terrariumAPI, "getHistory")
+      .mockImplementation(() => new Promise((resolve) => (resolveHistory = resolve)))
+
+    const counts = [chat.messagesByTab.main.length]
+    const processing = [chat.processing]
+    const usersAt = []
+    const record = () => {
+      counts.push(chat.messagesByTab.main.length)
+      processing.push(chat.processing)
+      usersAt.push(
+        chat.messagesByTab.main
+          .filter((m) => m.role === "user")
+          .map((m) => m.content)
+          .join(","),
+      )
+    }
+
+    const call = chat.interrupt("main")
+    _interruptActivity(chat)
+    record() // 4 messages: first + q-a + q-b + partial assistant
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    record() // still 4 (holding)
+
+    resolveInterrupt({ status: "interrupted" })
+    await vi.waitFor(() => expect(historySpy).toHaveBeenCalled())
+    // The interrupt-triggered snapshot was taken before the next turn's
+    // events exist: it must not be applied while the handover is held.
+    resolveHistory({
+      events: [
+        { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "first" },
+        { type: "processing_start", event_id: 2, turn_index: 1, branch_id: 1 },
+        { type: "assistant_round_start", event_id: 3, turn_index: 1, branch_id: 1 },
+      ],
+      is_processing: true,
+    })
+    await call
+    record() // stale snapshot rejected: still 4
+
+    chat._onMessage({
+      type: "activity",
+      activity_type: "user_input_injected",
+      source: "main",
+      content: "q-b",
+      pending_id: "c_b",
+      turn_index: 2,
+      branch_id: 1,
+    })
+    record() // still 4
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    record() // still 4 (hold released by processing_start)
+
+    expect(counts).toEqual([2, 4, 4, 4, 4, 4])
+    for (const users of usersAt) {
+      expect(users).toContain("q-a")
+      expect(users).toContain("q-b")
+    }
+    expect(processing).toEqual([true, true, true, true, true, true])
+    expect(chat.eventsByTab.main || []).toHaveLength(0)
+  })
+
+  it("applies history snapshots again once the held handover ends", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    let resolveHistory
+    const historySpy = vi
+      .spyOn(terrariumAPI, "getHistory")
+      .mockImplementation(() => new Promise((resolve) => (resolveHistory = resolve)))
+
+    _interruptActivity(chat)
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(true)
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    expect(chat._queuedFollowUpByTab).toEqual({})
+
+    const pending = chat._resyncHistory("main")
+    await vi.waitFor(() => expect(historySpy).toHaveBeenCalled())
+
+    resolveHistory({
+      events: [
+        { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "first" },
+        {
+          type: "user_input",
+          event_id: 2,
+          turn_index: 2,
+          branch_id: 1,
+          parent_branch_path: [[1, 1]],
+          content: "q-a",
+          pending_id: "c_a",
+        },
+        { type: "processing_start", event_id: 3, turn_index: 2, branch_id: 1 },
+        { type: "text", event_id: 4, turn_index: 2, branch_id: 1, content: "answer" },
+      ],
+      is_processing: true,
+    })
+    expect(await pending).toBe(true)
+    expect(chat.eventsByTab.main.map((e) => e.event_id)).toEqual([1, 2, 3, 4])
+  })
+
+  it("clears processing on a normal turn's processing_end without any interrupt", () => {
+    const chat = _handoverChat({ keys: [] })
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat.processing).toBe(false)
+    expect(_derived(chat).transcript).toBe(false)
+  })
+
+  it("keeps the hold when a cancel ack reports already_sent", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    vi.spyOn(terrariumAPI, "interruptCreature").mockResolvedValue({ status: "interrupted" })
+    vi.spyOn(chat, "_resyncHistory").mockResolvedValue(true)
+    await chat.interrupt("main")
+
+    _interruptActivity(chat)
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: true })
+
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "main",
+      event_id: "c_a",
+      status: "already_sent",
+    })
+    expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: true })
+    expect(chat.processing).toBe(true)
+
+    chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+    expect(chat.processing).toBe(true)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+  })
+
+  it("initForInstance clears the marker so the new instance's history load is not rejected", async () => {
+    const chat = _handoverChat({ keys: ["a"] })
+    _interruptActivity(chat)
+    chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+    expect(chat._queuedFollowUpByTab.main.holding).toBe(true)
+
+    vi.spyOn(chat, "_connectTerrarium").mockImplementation(() => {})
+    chat.initForInstance(
+      {
+        id: "agent_2",
+        graph_id: "agent_2",
+        session_id: "agent_2",
+        type: "creature",
+        creatures: [{ name: "main" }],
+        channels: [],
+      },
+      { autoReconnect: false },
+    )
+    expect(chat._queuedFollowUpByTab).toEqual({})
+
+    const events = [
+      { type: "user_input", event_id: 1, turn_index: 1, branch_id: 1, content: "first" },
+      { type: "processing_start", event_id: 2, turn_index: 1, branch_id: 1 },
+    ]
+    const getHistorySpy = vi
+      .spyOn(terrariumAPI, "getHistory")
+      .mockResolvedValue({ events, is_processing: false })
+    const applied = await chat._loadHistory("main")
+    expect(applied).toBe(true)
+    expect(chat.eventsByTab.main.map((event) => event.event_id)).toEqual([1, 2])
+    getHistorySpy.mockRestore()
   })
 })
 
