@@ -21,6 +21,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.tools.channel import wire_member
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     cross_cluster_target_error,
@@ -28,6 +29,7 @@ from kohakuterrarium.terrarium.tools.context import (
 )
 from kohakuterrarium.terrarium.tools.common import (
     err,
+    missing_channel_error,
     ok,
     population_cap_error,
     resolve_or_error,
@@ -405,6 +407,12 @@ class GroupSpawnChildTool(BaseTool):
                     "type": "string",
                     "description": "Optional display name for the child.",
                 },
+                "channels": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Existing channels the child listens and "
+                    "sends on, wired before the task is delivered.",
+                },
                 "llm": _LLM_PARAM,
                 "pwd": {"type": "string"},
             },
@@ -420,6 +428,10 @@ class GroupSpawnChildTool(BaseTool):
         config_ref = (args.get("config_ref") or "").strip()
         if not config_ref:
             return err("config_ref is required")
+        channels = list(dict.fromkeys(args.get("channels") or []))
+        for channel in channels:
+            if channel not in gctx.graph.channels:
+                return missing_channel_error(gctx.graph, channel)
 
         pwd = args.get("pwd") or _caller_pwd(gctx)
         name = (args.get("name") or "").strip()
@@ -461,6 +473,16 @@ class GroupSpawnChildTool(BaseTool):
             )
         )
 
+        for channel in channels:
+            for direction in ("send", "listen"):
+                wired = await wire_member(gctx, child, channel, direction)
+                if wired.error:
+                    return err(
+                        f"spawned {child.name!r} ({child.creature_id}) but could "
+                        f"not wire it to {channel!r}; no task was delivered: "
+                        f"{wired.error}"
+                    )
+
         task = (args.get("task") or "").strip()
         delivered = _deliver_initial_task(gctx.caller, child, task) if task else False
         checkpoint = getattr(gctx.engine, "checkpoint_graph", None)
@@ -473,6 +495,7 @@ class GroupSpawnChildTool(BaseTool):
                 "name": child.name,
                 "graph_id": child.graph_id,
                 "task_delivered": delivered,
+                "channels": channels,
                 "caller_graph_id": gctx.caller.graph_id,
                 **model_payload(choice),
             }
