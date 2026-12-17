@@ -4,7 +4,9 @@ import json
 from dataclasses import dataclass
 from types import SimpleNamespace
 
+from kohakuterrarium.builtins.user_commands import list_builtin_user_commands
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
+from kohakuterrarium.builtins.plugins.goal.plugin import GoalCommand
 
 
 @dataclass
@@ -20,6 +22,7 @@ class _FakeSkill:
     origin: str = "project"
     enabled: bool = True
     invocation_blocked: bool = False
+    frontmatter: dict | None = None
 
 
 class _FakeSkillRegistry:
@@ -72,7 +75,127 @@ def test_inventory_is_serializable_and_describes_commands_aliases_and_skills():
                 "source": "project",
                 "enabled": True,
                 "invocation_blocked": False,
+                "description_i18n": {},
             }
         ],
     }
     json.dumps(inventory)
+
+
+def test_skill_description_i18n_survives_into_inventory():
+    agent = _FakeAgent(
+        skills=_FakeSkillRegistry(
+            _FakeSkill(
+                "review",
+                frontmatter={
+                    "description": "Use the skill",
+                    "description_i18n": {
+                        "zh-CN": "使用该技能",
+                        "zh-TW": "使用該技能",
+                    },
+                },
+            )
+        )
+    )
+
+    skill = build_command_inventory(agent).to_dict()["skills"][0]
+
+    assert skill["description"] == "Use the skill"
+    assert skill["description_i18n"] == {
+        "zh-CN": "使用该技能",
+        "zh-TW": "使用該技能",
+    }
+
+
+def test_skill_description_i18n_ignores_malformed_values():
+    agent = _FakeAgent(
+        skills=_FakeSkillRegistry(
+            _FakeSkill("not-a-map", frontmatter={"description_i18n": "使用该技能"}),
+            _FakeSkill("list", frontmatter={"description_i18n": ["zh-CN"]}),
+            _FakeSkill(
+                "mixed",
+                frontmatter={
+                    "description_i18n": {
+                        "zh-CN": " 使用该技能 ",
+                        " zh-TW ": "使用該技能",
+                        "": "empty key",
+                        "ja": "   ",
+                        "de": 3,
+                        "ko": None,
+                    }
+                },
+            ),
+        )
+    )
+
+    skills = {
+        entry["name"]: entry
+        for entry in build_command_inventory(agent).to_dict()["skills"]
+    }
+
+    assert skills["not-a-map"]["description_i18n"] == {}
+    assert skills["list"]["description_i18n"] == {}
+    assert skills["mixed"]["description_i18n"] == {
+        "zh-CN": "使用该技能",
+        "zh-TW": "使用該技能",
+    }
+
+
+def test_skill_without_frontmatter_gets_empty_localized_descriptions():
+    skill = SimpleNamespace(
+        name="plain",
+        description="Use the skill",
+        origin="project",
+        enabled=True,
+        invocation_blocked=False,
+    )
+    agent = _FakeAgent(skills=_FakeSkillRegistry(skill))
+
+    entry = build_command_inventory(agent).to_dict()["skills"][0]
+
+    assert entry["description_i18n"] == {}
+
+
+# The frontend guard in
+# src/kohakuterrarium-frontend/src/utils/i18n.test.js mirrors these names (plus
+# the /goal command contributed by the built-in goal plugin).
+_BUILTIN_COMMAND_NAMES = {
+    "branch",
+    "btw",
+    "channels",
+    "clear",
+    "compact",
+    "drives",
+    "edit",
+    "env",
+    "exit",
+    "fork",
+    "help",
+    "jobs",
+    "model",
+    "module",
+    "plugin",
+    "regen",
+    "repair-images",
+    "scratchpad",
+    "settings",
+    "skill",
+    "spawn",
+    "start",
+    "status",
+    "stop",
+    "system_prompt",
+    "tool_options",
+    "triggers",
+    "workspace",
+}
+
+
+def test_builtin_command_names_match_the_frozen_set():
+    assert sorted(list_builtin_user_commands()) == sorted(_BUILTIN_COMMAND_NAMES)
+
+
+def test_goal_plugin_command_name_is_pinned():
+    command = GoalCommand()
+    assert command.name == "goal"
+    assert list(getattr(command, "aliases", ()) or ()) == []
