@@ -19,12 +19,17 @@ router = APIRouter()
 async def interrupt_creature(
     session_id: str,
     creature_id: str,
+    event_id: str | None = None,
     service: TerrariumService = Depends(get_service),
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
-        await creature_ctl.interrupt(service, session_id, cid)
-        return {"status": "interrupted"}
+        promoted = await creature_ctl.interrupt(
+            service, session_id, cid, pending_id=event_id
+        )
+        if event_id is None:
+            return {"status": "interrupted"}
+        return {"status": "interrupted", "promoted": promoted}
     except HistoryMutationConflictError as exc:
         raise HTTPException(409, exc.detail()) from exc
     except ConflictError as exc:

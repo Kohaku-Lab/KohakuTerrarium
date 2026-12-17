@@ -71,6 +71,11 @@ _REPLY_AFTER_TOOL = "I stored the topic in the scratchpad."
 # per-chunk delay, so the turn stays in flight long enough for the
 # journey to fire an interrupt over HTTP before it completes.
 _REPLY_SLOW = "x" * 200
+# Send-now leg: a slow turn to queue behind, then a paced reply for the
+# promoted queued message so the other queued input can be cancelled
+# while that turn is still running.
+_REPLY_SENDNOW_SLOW = "z" * 100
+_REPLY_SENDNOW_ANSWER = "Second queued message answered."
 _REPLY_TRACE = "Live trace turn observed."
 _REPLY_RENAMED = "Reply after the rename."
 _REPLY_SECOND_APP = "Second app instance reply."
@@ -146,6 +151,18 @@ def scripted_llm(monkeypatch: pytest.MonkeyPatch) -> ScriptedLLM:
             ScriptEntry(_REPLY_AFTER_TOOL, match="topic"),
             ScriptEntry(
                 _REPLY_SLOW, match="long turn", chunk_size=1, delay_per_chunk=0.05
+            ),
+            ScriptEntry(
+                _REPLY_SENDNOW_SLOW,
+                match="send now turn",
+                chunk_size=1,
+                delay_per_chunk=0.05,
+            ),
+            ScriptEntry(
+                _REPLY_SENDNOW_ANSWER,
+                match="queued second",
+                chunk_size=4,
+                delay_per_chunk=0.1,
             ),
             ScriptEntry("Edited turn completed.", match="replacement after interrupt"),
             ScriptEntry(_REPLY_TRACE, match="trace turn"),
@@ -643,6 +660,90 @@ class TestApiCreatureJourney:
             assert saw_interrupt, "interrupt activity never surfaced on the WS"
             # Clean cancellation: the 200-char slow reply was cut short.
             assert collected != _REPLY_SLOW
+
+        # 6.1 Send now with an event id — promotes only the clicked queued
+        #     message to open the next turn while the other queued input
+        #     stays cancellable.
+        with client.websocket_connect(ws_url) as ws:
+            ws.receive_json()  # session_info
+            ws.send_json({"type": "input", "content": "send now turn"})
+            started = False
+            for _ in range(40):
+                frame = ws.receive_json()
+                if frame.get("type") == "processing_start":
+                    started = True
+                    break
+            assert started, "send-now slow turn never reached processing_start"
+
+            ws.send_json(
+                {
+                    "type": "input",
+                    "content": "queued first",
+                    "event_id": "e2e-queued-first",
+                }
+            )
+            ws.send_json(
+                {
+                    "type": "input",
+                    "content": "queued second",
+                    "event_id": "e2e-queued-second",
+                }
+            )
+            queued_ids = []
+            while len(queued_ids) < 2:
+                frame = ws.receive_json()
+                if frame.get("type") == "input_queued":
+                    queued_ids.append(frame.get("event_id"))
+            assert queued_ids == ["e2e-queued-first", "e2e-queued-second"]
+
+            resp = client.post(
+                f"/api/sessions/{session_id}/creatures/{creature_id}/interrupt",
+                params={"event_id": "e2e-queued-second"},
+            )
+            assert resp.status_code == 200
+            assert resp.json() == {"status": "interrupted", "promoted": True}
+
+            # The promoted message opens the next turn; the first queued
+            # message still acks cancelled while that turn runs.
+            saw_processing_start = False
+            for _ in range(120):
+                frame = ws.receive_json()
+                if frame.get("type") == "processing_start":
+                    saw_processing_start = True
+                    break
+            assert saw_processing_start, "promoted turn never reached processing_start"
+
+            ws.send_json({"type": "input_cancel", "event_id": "e2e-queued-first"})
+            ack = None
+            chunks = []
+            while True:
+                frame = ws.receive_json()
+                ftype = frame.get("type")
+                if ftype == "text":
+                    chunks.append(frame.get("content", ""))
+                elif ftype == "input_cancel_ack":
+                    ack = frame
+                elif ftype in ("idle", "processing_end"):
+                    break
+                elif ftype == "error":
+                    raise AssertionError(f"WS chat error frame: {frame!r}")
+            assert ack is not None and ack.get("event_id") == "e2e-queued-first"
+            assert ack.get("status") == "cancelled"
+            assert "".join(chunks) == _REPLY_SENDNOW_ANSWER
+
+        # The promoted turn opened with the second queued message; the
+        # cancelled first one never became a turn.
+        sendnow_messages = _snapshot_messages(client, session_id, creature_id)
+        sendnow_users = [
+            m.get("content") for m in sendnow_messages if m.get("role") == "user"
+        ]
+        assert "queued second" in sendnow_users
+        assert "queued first" not in sendnow_users
+        assert _REPLY_SENDNOW_ANSWER in " ".join(
+            m.get("content", "")
+            for m in sendnow_messages
+            if isinstance(m.get("content"), str)
+        )
 
         # 6.5 Live trace — the inspect-mode event stream. BOTH name
         #     shapes the frontend uses must resolve the live store: the

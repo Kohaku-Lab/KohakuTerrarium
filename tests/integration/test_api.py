@@ -1463,6 +1463,10 @@ class TestApiIntegration:
         resp = client.post(f"{base}/interrupt")
         assert resp.status_code == 200
         assert resp.json() == {"status": "interrupted"}
+        # An event_id that is no longer queued reports promoted False.
+        resp = client.post(f"{base}/interrupt", params={"event_id": "ghost"})
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "interrupted", "promoted": False}
         resp = client.post(f"{base}/tasks/no-such-job/stop")
         assert resp.status_code == 404
         resp = client.post(f"{base}/promote/no-such-job")

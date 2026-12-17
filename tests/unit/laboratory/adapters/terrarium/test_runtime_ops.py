@@ -105,7 +105,7 @@ def _stub_agent_control(creature):
     Records ``interrupt`` and exposes deterministic job stores so the
     adapter's control ops can be exercised without a live LLM agent.
     """
-    state = {"interrupted": False}
+    state = {"interrupted": False, "pending_id": None, "promoted": False}
     running = [SimpleNamespace(to_dict=lambda: {"id": "j1", "kind": "tool"})]
 
     async def _ex_cancel(jid):
@@ -114,8 +114,11 @@ def _stub_agent_control(creature):
     async def _sa_cancel(jid):
         return jid == "sa-job"
 
-    async def _interrupt_and_wait():
+    async def _interrupt_and_wait(*, timeout=10.0, pending_id=None):
         state["interrupted"] = True
+        state["pending_id"] = pending_id
+        state["promoted"] = pending_id == "p1"
+        return state["promoted"]
 
     creature.agent = SimpleNamespace(
         is_running=False,
@@ -136,7 +139,7 @@ class TestControlOps:
         adapter = await _make_adapter()
         try:
 
-            async def finishing():
+            async def finishing(*, timeout=10.0, pending_id=None):
                 raise ConflictError("The previous turn is still finishing")
 
             adapter._engine.get_creature("alice").agent.interrupt_and_wait = finishing
@@ -151,9 +154,22 @@ class TestControlOps:
         try:
             state = _stub_agent_control(adapter._engine.get_creature("alice"))
             out = await adapter._dispatch(_msg("interrupt", {"creature_id": "alice"}))
-            assert out == {}
+            assert out == {"promoted": False}
             # The op's whole job is to forward to agent.interrupt().
             assert state["interrupted"] is True
+            assert state["pending_id"] is None
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_interrupt_passes_pending_id_and_reports_promoted(self):
+        adapter = await _make_adapter()
+        try:
+            state = _stub_agent_control(adapter._engine.get_creature("alice"))
+            out = await adapter._dispatch(
+                _msg("interrupt", {"creature_id": "alice", "pending_id": "p1"})
+            )
+            assert out == {"promoted": True}
+            assert state["pending_id"] == "p1"
         finally:
             await adapter._engine.shutdown()
 

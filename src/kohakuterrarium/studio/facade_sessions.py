@@ -299,8 +299,12 @@ class _SessionsCtl:
     def __init__(self, studio: "Studio") -> None:
         self._studio = studio
 
-    async def interrupt(self, session_id: str, creature_id: str) -> None:
-        await _session_ctl.interrupt(self._studio._service, session_id, creature_id)
+    async def interrupt(
+        self, session_id: str, creature_id: str, *, pending_id: str | None = None
+    ) -> bool:
+        return await _session_ctl.interrupt(
+            self._studio._service, session_id, creature_id, pending_id=pending_id
+        )
 
     async def list_jobs(self, session_id: str, creature_id: str) -> list[dict]:
         return await _session_ctl.list_jobs(

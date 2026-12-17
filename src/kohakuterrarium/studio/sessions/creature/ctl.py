@@ -9,10 +9,14 @@ from kohakuterrarium.terrarium import TerrariumService
 
 
 async def interrupt(
-    service: "TerrariumService", session_id: str, creature_id: str
-) -> None:
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    *,
+    pending_id: str | None = None,
+) -> bool:
     """Interrupt the creature's current turn."""
-    await service.interrupt(creature_id)
+    return await service.interrupt(creature_id, pending_id=pending_id)
 
 
 async def start(service: "TerrariumService", session_id: str, creature_id: str) -> None:

@@ -261,6 +261,12 @@ class TestJobs:
         finally:
             await engine.shutdown()
 
+    async def test_interrupt_passes_pending_id_and_returns_promoted(self):
+        svc, c = _build_service()
+        c.agent.interrupt_and_wait = AsyncMock(return_value=True)
+        assert await svc.interrupt("cid", pending_id="p1") is True
+        c.agent.interrupt_and_wait.assert_awaited_once_with(pending_id="p1")
+
     async def test_list_jobs(self):
         svc, _ = _build_service()
         out = await svc.list_jobs("cid")

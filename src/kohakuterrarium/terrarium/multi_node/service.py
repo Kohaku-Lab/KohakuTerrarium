@@ -566,9 +566,12 @@ class MultiNodeTerrariumService(
     # Per-creature control — route-by-home
     # ------------------------------------------------------------------
 
-    async def interrupt(self, creature_id: str) -> None:
-        await self._route_per_creature(
-            creature_id, lambda svc: svc.interrupt(creature_id)
+    async def interrupt(
+        self, creature_id: str, *, pending_id: str | None = None
+    ) -> bool:
+        return await self._route_per_creature(
+            creature_id,
+            lambda svc: svc.interrupt(creature_id, pending_id=pending_id),
         )
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:

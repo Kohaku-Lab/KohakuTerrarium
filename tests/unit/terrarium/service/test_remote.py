@@ -343,7 +343,21 @@ class TestLifecycle:
 class TestPerCreatureControl:
     async def test_interrupt(self):
         svc = _make_service({"interrupt": {}})
-        await svc.interrupt("cid")
+        assert await svc.interrupt("cid") is False
+        assert svc._sender.calls[-1] == (
+            "terrarium.runtime",
+            "interrupt",
+            {"creature_id": "cid"},
+        )
+
+    async def test_interrupt_with_pending_id_reports_promoted(self):
+        svc = _make_service({"interrupt": {"promoted": True}})
+        assert await svc.interrupt("cid", pending_id="p1") is True
+        assert svc._sender.calls[-1][2] == {"creature_id": "cid", "pending_id": "p1"}
+
+    async def test_interrupt_without_promoted_reply_is_false(self):
+        svc = _make_service({"interrupt": {}})
+        assert await svc.interrupt("cid", pending_id="p1") is False
 
     async def test_list_jobs(self):
         svc = _make_service({"list_jobs": {"jobs": [{"id": "j1"}]}})

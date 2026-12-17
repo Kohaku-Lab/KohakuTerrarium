@@ -31,9 +31,11 @@ class _FakeService:
         list_jobs_raises=None,
         stop_job_raises=None,
         promote_raises=None,
+        interrupt_returns=True,
     ):
         self._creatures = creatures or [_info()]
         self._interrupt_raises = interrupt_raises
+        self._interrupt_returns = interrupt_returns
         self._stop_returns = stop_returns
         self._list_jobs_raises = list_jobs_raises
         self._stop_job_raises = stop_job_raises
@@ -43,10 +45,11 @@ class _FakeService:
     async def list_creatures(self):
         return tuple(self._creatures)
 
-    async def interrupt(self, cid):
-        self.calls.append(("interrupt", cid))
+    async def interrupt(self, cid, *, pending_id=None):
+        self.calls.append(("interrupt", cid, pending_id))
         if self._interrupt_raises is not None:
             raise self._interrupt_raises
+        return self._interrupt_returns
 
     async def list_jobs(self, cid):
         self.calls.append(("list_jobs", cid))
@@ -81,6 +84,26 @@ class TestInterrupt:
         resp = client.post("/sess/creatures/alice/interrupt")
         assert resp.status_code == 200
         assert resp.json() == {"status": "interrupted"}
+        assert ("interrupt", "cid-1", None) in svc.calls
+
+    def test_event_id_is_passed_as_pending_id_and_promoted_is_reported(self):
+        svc = _FakeService(interrupt_returns=True)
+        client = _client(svc)
+        resp = client.post(
+            "/sess/creatures/alice/interrupt", params={"event_id": "c_1"}
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "interrupted", "promoted": True}
+        assert ("interrupt", "cid-1", "c_1") in svc.calls
+
+    def test_event_id_that_was_not_promoted_reports_false(self):
+        svc = _FakeService(interrupt_returns=False)
+        client = _client(svc)
+        resp = client.post(
+            "/sess/creatures/alice/interrupt", params={"event_id": "ghost"}
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "interrupted", "promoted": False}
 
     def test_unknown_creature(self):
         svc = _FakeService()
