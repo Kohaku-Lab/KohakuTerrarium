@@ -104,6 +104,9 @@ KohakuTerrarium 把这套底层收拢到一处。于是下一种 Agent 形态的
 
 ### 1. 安装 KohakuTerrarium
 
+> 已安装桌面应用（Windows 安装包或 macOS `.dmg`）？终端命令 `kt`、`kt-cli` 和 `kt-tui`
+> 随应用一起提供，但默认关闭，需要手动打开一个开关——见下文[桌面应用](#桌面应用)。
+
 ```bash
 # From PyPI
 pip install kohakuterrarium
@@ -389,6 +392,8 @@ kt serve start               # 长驻守护进程
 ### 桌面应用
 
 `kt app` 把 Web UI 放进原生桌面窗口（需要 `pywebview`）。
+
+已安装桌面应用（Windows 安装包或 macOS `.dmg`）？终端命令 `kt`、`kt-cli` 和 `kt-tui` 默认关闭。在首次启动时显示的“设置桌面应用”卡片上打开**终端命令**开关，或稍后在**设置 → 桌面应用 → 终端命令**中打开；两种方式都会把这些命令加入你的 PATH，之后请打开新的终端使用。
 
 ### 部署（Docker / systemd / 多节点）
 

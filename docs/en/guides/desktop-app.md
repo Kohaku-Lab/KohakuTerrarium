@@ -43,6 +43,8 @@ rare; most releases only change the runtime.
 
 The installed app can put `kt`, `kt-cli` and `kt-tui` on your PATH. It is off by
 default; see [Terminal commands](terminal-commands.md#installed-as-the-desktop-app).
+The first-run card offers the same switch, so a fresh install can enable the
+commands without hunting for the settings page.
 
 ## Tray and attention
 

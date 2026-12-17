@@ -29,7 +29,7 @@ tags:
 
 ## 终端命令
 
-已安装的应用可以把 `kt`、`kt-cli` 和 `kt-tui` 放到你的 PATH 上。默认关闭；见[终端命令](../../en/guides/terminal-commands.md)（英文）。
+已安装的应用可以把 `kt`、`kt-cli` 和 `kt-tui` 放到你的 PATH 上。默认关闭；见[终端命令](../../en/guides/terminal-commands.md)（英文）。首次运行卡片上也有同一个开关，刚装好时不用去设置页找就能打开。
 
 ## 托盘与提醒
 

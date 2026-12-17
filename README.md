@@ -105,6 +105,10 @@ A terrarium composes multiple creatures horizontally through channels, lifecycle
 
 ### 1. Install KohakuTerrarium
 
+> Installed the desktop app (Windows installer or macOS `.dmg`)? The terminal commands
+> `kt`, `kt-cli` and `kt-tui` come with the app but stay off until you flip one switch —
+> see [Desktop app](#desktop-app) below.
+
 ```bash
 # From PyPI
 pip install kohakuterrarium
@@ -390,6 +394,12 @@ See [HTTP API](docs/en/reference/http.md), [Serving guide](docs/en/guides/servin
 ### Desktop app
 
 `kt app` launches the web UI inside a native desktop window (requires `pywebview`).
+
+Installed the desktop app (Windows installer or macOS `.dmg`)? The terminal commands
+`kt`, `kt-cli` and `kt-tui` are off by default. Turn them on with the **Terminal
+command** switch on the "Set up the desktop app" card shown on first launch, or later
+under **Settings → Desktop → Terminal command**; either one puts the commands on your
+PATH, so open a new terminal afterwards.
 
 ### Deployment (Docker / systemd / multi-node)
 

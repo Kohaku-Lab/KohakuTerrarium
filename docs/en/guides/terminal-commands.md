@@ -146,7 +146,7 @@ PATH for you.
 
 ### Installed as the desktop app
 
-Turn on **Settings → Preferences → Desktop app → Terminal command**. The switch writes the
+Turn on **Settings → Desktop → Terminal command**. The switch writes the
 wrappers into a per-user directory and adds it to your PATH (the per-user registry value on
 Windows, a marked block in `~/.zprofile` on macOS), without administrator rights; turn it
 off to remove both. The wrappers run the app's bundled interpreter and release, so the
