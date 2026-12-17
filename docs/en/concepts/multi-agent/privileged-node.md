@@ -48,6 +48,22 @@ into, root listening on every other channel in the graph). The
 underlying mechanism is the privilege flag plus the wiring; "root" is
 just the convention.
 
+## Teams below a privileged node
+
+Every creature can run a team of its own without being privileged. It holds
+`group_spawn_child`, `group_remove_node`, `group_start_node`,
+`group_stop_node` and `group_channel`, limited to its team: the creatures it
+spawned, or that they spawned.
+
+- It stops, starts and removes only its team. A member that still has
+  children is removed after them.
+- It wires itself and its team, on a channel it is on or one nobody outside
+  its team uses, and deletes only a channel nobody outside its team uses.
+- `group_send` runs between a creature and the one that spawned it, and from
+  a creature down to its team.
+
+A privileged node keeps authority over the whole graph.
+
 ## How we define it
 
 Three ways to make a node privileged:

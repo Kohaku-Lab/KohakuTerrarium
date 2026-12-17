@@ -19,8 +19,10 @@ from kohakuterrarium.core.compact.splice import (
 )
 from kohakuterrarium.core.compact.text import (
     COMPACT_PROMPT,
+    EARLIER_SUMMARY_PREFIX,
     extract_message_text,
     format_messages_for_summary,
+    split_for_summary,
 )
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.compact.arguments import after_compact
@@ -29,6 +31,7 @@ from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightLease,
 )
 from kohakuterrarium.core.token_ledger import reset_context_tokens
+from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,6 +45,8 @@ DEFAULT_MAX_TOKENS = 256_000
 DEFAULT_THRESHOLD = 0.80  # compact when prompt_tokens >= 80% of max_tokens
 DEFAULT_TARGET = 0.50  # aim for 50% of max_tokens after compact
 DEFAULT_KEEP_RECENT = 8  # keep last 8 turns raw (not summarized)
+# Halvings allowed when the model refuses a summarization input for length.
+MAX_SUMMARY_SPLITS = 4
 
 # Usage from an LLM round that STARTED before a splice can land long
 # after it (long rounds outlive the cooldown). Within this window after
@@ -565,22 +570,9 @@ class CompactManager:
             )
             return ""
 
-        prompt_messages = [
-            {"role": "system", "content": COMPACT_PROMPT},
-            {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
-        ]
-        summary_max_tokens = self._summary_max_tokens()
-
         try:
             self._last_summary_error = ""
-            result = ""
-            async for chunk in self._llm.chat(
-                prompt_messages,
-                stream=True,
-                max_tokens=summary_max_tokens,
-            ):
-                result += chunk
-            return result.strip()
+            return await self._summarize_fitting(text, MAX_SUMMARY_SPLITS)
         except Exception as e:
             self._last_summary_error = (
                 f"Summarization LLM call failed: {e}. Context was NOT modified."
@@ -588,9 +580,47 @@ class CompactManager:
             logger.error(
                 "Summarization LLM call failed",
                 error=str(e),
-                summary_max_tokens=summary_max_tokens,
+                summary_max_tokens=self._summary_max_tokens(),
             )
             return ""
+
+    async def _summarize_fitting(self, text: str, splits_left: int) -> str:
+        """Summarize ``text``, in two parts when the model refuses it for length."""
+        try:
+            return await self._summarize_once(text)
+        except Exception as exc:
+            head, tail = split_for_summary(text)
+            if (
+                splits_left <= 0
+                or not tail
+                or classify_openai_error(exc) is not ErrorClass.OVERFLOW
+            ):
+                raise
+        logger.info(
+            "Summarization input exceeds the model window; summarizing in parts",
+            agent=self._agent_name,
+            chars=len(text),
+        )
+        earlier = await self._summarize_fitting(head, splits_left - 1)
+        return await self._summarize_fitting(
+            EARLIER_SUMMARY_PREFIX + earlier + "\n" + tail.lstrip("\n"),
+            splits_left - 1,
+        )
+
+    async def _summarize_once(self, text: str) -> str:
+        """One summarization request over ``text``."""
+        prompt_messages = [
+            {"role": "system", "content": COMPACT_PROMPT},
+            {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
+        ]
+        result = ""
+        async for chunk in self._llm.chat(
+            prompt_messages,
+            stream=True,
+            max_tokens=self._summary_max_tokens(),
+        ):
+            result += chunk
+        return result.strip()
 
     def _splice_conversation(
         self,

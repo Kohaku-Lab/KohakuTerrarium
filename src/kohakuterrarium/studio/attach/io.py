@@ -37,6 +37,7 @@ from kohakuterrarium.studio.attach.widget_frames import (
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.lifecycle import find_creature
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -311,29 +312,78 @@ async def attach_io(
     log = get_event_log(f"{session_id}:{creature.creature_id}")
     out_module = StreamOutput(creature.name, queue, log, agent=agent)
     agent.output_router.add_secondary(out_module)
-    sibling_modules: list[tuple[Any, Any]] = []
+    sibling_modules: dict[str, tuple[Any, StreamOutput]] = {}
     channel_cbs: list[tuple[Any, Any]] = []
     input_tasks: list[asyncio.Task] = []
     fwd_task: asyncio.Task | None = None
-    # Every registration above and below is released in ``finally``, even when
-    # history replay or the first frames fail before the receive loop starts.
-    try:
-        # One graph websocket serves every creature tab, so sibling output must share
-        # the bound creature's outbound queue.
-        siblings: list[Any] = []
-        if creature.graph_id and creature.graph_id in engine._topology.graphs:
-            graph = engine._topology.graphs[creature.graph_id]
+    watch_task: asyncio.Task | None = None
+
+    def detach(cid):
+        owner, module = sibling_modules.pop(cid)
+        try:
+            owner.output_router.remove_secondary(module)
+        except Exception:
+            logger.warning("Failed to remove sibling secondary output", exc_info=True)
+
+    def sync_siblings():
+        """Return newly attached members of the original creature's current graph."""
+        bound = engine._creatures.get(creature.creature_id)
+        graph = (
+            engine._topology.graphs.get(creature.graph_id)
+            if bound is creature
+            else None
+        )
+        current = {}
+        if graph is not None:
             for cid in graph.creature_ids:
                 if cid == creature.creature_id:
                     continue
                 try:
-                    sibling = engine.get_creature(cid)
+                    current[cid] = engine.get_creature(cid)
                 except KeyError:
                     continue
-                sib_module = StreamOutput(sibling.name, queue, log, agent=sibling.agent)
-                sibling.agent.output_router.add_secondary(sib_module)
-                sibling_modules.append((sibling.agent, sib_module))
-                siblings.append(sibling)
+        for cid, (owner, _) in list(sibling_modules.items()):
+            if cid not in current or current[cid].agent is not owner:
+                detach(cid)
+        for cid, sibling in current.items():
+            if cid in sibling_modules:
+                continue
+            try:
+                module = StreamOutput(sibling.name, queue, log, agent=sibling.agent)
+                module.set_client_renderers(out_module.ui_renderers())
+                sibling.agent.output_router.add_secondary(module)
+                sibling_modules[cid] = (sibling.agent, module)
+            except Exception:
+                logger.warning("Failed to attach sibling output", exc_info=True)
+                continue
+            yield sibling
+
+    def refresh_siblings():
+        for sibling in sync_siblings():
+            try:
+                queue.put_nowait(_session_info_frame(sibling))
+            except Exception:
+                logger.debug("sibling session_info frame failed", exc_info=True)
+
+    async def watch_siblings():
+        events = engine.subscribe(
+            EventFilter(
+                kinds={
+                    EventKind.CREATURE_ADDED,
+                    EventKind.CREATURE_STARTED,
+                    EventKind.CREATURE_STOPPED,
+                    EventKind.TOPOLOGY_CHANGED,
+                    EventKind.SESSION_KIND_CHANGED,
+                }
+            )
+        )
+        refresh_siblings()
+        async for _ in events:
+            refresh_siblings()
+
+    try:
+        siblings = list(sync_siblings())
+        watch_task = asyncio.create_task(watch_siblings())
 
         # Channel history and live sends share the same ordered websocket stream.
         env = engine._environments.get(creature.graph_id)
@@ -376,7 +426,7 @@ async def attach_io(
                     session_id,
                     {
                         id(agent): out_module,
-                        **{id(a): m for a, m in sibling_modules},
+                        **{id(a): m for a, m in sibling_modules.values()},
                     },
                     queue,
                 )
@@ -459,6 +509,8 @@ async def attach_io(
             # Retain only live tasks needed to preserve their ownership.
             input_tasks[:] = [t for t in input_tasks if not t.done()]
     finally:
+        if watch_task is not None:
+            watch_task.cancel()
         queue.put_nowait(None)
         if fwd_task is not None:
             fwd_task.cancel()
@@ -473,14 +525,8 @@ async def attach_io(
                 exc_info=True,
             )
         # Every per-connection sibling sink must be removed on disconnect.
-        for sib_agent, sib_module in sibling_modules:
-            try:
-                sib_agent.output_router.remove_secondary(sib_module)
-            except Exception:
-                logger.warning(
-                    "Failed to remove sibling secondary output",
-                    exc_info=True,
-                )
+        for cid in list(sibling_modules):
+            detach(cid)
         for ch, cb in channel_cbs:
             try:
                 ch.remove_on_send(cb)
@@ -490,3 +536,5 @@ async def attach_io(
                     error=str(e),
                     exc_info=True,
                 )
+        if watch_task is not None:
+            await asyncio.gather(watch_task, return_exceptions=True)

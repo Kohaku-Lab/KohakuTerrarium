@@ -1,4 +1,4 @@
-"""Register communication tools for all creatures and mutation tools by privilege."""
+"""Register communication and team tools for all creatures, the rest by privilege."""
 
 from typing import Any
 
@@ -16,7 +16,16 @@ ENGINE_BASIC_TOOL_NAMES: tuple[str, ...] = (
     "group_send",
 )
 
-#: Graph mutation tools reserved for privileged creatures.
+#: Tools every creature holds to build and retire a team of its own children.
+TEAM_TOOL_NAMES: tuple[str, ...] = (
+    "group_spawn_child",
+    "group_remove_node",
+    "group_start_node",
+    "group_stop_node",
+    "group_channel",
+)
+
+#: Graph mutation tools registered on privileged creatures.
 PRIVILEGED_TOOL_NAMES: tuple[str, ...] = (
     "group_status",
     "group_add_node",
@@ -76,8 +85,8 @@ def _register_named(agent: Any, names: tuple[str, ...]) -> None:
 
 
 def force_register_basic_tools(agent: Any) -> None:
-    """Register communication tools on an engine-backed creature."""
-    _register_named(agent, ENGINE_BASIC_TOOL_NAMES)
+    """Register communication and team tools on an engine-backed creature."""
+    _register_named(agent, ENGINE_BASIC_TOOL_NAMES + TEAM_TOOL_NAMES)
 
 
 def force_register_privileged_tools(agent: Any) -> None:
