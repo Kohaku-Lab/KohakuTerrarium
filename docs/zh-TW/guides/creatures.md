@@ -158,6 +158,22 @@ prompt_context_files:
 
 除非你需要固定、可稽核的提示詞，否則建議使用 `dynamic`。
 
+### 技能的按語言描述
+
+`SKILL.md` 的 front matter 可用 `description_i18n` 提供按介面語言的描述（鍵為介面 locale，例如 `zh-CN`、`zh-TW`）：
+
+```yaml
+---
+name: review
+description: Review the change
+description_i18n:
+  zh-CN: 审查改动
+  zh-TW: 審查改動
+---
+```
+
+`/` 選單按目前介面語言挑選項目；該語言缺少（或整個欄位缺少）時退回 `description`。任意字串 locale 鍵都會保留；格式不正確的值（`description_i18n` 不是映射、值不是字串、空鍵或空值）會被忽略。此欄位只由命令清單（command inventory）傳回：技能索引與模型看到的內容仍使用 `description`。
+
 ## 工具格式
 
 它控制 LLM 輸出工具呼叫（以及框架指令呼叫）時所用的語法。這會同時影響 parser 與 system prompt 中的 framework-hints 區塊。

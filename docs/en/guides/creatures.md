@@ -176,6 +176,28 @@ The next user input refreshes it; changed or disabled matches can then require
 one full-history request. The hint is request context, not a saved conversation
 message.
 
+### Localized skill descriptions
+
+A `SKILL.md` front matter may carry optional per-locale descriptions in
+`description_i18n`, keyed by interface locale (for example `zh-CN`, `zh-TW`):
+
+```yaml
+---
+name: review
+description: Review the change
+description_i18n:
+  zh-CN: 审查改动
+  zh-TW: 審查改動
+---
+```
+
+The `/` menu picks the entry for the current interface language and falls back to
+`description` when that locale — or the whole field — is missing. Any string
+locale key is preserved; malformed values (a `description_i18n` that is not a
+mapping, non-string values, empty keys or values) are ignored. The field is only
+returned by the command inventory: `description` still drives the skill index
+and everything the model sees.
+
 ## Tool format
 
 Controls the syntax the LLM emits to call tools (and to invoke framework commands). Applies to the parser and to the framework-hints block of the system prompt.
