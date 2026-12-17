@@ -2000,7 +2000,9 @@ class TestTerrariumIntegration:
             )
             wprompt = worker.agent.get_system_prompt()
             assert "send_channel" in wprompt
-            assert "group_spawn_child" not in wprompt
+            assert "group_spawn_child" in wprompt
+            assert "`group_add_node`" not in wprompt
+            assert "group_status" not in wprompt
 
             # ── graph prose is gated on graph state, both directions ──
             # The block is spliced by a debounced, event-driven refresh, so
