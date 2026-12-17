@@ -28,6 +28,7 @@ import { sessionMenuItems } from "@/components/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useConversationsStore } from "@/stores/conversations"
+import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 import { sessionAPI } from "@/utils/api"
@@ -37,6 +38,7 @@ import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
  * One stopped project session. A click opens the conversation or resumes
  * the saved session on its last node; the right-click menu deletes its data
  * when `deletable`, and `deleted` tells the owner to drop its cached row.
+ * Other lists that show the session learn of it from the session-delete store.
  */
 const props = defineProps({ session: { type: Object, required: true }, conversation: { type: Object, default: null }, deletable: { type: Boolean, default: false } })
 const emit = defineEmits(["deleted"])
@@ -99,6 +101,7 @@ async function remove() {
     ElMessage.error(t("sessions.deleteFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
     return
   }
+  useSessionDeleteStore().completed = { name }
   emit("deleted", name)
 }
 

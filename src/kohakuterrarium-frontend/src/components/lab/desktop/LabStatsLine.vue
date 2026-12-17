@@ -8,20 +8,33 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { statsAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
 
-/** The lab's numbers in one quiet line: saved sessions, disk, model p95 and recent errors; opens the Stats page. */
+/**
+ * The lab's numbers in one quiet line: saved sessions, disk, model p95 and
+ * recent errors; opens the Stats page. The saved count and disk size are
+ * read once, and again when a session is deleted in this window.
+ */
 const METRICS_MS = 10000
 const { t } = useI18n()
 const tabs = useTabsStore()
+const deletes = useSessionDeleteStore()
 const disk = ref({})
 const metrics = ref({})
 let timer = null
+
+function loadDisk() {
+  statsAPI
+    .diskUsage()
+    .then((r) => (disk.value = r || {}))
+    .catch(() => {})
+}
 
 async function loadMetrics() {
   try {
@@ -51,11 +64,15 @@ const items = computed(() => [
   { id: "errors", value: errors.value, label: t("lab.stats.errors"), tone: errors.value ? "text-coral" : "" },
 ])
 
+watch(
+  () => deletes.completed,
+  (gone) => {
+    if (gone) loadDisk()
+  },
+)
+
 onMounted(() => {
-  statsAPI
-    .diskUsage()
-    .then((r) => (disk.value = r || {}))
-    .catch(() => {})
+  loadDisk()
   loadMetrics()
   timer = createVisibilityInterval(() => loadMetrics(), METRICS_MS)
   timer.start()

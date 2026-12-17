@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { useProjectsStore } from "@/stores/projects"
+import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -376,6 +377,7 @@ describe("RailProjects: a saved session's context menu", () => {
     expect(messages.success).toHaveBeenCalledWith("sessions.deleted")
     expect(useProjectsStore().sessions.busy.rows).toHaveLength(before - 1)
     expect(useProjectsStore().byId("busy").session_count).toBe(1)
+    expect(useSessionDeleteStore().completed).toEqual({ name: "old_s" })
     expect(sessionRow(w, "old_s").exists()).toBe(false)
     w.unmount()
   })
@@ -422,6 +424,7 @@ describe("RailProjects: a saved session's context menu", () => {
       expect.stringContaining("sessions.deleteFailed"),
     )
     expect(messages.success).not.toHaveBeenCalled()
+    expect(useSessionDeleteStore().completed).toBeNull()
     expect(sessionRow(w, "old_s").exists()).toBe(true)
     expect(useProjectsStore().sessions.busy.rows).toHaveLength(2)
     w.unmount()
