@@ -284,6 +284,7 @@ class RemoteTerrariumService(
         llm: Any = None,
         on_node: str | None = None,
         name: str | None = None,
+        enroll: bool = False,
     ) -> CreatureInfo:
         if isinstance(config, Creature):
             raise TypeError(
@@ -305,22 +306,20 @@ class RemoteTerrariumService(
         # studio.deploy first.  In-memory AgentConfig works without
         # any prior deploy.  CreatureConfig still rejected.
         packed = pack_creature_build_input(config)
-        body = _maybe_raise(
-            await self._req(
-                "add_creature",
-                {
-                    "config": packed,
-                    "graph_id": graph_id,
-                    "creature_id": creature_id,
-                    "is_privileged": is_privileged,
-                    "parent_creature_id": parent_creature_id,
-                    "start": start,
-                    "pwd": pwd if isinstance(pwd, str) or pwd is None else str(pwd),
-                    "llm": llm,
-                    "name": name,
-                },
-            )
-        )
+        payload = {
+            "config": packed,
+            "graph_id": graph_id,
+            "creature_id": creature_id,
+            "is_privileged": is_privileged,
+            "parent_creature_id": parent_creature_id,
+            "start": start,
+            "pwd": pwd if isinstance(pwd, str) or pwd is None else str(pwd),
+            "llm": llm,
+            "name": name,
+        }
+        if enroll:
+            payload["enroll"] = True
+        body = _maybe_raise(await self._req("add_creature", payload))
         return unpack_creature_info(body["creature_info"])
 
     async def remove_creature(self, creature_id: str) -> None:

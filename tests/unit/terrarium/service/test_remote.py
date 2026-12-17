@@ -320,6 +320,22 @@ class TestLifecycle:
         with pytest.raises(TypeError, match="selector string"):
             await svc.add_creature(cfg, llm=ScriptedLLM(["x"]))
 
+    async def test_add_creature_sends_enroll_only_when_set(self):
+        from pathlib import Path
+
+        cfg = AgentConfig(name="alice", agent_path=Path("."))
+        svc = _make_service(
+            {"add_creature": {"creature_info": _packed_creature_info()}}
+        )
+
+        await svc.add_creature(cfg)
+        plain = svc._sender.calls[-1][2]
+        assert "enroll" not in plain
+
+        await svc.add_creature(cfg, enroll=True)
+        enrolled = svc._sender.calls[-1][2]
+        assert enrolled["enroll"] is True
+
     async def test_remove_creature_returns_none(self):
         svc = _make_service({"remove_creature": {}})
         assert await svc.remove_creature("cid") is None

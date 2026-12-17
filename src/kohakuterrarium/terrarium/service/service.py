@@ -153,6 +153,7 @@ class TerrariumService(
         llm: Any = None,
         on_node: str = "_host",
         name: str | None = None,
+        enroll: bool = False,
     ) -> CreatureInfo:
         """Add a creature.
 
@@ -164,6 +165,9 @@ class TerrariumService(
         :class:`MultiNodeTerrariumService` — local and remote services
         accept it and verify it matches their own ``node_id``,
         raising ``ValueError`` on mismatch so misrouting surfaces loudly.
+
+        ``enroll`` puts every member of the target graph into one
+        session member group.
         """
         ...
 
@@ -564,6 +568,7 @@ class LocalTerrariumService(
         llm: Any = None,
         on_node: str = "_host",
         name: str | None = None,
+        enroll: bool = False,
     ) -> CreatureInfo:
         if on_node != self._node_id:
             raise ValueError(
@@ -583,6 +588,8 @@ class LocalTerrariumService(
             name=name,
             io="none",
         )
+        if enroll:
+            await self._engine.enroll_members(creature.graph_id)
         return creature_to_info(creature)
 
     async def remove_creature(self, creature_id: str) -> None:

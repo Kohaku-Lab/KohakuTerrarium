@@ -352,6 +352,46 @@ class TestLifecycleOps:
         finally:
             await adapter._engine.shutdown()
 
+    async def test_add_creature_enrolls_only_when_body_asks(self, tmp_path):
+        one = tmp_path / "one.yaml"
+        one.write_text("name: carol\ninput: {type: none}\noutput: {type: none}\n")
+        two = tmp_path / "two.yaml"
+        two.write_text("name: dave\ninput: {type: none}\noutput: {type: none}\n")
+        adapter = await _make_adapter()
+        engine = adapter._engine
+        try:
+            gid = engine.list_graphs()[0].graph_id
+            out = await adapter._dispatch(
+                _msg(
+                    "add_creature",
+                    {
+                        "config": {"kind": "path", "value": str(one)},
+                        "graph_id": gid,
+                        "llm": None,
+                    },
+                )
+            )
+            assert out["creature_info"]["graph_id"] == gid
+            graph = engine.get_graph(gid)
+            assert graph.member_groups == {}
+
+            out = await adapter._dispatch(
+                _msg(
+                    "add_creature",
+                    {
+                        "config": {"kind": "path", "value": str(two)},
+                        "graph_id": gid,
+                        "llm": None,
+                        "enroll": True,
+                    },
+                )
+            )
+            assert out["creature_info"]["graph_id"] == gid
+            assert set(graph.member_groups) == graph.creature_ids
+            assert len(set(graph.member_groups.values())) == 1
+        finally:
+            await engine.shutdown()
+
 
 # ── channels ────────────────────────────────────────────────────
 

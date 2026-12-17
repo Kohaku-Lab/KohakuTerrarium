@@ -755,6 +755,9 @@ async def add_creature(
     through ``service.add_creature(..., on_node=<worker>)``. Only a
     path-form config crosses the wire; inline config data or channel
     wiring in the config raise ``InvalidRequestError``.
+
+    The creature joins the session's member group, so it stays in the
+    session until removed.
     """
     pwd = session_pwd(service, session_id)
     engine = host_engine_or_none(service)
@@ -782,6 +785,7 @@ async def add_creature(
         except BaseException:
             await engine.remove_creature(creature.creature_id, split=False)
             raise
+        await engine.enroll_members(session_id)
         return creature.creature_id
 
     meta = meta_for(service).get(session_id)
@@ -801,6 +805,7 @@ async def add_creature(
         is_privileged=is_privileged,
         start=start,
         pwd=pwd,
+        enroll=True,
     )
     return info.creature_id
 

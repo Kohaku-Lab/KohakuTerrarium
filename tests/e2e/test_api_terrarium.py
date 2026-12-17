@@ -424,8 +424,9 @@ class TestApiTerrariumJourney:
 
         # A hot-plugged creature joins the graph with NO channel edges.
         # Wire carol to listen on the recipe's ``relay`` channel so it
-        # shares a connected component with alice + bob — otherwise the
-        # next topology normalization auto-splits it into its own graph.
+        # shares a connected component with alice + bob. Even without
+        # this wire, carol is a session member: an unrelated topology
+        # change no longer splits it off.
         resp = client.post(
             f"/api/sessions/topology/{session_id}/creatures/{carol_id}/wire",
             json={"channel": "relay", "direction": "listen"},
@@ -642,6 +643,21 @@ class TestApiTerrariumJourney:
         graphs = {g["graph_id"]: g for g in resp.json()["graphs"]}
         creatures = {c["name"]: c for c in graphs[session_id]["creatures"]}
         assert "ops" not in creatures["bob"]["send_channels"]
+
+        # 7d-bis. Unwiring carol's only link leaves every member in the
+        #     session: they share a session member group.
+        resp = client.request(
+            "DELETE",
+            f"/api/sessions/topology/{session_id}/creatures/{carol_id}/wire",
+            json={"channel": "relay", "direction": "listen"},
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "unwired"}
+
+        resp = client.get("/api/runtime/graph")
+        graphs = {g["graph_id"]: g for g in resp.json()["graphs"]}
+        names = {c["name"] for c in graphs[session_id]["creatures"]}
+        assert {"alice", "bob", "carol"} == names
 
         # 7e. Topology error branches — every route's reject path.
         #     connect with a missing creature is rejected as 404 during

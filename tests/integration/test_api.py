@@ -3101,6 +3101,23 @@ terrarium:
         assert resp.status_code == 400
         assert "recipe key" in resp.json()["detail"]
 
+        # Members the user added stay in the session: deleting alice
+        # (the last channel-less hot-plug) leaves dora/rex/sam in place,
+        # and deleting dora after her channel was never shared still
+        # leaves rex/sam — no unrelated topology change splits them off.
+        resp = client.delete(f"/api/sessions/active/{session_id}/creatures/alice")
+        assert resp.status_code == 200
+        resp = client.get(f"/api/sessions/active/{session_id}/creatures")
+        assert {c["name"] for c in resp.json()} == {"dora", "rex", "sam"}
+        resp = client.get("/api/runtime/graph")
+        assert resp.status_code == 200
+        assert [g["graph_id"] for g in resp.json()["graphs"]] == [session_id]
+
+        resp = client.delete(f"/api/sessions/active/{session_id}/creatures/dora")
+        assert resp.status_code == 200
+        resp = client.get(f"/api/sessions/active/{session_id}/creatures")
+        assert {c["name"] for c in resp.json()} == {"rex", "sam"}
+
         client.delete(f"/api/sessions/active/{session_id}")
 
         # ── connect / disconnect (graph editor's wire-by-id path) ─────
@@ -3141,9 +3158,15 @@ terrarium:
         )
         assert resp.status_code == 200
         assert "link1" in resp.json()["channels"]
-        # Tear the isolated session(s) down. The disconnect may have
-        # auto-split the graph; stop every session carol/alice landed
-        # in so the suite leaves no live sessions behind.
+        # The pair stays in one session: both were enrolled when the
+        # user added them, so dropping the shared link is no longer a
+        # split.
+        resp = client.get(f"/api/sessions/active/{cd_sid}/creatures")
+        assert {c["name"] for c in resp.json()} == {"alice", "carol"}
+        assert [s["session_id"] for s in client.get("/api/sessions/active").json()] == [
+            cd_sid
+        ]
+        # Tear the isolated session(s) down.
         for s in client.get("/api/sessions/active").json():
             client.delete(f"/api/sessions/active/{s['session_id']}")
         assert client.get("/api/sessions/active").json() == []

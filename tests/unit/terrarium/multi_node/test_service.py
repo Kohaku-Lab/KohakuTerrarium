@@ -450,6 +450,15 @@ class TestLifecycle:
         assert svc._creature_name_cache["new-cid"] == expected
         assert svc._creature_name_cache["new"] == expected
 
+    async def test_add_creature_routes_enroll_to_on_node(self):
+        svc = _make_service(remote_specs={"w1": []})
+        await svc.add_creature(None, on_node="w1", enroll=True)
+        worker = svc.service_for("w1")
+        assert worker.calls[-1][2]["enroll"] is True
+
+        await svc.add_creature(None, on_node="w1")
+        assert worker.calls[-1][2]["enroll"] is False
+
     async def test_add_creature_default_host_rejected(self):
         # The default ``on_node="_host"`` is rejected — the host runs
         # no agents, so there is no host service to route to.
