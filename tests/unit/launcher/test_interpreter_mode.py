@@ -12,7 +12,7 @@ import textwrap
 
 import pytest
 
-from kohakuterrarium.launcher import interpreter_mode
+from kohakuterrarium.launcher import interpreter_mode, paths
 from kohakuterrarium.launcher.tree_ops import write_active_pointer
 
 DRIVER = textwrap.dedent("""
@@ -123,6 +123,55 @@ def test_active_release_resolves_pth_dependencies(tmp_path, release_home):
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "from-pth"
+
+
+def test_active_release_activates_private_package_deps(
+    tmp_path, release_home, monkeypatch
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(release_home))
+    deps = paths.scheme_site_dirs(paths.package_deps_prefix())[0]
+    deps.mkdir(parents=True)
+    (deps / "ktpkgdep.py").write_text("VALUE = 'from-package-deps'\n", encoding="utf-8")
+    # Same module name as the release's .pth directory: the release copy must win.
+    (deps / "ktmarker_extra.py").write_text("VALUE = 'from-deps'\n", encoding="utf-8")
+    extra = deps / "deps-extra"
+    extra.mkdir()
+    (extra / "ktpkgdep_pth.py").write_text("VALUE = 'deps-pth'\n", encoding="utf-8")
+    (deps / "deps.pth").write_text("deps-extra\n", encoding="utf-8")
+    release_site = release_home / "runtime" / "versions" / "9.9.9" / "site-packages"
+    script = (
+        "import json, sys; import ktpkgdep, ktpkgdep_pth, ktmarker_extra; "
+        "print(json.dumps({"
+        "'value': ktpkgdep.VALUE, 'pth': ktpkgdep_pth.VALUE, "
+        "'release_pth_vs_deps': ktmarker_extra.VALUE, "
+        f"'release_index': sys.path.index({str(release_site)!r}), "
+        f"'deps_index': sys.path.index({str(deps)!r})}}))"
+    )
+    result = _run(
+        ["-c", script],
+        cwd=tmp_path,
+        env={"KT_CONFIG_DIR": str(release_home)},
+    )
+    assert result.returncode == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert data["value"] == "from-package-deps"
+    assert data["pth"] == "deps-pth"
+    assert data["release_pth_vs_deps"] == "from-pth"
+    assert data["release_index"] < data["deps_index"]
+
+
+def test_release_copy_wins_over_package_deps(tmp_path, release_home, monkeypatch):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(release_home))
+    deps = paths.scheme_site_dirs(paths.package_deps_prefix())[0]
+    deps.mkdir(parents=True)
+    (deps / "ktmarker.py").write_text("VALUE = 'from-package-deps'\n", encoding="utf-8")
+    result = _run(
+        ["-c", "import ktmarker; print(ktmarker.VALUE)"],
+        cwd=tmp_path,
+        env={"KT_CONFIG_DIR": str(release_home)},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "from-release-tree"
 
 
 def test_without_a_pointer_nothing_is_added(tmp_path):

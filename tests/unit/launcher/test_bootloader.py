@@ -7,6 +7,7 @@ pointer swap) is the real launcher code against a temp config dir.
 
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -234,3 +235,26 @@ class TestPrepare:
         assert result.done is True
         assert result.exit_code == 0
         assert result.site_packages is None
+
+
+class TestBuildPythonpath:
+    def test_site_then_package_deps_then_existing(self, headless, monkeypatch):
+        monkeypatch.setenv("PYTHONPATH", "boot")
+        version_root = headless / "versions" / "9.9.9"
+        deps = [str(d) for d in _paths.scheme_site_dirs(_paths.package_deps_prefix())]
+        parts = bootloader._build_pythonpath(version_root).split(os.pathsep)
+        assert parts == [str(_paths.site_packages_dir(version_root)), *deps, "boot"]
+
+    def test_without_existing_pythonpath(self, headless, monkeypatch):
+        monkeypatch.delenv("PYTHONPATH", raising=False)
+        version_root = headless / "versions" / "9.9.9"
+        deps = [str(d) for d in _paths.scheme_site_dirs(_paths.package_deps_prefix())]
+        parts = bootloader._build_pythonpath(version_root).split(os.pathsep)
+        assert parts == [str(_paths.site_packages_dir(version_root)), *deps]
+
+    def test_package_deps_listed_even_when_dir_missing(self, headless, monkeypatch):
+        monkeypatch.delenv("PYTHONPATH", raising=False)
+        deps = _paths.scheme_site_dirs(_paths.package_deps_prefix())
+        assert not any(d.exists() for d in deps)
+        parts = bootloader._build_pythonpath(headless / "v").split(os.pathsep)
+        assert parts[1:] == [str(d) for d in deps]

@@ -88,3 +88,102 @@ class TestVersionEntrypointHelpers:
         # The launcher always uses sys.executable; version_root is
         # purely cosmetic in the signature.
         assert str(_p.python_for(tmp_path)) == _p.sys.executable
+
+
+class TestPackageDepsPaths:
+    def test_package_deps_prefix_is_per_abi_under_runtime(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        abi = f"cp{_p.sys.version_info.major}{_p.sys.version_info.minor}"
+        assert _p.package_deps_prefix() == tmp_path / "runtime" / "package-deps" / abi
+
+    def test_scheme_site_dirs_maps_osx_framework_library_to_posix_prefix(
+        self, monkeypatch
+    ):
+        seen = {}
+        monkeypatch.setattr(
+            _p.sysconfig, "get_preferred_scheme", lambda key: "osx_framework_library"
+        )
+
+        def fake_get_paths(scheme, vars=None):
+            seen["scheme"] = scheme
+            return {
+                "purelib": "/p/lib/python3.13/site-packages",
+                "platlib": "/p/lib/python3.13/site-packages",
+            }
+
+        monkeypatch.setattr(_p.sysconfig, "get_paths", fake_get_paths)
+        dirs = _p.scheme_site_dirs()
+        assert seen["scheme"] == "posix_prefix"
+        assert dirs == [Path("/p/lib/python3.13/site-packages")]
+
+    def test_scheme_site_dirs_leaves_other_schemes_untouched(self, monkeypatch):
+        seen = {}
+        monkeypatch.setattr(
+            _p.sysconfig, "get_preferred_scheme", lambda key: "posix_local"
+        )
+
+        def fake_get_paths(scheme, vars=None):
+            seen["scheme"] = scheme
+            return {"purelib": "/p/local/lib", "platlib": "/p/local/lib"}
+
+        monkeypatch.setattr(_p.sysconfig, "get_paths", fake_get_paths)
+        assert _p.scheme_site_dirs() == [Path("/p/local/lib")]
+        assert seen["scheme"] == "posix_local"
+
+    def test_scheme_site_dirs_keeps_distinct_purelib_and_platlib(self, monkeypatch):
+        monkeypatch.setattr(
+            _p.sysconfig, "get_preferred_scheme", lambda key: "posix_prefix"
+        )
+        monkeypatch.setattr(
+            _p.sysconfig,
+            "get_paths",
+            lambda scheme, vars=None: {
+                "purelib": "/p/lib/python3.13/site-packages",
+                "platlib": "/p/lib64/python3.13/site-packages",
+            },
+        )
+        assert _p.scheme_site_dirs() == [
+            Path("/p/lib/python3.13/site-packages"),
+            Path("/p/lib64/python3.13/site-packages"),
+        ]
+
+    def test_scheme_site_dirs_sets_every_home_key_for_a_prefix(self, monkeypatch):
+        seen = {}
+        monkeypatch.setattr(
+            _p.sysconfig, "get_preferred_scheme", lambda key: "posix_prefix"
+        )
+
+        def fake_get_paths(scheme, vars=None):
+            seen["vars"] = vars
+            base = vars["base"] if vars else "/default"
+            return {"purelib": f"{base}/lib", "platlib": f"{base}/lib64"}
+
+        monkeypatch.setattr(_p.sysconfig, "get_paths", fake_get_paths)
+        prefix = Path("/pref")
+        assert _p.scheme_site_dirs(prefix) == [
+            Path("/pref/lib"),
+            Path("/pref/lib64"),
+        ]
+        assert seen["vars"] == {key: str(prefix) for key in _p._HOME_KEYS}
+        assert set(seen["vars"]) == {
+            "installed_base",
+            "base",
+            "installed_platbase",
+            "platbase",
+            "prefix",
+            "exec_prefix",
+        }
+
+    def test_scheme_site_dirs_defaults_pass_no_vars(self, monkeypatch):
+        seen = {}
+        monkeypatch.setattr(
+            _p.sysconfig, "get_preferred_scheme", lambda key: "posix_prefix"
+        )
+
+        def fake_get_paths(scheme, vars=None):
+            seen["vars"] = vars
+            return {"purelib": "/d/lib", "platlib": "/d/lib"}
+
+        monkeypatch.setattr(_p.sysconfig, "get_paths", fake_get_paths)
+        assert _p.scheme_site_dirs() == [Path("/d/lib")]
+        assert seen["vars"] is None

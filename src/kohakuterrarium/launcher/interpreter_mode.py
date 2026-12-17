@@ -13,7 +13,12 @@ import site
 import sys
 import traceback
 
-from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
+from kohakuterrarium.launcher.paths import (
+    package_deps_prefix,
+    scheme_site_dirs,
+    site_packages_dir,
+    version_dir,
+)
 from kohakuterrarium.launcher.tree_ops import read_active_pointer
 
 FLAG = "--kt-python"
@@ -37,15 +42,38 @@ def activate_release(site_packages: str) -> None:
     site.addsitedir(site_packages)
     # CPython appends .pth paths; keep them ahead of the bootstrap interpreter.
     release_paths = [entry for entry in sys.path if entry not in previous]
-    sys.path[1:] = release_paths + [
-        entry for entry in sys.path[1:] if entry in previous
-    ]
+    deps_paths = _activate_package_deps()
+    deps_entries = set(deps_paths)
+    sys.path[1:] = (
+        release_paths
+        + deps_paths
+        + [
+            entry
+            for entry in sys.path[1:]
+            if entry in previous and entry not in deps_entries
+        ]
+    )
     for name in list(sys.modules):
         if name == "kohakuterrarium" or (
             name.startswith("kohakuterrarium.")
             and not name.startswith("kohakuterrarium.launcher")
         ):
             del sys.modules[name]
+
+
+def _activate_package_deps() -> list[str]:
+    """Add the private package-dependency sites after the release; return their entries."""
+    block: list[str] = []
+    for deps in scheme_site_dirs(package_deps_prefix()):
+        if not deps.is_dir():
+            continue
+        before = list(sys.path)
+        site.addsitedir(str(deps))
+        added = [entry for entry in sys.path if entry not in before]
+        if str(deps) not in added:
+            added = [str(deps), *added]
+        block.extend(added)
+    return list(dict.fromkeys(block))
 
 
 def _activate_active_release() -> None:
