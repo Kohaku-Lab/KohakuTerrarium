@@ -31,7 +31,7 @@
         <button type="button" class="kt-chat-composer__action--clear" :aria-label="label('clear')" :title="label('clear')" :disabled="disabled || contextActionsDisabled" @click="$emit('clear')"><slot name="clear-icon">⌫</slot></button>
       </template>
       <button v-if="processing" type="button" class="kt-chat-composer__primary is-stop" :aria-label="label('stop')" :title="label('stop')" :disabled="disabled && !allowInterruptWhenDisabled" @click="$emit('interrupt')"><slot name="stop-icon">■</slot></button>
-      <button v-else type="button" class="kt-chat-composer__primary" :aria-label="label('send')" :title="label('send')" :disabled="disabled || !canSubmit" @click="submit"><slot name="send-icon">➤</slot></button>
+      <button v-if="!processing || canSubmit" type="button" class="kt-chat-composer__primary" :aria-label="label('send')" :title="label('send')" :disabled="disabled || !canSubmit" @click="submit"><slot name="send-icon">➤</slot></button>
 
       <template v-if="compactMode && secondaryOpen">
         <div class="kt-chat-composer__menu-backdrop" @click="secondaryOpen = false" />

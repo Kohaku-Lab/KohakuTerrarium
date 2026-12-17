@@ -25,6 +25,7 @@ from kohakuterrarium.core.compact.manager import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_TARGET,
     DEFAULT_THRESHOLD,
+    MAX_SUMMARY_SPLITS,
     CompactConfig,
     CompactManager,
 )
@@ -33,7 +34,11 @@ from kohakuterrarium.core.compact.splice import (
     select_compact_boundary,
     splice_conversation,
 )
-from kohakuterrarium.core.compact.text import format_messages_for_summary
+from kohakuterrarium.core.compact.text import (
+    EARLIER_SUMMARY_PREFIX,
+    format_messages_for_summary,
+    split_for_summary,
+)
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.message import create_message
@@ -789,6 +794,62 @@ class TestSummarize:
         out = await mgr._summarize("x")
         assert out == ""
         assert "API down" in mgr._last_summary_error
+
+
+class _WindowLLM:
+    """Refuses a request whose user text is longer than ``window`` characters."""
+
+    def __init__(self, window: int, error: str = "prompt is too long: 9 tokens > 5"):
+        self.window = window
+        self.error = error
+        self.texts: list[str] = []
+
+    async def chat(self, messages, **kwargs):
+        text = messages[1]["content"].removeprefix("Summarize this conversation:\n\n")
+        self.texts.append(text)
+        if len(text) > self.window:
+            raise RuntimeError(self.error)
+        yield f"<{len(self.texts)}>"
+
+
+class TestSummarizeOversized:
+    async def test_an_input_over_the_window_is_summarized_in_parts(self):
+        lines = [f"line {i:03d} " + "x" * 30 for i in range(40)]
+        text = "\n".join(lines)
+        llm = _WindowLLM(window=len(text) // 2 + 120)
+        mgr = _build_mgr(llm=llm)
+        out = await mgr._summarize(text)
+        assert mgr._last_summary_error == ""
+        accepted = [t for t in llm.texts if len(t) <= llm.window]
+        assert out == f"<{len(llm.texts)}>" and len(accepted) == 2
+        head, tail = accepted
+        assert tail.startswith(EARLIER_SUMMARY_PREFIX + "<2>\n")
+        # Every line reaches the model exactly once, in order.
+        sent = head + tail.removeprefix(EARLIER_SUMMARY_PREFIX + "<2>")
+        assert sent == text
+
+    async def test_splitting_stops_at_the_limit_and_reports_the_refusal(self):
+        llm = _WindowLLM(window=0)
+        mgr = _build_mgr(llm=llm)
+        out = await mgr._summarize("a\n" * 4000)
+        assert out == "" and "prompt is too long" in mgr._last_summary_error
+        assert len(llm.texts) == MAX_SUMMARY_SPLITS + 1
+
+    async def test_other_failures_are_not_retried_in_parts(self):
+        llm = _WindowLLM(window=0, error="API down")
+        mgr = _build_mgr(llm=llm)
+        assert await mgr._summarize("a\nb\nc\nd") == ""
+        assert len(llm.texts) == 1 and "API down" in mgr._last_summary_error
+
+
+class TestSplitForSummary:
+    def test_cuts_at_the_line_break_nearest_the_middle(self):
+        assert split_for_summary("aaaa\nbb\ncccccccc") == ("aaaa\nbb", "\ncccccccc")
+        assert split_for_summary("abcdef") == ("abc", "def")
+
+    def test_text_too_short_to_split_has_no_tail(self):
+        assert split_for_summary("a") == ("a", "")
+        assert split_for_summary("") == ("", "")
 
 
 # ── _splice_conversation ─────────────────────────────────────────

@@ -235,15 +235,19 @@ Topology can change at runtime. The engine keeps it consistent:
 
 ### Privileged tools and the `group_*` surface
 
-Tools registered on every creature: `send_channel`, `group_send`.
-
-Tools registered ONLY on privileged nodes:
-- `group_add_node`: spawn a creature into the caller's graph
+Tools registered on every creature: `send_channel`, `group_send`, and the
+team tools, which a non-privileged caller may use only on its own team (the
+creatures it spawned, or that they spawned):
+- `group_spawn_child`: spawn a linked child, optionally wired and tasked
 - `group_remove_node`: remove a creature (may auto-split)
 - `group_start_node` / `group_stop_node`: start / stop members
 - `group_channel`: CRUD on channels and per-creature wiring
+
+Tools registered ONLY on privileged nodes:
+- `group_add_node`: spawn a creature into the caller's graph
 - `group_wire`: output-wiring edges
 - `group_status`: snapshot the caller's graph
+- `group_pause_node` / `group_resume_node` / `group_kill_node`
 
 These are the runtime "graph editor": an LLM-driven privileged node uses
 them to evolve the team mid-run. Mutations go through topology pure

@@ -49,6 +49,7 @@ from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
 from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.studio.attach.io import attach_io
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 import kohakuterrarium.terrarium.session.coord as _session_coord
 from kohakuterrarium.terrarium.drive.store.store import (
@@ -157,6 +158,41 @@ def _dialogue(creature):
         for message in creature.agent.controller.conversation.to_messages()
         if message["role"] != "system"
     ]
+
+
+class _ChatSocket:
+    def __init__(self):
+        self.ready = asyncio.Event()
+        self.replies = asyncio.Queue()
+
+    async def receive_json(self):
+        self.ready.set()
+        await asyncio.Future()
+
+    async def send_json(self, frame):
+        if frame.get("type") == "text":
+            self.replies.put_nowait((frame["source"], frame["content"]))
+
+
+@pytest.fixture
+async def live_chat(make_service):
+    service = make_service()
+    socket = _ChatSocket()
+    task = None
+
+    async def connect(graph_id):
+        nonlocal task
+        task = asyncio.create_task(attach_io(socket, service, graph_id, "lead"))
+        await asyncio.wait_for(socket.ready.wait(), timeout=5)
+        return socket.replies
+
+    try:
+        yield service, connect
+    finally:
+        if task is not None:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
 
 
 @pytest.fixture
@@ -496,15 +532,13 @@ class TestTerrariumIntegration:
         await service.shutdown()
 
     @pytest.mark.timeout(120)
-    async def test_privileged_node_evolves_the_graph_mid_run(
-        self, make_service, tmp_path
-    ):
+    async def test_privileged_node_evolves_the_graph_mid_run(self, live_chat, tmp_path):
         """A privileged node uses the ``group_*`` tool surface to
         evolve its team mid-run: spawn a worker, wire a channel to it,
         confirm it is in-group via ``group_status``, then remove it.
         Mirrors how an LLM-driven privileged creature mutates topology
         — the tools route through the same engine the service wraps."""
-        service = make_service()
+        service, connect = live_chat
         engine = service.engine
 
         # A privileged "lead" on a user-picked model — the shape Studio
@@ -517,6 +551,7 @@ class TestTerrariumIntegration:
             llm=f"{provider}/{preset}",
         )
         gid = lead.graph_id
+        replies = await connect(gid)
         # Privileged creatures get the full group_* tool surface.
         lead_agent = engine.get_creature("lead").agent
         lead_model = lead_agent.llm_identifier()
@@ -654,6 +689,14 @@ class TestTerrariumIntegration:
         assert gs_body["delivered"] is True
         assert gs_body["to"] == worker_id
 
+        async def next_reply(name):
+            while True:
+                source, text = await replies.get()
+                if source == name:
+                    return text
+
+        assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
+
         # 6b. group_spawn_child — a model-less child joins on the lead's model,
         # linked with no channel; group_send reaches it by name.
         helper_yaml = tmp_path / "helper.yaml"
@@ -681,11 +724,13 @@ class TestTerrariumIntegration:
         assert helper.listen_channels == [] and helper.send_channels == []
         assert set(engine.get_graph(gid).channels) == channels_before_spawn
         assert engine.get_graph(gid).parent_links[helper_id] == "lead"
+        assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
         helper_send = await GroupSendTool()._execute(
             {"to": "helper", "message": "ping helper"}, context=ctx
         )
         assert helper_send.error is None, helper_send.error
         assert json.loads(helper_send.output)["to"] == helper_id
+        assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
 
         reporter = await GroupSpawnChildTool()._execute(
             {"config_ref": str(helper_yaml), "name": "reporter"}, context=ctx
@@ -2000,7 +2045,9 @@ class TestTerrariumIntegration:
             )
             wprompt = worker.agent.get_system_prompt()
             assert "send_channel" in wprompt
-            assert "group_spawn_child" not in wprompt
+            assert "group_spawn_child" in wprompt
+            assert "`group_add_node`" not in wprompt
+            assert "group_status" not in wprompt
 
             # ── graph prose is gated on graph state, both directions ──
             # The block is spliced by a debounced, event-driven refresh, so

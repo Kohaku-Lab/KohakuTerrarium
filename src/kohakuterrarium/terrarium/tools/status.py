@@ -166,6 +166,7 @@ class GroupStatusTool(BaseTool):
                     "killed": getattr(c, "killed", False),
                     "is_privileged": c.is_privileged,
                     "in_my_graph": cid in graph.creature_ids,
+                    "parent_id": getattr(c, "parent_creature_id", None),
                     "is_my_child": (
                         getattr(c, "parent_creature_id", None)
                         == gctx.caller.creature_id

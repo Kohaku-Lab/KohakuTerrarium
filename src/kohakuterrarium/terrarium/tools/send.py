@@ -26,6 +26,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.terrarium.tools.context import team_ids
 from kohakuterrarium.terrarium.wiring.output import notify_inbound_delivery
 from kohakuterrarium.terrarium.tools.common import (
     err,
@@ -56,6 +57,14 @@ def _log_send_error(task: asyncio.Task, source: str, target: str) -> None:
         target=target,
         error=str(exc),
     )
+
+
+def _same_line(gctx: Any, target: Any) -> bool:
+    """Whether the target is the caller's parent or on the caller's team."""
+    links = getattr(gctx.graph, "parent_links", None) or {}
+    if links.get(gctx.caller.creature_id) == target.creature_id:
+        return True
+    return target.creature_id in team_ids(gctx)
 
 
 @register_builtin("group_send")
@@ -91,9 +100,7 @@ class GroupSendTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        # ``group_send`` is registered on every engine creature; the
-        # privilege gate is per-call (non-privileged → privileged
-        # target only) rather than at resolver time.
+        # Registered on every engine creature; the gate is per call.
         gctx, err_result = resolve_or_error(context, require_privileged=False)
         if err_result is not None:
             return err_result
@@ -108,10 +115,15 @@ class GroupSendTool(BaseTool):
             return err("group_send cannot target the caller itself")
         if not target.is_running:
             return err(f"target {target.name!r} is not running")
-        if not gctx.caller.is_privileged and not target.is_privileged:
+        if not (
+            gctx.caller.is_privileged
+            or target.is_privileged
+            or _same_line(gctx, target)
+        ):
             return err(
                 "non-privileged creatures can only group_send to privileged "
-                f"creatures; {target.name!r} is not privileged"
+                "creatures, to the creature that spawned them and to creatures "
+                f"they spawned; {target.name!r} is none of these"
             )
         prompt = f"[direct from {gctx.caller.name}] {message}"
         event = create_creature_output_event(
