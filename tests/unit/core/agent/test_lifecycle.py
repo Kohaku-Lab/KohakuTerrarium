@@ -98,3 +98,62 @@ async def test_active_generation_still_rejects_history_edits(running_agent):
     llm.release.set()
     await agent.interrupt_and_wait()
     await turn
+
+
+def _spy_interrupt(agent, monkeypatch):
+    seen = []
+    real_interrupt = agent.interrupt
+
+    def spy():
+        seen.append(
+            [(env.event.content, env.solo) for env in list(agent._event_inbox._dq)]
+        )
+        real_interrupt()
+
+    monkeypatch.setattr(agent, "interrupt", spy)
+    return seen
+
+
+async def test_interrupt_and_wait_promotes_the_queued_message_before_interrupt(
+    running_agent, monkeypatch
+):
+    agent, llm = running_agent
+    turn = asyncio.create_task(agent.run("original", timeout=5, raise_on_error=False))
+    await asyncio.wait_for(llm.started.wait(), 2)
+    assert await agent.inject_input("q-a", pending_id="pa") is False
+    assert await agent.inject_input("q-b", pending_id="pb") is False
+    seen = _spy_interrupt(agent, monkeypatch)
+    llm.release.set()
+    assert await agent.interrupt_and_wait(pending_id="pb") is True
+    assert seen == [[("q-b", True), ("q-a", False)]]
+    assert (await asyncio.wait_for(turn, 2)).status == "interrupted"
+
+
+async def test_interrupt_and_wait_without_pending_id_leaves_queue_order(
+    running_agent, monkeypatch
+):
+    agent, llm = running_agent
+    turn = asyncio.create_task(agent.run("original", timeout=5, raise_on_error=False))
+    await asyncio.wait_for(llm.started.wait(), 2)
+    assert await agent.inject_input("q-a", pending_id="pa") is False
+    assert await agent.inject_input("q-b", pending_id="pb") is False
+    seen = _spy_interrupt(agent, monkeypatch)
+    llm.release.set()
+    assert await agent.interrupt_and_wait() is False
+    assert seen == [[("q-a", False), ("q-b", False)]]
+    assert (await asyncio.wait_for(turn, 2)).status == "interrupted"
+
+
+async def test_interrupt_and_wait_unknown_pending_id_still_interrupts(
+    running_agent, monkeypatch
+):
+    agent, llm = running_agent
+    turn = asyncio.create_task(agent.run("original", timeout=5, raise_on_error=False))
+    await asyncio.wait_for(llm.started.wait(), 2)
+    assert await agent.inject_input("q-a", pending_id="pa") is False
+    seen = _spy_interrupt(agent, monkeypatch)
+    llm.release.set()
+    assert await agent.interrupt_and_wait(pending_id="ghost") is False
+    assert seen == [[("q-a", False)]]
+    assert (await asyncio.wait_for(turn, 2)).status == "interrupted"
+    assert llm.cancelling.is_set()

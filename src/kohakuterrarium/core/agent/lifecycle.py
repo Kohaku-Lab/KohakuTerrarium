@@ -74,11 +74,19 @@ class AgentLifecycleMixin:
             or (inbox is not None and len(inbox))
         )
 
-    async def interrupt_and_wait(self, *, timeout: float = 10.0) -> None:
-        """Interrupt the captured turn and wait until its finalization releases it."""
+    async def interrupt_and_wait(
+        self, *, timeout: float = 10.0, pending_id: str | None = None
+    ) -> bool:
+        """Interrupt the captured turn and wait until its finalization releases it.
+
+        With ``pending_id``, that queued message first moves to the front to open
+        the next turn by itself; returns whether it was still queued.
+        """
         completion = getattr(self, "_turn_completion", None)
+        promoted = bool(pending_id) and self.promote_pending(pending_id)
         self.interrupt()
         await wait_for_turn_completion(self, completion, timeout=timeout)
+        return promoted
 
     @property
     def paused(self) -> bool:

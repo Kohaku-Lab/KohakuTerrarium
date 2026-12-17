@@ -179,7 +179,7 @@ class AgentEventLoopMixin:
                     self._consumer_quiescent.clear()
                     continue
                 self._consumer_quiescent.clear()
-                batch = self._event_inbox.drain_all()
+                batch = self._event_inbox.drain_batch()
                 for run in segment_stackable(batch):
                     while self._running:
                         await self._consumer_resume.wait()

@@ -3114,6 +3114,81 @@ class TestCoreIntegration:
                 await hung_agent.stop()
             assert again.value.report.terminated
 
+        # --- Send now: a promoted queued message opens the next turn alone ---
+        promote_block = _BlockingTool()
+        promote_llm = ScriptedLLM(
+            [
+                ScriptEntry("[/block][block/]", match="promote first"),
+                ScriptEntry("[/block][block/]", match="q-b"),
+                ScriptEntry("q-b folded q-c", match="q-c"),
+            ]
+        )
+        async with Terrarium(session_dir=tmp_path / "promote_solo") as engine:
+            promote_creature = await engine.add_creature(
+                AgentConfig(
+                    name="promote_single",
+                    system_prompt="plain",
+                    tool_format="bracket",
+                ),
+                llm=promote_llm,
+                tools=[promote_block],
+                io="headless",
+                start=True,
+            )
+            promote_agent = promote_creature.agent
+            first_turn = asyncio.create_task(
+                promote_creature.run("promote first", timeout=15, raise_on_error=False)
+            )
+            await asyncio.wait_for(promote_block.started.wait(), 5)
+
+            frames = asyncio.Queue()
+            for content, pid in (("q-a", "pa"), ("q-b", "pb"), ("q-c", "pc")):
+                await _process_input(promote_agent, content, frames, "test", pid)
+            assert [frames.get_nowait()["event_id"] for _ in range(3)] == [
+                "pa",
+                "pb",
+                "pc",
+            ]
+
+            promote_block.started.clear()
+            assert await promote_agent.interrupt_and_wait(pending_id="pb") is True
+            await asyncio.wait_for(promote_block.started.wait(), 5)
+
+            # The promoted message opened the new turn by itself: the first
+            # LLM call of that turn ends with q-b and sees neither held message.
+            assert promote_llm.call_count == 2
+            first_new_call = promote_llm.call_log[1]
+            new_user_messages = [
+                message for message in first_new_call if message.get("role") == "user"
+            ]
+            assert "q-b" in str(new_user_messages[-1])
+            assert "q-a" not in str(first_new_call)
+            assert "q-c" not in str(first_new_call)
+
+            # The other held messages stay queued while the promoted turn runs.
+            assert promote_agent.cancel_pending("pa") is True
+
+            # Releasing the blocked tool folds q-c into the promoted turn as a
+            # normal queued message (user_input_injected), after q-b.
+            (job_id,) = list(promote_agent._active_handles)
+            promote_agent._cancel_job(job_id, "block")
+            await wait_until(
+                lambda: not promote_agent.is_processing
+                and "q-b folded q-c" in _assistant_text(promote_agent),
+                timeout=10,
+            )
+            assert "q-b folded q-c" in _assistant_text(promote_agent)
+            recorded = [
+                (event["type"], event.get("pending_id"), event.get("content"))
+                for event in promote_agent.session_store.get_events("promote_single")
+                if event["type"] in ("user_input", "user_input_injected")
+            ]
+            assert recorded[-2:] == [
+                ("user_input", "pb", "q-b"),
+                ("user_input_injected", "pc", "q-c"),
+            ]
+            assert (await asyncio.wait_for(first_turn, 5)).status == "interrupted"
+
     @pytest.mark.timeout(120)
     async def test_history_ops(self, make_creature, tmp_path, monkeypatch):
         """One workflow over the three history operations: run a turn,

@@ -74,6 +74,10 @@ class AgentMidTurnMixin:
         """Drop a queued message, returning ``False`` if already claimed."""
         return self._event_inbox.cancel(pending_id)
 
+    def promote_pending(self, pending_id: str) -> bool:
+        """Make a queued message open the next turn alone, ahead of the rest."""
+        return self._event_inbox.promote(pending_id)
+
     async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
         """Claim the leading foldable events into the active controller turn."""
         if getattr(getattr(self, "workspace", None), "move_pending", False):

@@ -59,6 +59,65 @@ class TestDrain:
         assert len(inbox) == 2
 
 
+class TestPromote:
+    @staticmethod
+    def _queued(inbox: EventInbox, *contents: str) -> list[str]:
+        pids = []
+        for content in contents:
+            evt = create_user_input_event(content)
+            pids.append(stamp_pending_id(evt))
+            inbox.put(EventEnvelope(evt))
+        return pids
+
+    def test_promote_moves_to_front_and_is_claimed_alone(self):
+        inbox = EventInbox()
+        _a, b, _c = self._queued(inbox, "a", "b", "c")
+        assert inbox.promote(b) is True
+        assert [e.event.content for e in inbox.drain_batch()] == ["b"]
+        assert [e.event.content for e in inbox.drain_batch()] == ["a", "c"]
+
+    def test_promote_unknown_id_changes_nothing(self):
+        inbox = EventInbox()
+        self._queued(inbox, "a", "b")
+        assert inbox.promote("missing") is False
+        assert [e.event.content for e in inbox.drain_batch()] == ["a", "b"]
+
+    def test_solo_blocks_fold_until_claimed(self):
+        inbox = EventInbox()
+        _a, b, _c = self._queued(inbox, "a", "b", "c")
+        inbox.promote(b)
+        assert inbox.drain_foldable() == []
+        assert [e.event.content for e in inbox.drain_batch()] == ["b"]
+        assert [e.event.content for e in inbox.drain_foldable()] == ["a", "c"]
+
+    def test_rest_stays_editable_and_cancellable_after_solo_claim(self):
+        inbox = EventInbox()
+        a, b, c = self._queued(inbox, "a", "b", "c")
+        inbox.promote(b)
+        inbox.drain_batch()
+        assert inbox.cancel(a) is True
+        assert inbox.edit(c, "c-edited") is True
+        assert [e.event.content for e in inbox.drain_all()] == ["c-edited"]
+
+    def test_front_inserted_envelope_runs_before_solo(self):
+        inbox = EventInbox()
+        _a, b, _c = self._queued(inbox, "a", "b", "c")
+        inbox.promote(b)
+        inbox.put_front([_env("rerun")])
+        assert [e.event.content for e in inbox.drain_batch()] == ["rerun"]
+        assert [e.event.content for e in inbox.drain_batch()] == ["b"]
+        assert [e.event.content for e in inbox.drain_batch()] == ["a", "c"]
+
+    def test_requeued_solo_is_claimed_alone_again(self):
+        inbox = EventInbox()
+        _a, b, _c = self._queued(inbox, "a", "b", "c")
+        inbox.promote(b)
+        (claimed,) = inbox.drain_batch()
+        inbox.put_front([claimed])
+        assert [e.event.content for e in inbox.drain_batch()] == ["b"]
+        assert [e.event.content for e in inbox.drain_batch()] == ["a", "c"]
+
+
 class TestWakeup:
     async def test_wait_returns_immediately_when_non_empty(self):
         inbox = EventInbox()

@@ -31,6 +31,7 @@ class EventEnvelope:
     future: "asyncio.Future | None" = None
     capture: Any = None
     withdrawn: bool = False
+    solo: bool = False
 
 
 class EventInbox:
@@ -73,6 +74,29 @@ class EventInbox:
         self._dq.clear()
         return items
 
+    def promote(self, pending_id: str) -> bool:
+        """Move a still-queued event to the front so it opens the next turn alone."""
+        for idx, env in enumerate(self._dq):
+            if pending_id_of(env.event) == pending_id:
+                del self._dq[idx]
+                env.solo = True
+                self._dq.appendleft(env)
+                return True
+        return False
+
+    def drain_batch(self) -> list[EventEnvelope]:
+        """Claim the next batch: everything queued, except a solo envelope goes alone.
+
+        Envelopes ahead of the first solo one are claimed without it; a solo
+        envelope at the front is claimed by itself; the rest stay queued.
+        """
+        for idx, env in enumerate(self._dq):
+            if env.solo:
+                if idx == 0:
+                    return [self._dq.popleft()]
+                return [self._dq.popleft() for _ in range(idx)]
+        return self.drain_all()
+
     def drain_foldable(self) -> list[EventEnvelope]:
         """Claim the leading fire-and-forget stackable envelopes.
 
@@ -82,7 +106,7 @@ class EventInbox:
         out: list[EventEnvelope] = []
         while self._dq:
             env = self._dq[0]
-            if env.future is not None or not env.event.stackable:
+            if env.solo or env.future is not None or not env.event.stackable:
                 break
             out.append(self._dq.popleft())
         return out

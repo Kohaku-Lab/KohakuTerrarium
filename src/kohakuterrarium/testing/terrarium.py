@@ -89,8 +89,11 @@ class _FakeAgent:
     def interrupt(self) -> None:
         self.is_processing = False
 
-    async def interrupt_and_wait(self, *, timeout: float = 10.0) -> None:
+    async def interrupt_and_wait(
+        self, *, timeout: float = 10.0, pending_id: str | None = None
+    ) -> bool:
         self.interrupt()
+        return False
 
     def attach_session_store(
         self, store: Any, *, capture_activity: bool = True
