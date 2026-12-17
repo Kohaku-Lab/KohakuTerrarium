@@ -90,7 +90,7 @@ describe("ChatComposer", () => {
     expect(newline.emitted("submit")).toBeUndefined()
   })
 
-  it("uses one semantic action slot for send or stop and emits actions", async () => {
+  it("shows stop in place of send while a turn runs with no draft", async () => {
     const wrapper = mountComposer({ modelValue: "hello" })
     const send = wrapper.get('button[aria-label="Send message"]')
     expect(send.attributes("type")).toBe("button")
@@ -102,12 +102,24 @@ describe("ChatComposer", () => {
 
     expect(wrapper.get(".kt-chat-composer__primary").classes()).not.toContain("is-stop")
 
-    await wrapper.setProps({ processing: true })
+    await wrapper.setProps({ processing: true, modelValue: "" })
     expect(wrapper.find('button[aria-label="Send message"]').exists()).toBe(false)
     expect(wrapper.get(".kt-chat-composer__primary").classes()).toContain("is-stop")
     await wrapper.get('button[aria-label="Stop generation"]').trigger("click")
     expect(wrapper.emitted("interrupt")).toHaveLength(1)
     expect(wrapper.findAll(".kt-chat-composer__primary")).toHaveLength(1)
+  })
+
+  it("offers send beside stop while a turn runs and a draft is waiting", async () => {
+    const wrapper = mountComposer({ modelValue: "next step", processing: true })
+    expect(wrapper.get('button[aria-label="Stop generation"]').classes()).toContain("is-stop")
+    await wrapper.get('button[aria-label="Send message"]').trigger("click")
+    await flushPromises()
+    expect(wrapper.emitted("submit")[0][0]).toMatchObject({ text: "next step" })
+    expect(wrapper.emitted("interrupt")).toBeUndefined()
+
+    await wrapper.setProps({ modelValue: "" })
+    expect(wrapper.find('button[aria-label="Send message"]').exists()).toBe(false)
   })
 
   it("marks each action button so hosts can style attach, image, compact and clear apart", () => {
