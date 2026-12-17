@@ -1,4 +1,4 @@
-"""Implement privileged tools that manage non-privileged worker lifecycles."""
+"""Implement the tools that spawn, stop and remove non-privileged workers."""
 
 import asyncio
 from typing import Any
@@ -21,13 +21,16 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.tools.channel import team_channel_error, wire_member
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     cross_cluster_target_error,
+    outside_team_error,
     resolve_group_target,
 )
 from kohakuterrarium.terrarium.tools.common import (
     err,
+    missing_channel_error,
     ok,
     population_cap_error,
     resolve_or_error,
@@ -192,7 +195,7 @@ class GroupRemoveNodeTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
+        gctx, err_result = resolve_or_error(context, require_privileged=False)
         if err_result is not None:
             return err_result
         ident = (args.get("creature_id") or "").strip()
@@ -207,6 +210,11 @@ class GroupRemoveNodeTool(BaseTool):
                 f"cannot remove privileged creature {target.name!r}; "
                 "only the user can do that via Studio"
             )
+        refusal = outside_team_error(gctx, target, "remove") or _has_children_error(
+            gctx, target
+        )
+        if refusal:
+            return err(refusal)
         # Removal invalidates the creature handle needed for the unlink event.
         parent_id = getattr(target, "parent_creature_id", None)
         try:
@@ -241,7 +249,7 @@ class GroupStartNodeTool(BaseTool):
     def description(self) -> str:
         return (
             "Start a stopped member of your group. Use it to bring a stopped member "
-            "back to work. Not for adding a new one - use group_add_node."
+            "back to work. Not for adding a new one - use group_spawn_child."
         )
 
     @property
@@ -258,7 +266,7 @@ class GroupStartNodeTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
+        gctx, err_result = resolve_or_error(context, require_privileged=False)
         if err_result is not None:
             return err_result
         ident = (args.get("creature_id") or "").strip()
@@ -273,6 +281,9 @@ class GroupStartNodeTool(BaseTool):
                 f"cannot start/stop privileged creature {target.name!r}; "
                 "only the user can do that via Studio"
             )
+        refusal = outside_team_error(gctx, target, "start")
+        if refusal:
+            return err(refusal)
         if target.is_running:
             return err(f"creature {target.name!r} is already running")
         try:
@@ -311,7 +322,7 @@ class GroupStopNodeTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
+        gctx, err_result = resolve_or_error(context, require_privileged=False)
         if err_result is not None:
             return err_result
         ident = (args.get("creature_id") or "").strip()
@@ -326,6 +337,9 @@ class GroupStopNodeTool(BaseTool):
                 f"cannot start/stop privileged creature {target.name!r}; "
                 "only the user can do that via Studio"
             )
+        refusal = outside_team_error(gctx, target, "stop")
+        if refusal:
+            return err(refusal)
         if not target.is_running:
             return err(f"creature {target.name!r} is not running")
         try:
@@ -333,6 +347,20 @@ class GroupStopNodeTool(BaseTool):
         except Exception as exc:
             return err(f"stop failed: {exc}")
         return ok({"stopped": target.creature_id})
+
+
+def _has_children_error(gctx: GroupContext, target: Any) -> str:
+    """Refuse a non-privileged caller removing a member that still has children."""
+    if getattr(gctx.caller, "is_privileged", False):
+        return ""
+    links = getattr(gctx.graph, "parent_links", None) or {}
+    children = sorted(c for c, p in links.items() if p == target.creature_id)
+    if not children:
+        return ""
+    return (
+        f"{target.name!r} still has children {children}; remove them first so "
+        "none is left without a parent"
+    )
 
 
 def _log_spawn_task_error(task: asyncio.Task, child_name: str) -> None:
@@ -405,6 +433,12 @@ class GroupSpawnChildTool(BaseTool):
                     "type": "string",
                     "description": "Optional display name for the child.",
                 },
+                "channels": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Existing channels the child listens and "
+                    "sends on, wired before the task is delivered.",
+                },
                 "llm": _LLM_PARAM,
                 "pwd": {"type": "string"},
             },
@@ -414,12 +448,19 @@ class GroupSpawnChildTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
+        gctx, err_result = resolve_or_error(context, require_privileged=False)
         if err_result is not None:
             return err_result
         config_ref = (args.get("config_ref") or "").strip()
         if not config_ref:
             return err("config_ref is required")
+        channels = list(dict.fromkeys(args.get("channels") or []))
+        for channel in channels:
+            if channel not in gctx.graph.channels:
+                return missing_channel_error(gctx.graph, channel)
+            refusal = team_channel_error(gctx, channel)
+            if refusal:
+                return err(refusal)
 
         pwd = args.get("pwd") or _caller_pwd(gctx)
         name = (args.get("name") or "").strip()
@@ -461,6 +502,16 @@ class GroupSpawnChildTool(BaseTool):
             )
         )
 
+        for channel in channels:
+            for direction in ("send", "listen"):
+                wired = await wire_member(gctx, child, channel, direction)
+                if wired.error:
+                    return err(
+                        f"spawned {child.name!r} ({child.creature_id}) but could "
+                        f"not wire it to {channel!r}; no task was delivered: "
+                        f"{wired.error}"
+                    )
+
         task = (args.get("task") or "").strip()
         delivered = _deliver_initial_task(gctx.caller, child, task) if task else False
         checkpoint = getattr(gctx.engine, "checkpoint_graph", None)
@@ -473,6 +524,7 @@ class GroupSpawnChildTool(BaseTool):
                 "name": child.name,
                 "graph_id": child.graph_id,
                 "task_delivered": delivered,
+                "channels": channels,
                 "caller_graph_id": gctx.caller.graph_id,
                 **model_payload(choice),
             }

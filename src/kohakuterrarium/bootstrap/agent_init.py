@@ -57,6 +57,7 @@ from kohakuterrarium.skills import (
     build_user_skill_turn,
     discover_skills,
 )
+from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.logging import get_logger
 
@@ -339,6 +340,9 @@ class AgentInitMixin:
         # The aggregator adds tools and framework hints; system.md remains agent-specific.
         base_prompt = self.config.system_prompt
         pending_subagents_prompt = ""
+        skill_registry = getattr(self, "skills", None)
+        if skill_registry is not None:
+            self._ensure_skill_tool_registered()
         visibility = visible_catalog(
             self.registry,
             getattr(self, "plugins", None),
@@ -372,10 +376,6 @@ class AgentInitMixin:
         hint_overrides = merge_overrides(
             package_hints, self.config.framework_hint_overrides
         )
-
-        skill_registry = getattr(self, "skills", None)
-        if skill_registry is not None:
-            self._ensure_skill_tool_registered()
 
         logger.debug(
             "Building system prompt",
@@ -545,6 +545,7 @@ class AgentInitMixin:
 
         try:
             discovered = discover_skills(
+                roots=resolve_skill_roots(self.config.package_config_refs),
                 cwd=cwd,
                 agent_path=Path(agent_path) if agent_path else None,
                 declared_package_skills=declared,

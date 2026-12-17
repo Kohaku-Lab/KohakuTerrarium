@@ -29,6 +29,7 @@ uninstall the SAME way a real ``kt install`` user (and the recipe
 loader) goes through it.
 """
 
+import asyncio
 import base64
 import hashlib
 import importlib.util
@@ -56,6 +57,7 @@ from examples.packages.live2d_pet.kt_live2d.api import (
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 from kohakuterrarium import Terrarium
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import PackageError, PackageNotInstalledError
 from kohakuterrarium.launcher import paths as launcher_paths
@@ -69,6 +71,7 @@ from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from examples.packages.live2d_pet.kt_live2d.actions import ACTION_SETS
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.packages import locations
@@ -116,6 +119,7 @@ from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.registration.registration import (
     resolve_registration,
 )
+from kohakuterrarium.utils.config_dir import config_dir
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -184,6 +188,15 @@ def _sha_tree(root: Path) -> dict[str, str]:
                 path.read_bytes()
             ).hexdigest()
     return out
+
+
+def _skill(root: Path, rel: str, desc: str, body: str, extra: str = "") -> None:
+    """Write a folder-form skill with minimal frontmatter."""
+    name = rel.rsplit("/", 1)[1]
+    _write(
+        root / rel / "SKILL.md",
+        f"---\nname: {name}\ndescription: {desc}\n{extra}---\n\n{body}\n",
+    )
 
 
 def _make_creature_bundle(
@@ -1305,6 +1318,92 @@ class TestPackagesIntegration:
         assert studio_packages.uninstall_package_op("alpha") is False
         # beta survives a no-op uninstall of alpha.
         assert {p["name"] for p in list_packages()} == {"beta"}
+
+        # ---- skill discovery policy (#723): per-creature roots -----------
+        # `general` derives from nothing and keeps KT defaults; `reviewer` derives
+        # from `work`, inheriting its user roots while `project: []` drops project.
+        example_src = bundle_root / "example-src"
+        _write(example_src / "kohaku.yaml", "name: example\n")
+        parents = {"general": "", "work": "general", "reviewer": "work"}
+        for name, parent in parents.items():
+            base = f"base_config: '@example/creatures/{parent}'\n" if parent else ""
+            _write(
+                example_src / f"creatures/{name}/config.yaml",
+                f"name: {name}\n{base}input: {{type: none}}\noutput: {{type: stdout}}\n",
+            )
+        assert install_package(str(example_src)) == "example"
+        _write(
+            config_dir() / "skill-settings.yaml",
+            "skill_discovery:\n"
+            "  default: {user: [kt], project: [kt]}\n"
+            "  '@example/creatures/work': {user: [kt, claude, agents]}\n"
+            "  '@example/creatures/reviewer': {project: []}\n",
+        )
+        home, workspace = Path.home(), bundle_root / "skill-workspace"
+        workspace.mkdir()
+        (workspace / "notes.target").write_text("target\n", encoding="utf-8")
+        _skill(home, ".kohakuterrarium/skills/collide", "KT collision", "KT-BODY")
+        _skill(home, ".claude/skills/collide", "Claude collision", "CLAUDE-BODY")
+        target_rule = "paths: ['*.target']\n"
+        _skill(
+            home, ".claude/skills/external-only", "Claude", "EXTERNAL-BODY", target_rule
+        )
+        _skill(home, ".agents/skills/agents-only", "Agents-only skill", "AGENTS-BODY")
+        _skill(
+            workspace, ".kt/skills/project-kt", "Project KT skill", "PROJECT-KT-BODY"
+        )
+        agents = await asyncio.gather(
+            *(
+                Agent.build(
+                    f"@example/creatures/{name}",
+                    llm=ScriptedLLM(["ok"]),
+                    pwd=str(workspace),
+                    io="headless",
+                )
+                for name in ("general", "reviewer")
+            )
+        )
+        general, reviewer = agents
+        assert reviewer.config.package_config_refs == [
+            f"@example/creatures/{name}" for name in ("reviewer", "work", "general")
+        ]
+        assert general.skills.names() == ["collide", "project-kt"]
+        assert reviewer.skills.names() == ["agents-only", "collide", "external-only"]
+        general_prompt, reviewer_prompt = (
+            agent.get_system_prompt() for agent in agents
+        )
+        assert "- `collide` — KT collision" in general_prompt
+        assert "`project-kt`" in general_prompt
+        assert "external-only" not in general_prompt
+        assert "## Skills" in reviewer_prompt
+        assert "- `collide` — Claude collision" in reviewer_prompt
+        assert all(
+            f"`{s}`" in reviewer_prompt for s in ("external-only", "agents-only")
+        )
+        assert "project-kt" not in reviewer_prompt
+        for agent, expected in (
+            (general, {"external-only": None, "collide": "KT-BODY"}),
+            (reviewer, {"external-only": "EXTERNAL-BODY", "collide": "CLAUDE-BODY"}),
+        ):
+            ctx = ToolContext(
+                agent_name=agent.config.name,
+                session=agent.session,
+                working_dir=workspace,
+                agent=agent,
+            )
+            for skill_name, body in expected.items():
+                result = await agent.registry.get_tool("skill").execute(
+                    {"name": skill_name}, ctx
+                )
+                if body is None:
+                    assert "Unknown skill" in (result.error or "")
+                else:
+                    assert result.error is None and body in (result.output or "")
+        for name, agent in zip(("general", "reviewer"), agents):
+            inject_skill_path_hint(agent)
+            hint = agent.controller._skill_path_hint or ""
+            assert ("external-only" in hint) == (name == "reviewer")
+        assert uninstall_package("example") is True
 
     def test_editable_install_points_at_live_source(self, packages_dir, bundle_root):
         """``kt install -e <path>`` writes a ``.link`` pointer, not a copy.
