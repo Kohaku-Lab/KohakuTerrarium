@@ -1,10 +1,13 @@
-"""CLI MCP management — global registry CRUD + per-agent lister.
+"""CLI MCP management — global registry CRUD, per-agent listing and logout.
 
 Delegates global and per-agent MCP operations to the canonical parser
 :mod:`kohakuterrarium.studio.identity.mcp.servers`.
 """
 
+from kohakuterrarium import mcp
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.studio.identity.mcp.servers import (
     MCP_SERVERS_PATH,
     delete_server,
@@ -14,6 +17,32 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     prompt_server_dict,
     upsert_server,
 )
+
+
+def logout_cli(name: str, agent_path: str | None = None) -> int:
+    """Clear local OAuth credentials for a configured MCP server."""
+    try:
+        if agent_path:
+            servers = load_agent_config(agent_path).mcp_servers
+            entry = next(
+                (
+                    server
+                    for server in servers
+                    if isinstance(server, dict) and server.get("name") == name
+                ),
+                None,
+            )
+        else:
+            entry = find_server(name)
+        if entry is None:
+            print("MCP server not found.")
+            return 1
+        mcp.oauth.logout(MCPServerConfig.from_entry(entry))
+    except Exception:
+        print("MCP logout failed. Check the server configuration and OS keyring.")
+        return 1
+    print("Local MCP credentials cleared. Restart active sessions to disconnect.")
+    return 0
 
 
 def list_cli() -> int:

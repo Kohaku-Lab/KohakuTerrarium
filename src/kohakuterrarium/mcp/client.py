@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium import mcp
 from kohakuterrarium.errors import MCPConfigError, MCPError
 from kohakuterrarium.mcp.diagnose import (
     HandshakeObserver,
@@ -387,6 +388,7 @@ class MCPClientManager:
                     )
                 ctx = streamablehttp_client(
                     config.url,
+                    auth=mcp.oauth.auth_for(config),
                     headers=config.headers or None,
                     httpx_client_factory=observer.client_factory,
                 )

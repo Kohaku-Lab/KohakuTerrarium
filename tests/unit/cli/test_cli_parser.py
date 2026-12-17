@@ -45,6 +45,26 @@ def test_fast_surface_parsers_match_full_parser_contract():
         assert signature(_build_surface_parser(command)) == signature(commands[command])
 
 
+def test_mcp_logout_parser_and_dispatch(monkeypatch):
+    args = cli._build_parser().parse_args(
+        ["mcp", "logout", "remote", "--agent", "path/to/agent"]
+    )
+    assert (args.mcp_command, args.name, args.agent) == (
+        "logout",
+        "remote",
+        "path/to/agent",
+    )
+    assert cli._build_parser().parse_args(["mcp", "logout", "remote"]).agent is None
+    calls = []
+    monkeypatch.setattr(
+        cli,
+        "logout_cli",
+        lambda name, agent: calls.append((name, agent)) or 0,
+    )
+    assert cli._dispatch_mcp(args) == 0
+    assert calls == [("remote", "path/to/agent")]
+
+
 def test_terminal_front_doors_take_the_rest_of_the_command_line(monkeypatch):
     """``kt ui|cli|tui ...`` is ``kt-ui|kt-cli|kt-tui ...``: the door parses the rest, its
     ``--help`` included."""

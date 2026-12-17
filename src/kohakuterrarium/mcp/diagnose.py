@@ -25,6 +25,7 @@ try:
 except ImportError:
     truststore = None
 
+from kohakuterrarium import mcp
 from kohakuterrarium.errors import (
     MCPCommandNotFoundError,
     MCPConnectionError,
@@ -160,6 +161,11 @@ class HandshakeObserver:
             kwargs["headers"] = headers
         if auth is not None:
             kwargs["auth"] = auth
+            if isinstance(auth, mcp.oauth._Provider):
+                kwargs["event_hooks"] = {
+                    "request": [auth.check_request],
+                    "response": [auth.on_response],
+                }
         return ObservingClient(self, **kwargs)
 
 
@@ -174,8 +180,14 @@ class ObservingClient(httpx.AsyncClient):
         try:
             response = await super().send(request, **kwargs)
         except Exception as e:
-            self._observer.record_error(request, e)
-            raise
+            challenge = request.extensions.get("kt_mcp_challenge")
+            if not challenge or isinstance(e, httpx.TransportError):
+                self._observer.record_error(request, e)
+                raise
+            status, header = challenge
+            response = httpx.Response(
+                status, request=request, headers={"WWW-Authenticate": header}
+            )
         self._observer.record_response(request, response)
         return response
 

@@ -8,7 +8,6 @@ asserted deterministically. Every assert checks an observable behavior
 """
 
 import asyncio
-import sys
 import types
 
 import httpx
@@ -113,17 +112,14 @@ class _FakeTransportContext:
 
 
 def _install_fake_mcp(monkeypatch, *, session_cls=None, transport_ctx=None):
-    """Install a fake ``mcp`` package tree so the deferred imports resolve.
+    """Stub session and transport I/O without replacing the SDK's auth modules.
 
     Returns the ``_FakeTransportContext`` instance the manager will get.
     """
     session_cls = session_cls or _FakeClientSession
     transport_ctx = transport_ctx or _FakeTransportContext()
 
-    mcp_mod = types.ModuleType("mcp")
-    mcp_mod.ClientSession = session_cls
-
-    stdio_mod = types.ModuleType("mcp.client.stdio")
+    monkeypatch.setattr("mcp.ClientSession", session_cls)
 
     class _StdioServerParameters:
         def __init__(self, command, args=None, env=None):
@@ -135,36 +131,26 @@ def _install_fake_mcp(monkeypatch, *, session_cls=None, transport_ctx=None):
         transport_ctx.params = params
         return transport_ctx
 
-    stdio_mod.StdioServerParameters = _StdioServerParameters
-    stdio_mod.stdio_client = _stdio_client
-
-    sse_mod = types.ModuleType("mcp.client.sse")
-
     def _sse_client(url, headers=None, httpx_client_factory=None):
         transport_ctx.url = url
         transport_ctx.headers = headers
         transport_ctx.client_factory = httpx_client_factory
         return transport_ctx
 
-    sse_mod.sse_client = _sse_client
-
-    http_mod = types.ModuleType("mcp.client.streamable_http")
-
-    def _streamablehttp_client(url, headers=None, httpx_client_factory=None):
+    def _streamablehttp_client(url, headers=None, httpx_client_factory=None, auth=None):
         transport_ctx.url = url
         transport_ctx.headers = headers
         transport_ctx.client_factory = httpx_client_factory
         return transport_ctx
 
-    http_mod.streamablehttp_client = _streamablehttp_client
-
-    client_pkg = types.ModuleType("mcp.client")
-
-    monkeypatch.setitem(sys.modules, "mcp", mcp_mod)
-    monkeypatch.setitem(sys.modules, "mcp.client", client_pkg)
-    monkeypatch.setitem(sys.modules, "mcp.client.stdio", stdio_mod)
-    monkeypatch.setitem(sys.modules, "mcp.client.sse", sse_mod)
-    monkeypatch.setitem(sys.modules, "mcp.client.streamable_http", http_mod)
+    monkeypatch.setattr(
+        "mcp.client.stdio.StdioServerParameters", _StdioServerParameters
+    )
+    monkeypatch.setattr("mcp.client.stdio.stdio_client", _stdio_client)
+    monkeypatch.setattr("mcp.client.sse.sse_client", _sse_client)
+    monkeypatch.setattr(
+        "mcp.client.streamable_http.streamablehttp_client", _streamablehttp_client
+    )
     return transport_ctx
 
 

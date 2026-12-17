@@ -22,6 +22,18 @@ def _loaded_modules(code: str) -> set[str]:
     return set(json.loads(result.stdout))
 
 
+def test_agent_startup_and_mcp_management_without_sdk():
+    loaded = _loaded_modules(
+        "import json, sys; sys.modules['mcp'] = None; "
+        "from kohakuterrarium.core.agent import startup; "
+        "from kohakuterrarium.cli.identity import mcp; "
+        "from kohakuterrarium.mcp.client import MCPClientManager; "
+        "assert MCPClientManager().list_servers() == []; "
+        "print(json.dumps(sorted(sys.modules)))"
+    )
+    assert "kohakuterrarium.mcp.oauth" not in loaded
+
+
 def test_cli_package_import_does_not_load_command_runtimes():
     loaded = _loaded_modules(
         "import json, sys; import kohakuterrarium.cli; "
