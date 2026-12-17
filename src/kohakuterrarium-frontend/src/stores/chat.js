@@ -59,6 +59,8 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
 import { wsUrl } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
+// How often a held follow-up re-reads history to see whether its turn is still coming.
+const HELD_FOLLOW_UP_CHECK_MS = 2000
 const COMMAND_INVENTORY_TTL_MS = 30_000
 // A pending branch op whose expected branch never lands (e.g. the edit
 // request was lost before dispatch) must not keep the stale-history
@@ -2403,7 +2405,8 @@ const _chatStoreOptions = {
      * arrived; ``holding`` turns true when that turn's ``processing_end``
      * is reached, keeping ``processingByTab`` true (and history snapshots
      * paused) until the follow-up turn's ``processing_start``, or until
-     * the last id is cancelled, idle or an error releases it.
+     * the last id is cancelled, idle or an error releases it, or a history
+     * read made during the hold reports the creature idle or gone.
      * @type {Record<string, {ids: string[], holding: boolean}>}
      */
     _queuedFollowUpByTab: {},
@@ -2865,6 +2868,7 @@ const _chatStoreOptions = {
       if (idx === -1) return
       this._dropHistoryController(tab)
       this._endTabLifetime(tab)
+      delete this._queuedFollowUpByTab[tab]
       this.tabs = this.tabs.filter((_, i) => i !== idx)
       if (this.activeTab === tab) {
         this.setActiveTab(this.tabs[Math.min(idx, this.tabs.length - 1)] || null)
@@ -2928,6 +2932,8 @@ const _chatStoreOptions = {
           await terrariumAPI.interruptCreature(this._instanceGraphId, target)
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
+            // The frames of this interrupt can outdate the read above.
+            if (this._queuedFollowUpByTab[target]?.holding) this._scheduleBranchResync(target)
           }
         }
         // Do NOT mark running parts as interrupted or remove running jobs.
@@ -5618,6 +5624,7 @@ const _chatStoreOptions = {
             return this._branchOpSuperseded(tab)
           }
           console.warn("Failed to edit message:", e)
+          this._scheduleBranchResync(tab)
           const error = this._failBranchOperation(tab, e)
           return this._branchOperationResult(false, tab, null, error)
         }
@@ -5764,14 +5771,15 @@ const _chatStoreOptions = {
       const instanceGeneration = options.generation ?? this._instanceGeneration
       const mutationGeneration = this._historyMutationSeqByTab[tab] || 0
       const requestedInstanceId = this._instanceId
-      const canApply = () =>
+      const requestCurrent = () =>
         hostCurrent() &&
         branchOwned() &&
         requestId === this._historyRequestSeqByTab[tab] &&
         this._instanceId === requestedInstanceId &&
         this._instanceGeneration === instanceGeneration &&
-        (this._historyMutationSeqByTab[tab] || 0) === mutationGeneration &&
-        !this._queuedFollowUpByTab[tab]?.holding
+        (this._historyMutationSeqByTab[tab] || 0) === mutationGeneration
+      const canApply = (read) =>
+        requestCurrent() && !this._heldFollowUpBlocksRead(tab, read?.payload)
       const preFetchMessages = options.initialLoad ? this.messagesByTab[tab] || [] : null
       try {
         const { terrariumAPI } = await import("@/utils/api")
@@ -5794,7 +5802,7 @@ const _chatStoreOptions = {
           return result.applied || result.deferred || false
         }
         const data = await terrariumAPI.getHistory(this._instanceGraphId, tab)
-        if (!canApply()) {
+        if (!canApply({ payload: data })) {
           return false
         }
         if (data?.history_page) {
@@ -5927,8 +5935,12 @@ const _chatStoreOptions = {
         return true
       } catch (e) {
         console.warn("Failed to resync history:", e)
+        // A removed creature has no history and starts no more turns.
+        if (e?.response?.status === 404 && requestCurrent()) this._releaseHeldFollowUp(tab)
         if (options.suppressErrors) return false
         throw e
+      } finally {
+        this._scheduleHeldFollowUpCheck(tab)
       }
     },
 
@@ -6555,6 +6567,40 @@ const _chatStoreOptions = {
       if (pending.holding) void this._resyncHistory(source).catch(() => {})
     },
 
+    /** Whether a held follow-up keeps a current history payload from being
+     *  applied. An idle creature has dropped the follow-up, which ends the
+     *  hold; ``processing_end`` outdates every read requested before it. */
+    _heldFollowUpBlocksRead(source, payload) {
+      if (!payload || !this._queuedFollowUpByTab[source]?.holding) return false
+      if (payload.is_processing !== false) return true
+      if (this.branchOperationByTab[source]) {
+        // The pending edit or retry owns the view until it settles.
+        delete this._queuedFollowUpByTab[source]
+        return true
+      }
+      this._releaseHeldFollowUp(source)
+      return false
+    },
+
+    /** End a hold whose follow-up turn is not coming. */
+    _releaseHeldFollowUp(source) {
+      if (!this._queuedFollowUpByTab[source]?.holding) return
+      delete this._queuedFollowUpByTab[source]
+      this.processingByTab[source] = false
+    },
+
+    /** Re-read history while a follow-up is held: the backend sends no frame
+     *  when another Stop or a stopped creature drops the follow-up. */
+    _scheduleHeldFollowUpCheck(source) {
+      const pending = this._queuedFollowUpByTab[source]
+      if (!pending?.holding || this._branchResyncTimers[source]) return
+      this._branchResyncTimers[source] = setTimeout(() => {
+        delete this._branchResyncTimers[source]
+        if (this._queuedFollowUpByTab[source] !== pending) return
+        void this._resyncHistory(source, { suppressErrors: true })
+      }, HELD_FOLLOW_UP_CHECK_MS)
+    },
+
     _addMsg(tabKey, msg) {
       if (!this.messagesByTab[tabKey]) this.messagesByTab[tabKey] = []
       if (
@@ -7175,6 +7221,7 @@ const _chatStoreOptions = {
       if (!tab) return
       this._dropHistoryController(tab)
       this._endTabLifetime(tab)
+      delete this._queuedFollowUpByTab[tab]
       // Legacy tabs
       const legacyIdx = this.tabs.indexOf(tab)
       if (legacyIdx !== -1) {

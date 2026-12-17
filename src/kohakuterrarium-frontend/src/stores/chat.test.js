@@ -6497,6 +6497,200 @@ describe("chat store — interrupt with a confirmed queued follow-up keeps proce
     expect(chat.eventsByTab.main.map((event) => event.event_id)).toEqual([1, 2])
     getHistorySpy.mockRestore()
   })
+
+  describe("when the follow-up turn never starts", () => {
+    const _first = {
+      type: "user_input",
+      event_id: 1,
+      turn_index: 1,
+      branch_id: 1,
+      content: "first",
+    }
+    const _history = (is_processing) => ({ events: [_first], is_processing })
+
+    function _held() {
+      const chat = _handoverChat({ keys: ["a"] })
+      _interruptActivity(chat)
+      chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+      expect(chat.processing).toBe(true)
+      return chat
+    }
+
+    function _expectReleased(chat) {
+      expect(chat.processing).toBe(false)
+      expect(_derived(chat).transcript).toBe(false)
+      expect(chat._queuedFollowUpByTab).toEqual({})
+    }
+
+    it("releases the hold when a second Stop makes the backend drop it", async () => {
+      vi.useFakeTimers()
+      const chat = _held()
+      let running = true
+      vi.spyOn(terrariumAPI, "interruptCreature").mockImplementation(async () => {
+        running = false
+        return { status: "interrupted" }
+      })
+      const historySpy = vi
+        .spyOn(terrariumAPI, "getHistory")
+        .mockImplementation(async () => _history(running))
+      await vi.advanceTimersByTimeAsync(400)
+      expect(chat.processing).toBe(true)
+
+      // Each Stop also streams hook frames, which outdate the read that follows it.
+      historySpy.mockImplementationOnce(async () => {
+        chat._onMessage({
+          type: "activity",
+          activity_type: "plugin_hook_timing",
+          source: "main",
+          hook: "on_interrupt",
+        })
+        return _history(running)
+      })
+      await chat.interrupt("main")
+      await vi.advanceTimersByTimeAsync(400)
+
+      _expectReleased(chat)
+      expect(chat.eventsByTab.main.map((event) => event.event_id)).toEqual([1])
+    })
+
+    it("releases the hold once history reports an idle creature without any frame", async () => {
+      vi.useFakeTimers()
+      const chat = _held()
+      let running = true
+      const historySpy = vi
+        .spyOn(terrariumAPI, "getHistory")
+        .mockImplementation(async () => _history(running))
+
+      await vi.advanceTimersByTimeAsync(400)
+      expect(historySpy).toHaveBeenCalledTimes(1)
+      expect(chat.processing).toBe(true)
+      expect(chat.eventsByTab.main || []).toHaveLength(0)
+
+      running = false
+      await vi.advanceTimersByTimeAsync(2000)
+      _expectReleased(chat)
+      expect(chat.eventsByTab.main.map((event) => event.event_id)).toEqual([1])
+
+      const reads = historySpy.mock.calls.length
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(historySpy).toHaveBeenCalledTimes(reads)
+    })
+
+    it("keeps holding through a long wait and stops re-reading when the turn starts", async () => {
+      vi.useFakeTimers()
+      const chat = _held()
+      const historySpy = vi
+        .spyOn(terrariumAPI, "getHistory")
+        .mockImplementation(async () => _history(true))
+
+      await vi.advanceTimersByTimeAsync(10000)
+      expect(chat.processing).toBe(true)
+      expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: true })
+      expect(chat.eventsByTab.main || []).toHaveLength(0)
+      const reads = historySpy.mock.calls.length
+      expect(reads).toBeGreaterThanOrEqual(4)
+      expect(reads).toBeLessThanOrEqual(6)
+
+      chat._onMessage({ type: "processing_start", source: "main", turn_index: 2, branch_id: 1 })
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(historySpy).toHaveBeenCalledTimes(reads)
+      expect(chat.processing).toBe(true)
+    })
+
+    it("releases the hold when the creature is gone, but not on a failed read", async () => {
+      vi.useFakeTimers()
+      vi.spyOn(console, "warn").mockImplementation(() => {})
+      const chat = _held()
+      const historySpy = vi
+        .spyOn(terrariumAPI, "getHistory")
+        .mockRejectedValueOnce(new Error("Network Error"))
+        .mockRejectedValueOnce(Object.assign(new Error("failed"), { response: { status: 500 } }))
+        .mockRejectedValue(Object.assign(new Error("gone"), { response: { status: 404 } }))
+
+      await vi.advanceTimersByTimeAsync(400)
+      expect(chat.processing).toBe(true)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(historySpy).toHaveBeenCalledTimes(2)
+      expect(chat.processing).toBe(true)
+      await vi.advanceTimersByTimeAsync(2000)
+      _expectReleased(chat)
+
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(historySpy).toHaveBeenCalledTimes(3)
+    })
+
+    it("releases the hold after an edit that dropped the follow-up is refused", async () => {
+      vi.useFakeTimers()
+      vi.spyOn(console, "warn").mockImplementation(() => {})
+      const chat = _held()
+      let running = true
+      vi.spyOn(terrariumAPI, "getHistory").mockImplementation(async () => _history(running))
+      await vi.advanceTimersByTimeAsync(400)
+      const { agentAPI } = await import("@/utils/api")
+      vi.spyOn(agentAPI, "editMessage").mockImplementation(async () => {
+        running = false
+        throw Object.assign(new Error("refused"), { response: { status: 409, data: {} } })
+      })
+
+      const result = await chat.editMessage(0, "first edited", { turnIndex: 1, latestBranch: 1 })
+      expect(result.ok).toBe(false)
+      await vi.advanceTimersByTimeAsync(400)
+
+      _expectReleased(chat)
+    })
+
+    it("keeps the hold under the new name when the creature is renamed", async () => {
+      vi.useFakeTimers()
+      const chat = _held()
+      chat.tabs = ["lead", "main"]
+      let running = true
+      vi.spyOn(terrariumAPI, "getHistory").mockImplementation(async () => _history(running))
+
+      chat.retarget("main", "renamed")
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(chat.processingByTab.renamed).toBe(true)
+      expect(chat._queuedFollowUpByTab).toEqual({ renamed: { ids: ["c_a"], holding: true } })
+
+      running = false
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(chat.processingByTab.renamed).toBe(false)
+      expect(chat._queuedFollowUpByTab).toEqual({})
+    })
+
+    it("stops re-reading a closed tab", async () => {
+      vi.useFakeTimers()
+      const chat = _held()
+      let finishRead
+      const historySpy = vi
+        .spyOn(terrariumAPI, "getHistory")
+        .mockImplementation(() => new Promise((resolve) => (finishRead = resolve)))
+      await vi.advanceTimersByTimeAsync(400)
+      chat.closeTab("main")
+      finishRead(_history(true))
+
+      await vi.advanceTimersByTimeAsync(20000)
+      expect(historySpy).toHaveBeenCalledTimes(1)
+    })
+
+    it("ignores an idle report that was requested before the hold began", async () => {
+      vi.useFakeTimers()
+      const chat = _handoverChat({ keys: ["a"] })
+      let resolveHistory
+      vi.spyOn(terrariumAPI, "getHistory").mockImplementationOnce(
+        () => new Promise((resolve) => (resolveHistory = resolve)),
+      )
+      const early = chat._resyncHistory("main")
+      await vi.waitFor(() => expect(resolveHistory).toBeTypeOf("function"))
+      vi.advanceTimersByTime(50)
+      _interruptActivity(chat)
+      chat._onMessage({ type: "processing_end", source: "main", turn_index: 1, branch_id: 1 })
+
+      resolveHistory(_history(false))
+      expect(await early).toBe(false)
+      expect(chat.processing).toBe(true)
+      expect(chat._queuedFollowUpByTab.main).toEqual({ ids: ["c_a"], holding: true })
+    })
+  })
 })
 
 describe("chat store — concurrent history resyncs apply in order", () => {

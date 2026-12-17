@@ -7,7 +7,7 @@ import { indexOfSemanticKey, semanticKey } from "@/components/chat/chatRenderWin
 import TabItem from "@/components/shell/TabItem.vue"
 import { useAttentionEffects } from "@/composables/useAttentionEffects"
 import { clearAttentionRegistry, subscribeAttention, workForScope } from "@/stores/attention"
-import api, { sessionAPI, terrariumAPI } from "@/utils/api"
+import api, { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 
 function event(id, type = "user_message", extra = {}) {
   return {
@@ -98,6 +98,99 @@ describe("paged history consumers", () => {
       userGroupBranches: [1, 2],
       currentBranch: 2,
     })
+  })
+
+  function holdFollowUp() {
+    chat.queuedMessagesByTab.root = [
+      { id: "u_a", role: "user", content: "next", eventId: "c_a", backendQueued: true },
+    ]
+    chat._onMessage({ type: "activity", activity_type: "interrupt", source: "root" })
+    chat._onMessage({ type: "processing_end", source: "root", turn_index: 20, branch_id: 0 })
+  }
+
+  it("ends a held follow-up at once when its first read resets the page", async () => {
+    const reset = page([], { after: null, older: false })
+    reset.history_page.reset_required = true
+    const read = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)], { is_processing: true }))
+    expect(await chat._loadHistory("root")).toBe(true)
+    holdFollowUp()
+
+    read.mockResolvedValueOnce(reset).mockResolvedValueOnce(page([event(20), event(21)]))
+    expect(await chat._resyncHistory("root")).toBe(true)
+    expect(chat.processingByTab.root).toBe(false)
+    expect(chat._queuedFollowUpByTab).toEqual({})
+    expect(content(chat)).toEqual(["20", "21"])
+  })
+
+  it("keeps a pending edit running when the held follow-up is dropped for it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const read = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)], { is_processing: true }))
+    expect(await chat._loadHistory("root")).toBe(true)
+    let refuse
+    vi.spyOn(agentAPI, "editMessage").mockImplementation(
+      () => new Promise((_, reject) => (refuse = reject)),
+    )
+    vi.useFakeTimers()
+    try {
+      holdFollowUp()
+      const edit = chat.editMessage(0, "edited", {})
+      await vi.waitFor(() => expect(refuse).toBeTypeOf("function"))
+
+      read.mockResolvedValue(page([event(21)]))
+      await chat._resyncHistory("root")
+      expect(chat.processingByTab.root).toBe(true)
+      expect(content(chat)[0]).toBe("edited")
+
+      refuse(Object.assign(new Error("refused"), { response: { status: 409, data: {} } }))
+      expect((await edit).ok).toBe(false)
+      await vi.advanceTimersByTimeAsync(400)
+      expect(chat.processingByTab.root).toBe(false)
+      expect(chat._queuedFollowUpByTab).toEqual({})
+      expect(content(chat)).toEqual(["20", "21"])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("holds a queued follow-up until a paged read made during the hold reports idle", async () => {
+    const read = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)], { is_processing: true }))
+    expect(await chat._loadHistory("root")).toBe(true)
+    let finishEarly
+    read.mockImplementationOnce(() => new Promise((resolve) => (finishEarly = resolve)))
+    vi.useFakeTimers()
+    try {
+      const early = chat._resyncHistory("root")
+      await vi.waitFor(() => expect(finishEarly).toBeTypeOf("function"))
+      vi.advanceTimersByTime(50)
+      holdFollowUp()
+
+      const joined = chat._resyncHistory("root")
+      await vi.advanceTimersByTimeAsync(0)
+      finishEarly(page([event(21)], { after: "a31" }))
+      expect(await early).toBe(false)
+      expect(await joined).toBe(false)
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(chat.processingByTab.root).toBe(true)
+
+      read.mockResolvedValueOnce(page([event(22)], { after: "a32", is_processing: true }))
+      await vi.advanceTimersByTimeAsync(400)
+      expect(chat.processingByTab.root).toBe(true)
+      expect(content(chat)).not.toContain("22")
+
+      read.mockResolvedValueOnce(page([event(23)], { after: "a33" }))
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(chat.processingByTab.root).toBe(false)
+      expect(chat._queuedFollowUpByTab).toEqual({})
+      expect(content(chat)).toEqual(["20", "22", "23"])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("loads the real live entry point with a bounded request and refreshes after the loaded head", async () => {
