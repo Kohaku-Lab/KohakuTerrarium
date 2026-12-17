@@ -4,6 +4,9 @@ Each router is mounted on its own FastAPI app via ``TestClient`` under
 a synthetic ``/x`` prefix so FastAPI doesn't reject the empty path.
 """
 
+import asyncio
+
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -287,6 +290,46 @@ class TestPackagesRoute:
         )
         assert r.status_code == 200
         assert r.json() == {"status": "uninstalled", "name": "some-pkg"}
+
+    async def test_duplicate_install_joins_the_running_install(self, monkeypatch):
+        app = FastAPI()
+        app.include_router(packages_mod.router, prefix=PREFIX)
+        started = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+
+        async def fake_executor(fn, **kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                started.set()
+                await release.wait()
+            return "resolved-pkg"
+
+        monkeypatch.setattr(packages_mod, "run_in_io_executor", fake_executor)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            first = asyncio.create_task(
+                client.post(
+                    PREFIX + "/install", json={"url": "https://example.com/p.git"}
+                )
+            )
+            await asyncio.wait_for(started.wait(), 5)
+            second = asyncio.create_task(
+                client.post(
+                    PREFIX + "/install", json={"url": "https://example.com/p.git"}
+                )
+            )
+            await asyncio.sleep(0.05)
+            release.set()
+            responses = await asyncio.gather(first, second)
+        assert [r.status_code for r in responses] == [200, 200]
+        assert [r.json()["name"] for r in responses] == [
+            "resolved-pkg",
+            "resolved-pkg",
+        ]
+        assert len(calls) == 1
 
 
 # ── /templates ─────────────────────────────────────────────────
