@@ -16,9 +16,9 @@ export const ADD_KINDS = [
 
 export const NEW = "$new"
 
-const NAME_RE = /^[A-Za-z0-9][\w.-]{0,63}$/
+const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{0,63}$/u
 
-/** Whether `name` is a valid creature or channel name. */
+/** Whether `name` is a valid creature or channel name; letters of any script count. */
 export function isValidName(name) {
   return NAME_RE.test(String(name || ""))
 }
@@ -130,16 +130,15 @@ export function buildAddPlan(form) {
 /** `base` reduced to a valid name, suffixed -2, -3, … until it is not in `taken`. */
 export function suggestName(base, taken = []) {
   const used = new Set(taken)
-  const stem =
-    String(base || "")
-      .replace(/^@[^/]+\//, "")
-      .replace(/[\\/]+$/, "")
-      .split(/[\\/]/)
-      .pop()
-      .replace(/\.(ya?ml|json|txt)$/i, "")
-      .replace(/[^\w.-]+/g, "-")
-      .replace(/^[^A-Za-z0-9]+/, "")
-      .slice(0, 56) || "creature"
+  const cleaned = String(base || "")
+    .replace(/^@[^/]+\//, "")
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.(ya?ml|json|txt)$/i, "")
+    .replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "-")
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+  const stem = [...cleaned].slice(0, 56).join("") || "creature"
   if (!used.has(stem)) return stem
   for (let i = 2; ; i += 1) if (!used.has(`${stem}-${i}`)) return `${stem}-${i}`
 }

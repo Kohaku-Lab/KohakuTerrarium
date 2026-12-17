@@ -77,6 +77,24 @@ describe("validateAddForm", () => {
     })
     expect(validateAddForm(form("channel", { name: "findings" }), ctx)).toEqual({})
   })
+
+  it("takes creature and channel names written in any script", () => {
+    expect(
+      validateAddForm(
+        form("creature", {
+          name: "审查员",
+          configPath: "p",
+          newChannels: ["发现"],
+          listen: ["发现"],
+        }),
+        ctx,
+      ),
+    ).toEqual({})
+    expect(validateAddForm(form("channel", { name: "レビュー" }), ctx)).toEqual({})
+    expect(validateAddForm(form("channel", { name: "审查 员" }), ctx)).toEqual({
+      name: "add.err.nameFormat",
+    })
+  })
 })
 
 describe("buildAddPlan", () => {
@@ -141,6 +159,40 @@ describe("helpers", () => {
     expect(suggestName("C:\\work\\creatures\\critic\\", [])).toBe("critic")
     expect(suggestName("reviewer.yaml", [])).toBe("reviewer")
     expect(suggestName("", [])).toBe("creature")
+  })
+
+  it("keeps letters of any script in a suggested name", () => {
+    expect(suggestName("C:\\work\\creatures\\审查员", [])).toBe("审查员")
+    expect(suggestName("-审查 员.yaml", [])).toBe("审查-员")
+    expect(suggestName("审查员", ["审查员"])).toBe("审查员-2")
+    expect(suggestName("🤖", [])).toBe("creature")
+    const long = suggestName(`a${"𠮷".repeat(80)}`, [])
+    expect([...long]).toHaveLength(56)
+    expect(isValidName(long)).toBe(true)
+  })
+
+  it("accepts letters and digits of any script, and nothing else new", () => {
+    const accepted = [
+      "卸载并充",
+      "レビュー担当",
+      "검토자",
+      "Prüfer",
+      "ผู้ตรวจ",
+      "２号",
+      "字".repeat(64),
+    ]
+    const rejected = [
+      "审查 员",
+      "审查/员",
+      "审查:员",
+      "审查#员",
+      "-审查",
+      "🤖",
+      "\u0301a",
+      "字".repeat(65),
+    ]
+    expect(accepted.filter((name) => !isValidName(name))).toEqual([])
+    expect(rejected.filter(isValidName)).toEqual([])
   })
 
   it("checks names, lists used new channels, and toggles without mutating", () => {
