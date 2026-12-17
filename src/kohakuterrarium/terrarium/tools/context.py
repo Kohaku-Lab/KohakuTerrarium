@@ -36,7 +36,7 @@ class GroupToolError(Exception):
 
 @dataclass
 class GroupContext:
-    """Resolved tool-call context for a privileged creature."""
+    """Resolved tool-call context: the engine, the caller and its graph."""
 
     engine: "Terrarium"
     caller: "Creature"
@@ -51,10 +51,9 @@ def resolve_group_context(
     ``require_privileged=True`` (default) rejects non-privileged callers even
     if configuration accidentally grants them a graph-mutating tool.
 
-    ``require_privileged=False`` — accepts any engine creature. Used
-    by ``send_channel`` and ``group_send``, which are registered on
-    every engine creature and gate themselves per-call (send-edge
-    requirement / non-privileged-can-only-target-privileged).
+    ``require_privileged=False`` — accepts any engine creature. Used by the
+    tools registered on every engine creature, which gate themselves per
+    call (send edge, parent link, or :func:`outside_team_error`).
 
     Raises :class:`GroupToolError` with a model-shaped message when
     the caller cannot be reached or fails the privilege check.
@@ -86,6 +85,33 @@ def resolve_group_context(
         error = CallerGraphNotFoundError(caller_id, graph_id)
         raise GroupToolError(str(error)) from error
     return GroupContext(engine=engine, caller=caller, graph=graph)
+
+
+def team_ids(gctx: GroupContext) -> set[str]:
+    """IDs of every creature the caller spawned, directly or through a child."""
+    links = getattr(gctx.graph, "parent_links", None) or {}
+    team: set[str] = set()
+    frontier = {gctx.caller.creature_id}
+    while frontier:
+        frontier = {c for c, p in links.items() if p in frontier and c not in team}
+        team |= frontier
+    team.discard(gctx.caller.creature_id)
+    return team
+
+
+def outside_team_error(gctx: GroupContext, target: "Creature", verb: str) -> str:
+    """Why the caller may not ``verb`` ``target``; empty when it may.
+
+    A privileged caller acts on the whole graph, any other only on its team.
+    """
+    if getattr(gctx.caller, "is_privileged", False):
+        return ""
+    if target.creature_id in team_ids(gctx):
+        return ""
+    return (
+        f"you can only {verb} creatures you spawned, or that they spawned; "
+        f"{target.name!r} is not one of them"
+    )
 
 
 def compute_group(ctx: GroupContext) -> dict[str, "Creature"]:
