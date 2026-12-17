@@ -466,9 +466,10 @@ class TestRedirectedInstall:
         self._launcher_env(monkeypatch, tmp_path, release_site="")
         calls, _ = self._capture(monkeypatch)
 
-        with pytest.raises(PackageError, match="could not locate the active"):
+        with pytest.raises(PackageError, match="could not locate the active") as caught:
             _install_python_deps(tmp_path)
         assert calls == []
+        assert "its Python dependencies are not" in str(caught.value)
 
     def test_resolution_impossible_raises_conflict_error(self, tmp_path, monkeypatch):
         (tmp_path / "kohaku.yaml").write_text(
@@ -497,9 +498,10 @@ class TestRedirectedInstall:
             "a different version of a library that KohakuTerrarium "
         )
         assert (
-            "Nothing was installed. Update KohakuTerrarium, or use a package "
-            in message
+            "The package files are installed but its Python dependencies are not. "
+            "Update KohakuTerrarium, or use a package " in message
         )
+        assert "Nothing was installed" not in message
         assert "The conflict is caused by" in message
         assert "demo-shipped==1.0.0" in message
 
@@ -516,8 +518,9 @@ class TestRedirectedInstall:
             raise subprocess.CalledProcessError(1, cmd, stderr=stderr)
 
         monkeypatch.setattr(man_mod.subprocess, "run", run)
-        with pytest.raises(PackageError, match="Nothing was installed"):
+        with pytest.raises(PackageError, match="would break the app") as caught:
             _install_python_deps(tmp_path)
+        assert "its Python dependencies are not" in str(caught.value)
 
     def test_resolution_impossible_without_redirect_keeps_generic_error(
         self, tmp_path, monkeypatch

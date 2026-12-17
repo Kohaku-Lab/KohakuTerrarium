@@ -1265,7 +1265,7 @@ class TestPackagesIntegration:
             ), sorted(p.name for p in prefix.rglob("*"))
             prefix_before = _sha_tree(prefix)
             release_before = _sha_tree(fake_release)
-            with pytest.raises(PackageError, match="Nothing was installed"):
+            with pytest.raises(PackageError, match="its Python dependencies are not"):
                 manifest_mod._pip_install(
                     [*pip_args, "demo-lib==2.0.0"], what="integration"
                 )

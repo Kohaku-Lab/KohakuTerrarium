@@ -82,6 +82,8 @@ DEP_POLICIES = ("auto", "never")
 
 NO_PIP = "No module named pip"
 
+DEPS_MISSING = "The package files are installed but its Python dependencies are not."
+
 
 def _run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, capture_output=True)
@@ -243,8 +245,7 @@ def _redirected_install_target(python: list[str], what: str) -> _InstallTarget |
     if not release_site:
         raise PackageError(
             f"Cannot install Python dependencies ({what}): could not locate the active "
-            "KohakuTerrarium release to keep its bundled libraries intact. Nothing was "
-            "installed."
+            f"KohakuTerrarium release to keep its bundled libraries intact. {DEPS_MISSING}"
         )
     return _InstallTarget(
         prefix=str(env.get("prefix") or package_deps_prefix()),
@@ -263,7 +264,7 @@ def _dependency_conflict_error(what: str, stderr: str) -> PackageError:
     return PackageError(
         f"Dependency install failed ({what}): it needs a different version of a "
         f"library that KohakuTerrarium {__version__} ships, and replacing a bundled "
-        "library would break the app. Nothing was installed. Update KohakuTerrarium, "
+        f"library would break the app. {DEPS_MISSING} Update KohakuTerrarium, "
         "or use a package version that works with the bundled libraries.\n"
         f"pip: {_conflict_detail(stderr)}"
     )
