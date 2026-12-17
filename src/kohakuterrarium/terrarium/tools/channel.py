@@ -31,6 +31,7 @@ from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     cross_cluster_target_error,
     resolve_group_target,
+    team_ids,
 )
 from kohakuterrarium.terrarium.tools.common import (
     err,
@@ -99,7 +100,7 @@ class GroupChannelTool(BaseTool):
     async def _execute(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
+        gctx, err_result = resolve_or_error(context, require_privileged=False)
         if err_result is not None:
             return err_result
         action = (args.get("action") or "").strip()
@@ -131,6 +132,12 @@ class GroupChannelTool(BaseTool):
                     f"channel {channel!r} not in your graph; "
                     f"available: {sorted(gctx.graph.channels)}"
                 )
+            outsiders = _outsiders_on(gctx, channel)
+            if outsiders:
+                return err(
+                    f"cannot delete {channel!r}: {outsiders} use it and are not "
+                    "on your team"
+                )
             try:
                 delta = await gctx.engine.remove_channel(gctx.graph.graph_id, channel)
             except Exception as exc:
@@ -152,6 +159,9 @@ class GroupChannelTool(BaseTool):
             if target is None:
                 return err(cross_cluster_target_error(gctx.engine, ident))
             targets.append(target)
+        refusal = _team_wiring_error(gctx, targets, channel)
+        if refusal:
+            return err(refusal)
         directions = _DIRECTIONS.get((args.get("direction") or "").strip())
         if directions is None:
             return err("direction must be 'send', 'listen' or 'both'")
@@ -186,6 +196,50 @@ class GroupChannelTool(BaseTool):
 
 _DIRECTIONS = {"send": ("send",), "listen": ("listen",), "both": ("send", "listen")}
 _EDGE_KEYS = ("creature_id", "direction", "merged", "delta_kind")
+
+
+def _outsiders_on(gctx: GroupContext, channel: str) -> list[str]:
+    """Members on ``channel`` a non-privileged caller has no say over."""
+    if getattr(gctx.caller, "is_privileged", False):
+        return []
+    mine = team_ids(gctx) | {gctx.caller.creature_id}
+    edges = (gctx.graph.listen_edges, gctx.graph.send_edges)
+    users = {cid for edge in edges for cid, names in edge.items() if channel in names}
+    return sorted(users - mine)
+
+
+def _team_wiring_error(gctx: GroupContext, targets: list[Any], channel: str) -> str:
+    """Why a non-privileged caller may not rewire ``targets``; empty when it may.
+
+    It rewires itself and its team, on a channel it is on or that only its
+    team uses.
+    """
+    if getattr(gctx.caller, "is_privileged", False):
+        return ""
+    caller = gctx.caller
+    mine = team_ids(gctx) | {caller.creature_id}
+    strangers = sorted(t.name for t in targets if t.creature_id not in mine)
+    if strangers:
+        return (
+            "you can only wire yourself and creatures you spawned, or that they "
+            f"spawned; not {strangers}"
+        )
+    return team_channel_error(gctx, channel)
+
+
+def team_channel_error(gctx: GroupContext, channel: str) -> str:
+    """Why a non-privileged caller may not put its team on ``channel``."""
+    caller = gctx.caller
+    on_it = channel in caller.listen_channels or channel in caller.send_channels
+    if on_it or channel not in gctx.graph.channels:
+        return ""
+    outsiders = _outsiders_on(gctx, channel)
+    if outsiders:
+        return (
+            f"channel {channel!r} belongs to {outsiders}, who are not on your "
+            "team, and you are not on it; create a channel for your team"
+        )
+    return ""
 
 
 def _target_idents(args: dict[str, Any]) -> list[str]:
