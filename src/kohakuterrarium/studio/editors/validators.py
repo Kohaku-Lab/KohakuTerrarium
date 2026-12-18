@@ -101,6 +101,7 @@ class AgentConfigIn(BaseModel):
     prompt_context_files: dict[str, str] = Field(default_factory=dict)
 
     tool_doc_mode: str = "standard"
+    mcp_tool_listing: Literal["compact", "full"] = "compact"
     pwd_guard: Literal["warn", "block", "off"] = "warn"
     include_tools_in_prompt: bool = True
     include_hints_in_prompt: bool = True

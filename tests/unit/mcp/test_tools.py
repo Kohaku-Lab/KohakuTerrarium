@@ -7,9 +7,13 @@ route to the per-agent ``MCPClientManager``. These tests stub the manager
 formats its output as documented, and surfaces precise errors.
 """
 
+import types
+
 import pytest
 
 from kohakuterrarium.errors import MCPConnectionError
+from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
+from kohakuterrarium.mcp.listing import MAX_LINE_CHARS
 from kohakuterrarium.mcp.tools import (
     MCPCallTool,
     MCPConnectTool,
@@ -119,6 +123,27 @@ class TestGetMcpManager:
 # ---------------------------------------------------------------------------
 
 
+def _server(name, tools=None, **extra):
+    entry = {
+        "name": name,
+        "transport": extra.pop("transport", "stdio"),
+        "status": extra.pop("status", "connected"),
+        "error": extra.pop("error", ""),
+        "instructions": extra.pop("instructions", ""),
+        "tools": tools or [],
+    }
+    entry.update(extra)
+    return entry
+
+
+def _manager_with_servers(servers, **extra):
+    return _FakeManager(
+        servers=servers,
+        server_tools={s["name"]: s.get("tools", []) for s in servers},
+        **extra,
+    )
+
+
 class TestMcpListTool:
     async def test_no_manager_returns_error_result(self):
         result = await MCPListTool().execute({}, context=None)
@@ -132,19 +157,17 @@ class TestMcpListTool:
         assert result.exit_code == 0
         assert result.output == "No MCP servers connected. Use mcp_connect to add one."
 
-    async def test_overview_lists_each_server_with_tools(self):
+    async def test_overview_is_bounded_server_summary(self):
         mgr = _FakeManager(
             servers=[
-                {
-                    "name": "fs",
-                    "transport": "stdio",
-                    "status": "connected",
-                    "error": "",
-                    "tools": [
+                _server(
+                    "fs",
+                    [
                         {"name": "read", "description": "Read a file"},
                         {"name": "write", "description": ""},
                     ],
-                }
+                    instructions="Filesystem server\nsecond line",
+                )
             ]
         )
         result = await MCPListTool().execute({}, context=_ctx(mgr))
@@ -153,85 +176,452 @@ class TestMcpListTool:
             "Connected MCP servers:\n"
             "\n"
             "  fs (stdio, connected, 2 tools)\n"
-            "    - read — Read a file\n"
-            "    - write\n"
+            "    Filesystem server\n"
+            "\n"
+            "Total: 1 servers, showing 1-1.\n"
+            "Use mcp_list(server=<name>) for tools, mcp_list(query=<words>) to search, "
+            "or mcp_list(server=<name>, tool=<tool>) to inspect one."
         )
+        assert "  - read" not in result.output
+        assert "second line" not in result.output
 
     async def test_overview_shows_server_error_line(self):
         mgr = _FakeManager(
             servers=[
-                {
-                    "name": "bad",
-                    "transport": "sse",
-                    "status": "error",
-                    "error": "connection refused",
-                    "tools": [],
-                }
+                _server(
+                    "bad",
+                    [],
+                    transport="sse",
+                    status="error",
+                    error="connection refused",
+                )
             ]
         )
         result = await MCPListTool().execute({}, context=_ctx(mgr))
         assert "  bad (sse, error, 0 tools)" in result.output
         assert "    Error: connection refused" in result.output
 
-    async def test_detailed_view_renders_tool_parameters(self):
+    async def test_overview_is_bounded_for_1_and_100_tools(self):
+        one = _manager_with_servers(
+            [_server("demo", [{"name": "demo_0", "description": "x" * 2000}])]
+        )
+        hundred = _manager_with_servers(
+            [
+                _server(
+                    "demo",
+                    [
+                        {"name": f"demo_{i}", "description": "x" * 2000}
+                        for i in range(100)
+                    ],
+                )
+            ]
+        )
+        one_out = (await MCPListTool().execute({}, context=_ctx(one))).output
+        hundred_out = (await MCPListTool().execute({}, context=_ctx(hundred))).output
+        assert len(one_out) < 600
+        assert len(hundred_out) < 600
+        assert "demo_0" not in one_out
+        assert "demo_0" not in hundred_out
+        assert "x" * 50 not in hundred_out
+        assert "100 tools" in hundred_out
+
+    async def test_overview_paginates_servers(self):
+        servers = [_server(f"server{i:02d}") for i in range(25)]
+        mgr = _manager_with_servers(servers)
+        first = await MCPListTool().execute({}, context=_ctx(mgr))
+        assert "server00 (stdio, connected, 0 tools)" in first.output
+        assert "server09 (stdio, connected, 0 tools)" in first.output
+        assert "server10 (stdio, connected, 0 tools)" not in first.output
+        assert "Total: 25 servers, showing 1-10." in first.output
+        assert "Next page: offset=10 limit=10" in first.output
+
+        second = await MCPListTool().execute(
+            {"offset": 20, "limit": 10}, context=_ctx(mgr)
+        )
+        assert "server20" in second.output
+        assert "server24" in second.output
+        assert "Total: 25 servers, showing 21-25." in second.output
+        assert "Next page:" not in second.output
+
+    async def test_server_listing_shows_tool_summaries_not_parameters(self):
+        tool = {
+            "name": "read",
+            "description": "Read a file",
+            "input_schema": {
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+        }
+        mgr = _manager_with_servers([_server("fs", [tool])])
+        result = await MCPListTool().execute({"server": "fs"}, context=_ctx(mgr))
+        assert result.error is None
+        assert result.output == (
+            "MCP server: fs (stdio, connected, 1 tools)\n"
+            "Total: 1 tools, showing 1-1.\n"
+            "\n"
+            "  - read — Read a file"
+        )
+        assert "Parameters:" not in result.output
+        assert "path" not in result.output
+
+    async def test_server_listing_paginates_and_caps_limit(self):
+        tools = [{"name": f"tool_{i:03d}", "description": "desc"} for i in range(100)]
+        mgr = _manager_with_servers([_server("big", tools)])
+        first = await MCPListTool().execute({"server": "big"}, context=_ctx(mgr))
+        assert "Total: 100 tools, showing 1-10." in first.output
+        assert "  - tool_000 — desc" in first.output
+        assert "  - tool_009 — desc" in first.output
+        assert "tool_010" not in first.output
+        assert "Next page: offset=10 limit=10" in first.output
+
+        capped = await MCPListTool().execute(
+            {"server": "big", "limit": 999}, context=_ctx(mgr)
+        )
+        assert "Total: 100 tools, showing 1-50." in capped.output
+        assert "Next page: offset=50 limit=50" in capped.output
+        assert "tool_050" not in capped.output
+
+        tail = await MCPListTool().execute(
+            {"server": "big", "offset": 90, "limit": 10}, context=_ctx(mgr)
+        )
+        assert "Total: 100 tools, showing 91-100." in tail.output
+        assert "  - tool_099 — desc" in tail.output
+        assert "tool_000" not in tail.output
+        assert "Next page:" not in tail.output
+
+    async def test_server_listing_unavailable_server_hides_tools(self):
         mgr = _FakeManager(
             servers=[
-                {
-                    "name": "fs",
-                    "transport": "stdio",
-                    "status": "connected",
-                    "error": "",
-                    "tools": [],
-                }
+                _server(
+                    "bad",
+                    [],
+                    transport="sse",
+                    status="error",
+                    error="boom",
+                )
             ],
-            server_tools={
-                "fs": [
-                    {
-                        "name": "read",
-                        "description": "Read a file",
-                        "input_schema": {
-                            "type": "object",
-                            "properties": {
-                                "path": {
-                                    "type": "string",
-                                    "description": "File path",
-                                },
-                                "limit": {"type": "integer"},
-                            },
-                            "required": ["path"],
-                        },
-                    }
-                ]
-            },
+            server_tools={"bad": [{"name": "secret", "description": "hidden"}]},
         )
-        result = await MCPListTool().execute({"server": "fs"}, context=_ctx(mgr))
-        assert result.exit_code == 0
+        result = await MCPListTool().execute({"server": "bad"}, context=_ctx(mgr))
+        assert "MCP server: bad (sse, error, 1 tools)" in result.output
+        assert "Error: boom" in result.output
+        assert "No tools available: server is not connected." in result.output
+        assert "secret" not in result.output
+
+    async def test_tool_detail_renders_parameters_and_server_instructions(self):
+        tool = {
+            "name": "read",
+            "description": "Read a file",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File path"},
+                    "limit": {"type": "integer"},
+                },
+                "required": ["path"],
+            },
+        }
+        mgr = _manager_with_servers(
+            [
+                _server(
+                    "fs",
+                    [tool],
+                    instructions="  Refer to files as fs:<path>.\nMore detail.\n",
+                )
+            ]
+        )
+        result = await MCPListTool().execute(
+            {"server": "fs", "tool": "read"}, context=_ctx(mgr)
+        )
+        assert result.error is None
         assert result.output == (
-            "MCP server: fs\n"
-            "Tools (1):\n"
-            "\n"
-            "  read\n"
-            "    Read a file\n"
-            "    - path: string (required)\n"
+            "MCP server: fs (stdio, connected)\n"
+            "Tool: read — Read a file\n"
+            "Parameters:\n"
+            "  - path: string (required)\n"
             "      File path\n"
-            "    - limit: integer\n"
+            "  - limit: integer\n"
+            "Server instructions:\n"
+            "Refer to files as fs:<path>.\n"
+            "More detail."
         )
 
-    async def test_detailed_view_unknown_server_returns_error(self):
-        mgr = _FakeManager(
-            servers=[
-                {
-                    "name": "fs",
-                    "transport": "stdio",
-                    "status": "connected",
-                    "error": "",
-                    "tools": [],
-                }
-            ],
-            server_tools={},
+    async def test_tool_detail_without_schema_or_instructions(self):
+        mgr = _manager_with_servers([_server("fs", [{"name": "ping"}])])
+        result = await MCPListTool().execute(
+            {"server": "fs", "tool": "ping"}, context=_ctx(mgr)
         )
-        result = await MCPListTool().execute({"server": "ghost"}, context=_ctx(mgr))
-        assert result.error == "MCP server not found: ghost"
+        assert "Tool: ping\n" in result.output
+        assert "Parameters:\n  (none)\nServer instructions:\n(none)" in result.output
+
+    async def test_tool_detail_requires_server(self):
+        mgr = _manager_with_servers([_server("fs", [{"name": "read"}])])
+        result = await MCPListTool().execute({"tool": "read"}, context=_ctx(mgr))
+        assert result.error == (
+            "Missing 'server' argument. Specify the server for this tool."
+        )
+
+    async def test_tool_detail_unknown_tool_and_server(self):
+        mgr = _FakeManager(
+            servers=[_server("fs", [{"name": "read"}])],
+            server_tools={"fs": [{"name": "read"}]},
+        )
+        missing_tool = await MCPListTool().execute(
+            {"server": "fs", "tool": "ghost"}, context=_ctx(mgr)
+        )
+        assert missing_tool.error == "Tool 'ghost' not found on server 'fs'"
+        missing_server = await MCPListTool().execute(
+            {"server": "ghost"}, context=_ctx(mgr)
+        )
+        assert missing_server.error == "MCP server not found: ghost"
+
+    async def test_tool_detail_unavailable_server_returns_error(self):
+        mgr = _FakeManager(
+            servers=[_server("bad", [], status="error", error="boom")],
+            server_tools={"bad": [{"name": "read"}]},
+        )
+        result = await MCPListTool().execute(
+            {"server": "bad", "tool": "read"}, context=_ctx(mgr)
+        )
+        assert result.error == "MCP server 'bad' is not connected (error): boom"
+
+    async def test_server_listing_is_bounded_but_detail_keeps_full_text(self):
+        long_desc = "first line\nsecond line " + "x" * 1000
+        long_param = "y" * 1000
+        tool = {
+            "name": "t",
+            "description": long_desc,
+            "input_schema": {
+                "properties": {
+                    "arg": {
+                        "type": "string",
+                        "description": long_param,
+                    }
+                }
+            },
+        }
+        mgr = _manager_with_servers([_server("fs", [tool], instructions="z" * 5000)])
+        detail = await MCPListTool().execute(
+            {"server": "fs", "tool": "t"}, context=_ctx(mgr)
+        )
+        listing = await MCPListTool().execute({"server": "fs"}, context=_ctx(mgr))
+        assert all(len(line) <= MAX_LINE_CHARS for line in listing.output.splitlines())
+        assert "x" * 300 not in listing.output
+        assert "first line second line" in listing.output
+        # Detail is not a summary: descriptions keep their full text
+        # (including newlines) and instructions keep the 4000-char cap.
+        assert detail.error is None
+        assert long_desc in detail.output
+        assert long_param in detail.output
+        assert "z" * 4000 in detail.output
+        assert "z" * 4001 not in detail.output
+        assert "more characters of server instructions truncated" in detail.output
+
+    async def test_tool_detail_lists_all_parameters_without_pagination(self):
+        props = {
+            f"p{i:02d}": {
+                "type": "string",
+                "description": f"Param {i} " + "w" * 60,
+            }
+            for i in range(60)
+        }
+        tool = {
+            "name": "many",
+            "description": "Many params",
+            "input_schema": {
+                "properties": props,
+                "required": ["p00"],
+            },
+        }
+        mgr = _manager_with_servers([_server("fs", [tool])])
+        result = await MCPListTool().execute(
+            {"server": "fs", "tool": "many", "limit": 5, "offset": 50},
+            context=_ctx(mgr),
+        )
+        assert result.error is None
+        assert "Parameters:" in result.output
+        assert "  - p00: string (required)" in result.output
+        for i in range(60):
+            assert f"  - p{i:02d}: string" in result.output
+            assert f"Param {i} " + "w" * 60 in result.output
+        assert "Next page:" not in result.output
+        assert "  (none)" not in result.output
+
+    async def test_pagination_hint_does_not_use_truncated_query(self):
+        long_query = "q" * 120
+        tools = [
+            {"name": f"t{i}", "description": f"{long_query} match"} for i in range(2)
+        ]
+        mgr = _manager_with_servers([_server("fs", tools)])
+        result = await MCPListTool().execute(
+            {"query": long_query, "limit": 1}, context=_ctx(mgr)
+        )
+        assert "Total: 2 tools, showing 1-1." in result.output
+        next_line = next(
+            ln for ln in result.output.splitlines() if ln.startswith("Next page:")
+        )
+        assert next_line == "Next page: offset=1 limit=1"
+        assert long_query not in next_line
+        assert "..." not in next_line
+        second = await MCPListTool().execute(
+            {"query": long_query, "offset": 1, "limit": 1},
+            context=_ctx(mgr),
+        )
+        assert "  - fs / t1 —" in second.output
+        assert "Total: 2 tools, showing 2-2." in second.output
+
+    async def test_query_searches_across_servers_by_server_tool_and_description(self):
+        servers = [
+            _server(
+                "files",
+                [{"name": "read", "description": "Open a file"}],
+                instructions="Files instructions",
+            ),
+            _server(
+                "math",
+                [{"name": "add", "description": "Sum two values"}],
+            ),
+        ]
+        mgr = _manager_with_servers(servers)
+        by_server = await MCPListTool().execute({"query": "files"}, context=_ctx(mgr))
+        assert "files / read" in by_server.output
+        assert "math / add" not in by_server.output
+        assert "Files instructions" not in by_server.output
+        by_tool = await MCPListTool().execute({"query": "ADD"}, context=_ctx(mgr))
+        assert "math / add" in by_tool.output
+        assert "files / read" not in by_tool.output
+        by_desc = await MCPListTool().execute(
+            {"query": "sum values"}, context=_ctx(mgr)
+        )
+        assert "math / add" in by_desc.output
+
+    async def test_query_uses_unicode_casefold_and_multiword_and(self):
+        servers = [
+            _server(
+                "unicode",
+                [
+                    {
+                        "name": "scan",
+                        "description": "Café STRASSE read error",
+                    }
+                ],
+            )
+        ]
+        mgr = _manager_with_servers(servers)
+        upper = await MCPListTool().execute({"query": "CAFÉ straße"}, context=_ctx(mgr))
+        assert "unicode / scan" in upper.output
+        partial = await MCPListTool().execute(
+            {"query": "café missing"}, context=_ctx(mgr)
+        )
+        assert partial.output == "No MCP tools matched 'café missing'."
+
+    async def test_query_ranks_exact_name_first_and_keeps_stable_order(self):
+        tools = [
+            {"name": "read_file", "description": ""},
+            {"name": "reader", "description": ""},
+            {"name": "read", "description": ""},
+        ]
+        mgr = _manager_with_servers([_server("fs", tools)])
+        result = await MCPListTool().execute({"query": "read"}, context=_ctx(mgr))
+        lines = [line for line in result.output.splitlines() if line.startswith("  - ")]
+        assert lines == [
+            "  - fs / read",
+            "  - fs / read_file",
+            "  - fs / reader",
+        ]
+
+    async def test_query_scopes_to_server_and_validates_server(self):
+        servers = [
+            _server("fs", [{"name": "read", "description": "Read a file"}]),
+            _server("math", [{"name": "read", "description": "Read a number"}]),
+        ]
+        mgr = _manager_with_servers(servers)
+        scoped = await MCPListTool().execute(
+            {"server": "math", "query": "read"}, context=_ctx(mgr)
+        )
+        assert "math / read" in scoped.output
+        assert "fs / read" not in scoped.output
+        no_match = await MCPListTool().execute(
+            {"server": "math", "query": "file"}, context=_ctx(mgr)
+        )
+        assert no_match.output == "No MCP tools matched 'file' on server 'math'."
+        unknown = await MCPListTool().execute(
+            {"server": "ghost", "query": "read"}, context=_ctx(mgr)
+        )
+        assert unknown.error == "MCP server not found: ghost"
+
+    async def test_query_paginates_with_total_and_next_page(self):
+        tools = [{"name": f"tool_{i:03d}", "description": "common"} for i in range(60)]
+        mgr = _manager_with_servers([_server("big", tools)])
+        first = await MCPListTool().execute({"query": "common"}, context=_ctx(mgr))
+        assert "Total: 60 tools, showing 1-10." in first.output
+        assert "  - big / tool_000 — common" in first.output
+        assert "tool_010" not in first.output
+        assert "Next page: offset=10 limit=10" in first.output
+
+        capped = await MCPListTool().execute(
+            {"query": "common", "limit": 999}, context=_ctx(mgr)
+        )
+        assert "Total: 60 tools, showing 1-50." in capped.output
+        assert "Next page: offset=50 limit=50" in capped.output
+        assert "tool_050" not in capped.output
+
+        tail = await MCPListTool().execute(
+            {"query": "common", "offset": 50, "limit": 10},
+            context=_ctx(mgr),
+        )
+        assert "Total: 60 tools, showing 51-60." in tail.output
+        assert "  - big / tool_059 — common" in tail.output
+        assert "Next page:" not in tail.output
+
+        past = await MCPListTool().execute(
+            {"query": "common", "offset": 100, "limit": 10},
+            context=_ctx(mgr),
+        )
+        assert "Total: 60 tools, showing 0." in past.output
+        assert "offset 100 is past the end" in past.output
+
+    async def test_query_line_length_bounded(self):
+        long_desc = "word " * 1000
+        mgr = _manager_with_servers(
+            [_server("fs", [{"name": "read", "description": long_desc}])]
+        )
+        result = await MCPListTool().execute({"query": "read"}, context=_ctx(mgr))
+        assert all(len(line) <= MAX_LINE_CHARS for line in result.output.splitlines())
+        assert "..." in result.output
+        assert "word " * 100 not in result.output
+
+    async def test_query_excludes_unavailable_server_tools(self):
+        servers = [
+            _server(
+                "bad",
+                [{"name": "secret", "description": "hidden"}],
+                status="error",
+                error="boom",
+            ),
+            _server("good", [{"name": "open", "description": "secret opener"}]),
+        ]
+        mgr = _manager_with_servers(servers)
+        result = await MCPListTool().execute({"query": "secret"}, context=_ctx(mgr))
+        assert "good / open" in result.output
+        assert "bad / secret" not in result.output
+        assert "Total: 1 tools" in result.output
+
+    async def test_query_reads_live_manager_metadata(self):
+        mgr = _manager_with_servers(
+            [_server("alpha", [{"name": "one", "description": "first"}])]
+        )
+        first = await MCPListTool().execute({"query": "alpha"}, context=_ctx(mgr))
+        assert "alpha / one" in first.output
+        mgr._servers.append(_server("beta", [{"name": "two", "description": "second"}]))
+        second = await MCPListTool().execute({"query": "beta"}, context=_ctx(mgr))
+        assert "beta / two" in second.output
+        mgr._servers = []
+        empty = await MCPListTool().execute({}, context=_ctx(mgr))
+        assert empty.output == "No MCP servers connected. Use mcp_connect to add one."
+        mgr._servers = [_server("beta", [{"name": "two", "description": "second"}])]
+        after = await MCPListTool().execute({"query": "alpha"}, context=_ctx(mgr))
+        assert after.output == "No MCP tools matched 'alpha'."
 
     def test_metadata_is_stable(self):
         tool = MCPListTool()
@@ -558,6 +948,80 @@ class TestMcpDisconnectTool:
         assert "MCP is not available" in result.error
 
 
+class _StatefulManager(_FakeManager):
+    """Fake manager whose connect/disconnect update list_servers()."""
+
+    def __init__(self):
+        super().__init__()
+        self._servers = []
+
+    async def connect(self, config):
+        self.connect_calls.append(config)
+        entry = {
+            "name": config.name,
+            "transport": config.transport,
+            "status": "connected",
+            "error": "",
+            "instructions": "Server intro",
+            "tools": [{"name": "t1", "description": "Tool one"}],
+        }
+        self._servers.append(entry)
+        return types.SimpleNamespace(tools=entry["tools"])
+
+    async def disconnect(self, name):
+        self.disconnect_calls.append(name)
+        if not any(s["name"] == name for s in self._servers):
+            return False
+        self._servers = [s for s in self._servers if s["name"] != name]
+        return True
+
+
+class _PromptAgent:
+    def __init__(self, manager, mode="compact"):
+        self._mcp_manager = manager
+        self.config = types.SimpleNamespace(mcp_tool_listing=mode)
+        self._managed_prompt_sections = {}
+        self.calls = []
+
+    def set_system_prompt_section(self, owner, content):
+        self.calls.append((owner, content))
+        if content:
+            self._managed_prompt_sections[owner] = content
+        else:
+            self._managed_prompt_sections.pop(owner, None)
+
+
+class TestMcpPromptSync:
+    async def test_connect_and_disconnect_refresh_compact_prompt(self):
+        mgr = _StatefulManager()
+        agent = _PromptAgent(mgr)
+        ctx = _FakeContext(agent)
+        connected = await MCPConnectTool().execute(
+            {"name": "fs", "command": "fs-server"}, context=ctx
+        )
+        assert connected.error is None
+        section = agent._managed_prompt_sections["mcp"]
+        assert "- fs — Server intro" in section
+        assert "mcp_list(" in section
+        assert "**t1**" not in section
+        assert "Tool one" not in section
+
+        disconnected = await MCPDisconnectTool().execute({"server": "fs"}, context=ctx)
+        assert disconnected.error is None
+        assert "mcp" not in agent._managed_prompt_sections
+        assert agent.calls[-1] == ("mcp", "")
+
+    async def test_full_mode_sync_includes_tool_details(self):
+        mgr = _StatefulManager()
+        agent = _PromptAgent(mgr, mode="full")
+        await MCPConnectTool().execute(
+            {"name": "fs", "command": "fs-server"}, context=_FakeContext(agent)
+        )
+        section = agent._managed_prompt_sections["mcp"]
+        assert "### Server: fs" in section
+        assert "**t1**" in section
+
+
 # ---------------------------------------------------------------------------
 # Tool metadata / schema declarations
 # ---------------------------------------------------------------------------
@@ -604,10 +1068,17 @@ class TestToolMetadata:
             "connect_timeout",
         } <= set(schema["properties"])
 
-    def test_mcp_list_schema_has_optional_server(self):
+    def test_mcp_list_schema_matches_builtin_schema_and_arguments(self):
         schema = MCPListTool().get_parameters_schema()
-        assert "server" in schema["properties"]
+        assert set(schema["properties"]) == {
+            "server",
+            "tool",
+            "query",
+            "offset",
+            "limit",
+        }
         assert "required" not in schema
+        assert schema == _BUILTIN_SCHEMAS["mcp_list"]
 
     def test_mcp_disconnect_schema_accepts_server_and_name(self):
         schema = MCPDisconnectTool().get_parameters_schema()

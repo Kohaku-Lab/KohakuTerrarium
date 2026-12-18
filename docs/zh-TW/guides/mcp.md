@@ -103,11 +103,20 @@ kt config mcp delete sqlite
 
 當伺服器連上後，KohakuTerrarium 會透過 **meta-tool** 暴露它的工具：
 
-- `mcp_list`：列出所有已連線伺服器上的 MCP 工具。
+- `mcp_list`：探索已連線伺服器與工具、搜尋工具、檢視單一工具的參數與 server instructions。
 - `mcp_call`：指定工具名稱與參數，呼叫某個 MCP 工具。
 - `mcp_connect` / `mcp_disconnect`：執行時管理連線。
 
-system prompt 會多出一個「Available MCP Tools」區段，列出每台伺服器上的所有工具（名稱 + 一行說明）。接著 LLM 只要用 `server`、`tool`、`args` 呼叫 `mcp_call` 即可。在預設 bracket 格式下會長這樣：
+預設（`mcp_tool_listing: compact`）會在 system prompt 放入有界的「Available MCP Tools」區段：每台已連線伺服器的名稱、instructions 的第一個非空行摘要，以及簡短的探索指引。工具清單與參數細節不會塞進 prompt，模型按需用 `mcp_list` 探索：
+
+- `mcp_list()` 回傳有界的已連線伺服器概覽。
+- `mcp_list(server="sqlite")` 列出該伺服器的工具摘要。
+- `mcp_list(query="query sql")` 依伺服器名稱、工具名稱與完整描述跨伺服器（或用 `server=` 限定單台）搜尋。詞條做 Unicode casefold，所有詞都需匹配，工具名稱精確匹配優先；`offset`（預設 0）/ `limit`（預設 10，上限 50）分頁，並回傳總數與下一頁提示。
+- `mcp_list(server="sqlite", tool="query")` 檢視目標工具的參數與伺服器 instructions。
+
+執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把 creature 的 `mcp_tool_listing` 設為 `full` 可恢復舊的啟動文件（列出每台 server、工具與參數），它與 `tool_doc_mode` 相互獨立。
+
+接著用 `server`、`tool`、`args` 呼叫 `mcp_call`。在預設 bracket 格式下會長這樣：
 
 ```
 [/mcp_call]

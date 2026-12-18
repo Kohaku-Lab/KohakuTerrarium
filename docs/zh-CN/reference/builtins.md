@@ -645,12 +645,12 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 内置的 MCP 元工具 (当有配置 `mcp_servers` 时暴露)：
 
-- `mcp_list`：列出已连接的 server 与它们的工具。
+- `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。
 - `mcp_connect`：连线到 config 里宣告的某个 server。
 - `mcp_disconnect`：切断连线。
 
-Server 工具会在 system prompt 里以 `## Available MCP Tools` 章节呈现。Transport：`stdio`（子进程）、`streamable_http`（现代 HTTP MCP），以及旧式 `http`/`sse` SSE 端点。
+Server 摘要在 system prompt 里以 `## Available MCP Tools` 章节呈现（默认由 `mcp_tool_listing: compact` 保持有界；设为 `full` 可恢复旧版完整清单）。Transport：`stdio`（子进程）、`streamable_http`（现代 HTTP MCP），以及旧式 `http`/`sse` SSE 端点。
 
 Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManager`。
 

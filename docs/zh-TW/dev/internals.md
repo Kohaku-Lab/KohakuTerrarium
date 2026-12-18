@@ -234,7 +234,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 `mcp/client.py:MCPClientManager.connect(cfg)` 開一個 stdio 或 HTTP MCP session、呼叫 `session.initialize()`、透過 `list_tools` 探索工具、結果快取到 `self._servers[name]`。`disconnect(name)` 清理。
 
-代理啟動時，MCP 連線完成之後，代理會呼叫 `_inject_mcp_tools_into_prompt()`，建一段「Available MCP Tools」的 markdown，列出每個 server、工具、參數。代理透過內建的 `mcp_call(server, tool, args)` meta 工具呼叫 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。
+代理啟動時，MCP 連線完成之後，代理會呼叫 `_inject_mcp_tools_into_prompt()`。預設（`mcp_tool_listing: compact`）會建一段有界的「Available MCP Tools」區塊，只包含每台已連線 server 的名稱、instructions 第一個非空行與探索指引；設為 `full` 可恢復舊版 server / 工具 / 參數清單。執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理同一區塊。代理透過內建的 `mcp_call(server, tool, args)` meta 工具呼叫 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。
 
 Transport：`stdio` (子行程走 stdin/stdout) 與 `streamable_http plus legacy http/sse`。
 

@@ -49,6 +49,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `system_prompt_file` | str | `null` | no | Path to a markdown prompt file; relative to the agent folder. Concatenated through the inheritance chain. |
 | `prompt_context_files` | dict[str,str] | `{}` | no | Jinja variable → file path; files are read and injected when the prompt is rendered. |
 | `tool_doc_mode` | str | `"standard"` | no | `brief` (name + description only, `info` gated), `standard` (plus full parameter schema), or `full` (usage tier inlined). Per-tool override: `doc_mode` on a `tools:` entry. |
+| `mcp_tool_listing` | str | `"compact"` | no | MCP startup prompt listing: `compact` (bounded server names + first non-empty instructions line + discovery guidance; details via `mcp_list`) or `full` (legacy full server/tool/parameter listing). Independent of `tool_doc_mode`. |
 | `include_tools_in_prompt` | bool | `true` | no | Include auto-generated tool list. |
 | `include_hints_in_prompt` | bool | `true` | no | Include framework hints (tool-call syntax and `info` / `read_job` / `jobs` / `wait` command examples). |
 | `max_messages` | int | `0` | no | Conversation cap. `0` = unlimited. |

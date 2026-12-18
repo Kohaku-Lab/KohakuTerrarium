@@ -38,6 +38,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 档路径，相对于代理目录。会沿继承链串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变数 → 文件路径；prompt 渲染时读进来插入。 |
 | `tool_doc_mode` | str | `"dynamic"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文件)。单一工具可用 `tools:` 项目的 `doc_mode` 覆写。 |
+| `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动 prompt 清单：`compact`（有界服务器名称 + instructions 首个非空行摘要 + 发现指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具清单。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否纳入框架提示 (工具调用语法、`info` / `read_job` / `jobs` / `wait` 指令范例)。 |
 | `max_messages` | int | `0` | 否 | 对话上限。`0` = 无上限。 |

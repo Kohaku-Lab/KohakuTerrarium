@@ -2,13 +2,23 @@
 
 from typing import Any
 
+from kohakuterrarium.core.tools.gate import visible_catalog, visible_tool_names
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
+from kohakuterrarium.mcp.listing import (
+    MAX_SERVER_INSTRUCTIONS_CHARS,
+    MAX_SERVER_NAME_CHARS,
+    MAX_SERVER_SUMMARY_CHARS,
+    clamp_line,
+    first_nonempty_line,
+    one_line,
+    server_instructions,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _DEFAULT_MCP_CONNECT_TIMEOUT = 20
-MAX_SERVER_INSTRUCTIONS_CHARS = 4000
+MAX_PROMPT_SERVERS = 20
 
 
 async def init_mcp(agent: Any) -> None:
@@ -57,15 +67,108 @@ async def init_mcp(agent: Any) -> None:
             )
 
 
+def _mcp_prompt_section(agent: Any) -> tuple[str, str, list[dict[str, Any]]]:
+    manager = getattr(agent, "_mcp_manager", None)
+    servers = manager.list_servers() if manager else []
+    servers = [server for server in servers if server.get("status") == "connected"]
+    if not servers:
+        return _mcp_tool_listing_mode(agent), "", servers
+    mode = _mcp_tool_listing_mode(agent)
+    if mode == "full":
+        section = _render_full(servers)
+    else:
+        section = _render_compact(servers, _available_tool_names(agent))
+    return mode, section, servers
+
+
 def inject_mcp_tools_into_prompt(agent: Any) -> None:
     """Inject available MCP tool descriptions into the system prompt."""
-    servers = agent._mcp_manager.list_servers() if agent._mcp_manager else []
-    servers = [server for server in servers if server["status"] == "connected"]
+    mode, mcp_section, servers = _mcp_prompt_section(agent)
     if not servers:
         if "mcp" in getattr(agent, "_managed_prompt_sections", {}):
             agent.set_system_prompt_section("mcp", "")
         return
+    agent.set_system_prompt_section("mcp", mcp_section)
+    logger.info(
+        "MCP tools injected into prompt",
+        mode=mode,
+        servers=len(servers),
+        tools=sum(len(s.get("tools") or []) for s in servers),
+    )
 
+
+def sync_mcp_prompt_section(agent: Any) -> None:
+    """Refresh the managed MCP section in place before prompt assembly."""
+    manager = getattr(agent, "_mcp_manager", None)
+    sections = getattr(agent, "_managed_prompt_sections", None)
+    if manager is None or not isinstance(sections, dict):
+        return
+    _, section, _ = _mcp_prompt_section(agent)
+    if section:
+        sections["mcp"] = section
+    else:
+        sections.pop("mcp", None)
+
+
+def _mcp_tool_listing_mode(agent: Any) -> str:
+    config = getattr(agent, "config", None)
+    mode = getattr(config, "mcp_tool_listing", "compact")
+    return "full" if mode == "full" else "compact"
+
+
+def _available_tool_names(agent: Any) -> set[str] | None:
+    registry = getattr(agent, "registry", None)
+    if registry is None or not hasattr(registry, "list_tools"):
+        return None
+    try:
+        visibility = visible_catalog(
+            registry,
+            getattr(agent, "plugins", None),
+            getattr(agent, "output_router", None),
+        )
+        return set(visible_tool_names(registry, visibility))
+    except Exception:
+        return None
+
+
+def _has_tool(available: set[str] | None, name: str) -> bool:
+    return available is None or name in available
+
+
+def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -> str:
+    lines = ["\n## Available MCP Tools\n", "Connected servers:"]
+    shown = servers[:MAX_PROMPT_SERVERS]
+    for srv in shown:
+        name = one_line(srv.get("name"), MAX_SERVER_NAME_CHARS) or "unknown"
+        summary = first_nonempty_line(srv.get("instructions"), MAX_SERVER_SUMMARY_CHARS)
+        line = f"- {name}"
+        if summary:
+            line += f" — {summary}"
+        lines.append(clamp_line(line))
+    hidden = len(servers) - len(shown)
+    if hidden > 0:
+        hint = " (use mcp_list to see them)" if _has_tool(available, "mcp_list") else ""
+        lines.append(clamp_line(f"- ... and {hidden} more connected servers{hint}"))
+    guidance = []
+    if _has_tool(available, "mcp_list"):
+        guidance.append(
+            "Use mcp_list() to discover tools, "
+            "mcp_list(query=<words>[, server=<name>]) to search, and "
+            "mcp_list(server=<name>, tool=<tool>) to inspect a tool's "
+            "parameters and server instructions."
+        )
+    if _has_tool(available, "mcp_call"):
+        guidance.append(
+            "Use mcp_call(server=<server>, tool=<tool>, args={...}) to call a "
+            "discovered tool."
+        )
+    if guidance:
+        lines.append("")
+        lines.extend(guidance)
+    return "\n".join(clamp_line(line) for line in lines)
+
+
+def _render_full(servers: list[dict[str, Any]]) -> str:
     lines = ["\n## Available MCP Tools\n"]
     lines.append(
         "Call these with: mcp_call(server=<server>, tool=<tool>, args={...})\n"
@@ -76,12 +179,12 @@ def inject_mcp_tools_into_prompt(agent: Any) -> None:
         instructions = _server_instructions(srv.get("instructions"))
         if instructions:
             lines.append(instructions)
-        for tool in srv["tools"]:
+        for tool in srv.get("tools") or []:
             desc = f" — {tool['description']}" if tool.get("description") else ""
             lines.append(f"- **{tool['name']}**{desc}")
-            schema = tool.get("input_schema", {})
-            props = schema.get("properties", {})
-            required = set(schema.get("required", []))
+            schema = tool.get("input_schema", {}) or {}
+            props = schema.get("properties", {}) or {}
+            required = set(schema.get("required", []) or [])
             for pname, pinfo in props.items():
                 ptype = pinfo.get("type", "any")
                 pdesc = pinfo.get("description", "")
@@ -92,22 +195,9 @@ def inject_mcp_tools_into_prompt(agent: Any) -> None:
                 lines.append(param_line)
         lines.append("")
 
-    mcp_section = "\n".join(lines)
-    agent.set_system_prompt_section("mcp", mcp_section)
-    logger.info(
-        "MCP tools injected into prompt",
-        servers=len(servers),
-        tools=sum(len(s["tools"]) for s in servers),
-    )
+    return "\n".join(lines)
 
 
 def _server_instructions(text: str | None) -> str:
     """Return a server's ``initialize`` instructions, capped for the prompt."""
-    text = (text or "").strip()
-    if len(text) <= MAX_SERVER_INSTRUCTIONS_CHARS:
-        return text
-    hidden = len(text) - MAX_SERVER_INSTRUCTIONS_CHARS
-    return (
-        f"{text[:MAX_SERVER_INSTRUCTIONS_CHARS]}\n"
-        f"[... {hidden} more characters of server instructions truncated]"
-    )
+    return server_instructions(text, MAX_SERVER_INSTRUCTIONS_CHARS)

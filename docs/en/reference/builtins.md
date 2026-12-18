@@ -796,14 +796,16 @@ Runnable methods: `.map(f)` (post-transform output),
 
 Built-in MCP meta-tools (exposed when `mcp_servers` is configured):
 
-- `mcp_list`: list connected servers and their tools.
+- `mcp_list`: bounded server overview, per-server tool summaries, keyword search, or one tool's parameters and server instructions.
 - `mcp_call`: invoke a tool on a specific server.
 - `mcp_connect`: connect to a server declared in config.
 - `mcp_disconnect`: tear down a connection.
 
-Server tools are surfaced in the system prompt under
-`## Available MCP Tools`. Transports: `stdio` (subprocess), `streamable_http`
-(modern HTTP MCP), and legacy `http`/`sse` SSE endpoints.
+Server summaries are surfaced in the system prompt under
+`## Available MCP Tools` (bounded by default via `mcp_tool_listing: compact`;
+`full` restores the legacy complete listing). Transports: `stdio`
+(subprocess), `streamable_http` (modern HTTP MCP), and legacy `http`/`sse`
+SSE endpoints.
 
 Python surface: `MCPServerConfig`, `MCPClientManager` in
 `kohakuterrarium.mcp`.

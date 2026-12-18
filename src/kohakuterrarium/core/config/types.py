@@ -204,6 +204,9 @@ class AgentConfig:
     subagent_models: dict[str, str] = field(default_factory=dict)
     child_models: dict[str, str] = field(default_factory=dict)
 
+    # MCP startup prompt listing: "compact" (bounded summary) or "full".
+    mcp_tool_listing: str = "compact"
+
     def get_api_key(self) -> str | None:
         """Return the configured API key from the environment."""
         return os.environ.get(self.api_key_env)

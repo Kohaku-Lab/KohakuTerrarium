@@ -109,11 +109,33 @@ anything else with `422`.
 
 Once a server is connected, KohakuTerrarium surfaces its tools through **meta-tools**:
 
-- `mcp_list`: list available MCP tools across all connected servers.
+- `mcp_list`: discover connected servers and tools, search tools, or inspect one tool's parameters and server instructions.
 - `mcp_call`: call a specific MCP tool by name with args.
 - `mcp_connect` / `mcp_disconnect`: runtime connection management.
 
-The system prompt gets an "Available MCP Tools" section listing every server's tools (name + one-line description). The LLM then calls `mcp_call` with `server`, `tool`, and `args`. In the default bracket format that reads:
+By default (`mcp_tool_listing: compact`), the system prompt gets a bounded
+"Available MCP Tools" section: each connected server's name, the first
+non-empty line of its instructions, and a short discovery guide. Tool lists
+and parameter details stay out of the prompt; the model discovers them on
+demand:
+
+- `mcp_list()` returns a bounded overview of connected servers.
+- `mcp_list(server="sqlite")` lists that server's tool summaries.
+- `mcp_list(query="query sql")` searches server names, tool names, and full
+  descriptions across connected servers (or one with `server=`). Terms are
+  casefolded, every word must match, exact tool names rank first, and
+  `offset` (default 0) / `limit` (default 10, max 50) pages results with a
+  total and next-page hint.
+- `mcp_list(server="sqlite", tool="query")` shows that tool's parameters and
+  the server's instructions.
+
+Runtime `mcp_connect` / `mcp_disconnect` refresh the prompt section as
+connections change. Set `mcp_tool_listing: full` on the creature to restore
+the legacy startup listing of every server, tool, and parameter; it is
+independent of `tool_doc_mode`.
+
+The LLM calls `mcp_call` with `server`, `tool`, and `args`. In the default
+bracket format that reads:
 
 ```
 [/mcp_call]

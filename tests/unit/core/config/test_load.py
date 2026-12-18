@@ -320,6 +320,21 @@ class TestConstructAgentConfig:
         assert c.name == tmp_path.name
         assert c.version == "1.0"
         assert c.temperature == 0.7
+        assert c.mcp_tool_listing == "compact"
+
+    def test_mcp_tool_listing_accepts_compact_and_full(self, tmp_path):
+        full = _construct_agent_config({"mcp_tool_listing": "full"}, tmp_path)
+        assert full.mcp_tool_listing == "full"
+        compact = _construct_agent_config({"mcp_tool_listing": "compact"}, tmp_path)
+        assert compact.mcp_tool_listing == "compact"
+        controller = _construct_agent_config(
+            {"controller": {"mcp_tool_listing": "full"}}, tmp_path
+        )
+        assert controller.mcp_tool_listing == "full"
+
+    def test_invalid_mcp_tool_listing_raises(self, tmp_path):
+        with pytest.raises(ConfigError, match="mcp_tool_listing.*compact.*full"):
+            _construct_agent_config({"mcp_tool_listing": "verbose"}, tmp_path)
 
     def test_controller_data_wins_over_top_level(self, tmp_path):
         c = _construct_agent_config(
