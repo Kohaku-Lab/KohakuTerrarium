@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.sandbox import plugin as plugin_mod
 from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.builtins.plugins.sandbox import seatbelt
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
@@ -106,6 +107,16 @@ class TestBuildWriteProfile:
         assert "tmux-" not in text
         assert "(deny network-outbound" in text
 
+    def test_closed_ports_are_refused_on_every_host(self, tmp_path):
+        text = seatbelt.build_write_profile(
+            WORKSPACE, tmp_path, closed_ports=[8001, 8848]
+        )
+        assert (
+            '(deny network-outbound (remote tcp "*:8001") (remote tcp "*:8848"))'
+            in text
+        )
+        assert "remote tcp" not in seatbelt.build_write_profile(WORKSPACE, tmp_path)
+
     def test_paths_are_quoted_for_the_profile_language(self, tmp_path):
         odd = tmp_path / 'we"ird'
         text = seatbelt.build_write_profile(WORKSPACE, odd, write_allow=[])
@@ -152,3 +163,29 @@ class TestSeatbeltOnlyRules:
             sock_dir.rmdir()
         assert result["returncode"] != 0
         assert b"Operation not permitted" in result["stderr"]
+
+    async def test_a_closed_port_cannot_be_connected_to(self, dirs, monkeypatch):
+        workspace, _ = dirs
+        with socket.socket() as closed, socket.socket() as open_:
+            for listener in (closed, open_):
+                listener.bind(("127.0.0.1", 0))
+                listener.listen(1)
+            closed_port, open_port = (s.getsockname()[1] for s in (closed, open_))
+            monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: (closed_port,))
+            script = (
+                "import socket,sys\n"
+                "for port in sys.argv[1:]:\n"
+                "    try:\n"
+                "        socket.create_connection(('127.0.0.1', int(port)), 5).close()\n"
+                "        print(port, 'open')\n"
+                "    except OSError as exc:\n"
+                "        print(port, 'refused', exc.errno)\n"
+            )
+            result = await SandboxPlugin().run_subprocess_exec(
+                [sys.executable, "-c", script, str(closed_port), str(open_port)],
+                cwd=workspace,
+                timeout=30,
+            )
+        lines = result["stdout"].decode().split("\n")
+        assert lines[0].startswith(f"{closed_port} refused")
+        assert lines[1] == f"{open_port} open"

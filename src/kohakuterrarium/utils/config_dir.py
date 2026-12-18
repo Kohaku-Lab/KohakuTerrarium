@@ -22,12 +22,11 @@ from kohakuterrarium.utils.file.path import coerce_fs_path
 _DEFAULT = "~/.kohakuterrarium"
 
 
-def config_dir() -> Path:
-    """Return the user config directory.
+def config_path() -> Path:
+    """Return where the user config directory is, without creating it.
 
     Honors the ``KT_CONFIG_DIR`` environment variable; falls back to
-    ``~/.kohakuterrarium``.  Always returns an absolute :class:`Path`;
-    the directory is created if it doesn't exist.
+    ``~/.kohakuterrarium``.  Always returns an absolute :class:`Path`.
     """
     raw = os.environ.get("KT_CONFIG_DIR") or _DEFAULT
     path = coerce_fs_path(raw)
@@ -35,6 +34,12 @@ def config_dir() -> Path:
         # A relative override would otherwise be created under whatever the
         # working directory happens to be, and move with it.
         path = Path(os.path.abspath(path))
+    return path
+
+
+def config_dir() -> Path:
+    """Return the user config directory, created if it doesn't exist."""
+    path = config_path()
     path.mkdir(parents=True, exist_ok=True)
     return path
 

@@ -48,12 +48,20 @@ def confine_command(
     workspace: Path,
     *,
     write_allow: tuple[str, ...] | list[str] = (),
+    closed_ports: tuple[int, ...] | list[int] = (),
 ) -> ConfinedCommand:
-    """``argv`` wrapped so ``backend`` enforces ``profile``'s write axis."""
+    """``argv`` wrapped so ``backend`` enforces ``profile``'s write axis.
+
+    Seatbelt also refuses connections to ``closed_ports``; Landlock leaves
+    the network alone.
+    """
     match backend:
         case "seatbelt":
             text = seatbelt.build_write_profile(
-                profile, workspace, write_allow=write_allow
+                profile,
+                workspace,
+                write_allow=write_allow,
+                closed_ports=closed_ports,
             )
             return ConfinedCommand(seatbelt.confine_argv(argv, text), backend)
         case "landlock":

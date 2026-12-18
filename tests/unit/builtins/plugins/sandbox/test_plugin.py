@@ -1160,3 +1160,82 @@ class TestLock:
         assert sandbox.refuses_disable() is False
         sandbox.set_options({"locked": True})
         assert sandbox.refuses_disable() is True
+
+
+class TestHostApiPorts:
+    """Ports of local KohakuTerrarium API servers are closed to a sandbox."""
+
+    @pytest.fixture
+    def served(self, monkeypatch):
+        monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: (8001, 443))
+
+    @pytest.mark.parametrize(
+        ("url", "port"),
+        [
+            ("http://127.0.0.1:8001/api/sessions/active", 8001),
+            ("http://localhost:8001", 8001),
+            ("http://192.168.1.20:8001/x", 8001),
+            ("https://anything.test/", 443),
+        ],
+    )
+    async def test_a_url_on_a_served_port_is_blocked(self, paths, served, url, port):
+        _, _, context = paths
+        with pytest.raises(PluginBlockError, match=f"port {port} is a KohakuTerrarium"):
+            await _gate(SandboxPlugin(), _UrlTool(), {"target": url}, context)
+
+    async def test_other_ports_stay_open(self, paths, served):
+        _, _, context = paths
+        args = {"target": ["http://127.0.0.1:8002/", "http://example.test/"]}
+        assert await _gate(SandboxPlugin(), _UrlTool(), args, context) is None
+
+    async def test_allow_reopens_the_served_ports(self, paths, served):
+        _, _, context = paths
+        sandbox = SandboxPlugin(host_api="allow")
+        args = {"target": "http://127.0.0.1:8001/"}
+        assert await _gate(sandbox, _UrlTool(), args, context) is None
+        assert (
+            sandbox.runtime_services(context)["network_policy"].check("127.0.0.1", 8001)
+            is None
+        )
+
+    async def test_nothing_served_leaves_an_odd_url_alone(self, paths, monkeypatch):
+        _, _, context = paths
+        monkeypatch.setattr(plugin_mod, "host_api_ports", lambda: ())
+        args = {"target": "http://[::1"}
+        assert await _gate(SandboxPlugin(), _UrlTool(), args, context) is None
+
+    async def test_an_unparseable_url_is_not_a_port_violation(self, paths, served):
+        _, _, context = paths
+        args = {"target": "http://[::1"}
+        assert await _gate(SandboxPlugin(), _UrlTool(), args, context) is None
+
+    async def test_the_network_policy_refuses_a_served_port(self, paths, served):
+        _, _, context = paths
+        policy = SandboxPlugin().runtime_services(context)["network_policy"]
+        assert policy.check("127.0.0.1", 8001) == (
+            "port 8001 is a KohakuTerrarium API server on this machine"
+        )
+        assert policy.check("127.0.0.1", 8002) is None
+
+    async def test_a_disabled_sandbox_closes_nothing(self, paths, served):
+        _, _, context = paths
+        sandbox = SandboxPlugin(backend="off")
+        args = {"target": "http://127.0.0.1:8001/"}
+        assert await _gate(sandbox, _UrlTool(), args, context) is None
+        assert sandbox.check_host("127.0.0.1", 8001) is None
+
+    async def test_the_served_ports_reach_the_kernel_profile(
+        self, served, monkeypatch, tmp_path
+    ):
+        seen = {}
+
+        def fake_confine(argv, backend, profile, workspace, **kwargs):
+            seen.update(kwargs)
+            return plugin_mod.ConfinedCommand(argv)
+
+        monkeypatch.setattr(plugin_mod, "confinement_backend", lambda: "seatbelt")
+        monkeypatch.setattr(plugin_mod, "confine_command", fake_confine)
+        SandboxPlugin()._confine(["/bin/true"], tmp_path)
+        assert seen["closed_ports"] == (8001, 443)
+        SandboxPlugin(host_api="allow")._confine(["/bin/true"], tmp_path)
+        assert seen["closed_ports"] == ()
