@@ -14,6 +14,16 @@
       <el-switch :model-value="settings.closeToTray === true" @change="(value) => shell.patch({ closeToTray: value })" />
     </div>
 
+    <div v-if="terminal.showTerminal.value" class="flex items-start justify-between gap-3" data-first-run="terminal">
+      <div>
+        <div class="font-medium text-warm-700 dark:text-warm-300">{{ t("settings.desktop.terminalTitle") }}</div>
+        <div class="text-[11px] text-warm-400 mt-0.5">{{ t("settings.desktop.terminalHint") }}</div>
+        <div v-if="terminal.error.value" class="mt-0.5 text-[11px] text-coral" data-first-run-terminal-error>{{ terminal.error.value }}</div>
+        <div v-else-if="terminal.justChanged.value && terminal.terminalEnabled.value" class="mt-0.5 text-[11px] text-iolite dark:text-iolite-light" data-first-run-terminal-reopen>{{ t("settings.desktop.terminalReopen") }}</div>
+      </div>
+      <el-switch :model-value="terminal.terminalEnabled.value" :loading="terminal.busy.value" @change="terminal.setTerminal" />
+    </div>
+
     <div v-if="autostart !== null" class="flex items-start justify-between gap-3" data-first-run="autostart">
       <div>
         <div class="font-medium text-warm-700 dark:text-warm-300">{{ t("settings.desktop.autostartTitle") }}</div>
@@ -33,13 +43,16 @@
 import { computed, onMounted, ref } from "vue"
 
 import { useShellSettings } from "@/composables/useShellSettings"
+import { useTerminalCommand } from "@/composables/useTerminalCommand"
 import { openDesktopSettings } from "@/utils/desktopSettings"
-import { getAutostart, setAutostart } from "@/utils/hostBridge"
+import { desktopCapabilities, getAutostart, setAutostart } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 
 const { t } = useI18n()
 const shell = useShellSettings()
 const autostart = ref(null)
+const sourceDevelopment = ref(false)
+const terminal = useTerminalCommand({ sourceDevelopment })
 
 const settings = computed(() => shell.settings.value || {})
 const visible = computed(() => shell.settings.value !== null && settings.value.firstRunDismissed !== true)
@@ -60,5 +73,8 @@ function openSettings() {
 
 onMounted(async () => {
   autostart.value = await getAutostart()
+  const capabilities = await desktopCapabilities()
+  sourceDevelopment.value = capabilities?.sourceDevelopment === true
+  if (sourceDevelopment.value === false) await terminal.loadShims()
 })
 </script>
