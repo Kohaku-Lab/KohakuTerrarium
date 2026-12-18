@@ -6,6 +6,9 @@ gate enforcement).  The data layer's behaviour is covered by
 ``tests/unit/packages/marketplace/test_marketplace.py``.
 """
 
+import asyncio
+
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -353,3 +356,119 @@ class TestInstall:
         r = client.post(f"{PREFIX}/install", json={"spec": "@x"})
         assert r.status_code == 500
         assert "clone failed" in r.json()["detail"]
+
+    async def test_duplicate_request_joins_the_running_install(self, app, monkeypatch):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+
+        async def fake_executor(fn, **kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                started.set()
+                await release.wait()
+            return "kt-biome"
+
+        monkeypatch.setattr(route_mod, "run_in_io_executor", fake_executor)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            first = asyncio.create_task(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"})
+            )
+            await asyncio.wait_for(started.wait(), 5)
+            second = asyncio.create_task(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"})
+            )
+            await asyncio.sleep(0.05)
+            release.set()
+            first_resp, second_resp = await asyncio.wait_for(
+                asyncio.gather(first, second), 5
+            )
+            again = await asyncio.wait_for(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"}), 5
+            )
+        assert [
+            first_resp.status_code,
+            second_resp.status_code,
+            again.status_code,
+        ] == [200, 200, 200]
+        assert first_resp.json()["name"] == "kt-biome"
+        assert second_resp.json()["name"] == "kt-biome"
+        assert again.json()["name"] == "kt-biome"
+        assert len(calls) == 2
+
+    async def test_conflicting_spec_for_same_package_returns_409(
+        self, app, monkeypatch
+    ):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+
+        async def fake_executor(fn, **kwargs):
+            calls.append(kwargs)
+            started.set()
+            await release.wait()
+            return "kt-biome"
+
+        monkeypatch.setattr(route_mod, "run_in_io_executor", fake_executor)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            first = asyncio.create_task(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"})
+            )
+            await asyncio.wait_for(started.wait(), 5)
+            second = await asyncio.wait_for(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome@v1.0.0"}),
+                5,
+            )
+            release.set()
+            first_resp = await asyncio.wait_for(first, 5)
+        assert second.status_code == 409
+        assert "already in progress" in second.json()["detail"]
+        assert first_resp.status_code == 200
+        assert len(calls) == 1
+
+    async def test_failed_install_fails_all_waiters_and_can_retry(
+        self, app, monkeypatch
+    ):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+
+        async def fake_executor(fn, **kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                started.set()
+                await release.wait()
+                raise RuntimeError("clone failed")
+            return "kt-biome"
+
+        monkeypatch.setattr(route_mod, "run_in_io_executor", fake_executor)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            first = asyncio.create_task(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"})
+            )
+            await asyncio.wait_for(started.wait(), 5)
+            second = asyncio.create_task(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"})
+            )
+            await asyncio.sleep(0.05)
+            release.set()
+            first_resp, second_resp = await asyncio.wait_for(
+                asyncio.gather(first, second), 5
+            )
+            retry = await asyncio.wait_for(
+                client.post(f"{PREFIX}/install", json={"spec": "@kt-biome"}), 5
+            )
+        assert first_resp.status_code == 500
+        assert second_resp.status_code == 500
+        assert "clone failed" in first_resp.json()["detail"]
+        assert retry.status_code == 200
+        assert len(calls) == 2

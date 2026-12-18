@@ -7,6 +7,7 @@ bundle probing returns the first candidate containing a release archive.
 
 import os
 import sys
+import sysconfig
 from pathlib import Path
 
 
@@ -63,6 +64,32 @@ def lock_path() -> Path:
 def legacy_venv_dir() -> Path:
     """Return the obsolete managed-venv path used for migration cleanup."""
     return runtime_dir() / "venv"
+
+
+def package_deps_prefix() -> Path:
+    """Return the prefix holding package Python dependencies for this ABI."""
+    abi = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    return runtime_dir() / "package-deps" / abi
+
+
+_HOME_KEYS = (
+    "installed_base",
+    "base",
+    "installed_platbase",
+    "platbase",
+    "prefix",
+    "exec_prefix",
+)
+
+
+def scheme_site_dirs(prefix: Path | None = None) -> list[Path]:
+    """Return the unique purelib/platlib dirs pip uses for ``--prefix``, or the defaults."""
+    scheme = sysconfig.get_preferred_scheme("prefix")
+    if scheme == "osx_framework_library":
+        scheme = "posix_prefix"
+    vars_ = {key: str(prefix) for key in _HOME_KEYS} if prefix is not None else None
+    paths = sysconfig.get_paths(scheme, vars=vars_)
+    return list(dict.fromkeys([Path(paths["purelib"]), Path(paths["platlib"])]))
 
 
 def _candidate_bundled_release_dirs() -> list[Path]:
@@ -135,6 +162,8 @@ __all__ = [
     "settings_path",
     "lock_path",
     "legacy_venv_dir",
+    "package_deps_prefix",
+    "scheme_site_dirs",
     "bundled_release_dir",
     "RELEASE_ARCHIVE_SUFFIXES",
     "_candidate_bundled_release_dirs",

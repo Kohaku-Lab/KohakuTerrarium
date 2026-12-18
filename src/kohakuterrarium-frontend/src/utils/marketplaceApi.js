@@ -77,7 +77,8 @@ export const marketplaceAPI = {
    * show its own progress indicator.
    */
   async install({ spec, name = null, editable = false }) {
-    const { data } = await api.post(`${PREFIX}/install`, { spec, name, editable })
+    // This POST blocks through the whole dependency install — no client timeout.
+    const { data } = await api.post(`${PREFIX}/install`, { spec, name, editable }, { timeout: 0 })
     return data
   },
 }

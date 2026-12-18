@@ -1400,6 +1400,9 @@ export const settingsAPI = {
   },
 }
 
+// These requests last through a package's whole dependency install — no client timeout.
+const DEPENDENCY_INSTALL = { timeout: 0 }
+
 /** Registry browser */
 export const registryAPI = {
   async listLocal() {
@@ -1411,7 +1414,7 @@ export const registryAPI = {
     return data
   },
   async install(url, name) {
-    const { data } = await api.post("/registry/install", { url, name })
+    const { data } = await api.post("/registry/install", { url, name }, DEPENDENCY_INSTALL)
     return data
   },
   async uninstall(name) {
@@ -1420,7 +1423,11 @@ export const registryAPI = {
   },
   /** Update a single git-backed installed package. */
   async update(name) {
-    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/update`)
+    const { data } = await api.post(
+      `/registry/${encodeURIComponent(name)}/update`,
+      undefined,
+      DEPENDENCY_INSTALL,
+    )
     return data
   },
   /** Aggregated list of plugin / tool / trigger / etc. extensions
@@ -1435,7 +1442,7 @@ export const registryAPI = {
   },
   /** Update every git-backed installed package. */
   async updateAll() {
-    const { data } = await api.post("/registry/update-all")
+    const { data } = await api.post("/registry/update-all", undefined, DEPENDENCY_INSTALL)
     return data
   },
   /** List files inside an installed package. */

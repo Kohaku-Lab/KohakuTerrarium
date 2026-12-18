@@ -15,7 +15,11 @@ from pathlib import Path
 
 from kohakuterrarium.launcher import interpreter_mode
 from kohakuterrarium.launcher.bootloader import prepare
-from kohakuterrarium.launcher.paths import site_packages_dir
+from kohakuterrarium.launcher.paths import (
+    package_deps_prefix,
+    scheme_site_dirs,
+    site_packages_dir,
+)
 
 
 def emit_progress(phase: str, percent: float, message: str) -> None:
@@ -35,9 +39,13 @@ def publish_error(state_path: Path, message: str) -> None:
 def export_release_path(site_packages: Path) -> None:
     """Let child processes import the active release as this process does."""
     existing = os.environ.get("PYTHONPATH", "")
-    os.environ["PYTHONPATH"] = os.pathsep.join(
-        part for part in (str(site_packages), existing) if part
-    )
+    parts = [
+        str(site_packages),
+        *(str(deps) for deps in scheme_site_dirs(package_deps_prefix())),
+    ]
+    if existing:
+        parts.append(existing)
+    os.environ["PYTHONPATH"] = os.pathsep.join(parts)
     os.environ["PYTHONNOUSERSITE"] = "1"
     os.environ["KT_LAUNCHER_EXEC"] = "1"
 

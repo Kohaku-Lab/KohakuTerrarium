@@ -14,8 +14,9 @@ def _adopt_own_launcher() -> None:
 
     A desktop shell hands off to a release tree while keeping its bundled
     ``kohakuterrarium.launcher`` modules loaded. This drops them so launcher
-    imports resolve inside this tree, and exports the shell's bundled-release
-    directory as ``KT_BUNDLED_RELEASE_DIR`` unless that is already set.
+    imports resolve inside this tree, exports the shell's bundled-release
+    directory as ``KT_BUNDLED_RELEASE_DIR`` unless that is already set, and
+    activates installed package dependencies, which an older shell leaves out.
     """
     loaded = sys.modules.get("kohakuterrarium.launcher")
     if loaded is None:
@@ -34,6 +35,12 @@ def _adopt_own_launcher() -> None:
             "kohakuterrarium.launcher."
         ):
             del sys.modules[name]
+    interpreter_mode = importlib.import_module(
+        "kohakuterrarium.launcher.interpreter_mode"
+    )
+    interpreter_mode.activate_package_deps(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    )
 
 
 _adopt_own_launcher()

@@ -13,7 +13,12 @@ import site
 import sys
 import traceback
 
-from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
+from kohakuterrarium.launcher.paths import (
+    package_deps_prefix,
+    scheme_site_dirs,
+    site_packages_dir,
+    version_dir,
+)
 from kohakuterrarium.launcher.tree_ops import read_active_pointer
 
 FLAG = "--kt-python"
@@ -40,12 +45,55 @@ def activate_release(site_packages: str) -> None:
     sys.path[1:] = release_paths + [
         entry for entry in sys.path[1:] if entry in previous
     ]
+    activate_package_deps(site_packages)
     for name in list(sys.modules):
         if name == "kohakuterrarium" or (
             name.startswith("kohakuterrarium.")
             and not name.startswith("kohakuterrarium.launcher")
         ):
             del sys.modules[name]
+
+
+def activate_package_deps(release_site: str) -> None:
+    """Make installed package dependencies importable here and in child processes.
+
+    They rank right after the release's own import paths, so a library the release
+    ships always wins. Child processes are covered when ``PYTHONPATH`` already names
+    the release, including for dependencies installed later.
+    """
+    deps_dirs = scheme_site_dirs(package_deps_prefix())
+    active: list[str] = []
+    for deps in deps_dirs:
+        if not deps.is_dir():
+            continue
+        before = list(sys.path)
+        site.addsitedir(str(deps))
+        active += [str(deps), *(entry for entry in sys.path if entry not in before)]
+    sys.path[:] = _after_release(sys.path, active, release_site)
+
+    exported = os.environ.get("PYTHONPATH", "").split(os.pathsep)
+    if any(_is_within(entry, release_site) for entry in exported):
+        os.environ["PYTHONPATH"] = os.pathsep.join(
+            _after_release(exported, [str(deps) for deps in deps_dirs], release_site)
+        )
+
+
+def _is_within(entry: str, directory: str) -> bool:
+    if not entry:
+        return False
+    path, parent = (
+        os.path.normcase(os.path.realpath(item)) for item in (entry, directory)
+    )
+    return path == parent or path.startswith(parent + os.sep)
+
+
+def _after_release(paths: list[str], block: list[str], release_site: str) -> list[str]:
+    """Return ``paths`` with ``block`` moved behind the last release entry, or the end."""
+    block = list(dict.fromkeys(block))
+    others = [entry for entry in paths if entry not in block]
+    release = [i for i, entry in enumerate(others) if _is_within(entry, release_site)]
+    position = release[-1] + 1 if release else len(others)
+    return others[:position] + block + others[position:]
 
 
 def _activate_active_release() -> None:

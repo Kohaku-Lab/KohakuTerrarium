@@ -13,6 +13,11 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.routes.catalog.install_flight import (
+    InstallConflictError,
+    install_flight,
+    install_identity,
+)
 from kohakuterrarium.packages.locations import packages_dir
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
@@ -92,10 +97,16 @@ async def list_local():
 async def install(req: InstallRequest):
     """Install a package from a git URL."""
     try:
-        name = await run_in_io_executor(
-            install_package_op, source=req.url, name=req.name
+        name = await install_flight.run(
+            install_identity(req.url, req.name),
+            req.url,
+            lambda: run_in_io_executor(
+                install_package_op, source=req.url, name=req.name
+            ),
         )
         return {"status": "installed", "name": name}
+    except InstallConflictError as e:
+        raise HTTPException(409, f"Install failed: {e}")
     except Exception as e:
         logger.error("Install failed", url=req.url, error=str(e))
         raise HTTPException(400, f"Install failed: {e}")

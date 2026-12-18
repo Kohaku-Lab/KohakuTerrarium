@@ -11,6 +11,11 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.routes.catalog.install_flight import (
+    InstallConflictError,
+    install_flight,
+    install_identity,
+)
 from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -160,12 +165,18 @@ async def install_by_spec(req: InstallSpecRequest) -> dict[str, Any]:
     if not spec:
         raise HTTPException(400, "spec is required")
     try:
-        name = await run_in_io_executor(
-            install_package_op,
-            source=spec,
-            name=req.name,
-            editable=req.editable,
+        name = await install_flight.run(
+            install_identity(spec, req.name),
+            spec,
+            lambda: run_in_io_executor(
+                install_package_op,
+                source=spec,
+                name=req.name,
+                editable=req.editable,
+            ),
         )
+    except InstallConflictError as exc:
+        raise HTTPException(409, str(exc)) from exc
     except (MarketplaceNotFoundError, InvalidSpecError) as exc:
         raise HTTPException(404, str(exc)) from exc
     except IncompatibleFrameworkError as exc:

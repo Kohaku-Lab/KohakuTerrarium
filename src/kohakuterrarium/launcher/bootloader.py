@@ -19,7 +19,9 @@ from kohakuterrarium.launcher import settings as _settings
 from kohakuterrarium.launcher.log import get_logger
 from kohakuterrarium.launcher.paths import (
     bundled_release_dir,
+    package_deps_prefix,
     runtime_dir,
+    scheme_site_dirs,
     settings_path,
     site_packages_dir,
     version_dir,
@@ -290,12 +292,13 @@ def _hand_off(command: list[str]) -> int:
 
 
 def _build_pythonpath(version_root) -> str:
-    """Prepend the version's ``site-packages/`` to any existing PYTHONPATH."""
+    """Prepend the version's ``site-packages/`` and package deps dirs to PYTHONPATH."""
     site = str(site_packages_dir(version_root))
+    deps = [str(d) for d in scheme_site_dirs(package_deps_prefix())]
     existing = os.environ.get("PYTHONPATH", "")
     if not existing:
-        return site
-    return os.pathsep.join([site, existing])
+        return os.pathsep.join([site, *deps])
+    return os.pathsep.join([site, *deps, existing])
 
 
 def _first_install_with_progress(srv: SplashServer) -> UpdateResult:
