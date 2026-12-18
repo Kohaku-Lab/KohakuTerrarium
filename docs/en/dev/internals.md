@@ -442,8 +442,11 @@ HTTP MCP session, calls `session.initialize()`, discovers tools via
 `disconnect(name)` cleans up.
 
 On agent start, after MCP has connected, the agent calls
-`_inject_mcp_tools_into_prompt()`, which builds an "Available MCP
-Tools" markdown block listing each server, tool, and param set. Agents
+`_inject_mcp_tools_into_prompt()`. By default (`mcp_tool_listing:
+compact`) it builds a bounded "Available MCP Tools" block with each
+connected server's name, first instructions line, and discovery
+guidance; `full` restores the legacy server/tool/parameter listing.
+Runtime `mcp_connect` / `mcp_disconnect` refresh the same block. Agents
 invoke MCP tools through the builtin `mcp_call(server, tool, args)`
 meta-tool, plus `mcp_list` / `mcp_connect` / `mcp_disconnect`.
 

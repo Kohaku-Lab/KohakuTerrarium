@@ -6,6 +6,9 @@ from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.tool.doc_mode import DEFAULT_DOC_MODE, validate_doc_mode
 from kohakuterrarium.utils.file.guard import PWD_GUARD_MODES
 
+MCP_TOOL_LISTING_MODES = ("compact", "full")
+DEFAULT_MCP_TOOL_LISTING = "compact"
+
 
 def resolve_tool_doc_mode(
     controller_data: dict[str, Any], config_data: dict[str, Any]
@@ -24,6 +27,23 @@ def resolve_tool_doc_mode(
         "tool_doc_mode", config_data.get("tool_doc_mode", DEFAULT_DOC_MODE)
     )
     return validate_doc_mode(str(value), where="tool_doc_mode")
+
+
+def resolve_mcp_tool_listing(
+    controller_data: dict[str, Any], config_data: dict[str, Any]
+) -> str:
+    """Resolve the creature-level MCP prompt listing mode."""
+    raw = controller_data.get(
+        "mcp_tool_listing",
+        config_data.get("mcp_tool_listing", DEFAULT_MCP_TOOL_LISTING),
+    )
+    value = str(raw)
+    if value not in MCP_TOOL_LISTING_MODES:
+        raise ConfigError(
+            "mcp_tool_listing must be one of "
+            f"{', '.join(MCP_TOOL_LISTING_MODES)}; got {value!r}"
+        )
+    return value
 
 
 def resolve_pwd_guard(

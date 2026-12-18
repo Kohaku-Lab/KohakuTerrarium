@@ -7,6 +7,7 @@ and prompt bookkeeping needed to make an extension immediately usable.
 
 from typing import Any
 
+from kohakuterrarium.core.agent.mcp import sync_mcp_prompt_section
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN, ToolOrigin
@@ -96,6 +97,7 @@ class AgentExtensionsMixin:
 
     def refresh_system_prompt(self) -> None:
         """Recompute the prompt, retaining current owner-managed sections."""
+        sync_mcp_prompt_section(self)
         system_prompt = getattr(self, "_system_prompt_override", None)
         if system_prompt is None:
             system_prompt = self._build_aggregated_prompt()

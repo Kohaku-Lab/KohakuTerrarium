@@ -8,13 +8,28 @@ import json
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
+from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
+from kohakuterrarium.mcp.listing import (
+    MAX_LINE_CHARS,
+    clamp_line,
+    first_nonempty_line,
+    one_line,
+    parse_page,
+    search_tools,
+    server_instructions,
+)
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_DISCOVERY_HINT = (
+    "Use mcp_list(server=<name>) for tools, mcp_list(query=<words>) to search, "
+    "or mcp_list(server=<name>, tool=<tool>) to inspect one."
+)
 
 
 def _get_mcp_manager(context: Any) -> MCPClientManager:
@@ -29,9 +44,61 @@ def _get_mcp_manager(context: Any) -> MCPClientManager:
     )
 
 
+def _refresh_mcp_prompt(context: Any) -> None:
+    """Refresh the agent's managed MCP prompt section after a state change."""
+    agent = getattr(context, "agent", None) if context else None
+    if agent is None:
+        return
+    refresh = getattr(agent, "_inject_mcp_tools_into_prompt", None)
+    if callable(refresh):
+        try:
+            refresh()
+        except Exception as e:
+            logger.warning("Failed to refresh MCP prompt", error=str(e))
+        return
+    if not callable(getattr(agent, "set_system_prompt_section", None)):
+        return
+    try:
+        inject_mcp_tools_into_prompt(agent)
+    except Exception as e:
+        logger.warning("Failed to refresh MCP prompt", error=str(e))
+
+
+def _str_arg(value: Any) -> str:
+    return str(value).strip() if value is not None else ""
+
+
+def _find_server(servers: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
+    return next((s for s in servers if s.get("name") == name), None)
+
+
+def _page_status(total: int, offset: int, shown: int, label: str) -> str:
+    if not shown:
+        return f"Total: {total} {label}, showing 0."
+    return f"Total: {total} {label}, showing {offset + 1}-{offset + shown}."
+
+
+def _next_page_line(offset: int, shown: int, total: int, limit: int) -> str | None:
+    if offset + shown >= total:
+        return None
+    return f"Next page: offset={offset + shown} limit={limit}"
+
+
+def _server_header(
+    server_name: str, meta: dict[str, Any] | None, tool_count: int
+) -> str:
+    if not meta:
+        return clamp_line(f"MCP server: {server_name}")
+    transport = meta.get("transport") or "unknown"
+    status = meta.get("status", "connected")
+    return clamp_line(
+        f"MCP server: {server_name} ({transport}, {status}, {tool_count} tools)"
+    )
+
+
 @register_builtin("mcp_list")
 class MCPListTool(BaseTool):
-    """List connected MCP servers and their available tools."""
+    """List MCP servers, their tools, and one tool's full parameters."""
 
     needs_context = True
 
@@ -42,8 +109,8 @@ class MCPListTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "List connected MCP servers and the tools they expose. Use it to discover "
-            "what you can call. Not for calling one - use mcp_call."
+            "List MCP servers and tools, search tools, or inspect one tool. Use it to "
+            "discover what you can call. Not for calling one - use mcp_call."
         )
 
     @property
@@ -56,8 +123,33 @@ class MCPListTool(BaseTool):
             "properties": {
                 "server": {
                     "type": "string",
-                    "description": "Optional MCP server name for detailed tool info",
-                }
+                    "description": (
+                        "Optional MCP server name. With tool: inspect that tool. "
+                        "Otherwise list its tools or scope query."
+                    ),
+                },
+                "tool": {
+                    "type": "string",
+                    "description": "Tool name to inspect; requires server.",
+                },
+                "query": {
+                    "type": "string",
+                    "description": (
+                        "Search terms matched case-insensitively against server, "
+                        "tool name, and description (all words required)."
+                    ),
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Pagination offset (default 0).",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Maximum items to return (default 10, max 50).",
+                },
             },
         }
 
@@ -68,55 +160,193 @@ class MCPListTool(BaseTool):
         except RuntimeError as e:
             return ToolResult(error=str(e))
 
-        server_name = args.get("server", "")
         servers = mgr.list_servers()
-
         if not servers:
             return ToolResult(
                 output="No MCP servers connected. Use mcp_connect to add one.",
                 exit_code=0,
             )
 
+        server_name = _str_arg(args.get("server"))
+        tool_name = _str_arg(args.get("tool"))
+        query = _str_arg(args.get("query"))
+        offset, limit = parse_page(args)
+
+        if tool_name:
+            if not server_name:
+                return ToolResult(
+                    error=(
+                        "Missing 'server' argument. Specify the server for this tool."
+                    )
+                )
+            return self._tool_detail(mgr, servers, server_name, tool_name)
+        if query:
+            return self._search(servers, server_name, query, offset, limit)
         if server_name:
-            # Detailed view for one server
-            try:
-                tools = mgr.get_server_tools(server_name)
-            except ValueError as e:
-                return ToolResult(error=str(e))
+            return self._server_summary(mgr, servers, server_name, offset, limit)
+        return self._overview(servers, offset, limit)
 
-            lines = [f"MCP server: {server_name}", f"Tools ({len(tools)}):", ""]
-            for t in tools:
-                lines.append(f"  {t['name']}")
-                if t.get("description"):
-                    lines.append(f"    {t['description']}")
-                schema = t.get("input_schema", {})
-                props = schema.get("properties", {})
-                if props:
-                    for pname, pinfo in props.items():
-                        ptype = pinfo.get("type", "any")
-                        pdesc = pinfo.get("description", "")
-                        required = pname in schema.get("required", [])
-                        req_mark = " (required)" if required else ""
-                        lines.append(f"    - {pname}: {ptype}{req_mark}")
-                        if pdesc:
-                            lines.append(f"      {pdesc}")
-                lines.append("")
-            return ToolResult(output="\n".join(lines), exit_code=0)
-
-        # Overview of all servers
+    def _overview(
+        self, servers: list[dict[str, Any]], offset: int, limit: int
+    ) -> ToolResult:
+        total = len(servers)
+        page = servers[offset : offset + limit]
         lines = ["Connected MCP servers:", ""]
-        for s in servers:
-            status = s["status"]
-            tool_count = len(s["tools"])
-            lines.append(
-                f"  {s['name']} ({s['transport']}, {status}, {tool_count} tools)"
-            )
-            if s["error"]:
-                lines.append(f"    Error: {s['error']}")
-            for t in s["tools"]:
-                desc = f" — {t['description']}" if t.get("description") else ""
-                lines.append(f"    - {t['name']}{desc}")
+        for srv in page:
+            name = one_line(srv.get("name"))
+            status = srv.get("status", "connected")
+            transport = srv.get("transport") or "unknown"
+            tool_count = len(srv.get("tools") or [])
+            lines.append(f"  {name} ({transport}, {status}, {tool_count} tools)")
+            if srv.get("error"):
+                lines.append(f"    Error: {one_line(srv.get('error'))}")
+            elif status == "connected":
+                summary = first_nonempty_line(srv.get("instructions"), MAX_LINE_CHARS)
+                if summary:
+                    lines.append(f"    {summary}")
             lines.append("")
+        lines.append(_page_status(total, offset, len(page), "servers"))
+        next_line = _next_page_line(offset, len(page), total, limit)
+        if next_line:
+            lines.append(next_line)
+        lines.append(_DISCOVERY_HINT)
+        return ToolResult(
+            output="\n".join(clamp_line(line) for line in lines), exit_code=0
+        )
+
+    def _server_summary(
+        self,
+        mgr: MCPClientManager,
+        servers: list[dict[str, Any]],
+        server_name: str,
+        offset: int,
+        limit: int,
+    ) -> ToolResult:
+        try:
+            tools = mgr.get_server_tools(server_name)
+        except ValueError as e:
+            return ToolResult(error=str(e))
+        meta = _find_server(servers, server_name)
+        status = (meta or {}).get("status", "connected")
+        lines = [_server_header(server_name, meta, len(tools))]
+        if status != "connected":
+            error = (meta or {}).get("error")
+            if error:
+                lines.append(clamp_line(f"Error: {one_line(error)}"))
+            lines.append("No tools available: server is not connected.")
+            return ToolResult(output="\n".join(lines), exit_code=0)
+        total = len(tools)
+        page = tools[offset : offset + limit]
+        lines.extend([_page_status(total, offset, len(page), "tools"), ""])
+        if not total:
+            lines.append("  (no tools reported)")
+        for tool in page:
+            name = one_line(tool.get("name"))
+            desc = one_line(tool.get("description"))
+            line = f"  - {name}"
+            if desc:
+                line += f" — {desc}"
+            lines.append(line)
+        next_line = _next_page_line(offset, len(page), total, limit)
+        if next_line:
+            lines.extend(["", next_line])
+        return ToolResult(
+            output="\n".join(clamp_line(line) for line in lines), exit_code=0
+        )
+
+    def _tool_detail(
+        self,
+        mgr: MCPClientManager,
+        servers: list[dict[str, Any]],
+        server_name: str,
+        tool_name: str,
+    ) -> ToolResult:
+        try:
+            tools = mgr.get_server_tools(server_name)
+        except ValueError as e:
+            return ToolResult(error=str(e))
+        meta = _find_server(servers, server_name)
+        status = (meta or {}).get("status", "connected")
+        if status != "connected":
+            error = (meta or {}).get("error")
+            detail = f" ({status})" + (f": {error}" if error else "")
+            return ToolResult(
+                error=f"MCP server '{server_name}' is not connected{detail}"
+            )
+        tool = next((t for t in tools if t.get("name") == tool_name), None)
+        if tool is None:
+            return ToolResult(
+                error=f"Tool '{tool_name}' not found on server '{server_name}'"
+            )
+        transport = (meta or {}).get("transport") or "unknown"
+        tool_name_text = str(tool.get("name") or "")
+        lines = [
+            clamp_line(f"MCP server: {server_name} ({transport}, {status})"),
+            f"Tool: {tool_name_text}",
+        ]
+        desc = str(tool.get("description") or "")
+        if desc:
+            lines[1] = f"Tool: {tool_name_text} — {desc}"
+        lines.append("Parameters:")
+        schema = tool.get("input_schema") or {}
+        props = schema.get("properties") or {}
+        required = set(schema.get("required") or [])
+        if props:
+            for pname, pinfo in props.items():
+                pinfo = pinfo if isinstance(pinfo, dict) else {}
+                ptype = pinfo.get("type", "any")
+                req = " (required)" if pname in required else ""
+                lines.append(f"  - {pname}: {ptype}{req}")
+                pdesc = str(pinfo.get("description") or "")
+                if pdesc:
+                    lines.append(f"      {pdesc}")
+        else:
+            lines.append("  (none)")
+        lines.append("Server instructions:")
+        instructions = server_instructions((meta or {}).get("instructions"))
+        if instructions:
+            lines.append(instructions)
+        else:
+            lines.append("(none)")
+        return ToolResult(output="\n".join(lines), exit_code=0)
+
+    def _search(
+        self,
+        servers: list[dict[str, Any]],
+        server_name: str,
+        query: str,
+        offset: int,
+        limit: int,
+    ) -> ToolResult:
+        if server_name and _find_server(servers, server_name) is None:
+            return ToolResult(error=f"MCP server not found: {server_name}")
+        hits = search_tools(servers, query, server=server_name or None)
+        total = len(hits)
+        scope = f" on server '{server_name}'" if server_name else ""
+        display_query = one_line(query, 100)
+        if not total:
+            return ToolResult(
+                output=clamp_line(f"No MCP tools matched '{display_query}'{scope}."),
+                exit_code=0,
+            )
+        page = hits[offset : offset + limit]
+        header = (
+            f"MCP tools matching '{display_query}'{scope}: "
+            f"{_page_status(total, offset, len(page), 'tools')}"
+        )
+        lines = [clamp_line(header), ""]
+        for hit in page:
+            name = one_line(hit.tool.get("name"))
+            desc = one_line(hit.tool.get("description"))
+            line = f"  - {hit.server} / {name}"
+            if desc:
+                line += f" — {desc}"
+            lines.append(clamp_line(line))
+        if not page:
+            lines.append(f"  (offset {offset} is past the end)")
+        next_line = _next_page_line(offset, len(page), total, limit)
+        if next_line:
+            lines.extend(["", next_line])
         return ToolResult(output="\n".join(lines), exit_code=0)
 
 
@@ -280,7 +510,7 @@ class MCPConnectTool(BaseTool):
         if not name:
             return ToolResult(error="Missing 'name' argument. Give this server a name.")
         if not command and not url:
-            return await self._connect_registered(mgr, name)
+            return await self._connect_registered(mgr, name, context)
 
         if isinstance(cmd_args, str):
             cmd_args = cmd_args.split()
@@ -315,9 +545,11 @@ class MCPConnectTool(BaseTool):
             )
         except MCPError as e:
             return ToolResult(error=str(e))
-        return await self._connect(mgr, config)
+        return await self._connect(mgr, config, context)
 
-    async def _connect_registered(self, mgr: MCPClientManager, name: str) -> ToolResult:
+    async def _connect_registered(
+        self, mgr: MCPClientManager, name: str, context: Any = None
+    ) -> ToolResult:
         """Connect a server from the global registry by name."""
         entry = next(
             (s for s in load_global_mcp_servers() if s.get("name") == name), None
@@ -333,10 +565,13 @@ class MCPConnectTool(BaseTool):
             config = MCPServerConfig.from_entry(entry)
         except MCPError as e:
             return ToolResult(error=str(e))
-        return await self._connect(mgr, config)
+        return await self._connect(mgr, config, context)
 
     async def _connect(
-        self, mgr: MCPClientManager, config: MCPServerConfig
+        self,
+        mgr: MCPClientManager,
+        config: MCPServerConfig,
+        context: Any = None,
     ) -> ToolResult:
         name = config.name
         try:
@@ -346,6 +581,7 @@ class MCPConnectTool(BaseTool):
             summary = ", ".join(tool_names)
             if len(info.tools) > 10:
                 summary += f", ... ({tool_count - 10} more)"
+            _refresh_mcp_prompt(context)
             return ToolResult(
                 output=f"Connected to {name} ({tool_count} tools available): {summary}",
                 exit_code=0,
@@ -408,5 +644,6 @@ class MCPDisconnectTool(BaseTool):
             return ToolResult(error="Missing 'server' or 'name' argument.")
 
         if await mgr.disconnect(name):
+            _refresh_mcp_prompt(context)
             return ToolResult(output=f"Disconnected from {name}", exit_code=0)
         return ToolResult(error=f"Server not found: {name}")

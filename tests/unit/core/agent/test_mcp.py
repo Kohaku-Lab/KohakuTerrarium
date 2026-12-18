@@ -3,12 +3,17 @@
 import types
 from unittest.mock import AsyncMock
 
+import pytest
 
+import kohakuterrarium as kt
 from kohakuterrarium.core.agent import mcp as am
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.agent.mcp import (
     init_mcp,
     inject_mcp_tools_into_prompt,
 )
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.mcp.listing import MAX_LINE_CHARS
 
 
 class _FakeManager:
@@ -29,14 +34,67 @@ class _FakeManager:
         return list(self._servers)
 
 
-def _agent_with_mcp(*, mcp_configs=None):
+@pytest.mark.parametrize("mode", ["compact", "full"])
+async def test_refresh_preserves_replaced_prompt(tmp_path, mode):
+    @kt.tool
+    def probe() -> str:
+        """Return a test response."""
+        return "ok"
+
+    llm = ScriptedLLM(["ok"])
+    agent = await kt.Agent.build(
+        AgentConfig(name="probe", mcp_tool_listing=mode),
+        llm=llm,
+        pwd=tmp_path,
+        io="headless",
+    )
+    await agent.start()
+    manager = agent._mcp_manager
+    try:
+        agent._mcp_manager = _FakeManager(
+            server_list=[{"name": "sample-server", "status": "connected", "tools": []}]
+        )
+        inject_mcp_tools_into_prompt(agent)
+        assert "sample-server" in agent.get_system_prompt()
+        agent.update_system_prompt("CUSTOM", replace=True)
+        agent.update_system_prompt("APPEND")
+        agent.add_tool(probe)
+        await agent.run("hello")
+        assert llm.call_log[-1][0]["content"] == "CUSTOM\n\nAPPEND"
+    finally:
+        agent._mcp_manager = manager
+        await agent.stop()
+
+
+def _agent_with_mcp(
+    *, mcp_configs=None, mode="compact", tool_doc_mode="standard", registry=None
+):
     prompts: list[str] = []
     return types.SimpleNamespace(
-        config=types.SimpleNamespace(mcp_servers=mcp_configs or []),
+        config=types.SimpleNamespace(
+            mcp_servers=mcp_configs or [],
+            mcp_tool_listing=mode,
+            tool_doc_mode=tool_doc_mode,
+        ),
         _mcp_manager=None,
         prompts=prompts,
+        registry=registry,
         set_system_prompt_section=lambda owner, content: prompts.append(content),
     )
+
+
+class _Registry:
+    """Minimal registry surface read by visible_catalog."""
+
+    def __init__(self, names, disabled=()):
+        self._names = list(names)
+        self.disabled_tools = frozenset(disabled)
+
+    def list_tools(self):
+        return list(self._names)
+
+    def get_tool(self, name):
+        return None
 
 
 # ── init_mcp ─────────────────────────────────────────────────────
@@ -197,7 +255,7 @@ class TestInjectMcpToolsIntoPrompt:
         assert a.prompts == []
 
     def test_connected_server_renders_tools(self):
-        a = _agent_with_mcp()
+        a = _agent_with_mcp(mode="full")
         a._mcp_manager = _FakeManager(
             server_list=[
                 {
@@ -235,7 +293,7 @@ class TestInjectMcpToolsIntoPrompt:
         assert "`binary`: boolean" in prompt
 
     def test_tool_without_description_or_schema(self):
-        a = _agent_with_mcp()
+        a = _agent_with_mcp(mode="full")
         a._mcp_manager = _FakeManager(
             server_list=[
                 {
@@ -253,7 +311,7 @@ class TestInjectMcpToolsIntoPrompt:
         assert "**x** —" not in prompt
 
     def test_server_instructions_follow_the_server_heading(self):
-        a = _agent_with_mcp()
+        a = _agent_with_mcp(mode="full")
         a._mcp_manager = _FakeManager(
             server_list=[
                 {
@@ -280,7 +338,7 @@ class TestInjectMcpToolsIntoPrompt:
         assert "### Server: fs\n- **read**" in prompt
 
     def test_no_instructions_add_nothing(self):
-        with_key = _agent_with_mcp()
+        with_key = _agent_with_mcp(mode="full")
         with_key._mcp_manager = _FakeManager(
             server_list=[
                 {
@@ -291,7 +349,7 @@ class TestInjectMcpToolsIntoPrompt:
                 }
             ]
         )
-        without_key = _agent_with_mcp()
+        without_key = _agent_with_mcp(mode="full")
         without_key._mcp_manager = _FakeManager(
             server_list=[
                 {"name": "fs", "status": "connected", "tools": [{"name": "read"}]}
@@ -304,7 +362,7 @@ class TestInjectMcpToolsIntoPrompt:
 
     def test_long_instructions_are_capped_with_a_marker(self):
         long_text = "a" * (am.MAX_SERVER_INSTRUCTIONS_CHARS + 500)
-        a = _agent_with_mcp()
+        a = _agent_with_mcp(mode="full")
         a._mcp_manager = _FakeManager(
             server_list=[
                 {
@@ -323,6 +381,187 @@ class TestInjectMcpToolsIntoPrompt:
             in prompt
         )
         assert "a" * (am.MAX_SERVER_INSTRUCTIONS_CHARS + 1) not in prompt
+
+
+class TestCompactMcpToolListing:
+    @staticmethod
+    def _server(tools, *, name="demo", instructions="Use demo tools.\nsecond line"):
+        return {
+            "name": name,
+            "transport": "stdio",
+            "status": "connected",
+            "instructions": instructions,
+            "tools": tools,
+        }
+
+    def test_default_listing_is_compact_and_bounded_for_1_and_100_tools(self):
+        one = _agent_with_mcp()
+        one._mcp_manager = _FakeManager(
+            server_list=[
+                self._server(
+                    [
+                        {
+                            "name": "demo_0",
+                            "description": "x" * 2000,
+                            "input_schema": {"properties": {"arg": {"type": "string"}}},
+                        }
+                    ]
+                )
+            ]
+        )
+        hundred = _agent_with_mcp()
+        hundred._mcp_manager = _FakeManager(
+            server_list=[
+                self._server(
+                    [
+                        {"name": f"demo_{i}", "description": "x" * 2000}
+                        for i in range(100)
+                    ]
+                )
+            ]
+        )
+        inject_mcp_tools_into_prompt(one)
+        inject_mcp_tools_into_prompt(hundred)
+        prompt = one.prompts[-1]
+        assert prompt == hundred.prompts[-1]
+        assert "## Available MCP Tools" in prompt
+        assert "- demo — Use demo tools." in prompt
+        assert "second line" not in prompt
+        assert "demo_0" not in prompt
+        assert "x" * 50 not in prompt
+        assert "mcp_list(" in prompt
+        assert "mcp_call(" in prompt
+        assert len(prompt) < 1000
+        assert all(len(line) <= MAX_LINE_CHARS for line in prompt.splitlines())
+
+    def test_compact_summarizes_first_nonempty_instructions_line(self):
+        a = _agent_with_mcp()
+        a._mcp_manager = _FakeManager(
+            server_list=[
+                {
+                    "name": "big",
+                    "status": "connected",
+                    "instructions": "\n\n   First   line "
+                    + "a" * 500
+                    + "\nSecond line",
+                    "tools": [],
+                }
+            ]
+        )
+        inject_mcp_tools_into_prompt(a)
+        prompt = a.prompts[-1]
+        assert "First line" in prompt
+        assert "Second line" not in prompt
+        assert "a" * 500 not in prompt
+        assert len(prompt) < 1000
+        assert all(len(line) <= MAX_LINE_CHARS for line in prompt.splitlines())
+
+    def test_compact_bounds_server_count_and_names(self):
+        a = _agent_with_mcp()
+        a._mcp_manager = _FakeManager(
+            server_list=[
+                {
+                    "name": f"server{i}-" + "n" * 300,
+                    "status": "connected",
+                    "instructions": "i" * 300,
+                    "tools": [],
+                }
+                for i in range(30)
+            ]
+        )
+        inject_mcp_tools_into_prompt(a)
+        prompt = a.prompts[-1]
+        assert "server0-" in prompt
+        assert "server19-" in prompt
+        assert "server20-" not in prompt
+        assert "... and 10 more connected servers" in prompt
+        assert "n" * 90 not in prompt
+        assert "i" * 200 not in prompt
+        assert len(prompt) < 5000
+        assert all(len(line) <= MAX_LINE_CHARS for line in prompt.splitlines())
+
+    def test_compact_overflow_omits_unavailable_mcp_list_guidance(self):
+        a = _agent_with_mcp(registry=_Registry(["bash"]))
+        a._mcp_manager = _FakeManager(
+            server_list=[self._server([], name=f"s{i}") for i in range(25)]
+        )
+        inject_mcp_tools_into_prompt(a)
+        prompt = a.prompts[-1]
+        assert "- ... and 5 more connected servers" in prompt
+        assert "mcp_list" not in prompt
+        assert "mcp_call" not in prompt
+
+    def test_compact_omits_guidance_for_unavailable_tools(self):
+        a = _agent_with_mcp(registry=_Registry(["bash"]))
+        a._mcp_manager = _FakeManager(server_list=[self._server([], instructions="")])
+        inject_mcp_tools_into_prompt(a)
+        prompt = a.prompts[-1]
+        assert "## Available MCP Tools" in prompt
+        assert "- demo" in prompt
+        assert "mcp_list(" not in prompt
+        assert "mcp_call(" not in prompt
+
+    def test_compact_guides_only_visible_mcp_tools(self):
+        a = _agent_with_mcp(
+            registry=_Registry(["mcp_list", "mcp_call"], disabled=("mcp_call",))
+        )
+        a._mcp_manager = _FakeManager(server_list=[self._server([], instructions="")])
+        inject_mcp_tools_into_prompt(a)
+        prompt = a.prompts[-1]
+        assert "mcp_list(" in prompt
+        assert "mcp_call(" not in prompt
+
+        b = _agent_with_mcp(registry=_Registry(["mcp_call"]))
+        b._mcp_manager = _FakeManager(server_list=[self._server([], instructions="")])
+        inject_mcp_tools_into_prompt(b)
+        prompt = b.prompts[-1]
+        assert "mcp_call(" in prompt
+        assert "mcp_list(" not in prompt
+
+    def test_listing_mode_is_independent_of_tool_doc_mode(self):
+        tool = {
+            "name": "read",
+            "description": "Read a file",
+            "input_schema": {
+                "properties": {"path": {"type": "string", "description": "file path"}},
+                "required": ["path"],
+            },
+        }
+        compact = _agent_with_mcp(mode="compact", tool_doc_mode="full")
+        compact._mcp_manager = _FakeManager(
+            server_list=[self._server([tool], instructions="")]
+        )
+        inject_mcp_tools_into_prompt(compact)
+        prompt = compact.prompts[-1]
+        assert "**read**" not in prompt
+        assert "`path`" not in prompt
+
+        full = _agent_with_mcp(mode="full", tool_doc_mode="brief")
+        full._mcp_manager = _FakeManager(
+            server_list=[self._server([tool], instructions="")]
+        )
+        inject_mcp_tools_into_prompt(full)
+        prompt = full.prompts[-1]
+        assert "**read**" in prompt
+        assert "`path`: string (required)" in prompt
+
+    def test_missing_config_defaults_to_compact(self):
+        prompts: list[str] = []
+        a = types.SimpleNamespace(
+            _mcp_manager=_FakeManager(
+                server_list=[
+                    {
+                        "name": "fs",
+                        "status": "connected",
+                        "tools": [{"name": "read", "description": "Read a file"}],
+                    }
+                ]
+            ),
+            set_system_prompt_section=lambda owner, content: prompts.append(content),
+        )
+        inject_mcp_tools_into_prompt(a)
+        assert "**read**" not in prompts[-1]
+        assert "mcp_list(" in prompts[-1]
 
 
 # ── disconnect failure path during connect cleanup (lines 60-61) ──

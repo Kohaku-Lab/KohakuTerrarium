@@ -745,9 +745,31 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "server": {
                 "type": "string",
                 "description": (
-                    "Optional MCP server name. Omit to list tools from "
-                    "every connected server."
+                    "Optional MCP server name. With tool: inspect that tool. "
+                    "Otherwise list its tools or scope query."
                 ),
+            },
+            "tool": {
+                "type": "string",
+                "description": "Tool name to inspect; requires server.",
+            },
+            "query": {
+                "type": "string",
+                "description": (
+                    "Search terms matched case-insensitively against server, "
+                    "tool name, and description (all words required)."
+                ),
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Pagination offset (default 0).",
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "Maximum items to return (default 10, max 50).",
             },
         },
     },

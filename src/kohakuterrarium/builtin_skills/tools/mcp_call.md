@@ -15,7 +15,7 @@ Invokes a named tool on a connected MCP server and returns its result.
 | --- | --- | --- | --- |
 | server | string | yes | Connected server name |
 | tool | string | yes | Tool name on that server |
-| arguments | object | no | Arguments for the tool |
+| args | object | no | Arguments for the tool |
 
 ## Behavior
 

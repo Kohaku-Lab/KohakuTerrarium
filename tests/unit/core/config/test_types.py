@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.config.types`."""
 
+import dataclasses
+
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
@@ -19,6 +21,11 @@ class TestDefaultFactories:
         b = InputConfig()
         a.options["x"] = 1
         assert b.options == {}
+
+    def test_mcp_tool_listing_is_last_to_keep_positional_slots(self):
+        fields = [f.name for f in dataclasses.fields(AgentConfig)]
+        assert fields[-1] == "mcp_tool_listing"
+        assert fields[:2] == ["name", "version"]
 
     def test_agent_config_lists_independent(self):
         a = AgentConfig(name="a")
@@ -71,6 +78,7 @@ class TestDataclassDefaults:
         assert c.version == "1.0"
         assert c.temperature == 0.7
         assert c.tool_doc_mode == "standard"
+        assert c.mcp_tool_listing == "compact"
         assert c.include_tools_in_prompt is True
         assert c.sanitize_orphan_tool_calls is True
         assert c.tool_format == "native"

@@ -24,7 +24,11 @@ from kohakuterrarium.core.config.types import (
     ToolConfigItem,
     TriggerConfig,
 )
-from kohakuterrarium.core.config.resolve import resolve_pwd_guard, resolve_tool_doc_mode
+from kohakuterrarium.core.config.resolve import (
+    resolve_mcp_tool_listing,
+    resolve_pwd_guard,
+    resolve_tool_doc_mode,
+)
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.output_wiring import parse_wiring_list
 from kohakuterrarium.modules.tool.doc_mode import validate_doc_mode
@@ -438,6 +442,7 @@ def _construct_agent_config(
         system_prompt_file=config_data.get("system_prompt_file"),
         prompt_context_files=config_data.get("prompt_context_files", {}),
         tool_doc_mode=resolve_tool_doc_mode(controller_data, config_data),
+        mcp_tool_listing=resolve_mcp_tool_listing(controller_data, config_data),
         include_tools_in_prompt=controller_data.get(
             "include_tools_in_prompt", config_data.get("include_tools_in_prompt", True)
         ),

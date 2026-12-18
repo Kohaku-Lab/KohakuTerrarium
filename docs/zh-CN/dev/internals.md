@@ -230,7 +230,7 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 
 `mcp/client.py:MCPClientManager.connect(cfg)` 会打开一个 stdio 或 HTTP MCP session，调用 `session.initialize()`，再通过 `list_tools` 查找可用工具，并将结果缓存到 `self._servers[name]`。`disconnect(name)` 负责清理。
 
-agent 启动时，MCP 连接完成后会调用 `_inject_mcp_tools_into_prompt()`，生成一个 “Available MCP Tools” 的 markdown 块，将每台 server、每个 tool 和参数集合列出来。agent 调用 MCP tool 时，不会直接连接 server，而是通过内建元工具 `mcp_call(server, tool, args)`。另外还有 `mcp_list`、`mcp_connect`、`mcp_disconnect`。
+agent 启动时，MCP 连接完成后会调用 `_inject_mcp_tools_into_prompt()`。默认（`mcp_tool_listing: compact`）会生成有界的 “Available MCP Tools” 区块，只包含每台已连线 server 的名称、instructions 首个非空行与发现指引；设为 `full` 可恢复旧版 server / 工具 / 参数清单。运行时的 `mcp_connect` / `mcp_disconnect` 会同步刷新同一区块。agent 调用 MCP tool 时，不会直接连接 server，而是通过内建元工具 `mcp_call(server, tool, args)`。另外还有 `mcp_list`、`mcp_connect`、`mcp_disconnect`。
 
 支持的传输方式包括 `stdio`（子进程 stdin/stdout）和 `streamable_http plus legacy http/sse`。
 

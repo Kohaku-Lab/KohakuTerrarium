@@ -39,6 +39,7 @@ class TestAgentConfigInDefaults:
         assert cfg.temperature == 0.7
         assert cfg.reasoning_effort == "medium"
         assert cfg.tool_doc_mode == "standard"
+        assert cfg.mcp_tool_listing == "compact"
         assert cfg.system_prompt == "You are a helpful assistant."
         # Collection fields default to fresh empty containers.
         assert cfg.tools == []
@@ -78,6 +79,10 @@ class TestAgentConfigInRequiredFields:
     def test_wrong_type_for_temperature_raises(self):
         with pytest.raises(ValidationError):
             AgentConfigIn(name="alice", temperature="hot")
+
+    def test_invalid_mcp_tool_listing_raises(self):
+        with pytest.raises(ValidationError):
+            AgentConfigIn(name="alice", mcp_tool_listing="verbose")
 
     def test_unknown_top_level_key_is_allowed(self):
         # extra="allow" — forward-compat keys must survive validation.

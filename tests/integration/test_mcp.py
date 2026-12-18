@@ -675,15 +675,67 @@ class TestMcpIntegration:
             "Connected to greeter (3 tools available): greet, shout, explode"
         )
 
-        # --- mcp_list (detailed view) renders the exact tool catalog ----
-        detail = await mcp_list._execute({"server": "greeter"}, context=ctx)
-        assert detail.error is None
-        detail_lines = detail.output.splitlines()
-        assert detail_lines[0] == "MCP server: greeter"
-        assert detail_lines[1] == "Tools (3):"
-        assert "  greet" in detail_lines
-        assert "  shout" in detail_lines
-        assert "  explode" in detail_lines
+        # --- mcp_list overview is bounded: servers only, no tool dump ---
+        overview = await mcp_list._execute({}, context=ctx)
+        assert overview.error is None
+        assert "Connected MCP servers:" in overview.output
+        assert "greeter (stdio, connected, 3 tools)" in overview.output
+        assert "Greet people by their first name" in overview.output
+        assert "greet —" not in overview.output
+        assert "Total: 1 servers, showing 1-1." in overview.output
+
+        # --- mcp_list(server=) lists bounded tool summaries ------------
+        listed = await mcp_list._execute({"server": "greeter"}, context=ctx)
+        assert listed.error is None
+        detail_lines = listed.output.splitlines()
+        assert detail_lines[0] == "MCP server: greeter (stdio, connected, 3 tools)"
+        assert "Total: 3 tools, showing 1-3." in listed.output
+        assert any(
+            ln.startswith("  - greet — Greet someone by name.") for ln in detail_lines
+        )
+        assert any(ln.startswith("  - shout —") for ln in detail_lines)
+        assert any(ln.startswith("  - explode —") for ln in detail_lines)
+        assert "Parameters:" not in listed.output
+
+        # --- mcp_list(server=, tool=) shows parameters and instructions --
+        tool_detail = await mcp_list._execute(
+            {"server": "greeter", "tool": "greet"}, context=ctx
+        )
+        assert tool_detail.error is None
+        assert "Tool: greet — Greet someone by name." in tool_detail.output
+        assert "  - name: string (required)" in tool_detail.output
+        assert "Server instructions:" in tool_detail.output
+        assert (
+            "Greet people by their first name; files are greeter:<path>."
+            in tool_detail.output
+        )
+        missing_arg = await mcp_list._execute({"tool": "greet"}, context=ctx)
+        assert "Missing 'server'" in missing_arg.error
+        missing_tool = await mcp_list._execute(
+            {"server": "greeter", "tool": "ghost"}, context=ctx
+        )
+        assert missing_tool.error == "Tool 'ghost' not found on server 'greeter'"
+
+        # --- mcp_list(query=) searches server/name/description cases ----
+        searched = await mcp_list._execute({"query": "GREET"}, context=ctx)
+        assert searched.error is None
+        assert "Total: 3 tools, showing 1-3." in searched.output
+        result_lines = [
+            ln for ln in searched.output.splitlines() if ln.startswith("  - ")
+        ]
+        assert result_lines[0].startswith("  - greeter / greet —")
+        scoped = await mcp_list._execute(
+            {"server": "greeter", "query": "upper"}, context=ctx
+        )
+        assert "greeter / shout — Return text uppercased." in scoped.output
+        assert "greeter / greet" not in scoped.output
+        paged = await mcp_list._execute({"query": "greeter", "limit": 1}, context=ctx)
+        assert "Total: 3 tools, showing 1-1." in paged.output
+        assert "Next page: offset=1 limit=1" in paged.output
+        no_match = await mcp_list._execute(
+            {"query": "definitely-not-a-tool"}, context=ctx
+        )
+        assert no_match.output == "No MCP tools matched 'definitely-not-a-tool'."
 
         # --- mcp_call runs a tool: exact result is the tool output ------
         called = await mcp_call._execute(
@@ -758,11 +810,17 @@ class TestMcpIntegration:
         assert overview.error is None
         ov_lines = overview.output.splitlines()
         assert ov_lines[0] == "Connected MCP servers:"
-        # Both servers + their tool inventories appear in the overview.
+        # Both servers appear; their tools stay out of the bounded overview.
         assert any("greeter (stdio, connected, 3 tools)" in ln for ln in ov_lines)
         assert any("math (stdio, connected, 1 tools)" in ln for ln in ov_lines)
-        assert any("- greet" in ln for ln in ov_lines)
-        assert any("- add" in ln for ln in ov_lines)
+        assert not any("  - greet" in ln for ln in ov_lines)
+        assert not any("  - add" in ln for ln in ov_lines)
+        assert "Total: 2 servers, showing 1-2." in overview.output
+        # Query finds a tool by its full description across servers.
+        found = await mcp_list._execute({"query": "integers"}, context=ctx)
+        assert any(
+            "math / add — Add two integers." in ln for ln in found.output.splitlines()
+        )
         # math is still callable alongside greeter.
         math_call = await mcp_call._execute(
             {"server": "math", "tool": "add", "args": {"a": 1, "b": 2}},
@@ -770,6 +828,38 @@ class TestMcpIntegration:
         )
         assert math_call.output == "3"
         await mcp_disconnect._execute({"server": "math"}, context=ctx)
+        after_math = await mcp_list._execute({}, context=ctx)
+        assert "math (" not in after_math.output
+        assert "greeter (stdio, connected, 3 tools)" in after_math.output
+
+        # --- a failed server stays visible with its error, but exposes
+        # no tools to listing, search, or detail -----------------------
+        broken = await mcp_connect._execute(
+            {
+                "name": "broken",
+                "transport": "stdio",
+                "command": "kt-mcp-command-that-does-not-exist",
+                "connect_timeout": 5,
+            },
+            context=ctx,
+        )
+        assert broken.error is not None
+        broken_overview = await mcp_list._execute({}, context=ctx)
+        assert "broken (stdio, error, 0 tools)" in broken_overview.output
+        assert "    Error:" in broken_overview.output
+        broken_listing = await mcp_list._execute({"server": "broken"}, context=ctx)
+        assert "No tools available: server is not connected." in broken_listing.output
+        broken_search = await mcp_list._execute(
+            {"server": "broken", "query": "anything"}, context=ctx
+        )
+        assert broken_search.output == (
+            "No MCP tools matched 'anything' on server 'broken'."
+        )
+        broken_detail = await mcp_list._execute(
+            {"server": "broken", "tool": "anything"}, context=ctx
+        )
+        assert "is not connected" in broken_detail.error
+        await mcp_disconnect._execute({"server": "broken"}, context=ctx)
 
         # mcp_disconnect with neither 'server' nor 'name' -> tool error.
         no_arg = await mcp_disconnect._execute({}, context=ctx)
@@ -879,17 +969,25 @@ class TestMcpIntegration:
                 "greet",
                 "shout",
             ]
-            # The MCP-owned section includes the connected server's catalog.
+            # Default startup listing is compact: server name + first
+            # instructions line + discovery guidance, without tool details.
             sys_prompt = agent.get_system_prompt()
             assert "## Available MCP Tools" in sys_prompt
-            assert "**greet**" in sys_prompt
+            assert (
+                "- greeter — Greet people by their first name; "
+                "files are greeter:<path>." in sys_prompt
+            )
+            assert "**greet**" not in sys_prompt
+            assert "`name`: string" not in sys_prompt
+            assert "mcp_list(" in sys_prompt
+            assert "mcp_call(" in sys_prompt
             agent.update_system_prompt("PUBLIC-RUNTIME-CONTEXT")
             apply_managed_section(agent, "CURRENT-GRAPH")
             agent._inject_mcp_tools_into_prompt()
             agent.refresh_system_prompt()
             refreshed = agent.get_system_prompt()
             assert refreshed.count("## Available MCP Tools") == 1
-            assert refreshed.count("**greet**") == 1
+            assert refreshed.count("- greeter —") == 1
             assert "CURRENT-GRAPH" in refreshed
             assert "PUBLIC-RUNTIME-CONTEXT" in refreshed
 
@@ -913,17 +1011,127 @@ class TestMcpIntegration:
             prompt = agent.get_system_prompt()
             assert prompt.count("## Available MCP Tools") == 1
             assert (
-                "### Server: greeter\n"
-                "Greet people by their first name; files are greeter:<path>.\n"
-                "- **greet**" in prompt
+                "- greeter — Greet people by their first name; "
+                "files are greeter:<path>." in prompt
             )
+            assert "**greet**" not in prompt
             assert prompt.count("PUBLIC-RUNTIME-CONTEXT") == 1
             assert "CURRENT-GRAPH" not in prompt
-            await agent._mcp_manager.disconnect("greeter")
-            agent._inject_mcp_tools_into_prompt()
+
+            # Runtime meta-tool connect/disconnect keep the compact section
+            # in sync without an explicit prompt injection.
+            tool_ctx = ToolContext(
+                agent_name="mcp-creature",
+                session=Session(key="mcp-creature"),
+                working_dir=workdir,
+                agent=agent,
+            )
+            mcp_disconnect = get_builtin_tool("mcp_disconnect")
+            mcp_connect = get_builtin_tool("mcp_connect")
+            disconnected = await mcp_disconnect._execute(
+                {"server": "greeter"}, context=tool_ctx
+            )
+            assert disconnected.error is None
             assert "## Available MCP Tools" not in agent.get_system_prompt()
             assert "greeter:<path>" not in agent.get_system_prompt()
             assert "PUBLIC-RUNTIME-CONTEXT" in agent.get_system_prompt()
+
+            server_args = {
+                "transport": "stdio",
+                "command": sys.executable,
+                "args": [str(server_path)],
+                "connect_timeout": 45,
+            }
+            reconnected = await mcp_connect._execute(
+                {**server_args, "name": "greeter"}, context=tool_ctx
+            )
+            assert reconnected.error is None
+            assert (
+                "- greeter — Greet people by their first name; "
+                "files are greeter:<path>." in agent.get_system_prompt()
+            )
+            assert "**greet**" not in agent.get_system_prompt()
+            assert "Use mcp_list() to discover tools" in agent.get_system_prompt()
+
+            # Turning a tool off at runtime refreshes the managed MCP
+            # section's guidance without recursive refreshes.
+            refresh_calls: list[int] = []
+            original_refresh = agent.refresh_system_prompt
+
+            def counting_refresh():
+                refresh_calls.append(1)
+                original_refresh()
+
+            agent.refresh_system_prompt = counting_refresh
+            agent.set_tool_enabled("mcp_list", False)
+            assert len(refresh_calls) == 1
+            agent.refresh_system_prompt = original_refresh
+            disabled_prompt = agent.get_system_prompt()
+            assert "Use mcp_list() to discover tools" not in disabled_prompt
+            assert "- greeter —" in disabled_prompt
+            assert "Use mcp_call(server=<server>" in disabled_prompt
+            agent.set_tool_enabled("mcp_list", True)
+            enabled_prompt = agent.get_system_prompt()
+            assert "Use mcp_list() to discover tools" in enabled_prompt
+
+            # Full mode restores the legacy startup listing independently
+            # of tool_doc_mode.
+            agent.config.tool_doc_mode = "brief"
+            agent.config.mcp_tool_listing = "full"
+            agent._inject_mcp_tools_into_prompt()
+            full_prompt = agent.get_system_prompt()
+            assert full_prompt.count("## Available MCP Tools") == 1
+            assert (
+                "### Server: greeter\n"
+                "Greet people by their first name; files are greeter:<path>.\n"
+                "- **greet**" in full_prompt
+            )
+            assert "`name`: string (required)" in full_prompt
+            assert "PUBLIC-RUNTIME-CONTEXT" in full_prompt
+
+            agent.config.mcp_tool_listing = "compact"
+            agent._inject_mcp_tools_into_prompt()
+            assert "**greet**" not in agent.get_system_prompt()
+            assert (
+                "- greeter — Greet people by their first name; "
+                "files are greeter:<path>." in agent.get_system_prompt()
+            )
+            original = agent.get_system_prompt()
+            agent.update_system_prompt(original, replace=True)
+            agent.refresh_system_prompt()
+            assert agent.get_system_prompt() == original
+
+            custom = "## Available MCP Tools\nUser notes"
+            agent.update_system_prompt(custom, replace=True)
+            apply_managed_section(agent, "NEW-GRAPH")
+            graph_prompt = agent.get_system_prompt()
+            assert graph_prompt.startswith(custom)
+            assert "NEW-GRAPH" in graph_prompt
+            assert "greeter:<path>" not in graph_prompt
+            missing = await mcp_disconnect._execute(
+                {"server": "missing"}, context=tool_ctx
+            )
+            assert missing.error
+            assert agent.get_system_prompt() == graph_prompt
+
+            added = await mcp_connect._execute(
+                {**server_args, "name": "second"}, context=tool_ctx
+            )
+            assert not added.error
+            assert "- second —" in agent.get_system_prompt()
+            assert "- greeter —" in agent.get_system_prompt()
+            agent.update_system_prompt(custom, replace=True)
+            removed = await mcp_disconnect._execute(
+                {"server": "second"}, context=tool_ctx
+            )
+            assert not removed.error
+            assert "- second —" not in agent.get_system_prompt()
+            assert "- greeter —" in agent.get_system_prompt()
+            last = await mcp_disconnect._execute(
+                {"server": "greeter"}, context=tool_ctx
+            )
+            assert not last.error
+            assert agent.get_system_prompt() == custom
 
         # Engine __aexit__ stopped the creature; the manager's servers
         # were connected for the whole run.
