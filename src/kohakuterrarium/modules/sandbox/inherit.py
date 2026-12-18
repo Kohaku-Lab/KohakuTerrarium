@@ -4,6 +4,7 @@ A child starts from its parent's options. What the child's own config sets
 can tighten an axis and never loosen one.
 """
 
+import os
 from typing import Any, Callable
 
 from kohakuterrarium.modules.sandbox.profile import SandboxProfile
@@ -30,6 +31,14 @@ def _tighter(axis: str, first: Any, second: Any) -> Any:
     return order[min(order.index(first), order.index(second))]
 
 
+def _anchored(path: Any, base: str) -> str:
+    """``path`` unchanged when absolute or home-relative, else under ``base``."""
+    text = os.path.expandvars(str(path))
+    if text.startswith("~") or os.path.isabs(text):
+        return text
+    return os.path.normpath(os.path.join(base, text))
+
+
 def _merged(first: Any, second: Any) -> list[str]:
     return list(dict.fromkeys([*(first or []), *(second or [])]))
 
@@ -41,12 +50,16 @@ def child_options(
     parent_profile: SandboxProfile,
     child_profile: SandboxProfile,
     parent_may_write: Callable[[str], bool],
+    parent_dir: str,
+    child_dir: str,
 ) -> dict[str, Any]:
     """``parent``'s options with ``configured`` applied where it is tighter.
 
     ``configured`` is what the child's own config sets, ``child_profile`` the
-    profile those settings resolve to. ``parent_may_write`` judges each
-    ``fs_write_allow`` path the child asks for.
+    profile those settings resolve to. A relative ``fs_write_allow`` entry is
+    made absolute against the directory of the creature that wrote it, so it
+    names the same place for both; ``parent_may_write`` then judges each path
+    the child asks for.
     """
     options = dict(parent)
     options["enabled"] = True
@@ -61,9 +74,10 @@ def child_options(
             options[axis] = _tighter(axis, parent[axis], configured[axis])
     for key in MERGED_LISTS:
         options[key] = _merged(parent.get(key), configured.get(key))
+    asked = [_anchored(p, child_dir) for p in configured.get("fs_write_allow") or []]
     options["fs_write_allow"] = _merged(
-        parent.get("fs_write_allow"),
-        [p for p in configured.get("fs_write_allow") or [] if parent_may_write(p)],
+        [_anchored(p, parent_dir) for p in parent.get("fs_write_allow") or []],
+        [path for path in asked if parent_may_write(path)],
     )
     options["locked"] = bool(parent.get("locked") or configured.get("locked"))
     _narrow_allowlist(options, parent, configured)

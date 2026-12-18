@@ -1,5 +1,10 @@
 """Unit tests for :mod:`kohakuterrarium.modules.sandbox.inherit`."""
 
+import os
+import sys
+
+import pytest
+
 from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.presets import READ_ONLY, SHELL, WORKSPACE
 
@@ -27,6 +32,8 @@ def _child(configured, child_profile=WORKSPACE, parent=PARENT, may_write=False):
         parent_profile=WORKSPACE,
         child_profile=child_profile,
         parent_may_write=lambda path: may_write,
+        parent_dir="/work/lead",
+        child_dir="/work/kid",
     )
 
 
@@ -103,3 +110,32 @@ class TestChildOptions:
 
     def test_an_unknown_level_keeps_the_parents_value(self):
         assert _child({"backend": "strange"})["backend"] == "auto"
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX path literals")
+    def test_relative_write_exceptions_name_the_same_place_for_both(self):
+        parent = {**PARENT, "fs_write_allow": ["build", "~/.ssh/sockets", "/abs"]}
+        asked = []
+
+        def may_write(path):
+            asked.append(path)
+            return True
+
+        got = child_options(
+            parent,
+            {"fs_write_allow": ["out", "../lead/x", "$HOME/y"]},
+            parent_profile=WORKSPACE,
+            child_profile=WORKSPACE,
+            parent_may_write=may_write,
+            parent_dir="/work/lead",
+            child_dir="/work/kid",
+        )
+        home = os.path.expandvars("$HOME/y")
+        assert asked == ["/work/kid/out", "/work/lead/x", home]
+        assert got["fs_write_allow"] == [
+            "/work/lead/build",
+            "~/.ssh/sockets",
+            "/abs",
+            "/work/kid/out",
+            "/work/lead/x",
+            home,
+        ]

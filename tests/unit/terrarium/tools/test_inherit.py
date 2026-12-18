@@ -12,6 +12,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginLockedError
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.tools.inherit import (
+    child_working_dir,
     child_workspace_refusal,
     inherit_plugin_options,
 )
@@ -47,7 +48,7 @@ class TestInheritPluginOptions:
         )
         child = _agent("kid", SandboxPlugin(), _Quiet())
 
-        assert await inherit_plugin_options(parent, child) == ["sandbox"]
+        assert await inherit_plugin_options(parent, child, "/kid") == ["sandbox"]
 
         assert _sandbox_of(child).options == _sandbox_of(parent).options
         assert _sandbox_of(child).refuses_disable() is True
@@ -59,7 +60,7 @@ class TestInheritPluginOptions:
         parent = _agent("lead", SandboxPlugin())
         child = _agent("kid", SandboxPlugin(), disabled=["sandbox"])
 
-        await inherit_plugin_options(parent, child)
+        await inherit_plugin_options(parent, child, "/kid")
 
         assert child.plugins.is_enabled("sandbox") is True
         selection = [v for k, v in child.session_store.state.items() if "plugin" in k]
@@ -74,7 +75,7 @@ class TestInheritPluginOptions:
             config_plugins=[spec],
         )
 
-        await inherit_plugin_options(parent, child)
+        await inherit_plugin_options(parent, child, "/kid")
 
         options = _sandbox_of(child).options
         assert options["network"] == "deny"
@@ -85,9 +86,9 @@ class TestInheritPluginOptions:
         before = dict(_sandbox_of(child).options)
 
         off = _agent("lead", SandboxPlugin(), disabled=["sandbox"])
-        assert await inherit_plugin_options(off, child) == []
-        assert await inherit_plugin_options(_agent("lead"), child) == []
-        assert await inherit_plugin_options(SimpleNamespace(), child) == []
+        assert await inherit_plugin_options(off, child, "/kid") == []
+        assert await inherit_plugin_options(_agent("lead"), child, "/kid") == []
+        assert await inherit_plugin_options(SimpleNamespace(), child, "/kid") == []
 
         assert _sandbox_of(child).options == before
         assert child.session_store.state == {}
@@ -95,15 +96,15 @@ class TestInheritPluginOptions:
     async def test_a_child_that_cannot_run_the_plugin_is_an_error(self):
         parent = _agent("lead", SandboxPlugin())
         with pytest.raises(KeyError, match="no 'sandbox' plugin"):
-            await inherit_plugin_options(parent, _agent("kid", _Quiet()))
+            await inherit_plugin_options(parent, _agent("kid", _Quiet()), "/kid")
         with pytest.raises(KeyError, match="no 'sandbox' plugin"):
-            await inherit_plugin_options(parent, SimpleNamespace())
+            await inherit_plugin_options(parent, SimpleNamespace(), "/kid")
 
     async def test_a_child_locked_by_its_own_config_refuses_other_options(self):
         parent = _agent("lead", SandboxPlugin(fs_deny=["~/secret"]))
         child = _agent("kid", SandboxPlugin(locked=True))
         with pytest.raises(PluginLockedError):
-            await inherit_plugin_options(parent, child)
+            await inherit_plugin_options(parent, child, "/kid")
 
 
 class TestChildWorkspaceRefusal:
@@ -123,3 +124,25 @@ class TestChildWorkspaceRefusal:
         assert child_workspace_refusal(_agent("lead", _Quiet()), str(tmp_path)) is None
         assert child_workspace_refusal(SimpleNamespace(), str(tmp_path)) is None
         assert child_workspace_refusal(_agent("lead", SandboxPlugin()), "") is None
+
+
+class TestChildWorkingDir:
+    def test_a_relative_folder_is_taken_from_the_parents(self, tmp_path):
+        (tmp_path / "lead").mkdir()
+        lead = str(tmp_path / "lead")
+        real = tmp_path.resolve()
+        assert child_working_dir(lead, "sub") == str(real / "lead" / "sub")
+        assert child_working_dir(lead, "../other") == str(real / "other")
+        assert child_working_dir(lead, str(tmp_path / "abs")) == str(real / "abs")
+        assert child_working_dir(lead, "") == ""
+
+    def test_a_symlink_is_resolved_before_anyone_judges_it(self, tmp_path):
+        target = tmp_path / "target"
+        target.mkdir()
+        link = tmp_path / "lead" / "link"
+        link.parent.mkdir()
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except OSError:
+            pytest.skip("symlinks unavailable")
+        assert child_working_dir(str(link.parent), "link") == str(target.resolve())

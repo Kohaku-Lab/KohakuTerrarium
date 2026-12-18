@@ -885,7 +885,9 @@ class TestSpawnInheritsPluginPolicies:
         monkeypatch.setattr(lifecycle_mod, "inherit_plugin_options", inherit)
         r = await tool_cls()._execute({ref_key: "./c"})
         assert not r.error, r.error
-        inherit.assert_awaited_once_with(gctx.caller.agent, child.agent)
+        inherit.assert_awaited_once_with(gctx.caller.agent, child.agent, "")
+        assert gctx.engine.add_creature.call_args.kwargs["start"] is False
+        gctx.engine.start.assert_awaited_once_with(child)
         gctx.engine.remove_creature.assert_not_awaited()
 
     async def test_a_child_that_cannot_take_them_is_removed(
@@ -901,5 +903,27 @@ class TestSpawnInheritsPluginPolicies:
         r = await tool_cls()._execute({ref_key: "./c", "task": "go"})
         assert "could not take its parent's plugin policies and was removed" in r.error
         gctx.engine.remove_creature.assert_awaited_once_with(child, split=False)
+        gctx.engine.start.assert_not_awaited()
         child.agent._process_event.assert_not_awaited()
         assert gctx.engine.emitted == []
+
+    async def test_the_working_directory_is_resolved_once_for_check_and_spawn(
+        self, monkeypatch, tool_cls, ref_key, tmp_path
+    ):
+        gctx = _gctx()
+        self._spawned(monkeypatch, gctx)
+        gctx.caller.agent.executor = SimpleNamespace(_working_dir=tmp_path / "lead")
+        judged = []
+        monkeypatch.setattr(
+            lifecycle_mod,
+            "child_workspace_refusal",
+            lambda agent, pwd: judged.append(pwd),
+        )
+        inherit = AsyncMock(return_value=[])
+        monkeypatch.setattr(lifecycle_mod, "inherit_plugin_options", inherit)
+        r = await tool_cls()._execute({ref_key: "./c", "pwd": "../other/./x"})
+        assert not r.error, r.error
+        expected = str((tmp_path / "other" / "x").resolve())
+        assert judged == [expected]
+        assert gctx.engine.add_creature.call_args.kwargs["pwd"] == expected
+        assert inherit.await_args.args[2] == expected

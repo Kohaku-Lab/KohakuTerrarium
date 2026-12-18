@@ -1,5 +1,7 @@
 """Pass a spawning creature's plugin policies on to the creature it spawns."""
 
+import os
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
@@ -12,6 +14,16 @@ def _enabled_plugins(agent: Any) -> list[Any]:
         return []
     names = [p["name"] for p in manager.list_plugins() if p.get("enabled")]
     return [plugin for name in names if (plugin := manager.get_plugin(name))]
+
+
+def child_working_dir(parent_dir: str, pwd: str) -> str:
+    """``pwd`` as an absolute, symlink-free path; relative to ``parent_dir``."""
+    if not pwd:
+        return ""
+    path = Path(os.path.expandvars(pwd)).expanduser()
+    if not path.is_absolute():
+        path = Path(parent_dir or ".") / path
+    return str(path.resolve())
 
 
 def child_workspace_refusal(parent_agent: Any, pwd: str) -> str | None:
@@ -37,16 +49,21 @@ def _configured_options(agent: Any, plugin_name: str) -> dict[str, Any]:
     return configured
 
 
-async def inherit_plugin_options(parent_agent: Any, child_agent: Any) -> list[str]:
+async def inherit_plugin_options(
+    parent_agent: Any, child_agent: Any, working_dir: str
+) -> list[str]:
     """Apply every option set a parent plugin passes on; return their names.
 
-    Raises when the child cannot take one, so the caller can undo the spawn.
+    ``working_dir`` is the child's absolute working directory. Raises when
+    the child cannot take an option set, so the caller can undo the spawn.
     """
     inherited: list[str] = []
     manager = getattr(child_agent, "plugins", None)
     for plugin in _enabled_plugins(parent_agent):
         name = plugin.name
-        options = plugin.options_for_child(_configured_options(child_agent, name))
+        options = plugin.options_for_child(
+            _configured_options(child_agent, name), working_dir
+        )
         if options is None:
             continue
         if manager is None or manager.get_plugin(name) is None:

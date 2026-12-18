@@ -352,11 +352,14 @@ class BasePlugin(UIOwnerMixin):
         """Whether a runtime working-directory switch must be refused."""
         return False
 
-    def options_for_child(self, configured: dict[str, Any]) -> dict[str, Any] | None:
+    def options_for_child(
+        self, configured: dict[str, Any], working_dir: str
+    ) -> dict[str, Any] | None:
         """Options a creature spawned by this plugin's host must run it with.
 
-        ``configured`` holds what the child's own config sets for this plugin.
-        ``None`` passes nothing on and leaves the child as its config made it.
+        ``configured`` holds what the child's own config sets for this plugin,
+        ``working_dir`` the absolute directory the child works in. ``None``
+        passes nothing on and leaves the child as its config made it.
         """
         return None
 
