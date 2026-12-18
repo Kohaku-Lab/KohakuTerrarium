@@ -51,6 +51,9 @@ Positional：
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui` | 自動 | 互動模式。TTY 上預設 `cli`，非 TTY 預設 `plain`。 |
+| `--task` | str |（無）| 讓一個 creature 對這段輸入執行單一回合後結束。見下文。 |
+| `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
+| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務。 |
 
 行為：
 
@@ -58,6 +61,21 @@ Positional：
 - 除非有 `--no-session`，會在 `~/.kohakuterrarium/sessions/` 自動建一個 `.kohakutr` 工作階段。
 - 離開時會印 `kt resume <name>` 提示。
 - 在 Rich CLI 模式下，Ctrl+C 會中斷目前 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）會乾淨退出。
+
+執行一個任務後結束（`--task` / `--task-file`）：
+
+```bash
+kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
+  --no-session --task-file task.md > result.md
+```
+
+- creature 把輸入當作一個回合執行（包含工具與子代理），回合結束後行程結束。
+- stdout 只輸出回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
+  預設輸出不會掛載。
+- 結束碼：`0` 回合完成；`1` 回合失敗（或 creature 無法啟動，包括模型沒有憑證）；
+  `124` `--task-timeout` 逾時；`130` 被中斷；`2` 參數不可用。
+- 只執行單一 creature：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
+- 回合結束時仍在執行的背景工作會隨行程一起停止。
 
 ### `kt resume`
 

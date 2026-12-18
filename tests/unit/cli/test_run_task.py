@@ -1,0 +1,196 @@
+"""``kt run --task``: one creature, one turn, then exit."""
+
+import io
+
+import pytest
+import yaml
+
+from kohakuterrarium.cli import _main as cli_main
+from kohakuterrarium.cli import run
+from kohakuterrarium.core.turn import TurnResult
+
+
+def _creature_dir(root, name="worker", input_type="none", output_type="none"):
+    folder = root / name
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "name": name,
+                "system_prompt": f"You are {name}.",
+                "llm_profile": "codex/gpt-6-astra",
+                "input": {"type": input_type},
+                "output": {"type": output_type},
+                "include_tools_in_prompt": False,
+                "include_hints_in_prompt": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    return folder
+
+
+class _Agent:
+    def __init__(self, result):
+        self.result = result
+        self.calls = []
+
+    async def run(self, content, **kwargs):
+        self.calls.append((content, kwargs))
+        return self.result
+
+
+class TestRunTask:
+    def test_the_reply_is_the_only_thing_on_stdout(self, tmp_path, capsys):
+        folder = _creature_dir(tmp_path)
+        code = run.run_agent_cli(
+            str(folder), "ERROR", session=None, task="say hi", log_stderr="off"
+        )
+        out = capsys.readouterr()
+        assert code == 0
+        assert out.out == "OK\n"
+
+    def test_a_terminal_input_is_left_unmounted(self, tmp_path, capsys, monkeypatch):
+        monkeypatch.setattr("sys.stdin", io.StringIO("typed by nobody\n"))
+        folder = _creature_dir(tmp_path, input_type="cli")
+        code = run.run_agent_cli(
+            str(folder), "ERROR", session=None, task="say hi", log_stderr="off"
+        )
+        assert code == 0
+        assert capsys.readouterr().out == "OK\n"
+
+    def test_a_creature_that_prints_its_output_says_the_reply_once(
+        self, tmp_path, capsys
+    ):
+        folder = _creature_dir(tmp_path, output_type="stdout")
+        code = run.run_agent_cli(
+            str(folder), "ERROR", session=None, task="say hi", log_stderr="off"
+        )
+        assert code == 0
+        assert capsys.readouterr().out == "OK\n"
+
+    def test_a_saved_session_is_announced_on_stderr(self, tmp_path, capsys):
+        folder = _creature_dir(tmp_path)
+        session = tmp_path / "task.kohakutr"
+        code = run.run_agent_cli(
+            str(folder), "ERROR", session=str(session), task="hi", log_stderr="off"
+        )
+        out = capsys.readouterr()
+        assert code == 0
+        assert out.out == "OK\n"
+        assert "Session saved" in out.err
+        assert session.exists()
+
+    async def test_the_task_is_sent_as_one_turn_with_the_timeout(self, capsys):
+        agent = _Agent(TurnResult(status="ok", text="done"))
+        assert await run._run_task(agent, "do it", 30.0) == 0
+        assert agent.calls == [
+            ("do it", {"timeout": 30.0, "source": "task", "raise_on_error": False})
+        ]
+        assert capsys.readouterr().out == "done\n"
+
+    @pytest.mark.parametrize(
+        ("result", "code", "message"),
+        [
+            (TurnResult(status="error", text="partial", error="boom"), 1, "boom"),
+            (TurnResult(status="error"), 1, "error"),
+            (TurnResult(status="timeout", text="partial"), 124, "timeout"),
+        ],
+    )
+    async def test_a_failed_turn_exits_non_zero_and_keeps_what_was_said(
+        self, capsys, result, code, message
+    ):
+        assert await run._run_task(_Agent(result), "do it", None) == code
+        out = capsys.readouterr()
+        assert out.out == ("partial\n" if result.text else "")
+        assert out.err == f"Error: {message}\n"
+
+    @pytest.mark.parametrize(
+        ("task", "mode", "recipe", "expected"),
+        [
+            ("  \n", None, False, "--task needs a non-empty task"),
+            ("go", "cli", False, "drop --mode cli"),
+            ("go", "tui", False, "drop --mode tui"),
+            ("go", None, True, "not a recipe"),
+        ],
+    )
+    def test_arguments_a_task_cannot_run_with_are_refused_before_anything_starts(
+        self, tmp_path, capsys, monkeypatch, task, mode, recipe, expected
+    ):
+        started = []
+        monkeypatch.setattr(run, "_looks_like_recipe", lambda path: recipe)
+        monkeypatch.setattr(run, "_run", lambda *a, **k: started.append(1))
+        code = run.run_agent_cli(
+            str(_creature_dir(tmp_path)), "ERROR", io_mode=mode, task=task
+        )
+        out = capsys.readouterr()
+        assert code == 2
+        assert expected in out.err
+        assert out.out == ""
+        assert started == []
+
+    def test_a_run_that_cannot_start_reports_on_stderr(
+        self, tmp_path, capsys, monkeypatch
+    ):
+        async def broken(*args, **kwargs):
+            raise RuntimeError("no model")
+
+        monkeypatch.setattr(run, "_run", broken)
+        folder = str(_creature_dir(tmp_path))
+        assert run.run_agent_cli(folder, "ERROR", task="go", log_stderr="off") == 1
+        out = capsys.readouterr()
+        assert (out.out, out.err) == ("", "Error: no model\n")
+        assert run.run_agent_cli(folder, "ERROR", log_stderr="off") == 1
+        assert capsys.readouterr().out == "Error: no model\n"
+
+    def test_an_interrupt_is_exit_130(self, tmp_path, capsys, monkeypatch):
+        async def interrupted(*args, **kwargs):
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(run, "_run", interrupted)
+        folder = str(_creature_dir(tmp_path))
+        assert run.run_agent_cli(folder, "ERROR", task="go", log_stderr="off") == 130
+        assert capsys.readouterr().out == ""
+        assert run.run_agent_cli(folder, "ERROR", log_stderr="off") == 0
+
+
+class TestTaskArguments:
+    def _parse(self, *argv):
+        return cli_main._build_parser().parse_args(["run", "creature", *argv])
+
+    def test_task_text_comes_from_the_flag_a_file_or_stdin(self, tmp_path, monkeypatch):
+        assert cli_main._task_input(self._parse()) is None
+        assert cli_main._task_input(self._parse("--task", "go")) == "go"
+        path = tmp_path / "task.md"
+        path.write_text("from a file\n", encoding="utf-8")
+        assert cli_main._task_input(self._parse("--task-file", str(path))) == (
+            "from a file\n"
+        )
+        monkeypatch.setattr("sys.stdin", io.StringIO("piped"))
+        assert cli_main._task_input(self._parse("--task-file", "-")) == "piped"
+
+    def test_task_and_task_file_exclude_each_other(self, capsys):
+        with pytest.raises(SystemExit):
+            self._parse("--task", "go", "--task-file", "x")
+        capsys.readouterr()
+
+    def test_the_task_and_its_timeout_reach_the_run(self, monkeypatch):
+        seen = {}
+        monkeypatch.setattr(
+            cli_main, "run_agent_cli", lambda *a, **k: seen.update(k) or 0
+        )
+        monkeypatch.setattr(cli_main, "take_next_session", lambda: None)
+        args = self._parse("--task", "go", "--task-timeout", "90", "--no-session")
+        assert cli_main._dispatch_run(args) == 0
+        assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
+        assert seen["session"] is None
+
+    def test_an_unreadable_task_file_stops_before_the_run(
+        self, tmp_path, capsys, monkeypatch
+    ):
+        monkeypatch.setattr(
+            cli_main, "run_agent_cli", lambda *a, **k: pytest.fail("ran")
+        )
+        args = self._parse("--task-file", str(tmp_path / "missing.md"))
+        assert cli_main._dispatch_run(args) == 2
+        assert "cannot read the task" in capsys.readouterr().err

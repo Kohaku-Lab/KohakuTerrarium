@@ -59,6 +59,9 @@ Flags:
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui` | auto | Interaction mode. Defaults to `cli` on TTY, `plain` otherwise. |
+| `--task` | str | (none) | Run one creature on this input for a single turn and exit. See below. |
+| `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long. |
 
 Behaviour:
 
@@ -68,6 +71,26 @@ Behaviour:
   extension `.kohakutr` unless `--no-session` is set.
 - On exit, prints a `kt resume <name>` hint.
 - In Rich CLI mode, Ctrl+C interrupts the current turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to shut down cleanly.
+
+One task, then exit (`--task` / `--task-file`):
+
+```bash
+kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
+  --no-session --task-file task.md > result.md
+```
+
+- The creature runs the input as one turn, tools and sub-agents included,
+  and the process exits when the turn ends.
+- The reply is the only thing written to stdout. Logs, errors and the
+  session hint go to stderr. The creature's configured input and default
+  output are not mounted.
+- Exit code: `0` the turn completed, `1` it failed (or the creature could
+  not start, including a model with no credentials), `124` `--task-timeout`
+  expired, `130` interrupted, `2` unusable arguments.
+- Runs a single creature: not combinable with a recipe or with
+  `--mode cli|tui|ktui`.
+- Background jobs still running when the turn ends are stopped with the
+  process.
 
 ### `kt resume`
 
