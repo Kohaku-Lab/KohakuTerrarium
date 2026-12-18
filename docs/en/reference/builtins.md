@@ -245,6 +245,13 @@ Delegates to skill manifests under
 
 - Args: `target` (tool or sub-agent name).
 
+**`skill`**: Browse, search, or load a procedural skill. Omit `name` to browse
+or pass `query` to search model-discoverable names and descriptions without
+loading bodies; pass `name` with optional `arguments` to invoke. Direct.
+
+- Args: `name`, `arguments`, `query`, `offset` (default 0), `limit` (default 10,
+  maximum 50).
+
 **`stop_task`**: Cancel a running background task or trigger by id. Direct.
 
 - Args: `job_id` (job id from any tool call; or the trigger id returned by `add_timer`/`watch_channel`/`add_schedule`).

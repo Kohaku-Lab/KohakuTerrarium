@@ -169,6 +169,16 @@ in tool calls. Explicit project-relative paths still refer to the project;
 loading a skill does not change the working directory. `/skill show <name>`
 displays the same guidance. Supporting files are read only when needed.
 
+The `skill` tool also discovers skills without loading a body. Call `skill()`
+to browse enabled model-discoverable skills, or `skill(query="...")` to match
+every whitespace-separated word against full names and descriptions
+(case-insensitive; exact name matches rank first). Hidden and disabled skills
+are omitted, entries keep full names on one line beside a capped description,
+include the total count and a next-page call, and `offset` (default 0) /
+`limit` (default 10, maximum 50) page the results.
+Pass `name` with optional `arguments` to invoke a skill. When the prompt skill
+index omits entries, its overflow notice points to browse and search.
+
 Skills with matching `paths` filters also add a short working-directory hint.
 That hint stays identical through the user's tool calls and background
 completions, preserving the history prefix for incremental Responses requests.

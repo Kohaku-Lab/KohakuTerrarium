@@ -322,8 +322,28 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Optional user/task arguments to pass along to the skill",
             },
+            "query": {
+                "type": "string",
+                "description": (
+                    "Search skill names and descriptions without loading bodies; "
+                    "omit name to browse or search available skills"
+                ),
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": (
+                    "Starting result index for browsing or searching (default: 0)"
+                ),
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "Maximum results per page (default: 10, max: 50)",
+            },
         },
-        "required": ["name"],
+        "required": [],
     },
     "search_memory": {
         "type": "object",

@@ -184,6 +184,10 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`target`（工具或子代理名称）。
 
+ **`skill`**：浏览、搜索或载入过程式 skill。省略 `name` 时浏览，传入 `query` 时按名称与描述搜索模型可发现的 skill（不加载正文）；传入 `name` 与可选 `arguments` 时调用。直接执行。
+
+- 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
+
  **`stop_task`**：依 id 取消正在执行的后台任务或 trigger。直接执行。
 
 - 参数：`job_id`（任一工具调用返回的 job id；或 `add_timer`/`watch_channel`/`add_schedule` 返回的 trigger ID）。
