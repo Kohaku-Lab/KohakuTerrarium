@@ -48,18 +48,15 @@ class SkillTool(BaseTool):
             return ToolResult(error="No procedural skill registry is available.")
 
         name = str(args.get("name") or "").strip()
+        if not name:
+            name = str(args.get("content") or "").strip()
         query = str(args.get("query") or "").strip()
-        content = str(args.get("content") or "").strip()
         arguments = str(args.get("arguments") or args.get("args") or "").strip()
 
         if name and query:
             return ToolResult(error="Provide either name or query, not both.")
         if arguments and not name:
             return ToolResult(error="Provide a skill name when passing arguments.")
-        if content and query:
-            return ToolResult(error="Provide either query or content, not both.")
-        if not name and content:
-            name = content
 
         if name:
             command_args = name if not arguments else f"{name} {arguments}"

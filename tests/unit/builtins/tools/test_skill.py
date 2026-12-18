@@ -7,6 +7,9 @@ from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.builtins.tools.skill import SkillTool
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.parsing.patterns import ParserConfig
+from kohakuterrarium.parsing.state_machine import StreamParser
 from kohakuterrarium.skills.discovery import load_skill_from_path
 from kohakuterrarium.skills.registry import Skill, SkillRegistry
 
@@ -90,6 +93,16 @@ async def test_tool_invokes_known_skill_with_arguments_and_legacy_content(tmp_pa
     assert "STEP 1" in legacy.output
     assert "Arguments: prod" in legacy.output
 
+    for fmt, text in (
+        (XML_FORMAT, '<skill arguments="prod">deploy</skill>'),
+        (BRACKET_FORMAT, "[/skill]\n@@arguments=prod\ndeploy\n[skill/]"),
+    ):
+        parser = StreamParser(ParserConfig(known_tools={"skill"}, tool_format=fmt))
+        (call,) = [*parser.feed(text), *parser.flush()]
+        parsed = await SkillTool().execute(call.args, context)
+        assert not parsed.error
+        assert parsed.output == result.output
+
     hidden = await SkillTool().execute({"name": "hidden"}, context)
     assert not hidden.error
     assert "HIDDEN-BODY" in hidden.output
@@ -123,10 +136,10 @@ async def test_conflicting_and_orphan_arguments_are_rejected(tmp_path):
     assert body_query.error is not None
     assert "query" in body_query.error
 
-    legacy = await SkillTool().execute({"content": "deploy prod"}, context)
-    assert not legacy.error
-    assert "STEP 1" in legacy.output
-    assert "Arguments: prod" in legacy.output
+    blank_name = await SkillTool().execute(
+        {"name": " ", "content": "deploy", "query": "deploy"}, context
+    )
+    assert blank_name.error and "query" in blank_name.error
 
 
 async def test_loader_preserves_long_names_for_browse_search_and_invocation(tmp_path):
