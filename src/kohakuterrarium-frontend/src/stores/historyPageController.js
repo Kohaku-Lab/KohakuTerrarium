@@ -14,7 +14,7 @@ export function createHistoryPageController({ kind = "live", applyReplay, onChan
     onChange?.(getState())
   }
   function apply(result, canApply) {
-    if (canApply && !canApply()) return { applied: false }
+    if (canApply && !canApply(result)) return { applied: false }
     if (result.discarded) return { applied: false, resetRequired: result.resetRequired }
     if (!result.applied && !result.legacy) return { applied: false }
     if (source.getWindow()?.hasNewer) return { applied: false, catchingUp: true }

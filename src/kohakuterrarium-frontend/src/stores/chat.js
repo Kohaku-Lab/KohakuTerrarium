@@ -59,6 +59,8 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
 import { wsUrl } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
+// How often a held follow-up re-reads history to see whether its turn is still coming.
+const HELD_FOLLOW_UP_CHECK_MS = 2000
 const COMMAND_INVENTORY_TTL_MS = 30_000
 // A pending branch op whose expected branch never lands (e.g. the edit
 // request was lost before dispatch) must not keep the stale-history
@@ -2395,6 +2397,19 @@ const _chatStoreOptions = {
      * @type {Record<string, Array<[number, number]>>}
      */
     _pendingBranchPathByTab: {},
+    /**
+     * Tabs whose interrupt promoted queued messages the backend had
+     * confirmed (``backendQueued``), so the interrupted turn's
+     * ``processing_end`` may be followed by a fresh turn. ``ids`` are the
+     * confirmed queued eventIds at the moment the interrupt activity
+     * arrived; ``holding`` turns true when that turn's ``processing_end``
+     * is reached, keeping ``processingByTab`` true (and history snapshots
+     * paused) until the follow-up turn's ``processing_start``, or until
+     * the last id is cancelled, idle or an error releases it, or a history
+     * read made during the hold reports the creature idle or gone.
+     * @type {Record<string, {ids: string[], holding: boolean}>}
+     */
+    _queuedFollowUpByTab: {},
 
     // ── Multi-chat-panel state (Option E) ───────────────────────
     //
@@ -2673,6 +2688,7 @@ const _chatStoreOptions = {
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
+      this._queuedFollowUpByTab = {}
       this.commandInventoryByTab = {}
       this.commandInventoryRevisionByTab = {}
       this._commandInventoryFetchedAtByTab = {}
@@ -2852,6 +2868,7 @@ const _chatStoreOptions = {
       if (idx === -1) return
       this._dropHistoryController(tab)
       this._endTabLifetime(tab)
+      delete this._queuedFollowUpByTab[tab]
       this.tabs = this.tabs.filter((_, i) => i !== idx)
       if (this.activeTab === tab) {
         this.setActiveTab(this.tabs[Math.min(idx, this.tabs.length - 1)] || null)
@@ -2915,6 +2932,8 @@ const _chatStoreOptions = {
           await terrariumAPI.interruptCreature(this._instanceGraphId, target)
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
+            // The frames of this interrupt can outdate the read above.
+            if (this._queuedFollowUpByTab[target]?.holding) this._scheduleBranchResync(target)
           }
         }
         // Do NOT mark running parts as interrupted or remove running jobs.
@@ -3255,6 +3274,8 @@ const _chatStoreOptions = {
         const wasOpen = this.wsStatus === "open"
         this.wsStatus = "reconnecting"
         this.modelRecoveryByTab = {}
+        // The follow-up marker only describes frames on this connection.
+        this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
         for (const tab of Object.keys(this.branchOperationByTab)) {
           this._failBranchOperation(tab, "Connection closed before the operation completed.")
@@ -3612,7 +3633,10 @@ const _chatStoreOptions = {
           this._appendStreamChunk(source, data.content)
         }
       } else if (data.type === "processing_start") {
-        if (source) this.processingByTab[source] = true
+        if (source) {
+          this.processingByTab[source] = true
+          delete this._queuedFollowUpByTab[source]
+        }
         // Update the streaming-branch target whenever the backend
         // tells us which (turn, branch) it just started on. The
         // optimistic prediction we made in regenerate/editMessage
@@ -3629,7 +3653,12 @@ const _chatStoreOptions = {
         this._promoteQueuedMessages(source)
       } else if (data.type === "processing_end") {
         if (source) this.branchOperationByTab[source] = null
-        this._finishStream(source)
+        // A confirmed queued follow-up starts its own turn right after this
+        // frame; hold ``processingByTab`` true (and history snapshots
+        // paused) until that turn's processing_start or a release below.
+        const followUp = source ? this._queuedFollowUpByTab[source] : null
+        if (followUp) followUp.holding = true
+        this._finishStream(source, { keepProcessing: Boolean(followUp) })
         this._scheduleBranchResync(source)
       } else if (data.type === "idle") {
         if (source) {
@@ -3637,6 +3666,7 @@ const _chatStoreOptions = {
           this.branchOperationByTab[source] = null
         }
         this._finishStream(source)
+        this._finishQueuedFollowUpHold(source)
         this._scheduleBranchResync(source)
       } else if (data.type === "activity") {
         this._handleActivity(source, data, runningKey)
@@ -3672,6 +3702,7 @@ const _chatStoreOptions = {
       } else if (data.type === "input_edit_ack") {
         this._handlePendingAck(source, data, "edit")
       } else if (data.type === "input_cancel_ack") {
+        if (data.status === "cancelled") this._dropQueuedFollowUpInput(source, data.event_id)
         this._handlePendingAck(source, data, "cancel")
       } else if (data.type === "error") {
         if (data.code === "pwd_change_pending" && data.status === 409) {
@@ -3689,6 +3720,7 @@ const _chatStoreOptions = {
         }
         if (source) {
           this.processingByTab[source] = false
+          delete this._queuedFollowUpByTab[source]
           this._failBranchOperation(source, data.content || "Branch operation failed")
           delete this._pendingBranchPathByTab[source]
         }
@@ -4264,6 +4296,11 @@ const _chatStoreOptions = {
         // user still sees what they typed; the next turn (started by
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
+        const queued = source ? this.queuedMessagesByTab[source] || [] : []
+        const confirmed = queued.filter((msg) => msg.backendQueued).map((msg) => msg.eventId)
+        if (source && confirmed.length) {
+          this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
+        }
         this._promoteQueuedMessages(source)
         return
       }
@@ -5587,6 +5624,7 @@ const _chatStoreOptions = {
             return this._branchOpSuperseded(tab)
           }
           console.warn("Failed to edit message:", e)
+          this._scheduleBranchResync(tab)
           const error = this._failBranchOperation(tab, e)
           return this._branchOperationResult(false, tab, null, error)
         }
@@ -5733,13 +5771,15 @@ const _chatStoreOptions = {
       const instanceGeneration = options.generation ?? this._instanceGeneration
       const mutationGeneration = this._historyMutationSeqByTab[tab] || 0
       const requestedInstanceId = this._instanceId
-      const canApply = () =>
+      const requestCurrent = () =>
         hostCurrent() &&
         branchOwned() &&
         requestId === this._historyRequestSeqByTab[tab] &&
         this._instanceId === requestedInstanceId &&
         this._instanceGeneration === instanceGeneration &&
         (this._historyMutationSeqByTab[tab] || 0) === mutationGeneration
+      const canApply = (read) =>
+        requestCurrent() && !this._heldFollowUpBlocksRead(tab, read?.payload)
       const preFetchMessages = options.initialLoad ? this.messagesByTab[tab] || [] : null
       try {
         const { terrariumAPI } = await import("@/utils/api")
@@ -5762,7 +5802,7 @@ const _chatStoreOptions = {
           return result.applied || result.deferred || false
         }
         const data = await terrariumAPI.getHistory(this._instanceGraphId, tab)
-        if (!canApply()) {
+        if (!canApply({ payload: data })) {
           return false
         }
         if (data?.history_page) {
@@ -5895,8 +5935,12 @@ const _chatStoreOptions = {
         return true
       } catch (e) {
         console.warn("Failed to resync history:", e)
+        // A removed creature has no history and starts no more turns.
+        if (e?.response?.status === 404 && requestCurrent()) this._releaseHeldFollowUp(tab)
         if (options.suppressErrors) return false
         throw e
+      } finally {
+        this._scheduleHeldFollowUpCheck(tab)
       }
     },
 
@@ -6475,8 +6519,8 @@ const _chatStoreOptions = {
       })
     },
 
-    _finishStream(source) {
-      if (source) this.processingByTab[source] = false
+    _finishStream(source, { keepProcessing = false } = {}) {
+      if (source && !keepProcessing) this.processingByTab[source] = false
       // The branch the user just generated on becomes "frozen" — no
       // more chunks arrive for it. The next resync rebuilds messages
       // from canonical events (including the persisted text_chunks),
@@ -6496,6 +6540,65 @@ const _chatStoreOptions = {
           }
         }
       }
+    },
+
+    /** Drop a cancelled queued input from the interrupt's follow-up marker. */
+    _dropQueuedFollowUpInput(source, eventId) {
+      const pending = source ? this._queuedFollowUpByTab[source] : null
+      if (!pending || !eventId) return
+      pending.ids = pending.ids.filter((id) => id !== eventId)
+      if (pending.ids.length) return
+      delete this._queuedFollowUpByTab[source]
+      if (!pending.holding) return
+      // The flush that would have opened the next turn lost its last
+      // confirmed input: close the held turn the way processing_end does
+      // and resync the now-final history.
+      this.branchOperationByTab[source] = null
+      this._finishStream(source)
+      this._scheduleBranchResync(source)
+      void this._resyncHistory(source).catch(() => {})
+    },
+
+    /** Release a held follow-up marker on idle, resyncing the final history. */
+    _finishQueuedFollowUpHold(source) {
+      const pending = source ? this._queuedFollowUpByTab[source] : null
+      if (!pending) return
+      delete this._queuedFollowUpByTab[source]
+      if (pending.holding) void this._resyncHistory(source).catch(() => {})
+    },
+
+    /** Whether a held follow-up keeps a current history payload from being
+     *  applied. An idle creature has dropped the follow-up, which ends the
+     *  hold; ``processing_end`` outdates every read requested before it. */
+    _heldFollowUpBlocksRead(source, payload) {
+      if (!payload || !this._queuedFollowUpByTab[source]?.holding) return false
+      if (payload.is_processing !== false) return true
+      if (this.branchOperationByTab[source]) {
+        // The pending edit or retry owns the view until it settles.
+        delete this._queuedFollowUpByTab[source]
+        return true
+      }
+      this._releaseHeldFollowUp(source)
+      return false
+    },
+
+    /** End a hold whose follow-up turn is not coming. */
+    _releaseHeldFollowUp(source) {
+      if (!this._queuedFollowUpByTab[source]?.holding) return
+      delete this._queuedFollowUpByTab[source]
+      this.processingByTab[source] = false
+    },
+
+    /** Re-read history while a follow-up is held: the backend sends no frame
+     *  when another Stop or a stopped creature drops the follow-up. */
+    _scheduleHeldFollowUpCheck(source) {
+      const pending = this._queuedFollowUpByTab[source]
+      if (!pending?.holding || this._branchResyncTimers[source]) return
+      this._branchResyncTimers[source] = setTimeout(() => {
+        delete this._branchResyncTimers[source]
+        if (this._queuedFollowUpByTab[source] !== pending) return
+        void this._resyncHistory(source, { suppressErrors: true })
+      }, HELD_FOLLOW_UP_CHECK_MS)
     },
 
     _addMsg(tabKey, msg) {
@@ -6681,6 +6784,7 @@ const _chatStoreOptions = {
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
+      this._queuedFollowUpByTab = {}
       this._historyRequestSeqByTab = {}
       this._appliedMaxEventIdByTab = {}
       this._branchRequestIdByTab = {}
@@ -6727,6 +6831,7 @@ const _chatStoreOptions = {
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
+      this._queuedFollowUpByTab = {}
       this._historyRequestSeqByTab = {}
       this._pendingCommandResultContextsByTab = {}
       this._appliedMaxEventIdByTab = {}
@@ -7116,6 +7221,7 @@ const _chatStoreOptions = {
       if (!tab) return
       this._dropHistoryController(tab)
       this._endTabLifetime(tab)
+      delete this._queuedFollowUpByTab[tab]
       // Legacy tabs
       const legacyIdx = this.tabs.indexOf(tab)
       if (legacyIdx !== -1) {
