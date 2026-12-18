@@ -576,8 +576,9 @@ skills:
 skill_index_budget_bytes: 4096
 ```
 
-Users can then manage discovered skills at runtime with `/skill ...`, and the
-model can invoke them explicitly via `##skill <name>##`.
+Users can then manage discovered skills at runtime with `/skill ...`, while the
+model discovers them with the `skill` tool: `skill()` browses, `skill(query=...)`
+searches names and descriptions, and `skill(name=..., arguments=...)` invokes.
 
 ## How do I keep a creature alive without user input?
 

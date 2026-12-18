@@ -187,6 +187,10 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 - 參數：`target`（工具或子代理名稱）。
 
+**`skill`**：瀏覽、搜尋或載入程序式 skill。省略 `name` 時瀏覽，傳入 `query` 時依名稱與描述搜尋模型可發現的 skill（不載入正文）；傳入 `name` 與可選 `arguments` 時呼叫。直接執行。
+
+- 參數：`name`、`arguments`、`query`、`offset`（預設 0）、`limit`（預設 10，最大 50）。
+
 **`stop_task`**：依 id 取消正在執行的背景任務或 trigger。直接執行。
 
 - 參數：`job_id`（任一工具呼叫返回的 job id；或 `add_timer`/`watch_channel`/`add_schedule` 回傳的 trigger id）。

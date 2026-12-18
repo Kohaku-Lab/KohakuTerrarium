@@ -54,6 +54,7 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.core.jobs.job import JobResult, JobState, JobStatus, JobType
+from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.skills.discovery import load_skill_from_path
 from kohakuterrarium.skills.registry import Skill
@@ -125,6 +126,40 @@ class _GlossaryPlugin(BasePlugin):
         return self.TERMS.get(topic)
 
 
+class _NativeSkillLLM(ScriptedLLM):
+    """Return native skill browse/search/pagination calls, then finish."""
+
+    def __init__(self) -> None:
+        super().__init__(["Native discovery done."])
+        self.last_tool_calls: list[NativeToolCall] = []
+        self._rounds = [
+            [
+                NativeToolCall("call_browse", "skill", "{}"),
+                NativeToolCall(
+                    "call_search",
+                    "skill",
+                    '{"query": "native-target", "limit": 2}',
+                ),
+                NativeToolCall(
+                    "call_page",
+                    "skill",
+                    '{"offset": 2, "limit": 2}',
+                ),
+            ],
+            [],
+        ]
+
+    async def chat(self, messages, **kwargs):
+        self.call_log.append(self._normalize_messages(messages))
+        self.call_count += 1
+        index = min(self.call_count - 1, len(self._rounds) - 1)
+        self.last_tool_calls = self._rounds[index]
+        if index == 0:
+            yield ""
+        else:
+            yield "Native discovery done."
+
+
 class _ScriptHandle:
     """Lets a test set the LLM script before the Agent is constructed."""
 
@@ -151,7 +186,12 @@ def script_handle(monkeypatch) -> _ScriptHandle:
 def make_agent(script_handle, tmp_path):
     """Build a real Agent in text (bracket) mode with stub I/O."""
 
-    def _build(*, script: list[str], agent_path: Path | None = None) -> Agent:
+    def _build(
+        *,
+        script: list[str],
+        agent_path: Path | None = None,
+        tool_format: str = "bracket",
+    ) -> Agent:
         script_handle.set_script(script)
         cfg = AgentConfig(
             name="commands_test_agent",
@@ -162,7 +202,7 @@ def make_agent(script_handle, tmp_path):
             system_prompt="You are a test agent.",
             include_tools_in_prompt=True,
             include_hints_in_prompt=False,
-            tool_format="bracket",
+            tool_format=tool_format,
             agent_path=agent_path or tmp_path,
             input=InputConfig(type="none"),
             output=OutputConfig(type="stdout"),
@@ -423,6 +463,81 @@ class TestCommandsIntegration:
         assert "project input" in project.output
         assert context.working_dir == tmp_path
 
+        # Skill discovery: browse, search, pagination, hidden/disabled filters,
+        # explicit hidden invocation, and known invocation with arguments.
+        for i in range(12):
+            agent.skills.add(
+                Skill(
+                    name=f"discovery-{i:02d}",
+                    description=f"Discovery helper {i}",
+                    body=f"DISCOVERY-BODY-{i}",
+                )
+            )
+        agent.skills.add(
+            Skill(
+                name="hidden-discovery",
+                description="Discovery hidden helper",
+                body="HIDDEN-BODY",
+                disable_model_invocation=True,
+            )
+        )
+        agent.skills.add(
+            Skill(
+                name="disabled-discovery",
+                description="Discovery disabled helper",
+                body="DISABLED-BODY",
+                enabled=False,
+            )
+        )
+        skill_tool = SkillTool()
+        browsed = await skill_tool.execute({}, context)
+        assert not browsed.error
+        assert "14 total, showing 1-10" in browsed.output
+        assert (
+            "- `deploy_routine` — How to deploy the service safely." in browsed.output
+        )
+        assert "Next page: skill(offset=10, limit=10)" in browsed.output
+        assert "hidden-discovery" not in browsed.output
+        assert "disabled-discovery" not in browsed.output
+        assert "DISCOVERY-BODY" not in browsed.output
+        page_two = await skill_tool.execute({"offset": 10}, context)
+        assert not page_two.error
+        assert "resource-probe" in page_two.output
+        searched = await skill_tool.execute(
+            {"query": "DISCOVERY helper", "limit": 5}, context
+        )
+        assert not searched.error
+        assert "12 total, showing 1-5" in searched.output
+        assert (
+            'Next page: skill(query="DISCOVERY helper", offset=5, limit=5)'
+            in searched.output
+        )
+        assert "hidden-discovery" not in searched.output
+        assert "disabled-discovery" not in searched.output
+        hidden = await skill_tool.execute({"name": "hidden-discovery"}, context)
+        assert not hidden.error and "HIDDEN-BODY" in hidden.output
+        disabled = await skill_tool.execute({"name": "disabled-discovery"}, context)
+        assert disabled.error and "disabled" in disabled.error
+        invoked = await skill_tool.execute(
+            {"name": "resource-probe", "arguments": "via tool"}, context
+        )
+        assert not invoked.error
+        assert "via tool" in invoked.output
+
+        # Overflow points at browse/search, and the index respects tool gating.
+        agent.config.skill_index_budget_bytes = 300
+        agent.refresh_system_prompt()
+        overflow_prompt = agent.get_system_prompt()
+        assert "omitted" in overflow_prompt
+        assert "`skill()`" in overflow_prompt
+        assert 'skill(query="...")' in overflow_prompt
+        agent.config.skill_index_budget_bytes = 4096
+        agent.refresh_system_prompt()
+        assert "## Skills" in agent.get_system_prompt()
+        agent.set_tool_enabled("skill", False)
+        assert "## Skills" not in agent.get_system_prompt()
+        agent.set_tool_enabled("skill", True)
+
         agent.controller.llm = ScriptedLLM(
             [
                 "[/skill]resource-probe[skill/]\n[/info]resource-probe[info/]\nDone.",
@@ -440,6 +555,62 @@ class TestCommandsIntegration:
         )
         assert history.count(f"Skill directory: {skill_dir.resolve()}") == 3
         assert "user arguments" in history
+
+        # Real text-format Controller dispatch: no-arg browse, query search,
+        # and offset pagination reach the skill tool through parsed args.
+        agent.controller.llm = ScriptedLLM(
+            [
+                "[/skill][skill/]\n"
+                "[/skill]\n@@query=DISCOVERY helper\n@@limit=2\n[skill/]\n"
+                "[/skill]\n@@offset=10\n[skill/]\n"
+                "Text discovery dispatched.",
+                "Text discovery acknowledged.",
+            ]
+        )
+        await _run_turn(agent, "discover skills in text mode")
+        text_history = "\n".join(
+            content_display_text(message.get("content"))
+            for message in agent.controller.llm.last_messages
+        )
+        assert "14 total, showing 1-10" in text_history
+        assert (
+            'Skills matching "DISCOVERY helper" (12 total, showing 1-2)' in text_history
+        )
+        assert (
+            'Next page: skill(query="DISCOVERY helper", offset=2, limit=2)'
+            in text_history
+        )
+        assert "showing 11-14" in text_history
+
+        native_agent = make_agent(script=["unused"], tool_format="native")
+        native_agent.skills.add_many(
+            [
+                Skill(
+                    f"native-target-{i}",
+                    "Native discovery target",
+                    f"NATIVE-BODY-{i}",
+                )
+                for i in range(5)
+            ]
+        )
+        native_llm = _NativeSkillLLM()
+        native_agent.llm = native_llm
+        native_agent.controller.llm = native_llm
+        await _run_turn(native_agent, "discover skills natively")
+        native_history = "\n".join(
+            content_display_text(message.get("content"))
+            for message in native_llm.last_messages
+        )
+        assert "5 total, showing 1-5" in native_history
+        assert (
+            'Skills matching "native-target" (5 total, showing 1-2)' in native_history
+        )
+        assert (
+            'Next page: skill(query="native-target", offset=2, limit=2)'
+            in native_history
+        )
+        assert "showing 3-4" in native_history
+        assert "NATIVE-BODY" not in native_history
 
     async def test_info_resolution_order(self, make_agent) -> None:
         """Resolution order: packaged builtin skill beats the tool class;

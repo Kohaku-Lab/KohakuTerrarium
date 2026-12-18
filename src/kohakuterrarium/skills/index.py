@@ -5,6 +5,15 @@ from kohakuterrarium.skills.registry import Skill, SkillRegistry
 DEFAULT_SKILL_INDEX_BUDGET_BYTES = 4096
 
 
+def model_discoverable_skills(registry: SkillRegistry | None) -> list[Skill]:
+    """Return enabled model-discoverable skills sorted by name."""
+    if registry is None:
+        return []
+    eligible = [s for s in registry.list_enabled() if not s.invocation_blocked]
+    eligible.sort(key=lambda s: s.name)
+    return eligible
+
+
 def build_skill_index(
     registry: SkillRegistry | None,
     *,
@@ -13,10 +22,9 @@ def build_skill_index(
     """List enabled model-invocable skills within the configured byte budget."""
     if registry is None or len(registry) == 0:
         return ""
-    eligible = [s for s in registry.list_enabled() if not s.invocation_blocked]
+    eligible = model_discoverable_skills(registry)
     if not eligible:
         return ""
-    eligible.sort(key=lambda s: s.name)
 
     header = "## Skills\n\n"
     preamble = (
@@ -38,8 +46,8 @@ def build_skill_index(
     if omitted:
         overflow = (
             f"\n*({omitted} more skill(s) omitted to stay within the "
-            f"{budget_bytes}-byte skill-index budget; call them with "
-            "the `skill` tool directly.)*\n"
+            f"{budget_bytes}-byte skill-index budget; call `skill()` to browse "
+            'or `skill(query="...")` to search.)*\n'
         )
         lines.append(overflow)
     return "".join(lines).rstrip() + "\n"
