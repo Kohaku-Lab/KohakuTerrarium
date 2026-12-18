@@ -120,6 +120,10 @@ class TestChildWorkspaceRefusal:
         refusal = child_workspace_refusal(parent, str(tmp_path / "other"))
         assert refusal.startswith("sandbox: path is outside working directory")
 
+    def test_a_folder_naming_a_variable_is_refused_whoever_judges(self, tmp_path):
+        refusal = child_workspace_refusal(_agent("lead", _Quiet()), "/work/$HOME")
+        assert refusal == "a working directory may not contain '$'"
+
     def test_no_sandbox_or_no_folder_refuses_nothing(self, tmp_path):
         assert child_workspace_refusal(_agent("lead", _Quiet()), str(tmp_path)) is None
         assert child_workspace_refusal(SimpleNamespace(), str(tmp_path)) is None

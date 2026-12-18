@@ -32,10 +32,9 @@ def _tighter(axis: str, first: Any, second: Any) -> Any:
 
 
 def _anchored(path: Any, base: str) -> str:
-    """``path`` unchanged when absolute, home-relative or holding a variable;
-    otherwise under ``base``."""
+    """``path`` unchanged when absolute or home-relative, else under ``base``."""
     text = str(path)
-    if "$" in text or text.startswith("~") or os.path.isabs(text):
+    if text.startswith("~") or os.path.isabs(text):
         return text
     return os.path.normpath(os.path.join(base, text))
 
@@ -60,8 +59,8 @@ def child_options(
     profile those settings resolve to. A relative ``fs_write_allow`` entry is
     made absolute against the directory of the creature that wrote it, so it
     names the same place for both; ``parent_may_write`` then judges each path
-    the child asks for. A child entry holding an environment variable is
-    dropped: it is never expanded here.
+    the child asks for. Variables in the parent's entries are expanded first;
+    a child entry holding one is dropped, never expanded.
     """
     options = dict(parent)
     options["enabled"] = True
@@ -82,7 +81,10 @@ def child_options(
         if "$" not in str(p)
     ]
     options["fs_write_allow"] = _merged(
-        [_anchored(p, parent_dir) for p in parent.get("fs_write_allow") or []],
+        [
+            _anchored(os.path.expandvars(str(p)), parent_dir)
+            for p in parent.get("fs_write_allow") or []
+        ],
         [path for path in asked if parent_may_write(path)],
     )
     options["locked"] = bool(parent.get("locked") or configured.get("locked"))

@@ -32,6 +32,8 @@ def child_workspace_refusal(parent_agent: Any, pwd: str) -> str | None:
     """Why ``parent_agent`` may not spawn a creature working in ``pwd``."""
     if not pwd:
         return None
+    if "$" in pwd:
+        return "a working directory may not contain '$'"
     for plugin in _enabled_plugins(parent_agent):
         reason = plugin.refuses_child_workspace(pwd)
         if reason:

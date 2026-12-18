@@ -137,6 +137,15 @@ class TestChildOptions:
             "/work/lead/x",
         ]
 
-    def test_a_parents_entry_with_a_variable_is_passed_on_as_written(self):
-        parent = {**PARENT, "fs_write_allow": ["$SCRATCH/out"]}
-        assert _child({}, parent=parent)["fs_write_allow"] == ["$SCRATCH/out"]
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX path literals")
+    def test_a_parents_variable_is_expanded_where_the_parent_runs(self, monkeypatch):
+        monkeypatch.setenv("KT_TEST_SCRATCH", "/scratch")
+        monkeypatch.setenv("KT_TEST_REL", "rel")
+        parent = {
+            **PARENT,
+            "fs_write_allow": ["$KT_TEST_SCRATCH/out", "$KT_TEST_REL/out"],
+        }
+        assert _child({}, parent=parent)["fs_write_allow"] == [
+            "/scratch/out",
+            "/work/lead/rel/out",
+        ]
