@@ -189,3 +189,105 @@ class TestSeatbeltOnlyRules:
         lines = result["stdout"].decode().split("\n")
         assert lines[0].startswith(f"{closed_port} refused")
         assert lines[1] == f"{open_port} open"
+
+
+class TestInsideAnotherSandbox:
+    """A process that already runs under Seatbelt cannot apply a profile."""
+
+    @pytest.fixture(autouse=True)
+    def fresh_probe(self):
+        seatbelt._profile_applies.cache_clear()
+        yield
+        seatbelt._profile_applies.cache_clear()
+
+    def _on_macos(self, monkeypatch, run):
+        monkeypatch.setattr(seatbelt.sys, "platform", "darwin")
+        monkeypatch.setattr(seatbelt.shutil, "which", lambda name: name)
+        monkeypatch.setattr(seatbelt.subprocess, "run", run)
+
+    def test_a_refused_profile_means_seatbelt_is_unavailable(self, monkeypatch):
+        calls = []
+
+        def refused(argv, **kwargs):
+            calls.append(argv)
+            return subprocess.CompletedProcess(argv, 71, b"", b"sandbox_apply")
+
+        self._on_macos(monkeypatch, refused)
+        assert seatbelt.seatbelt_available() is False
+        assert seatbelt.seatbelt_available() is False
+        assert len(calls) == 1
+        assert calls[0][:2] == [seatbelt.SANDBOX_EXEC, "-p"]
+
+    def test_an_applied_profile_means_seatbelt_is_available(self, monkeypatch):
+        self._on_macos(
+            monkeypatch, lambda argv, **kw: subprocess.CompletedProcess(argv, 0)
+        )
+        assert seatbelt.seatbelt_available() is True
+
+    @pytest.mark.parametrize(
+        "error", [OSError("gone"), subprocess.TimeoutExpired("sandbox-exec", 10)]
+    )
+    def test_a_probe_that_cannot_run_means_unavailable(self, monkeypatch, error):
+        def broken(argv, **kwargs):
+            raise error
+
+        self._on_macos(monkeypatch, broken)
+        assert seatbelt.seatbelt_available() is False
+
+    def test_other_platforms_never_probe(self, monkeypatch):
+        monkeypatch.setattr(seatbelt.sys, "platform", "linux")
+        monkeypatch.setattr(
+            seatbelt.subprocess, "run", lambda *a, **k: pytest.fail("probed")
+        )
+        assert seatbelt.seatbelt_available() is False
+
+    @needs_seatbelt
+    async def test_a_nested_sandbox_runs_commands_under_the_outer_confinement(
+        self, tmp_path
+    ):
+        workspace = tmp_path / "workspace"
+        outside = tmp_path / "outside"
+        workspace.mkdir()
+        outside.mkdir()
+        script = (
+            "import asyncio, sys\n"
+            "from kohakuterrarium.builtins.plugins.sandbox import seatbelt\n"
+            "from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin\n"
+            "async def touch(path):\n"
+            "    result = await SandboxPlugin(fs_write='broad').run_subprocess_exec(\n"
+            "        ['/usr/bin/touch', path], cwd=sys.argv[1], timeout=30)\n"
+            "    return result['returncode'], result['stderr'].decode()\n"
+            "print('available', seatbelt.seatbelt_available())\n"
+            "print('inside', asyncio.run(touch(sys.argv[1] + '/in.txt'))[0])\n"
+            "code, err = asyncio.run(touch(sys.argv[2] + '/out.txt'))\n"
+            "print('outside', code, 'sandbox_apply' in err)\n"
+        )
+        real = os.path.realpath(workspace)
+        outer = (
+            "(version 1)(allow default)(deny file-write*)"
+            f'(allow file-write* (subpath "{real}") (subpath "/dev"))'
+        )
+        env = {**os.environ, "KT_LOG_STDERR": ""}
+        env.pop("KT_LOG_STDERR")
+        nested = subprocess.run(
+            [
+                seatbelt.SANDBOX_EXEC,
+                "-p",
+                outer,
+                sys.executable,
+                "-c",
+                script,
+                real,
+                os.path.realpath(outside),
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=120,
+        )
+        lines = [line for line in nested.stdout.splitlines() if line]
+        assert lines[-3:] == ["available False", "inside 0", "outside 1 False"], (
+            nested.stdout + nested.stderr
+        )
+        assert (workspace / "in.txt").exists()
+        assert not (outside / "out.txt").exists()

@@ -490,6 +490,54 @@ class TestGetLogger:
         assert f"pid{os.getpid()}_" in path.name
 
 
+class TestUnwritableLogDirectory:
+    @pytest.fixture(autouse=True)
+    def fresh_note(self, monkeypatch):
+        monkeypatch.setattr(ktlog, "_file_logging_off_noted", False)
+
+    def _refuse_files(self, monkeypatch):
+        def refuse(*args, **kwargs):
+            raise PermissionError(1, "Operation not permitted", "kt.log")
+
+        monkeypatch.setattr(ktlog.logging, "FileHandler", refuse)
+
+    def test_the_process_runs_without_a_log_file(self, monkeypatch, capsys):
+        self._refuse_files(monkeypatch)
+        log = get_logger("kohakuterrarium.gl_readonly")
+        log.info("still works")
+        assert isinstance(ktlog._handler, logging.NullHandler)
+        err = capsys.readouterr().err
+        assert err.startswith("kohakuterrarium: no log file (")
+        assert "Operation not permitted" in err
+
+    def test_the_note_is_written_once(self, monkeypatch, capsys):
+        self._refuse_files(monkeypatch)
+        get_logger("kohakuterrarium.gl_readonly_a")
+        ktlog.enable_file_logging()
+        ktlog.enable_file_logging()
+        assert capsys.readouterr().err.count("no log file") == 1
+
+    def test_a_directory_that_cannot_be_made_counts_too(self, monkeypatch, tmp_path):
+        blocker = tmp_path / "config"
+        blocker.write_text("a file where the config directory should be")
+        monkeypatch.setattr(ktlog, "_default_log_dir", lambda: blocker / "logs")
+        ktlog.enable_file_logging()
+        assert isinstance(ktlog._handler, logging.NullHandler)
+
+    def test_a_log_file_is_opened_once_the_directory_is_writable(
+        self, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        with monkeypatch.context() as patched:
+            self._refuse_files(patched)
+            ktlog.enable_file_logging()
+            assert isinstance(ktlog._handler, logging.NullHandler)
+        ktlog.enable_file_logging()
+        assert Path(ktlog._handler.baseFilename).parent == tmp_path / "logs"
+        root = logging.getLogger("kohakuterrarium")
+        assert not any(isinstance(h, logging.NullHandler) for h in root.handlers)
+
+
 # ── set_level ────────────────────────────────────────────────────────
 
 
