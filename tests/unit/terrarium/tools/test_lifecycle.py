@@ -8,6 +8,7 @@ formatting, engine method dispatch) without spinning a full engine.
 
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -871,8 +872,9 @@ class TestSpawnInheritsPluginPolicies:
             lambda agent, pwd: f"sandbox: {pwd} is outside",
         )
         r = await tool_cls()._execute({ref_key: "./c", "pwd": "/elsewhere"})
+        where = str(Path("/elsewhere").resolve())
         assert r.error == (
-            "cannot spawn a creature in '/elsewhere': sandbox: /elsewhere is outside"
+            f"cannot spawn a creature in {where!r}: sandbox: {where} is outside"
         )
         gctx.engine.add_creature.assert_not_awaited()
 
