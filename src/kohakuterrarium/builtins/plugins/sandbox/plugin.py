@@ -33,6 +33,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginLockedError,
 )
 from kohakuterrarium.modules.sandbox.host_api import ports as host_api_ports
+from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
 from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
@@ -231,6 +232,27 @@ class SandboxPlugin(BasePlugin):
 
     def _locked(self) -> bool:
         return bool(self.options.get("locked")) and os.environ.get(UNLOCK_ENV) != "1"
+
+    def options_for_child(self, configured: dict[str, Any]) -> dict[str, Any] | None:
+        """This sandbox's options, tightened by what the child's config sets."""
+        if not self._enabled:
+            return None
+        defaults = {
+            key: spec.get("default") for key, spec in self.option_schema().items()
+        }
+        return child_options(
+            self.options,
+            configured,
+            parent_profile=self._profile,
+            child_profile=_build_profile({**defaults, **configured}),
+            parent_may_write=lambda path: self.check_write(path) is None,
+        )
+
+    def refuses_child_workspace(self, path: str) -> str | None:
+        """A sandbox that confines writes keeps its children inside them."""
+        if not self._enabled or self._audit or self._profile.fs_write != "workspace":
+            return None
+        return self.check_write(path)
 
     def refresh_options(self) -> None:
         """Rebuild policy from runtime-editable plugin options."""

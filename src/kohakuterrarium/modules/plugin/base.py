@@ -352,6 +352,18 @@ class BasePlugin(UIOwnerMixin):
         """Whether a runtime working-directory switch must be refused."""
         return False
 
+    def options_for_child(self, configured: dict[str, Any]) -> dict[str, Any] | None:
+        """Options a creature spawned by this plugin's host must run it with.
+
+        ``configured`` holds what the child's own config sets for this plugin.
+        ``None`` passes nothing on and leaves the child as its config made it.
+        """
+        return None
+
+    def refuses_child_workspace(self, path: str) -> str | None:
+        """Why the host may not spawn a creature working in ``path``, or ``None``."""
+        return None
+
     def refresh_options(self) -> None:
         """Re-derive internal state after validated option changes."""
         return None

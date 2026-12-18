@@ -98,6 +98,17 @@ plugins:
   与 `fs_write_allow`。相对路径以 agent 当下的工作目录解析（切换工作
   目录后跟着变）；在没有 agent 的宿主（例如 MCP 工具服务器）里，以插件
   载入时的目录解析。audit 模式下记录后允许；每次呼叫都跟随插件当下的选项。
+- **派生的 creature**：由带沙箱的 creature 派生出来的 creature
+  （`group_add_node`、`group_spawn_child`）运行同一个沙箱。它以派生者的
+  选项为起点（包括 `locked` 和 `fs_write_allow`），即使自身配置没有启用
+  沙箱也会被开启。子 creature 自身配置里的设置只能收紧：`fs_read`、
+  `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取两者中更严格
+  的一方；`fs_deny` 和 `blocked_tools` 合并；两份 `network_allowlist` 只保留
+  共同的主机（没有共同主机则关闭网络）；子 creature 的 `fs_write_allow`
+  条目只有在派生者可写的位置才保留。派生者限制写入
+  （`fs_write=workspace`）时，工作目录位于其可写根目录之外的子 creature
+  会被拒绝。派生者的沙箱关闭时不传递任何设置。由用户启动的 creature 不受
+  影响。
 - **持有服务**：插件在整个生命周期内发布同一组 `network_policy` 与
   `write_policy` 对象，组件可以跨呼叫持有。选项变更立即作用在持有的对象
   上，`enabled: false` 或 `backend: off` 会让它全部允许。透过插件管理器

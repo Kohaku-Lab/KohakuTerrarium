@@ -839,3 +839,67 @@ def test_tool_metadata(tool_cls):
     assert t.description
     assert t.execution_mode.name == "DIRECT"
     assert "properties" in t.get_parameters_schema()
+
+
+_SPAWN_TOOLS = [
+    (lifecycle_mod.GroupAddNodeTool, "config_path"),
+    (lifecycle_mod.GroupSpawnChildTool, "config_ref"),
+]
+
+
+@pytest.mark.parametrize(("tool_cls", "ref_key"), _SPAWN_TOOLS)
+class TestSpawnInheritsPluginPolicies:
+    def _spawned(self, monkeypatch, gctx):
+        child = _FakeCreature(cid="cid-child", name="worker")
+        child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+        gctx.engine.add_creature.return_value = child
+        _patch_resolve(monkeypatch, gctx)
+        _patch_loaded_config(monkeypatch)
+        monkeypatch.setattr(
+            lifecycle_mod.group_hooks, "attach_session_store", AsyncMock()
+        )
+        return child
+
+    async def test_a_refused_workspace_spawns_nothing(
+        self, monkeypatch, tool_cls, ref_key
+    ):
+        gctx = _gctx()
+        self._spawned(monkeypatch, gctx)
+        monkeypatch.setattr(
+            lifecycle_mod,
+            "child_workspace_refusal",
+            lambda agent, pwd: f"sandbox: {pwd} is outside",
+        )
+        r = await tool_cls()._execute({ref_key: "./c", "pwd": "/elsewhere"})
+        assert r.error == (
+            "cannot spawn a creature in '/elsewhere': sandbox: /elsewhere is outside"
+        )
+        gctx.engine.add_creature.assert_not_awaited()
+
+    async def test_the_child_takes_the_callers_policies(
+        self, monkeypatch, tool_cls, ref_key
+    ):
+        gctx = _gctx()
+        child = self._spawned(monkeypatch, gctx)
+        inherit = AsyncMock(return_value=["sandbox"])
+        monkeypatch.setattr(lifecycle_mod, "inherit_plugin_options", inherit)
+        r = await tool_cls()._execute({ref_key: "./c"})
+        assert not r.error, r.error
+        inherit.assert_awaited_once_with(gctx.caller.agent, child.agent)
+        gctx.engine.remove_creature.assert_not_awaited()
+
+    async def test_a_child_that_cannot_take_them_is_removed(
+        self, monkeypatch, tool_cls, ref_key
+    ):
+        gctx = _gctx()
+        child = self._spawned(monkeypatch, gctx)
+        monkeypatch.setattr(
+            lifecycle_mod,
+            "inherit_plugin_options",
+            AsyncMock(side_effect=KeyError("no 'sandbox' plugin")),
+        )
+        r = await tool_cls()._execute({ref_key: "./c", "task": "go"})
+        assert "could not take its parent's plugin policies and was removed" in r.error
+        gctx.engine.remove_creature.assert_awaited_once_with(child, split=False)
+        child.agent._process_event.assert_not_awaited()
+        assert gctx.engine.emitted == []

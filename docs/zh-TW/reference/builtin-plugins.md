@@ -98,6 +98,17 @@ plugins:
   與 `fs_write_allow`。相對路徑以 agent 當下的工作目錄解析（切換工作
   目錄後跟著變）；在沒有 agent 的宿主（例如 MCP 工具伺服器）裡，以外掛
   載入時的目錄解析。audit 模式下記錄後允許；每次呼叫都跟隨外掛當下的選項。
+- **衍生的 creature**：由帶沙箱的 creature 衍生出來的 creature
+  （`group_add_node`、`group_spawn_child`）執行同一個沙箱。它以衍生者的
+  選項為起點（包括 `locked` 與 `fs_write_allow`），即使自身設定沒有啟用
+  沙箱也會被開啟。子 creature 自身設定裡的項目只能收緊：`fs_read`、
+  `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取兩者中較嚴格
+  的一方；`fs_deny` 與 `blocked_tools` 合併；兩份 `network_allowlist` 只保留
+  共同的主機（沒有共同主機則關閉網路）；子 creature 的 `fs_write_allow`
+  項目只有在衍生者可寫的位置才保留。衍生者限制寫入
+  （`fs_write=workspace`）時，工作目錄位於其可寫根目錄之外的子 creature
+  會被拒絕。衍生者的沙箱關閉時不傳遞任何設定。由使用者啟動的 creature
+  不受影響。
 - **持有服務**：外掛在整個生命週期內發布同一組 `network_policy` 與
   `write_policy` 物件，元件可以跨呼叫持有。選項變更立即作用在持有的物件
   上，`enabled: false` 或 `backend: off` 會讓它全部允許。透過外掛管理器
