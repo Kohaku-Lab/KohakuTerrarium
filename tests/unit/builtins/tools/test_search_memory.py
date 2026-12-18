@@ -192,7 +192,7 @@ class TestSearchMemoryDisplay:
 
 class TestEnsureIndexedOffLoop:
     async def test_index_refresh_does_not_block_event_loop(self, tmp_path, monkeypatch):
-        from kohakuterrarium.session.memory import async_search as live_search
+        from kohakuterrarium.session.memory import index as memory_index
 
         # S5 negative case: the source-bound event read for index refresh
         # runs on the store's affinity thread while the loop stays live.
@@ -201,14 +201,14 @@ class TestEnsureIndexedOffLoop:
             store.init_meta("sess", "agent", "/p", "/w", ["alice"])
             store.append_event("alice", "user_input", {"content": "hi"})
             store.flush()
-            real_sourced_events = live_search.sourced_events
+            real_unindexed_events = memory_index.unindexed_events
             witness = LoopWitness(asyncio.get_running_loop())
 
-            def observed_source_read(source_store, agent):
+            def observed_source_read(source_store, agent, checkpoints):
                 witness.observe()
-                return real_sourced_events(source_store, agent)
+                return real_unindexed_events(source_store, agent, checkpoints)
 
-            monkeypatch.setattr(live_search, "sourced_events", observed_source_read)
+            monkeypatch.setattr(memory_index, "unindexed_events", observed_source_read)
 
             agent = type("A", (), {"session_store": store, "config": None})()
             ctx = ToolContext(

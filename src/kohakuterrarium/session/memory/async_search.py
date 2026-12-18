@@ -8,7 +8,6 @@ from typing import Any, Callable
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.memory.index import SessionMemory
 from kohakuterrarium.session.memory.navigation import MemoryNavigator
-from kohakuterrarium.session.memory.source_events import sourced_events
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -93,11 +92,11 @@ class LiveSessionMemory:
 
     def _index_keywords(self, names: list[str]) -> None:
         for name in names:
-            events = sourced_events(self._store, name)
+            events = self._memory.pending_events(name, vectors=False)
             self._memory._index_keywords(name, events)
 
     def _vector_batch(self, name: str):
-        events = sourced_events(self._store, name)
+        events = self._memory.pending_events(name, keywords=False)
         start, blocks = self._memory._vector_batch(name, events)
         return start, len(events), blocks
 

@@ -4,7 +4,7 @@ Recorded content events become searchable blocks; round labels are presentation 
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
@@ -13,6 +13,7 @@ from kohakuvault import KVault, TextVault, VectorKVault
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.memory.resources import MemoryResources
+from kohakuterrarium.session.memory.source_events import unindexed_events
 from kohakuterrarium.session.memory.blocks import (
     Block,
     RebuildRequired,
@@ -339,6 +340,23 @@ class SessionMemory:
         self._state[f"{agent}:indexed_{kind}"] = batch.checkpoint["count"]
         self._state[f"{key}:revision"] = batch.revision + 1
         self._state[f"{key}:pending"] = False
+
+    def pending_events(
+        self, agent: str, *, keywords: bool = True, vectors: bool = True
+    ) -> Sequence[dict]:
+        """Events of ``agent`` for the next update of the named indexes.
+
+        The part every named index already covers is left unread while it
+        still matches what was indexed.
+        """
+        kinds = ["keywords"] if keywords else []
+        if vectors and self._has_vectors and self._vec is not None:
+            kinds.append(f"vectors:{self._embedder.dimensions}")
+        return unindexed_events(
+            self._store,
+            agent,
+            [self._state.get(f"{agent}:cursor:{kind}") for kind in kinds],
+        )
 
     def index_events(
         self,
