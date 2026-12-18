@@ -215,6 +215,47 @@ class TestAlwaysOnSections:
         assert "## Tool guidance" not in out
 
 
+class TestTurnedOffToolsGate:
+    def test_absent_while_every_tool_is_on(self):
+        reg = _registry(_tool("read", "Read"), _tool("search_memory", "Search"))
+        out = aggregate_system_prompt("base", reg, tool_format="native")
+        assert "## Tools turned off" not in out
+
+    def test_names_only_the_tools_that_are_off(self):
+        reg = _registry(
+            _tool("read", "Read"), _tool("search_memory", "Search"), _tool("grep", "G")
+        )
+        reg.set_tool_enabled("search_memory", False)
+        out = aggregate_system_prompt(
+            "base", reg, tool_format="native", visibility=enabled_visibility(reg)
+        )
+        block = out.split("## Tools turned off", 1)[1].split("\n## ", 1)[0]
+        assert "`search_memory`" in block
+        assert "`read`" not in block and "`grep`" not in block
+        assert "/module enable" in block
+
+    def test_gone_again_once_the_tool_is_back_on(self):
+        reg = _registry(_tool("search_memory", "Search"))
+        reg.set_tool_enabled("search_memory", False)
+        reg.set_tool_enabled("search_memory", True)
+        out = aggregate_system_prompt("base", reg, tool_format="native")
+        assert "## Tools turned off" not in out
+
+    def test_a_turned_off_name_that_is_not_registered_is_not_listed(self):
+        reg = _registry(_tool("read", "Read"))
+        reg.set_tool_enabled("ghost", False)
+        out = aggregate_system_prompt("base", reg, tool_format="native")
+        assert "## Tools turned off" not in out
+
+    def test_absent_when_tools_are_left_out_of_the_prompt(self):
+        reg = _registry(_tool("search_memory", "Search"))
+        reg.set_tool_enabled("search_memory", False)
+        out = aggregate_system_prompt(
+            "base", reg, tool_format="native", include_tools=False
+        )
+        assert "## Tools turned off" not in out
+
+
 def _background_tool(name, desc):
     """A tool that declares ``supports_background``."""
     tool = _tool(name, desc)

@@ -149,11 +149,16 @@ class TestToolSwitchCommand:
         off = await _run(agent, "disable probe")
         assert off.error is None and off.output == "Tool 'probe' turned off."
         assert agent.is_tool_enabled("probe") is False
-        assert "`probe`" not in agent.get_system_prompt()
+        catalog, _, turned_off = agent.get_system_prompt().partition(
+            "## Tools turned off"
+        )
+        assert "`probe`" not in catalog
+        assert "`probe`" in turned_off.split("\n## ", 1)[0]
 
         on = await _run(agent, "enable probe")
         assert on.output == "Tool 'probe' turned on."
         assert agent.is_tool_enabled("probe") is True
+        assert "## Tools turned off" not in agent.get_system_prompt()
 
         await _run(agent, "toggle tool/probe")
         assert agent.is_tool_enabled("probe") is False
