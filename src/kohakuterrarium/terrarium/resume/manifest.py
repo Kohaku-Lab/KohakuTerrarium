@@ -198,6 +198,11 @@ async def _resume_reserved_manifest(
             _topology.set_send(
                 engine._topology, creature_id, channel_name, sending=True
             )
+        for item in manifest.creatures:
+            if item.member_group is not None:
+                _topology.set_member_group(
+                    engine._topology, item.creature_id, item.member_group
+                )
 
         for creature in created:
             creature.listen_channels = sorted(

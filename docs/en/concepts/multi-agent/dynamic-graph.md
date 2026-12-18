@@ -58,8 +58,11 @@ casing.
 ## The mental model
 
 Each connected component is a **graph**. Two creatures are in the
-same graph if and only if there is a path between them through
-channels they share (listening or sending). The graph is the unit of:
+same graph if and only if there is a path between them through one of
+three edges: a channel they share (listening or sending), a parent
+link (a creature spawned by another), or the same session member
+group (creatures the user put into one session by hot-plugging or
+merging a recipe). The graph is the unit of:
 
 - **Shared environment.** Channels declared in a graph live in that
   graph's `Environment`; only creatures in the graph see them.
@@ -136,6 +139,9 @@ between two halves of a graph. The engine:
 
 History is never lost on a split, only duplicated. Branching
 sessions diverge from the same starting point.
+
+Members of one session member group are never split from each other:
+they leave only through an explicit remove.
 
 ## Resume: the recipe is the source of truth
 

@@ -17,6 +17,9 @@ from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
     GraphTopology,
     TopologyDelta,
+    TopologyState,
+    add_creature,
+    enroll_members,
 )
 from kohakuterrarium.terrarium.service.wire import (
     RemoteAddCreatureError,
@@ -183,6 +186,18 @@ class TestGraphTopologyRoundTrip:
         out = unpack_graph_topology(pack_graph_topology(g))
         assert out.graph_id == "g1"
         assert out.creature_ids == set()
+
+    def test_member_groups_round_trip_and_legacy_payload(self):
+        s = TopologyState()
+        gid = add_creature(s, "a")
+        add_creature(s, "b", graph_id=gid)
+        add_creature(s, "c", graph_id=gid)
+        key = enroll_members(s, gid)
+        out = unpack_graph_topology(pack_graph_topology(s.graphs[gid]))
+        assert out.member_groups == {"a": key, "b": key, "c": key}
+        legacy = pack_graph_topology(s.graphs[gid])
+        legacy.pop("member_groups")
+        assert unpack_graph_topology(legacy).member_groups == {}
 
 
 # ── TopologyDelta round-trip ────────────────────────────────────

@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium.bootstrap.agent_init as agent_init
+import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -105,6 +106,23 @@ class TestAddRemoveCreature:
                 await t.add_creature(creature, start=False)
             assert t.list_creatures() == []
             assert t.list_graphs() == []
+        finally:
+            await t.shutdown()
+
+    async def test_enroll_members_checkpoints_the_graph(self, monkeypatch):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        checkpointed = []
+
+        async def record(engine, gid):
+            checkpointed.append(gid)
+
+        monkeypatch.setattr(_checkpoint, "checkpoint", record)
+        try:
+            gid = t.get_creature("alice").graph_id
+            key = await t.enroll_members(gid)
+            graph = t.get_graph(gid)
+            assert graph.member_groups == {t.get_creature("alice").creature_id: key}
+            assert checkpointed == [gid]
         finally:
             await t.shutdown()
 

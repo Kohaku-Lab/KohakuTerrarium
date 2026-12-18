@@ -36,6 +36,7 @@ class ManifestCreature:
     parent_creature_id: str | None
     config_name: str = ""
     config_ref: str | None = None
+    member_group: str | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -131,6 +132,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         parent_creature_id=_optional_string(
             data.get("parent_creature_id"), f"{prefix}.parent_creature_id"
         ),
+        member_group=_optional_string(
+            data.get("member_group"), f"{prefix}.member_group"
+        ),
     )
 
 
@@ -156,6 +160,23 @@ def _channel_dict(channel: Any) -> dict[str, Any]:
     out: dict[str, Any] = {"name": channel.name, "description": channel.description}
     if channel.direct:
         out["direct"] = True
+    return out
+
+
+def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "creature_id": creature.creature_id,
+        "name": creature.name,
+        "config_snapshot": creature.config_snapshot,
+        "source_ref": creature.source_ref,
+        "config_name": creature.config_name,
+        "config_ref": creature.config_ref,
+        "pwd": creature.pwd,
+        "is_privileged": creature.is_privileged,
+        "parent_creature_id": creature.parent_creature_id,
+    }
+    if creature.member_group is not None:
+        out["member_group"] = creature.member_group
     return out
 
 
@@ -304,20 +325,7 @@ def manifest_to_dict(manifest: GraphManifest) -> dict[str, Any]:
             "version": manifest.version,
             "revision": manifest.revision,
             "graph_id": manifest.graph_id,
-            "creatures": [
-                {
-                    "creature_id": creature.creature_id,
-                    "name": creature.name,
-                    "config_snapshot": creature.config_snapshot,
-                    "source_ref": creature.source_ref,
-                    "config_name": creature.config_name,
-                    "config_ref": creature.config_ref,
-                    "pwd": creature.pwd,
-                    "is_privileged": creature.is_privileged,
-                    "parent_creature_id": creature.parent_creature_id,
-                }
-                for creature in manifest.creatures
-            ],
+            "creatures": [_creature_dict(creature) for creature in manifest.creatures],
             "channels": [_channel_dict(channel) for channel in manifest.channels],
             "listen": [list(edge) for edge in manifest.listen],
             "send": [list(edge) for edge in manifest.send],
@@ -328,20 +336,7 @@ def manifest_to_dict(manifest: GraphManifest) -> dict[str, Any]:
         "version": canonical.version,
         "revision": canonical.revision,
         "graph_id": canonical.graph_id,
-        "creatures": [
-            {
-                "creature_id": creature.creature_id,
-                "name": creature.name,
-                "config_snapshot": creature.config_snapshot,
-                "source_ref": creature.source_ref,
-                "config_name": creature.config_name,
-                "config_ref": creature.config_ref,
-                "pwd": creature.pwd,
-                "is_privileged": creature.is_privileged,
-                "parent_creature_id": creature.parent_creature_id,
-            }
-            for creature in canonical.creatures
-        ],
+        "creatures": [_creature_dict(creature) for creature in canonical.creatures],
         "channels": [_channel_dict(channel) for channel in canonical.channels],
         "listen": [list(edge) for edge in canonical.listen],
         "send": [list(edge) for edge in canonical.send],
@@ -414,6 +409,7 @@ def capture_manifest(
                 "pwd": build_pwd,
                 "is_privileged": creature.is_privileged,
                 "parent_creature_id": parent_id,
+                "member_group": graph.member_groups.get(creature_id),
             }
         )
 

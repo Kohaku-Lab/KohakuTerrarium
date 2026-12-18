@@ -374,6 +374,23 @@ class TestAddCreatureSuccess:
         finally:
             await t.shutdown()
 
+    async def test_failed_add_does_not_enroll(self, tmp_path):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        svc = LocalTerrariumService(t)
+        try:
+            gid = t.get_creature("alice").graph_id
+            cfg = _inline("bad", tmp_path)
+            cfg.listen_channels = ["no-such"]
+            with pytest.raises(KeyError, match="no-such"):
+                await lifecycle.add_creature(svc, gid, cfg)
+            graph = t.get_graph(gid)
+            assert t.get_graph(gid).creature_ids == {
+                t.get_creature("alice").creature_id
+            }
+            assert graph.member_groups == {}
+        finally:
+            await t.shutdown()
+
     async def test_wires_listen_and_send_channels_before_start(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
@@ -456,6 +473,7 @@ class TestAddCreatureSuccess:
                 assert captured["kw"]["name"] == "r"
                 assert captured["kw"]["on_node"] == "w1"
                 assert captured["kw"]["pwd"] == "/srv/team"
+                assert captured["kw"]["enroll"] is True
                 inline = CreatureConfig(
                     name="x",
                     config_data={"name": "x", "system_prompt": "hi"},
@@ -618,3 +636,37 @@ class TestFindCreatureRoot:
                 lifecycle.find_creature(svc, gid, "root")
         finally:
             await t.shutdown()
+
+
+class TestHotPluggedMembersStayInSession:
+    async def test_channel_less_members_survive_an_unrelated_change(self, tmp_path):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        svc = LocalTerrariumService(t)
+        try:
+            gid = t.get_creature("alice").graph_id
+            await t.add_channel(gid, "scratch")
+            bob = await lifecycle.add_creature(svc, gid, _inline("bob", tmp_path))
+            carol = await lifecycle.add_creature(svc, gid, _inline("carol", tmp_path))
+            alice = t.get_creature("alice").creature_id
+            assert t.get_graph(gid).creature_ids == {alice, bob, carol}
+
+            await t.remove_channel(gid, "scratch")
+
+            assert t.get_graph(gid).creature_ids == {alice, bob, carol}
+            assert [g.graph_id for g in t.list_graphs()] == [gid]
+        finally:
+            await t.shutdown()
+
+
+def _inline(name: str, base: Path) -> CreatureConfig:
+    return CreatureConfig(
+        name=name,
+        config_data={
+            "name": name,
+            "system_prompt": f"You are {name}.",
+            "tool_format": "bracket",
+            "input": {"type": "none"},
+            "output": {"type": "stdout"},
+        },
+        base_dir=base,
+    )

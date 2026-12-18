@@ -97,4 +97,5 @@ async def apply_recipe_to_session(
         created_ids=created,
         on_applied=bind_and_start,
     )
+    await engine.enroll_members(session_id)
     return created

@@ -94,6 +94,9 @@ class _FakeEngine:
     async def remove_creature(self, cid):
         self.calls.append(("remove", cid))
 
+    async def enroll_members(self, gid):
+        self.calls.append(("enroll", gid))
+
 
 @pytest.fixture
 def merge(monkeypatch):
@@ -155,6 +158,7 @@ class TestApplyRecipeToSession:
             ("apply", "merge-team", "/work/team", False, False, 0),
             ("start", "c-rex"),
             ("start", "c-sam"),
+            ("enroll", "g1"),
         ]
         assert attached == [("c-rex", "agent"), ("c-sam", "agent")]
 

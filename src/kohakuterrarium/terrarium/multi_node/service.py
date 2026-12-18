@@ -350,6 +350,7 @@ class MultiNodeTerrariumService(
         llm: Any = None,
         on_node: str = HOST_NODE,
         name: str | None = None,
+        enroll: bool = False,
     ) -> CreatureInfo:
         """Spawn a creature, routed to ``on_node``.
 
@@ -369,6 +370,7 @@ class MultiNodeTerrariumService(
             pwd=pwd,
             llm=llm,
             name=name,
+            enroll=enroll,
         )
         self._home[info.creature_id] = on_node
         identity = (info.graph_id, on_node, info.creature_id)

@@ -41,6 +41,7 @@ def _creature_row(
     creature_id="creature_a",
     name="alice",
     *,
+    member_group=None,
     parent_creature_id=None,
     pwd="/work",
 ):
@@ -54,6 +55,7 @@ def _creature_row(
         "pwd": pwd,
         "is_privileged": False,
         "parent_creature_id": parent_creature_id,
+        "member_group": member_group,
     }
 
 
@@ -590,3 +592,49 @@ class TestGraphManifest:
         graph = GraphTopology(graph_id="graph_test")
         engine = _Engine(graph, {})
         assert checkpoint_graph(engine, "graph_test") is None
+
+    def test_member_group_round_trips_and_is_only_written_when_set(self):
+        payload = manifest_to_dict(
+            parse_manifest(
+                _raw_manifest(
+                    creatures=[
+                        _creature_row(member_group="k"),
+                        _creature_row("creature_b", "bob"),
+                    ]
+                )
+            )
+        )
+        rows = {row["creature_id"]: row for row in payload["creatures"]}
+        assert rows["creature_a"]["member_group"] == "k"
+        assert "member_group" not in rows["creature_b"]
+        assert manifest_to_dict(parse_manifest(payload)) == payload
+
+    def test_legacy_row_has_no_member_group_and_non_string_is_rejected(self):
+        legacy = parse_manifest(_raw_manifest())
+        assert legacy.creatures[0].member_group is None
+        with pytest.raises(GraphManifestError):
+            parse_manifest(
+                _raw_manifest(
+                    creatures=[_creature_row(member_group=7)],
+                )
+            )
+
+    def test_capture_records_member_groups(self):
+        creature = _runtime_creature(
+            "creature_a",
+            "alice",
+            pwd="/work",
+            source_ref="@pkg/alice",
+        )
+        graph = GraphTopology(
+            graph_id="graph_test",
+            creature_ids={"creature_a"},
+            listen_edges={"creature_a": set()},
+            send_edges={"creature_a": set()},
+            member_groups={"creature_a": "members_k"},
+        )
+        engine = _Engine(graph, {"creature_a": creature})
+
+        manifest = capture_manifest(engine, "graph_test")
+
+        assert manifest.creatures[0].member_group == "members_k"

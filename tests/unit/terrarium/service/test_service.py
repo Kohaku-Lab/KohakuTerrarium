@@ -303,6 +303,31 @@ class TestLifecycle:
             await asyncio.sleep(0.2)
             assert console.read() == "typed at the server console\n"
 
+    async def test_add_creature_enroll_flag(self, tmp_path):
+        config = tmp_path / "config.yaml"
+        config.write_text("name: solo\ninput: {type: none}\noutput: {type: none}\n")
+        async with Terrarium() as engine:
+            svc = LocalTerrariumService(engine)
+            info = await svc.add_creature(
+                str(config), llm=ScriptedLLM(["unused"]), name="one"
+            )
+            gid = info.graph_id
+            graph = engine.get_graph(gid)
+            await svc.add_creature(
+                str(config), graph_id=gid, llm=ScriptedLLM(["unused"]), name="two"
+            )
+            assert graph.member_groups == {}
+            await svc.add_creature(
+                str(config),
+                graph_id=gid,
+                llm=ScriptedLLM(["unused"]),
+                name="three",
+                enroll=True,
+            )
+            keys = set(graph.member_groups.values())
+            assert len(keys) == 1
+            assert set(graph.member_groups) == graph.creature_ids
+
     async def test_remove_creature(self):
         svc = await _make_service()
         try:
