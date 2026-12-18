@@ -117,6 +117,7 @@ def _serve_announced(server: "uvicorn.Server") -> None:
     try:
         server.run()
     finally:
+        server._kt_stopped = True
         port = getattr(server, "_kt_port", None)
         if port is not None:
             withdraw_host_api(port)
@@ -164,6 +165,9 @@ def start_uvicorn_with_port_fallback(
                 server._kt_thread = thread
                 server._kt_port = actual_port
                 announce_host_api(actual_port)
+                # Its exit could not withdraw a port that was not yet recorded.
+                if getattr(server, "_kt_stopped", False):
+                    withdraw_host_api(actual_port)
                 return server, actual_port
             if not thread.is_alive():
                 # A dead startup thread indicates that this candidate never bound.

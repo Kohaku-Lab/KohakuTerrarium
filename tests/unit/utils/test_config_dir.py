@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from kohakuterrarium.utils.config_dir import config_dir, config_subdir
+from kohakuterrarium.utils.config_dir import config_dir, config_path, config_subdir
 
 
 @pytest.fixture(autouse=True)
@@ -101,3 +101,13 @@ class TestConfigSubdir:
         a = config_subdir("data")
         b = config_subdir("data")
         assert a == b == tmp_path / ".kohakuterrarium" / "data"
+
+
+class TestConfigPath:
+    def test_names_the_directory_without_creating_it(self, tmp_path, monkeypatch):
+        target = tmp_path / "not-yet"
+        monkeypatch.setenv("KT_CONFIG_DIR", str(target))
+        assert config_path() == target
+        assert not target.exists()
+        assert config_dir() == target
+        assert target.is_dir()

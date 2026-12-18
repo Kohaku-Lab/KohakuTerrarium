@@ -9,7 +9,7 @@ import atexit
 import os
 from pathlib import Path
 
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -18,7 +18,8 @@ _announced: set[int] = set()
 
 
 def _announcements() -> Path:
-    return config_dir() / "runtime" / "host-api"
+    """The announcement folder; only :func:`announce` creates it."""
+    return config_path() / "runtime" / "host-api"
 
 
 def _entry(port: int) -> Path:

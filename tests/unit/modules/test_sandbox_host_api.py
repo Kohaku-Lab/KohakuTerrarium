@@ -39,6 +39,11 @@ class TestAnnounce:
         assert host_api.ports() == ()
         assert list(host_api._announcements().iterdir()) == []
 
+    def test_listing_ports_creates_nothing(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        assert host_api.ports() == ()
+        assert list(tmp_path.iterdir()) == []
+
     def test_unrelated_files_are_ignored(self):
         folder = host_api._announcements()
         folder.mkdir(parents=True, exist_ok=True)
