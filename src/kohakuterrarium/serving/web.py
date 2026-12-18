@@ -25,6 +25,8 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.modules.sandbox.host_api import announce as announce_host_api
+from kohakuterrarium.modules.sandbox.host_api import withdraw as withdraw_host_api
 
 logger = get_logger(__name__)
 
@@ -110,6 +112,16 @@ def _probe_bind(host: str, port: int, *, reuse: bool) -> None:
         sock.bind((host, port))
 
 
+def _serve_announced(server: "uvicorn.Server") -> None:
+    """Run ``server`` and withdraw its host-API announcement when it stops."""
+    try:
+        server.run()
+    finally:
+        port = getattr(server, "_kt_port", None)
+        if port is not None:
+            withdraw_host_api(port)
+
+
 def start_uvicorn_with_port_fallback(
     app,
     *,
@@ -135,7 +147,7 @@ def start_uvicorn_with_port_fallback(
         # handler installation.
         server.install_signal_handlers = lambda: None  # type: ignore[method-assign]
         thread = threading.Thread(
-            target=server.run, daemon=True, name=f"uvicorn-{port}"
+            target=_serve_announced, args=(server,), daemon=True, name=f"uvicorn-{port}"
         )
         thread.start()
 
@@ -150,6 +162,8 @@ def start_uvicorn_with_port_fallback(
                 except Exception:
                     pass
                 server._kt_thread = thread
+                server._kt_port = actual_port
+                announce_host_api(actual_port)
                 return server, actual_port
             if not thread.is_alive():
                 # A dead startup thread indicates that this candidate never bound.
@@ -288,19 +302,23 @@ def run_web_server(
         print(f"KohakuTerrarium web UI: http://{host}:{port}")
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
-    if not idle_exit:
-        uvicorn.run(app, host=host, port=port)
-        return
-    # a server started on demand needs a handle to stop itself once unused
-    activity = _Activity(app)
-    server = uvicorn.Server(uvicorn.Config(activity, host=host, port=port))
-    threading.Thread(
-        target=_exit_when_idle,
-        args=(server, activity, _probe_url(host, port), idle_exit),
-        daemon=True,
-        name="kt-idle-exit",
-    ).start()
-    server.run()
+    announce_host_api(port)
+    try:
+        if not idle_exit:
+            uvicorn.run(app, host=host, port=port)
+            return
+        # a server started on demand needs a handle to stop itself once unused
+        activity = _Activity(app)
+        server = uvicorn.Server(uvicorn.Config(activity, host=host, port=port))
+        threading.Thread(
+            target=_exit_when_idle,
+            args=(server, activity, _probe_url(host, port), idle_exit),
+            daemon=True,
+            name="kt-idle-exit",
+        ).start()
+        server.run()
+    finally:
+        withdraw_host_api(port)
 
 
 IDLE_POLL = 15.0

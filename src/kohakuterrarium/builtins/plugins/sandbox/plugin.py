@@ -32,6 +32,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
     PluginLockedError,
 )
+from kohakuterrarium.modules.sandbox.host_api import ports as host_api_ports
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
 from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
@@ -63,6 +64,8 @@ NETWORK_TOOLS = {"web_search"}
 URL_EDGE_CHARS = "".join(map(chr, range(33)))  # C0 controls and space
 
 NETWORK_DENIED = "network access denied"
+HOST_API_DENIED = "is a KohakuTerrarium API server on this machine"
+DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
 UNLOCK_ENV = "KT_SANDBOX_ALLOW_UNLOCK"
 
@@ -142,6 +145,16 @@ class SandboxPlugin(BasePlugin):
                 "item_type": "string",
                 "default": [],
                 "doc": "Allowed hosts when network is enabled. Empty = unrestricted.",
+            },
+            "host_api": {
+                "type": "enum",
+                "values": ["deny", "allow"],
+                "default": "deny",
+                "doc": (
+                    "Reach of the KohakuTerrarium API servers on this machine. "
+                    "deny = tools and subprocesses cannot connect to their ports "
+                    "(kernel-enforced for subprocesses on macOS only)."
+                ),
             },
             "os_enforce": {
                 "type": "enum",
@@ -230,6 +243,7 @@ class SandboxPlugin(BasePlugin):
             str(host).lower() for host in self.options.get("network_allowlist") or []
         }
         self._os_enforce = str(self.options.get("os_enforce") or "auto").lower()
+        self._host_api = str(self.options.get("host_api") or "deny").lower()
         self._write_allow = tuple(
             str(p) for p in self.options.get("fs_write_allow") or []
         )
@@ -331,8 +345,17 @@ class SandboxPlugin(BasePlugin):
             else _context_cwd(None, self._context)
         )
         return confine_command(
-            argv, backend, self._profile, workspace, write_allow=self._write_allow
+            argv,
+            backend,
+            self._profile,
+            workspace,
+            write_allow=self._write_allow,
+            closed_ports=self._closed_ports(),
         )
+
+    def _closed_ports(self) -> tuple[int, ...]:
+        """Ports of local API servers this sandbox may not connect to."""
+        return () if self._host_api == "allow" else host_api_ports()
 
     def _check_glob(self, args: dict[str, Any], context: Any, cwd: Path) -> None:
         """Check the tool's actual base and literal pattern prefix."""
@@ -447,18 +470,23 @@ class SandboxPlugin(BasePlugin):
     def _check_network(self, tool_name: str, url: str) -> None:
         if self._profile.network == "deny":
             self._violate("network", url, f"{tool_name}: {NETWORK_DENIED}")
-        if not self._network_allowlist:
+        closed = self._closed_ports()
+        if not self._network_allowlist and not closed:
             return
         try:
             parsed = urlparse(url)
             host = parsed.hostname or ""
+            port = parsed.port or DEFAULT_PORTS.get(parsed.scheme.lower())
         except ValueError:
             parsed = None
         # Browsers end the host at a backslash; urllib reads past it.
         if parsed is None or "\\" in parsed.netloc:
-            self._violate("network", url, f"{tool_name}: unparseable URL")
+            if self._network_allowlist:
+                self._violate("network", url, f"{tool_name}: unparseable URL")
             return
         reason = self._allowlist_denial(host)
+        if reason is None and port in closed:
+            reason = f"port {port} {HOST_API_DENIED}"
         if reason is not None:
             self._violate("network", url, f"{tool_name}: {reason}")
 
@@ -475,6 +503,8 @@ class SandboxPlugin(BasePlugin):
             reason: str | None = NETWORK_DENIED
         else:
             reason = self._allowlist_denial(host.strip("[]").lower())
+        if reason is None and port in self._closed_ports():
+            reason = f"port {port} {HOST_API_DENIED}"
         if reason is None:
             return None
         if self._audit:

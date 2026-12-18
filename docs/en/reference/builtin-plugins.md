@@ -74,6 +74,7 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
 | `fs_deny` | list[str] | paths | `[]` | Additional path deny-list (env-var expansion supported). |
 | `network_allowlist` | list[str] | hostnames | `[]` | Allowed hosts when `network=allow`. Empty list = allow all when network is allowed. |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | Kernel write confinement for subprocesses (macOS `sandbox-exec`, Linux Landlock). `auto` = confine where the OS supports it, `require` = refuse to spawn where it does not, `off` = policy checks only. |
+| `host_api` | enum | `deny` / `allow` | `deny` | Reach of the KohakuTerrarium API servers running on this machine with the same config directory (the server hosting the creature included). `deny` = tools, the `network_policy` service and subprocesses cannot connect to the ports those servers listen on, so a creature cannot change its own sandbox or other sessions through the HTTP API. Subprocesses are stopped by the kernel on macOS only; on Linux a shell command can still connect. |
 | `fs_write_allow` | list[str] | paths | `[]` | Exceptions you name: writable even inside `fs_deny` (not under `fs_write=deny`). |
 | `locked` | bool | true / false | false | Refuse runtime disable, option changes and working-directory switches (409 from the HTTP API). Can be turned on at runtime, not off; unlock by restarting the server with `KT_SANDBOX_ALLOW_UNLOCK=1`. |
 | `blocked_tools` | list[str] | tool names | `[]` | Tools the agent cannot call regardless of args. |

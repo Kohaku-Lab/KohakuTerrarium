@@ -97,6 +97,7 @@ def build_write_profile(
     workspace: Path,
     *,
     write_allow: tuple[str, ...] | list[str] = (),
+    closed_ports: tuple[int, ...] | list[int] = (),
 ) -> str:
     """Seatbelt profile text enforcing ``profile``'s write axis.
 
@@ -105,8 +106,9 @@ def build_write_profile(
     carved out of that, and ``write_allow`` entries are carved back in, so an
     exception such as ``~/.ssh/sockets`` survives a denied ``~/.ssh``.
     ``fs_write=deny`` allows only devices. Seatbelt applies the last matching
-    rule. Launchers that would run work outside the sandbox are refused; reads
-    and network are left open.
+    rule. Launchers that would run work outside the sandbox are refused, and
+    so is every TCP connection to one of ``closed_ports``; reads and the rest
+    of the network are left open.
     """
     lines = ["(version 1)", "(allow default)"]
     if profile.fs_write != "broad":
@@ -126,6 +128,9 @@ def build_write_profile(
     lines.append(f"(deny mach-lookup {' '.join(_LAUNCH_SERVICES)})")
     sockets = [*_CONTROL_SOCKETS, *_tmux_socket_dirs()]
     lines.append(f"(deny network-outbound {' '.join(_subpaths(sockets, workspace))})")
+    if closed_ports:
+        remotes = " ".join(f'(remote tcp "*:{int(port)}")' for port in closed_ports)
+        lines.append(f"(deny network-outbound {remotes})")
     return "\n".join(lines) + "\n"
 
 
