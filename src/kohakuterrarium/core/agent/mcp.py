@@ -103,6 +103,8 @@ def sync_mcp_prompt_section(agent: Any) -> None:
     sections = getattr(agent, "_managed_prompt_sections", None)
     if manager is None or not isinstance(sections, dict):
         return
+    if "mcp" not in sections:
+        return
     _, section, _ = _mcp_prompt_section(agent)
     if section:
         sections["mcp"] = section

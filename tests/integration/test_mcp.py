@@ -1036,15 +1036,14 @@ class TestMcpIntegration:
             assert "greeter:<path>" not in agent.get_system_prompt()
             assert "PUBLIC-RUNTIME-CONTEXT" in agent.get_system_prompt()
 
+            server_args = {
+                "transport": "stdio",
+                "command": sys.executable,
+                "args": [str(server_path)],
+                "connect_timeout": 45,
+            }
             reconnected = await mcp_connect._execute(
-                {
-                    "name": "greeter",
-                    "transport": "stdio",
-                    "command": sys.executable,
-                    "args": [str(server_path)],
-                    "connect_timeout": 45,
-                },
-                context=tool_ctx,
+                {**server_args, "name": "greeter"}, context=tool_ctx
             )
             assert reconnected.error is None
             assert (
@@ -1097,10 +1096,42 @@ class TestMcpIntegration:
                 "- greeter — Greet people by their first name; "
                 "files are greeter:<path>." in agent.get_system_prompt()
             )
-            await agent._mcp_manager.disconnect("greeter")
-            agent._inject_mcp_tools_into_prompt()
-            assert "## Available MCP Tools" not in agent.get_system_prompt()
-            assert "PUBLIC-RUNTIME-CONTEXT" in agent.get_system_prompt()
+            original = agent.get_system_prompt()
+            agent.update_system_prompt(original, replace=True)
+            agent.refresh_system_prompt()
+            assert agent.get_system_prompt() == original
+
+            custom = "## Available MCP Tools\nUser notes"
+            agent.update_system_prompt(custom, replace=True)
+            apply_managed_section(agent, "NEW-GRAPH")
+            graph_prompt = agent.get_system_prompt()
+            assert graph_prompt.startswith(custom)
+            assert "NEW-GRAPH" in graph_prompt
+            assert "greeter:<path>" not in graph_prompt
+            missing = await mcp_disconnect._execute(
+                {"server": "missing"}, context=tool_ctx
+            )
+            assert missing.error
+            assert agent.get_system_prompt() == graph_prompt
+
+            added = await mcp_connect._execute(
+                {**server_args, "name": "second"}, context=tool_ctx
+            )
+            assert not added.error
+            assert "- second —" in agent.get_system_prompt()
+            assert "- greeter —" in agent.get_system_prompt()
+            agent.update_system_prompt(custom, replace=True)
+            removed = await mcp_disconnect._execute(
+                {"server": "second"}, context=tool_ctx
+            )
+            assert not removed.error
+            assert "- second —" not in agent.get_system_prompt()
+            assert "- greeter —" in agent.get_system_prompt()
+            last = await mcp_disconnect._execute(
+                {"server": "greeter"}, context=tool_ctx
+            )
+            assert not last.error
+            assert agent.get_system_prompt() == custom
 
         # Engine __aexit__ stopped the creature; the manager's servers
         # were connected for the whole run.

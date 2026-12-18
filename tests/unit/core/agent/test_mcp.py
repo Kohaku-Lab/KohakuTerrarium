@@ -3,12 +3,16 @@
 import types
 from unittest.mock import AsyncMock
 
+import pytest
 
+import kohakuterrarium as kt
 from kohakuterrarium.core.agent import mcp as am
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.agent.mcp import (
     init_mcp,
     inject_mcp_tools_into_prompt,
 )
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.mcp.listing import MAX_LINE_CHARS
 
 
@@ -28,6 +32,38 @@ class _FakeManager:
 
     def list_servers(self):
         return list(self._servers)
+
+
+@pytest.mark.parametrize("mode", ["compact", "full"])
+async def test_refresh_preserves_replaced_prompt(tmp_path, mode):
+    @kt.tool
+    def probe() -> str:
+        """Return a test response."""
+        return "ok"
+
+    llm = ScriptedLLM(["ok"])
+    agent = await kt.Agent.build(
+        AgentConfig(name="probe", mcp_tool_listing=mode),
+        llm=llm,
+        pwd=tmp_path,
+        io="headless",
+    )
+    await agent.start()
+    manager = agent._mcp_manager
+    try:
+        agent._mcp_manager = _FakeManager(
+            server_list=[{"name": "sample-server", "status": "connected", "tools": []}]
+        )
+        inject_mcp_tools_into_prompt(agent)
+        assert "sample-server" in agent.get_system_prompt()
+        agent.update_system_prompt("CUSTOM", replace=True)
+        agent.update_system_prompt("APPEND")
+        agent.add_tool(probe)
+        await agent.run("hello")
+        assert llm.call_log[-1][0]["content"] == "CUSTOM\n\nAPPEND"
+    finally:
+        agent._mcp_manager = manager
+        await agent.stop()
 
 
 def _agent_with_mcp(
