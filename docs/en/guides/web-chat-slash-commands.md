@@ -12,6 +12,8 @@ Selecting a skill inserts `/<skill>` and sends it as ordinary chat input so the 
 
 The inventory is cached briefly per session tab and refreshed after expiry. Changing sessions or tabs cannot apply a stale response to the new composer.
 
+Menu descriptions follow the interface language. Built-in commands (`source: "builtin"`, plus commands contributed by built-in plugins such as `/goal`) have their descriptions in the frontend locale files keyed by command name, and fall back to the server's description when the interface language has no entry (en, ja, de and ko show the server text). Commands from packages, constructors, or other plugins are never translated, even when they share a built-in command's name. Skill descriptions come from the optional `description_i18n` mapping in `SKILL.md` front matter (see [creatures](creatures.md#localized-skill-descriptions)); the menu picks the current locale and falls back to `description`. Switching the interface language updates an open menu immediately, without refetching the inventory: the cached inventory carries every locale. Skill entries in the inventory include a `description_i18n` field; existing fields are unchanged.
+
 ## Switching models from the graph
 
 In **Graph**, select a creature and click its model in the right-hand **Details** sidebar. The same model picker used by Chat opens without leaving the graph. Choose a model and any variations, then click **Switch**. The change applies only to the selected creature; **Cancel** leaves it unchanged. The graph and sidebar refresh after switching. Sample graphs are read-only.

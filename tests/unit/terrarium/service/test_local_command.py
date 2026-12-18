@@ -78,6 +78,7 @@ async def test_command_inventory_resolves_the_local_agent():
             "source": "test",
             "enabled": True,
             "invocation_blocked": False,
+            "description_i18n": {},
         }
     ]
     assert service.seen_creature_ids == ["creature-one"]

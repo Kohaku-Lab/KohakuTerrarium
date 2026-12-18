@@ -9,7 +9,7 @@
       </div>
       <button v-else :id="`slash-option-${item.visualIndex}`" type="button" role="option" :aria-selected="item.visualIndex === selectedIndex" class="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-primary-950/30" :class="item.visualIndex === selectedIndex ? 'bg-primary-50 dark:bg-primary-950/30' : ''" @mouseenter="$emit('select-index', item.visualIndex)" @click="$emit('choose', item.entry)" @mousedown.prevent>
         <code class="shrink-0 text-xs font-semibold text-primary-700 dark:text-primary-300">/{{ item.entry.name }}</code>
-        <span class="min-w-0 text-xs text-warm-600 dark:text-warm-300">{{ item.entry.description || t("chat.slash.noDescription") }}</span>
+        <span class="min-w-0 text-xs text-warm-600 dark:text-warm-300">{{ item.description || t("chat.slash.noDescription") }}</span>
       </button>
     </template>
   </div>
@@ -30,7 +30,15 @@ const props = defineProps({
 
 defineEmits(["choose", "select-index"])
 
-const { t } = useI18n()
+const { t, slashCommandDescription, skillDescription } = useI18n()
+
+function descriptionFor(type, entry) {
+  if (type === "command") {
+    return slashCommandDescription(entry.name, entry.source, entry.origin, entry.description || "")
+  }
+  return skillDescription(entry)
+}
+
 const visualEntries = computed(() => {
   const items = []
   let visualIndex = 0
@@ -39,7 +47,13 @@ const visualEntries = computed(() => {
     if (!entries.length) continue
     items.push({ heading: true, type, key: `heading:${type}` })
     for (const entry of entries) {
-      items.push({ entry, type, visualIndex, key: `${type}:${entry.name}` })
+      items.push({
+        entry,
+        type,
+        visualIndex,
+        key: `${type}:${entry.name}`,
+        description: descriptionFor(type, entry),
+      })
       visualIndex += 1
     }
   }

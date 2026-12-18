@@ -1,6 +1,6 @@
 """Runtime command and skill inventory for interactive clients."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 
@@ -34,6 +34,7 @@ class RuntimeSkill:
     source: str
     enabled: bool
     invocation_blocked: bool
+    description_i18n: dict[str, str] = field(default_factory=dict)
     type: Literal["skill"] = "skill"
 
     def to_dict(self) -> dict[str, Any]:
@@ -43,6 +44,7 @@ class RuntimeSkill:
             "source": self.source,
             "enabled": self.enabled,
             "invocation_blocked": self.invocation_blocked,
+            "description_i18n": dict(self.description_i18n),
         }
 
 
@@ -73,6 +75,24 @@ def _command_origin(provenance: Any) -> str | None:
     return str(origin) if origin is not None else None
 
 
+def _skill_description_i18n(skill: Any) -> dict[str, str]:
+    frontmatter = getattr(skill, "frontmatter", None)
+    if not isinstance(frontmatter, dict):
+        return {}
+    raw = frontmatter.get("description_i18n")
+    if not isinstance(raw, dict):
+        return {}
+    localized: dict[str, str] = {}
+    for locale, text in raw.items():
+        if not isinstance(locale, str) or not isinstance(text, str):
+            continue
+        key = locale.strip()
+        value = text.strip()
+        if key and value:
+            localized[key] = value
+    return localized
+
+
 def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
     """Build the live command/skill inventory exposed to interactive clients."""
     commands = agent.list_user_commands()
@@ -97,6 +117,7 @@ def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
             source=skill.origin or "runtime",
             enabled=bool(skill.enabled),
             invocation_blocked=bool(skill.invocation_blocked),
+            description_i18n=_skill_description_i18n(skill),
         )
         for skill in sorted(skills, key=lambda item: item.name)
     )

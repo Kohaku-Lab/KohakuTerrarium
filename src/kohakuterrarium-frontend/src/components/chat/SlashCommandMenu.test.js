@@ -1,6 +1,9 @@
+import { nextTick } from "vue"
 import { createPinia, setActivePinia } from "pinia"
 import { mount } from "@vue/test-utils"
 import { beforeEach, describe, expect, it } from "vitest"
+
+import { useLocaleStore } from "@/stores/locale"
 
 import SlashCommandMenu from "./SlashCommandMenu.vue"
 
@@ -68,5 +71,145 @@ describe("SlashCommandMenu", () => {
       props: { open: true, entries: [] },
     })
     expect(wrapper.text()).toContain("No matching commands or skills")
+  })
+
+  it("renders localized descriptions for built-in commands and skills", () => {
+    useLocaleStore().setLocale("zh-CN")
+    const wrapper = mount(SlashCommandMenu, {
+      props: {
+        open: true,
+        entries: [
+          {
+            type: "command",
+            name: "btw",
+            description: "Ask a context-aware side question; --continue/--open/--stop JOB_ID",
+            source: "builtin",
+            origin: null,
+          },
+          {
+            type: "command",
+            name: "goal",
+            description: "Manage durable Goal drives (set/show/list/pause/…)",
+            source: "plugin",
+            origin: "goal",
+          },
+          {
+            type: "skill",
+            name: "review",
+            description: "Review the change",
+            source: "user",
+            description_i18n: { "zh-CN": "审查改动", "zh-TW": "審查改動" },
+          },
+        ],
+      },
+    })
+
+    expect(wrapper.text()).toContain("就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID")
+    expect(wrapper.text()).toContain("管理持久化目标驱动（set/show/list/pause/…）")
+    expect(wrapper.text()).toContain("审查改动")
+    expect(wrapper.text()).not.toContain("Ask a context-aware side question")
+    expect(wrapper.text()).not.toContain("Review the change")
+  })
+
+  it("keeps a third-party command's own description when its name matches a builtin", () => {
+    useLocaleStore().setLocale("zh-CN")
+    const wrapper = mount(SlashCommandMenu, {
+      props: {
+        open: true,
+        entries: [
+          {
+            type: "command",
+            name: "btw",
+            description: "Third-party side questions",
+            source: "package",
+            origin: "demo-pack",
+          },
+          {
+            type: "command",
+            name: "goal",
+            description: "App-injected goal manager",
+            source: "constructor",
+            origin: null,
+          },
+        ],
+      },
+    })
+
+    expect(wrapper.text()).toContain("Third-party side questions")
+    expect(wrapper.text()).toContain("App-injected goal manager")
+    expect(wrapper.text()).not.toContain("旁支问题")
+    expect(wrapper.text()).not.toContain("持久化目标驱动")
+  })
+
+  it("updates the menu text immediately when the interface language changes", async () => {
+    const locale = useLocaleStore()
+    locale.setLocale("en")
+    const entries = [
+      {
+        type: "command",
+        name: "btw",
+        description: "Ask a context-aware side question; --continue/--open/--stop JOB_ID",
+        source: "builtin",
+        origin: null,
+      },
+      {
+        type: "skill",
+        name: "review",
+        description: "Review the change",
+        source: "user",
+        description_i18n: { "zh-CN": "审查改动", "zh-TW": "審查改動" },
+      },
+    ]
+    const wrapper = mount(SlashCommandMenu, {
+      props: { open: true, entries },
+    })
+    expect(wrapper.text()).toContain("Ask a context-aware side question")
+    expect(wrapper.text()).toContain("Review the change")
+
+    locale.setLocale("zh-CN")
+    await nextTick()
+    expect(wrapper.text()).toContain("就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID")
+    expect(wrapper.text()).toContain("审查改动")
+    expect(wrapper.text()).not.toContain("Ask a context-aware side question")
+
+    locale.setLocale("zh-TW")
+    await nextTick()
+    expect(wrapper.text()).toContain("就目前上下文提出旁支問題；--continue/--open/--stop JOB_ID")
+    expect(wrapper.text()).toContain("審查改動")
+
+    locale.setLocale("en")
+    await nextTick()
+    expect(wrapper.text()).toContain("Ask a context-aware side question")
+    expect(wrapper.text()).toContain("Review the change")
+  })
+
+  it("falls back to the server description when no translation exists", () => {
+    useLocaleStore().setLocale("zh-CN")
+    const wrapper = mount(SlashCommandMenu, {
+      props: {
+        open: true,
+        entries: [
+          {
+            type: "command",
+            name: "btw",
+            description: "Server text for btw",
+            source: "package",
+            origin: "demo-pack",
+          },
+          { type: "skill", name: "plain", description: "Plain skill", source: "user" },
+          {
+            type: "skill",
+            name: "blank",
+            description: "",
+            source: "user",
+            description_i18n: { "zh-CN": "   " },
+          },
+        ],
+      },
+    })
+
+    expect(wrapper.text()).toContain("Server text for btw")
+    expect(wrapper.text()).toContain("Plain skill")
+    expect(wrapper.text()).toContain("暂无说明")
   })
 })

@@ -1,6 +1,9 @@
 import { flushPromises } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { effectScope, nextTick, reactive, ref } from "vue"
 import { describe, expect, it, vi } from "vitest"
+
+import { useLocaleStore } from "@/stores/locale"
 
 import { useSlashCommandCompletion } from "./useSlashCommandCompletion"
 
@@ -309,5 +312,86 @@ describe("useSlashCommandCompletion", () => {
     completion.releaseOwnedTarget()
 
     expect(chat._slashTargetByTab.kohaku).toBeDefined()
+  })
+
+  it("keeps the inventory's localization fields on the mapped entries", async () => {
+    const chat = reactive({
+      commandInventoryByTab: {
+        kohaku: {
+          commands: [
+            {
+              name: "btw",
+              aliases: [],
+              description: "Ask a side question",
+              source: "builtin",
+              origin: null,
+            },
+          ],
+          skills: [
+            {
+              name: "review",
+              enabled: true,
+              description: "Review the change",
+              description_i18n: { "zh-CN": "审查改动" },
+              source: "user",
+            },
+          ],
+        },
+      },
+      loadCommandInventory: vi.fn().mockResolvedValue(undefined),
+      markSlashTarget: vi.fn(),
+    })
+    const completion = useSlashCommandCompletion({
+      chat,
+      inputText: ref("/"),
+      activeTabKey: ref("kohaku"),
+    })
+
+    await nextTick()
+
+    const command = completion.entries.value.find((entry) => entry.type === "command")
+    expect(command).toMatchObject({ name: "btw", source: "builtin", origin: null })
+    const skill = completion.entries.value.find((entry) => entry.type === "skill")
+    expect(skill.description_i18n).toEqual({ "zh-CN": "审查改动" })
+  })
+
+  it("does not refetch the inventory when the interface language changes", async () => {
+    setActivePinia(createPinia())
+    const locale = useLocaleStore()
+    locale.setLocale("en")
+    const chat = reactive({
+      commandInventoryByTab: {
+        kohaku: {
+          commands: [
+            {
+              name: "goal",
+              aliases: [],
+              description: "Manage goals",
+              source: "plugin",
+              origin: "goal",
+            },
+          ],
+          skills: [],
+        },
+      },
+      loadCommandInventory: vi.fn().mockResolvedValue(undefined),
+      markSlashTarget: vi.fn(),
+    })
+    const inputText = ref("")
+    const activeTabKey = ref("kohaku")
+    const completion = useSlashCommandCompletion({ chat, inputText, activeTabKey })
+
+    inputText.value = "/"
+    await nextTick()
+    await flushPromises()
+    expect(chat.loadCommandInventory).toHaveBeenCalledTimes(1)
+
+    locale.setLocale("zh-CN")
+    await nextTick()
+    locale.setLocale("zh-TW")
+    await nextTick()
+
+    expect(chat.loadCommandInventory).toHaveBeenCalledTimes(1)
+    expect(completion.entries.value.map((entry) => entry.name)).toEqual(["goal"])
   })
 })
