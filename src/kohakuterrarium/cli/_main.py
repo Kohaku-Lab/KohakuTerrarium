@@ -32,6 +32,7 @@ from kohakuterrarium.cli.extension.extension import (
     extension_new_cli,
 )
 from kohakuterrarium.cli.identity.mcp import list_for_agent_cli as mcp_list_cli
+from kohakuterrarium.cli.identity.mcp import logout_cli
 from kohakuterrarium.cli.lab_client import add_lab_client_subparser, lab_client_cli
 from kohakuterrarium.cli.marketplace import marketplace_cli
 from kohakuterrarium.cli.mcp.serve import add_mcp_serve_subparser, mcp_serve_cli
@@ -480,6 +481,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
     mcp_parser = subparsers.add_parser("mcp", help="MCP server management")
     mcp_sub = mcp_parser.add_subparsers(dest="mcp_command")
+    mcp_logout_parser = mcp_sub.add_parser(
+        "logout", help="Clear local MCP OAuth credentials"
+    )
+    mcp_logout_parser.add_argument("name", help="MCP server name")
+    mcp_logout_parser.add_argument(
+        "--agent", default=None, help="Agent config instead of global registry"
+    )
     mcp_list_parser = mcp_sub.add_parser(
         "list", help="List MCP servers from agent config"
     )
@@ -649,10 +657,11 @@ def _dispatch_mcp(args: argparse.Namespace) -> int:
     sub = getattr(args, "mcp_command", None)
     if sub == "list":
         return mcp_list_cli(args.agent)
-    else:
-        parser = _build_parser()
-        parser.parse_args(["mcp", "--help"])
-        return 0
+    if sub == "logout":
+        return logout_cli(args.name, args.agent)
+    parser = _build_parser()
+    parser.parse_args(["mcp", "--help"])
+    return 0
 
 
 COMMANDS: dict[str, callable] = {

@@ -7,14 +7,14 @@
             <KInput :model-value="s.name || ''" :placeholder="t('studio.mcp.namePlaceholder')" @update:model-value="patchServer(i, 'name', $event)" />
           </KField>
           <KField :label="t('studio.mcp.transport')" class="w-40">
-            <KSelect :model-value="s.transport || 'stdio'" :options="transportOptions" @update:model-value="patchServer(i, 'transport', $event)" />
+            <KSelect :model-value="transportChoice(s.transport)" :options="transportOptions" @update:model-value="patchServer(i, 'transport', $event)" />
           </KField>
           <button class="mt-5 w-6 h-6 inline-flex items-center justify-center rounded text-warm-500 hover:bg-coral/20 hover:text-coral" :title="t('studio.common.delete')" @click="removeServer(i)">
             <div class="i-carbon-trash-can text-sm" />
           </button>
         </div>
 
-        <template v-if="(s.transport || 'stdio') === 'stdio'">
+        <template v-if="transportChoice(s.transport) === 'stdio'">
           <KField :label="t('studio.mcp.command')">
             <KInput :model-value="s.command || ''" :placeholder="t('studio.mcp.commandPlaceholder')" @update:model-value="patchServer(i, 'command', $event)" />
           </KField>
@@ -36,10 +36,13 @@
 </template>
 
 <script setup>
+import { computed } from "vue"
+
 import KField from "@/components/studio/common/KField.vue"
 import KInput from "@/components/studio/common/KInput.vue"
 import KSelect from "@/components/studio/common/KSelect.vue"
 import { useI18n } from "@/utils/i18n"
+import { MCP_TRANSPORT_OPTIONS, transportChoice } from "@/utils/mcpTransports"
 
 import FoldOut from "./FoldOut.vue"
 
@@ -51,10 +54,7 @@ const props = defineProps({
 
 const emit = defineEmits(["update"])
 
-const transportOptions = [
-  { value: "stdio", label: "stdio (subprocess)" },
-  { value: "http", label: "HTTP / SSE (remote)" },
-]
+const transportOptions = computed(() => MCP_TRANSPORT_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) })))
 
 function clone(list) {
   return JSON.parse(JSON.stringify(list || []))

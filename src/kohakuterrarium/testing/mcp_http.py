@@ -69,10 +69,7 @@ def bearer_mcp_server(token: str) -> Iterator[str]:
         timeout_graceful_shutdown=_GRACEFUL_SHUTDOWN_SECONDS,
     )
     server = uvicorn.Server(config)
-    loop = asyncio.new_event_loop()
-    thread = threading.Thread(
-        target=loop.run_until_complete, args=(server.serve(),), daemon=True
-    )
+    thread = threading.Thread(target=asyncio.run, args=(server.serve(),), daemon=True)
     thread.start()
     try:
         deadline = time.monotonic() + _START_TIMEOUT_SECONDS
@@ -89,4 +86,3 @@ def bearer_mcp_server(token: str) -> Iterator[str]:
             raise RuntimeError(
                 f"bearer MCP test server did not stop within {_STOP_TIMEOUT_SECONDS}s"
             )
-        loop.close()

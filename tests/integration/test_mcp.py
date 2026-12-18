@@ -24,16 +24,27 @@ way the framework's real consumer (``core/agent/mcp.py``) does it:
   import sites are monkeypatched to a :class:`ScriptedLLM`.
 
 No shape asserts: every assertion pins an exact tool list, an exact
-tool-call result string, or an observable side effect.
+tool-call result string, or an observable side effect. The remote
+OAuth workflow swaps only the browser launcher and OS keyring for local
+stand-ins; discovery, PKCE, callbacks and token exchange stay real on
+loopback HTTP.
 """
 
 import asyncio
+import base64
+import hashlib
+import json
+import socket
 import sys
 import tempfile
 import types
+import webbrowser
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 # Importing the builtins.tools package fires every ``@register_builtin``
 # decorator — including the four MCP meta-tools in ``mcp/tools.py`` —
@@ -54,6 +65,7 @@ from kohakuterrarium.core.config.types import (
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.errors import MCPConfigError, MCPConnectionError
+from kohakuterrarium.mcp import oauth
 from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
@@ -63,6 +75,7 @@ from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.runtime_prompt import apply_managed_section
+from kohakuterrarium.testing import mcp_http
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server, closed_loopback_port
 from kohakuterrarium.testing.output import OutputRecorder
@@ -149,6 +162,12 @@ def _stdio_config(name: str, script, **kw) -> MCPServerConfig:
     )
 
 
+@pytest.fixture(autouse=True)
+def _isolated_keyring(monkeypatch):
+    """Keep MCP tests off the operator's system keyring unless they opt in."""
+    monkeypatch.setattr(oauth, "keyring", None)
+
+
 @pytest.fixture
 def scripted_llm(monkeypatch):
     """Patch BOTH ``create_llm_provider`` import sites to a ScriptedLLM.
@@ -167,6 +186,226 @@ def scripted_llm(monkeypatch):
     monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", _fake_create)
     monkeypatch.setattr(_agent_init_mod, "create_llm_provider", _fake_create)
     return holder
+
+
+class _MemoryKeyring:
+    """In-memory keyring backend for the loopback OAuth workflow."""
+
+    priority = 1
+
+    def __init__(self) -> None:
+        self.items: dict[tuple[str, str], str] = {}
+
+    def get_keyring(self):
+        return self
+
+    def get_password(self, service: str, username: str) -> str | None:
+        return self.items.get((service, username))
+
+    def set_password(self, service: str, username: str, password: str) -> None:
+        self.items[service, username] = password
+
+    def delete_password(self, service: str, username: str) -> None:
+        self.items.pop((service, username), None)
+
+
+class _OAuthServerState:
+    """Loopback OAuth server state plus the fake browser that approves consent."""
+
+    def __init__(self) -> None:
+        self.code = "kt-it-oauth-code"
+        self.client_id = "kt-it-oauth-client"
+        self.protect_calls_only = False
+        self.initial_expires_in = 3
+        self.refresh_expires_in = 3
+        self.registrations: list[dict] = []
+        self.grants: list[str] = []
+        self.access_tokens: list[str] = []
+        self.refresh_tokens: list[str] = []
+        self.used_tokens: list[str] = []
+        self.browser_urls: list[str] = []
+        self.authorization_params: dict[str, list[str]] = {}
+        self.callback_response = b""
+        self.browser_error: str | None = None
+        self.code_challenge: str | None = None
+        self.redirect_uri = ""
+        self.current_access = ""
+        self.current_refresh = ""
+        self._issued = 0
+
+    def issue(self, expires_in: int) -> dict:
+        self._issued += 1
+        access = f"kt-it-oauth-access-{self._issued}"
+        refresh = f"kt-it-oauth-refresh-{self._issued}"
+        self.access_tokens.append(access)
+        self.refresh_tokens.append(refresh)
+        self.current_access = access
+        self.current_refresh = refresh
+        return {
+            "access_token": access,
+            "token_type": "Bearer",
+            "expires_in": expires_in,
+            "refresh_token": refresh,
+        }
+
+    def browser(self, url: str) -> bool:
+        self.browser_urls.append(url)
+        self.callback_response = b""
+        try:
+            params = parse_qs(urlsplit(url).query)
+            self.authorization_params = params
+            self.code_challenge = params["code_challenge"][0]
+            redirect = urlsplit(params["redirect_uri"][0])
+            query = urlencode({"code": self.code, "state": params["state"][0]})
+            target = f"{redirect.path or '/'}?{query}"
+            with socket.create_connection(
+                (redirect.hostname or "127.0.0.1", redirect.port or 80), timeout=5
+            ) as sock:
+                sock.sendall(
+                    f"GET {target} HTTP/1.1\r\n"
+                    f"Host: {redirect.netloc}\r\n"
+                    "Connection: close\r\n\r\n".encode()
+                )
+                while True:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    self.callback_response += chunk
+        except Exception as exc:
+            self.browser_error = repr(exc)
+            raise
+        return True
+
+
+def _oauth_app(state: _OAuthServerState, fixed_token: str, inner):
+    """Add OAuth discovery, registration and token endpoints beside a bearer MCP app."""
+
+    async def app(scope, receive, send):
+        if scope["type"] == "lifespan":
+            return await inner(scope, receive, send)
+        if scope["type"] != "http":
+            return await inner(scope, receive, send)
+        path = scope["path"]
+        if path == "/mcp":
+            headers = list(scope.get("headers") or [])
+            auth = next(
+                (
+                    value.decode()
+                    for key, value in headers
+                    if key.lower() == b"authorization"
+                ),
+                "",
+            )
+            token = auth.removeprefix("Bearer ")
+            requires_token = not state.protect_calls_only
+            if state.protect_calls_only and scope["method"] == "POST":
+                request = Request(scope, receive)
+                body = await request.body()
+                requires_token = json.loads(body).get("method") == "tools/call"
+                original_receive = receive
+
+                async def replay_body():
+                    nonlocal body
+                    if body is None:
+                        return await original_receive()
+                    data, body = body, None
+                    return {"type": "http.request", "body": data}
+
+                receive = replay_body
+            if not requires_token or (token and token == state.current_access):
+                if token:
+                    state.used_tokens.append(token)
+                rewritten = [
+                    (key, value)
+                    for key, value in headers
+                    if key.lower() != b"authorization"
+                ]
+                rewritten.append((b"authorization", f"Bearer {fixed_token}".encode()))
+                return await inner({**scope, "headers": rewritten}, receive, send)
+            host = next(
+                (value.decode() for key, value in headers if key.lower() == b"host"),
+                "127.0.0.1",
+            )
+            root = f"http://{host}"
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 401,
+                    "headers": [
+                        (b"content-type", b"text/plain"),
+                        (
+                            b"www-authenticate",
+                            f'Bearer resource_metadata="{root}/oauth-protected-resource"'.encode(),
+                        ),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": b"oauth required"})
+            return
+        request = Request(scope, receive)
+        root = str(request.base_url)
+        if "oauth-protected-resource" in path:
+            data = {"resource": root, "authorization_servers": [root]}
+        elif "oauth-authorization-server" in path or "openid-configuration" in path:
+            data = {
+                "issuer": root,
+                "authorization_endpoint": root + "authorize",
+                "registration_endpoint": root + "register",
+                "token_endpoint": root + "token",
+                "response_types_supported": ["code"],
+                "grant_types_supported": ["authorization_code", "refresh_token"],
+                "token_endpoint_auth_methods_supported": ["none"],
+                "code_challenge_methods_supported": ["S256"],
+            }
+        elif path == "/register":
+            body = await request.json()
+            state.registrations.append(body)
+            state.redirect_uri = str(body["redirect_uris"][0])
+            data = dict(body, client_id=state.client_id)
+            return await JSONResponse(data, status_code=201)(scope, receive, send)
+        elif path == "/token":
+            form = await request.form()
+            grant = str(form.get("grant_type") or "")
+            if grant == "authorization_code":
+                verifier = str(form.get("code_verifier") or "")
+                challenge = (
+                    base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+                    .decode()
+                    .rstrip("=")
+                )
+                if (
+                    form.get("code") != state.code
+                    or form.get("client_id") != state.client_id
+                    or form.get("redirect_uri") != state.redirect_uri
+                    or state.code_challenge is None
+                    or challenge != state.code_challenge
+                ):
+                    return await JSONResponse(
+                        {"error": "invalid_grant"}, status_code=400
+                    )(scope, receive, send)
+                state.grants.append(grant)
+                data = state.issue(state.initial_expires_in)
+            elif grant == "refresh_token":
+                if (
+                    form.get("resource") != root
+                    or form.get("refresh_token") != state.current_refresh
+                    or form.get("client_id") != state.client_id
+                ):
+                    return await JSONResponse(
+                        {"error": "invalid_grant"}, status_code=400
+                    )(scope, receive, send)
+                state.grants.append(grant)
+                data = state.issue(state.refresh_expires_in)
+            else:
+                return await JSONResponse(
+                    {"error": "unsupported_grant_type"}, status_code=400
+                )(scope, receive, send)
+            return await JSONResponse(data)(scope, receive, send)
+        else:
+            return await JSONResponse({}, status_code=404)(scope, receive, send)
+        await JSONResponse(data)(scope, receive, send)
+
+    return app
 
 
 # ---------------------------------------------------------------------------
@@ -697,7 +936,10 @@ class TestMcpIntegration:
         """A token-protected streamable-HTTP server, as the Settings > MCP
         Test button and every agent connect reach it: the right token
         connects and calls a tool; every way of getting it wrong fails
-        FAST with one readable sentence that never contains the token."""
+        FAST with one readable sentence that never contains the token.
+        A loopback OAuth server authorizes automatically without flags or
+        env, reuses the stored grant in another manager, and refreshes an
+        expired grant from two managers without reopening the browser."""
         token = "kt-it-s3cret-bearer"
         with bearer_mcp_server(token) as base:
             url = f"{base}/mcp"
@@ -840,10 +1082,168 @@ class TestMcpIntegration:
                 await init_mcp(agent)
             assert "sandbox" not in agent._mcp_manager.servers
 
+            memory_keyring = _MemoryKeyring()
+            oauth_state = _OAuthServerState()
+            original_app = mcp_http._bearer_app
+            monkeypatch.setattr(oauth, "keyring", memory_keyring)
+            monkeypatch.setattr(
+                mcp_http,
+                "_bearer_app",
+                lambda fixed: _oauth_app(oauth_state, fixed, original_app(fixed)),
+            )
+            monkeypatch.setattr(webbrowser, "open", oauth_state.browser)
+            with caplog.at_level("DEBUG"):
+                with bearer_mcp_server("kt-it-oauth-inner") as oauth_base:
+                    oauth_config = MCPServerConfig(
+                        name="oauth",
+                        transport="streamable_http",
+                        url=f"{oauth_base}/mcp",
+                        connect_timeout=20,
+                    )
+                    first = MCPClientManager()
+                    first_info = await first.connect(oauth_config)
+                    assert first_info.status == "connected"
+                    assert [t["name"] for t in first_info.tools] == ["echo"]
+                    assert (
+                        await first.call_tool("oauth", "echo", {"text": "hi"})
+                        == "echo: hi"
+                    )
+                    assert oauth_state.browser_error is None
+                    assert len(oauth_state.browser_urls) == 1
+                    assert len(oauth_state.registrations) == 1
+                    assert oauth_state.grants == ["authorization_code"]
+                    params = oauth_state.authorization_params
+                    assert params["response_type"] == ["code"]
+                    assert params["code_challenge_method"] == ["S256"]
+                    assert params["client_id"] == [oauth_state.client_id]
+                    assert len(params["code_challenge"][0]) >= 43
+                    assert b"200 OK" in oauth_state.callback_response
+                    assert set(oauth_state.used_tokens) == {
+                        oauth_state.access_tokens[0]
+                    }
+                    await first.disconnect("oauth")
+
+                    second = MCPClientManager()
+                    second_info = await second.connect(oauth_config)
+                    assert second_info.status == "connected"
+                    assert (
+                        await second.call_tool("oauth", "echo", {"text": "reuse"})
+                        == "echo: reuse"
+                    )
+                    assert len(oauth_state.browser_urls) == 1
+                    assert len(oauth_state.registrations) == 1
+                    assert oauth_state.grants == ["authorization_code"]
+                    assert oauth_state.used_tokens[-1] == oauth_state.access_tokens[0]
+
+                    await asyncio.sleep(oauth_state.initial_expires_in + 0.2)
+                    assert (
+                        await second.call_tool("oauth", "echo", {"text": "refresh"})
+                        == "echo: refresh"
+                    )
+                    assert len(oauth_state.browser_urls) == 1
+                    assert oauth_state.grants == [
+                        "authorization_code",
+                        "refresh_token",
+                    ]
+                    assert oauth_state.used_tokens[-1] == oauth_state.access_tokens[1]
+                    await second.disconnect("oauth")
+
+                    third = MCPClientManager()
+                    third_info = await third.connect(oauth_config)
+                    assert third_info.status == "connected"
+                    assert (
+                        await third.call_tool("oauth", "echo", {"text": "reused"})
+                        == "echo: reused"
+                    )
+                    assert len(oauth_state.browser_urls) == 1
+                    assert oauth_state.used_tokens[-1] == oauth_state.access_tokens[1]
+
+                    await asyncio.sleep(oauth_state.refresh_expires_in + 0.2)
+                    assert (
+                        await third.call_tool("oauth", "echo", {"text": "again"})
+                        == "echo: again"
+                    )
+                    assert len(oauth_state.browser_urls) == 1
+                    assert len(oauth_state.registrations) == 1
+                    assert oauth_state.grants == [
+                        "authorization_code",
+                        "refresh_token",
+                        "refresh_token",
+                    ]
+                    assert oauth_state.used_tokens[-1] == oauth_state.access_tokens[2]
+                    assert memory_keyring.items
+                    await third.shutdown()
+                    oauth_state.protect_calls_only = True
+                    oauth_config.name = "late"
+                    late = MCPClientManager()
+                    await late.connect(oauth_config)
+                    assert len(oauth_state.browser_urls) == 1
+                    replies = await asyncio.gather(
+                        late.call_tool("late", "echo", {"text": "late"}),
+                        late.call_tool("late", "echo", {"text": "parallel"}),
+                    )
+                    assert replies == ["echo: late", "echo: parallel"]
+                    assert len(oauth_state.browser_urls) == 2
+                    await late.shutdown()
+                    oauth_state.protect_calls_only = False
+                    saved = tmp_path / "oauth.kohakutr"
+                    oauth_state.initial_expires_in = 3600
+                    cfg = AgentConfig(
+                        name="resume-test",
+                        mcp_servers=[
+                            dict(
+                                name="snapshot",
+                                transport="streamable_http",
+                                url=oauth_config.url,
+                            )
+                        ],
+                    )
+                    async with Terrarium() as engine:
+                        worker = await engine.add_creature(
+                            cfg, session=saved, io="headless", llm=ScriptedLLM(["ok"])
+                        )
+                        assert (
+                            await worker.agent._mcp_manager.call_tool(
+                                "snapshot", "echo", {"text": "create"}
+                            )
+                            == "echo: create"
+                        )
+                    count = len(oauth_state.browser_urls)
+                    grants = len(oauth_state.grants)
+                    for key, value in memory_keyring.items.items():
+                        record = json.loads(value)
+                        if (
+                            record["token"]["access_token"]
+                            == oauth_state.current_access
+                        ):
+                            record["expires"] = 1
+                            memory_keyring.items[key] = json.dumps(record)
+                    monkeypatch.setattr(oauth, "_live", {})
+                    async with Terrarium() as engine:
+                        await engine.adopt_session(str(saved), llm=ScriptedLLM(["ok"]))
+                        (worker,) = engine.list_creatures()
+                        assert (
+                            await worker.agent._mcp_manager.call_tool(
+                                "snapshot", "echo", {"text": "resume"}
+                            )
+                            == "echo: resume"
+                        )
+                    assert oauth_state.grants[grants:] == ["refresh_token"]
+                    assert len(oauth_state.browser_urls) == count
+                    monkeypatch.setattr(webbrowser, "open", lambda url: False)
+                    oauth_config.name = "denied"
+                    with pytest.raises(MCPConnectionError, match="401"):
+                        await third.connect(oauth_config)
+                    await second.shutdown()
+                    await first.shutdown()
+
             rendered = "\n".join(
                 ColoredFormatter(use_color=False).format(r) for r in caplog.records
             )
             assert token not in rendered
             assert "HTTP 401 Unauthorized" in rendered
             assert unset in rendered
+            assert oauth_state.code not in rendered
+            for secret in oauth_state.access_tokens + oauth_state.refresh_tokens:
+                assert secret not in rendered
             await manager.shutdown()

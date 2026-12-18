@@ -10,7 +10,9 @@ one short typed error naming the server, its URL and a hint.
 """
 
 import asyncio
+import os
 import ssl
+import sys
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
@@ -18,6 +20,12 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
+try:
+    import truststore
+except ImportError:
+    truststore = None
+
+from kohakuterrarium import mcp
 from kohakuterrarium.errors import (
     MCPCommandNotFoundError,
     MCPConnectionError,
@@ -141,10 +149,23 @@ class HandshakeObserver:
     ) -> httpx.AsyncClient:
         """``httpx_client_factory`` for the SDK's ``sse_client`` / ``streamablehttp_client``."""
         kwargs: dict[str, Any] = {"timeout": timeout or SDK_DEFAULT_TIMEOUT}
+        # Use Keychain only for MCP, respecting explicit HTTPX CA overrides.
+        if (
+            sys.platform == "darwin"
+            and truststore is not None
+            and not os.getenv("SSL_CERT_FILE")
+            and not os.getenv("SSL_CERT_DIR")
+        ):
+            kwargs["verify"] = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         if headers is not None:
             kwargs["headers"] = headers
         if auth is not None:
             kwargs["auth"] = auth
+            if isinstance(auth, mcp.oauth._Provider):
+                kwargs["event_hooks"] = {
+                    "request": [auth.check_request],
+                    "response": [auth.on_response],
+                }
         return ObservingClient(self, **kwargs)
 
 
@@ -159,8 +180,14 @@ class ObservingClient(httpx.AsyncClient):
         try:
             response = await super().send(request, **kwargs)
         except Exception as e:
-            self._observer.record_error(request, e)
-            raise
+            challenge = request.extensions.get("kt_mcp_challenge")
+            if not challenge or isinstance(e, httpx.TransportError):
+                self._observer.record_error(request, e)
+                raise
+            status, header = challenge
+            response = httpx.Response(
+                status, request=request, headers={"WWW-Authenticate": header}
+            )
         self._observer.record_response(request, response)
         return response
 

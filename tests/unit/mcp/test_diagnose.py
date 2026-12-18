@@ -9,7 +9,11 @@ wrapping ``httpx`` errors, ``McpError``, ``FileNotFoundError``).
 import asyncio
 import ssl
 import sys
+from datetime import datetime, timedelta, timezone
+from ipaddress import ip_address
+from types import SimpleNamespace
 
+import certifi
 import httpx
 import pytest
 
@@ -19,6 +23,7 @@ from kohakuterrarium.errors import (
     MCPError,
     MCPTimeoutError,
 )
+from kohakuterrarium.mcp import diagnose
 from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.mcp.diagnose import (
     HandshakeObserver,
@@ -34,6 +39,92 @@ if sys.version_info < (3, 11):  # pragma: no cover - CI runs 3.12+
 
 TOKEN = "s3cret-t0ken"
 URL = "http://127.0.0.1:9/mcp?key=s3cret-t0ken"
+
+
+@pytest.mark.parametrize("override", [None, "SSL_CERT_FILE", "SSL_CERT_DIR", "missing"])
+async def test_macos_trust_selection(monkeypatch, override):
+    monkeypatch.setattr(diagnose, "sys", SimpleNamespace(platform="darwin"))
+    selected = []
+
+    def system_context(protocol):
+        selected.append(protocol)
+        return ssl.create_default_context()
+
+    monkeypatch.setattr(
+        diagnose,
+        "truststore",
+        None if override == "missing" else SimpleNamespace(SSLContext=system_context),
+    )
+    for name in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    if override == "SSL_CERT_FILE":
+        monkeypatch.setenv(override, certifi.where())
+    if override == "SSL_CERT_DIR":
+        monkeypatch.setenv(override, ".")
+    async with HandshakeObserver("streamable_http").client_factory():
+        assert selected == ([] if override else [ssl.PROTOCOL_TLS_CLIENT])
+
+
+@pytest.mark.parametrize("hostname_matches", [True, False])
+async def test_mcp_tls_verification(tmp_path, monkeypatch, hostname_matches):
+    pytest.importorskip("cryptography")
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "KT test")])
+    now = datetime.now(timezone.utc)
+    address = "127.0.0.1" if hostname_matches else "127.0.0.2"
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .serial_number(x509.random_serial_number())
+        .public_key(key.public_key())
+        .not_valid_before(now - timedelta(minutes=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ip_address(address))]),
+            critical=False,
+        )
+        .sign(key, hashes.SHA256())
+    )
+    ca = tmp_path / "cert.pem"
+    ca.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    private = tmp_path / "key.pem"
+    private.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(ca, private)
+
+    async def reply(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        writer.close()
+
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+    async with await asyncio.start_server(reply, "127.0.0.1", 0, ssl=ctx) as srv:
+        url = f"https://127.0.0.1:{srv.sockets[0].getsockname()[1]}/mcp"
+        async with HandshakeObserver("streamable_http").client_factory() as client:
+            with pytest.raises(httpx.ConnectError) as caught:
+                await client.post(url)
+            assert diagnose._is_tls(caught.value)
+        monkeypatch.setenv("SSL_CERT_FILE", str(ca))
+        async with HandshakeObserver("streamable_http").client_factory() as client:
+            if hostname_matches:
+                assert (await client.post(url)).status_code == 204
+            else:
+                with pytest.raises(httpx.ConnectError, match="IP address mismatch"):
+                    await client.post(url)
 
 
 def _remote(transport="streamable_http", url=URL):

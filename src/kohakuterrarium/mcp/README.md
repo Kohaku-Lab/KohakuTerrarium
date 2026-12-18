@@ -13,6 +13,35 @@ session. Does NOT try to mirror MCP tools as native framework tools; the
 meta-tool indirection keeps the agent's tool list short and makes MCP
 failures contained.
 
+## Streamable HTTP authorization
+
+Install `kohakuterrarium[keychain]` with a working keyring backend to use
+browser OAuth. Configure the server as usual, without a login command or flag:
+
+```yaml
+mcp_servers:
+  - name: example
+    transport: streamable_http
+    url: https://example.com/mcp
+```
+
+The SDK can request authorization at connection time or on a later tool call.
+The browser and loopback callback run on the KT host, not on a remote viewer's
+device. Only configure trusted servers. On a shared host, users who can run the
+same configuration can use the host's saved grant. Tunnels do not forward the
+callback automatically. Explicit `Authorization`, `Cookie`, `X-API-Key` or
+`Host` headers bypass automatic authorization, as do URLs containing queries.
+Use HTTPS except for loopback development servers.
+
+Matching clients on one event loop share an SDK provider, not their MCP
+sessions. Cross-process refresh is best effort. `kt mcp logout example --agent
+./my-agent` forgets the local credentials; omit `--agent` for global entries.
+Restart active sessions to disconnect. Logout does not revoke a grant remotely.
+
+`oauth.py` restores SDK 1.x issuer metadata and expiry, and preserves non-rotated
+refresh tokens ([SDK #2270](https://github.com/modelcontextprotocol/python-sdk/issues/2270)).
+`callback.py` owns the browser interaction and loopback listener.
+
 ## Files
 
 | File          | Responsibility                                                                                                                                        |
