@@ -1,6 +1,7 @@
 """Fetch web pages through progressively simpler Markdown extractors."""
 
 import time
+from contextvars import ContextVar
 from typing import Any
 
 import html2text
@@ -24,6 +25,28 @@ logger = get_logger(__name__)
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
 FETCH_TIMEOUT = 30.0
 USER_AGENT = "Mozilla/5.0 (compatible; KohakuTerrarium/1.0)"
+DEFAULT_PORTS = {"http": 80, "https": 443}
+
+# The sandbox's network policy for the fetch in progress, if one is active.
+_hop_policy: ContextVar[Any] = ContextVar("web_fetch_hop_policy", default=None)
+
+
+class _HopRefused(Exception):
+    """A request, or a redirect it followed, hit an address the sandbox refuses."""
+
+
+async def _check_hop(request: httpx.Request) -> None:
+    """Refuse ``request`` when the active network policy refuses its address."""
+    policy = _hop_policy.get()
+    if policy is None:
+        return
+    port = request.url.port or DEFAULT_PORTS.get(request.url.scheme, 0)
+    reason = policy.check(request.url.host, port)
+    if reason:
+        raise _HopRefused(f"{request.url.host}:{port}: {reason}")
+
+
+_HOP_HOOKS = {"request": [_check_hop]}
 
 
 @register_builtin("web_fetch")
@@ -95,6 +118,8 @@ class WebFetchTool(BaseTool):
         if "://" not in url:
             url = "https://" + url
         started = time.monotonic()
+        services = getattr(kwargs.get("context"), "runtime_services", None) or {}
+        _hop_policy.set(services.get("network_policy"))
         selected, fallback = self.backend, self.fallback
         metadata = {"requested_backend": selected, "url": url}
         try:
@@ -149,6 +174,8 @@ class WebFetchTool(BaseTool):
                     )
             except _SkipBackend:
                 continue
+            except _HopRefused as exc:
+                return ToolResult(error=f"SandboxViolation[network]: web_fetch: {exc}")
             except Exception as e:
                 logger.debug(
                     "Web fetch backend failed, trying next",
@@ -216,6 +243,7 @@ async def _fetch_trafilatura(url: str) -> str:
         timeout=FETCH_TIMEOUT,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT},
+        event_hooks=_HOP_HOOKS,
     ) as client:
         resp = await client.get(url)
         resp.raise_for_status()
@@ -259,6 +287,7 @@ async def _fetch_naive(url: str) -> str:
         timeout=FETCH_TIMEOUT,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT},
+        event_hooks=_HOP_HOOKS,
     ) as client:
         resp = await client.get(url)
         resp.raise_for_status()

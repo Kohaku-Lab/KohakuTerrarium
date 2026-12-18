@@ -150,3 +150,69 @@ def test_missing_key_disables_deepseek(monkeypatch):
     assert tool.backend == "auto"
     with pytest.raises(ValueError, match="key is not configured"):
         tool.validate_runtime_options({"backend": "deepseek"})
+
+
+class _Policy:
+    """A network policy that refuses one port."""
+
+    def __init__(self, closed_port):
+        self.closed_port = closed_port
+        self.seen = []
+
+    def check(self, host, port):
+        self.seen.append((host, port))
+        return "refused here" if port == self.closed_port else None
+
+
+@pytest.fixture
+def redirecting_site(monkeypatch):
+    """Only the plain HTTP backend runs; the site redirects to a local port."""
+
+    async def skip(url):
+        raise web_fetch._SkipBackend
+
+    def handler(request):
+        if request.url.host == "site.test":
+            return httpx.Response(302, headers={"Location": "http://127.0.0.1:8001/x"})
+        return httpx.Response(200, text="<p>local api</p>")
+
+    for name in ("_fetch_crawl4ai", "_fetch_trafilatura", "_fetch_jina"):
+        monkeypatch.setattr(web_fetch, name, skip)
+    original = httpx.AsyncClient
+    monkeypatch.setattr(
+        web_fetch.httpx,
+        "AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+    )
+
+
+def _context(policy):
+    services = {"network_policy": policy} if policy is not None else {}
+    return type("Ctx", (), {"runtime_services": services})()
+
+
+async def test_a_redirect_to_a_refused_address_is_not_followed(redirecting_site):
+    policy = _Policy(closed_port=8001)
+    result = await WebFetchTool()._execute(
+        {"url": "http://site.test/"}, context=_context(policy)
+    )
+    assert result.error == (
+        "SandboxViolation[network]: web_fetch: 127.0.0.1:8001: refused here"
+    )
+    assert policy.seen == [("site.test", 80), ("127.0.0.1", 8001)]
+
+
+async def test_a_redirect_the_policy_allows_is_followed(redirecting_site):
+    result = await WebFetchTool()._execute(
+        {"url": "http://site.test/"}, context=_context(_Policy(closed_port=9))
+    )
+    assert "local api" in result.output
+
+
+async def test_without_a_policy_redirects_are_followed(redirecting_site):
+    result = await WebFetchTool()._execute({"url": "http://site.test/"})
+    assert "local api" in result.output
+    result = await WebFetchTool()._execute(
+        {"url": "http://site.test/"}, context=_context(None)
+    )
+    assert "local api" in result.output
