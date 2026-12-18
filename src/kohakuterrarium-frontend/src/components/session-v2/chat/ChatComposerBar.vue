@@ -13,7 +13,7 @@
           <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
           <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
           <button class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
-          <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="chat.cancelQueuedMessage(tabKey, qm.eventId)" />
+          <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
         </template>
       </div>
       <button v-if="queue.length > QUEUE_VISIBLE" class="self-start text-xs text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
@@ -51,7 +51,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, nextTick, ref } from "vue"
 
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
@@ -130,6 +130,23 @@ function startEdit(qm) {
 function saveEdit(qm) {
   if (editText.value.trim()) props.chat.editQueuedMessage(props.tabKey, qm.eventId, editText.value)
   editingId.value = null
+}
+
+async function cancelQueued(qm) {
+  const tab = props.tabKey
+  const text = qm.content || ""
+  const cancelled = await props.chat.cancelQueuedMessage(tab, qm.eventId)
+  if (!cancelled || !text) return
+  if (props.tabKey !== tab) return
+  const draft = inputText.value
+  inputText.value = draft ? `${draft}${draft.endsWith("\n") ? "" : "\n"}${text}` : text
+  props.composer.onInputChanged()
+  nextTick(() => {
+    const box = composerEl.value?.textarea
+    box?.focus()
+    const end = inputText.value.length
+    box?.setSelectionRange(end, end)
+  })
 }
 
 function onKeydown(e) {

@@ -70,6 +70,13 @@ when several are pending, the action interrupts the conversation rather than
 promoting just the clicked message. Other conversations are not interrupted.
 The button is disabled while that message's cancellation is pending.
 
+Cancelling a queued message puts its text back into the composer input and
+focuses it with the caret at the end. When the input already holds text, the
+cancelled text is appended on a new line, the same line break Shift+Enter
+inserts, so several cancelled messages stack in the order they were cancelled.
+The text is put back only when the cancellation is confirmed; a message that
+was already sent is not returned.
+
 ## Persistence
 
 The chat-internal split tree is per-scope (one creature / terrarium

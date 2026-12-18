@@ -1461,6 +1461,118 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
   })
 
+  it("cancelQueuedMessage resolves true only after the cancelled ack arrives", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "nope" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    let outcome = null
+    const pending = chat.cancelQueuedMessage("kohaku", eid).then((value) => (outcome = value))
+    await Promise.resolve()
+    expect(outcome).toBe(null)
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "kohaku",
+      event_id: eid,
+      status: "cancelled",
+    })
+    await pending
+    expect(outcome).toBe(true)
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
+  })
+
+  it("cancelQueuedMessage resolves false when the ack reports already_sent", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "too late" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    const pending = chat.cancelQueuedMessage("kohaku", eid)
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "kohaku",
+      event_id: eid,
+      status: "already_sent",
+    })
+    expect(await pending).toBe(false)
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
+  })
+
+  it("cancelQueuedMessage without a live socket removes an unconfirmed entry and resolves true", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "offline" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    const wsSend = vi.fn()
+    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
+    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(true)
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
+    expect(wsSend).not.toHaveBeenCalled()
+  })
+
+  it("cancelQueuedMessage without a live socket removes a backend-queued entry and resolves false", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "buffered" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    chat._onMessage({ type: "input_queued", source: "kohaku", event_id: eid })
+    expect(chat.queuedMessagesByTab.kohaku[0].backendQueued).toBe(true)
+    const wsSend = vi.fn()
+    chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
+    expect(await chat.cancelQueuedMessage("kohaku", eid)).toBe(false)
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(0)
+    expect(wsSend).not.toHaveBeenCalled()
+  })
+
+  it("cancelQueuedMessage resolves false for an unknown event id", async () => {
+    const { chat, wsSend } = busyChat()
+    await chat.send([{ type: "text", text: "kept" }])
+    wsSend.mockClear()
+    expect(await chat.cancelQueuedMessage("kohaku", "c_missing")).toBe(false)
+    expect(chat.queuedMessagesByTab.kohaku).toHaveLength(1)
+    expect(wsSend).not.toHaveBeenCalled()
+  })
+
+  it("settles a pending cancel even when its queue entry is already gone", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "vanish" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    const pending = chat.cancelQueuedMessage("kohaku", eid)
+    chat.queuedMessagesByTab.kohaku = []
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "kohaku",
+      event_id: eid,
+      status: "cancelled",
+    })
+    expect(await pending).toBe(true)
+  })
+
+  it("settles a pending cancel as false when its queue entry is gone before already_sent", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "vanished" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    const pending = chat.cancelQueuedMessage("kohaku", eid)
+    chat.queuedMessagesByTab.kohaku = []
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "kohaku",
+      event_id: eid,
+      status: "already_sent",
+    })
+    expect(await pending).toBe(false)
+  })
+
+  it("settles a pending cancel as false when the tab queue is gone before already_sent", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "reset" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    const pending = chat.cancelQueuedMessage("kohaku", eid)
+    chat.queuedMessagesByTab = {}
+    chat._onMessage({
+      type: "input_cancel_ack",
+      source: "kohaku",
+      event_id: eid,
+      status: "already_sent",
+    })
+    expect(await pending).toBe(false)
+  })
+
   it("input_queued marks the slot backend-confirmed", async () => {
     const { chat } = busyChat()
     await chat.send([{ type: "text", text: "hold" }])

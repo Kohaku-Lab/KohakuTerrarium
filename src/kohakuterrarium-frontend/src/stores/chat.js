@@ -163,6 +163,16 @@ function _accumulateAttentionStreamText(accumulated, chunk) {
 const WIDGET_STATE_DEBOUNCE_MS = 500
 const SENT_INPUT_IDS_MAX = 128
 
+// Resolvers of in-flight queued-message cancels, keyed by the message's event id.
+const _pendingCancelResolvers = new Map()
+
+function _settlePendingCancel(eventId, cancelled) {
+  const resolve = _pendingCancelResolvers.get(eventId)
+  if (!resolve) return
+  _pendingCancelResolvers.delete(eventId)
+  resolve(cancelled)
+}
+
 function _attentionEdgeSummary(data, streamedText) {
   const legacyWidget = data.type === "widget" && legacyKindOf(data.payload?.renderer)
   if (ATTENTION_INTERACTIVE_TYPES.includes(data.type) || legacyWidget) {
@@ -4067,18 +4077,25 @@ const _chatStoreOptions = {
     /**
      * Cancel a still-queued mid-turn message by id (UXI-08a). Marks the
      * entry cancelling and lets the ``input_cancel_ack`` remove it; with no
-     * live socket the message never reached the backend, so drop it locally.
+     * live socket the entry is dropped locally. Resolves true when the message
+     * was cancelled before it was sent, false when no queued message has that
+     * id, the backend reports it already went out, or a locally dropped entry
+     * had already been accepted by the backend.
      */
     cancelQueuedMessage(tab, eventId) {
       const queue = this.queuedMessagesByTab[tab] || []
       const idx = queue.findIndex((m) => m.eventId === eventId)
-      if (idx === -1) return
+      if (idx === -1) return Promise.resolve(false)
       if (this._ws?.readyState === WebSocket.OPEN) {
         queue[idx].cancelling = true
         this._ws.send(JSON.stringify({ type: "input_cancel", target: tab, event_id: eventId }))
-      } else {
-        queue.splice(idx, 1)
+        return new Promise((resolve) => {
+          _pendingCancelResolvers.set(eventId, resolve)
+        })
       }
+      const backendQueued = !!queue[idx].backendQueued
+      queue.splice(idx, 1)
+      return Promise.resolve(!backendQueued)
     },
 
     /**
@@ -4090,6 +4107,7 @@ const _chatStoreOptions = {
      * into chat by the drain's ``user_input_injected``.
      */
     _handlePendingAck(source, data, kind) {
+      if (kind === "cancel") _settlePendingCancel(data.event_id, data.status === "cancelled")
       const queue = this.queuedMessagesByTab[source || ""]
       if (!queue) return
       const idx = queue.findIndex((m) => m.eventId === data.event_id)
