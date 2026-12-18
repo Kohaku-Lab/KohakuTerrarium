@@ -187,6 +187,22 @@ def _build_untrusted_content(overrides: dict[str, str] | None = None) -> str:
     return block.strip() if block else ""
 
 
+def _build_turned_off_tools(registry: Registry) -> str:
+    """Name the registered tools that are turned off; empty when none is."""
+    names = [
+        name for name in registry.list_tools() if not registry.is_tool_enabled(name)
+    ]
+    if not names:
+        return ""
+    listed = ", ".join(f"`{name}`" for name in names)
+    return (
+        "## Tools turned off\n\n"
+        f"These tools are registered for you but turned off: {listed}. "
+        "You cannot call them. When a task needs one, say which and ask the "
+        "user to turn it on with `/module enable <name>`."
+    )
+
+
 def aggregate_system_prompt(
     base_prompt: str,
     registry: Registry | None = None,
@@ -209,7 +225,8 @@ def aggregate_system_prompt(
     Sections are gated: ``## Presenting your answer`` exists only when a plugin
     contributes a part, the inventory is skipped when the provider already
     carries it natively, the call-syntax block only exists for text formats,
-    inline tool usage appears only for tools resolved to ``full``, and the
+    inline tool usage appears only for tools resolved to ``full``,
+    ``## Tools turned off`` only while a registered tool is off, and the
     execution model keeps only the parts about visible sub-agents and
     background-capable tools. Graph sections are owned by the terrarium layer
     and are not emitted here.
@@ -260,6 +277,9 @@ def aggregate_system_prompt(
         )
         if guidance:
             parts.append(guidance)
+        turned_off = _build_turned_off_tools(registry)
+        if turned_off:
+            parts.append(turned_off)
 
     # Plugin guidance shares the tool-guidance position before execution hints.
     if runtime_plugins is not None and plugin_context is not None:

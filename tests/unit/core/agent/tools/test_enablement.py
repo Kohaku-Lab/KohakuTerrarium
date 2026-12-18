@@ -89,6 +89,16 @@ async def _agent(tmp_path, *, responses=("ok",), tool_format="bracket", tools=No
     return agent, llm
 
 
+def _split_prompt(agent):
+    """The system prompt as (everything else, the turned-off tools block)."""
+    prompt = agent.get_system_prompt()
+    head, marker, rest = prompt.partition("## Tools turned off")
+    if not marker:
+        return prompt, ""
+    block, sep, tail = rest.partition("\n## ")
+    return head + sep + tail, block
+
+
 def _native_names(agent):
     return {schema.name for schema in agent.controller._get_native_tool_schemas()}
 
@@ -99,12 +109,14 @@ class TestCatalog:
         assert "`probe`" in agent.get_system_prompt()
 
         assert agent.set_tool_enabled("probe", False) is True
-        assert "`probe`" not in agent.get_system_prompt()
-        assert "`other`" in agent.get_system_prompt()
+        catalog, turned_off = _split_prompt(agent)
+        assert "`probe`" not in catalog and "`other`" in catalog
+        assert "`probe`" in turned_off and "`other`" not in turned_off
         assert agent.is_tool_enabled("probe") is False
         assert agent.disabled_tools == frozenset({"probe"})
 
         assert agent.set_tool_enabled("probe", True) is True
+        assert _split_prompt(agent)[1] == ""
         assert "`probe`" in agent.get_system_prompt()
         assert agent.disabled_tools == frozenset()
 
@@ -148,7 +160,8 @@ class TestCatalog:
         agent.add_tool(_Probe(), origin=ToolOrigin("mcp", "lab"))
         assert agent.is_tool_enabled("probe") is False
         assert agent.registry.get_origin("probe").label == "mcp:lab"
-        assert "`probe`" not in agent.get_system_prompt()
+        catalog, turned_off = _split_prompt(agent)
+        assert "`probe`" not in catalog and "`probe`" in turned_off
 
 
 class TestCallRefused:
@@ -219,8 +232,9 @@ class TestPersistence:
         agent.set_tool_enabled("other", False)
         agent.restore_disabled_tools(["probe", "not_yet_registered"])
         assert agent.disabled_tools == frozenset({"probe", "not_yet_registered"})
-        prompt = agent.get_system_prompt()
-        assert "`probe`" not in prompt and "`other`" in prompt
+        catalog, turned_off = _split_prompt(agent)
+        assert "`probe`" not in catalog and "`other`" in catalog
+        assert "`probe`" in turned_off and "not_yet_registered" not in turned_off
         agent.add_tool(_Probe("not_yet_registered"))
         assert agent.is_tool_enabled("not_yet_registered") is False
 

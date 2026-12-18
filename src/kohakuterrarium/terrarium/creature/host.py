@@ -670,6 +670,7 @@ class Creature:
             "killed": self._killed,
             "is_processing": bool(getattr(agent, "_processing_task", None)),
             "tools": agent.tools,
+            "disabled_tools": sorted(getattr(agent, "disabled_tools", ())),
             "subagents": agent.subagents,
             "pwd": pwd,
             "listen_channels": list(self.listen_channels),
