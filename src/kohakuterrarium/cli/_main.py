@@ -145,6 +145,29 @@ def _build_parser() -> argparse.ArgumentParser:
             "else (custom / package / none) runs headless."
         ),
     )
+    task_group = run_parser.add_mutually_exclusive_group()
+    task_group.add_argument(
+        "--task",
+        default=None,
+        help=(
+            "Run the creature on this input for one turn and exit. The reply "
+            "is printed to stdout, logs and notes to stderr. Exit code: 0 "
+            "done, 1 the turn failed, 124 timed out, 130 interrupted."
+        ),
+    )
+    task_group.add_argument(
+        "--task-file",
+        default=None,
+        metavar="PATH",
+        help="Like --task, reading the input from PATH (``-`` = stdin).",
+    )
+    run_parser.add_argument(
+        "--task-timeout",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="Give up on the task after this long (default: no limit).",
+    )
     run_parser.add_argument(
         "--add",
         action="append",
@@ -539,6 +562,17 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _task_input(args: argparse.Namespace) -> str | None:
+    """The ``--task`` / ``--task-file`` text, or ``None`` for an ordinary run."""
+    path = getattr(args, "task_file", None)
+    if path is None:
+        return getattr(args, "task", None)
+    if path == "-":
+        return sys.stdin.read()
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
 def _dispatch_run(args: argparse.Namespace) -> int:
     """Handle the 'run' command.
 
@@ -549,6 +583,11 @@ def _dispatch_run(args: argparse.Namespace) -> int:
     agent_path = args.agent_path
     session = None if args.no_session else args.session
     extra_creatures = list(getattr(args, "add_creatures", None) or [])
+    try:
+        task = _task_input(args)
+    except OSError as exc:
+        print(f"Error: cannot read the task: {exc}", file=sys.stderr)
+        return 2
     code = run_agent_cli(
         agent_path,
         args.log_level,
@@ -558,6 +597,8 @@ def _dispatch_run(args: argparse.Namespace) -> int:
         log_stderr=args.log_stderr,
         extra_creatures=extra_creatures,
         extra_channels=list(getattr(args, "add_channels", None) or []),
+        task=task,
+        task_timeout=getattr(args, "task_timeout", None),
     )
     # ktui's /resume picked a session to continue with
     following = take_next_session()

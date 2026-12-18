@@ -41,6 +41,11 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+# Exit codes of ``kt run --task``: the turn failed, timed out, was interrupted.
+TASK_FAILED = 1
+TASK_TIMED_OUT = 124
+TASK_INTERRUPTED = 130
+
 _SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
 _IMPORT_SESSION_DIR = _SESSION_DIR
 
@@ -65,8 +70,14 @@ def run_agent_cli(
     log_stderr: str = "auto",
     extra_creatures: list[str] | None = None,
     extra_channels: list[str] | None = None,
+    task: str | None = None,
+    task_timeout: float | None = None,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
+
+    ``task`` runs one creature on that input for a single turn and exits:
+    the reply goes to stdout, everything else to stderr, and the exit code
+    is 0, ``TASK_FAILED``, ``TASK_TIMED_OUT`` or ``TASK_INTERRUPTED``.
 
     ``io_mode`` is an *override* — when given, it replaces the focus
     creature's configured input/output modules with a user-facing
@@ -122,6 +133,11 @@ def run_agent_cli(
     if not path.exists():
         print(f"Error: path not found: {agent_path}")
         return 1
+    if task is not None:
+        refusal = _task_refusal(task, str(path), io_mode)
+        if refusal:
+            print(f"Error: {refusal}", file=sys.stderr)
+            return 2
 
     try:
         return asyncio.run(
@@ -132,15 +148,42 @@ def run_agent_cli(
                 io_mode=io_mode,
                 extra_creatures=extra_creatures or [],
                 extra_channels=extra_channels or [],
+                task=task,
+                task_timeout=task_timeout,
             )
         )
     except KeyboardInterrupt:
+        if task is not None:
+            print("Interrupted", file=sys.stderr)
+            return TASK_INTERRUPTED
         print("\nInterrupted")
         return 0
     except Exception as exc:
-        print(f"Error: {exc}")
+        print(f"Error: {exc}", file=sys.stderr if task is not None else sys.stdout)
         logger.warning("kt run failed", error=str(exc), exc_info=True)
         return 1
+
+
+def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
+    """Why ``--task`` cannot run with these arguments, or ``""``."""
+    if not task.strip():
+        return "--task needs a non-empty task"
+    if io_mode in ("cli", "tui", "ktui"):
+        return f"--task runs without a terminal surface; drop --mode {io_mode}"
+    if _looks_like_recipe(path):
+        return "--task runs a single creature, not a recipe"
+    return ""
+
+
+async def _run_task(agent, task: str, timeout: float | None) -> int:
+    """Run ``task`` as one turn: reply on stdout, failure on stderr."""
+    result = await agent.run(task, timeout=timeout, source="task", raise_on_error=False)
+    if result.text:
+        print(result.text)
+    if result.ok:
+        return 0
+    print(f"Error: {result.error or result.status}", file=sys.stderr)
+    return TASK_TIMED_OUT if result.status == "timeout" else TASK_FAILED
 
 
 def resolve_then_run(
@@ -195,6 +238,8 @@ async def _run(
     io_mode: str | None,
     extra_creatures: list[str],
     extra_channels: list[str],
+    task: str | None = None,
+    task_timeout: float | None = None,
 ) -> int:
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.studio.identity.drive_settings import (
@@ -238,12 +283,16 @@ async def _run(
                 llm=llm,
                 pwd=pwd,
                 is_privileged=True,
-                # Interactive runs allow model binding repair at runtime.
-                strict=False,
+                # Interactive runs allow model binding repair at runtime;
+                # a task has nobody to repair it.
+                strict=task is not None,
                 # Terminal-owning surfaces must replace CLIInput before startup;
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
                 start=(io_mode not in ("cli", "tui", "ktui")),
+                # A task is the only input and its reply is printed once at the
+                # end: the configured input and default output stay unmounted.
+                io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
@@ -272,6 +321,9 @@ async def _run(
         )
 
         try:
+            if task is not None:
+                agent = engine.get_creature(focus_creature_id).agent
+                return await _run_task(agent, task, task_timeout)
             if io_mode == "cli":
                 from kohakuterrarium.terrarium.engine.cli.rich import (
                     run_engine_with_rich_cli,
@@ -317,8 +369,12 @@ async def _run(
         finally:
             if store is not None:
                 if session is not None:
-                    print(f"\nSession saved. To resume:")
-                    print(f"  {resume_command(io_mode)} {Path(store.path).stem}")
+                    notes = sys.stderr if task is not None else sys.stdout
+                    print(f"\nSession saved. To resume:", file=notes)
+                    print(
+                        f"  {resume_command(io_mode)} {Path(store.path).stem}",
+                        file=notes,
+                    )
                 store.close()
         return 0
 
