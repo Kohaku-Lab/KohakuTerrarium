@@ -32,9 +32,10 @@ def _tighter(axis: str, first: Any, second: Any) -> Any:
 
 
 def _anchored(path: Any, base: str) -> str:
-    """``path`` unchanged when absolute or home-relative, else under ``base``."""
-    text = os.path.expandvars(str(path))
-    if text.startswith("~") or os.path.isabs(text):
+    """``path`` unchanged when absolute, home-relative or holding a variable;
+    otherwise under ``base``."""
+    text = str(path)
+    if "$" in text or text.startswith("~") or os.path.isabs(text):
         return text
     return os.path.normpath(os.path.join(base, text))
 
@@ -59,7 +60,8 @@ def child_options(
     profile those settings resolve to. A relative ``fs_write_allow`` entry is
     made absolute against the directory of the creature that wrote it, so it
     names the same place for both; ``parent_may_write`` then judges each path
-    the child asks for.
+    the child asks for. A child entry holding an environment variable is
+    dropped: it is never expanded here.
     """
     options = dict(parent)
     options["enabled"] = True
@@ -74,7 +76,11 @@ def child_options(
             options[axis] = _tighter(axis, parent[axis], configured[axis])
     for key in MERGED_LISTS:
         options[key] = _merged(parent.get(key), configured.get(key))
-    asked = [_anchored(p, child_dir) for p in configured.get("fs_write_allow") or []]
+    asked = [
+        _anchored(p, child_dir)
+        for p in configured.get("fs_write_allow") or []
+        if "$" not in str(p)
+    ]
     options["fs_write_allow"] = _merged(
         [_anchored(p, parent_dir) for p in parent.get("fs_write_allow") or []],
         [path for path in asked if parent_may_write(path)],

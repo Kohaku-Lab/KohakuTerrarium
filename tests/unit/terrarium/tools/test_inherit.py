@@ -136,6 +136,12 @@ class TestChildWorkingDir:
         assert child_working_dir(lead, str(tmp_path / "abs")) == str(real / "abs")
         assert child_working_dir(lead, "") == ""
 
+    def test_an_environment_variable_is_never_expanded(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_TEST_SECRET", "/leaked/value")
+        got = child_working_dir(str(tmp_path), "$KT_TEST_SECRET")
+        assert "leaked" not in got
+        assert got == str(tmp_path.resolve() / "$KT_TEST_SECRET")
+
     def test_a_symlink_is_resolved_before_anyone_judges_it(self, tmp_path):
         target = tmp_path / "target"
         target.mkdir()

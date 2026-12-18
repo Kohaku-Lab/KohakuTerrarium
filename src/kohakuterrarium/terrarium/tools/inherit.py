@@ -1,6 +1,5 @@
 """Pass a spawning creature's plugin policies on to the creature it spawns."""
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -17,10 +16,13 @@ def _enabled_plugins(agent: Any) -> list[Any]:
 
 
 def child_working_dir(parent_dir: str, pwd: str) -> str:
-    """``pwd`` as an absolute, symlink-free path; relative to ``parent_dir``."""
+    """``pwd`` as an absolute, symlink-free path; relative to ``parent_dir``.
+
+    Environment variables in ``pwd`` are left as written, never expanded.
+    """
     if not pwd:
         return ""
-    path = Path(os.path.expandvars(pwd)).expanduser()
+    path = Path(pwd).expanduser()
     if not path.is_absolute():
         path = Path(parent_dir or ".") / path
     return str(path.resolve())

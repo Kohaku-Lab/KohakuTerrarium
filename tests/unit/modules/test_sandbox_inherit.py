@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.modules.sandbox.inherit`."""
 
-import os
 import sys
 
 import pytest
@@ -122,20 +121,22 @@ class TestChildOptions:
 
         got = child_options(
             parent,
-            {"fs_write_allow": ["out", "../lead/x", "$HOME/y"]},
+            {"fs_write_allow": ["out", "../lead/x", "$HOME/y", "${SECRET}"]},
             parent_profile=WORKSPACE,
             child_profile=WORKSPACE,
             parent_may_write=may_write,
             parent_dir="/work/lead",
             child_dir="/work/kid",
         )
-        home = os.path.expandvars("$HOME/y")
-        assert asked == ["/work/kid/out", "/work/lead/x", home]
+        assert asked == ["/work/kid/out", "/work/lead/x"]
         assert got["fs_write_allow"] == [
             "/work/lead/build",
             "~/.ssh/sockets",
             "/abs",
             "/work/kid/out",
             "/work/lead/x",
-            home,
         ]
+
+    def test_a_parents_entry_with_a_variable_is_passed_on_as_written(self):
+        parent = {**PARENT, "fs_write_allow": ["$SCRATCH/out"]}
+        assert _child({}, parent=parent)["fs_write_allow"] == ["$SCRATCH/out"]
