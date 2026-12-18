@@ -45,6 +45,10 @@ class TestBuildEmbeddingsConfigOverrides:
             def close(self):
                 pass
 
+            def pending_events(self, agent):
+
+                return []
+
             def index_events(self, agent, events):
                 return 0
 
@@ -95,6 +99,10 @@ class TestSearchSessionMemoryEmbedderFallback:
 
             def close(self):
                 pass
+
+            def pending_events(self, agent):
+
+                return []
 
             def index_events(self, *a, **kw):
                 return 0

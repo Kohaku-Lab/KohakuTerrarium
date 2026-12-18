@@ -116,6 +116,10 @@ class TestBuildEmbeddings:
             def close(self):
                 pass
 
+            def pending_events(self, agent):
+
+                return []
+
             def index_events(self, agent, events):
                 return len(events)
 
@@ -159,6 +163,10 @@ class TestBuildEmbeddings:
 
             def close(self):
                 pass
+
+            def pending_events(self, agent):
+
+                return []
 
             def index_events(self, *a, **kw):
                 return 0
@@ -211,6 +219,10 @@ class TestSearchSessionMemory:
 
             def close(self):
                 pass
+
+            def pending_events(self, agent):
+
+                return []
 
             def index_events(self, *a, **kw):
                 return 0
@@ -357,16 +369,16 @@ class TestSearchSessionMemory:
             live_store.close()
             raise
 
-        from kohakuterrarium.session.memory import async_search as live_search
+        from kohakuterrarium.session.memory import index as memory_index
 
-        real_sourced_events = live_search.sourced_events
+        real_unindexed_events = memory_index.unindexed_events
         witness = LoopWitness(asyncio.get_running_loop())
 
-        def observed_sourced_events(source_store, agent):
+        def observed_unindexed_events(source_store, agent, checkpoints):
             witness.observe()
-            return real_sourced_events(source_store, agent)
+            return real_unindexed_events(source_store, agent, checkpoints)
 
-        monkeypatch.setattr(live_search, "sourced_events", observed_sourced_events)
+        monkeypatch.setattr(memory_index, "unindexed_events", observed_unindexed_events)
         monkeypatch.setattr(
             mem_mod, "_live_store_for_path", lambda eng, p: (None, live_store)
         )
