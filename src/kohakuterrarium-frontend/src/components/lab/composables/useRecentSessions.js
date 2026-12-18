@@ -2,8 +2,9 @@
  * The latest saved sessions for the lab: rows as History shows them, the
  * total, quick starts from their configs, and view / resume. Re-reads when
  * `refreshKey` changes from one value to another (a session started or
- * ended); its first value after null is not a change. Older replies are
- * dropped.
+ * ended); its first value after null is not a change. A session deleted
+ * elsewhere in the window leaves the list at once, then the list is read
+ * again. Older replies are dropped.
  */
 
 import { computed, onMounted, ref, watch } from "vue"
@@ -11,6 +12,7 @@ import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/components/lab/model/quickStarts"
 import { historyRow, resumeNode } from "@/components/shell/history/historyRows"
+import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { sessionAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
@@ -20,6 +22,7 @@ export const RECENT_LIMIT = 12
 export function useRecentSessions(refreshKey) {
   const { t } = useI18n()
   const tabs = useTabsStore()
+  const deletes = useSessionDeleteStore()
   const sessions = ref([])
   const total = ref(0)
   const loading = ref(false)
@@ -84,6 +87,14 @@ export function useRecentSessions(refreshKey) {
   watch(refreshKey, (next, prev) => {
     if (prev != null) load()
   })
+  watch(
+    () => deletes.completed,
+    (gone) => {
+      if (!gone) return
+      sessions.value = sessions.value.filter((s) => s.name !== gone.name)
+      load()
+    },
+  )
   onMounted(load)
 
   return { rows, total, loading, error, resuming, starts, load, view, resume, openHistory }

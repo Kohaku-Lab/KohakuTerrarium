@@ -26,6 +26,7 @@ vi.mock("element-plus", () => ({ ElMessage: toast }))
 
 import LabRecentPanel from "./LabRecentPanel.vue"
 import { RECENT_LIMIT, useRecentSessions } from "@/components/lab/composables/useRecentSessions"
+import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { installWorkspaceResumeResolver } from "@/utils/workdirPrompt"
 
@@ -223,6 +224,28 @@ describe("LabRecentPanel", () => {
     key.value = "changed"
     await flushPromises()
     expect(w.find("[role='alert']").text()).toBe("offline")
+  })
+
+  it("drops a session deleted elsewhere at once, then reads the list and the saved count again", async () => {
+    const w = mountPanel()
+    await flushPromises()
+    let release
+    api.list.mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+    statsAPI.diskUsage.mockResolvedValueOnce({ count: 39, total_bytes: 1024 })
+    useSessionDeleteStore().completed = { name: "saved_ab12" }
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(2)
+    expect(statsAPI.diskUsage).toHaveBeenCalledTimes(2)
+    expect(w.find("[data-test='lab-stat-saved']").text()).toContain("39")
+    release({
+      total: 39,
+      sessions: [{ name: "plain_cd34", terrarium_name: "plain", agents: ["a"] }],
+    })
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent']").text()).toContain("39")
+    expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
   })
 
   it("keeps the newest reply when an older one lands late", async () => {

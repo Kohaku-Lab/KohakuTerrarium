@@ -106,6 +106,18 @@ tab it came from and has a **Return to main window** button. Session windows tha
 open when you quit come back at the next start (**Reopen session windows**, on by
 default).
 
+## Deleting a saved session from the sidebar
+
+In the desktop app, right-click a saved session's row under its project in the
+left sidebar and choose **Delete**. A confirmation asks before the session data
+is removed; generated artifacts are retained, and the row disappears without a
+manual refresh. Sessions that live on a remote worker node's project offer no
+menu there — delete those from the History page on that node instead.
+
+The WebView's own right-click menu (Back, Refresh, Save as, Print) never opens
+in the app window; the native menu stays available on text fields and on
+selected text so copy and paste keep working.
+
 ## Dragging generated images out
 
 In the installed desktop app, drag a tool's session-artifact image from the chat

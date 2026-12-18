@@ -18,6 +18,7 @@ import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
 import PopoutApp from "@/components/shell/PopoutApp.vue"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
+import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
 import { popoutScopeFromSearch } from "@/utils/popout"
 import { returnPopoutWindow } from "@/utils/hostBridge"
 import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
@@ -101,6 +102,7 @@ async function bootstrap() {
     useLocaleStore().init()
     installExternalLinkGuard()
   }
+  installDefaultContextMenuGuard()
   const contextReady = await startDesktopContext(
     overlayKey ? "overlay" : popoutScope ? "popout" : "main",
     () => {
