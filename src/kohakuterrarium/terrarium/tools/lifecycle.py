@@ -28,6 +28,11 @@ from kohakuterrarium.terrarium.tools.context import (
     outside_team_error,
     resolve_group_target,
 )
+from kohakuterrarium.terrarium.tools.inherit import (
+    child_working_dir,
+    child_workspace_refusal,
+    inherit_plugin_options,
+)
 from kohakuterrarium.terrarium.tools.common import (
     err,
     missing_channel_error,
@@ -46,6 +51,24 @@ def _caller_pwd(gctx: GroupContext) -> str:
         wd = getattr(executor, "_working_dir", None)
         if wd is not None:
             return str(wd)
+    return ""
+
+
+async def _inherit_then_start(gctx: GroupContext, child: Any, pwd: str) -> str:
+    """Give the unstarted ``child`` its parent's plugin policies, then start it.
+
+    On failure the child is removed. Returns an error message, empty when
+    the child took every policy and is running.
+    """
+    try:
+        await inherit_plugin_options(gctx.caller.agent, child.agent, pwd)
+        await gctx.engine.start(child)
+    except Exception as exc:
+        await gctx.engine.remove_creature(child, split=False)
+        return (
+            f"spawned {child.name!r} could not take its parent's plugin "
+            f"policies and was removed: {exc}"
+        )
     return ""
 
 
@@ -109,10 +132,14 @@ class GroupAddNodeTool(BaseTool):
             return err("config_path is required")
         # Configuration loading resolves and validates package references.
         name = (args.get("name") or "").strip()
-        pwd = args.get("pwd") or _caller_pwd(gctx)
+        pwd = child_working_dir(_caller_pwd(gctx), args.get("pwd") or "")
+        pwd = pwd or _caller_pwd(gctx)
         cap_error = population_cap_error(gctx)
         if cap_error is not None:
             return cap_error
+        refusal = child_workspace_refusal(gctx.caller.agent, pwd)
+        if refusal:
+            return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
         caller = _caller_llm(gctx)
         try:
             loaded = load_agent_config(config_path)
@@ -134,6 +161,8 @@ class GroupAddNodeTool(BaseTool):
                 is_privileged=False,
                 parent_creature_id=gctx.caller.creature_id,
                 io="none",
+                # Started once it runs under its parent's plugin policies.
+                start=False,
                 **spawn_llm_args(choice, caller),
             )
         except Exception as exc:
@@ -142,6 +171,9 @@ class GroupAddNodeTool(BaseTool):
         await group_hooks.attach_session_store(
             gctx.engine, new, config_path=config_path, config_type="agent"
         )
+        undone = await _inherit_then_start(gctx, new, pwd)
+        if undone:
+            return err(undone)
 
         gctx.engine._emit(
             EngineEvent(
@@ -462,7 +494,11 @@ class GroupSpawnChildTool(BaseTool):
             if refusal:
                 return err(refusal)
 
-        pwd = args.get("pwd") or _caller_pwd(gctx)
+        pwd = child_working_dir(_caller_pwd(gctx), args.get("pwd") or "")
+        pwd = pwd or _caller_pwd(gctx)
+        refusal = child_workspace_refusal(gctx.caller.agent, pwd)
+        if refusal:
+            return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
         name = (args.get("name") or "").strip()
         caller = _caller_llm(gctx)
         try:
@@ -484,6 +520,8 @@ class GroupSpawnChildTool(BaseTool):
                 is_privileged=False,
                 parent_creature_id=gctx.caller.creature_id,
                 io="none",
+                # Started once it runs under its parent's plugin policies.
+                start=False,
                 **spawn_llm_args(choice, caller),
             )
         except Exception as exc:
@@ -492,6 +530,9 @@ class GroupSpawnChildTool(BaseTool):
         await group_hooks.attach_session_store(
             gctx.engine, child, config_path=config_ref, config_type="agent"
         )
+        undone = await _inherit_then_start(gctx, child, pwd)
+        if undone:
+            return err(undone)
 
         gctx.engine._emit(
             EngineEvent(

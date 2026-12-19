@@ -33,6 +33,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginLockedError,
 )
 from kohakuterrarium.modules.sandbox.host_api import ports as host_api_ports
+from kohakuterrarium.modules.sandbox.inherit import child_options
 from kohakuterrarium.modules.sandbox.parse import parse_profile
 from kohakuterrarium.modules.sandbox.presets import WORKSPACE
 from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
@@ -231,6 +232,40 @@ class SandboxPlugin(BasePlugin):
 
     def _locked(self) -> bool:
         return bool(self.options.get("locked")) and os.environ.get(UNLOCK_ENV) != "1"
+
+    def options_for_child(
+        self, configured: dict[str, Any], working_dir: str
+    ) -> dict[str, Any] | None:
+        """This sandbox's options, tightened by what the child's config sets."""
+        if not self._enabled:
+            return None
+        defaults = {
+            key: spec.get("default") for key, spec in self.option_schema().items()
+        }
+        return child_options(
+            self.options,
+            configured,
+            parent_profile=self._profile,
+            child_profile=_build_profile({**defaults, **configured}),
+            parent_may_write=lambda path: self.check_write(path) is None,
+            parent_dir=str(self._live_cwd()),
+            child_dir=working_dir,
+        )
+
+    def refuses_child_workspace(self, path: str) -> str | None:
+        """A sandbox scoped to its workspace keeps its children inside it."""
+        if not self._enabled or self._audit:
+            return None
+        cwd = self._live_cwd()
+        target = _resolve(str(path), cwd)
+        for operation in ("write", "read"):
+            axis = "fs_write" if operation == "write" else "fs_read"
+            if getattr(self._profile, axis) != "workspace":
+                continue
+            denials = self._path_denials(target, operation, cwd)
+            if denials:
+                return denials[0][1]
+        return None
 
     def refresh_options(self) -> None:
         """Rebuild policy from runtime-editable plugin options."""

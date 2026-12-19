@@ -122,6 +122,19 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
   working-directory switch); in a host without an agent, such as the MCP
   tool server, against the directory the plugin was loaded with. In audit
   mode it logs and allows; each call follows the plugin's current options.
+- **Spawned creatures**: a creature spawned by a sandboxed creature
+  (`group_add_node`, `group_spawn_child`) runs the same sandbox. It starts
+  from the spawner's options, `locked` and `fs_write_allow` included, and
+  the sandbox is switched on for it even when its own config leaves it off.
+  What the child's config sets can only tighten an axis: the stricter of
+  the two wins for `fs_read`, `fs_write`, `network`, `syscall`, `backend`
+  and `os_enforce`; `fs_deny` and `blocked_tools` add up; two
+  `network_allowlist`s keep their common hosts (none in common closes the
+  network); an `fs_write_allow` entry of the child is kept only where the
+  spawner may write. While the spawner confines writes
+  (`fs_write=workspace`), a child whose working directory lies outside
+  the spawner's writable roots is refused. A spawner whose sandbox is off
+  passes nothing on. Creatures started by a user are not affected.
 - **Holding the services**: the plugin publishes the same `network_policy`
   and `write_policy` objects for its whole life, so a component may hold one
   across calls. Option changes apply to a held object at once, and
