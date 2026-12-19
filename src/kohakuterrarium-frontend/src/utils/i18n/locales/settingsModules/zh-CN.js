@@ -67,6 +67,13 @@ export default {
   "settings.moduleInfo.plugin.compact.auto":
     "令牌用量较高时启动后台压缩；关闭后，主代理仍在轮次边界检查压缩，子代理不再自动触发。",
   "settings.moduleInfo.plugin.goal": "提供可选的 /goal 命令和基于 Drive 的目标提示。",
+  "settings.moduleInfo.plugin.todo": "维护待办清单；清单还有未完成项时，在最新消息附近重复提示。",
+  "settings.moduleInfo.plugin.todo.interval_tokens.label": "提醒间隔（令牌）",
+  "settings.moduleInfo.plugin.todo.interval_tokens.doc":
+    "距离清单上次出现约经过这么多令牌后重贴一次；0 表示每条新消息都重贴。",
+  "settings.moduleInfo.plugin.todo.max_items_shown.label": "每条提醒显示的项数",
+  "settings.moduleInfo.plugin.todo.max_items_shown.doc":
+    "一条提醒最多显示多少项，未完成项优先；被省略的项会在提醒中注明数量。",
   "settings.moduleInfo.plugin.ui.apps": "允许代理展示交互式 HTML 应用。",
   "settings.moduleInfo.plugin.ui.declarative": "在回复中展示表格、图表、示意图和控件。",
   "settings.moduleInfo.plugin.ui.view": "允许代理提议视图更改，由用户决定是否应用。",

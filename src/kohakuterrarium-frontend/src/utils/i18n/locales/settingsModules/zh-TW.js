@@ -68,6 +68,13 @@ export default {
   "settings.moduleInfo.plugin.compact.auto":
     "權杖用量較高時啟動背景壓縮；關閉後，主代理仍在輪次邊界檢查壓縮，子代理不再自動觸發。",
   "settings.moduleInfo.plugin.goal": "提供選用的 /goal 指令和基於 Drive 的目標提示。",
+  "settings.moduleInfo.plugin.todo": "維護待辦清單；清單還有未完成項時，在最新訊息附近重複提示。",
+  "settings.moduleInfo.plugin.todo.interval_tokens.label": "提醒間隔（權杖）",
+  "settings.moduleInfo.plugin.todo.interval_tokens.doc":
+    "距離清單上次出現約經過這麼多權杖後重貼一次；0 表示每則新訊息都重貼。",
+  "settings.moduleInfo.plugin.todo.max_items_shown.label": "每則提醒顯示的項目數",
+  "settings.moduleInfo.plugin.todo.max_items_shown.doc":
+    "一則提醒最多顯示多少項目，未完成項目優先；省略的項目會在提醒中註明數量。",
   "settings.moduleInfo.plugin.ui.apps": "允許代理顯示互動式 HTML 應用。",
   "settings.moduleInfo.plugin.ui.declarative": "在回覆中顯示表格、圖表、示意圖和控制項。",
   "settings.moduleInfo.plugin.ui.view": "允許代理提議檢視變更，由使用者決定是否套用。",

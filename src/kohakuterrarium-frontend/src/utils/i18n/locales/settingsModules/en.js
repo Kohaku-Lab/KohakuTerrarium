@@ -72,6 +72,14 @@ export default {
     "Start background compaction at high token usage. When disabled, main agents still check at turn boundaries; sub-agents no longer auto-trigger.",
   "settings.moduleInfo.plugin.goal":
     "Provide the optional /goal command and goal guidance over Drive.",
+  "settings.moduleInfo.plugin.todo":
+    "Maintain a to-do list and repeat a short copy near the latest message while items are open.",
+  "settings.moduleInfo.plugin.todo.interval_tokens.label": "Reminder interval (tokens)",
+  "settings.moduleInfo.plugin.todo.interval_tokens.doc":
+    "Repeat the list once about this many tokens have passed since it last appeared. 0 repeats it on every new message.",
+  "settings.moduleInfo.plugin.todo.max_items_shown.label": "Items shown in a reminder",
+  "settings.moduleInfo.plugin.todo.max_items_shown.doc":
+    "Most items one reminder shows, unfinished ones first; the reminder says how many it leaves out.",
   "settings.moduleInfo.plugin.ui.apps": "Let the agent display interactive HTML apps.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Display tables, charts, diagrams and controls in replies.",

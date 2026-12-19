@@ -88,6 +88,24 @@ describe("module settings translations", () => {
     expect(
       moduleDescription({ type: "plugin", name: "ui.view", description: "English" }, tFor("zh-CN")),
     ).toBe("允许代理提议视图更改，由用户决定是否应用。")
+    expect(
+      moduleDescription({ type: "plugin", name: "todo", description: "English" }, tFor("zh-CN")),
+    ).toBe("维护待办清单；清单还有未完成项时，在最新消息附近重复提示。")
+    const todoLayout = modulePresentation(
+      {
+        type: "plugin",
+        name: "todo",
+        description: "English",
+        schema: {
+          interval_tokens: { type: "int", default: 4000 },
+          max_items_shown: { type: "int", default: 20 },
+        },
+      },
+      { interval_tokens: 4000, max_items_shown: 20 },
+      tFor("zh-CN"),
+    )
+    expect(todoLayout.fields.interval_tokens.label).toBe("提醒间隔（令牌）")
+    expect(todoLayout.fields.max_items_shown.label).toBe("每条提醒显示的项数")
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",

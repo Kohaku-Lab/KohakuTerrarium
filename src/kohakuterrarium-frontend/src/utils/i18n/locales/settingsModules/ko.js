@@ -74,6 +74,14 @@ export default {
   "settings.moduleInfo.plugin.compact.auto":
     "토큰 사용량이 많으면 백그라운드 압축을 시작합니다. 비활성화해도 주 에이전트는 회차 경계에서 확인하지만 하위 에이전트는 자동 실행하지 않습니다.",
   "settings.moduleInfo.plugin.goal": "선택적 /goal 명령과 Drive 기반 목표 안내를 제공합니다.",
+  "settings.moduleInfo.plugin.todo":
+    "할 일 목록을 유지하고, 미완료 항목이 있는 동안 최신 메시지 근처에 짧은 사본을 반복합니다.",
+  "settings.moduleInfo.plugin.todo.interval_tokens.label": "알림 간격(토큰)",
+  "settings.moduleInfo.plugin.todo.interval_tokens.doc":
+    "목록이 마지막으로 표시된 뒤 대략 이 토큰 수가 지나면 다시 표시합니다. 0이면 새 메시지마다 다시 표시합니다.",
+  "settings.moduleInfo.plugin.todo.max_items_shown.label": "알림에 표시할 항목 수",
+  "settings.moduleInfo.plugin.todo.max_items_shown.doc":
+    "알림 하나에 표시할 최대 항목 수. 미완료 항목을 우선하며, 생략한 항목 수를 알려 줍니다.",
   "settings.moduleInfo.plugin.ui.apps": "에이전트가 대화형 HTML 앱을 표시하도록 허용합니다.",
   "settings.moduleInfo.plugin.ui.declarative":
     "응답에 표, 차트, 다이어그램 및 컨트롤을 표시합니다.",

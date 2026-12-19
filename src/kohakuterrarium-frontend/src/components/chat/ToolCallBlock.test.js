@@ -59,6 +59,42 @@ it("passes the Dashboard origin to tool-result Markdown", () => {
   expect(wrapper.get(".md").attributes("data-origin")).toBe(window.location.origin)
 })
 
+describe("ToolCallBlock — argument summary", () => {
+  const header = (args) =>
+    mountBlock(
+      {
+        type: "tool",
+        id: "tool-args",
+        name: "todo",
+        kind: "tool",
+        status: "done",
+        result: "",
+        args,
+      },
+      false,
+    ).text()
+
+  it("renders array and object arguments as JSON instead of [object Object]", () => {
+    const text = header({
+      items: [
+        { content: "step one", status: "pending" },
+        { content: "step two", status: "completed" },
+      ],
+      filter: { active: true },
+    })
+    expect(text).not.toContain("[object Object]")
+    expect(text).toContain('items=[{"content":"step one","status":"pending"},{"cont')
+    expect(text).toContain('filter={"active":true}')
+  })
+
+  it("keeps scalar formatting, empty-value filtering and string truncation", () => {
+    const text = header({ path: "/tmp/x", count: 3, flag: true, info: "", long: "x".repeat(60) })
+    expect(text).toContain("path=/tmp/x count=3 flag=true")
+    expect(text).not.toContain("info=")
+    expect(text).toContain(`long=${"x".repeat(50)}...`)
+  })
+})
+
 function convButton(wrapper) {
   return wrapper.findAll("button").find((b) => b.text().includes("Conversation"))
 }

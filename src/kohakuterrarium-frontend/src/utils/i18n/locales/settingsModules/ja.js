@@ -74,6 +74,14 @@ export default {
     "トークン使用量が多いとバックグラウンド圧縮を開始します。無効でも主エージェントはターン境界で確認しますが、サブエージェントは自動実行しません。",
   "settings.moduleInfo.plugin.goal":
     "任意の /goal コマンドと Drive に基づく目標ガイダンスを提供します。",
+  "settings.moduleInfo.plugin.todo":
+    "To-Do リストを維持し、未完了の項目がある間は最新メッセージ付近に短い写しを繰り返します。",
+  "settings.moduleInfo.plugin.todo.interval_tokens.label": "リマインダー間隔（トークン）",
+  "settings.moduleInfo.plugin.todo.interval_tokens.doc":
+    "リストが最後に表示されてからおよそこのトークン数が過ぎたら再掲します。0 は新しいメッセージごとに再掲します。",
+  "settings.moduleInfo.plugin.todo.max_items_shown.label": "リマインダーに表示する項目数",
+  "settings.moduleInfo.plugin.todo.max_items_shown.doc":
+    "1 件のリマインダーに表示する最大項目数。未完了を優先し、省略した件数を明記します。",
   "settings.moduleInfo.plugin.ui.apps":
     "エージェントが対話型 HTML アプリを表示できるようにします。",
   "settings.moduleInfo.plugin.ui.declarative": "返信に表、グラフ、図、操作部品を表示します。",

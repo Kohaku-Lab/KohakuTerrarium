@@ -257,15 +257,26 @@ const statusIcon = computed(() => {
   return { icon: "\u2713", class: "text-sage" }
 })
 
+function formatArgValue(value) {
+  if (typeof value === "string") return value.length > 50 ? value.slice(0, 50) + "..." : value
+  if (value !== null && typeof value === "object") {
+    let text
+    try {
+      text = JSON.stringify(value) ?? String(value)
+    } catch {
+      text = String(value)
+    }
+    return text.length > 50 ? text.slice(0, 50) + "..." : text
+  }
+  return String(value)
+}
+
 function formatArgs(args) {
   if (!args) return ""
   if (typeof args === "string") return args.slice(0, 80)
   return Object.entries(args)
     .filter(([k, v]) => k !== "info" || v)
-    .map(([k, v]) => {
-      const val = typeof v === "string" && v.length > 50 ? v.slice(0, 50) + "..." : v
-      return `${k}=${val}`
-    })
+    .map(([k, v]) => `${k}=${formatArgValue(v)}`)
     .join(" ")
 }
 </script>

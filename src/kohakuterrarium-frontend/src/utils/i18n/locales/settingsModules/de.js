@@ -78,6 +78,14 @@ export default {
     "Bei hoher Token-Nutzung im Hintergrund komprimieren. Ohne Plugin prüft der Hauptagent weiterhin an Rundengrenzen; Unteragenten starten nicht automatisch.",
   "settings.moduleInfo.plugin.goal":
     "Optionalen /goal-Befehl und Zielhinweise über Drive bereitstellen.",
+  "settings.moduleInfo.plugin.todo":
+    "Führt eine To-do-Liste und wiederholt bei offenen Einträgen eine kurze Kopie nahe der letzten Nachricht.",
+  "settings.moduleInfo.plugin.todo.interval_tokens.label": "Erinnerungsintervall (Token)",
+  "settings.moduleInfo.plugin.todo.interval_tokens.doc":
+    "Die Liste erneut anzeigen, sobald etwa diese Token-Anzahl seit der letzten Anzeige vergangen ist. 0 zeigt sie bei jeder neuen Nachricht.",
+  "settings.moduleInfo.plugin.todo.max_items_shown.label": "Einträge pro Erinnerung",
+  "settings.moduleInfo.plugin.todo.max_items_shown.doc":
+    "Maximale Einträge pro Erinnerung, offene zuerst; die Erinnerung nennt die Zahl der ausgelassenen Einträge.",
   "settings.moduleInfo.plugin.ui.apps": "Dem Agenten erlauben, interaktive HTML-Apps anzuzeigen.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Tabellen, Grafiken, Diagramme und Bedienelemente in Antworten anzeigen.",
