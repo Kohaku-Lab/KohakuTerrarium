@@ -13,6 +13,7 @@ from kohakuterrarium.utils.async_utils import (
     gather_with_concurrency,
     retry_async,
     run_with_timeout,
+    start_in_daemon_thread,
     to_thread,
 )
 from kohakuterrarium.utils.logging import disable_colors, get_logger, set_level
@@ -30,4 +31,5 @@ __all__ = [
     "first_result",
     "AsyncQueue",
     "to_thread",
+    "start_in_daemon_thread",
 ]

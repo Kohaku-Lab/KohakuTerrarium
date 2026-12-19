@@ -6,12 +6,12 @@ Every public coroutine runs its filesystem work on a worker thread.
 import asyncio
 import mimetypes
 import shutil
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException
 
+from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 # Editor language IDs are derived from lowercase filename extensions.
@@ -75,6 +75,8 @@ _SKIP_NAMES: set[str] = {
     ".eggs",
 }
 
+_browse_roots = BrowseRoots()
+
 
 def _validate_path(path_str: str) -> Path:
     """Resolve a filesystem path or raise an HTTP-friendly validation error."""
@@ -82,19 +84,6 @@ def _validate_path(path_str: str) -> Path:
         return coerce_fs_path(path_str).resolve()
     except (ValueError, OSError) as e:
         raise HTTPException(400, f"Invalid path: {e}")
-
-
-def _list_browse_roots() -> list[Path]:
-    """Return top-level filesystem roots for the current platform."""
-    if sys.platform == "win32":
-        roots = []
-        for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
-            drive = Path(f"{letter}:/")
-            if drive.exists():
-                roots.append(drive)
-        return roots
-
-    return [Path("/")]
 
 
 def _parent_directory(path: Path) -> str | None:
@@ -119,6 +108,14 @@ def _dir_entry(path: Path) -> dict:
         "path": str(path),
         "type": "directory" if path.is_dir() else "file",
     }
+
+
+def _root_entries(roots: list[Path]) -> list[dict]:
+    """Describe filesystem roots, which are directories, without touching them."""
+    return [
+        {"name": root.name or str(root), "path": str(root), "type": "directory"}
+        for root in roots
+    ]
 
 
 def _has_visible_children(path: Path) -> bool:
@@ -198,35 +195,25 @@ def _get_file_tree_sync(root: str, depth: int = 1):
     return _build_tree(root_path, depth)
 
 
-def _browse_directories_sync(path: str | None = None):
-    """List visible child directories plus platform roots and parent navigation."""
-    roots = _list_browse_roots()
-    if path:
-        current = _validate_path(path)
-        if not current.exists():
-            raise HTTPException(404, f"Not found: {path}")
-        if not current.is_dir():
-            raise HTTPException(400, f"Not a directory: {path}")
+def _browse_directory(path: str) -> dict:
+    """Describe a directory, its parent and its visible child directories."""
+    current = _validate_path(path)
+    if not current.exists():
+        raise HTTPException(404, f"Not found: {path}")
+    if not current.is_dir():
+        raise HTTPException(400, f"Not a directory: {path}")
+    directories = []
+    try:
+        for entry in sorted(current.iterdir(), key=lambda e: e.name.lower()):
+            if not entry.is_dir() or _should_skip(entry.name):
+                continue
+            directories.append(_dir_entry(entry))
+    except PermissionError:
         directories = []
-        try:
-            for entry in sorted(current.iterdir(), key=lambda e: e.name.lower()):
-                if not entry.is_dir() or _should_skip(entry.name):
-                    continue
-                directories.append(_dir_entry(entry))
-        except PermissionError:
-            directories = []
-        return {
-            "current": _dir_entry(current),
-            "parent": _parent_directory(current),
-            "roots": [_dir_entry(root) for root in roots],
-            "directories": directories,
-        }
-
     return {
-        "current": None,
-        "parent": None,
-        "roots": [_dir_entry(root) for root in roots],
-        "directories": [],
+        "current": _dir_entry(current),
+        "parent": _parent_directory(current),
+        "directories": directories,
     }
 
 
@@ -359,8 +346,27 @@ async def get_file_tree(root: str, depth: int = 1):
 
 
 async def browse_directories(path: str | None = None):
-    """List visible child directories plus platform roots and parent navigation."""
-    return await asyncio.to_thread(_browse_directories_sync, path)
+    """List visible child directories plus platform roots and parent navigation.
+
+    Only a listing of the roots themselves looks at every drive; the roots next
+    to a directory's children come from earlier looks.
+    """
+    if not path:
+        roots = await _browse_roots.refresh()
+        return {
+            "current": None,
+            "parent": None,
+            "roots": _root_entries(roots),
+            "directories": [],
+        }
+
+    listing = await asyncio.to_thread(_browse_directory, path)
+    return {
+        "current": listing["current"],
+        "parent": listing["parent"],
+        "roots": _root_entries(_browse_roots.known()),
+        "directories": listing["directories"],
+    }
 
 
 async def read_file_raw(path: str) -> tuple[bytes, str]:

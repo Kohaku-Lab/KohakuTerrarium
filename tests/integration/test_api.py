@@ -38,6 +38,7 @@ import asyncio
 import base64
 import os
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -69,9 +70,11 @@ from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
+from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.kt_biome import find_kt_biome_source
 from tests.helpers.pet_archive import pet_archive
 from tests.helpers.resume_metadata_contention import resume_with_metadata_contention
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -288,6 +291,36 @@ class TestApiIntegration:
         # Every entry is a well-formed package record (vacuously true
         # for an empty catalog — the installed set is environment state).
         assert all(isinstance(p, dict) and "name" in p for p in resp.json())
+
+        # ── Folder picker: roots, then down into a folder and back up,
+        #    while a drive that does not answer holds up nobody else. ──
+        resp = client.get("/api/files/browse")
+        assert resp.status_code == 200
+        assert creature_dir.anchor in {r["path"] for r in resp.json()["roots"]}
+        with (
+            ThreadPoolExecutor(max_workers=1) as other_client,
+            FakeDrives("CD", stuck="X") as drives,
+        ):
+            stuck = other_client.submit(
+                client.get, "/api/files/browse", params={"path": "X:/"}
+            )
+            wait_until_sync(lambda: "X" in drives.looks, what="a look at X:")
+            resp = client.get("/api/files/browse")
+            assert [r["path"][0] for r in resp.json()["roots"]] == ["C", "D", "X"]
+            folder = client.get(
+                "/api/files/browse", params={"path": str(creature_dir.parent)}
+            ).json()
+            assert creature_dir.name in {d["name"] for d in folder["directories"]}
+            assert [r["path"][0] for r in folder["roots"]] == ["C", "D", "X"]
+            assert client.get("/api/studio/meta/health").json() == {"ok": True}
+            assert drives.still_stuck and not stuck.done()
+            drives.release()
+            assert stuck.result(timeout=30).status_code == 404
+        resp = client.get("/api/files/browse", params={"path": folder["parent"]})
+        assert resp.status_code == 200
+        assert folder["current"]["path"] in {
+            d["path"] for d in resp.json()["directories"]
+        }
 
         # ── Registry round-trip with a docs-shorthand package ─────────
         # ``registryAPI.install`` → ``listLocal`` → ``configAPI
