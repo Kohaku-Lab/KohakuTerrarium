@@ -282,7 +282,7 @@ class TestSessionIntegration:
             "---\nname: previous-source\ndescription: example\n---\nbody",
             encoding="utf-8",
         )
-        agent = Agent.from_path(config_path)
+        agent = Agent.from_path(config_path, pwd=str(tmp_path))
         assert "previous-source" in agent.skills.names()
         assert "`previous-source`" in agent.get_system_prompt()
         echo = _EchoTool()

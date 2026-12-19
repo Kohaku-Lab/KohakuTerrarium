@@ -668,6 +668,7 @@ def make_creature(scripted_llm, tmp_path):
         termination=None,
         compact=None,
         creature_id="solo",
+        pwd=None,
     ):
         if script is not None:
             scripted_llm["script"] = script
@@ -690,7 +691,7 @@ def make_creature(scripted_llm, tmp_path):
             termination=termination,
             compact=compact,
         )
-        agent = Agent(cfg)
+        agent = Agent(cfg, pwd=str(pwd if pwd is not None else tmp_path))
         recorder = OutputRecorder()
         agent.output_router.default_output = recorder
         creature = Creature(creature_id=creature_id, name=creature_id, agent=agent)
@@ -1523,7 +1524,10 @@ class TestCoreIntegration:
         Mirrors: ``creature_host.Creature.chat`` driving a real engine
         creature, the way every HTTP/WS chat endpoint does.
         """
+        launch_dir = tmp_path / "launch"
+        launch_dir.mkdir()
         creature, recorder = make_creature(
+            pwd=launch_dir,
             script=[
                 # Turn 1, round 1: call the direct echo tool.
                 ScriptEntry("[/echo]ping[echo/]", match="hello"),
@@ -1537,7 +1541,7 @@ class TestCoreIntegration:
                 # The background completion arrives later as its own
                 # tool_complete TriggerEvent, driving a fresh turn.
                 ScriptEntry("background acknowledged", match="background-finished"),
-            ]
+            ],
         )
         agent = creature.agent
         (tmp_path / "example.py").write_text("pass\n")
@@ -1908,6 +1912,7 @@ class TestCoreIntegration:
             # reach live output, and remain available after a session reload.
             session_path = tmp_path / "canvas.kohakutr"
             await engine.attach_session(creature.graph_id, session_path)
+            # The agent started in launch/; this switch must rebuild its path guard.
             agent.workspace.set(tmp_path)
             canvas_tool = CanvasImageTool()
             agent.add_tool(canvas_tool)
@@ -3960,6 +3965,7 @@ class TestCoreIntegration:
                     llm=llm,
                     tools=[echo, bg],
                     io="headless",
+                    pwd=tmp_path,
                     start=True,
                 )
                 agent = creature.agent
