@@ -1,5 +1,6 @@
 """Procedural skill bodies carry compact, optional resource-directory guidance."""
 
+import json
 import logging
 from pathlib import Path
 
@@ -64,6 +65,19 @@ def test_rebinding_replays_saved_toggles_and_keeps_other_defaults():
     assert registry.set_scratchpad(pad) is True
     states = {skill.name: skill.enabled for skill in registry.all()}
     assert states == {"off": False, "on": True, "fresh": True, "fresh_off": False}
+
+    registry.disable("fresh")
+    saved = json.loads(pad.get(SCRATCHPAD_ENABLED_KEY))
+    assert saved == {"off": False, "on": True, "uninstalled": False, "fresh": False}
+
+
+def test_registries_sharing_a_scratchpad_keep_each_others_toggles():
+    pad = Scratchpad()
+    for name in ("one", "two"):
+        registry = SkillRegistry(pad)
+        registry.add(Skill(name, "", ""))
+        registry.disable(name)
+    assert json.loads(pad.get(SCRATCHPAD_ENABLED_KEY)) == {"one": False, "two": False}
 
 
 @pytest.mark.parametrize(

@@ -178,6 +178,47 @@ async def test_unusable_toggles_are_ignored(creature, tmp_path, payload, caplog)
     assert len(warned) == 1
 
 
+@pytest.mark.parametrize("listed_at_save", [False, True])
+async def test_config_default_still_decides_untouched_skills(
+    creature, tmp_path, monkeypatch, listed_at_save
+):
+    """A package skill follows the config's ``skills:`` until the user toggles it."""
+    package = Path.home() / ".kohakuterrarium/packages/pack"
+    (package / "skills/gamma").mkdir(parents=True)
+    (package / "skills/gamma/SKILL.md").write_text(
+        "---\nname: gamma\ndescription: gamma things\n---\nbody", encoding="utf-8"
+    )
+    (package / "kohaku.yaml").write_text(
+        "name: pack\nversion: 0.1.0\n"
+        "skills:\n  - {name: gamma, path: skills/gamma}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("KT_CONFIG_DIR", str(Path.home() / ".kohakuterrarium"))
+    config = creature / "config.yaml"
+    base = config.read_text(encoding="utf-8")
+
+    def list_gamma(listed: bool) -> None:
+        config.write_text(
+            base + ("skills: [gamma]\n" if listed else ""), encoding="utf-8"
+        )
+
+    path = tmp_path / "s.kohakutr"
+    list_gamma(listed_at_save)
+    await _record(creature, path, lambda agent: agent.skills.disable("alpha"))
+    for listed in (listed_at_save, not listed_at_save):
+        list_gamma(listed)
+        async with _resumed(path) as agent:
+            assert _toggles(agent) == {"alpha": False, "beta": True, "gamma": listed}
+            if listed is not listed_at_save:
+                await agent.start()
+                agent.skills.enable("gamma")
+                agent.skills.disable("gamma")
+                assert (await agent.run("again")).ok
+
+    list_gamma(True)
+    async with _resumed(path) as agent:
+        assert _toggles(agent) == {"alpha": False, "beta": True, "gamma": False}
+
 
 @pytest.mark.parametrize("kind", ["agent", "recipe", "manifest"])
 async def test_engine_resume_restores_toggles(creature, tmp_path, kind):

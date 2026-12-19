@@ -107,7 +107,7 @@ class SkillRegistry:
         if skill is None:
             return False
         skill.enabled = True
-        self._persist_state()
+        self._save_toggle(skill)
         logger.info("Skill enabled", skill_name=name)
         return True
 
@@ -116,7 +116,7 @@ class SkillRegistry:
         if skill is None:
             return False
         skill.enabled = False
-        self._persist_state()
+        self._save_toggle(skill)
         logger.info("Skill disabled", skill_name=name)
         return True
 
@@ -164,8 +164,9 @@ class SkillRegistry:
     def _apply_saved_state(skill: Skill, states: dict[str, bool]) -> None:
         skill.enabled = states.get(skill.name, skill.enabled)
 
-    def _persist_state(self) -> None:
+    def _save_toggle(self, skill: Skill) -> None:
+        """Record one toggle, leaving skills never toggled to their defaults."""
         if self._scratchpad is None:
             return
-        payload = {name: s.enabled for name, s in self._skills.items()}
-        self._scratchpad.set(SCRATCHPAD_ENABLED_KEY, json.dumps(payload))
+        states = {**self._saved_states(), skill.name: skill.enabled}
+        self._scratchpad.set(SCRATCHPAD_ENABLED_KEY, json.dumps(states))
