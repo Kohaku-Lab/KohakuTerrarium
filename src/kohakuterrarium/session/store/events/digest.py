@@ -7,7 +7,7 @@ where they sit in the log) so those events need not be read again.
 
 from typing import Any
 
-VERSION = 1
+VERSION = 2
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
@@ -59,7 +59,7 @@ class EventDigest:
         # [seq, event id, type, turn, branch, node] per user message, by sequence.
         self.users: list[list[Any]] = []
         self.maxima: dict[int, int] = {}
-        # [seq, is_result, job, turn, branch] per tool or sub-agent call and result.
+        # [seq, is_result, job, turn, branch, event id] per call and result.
         self.jobs: list[list[Any]] = []
         self.calls: dict[str, int] = {}
         # [seq, event id] of every compaction summary.
@@ -121,7 +121,8 @@ class EventDigest:
         if kind in CALL_TYPES or kind in RESULT_TYPES:
             job = str(event.get("call_id") or event.get("job_id") or "")
             row = [seq, kind in RESULT_TYPES, job]
-            self.jobs.append([*row, turn, branch] if paired else [*row, None, None])
+            where = [turn, branch] if paired else [None, None]
+            self.jobs.append([*row, *where, eid if type(eid) is int else 0])
             if kind in CALL_TYPES and job:
                 self.calls.setdefault(job, seq)
         if not paired:
@@ -132,9 +133,12 @@ class EventDigest:
         if entry is None:
             node = self._lineage(event, turn)
             self._pair_order[pair] = len(self.pairs)
-            self.pairs[pair] = [seq, eid if type(eid) is int else 0, node, seq, seq]
+            first = eid if type(eid) is int else 0
+            self.pairs[pair] = [seq, first, node, seq, seq, first]
         else:
             entry[4] = seq
+            if type(eid) is int:
+                entry[5] = eid
         self.dirty_pairs.add(self._pair_order[pair])
         if kind in USER_TYPES:
             if node is None:
@@ -154,7 +158,7 @@ class EventDigest:
         summary without recorded pairs (``None``) replaces every paired event.
         """
         seqs, results = [], set()
-        for seq, is_result, job, turn, branch in self.jobs:
+        for seq, is_result, job, turn, branch, _ in self.jobs:
             if seq >= floor:
                 break
             if turn is not None and (replaced is None or (turn, branch) in replaced):
@@ -163,6 +167,47 @@ class EventDigest:
             if is_result and job:
                 results.add(job)
         return seqs, results
+
+    def replaced_range(
+        self, path: set[tuple[int, int]], keep_count: int
+    ) -> tuple[int, int] | None:
+        """Event id range of ``path`` older than its last ``keep_count`` user turns.
+
+        Only meaningful while :attr:`regular`: ids then rise with sequence, so
+        each turn's first and last ids bound it.
+        """
+        if not path or not self.count:
+            return None
+        turns: list[int] = []
+        seen: set[int] = set()
+        for _, _, kind, turn, branch, _ in self.users:
+            if kind == "user_message" and (turn, branch) in path and turn not in seen:
+                seen.add(turn)
+                turns.append(turn)
+        if len(turns) <= keep_count:
+            return None
+        first_live = turns[-keep_count] if keep_count > 0 else None
+        bounds = [
+            (entry[1], entry[5])
+            for (turn, branch), entry in self.pairs.items()
+            if (turn, branch) in path and (first_live is None or turn < first_live)
+        ]
+        if not bounds:
+            return None
+        return min(low for low, _ in bounds), max(high for _, high in bounds)
+
+    def job_seqs(
+        self, jobs: set[str], result_ids: set[int]
+    ) -> tuple[list[int], list[int]]:
+        """Sequences of the calls of ``jobs``, and of their results or ``result_ids``."""
+        calls, results = [], []
+        for seq, is_result, job, _, _, eid in self.jobs:
+            if is_result:
+                if job in jobs or eid in result_ids:
+                    results.append(seq)
+            elif job in jobs:
+                calls.append(seq)
+        return calls, results
 
     def calls_below(self, floor: int, jobs: set[str]) -> list[int]:
         """Sequences below ``floor`` of the first call of each of ``jobs``."""
@@ -290,7 +335,7 @@ class EventDigest:
         }
 
     def pair_rows(self) -> list[list[int]]:
-        """``[turn, branch, first seq, first id, node, low, high]`` in first-seen order."""
+        """``[turn, branch, first seq, first id, node, low, high, last id]`` rows."""
         return [[turn, branch, *entry] for (turn, branch), entry in self.pairs.items()]
 
     @classmethod
@@ -323,7 +368,7 @@ class EventDigest:
                 digest.maxima[turn] = branch
         digest.users = [list(row) for row in users]
         digest.jobs = [list(row) for row in jobs]
-        for seq, is_result, job, _, _ in digest.jobs:
+        for seq, is_result, job, _, _, _ in digest.jobs:
             if not is_result and job:
                 digest.calls.setdefault(job, seq)
         digest.compacts = [list(row) for row in compacts]

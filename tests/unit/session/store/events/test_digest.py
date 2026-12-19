@@ -6,6 +6,7 @@ import pytest
 
 import kohakuterrarium.session.store.events.digest as digest_mod
 import kohakuterrarium.session.store.events.digest_store as digest_store
+from kohakuterrarium.core.compact.branch import compute_replaced_range
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
     resolve_selected_branches,
@@ -349,4 +350,72 @@ def test_fork_does_not_carry_the_parents_digest(monkeypatch, tmp_path):
         assert digest.count < len(events)
     finally:
         child.close()
+        store.close()
+
+
+def test_replaced_range_matches_the_whole_log_computation(tmp_path):
+    rng = random.Random(7)
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _branched(store, rng, turns=18)
+        events = store.get_events("a")
+        digest = store.event_digest("a")
+        selected = digest.select(None)
+        path = {(t, b) for t, b in selected.items() if t > 0 and b > 0}
+        checked = 0
+        for keep in range(0, 8):
+            for cut in (path, set(list(sorted(path))[:5]), set()):
+                expected = compute_replaced_range(events, keep, cut)
+                assert digest.replaced_range(cut, keep) == expected
+                checked += expected is not None
+        assert checked >= 4
+        assert EventDigest().replaced_range({(1, 1)}, 0) is None
+    finally:
+        store.close()
+
+
+def test_job_seqs_and_previous_events_follow_the_recorded_order(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        store.append_event(
+            "a", "tool_call", {"call_id": "j1"}, turn_index=1, branch_id=1
+        )
+        store.append_event("a", "text", {"content": "between"})
+        _, first = store.append_event(
+            "a", "tool_result", {"call_id": "j1", "output": "x"}
+        )
+        store.append_event(
+            "a", "tool_call", {"call_id": "j2"}, turn_index=1, branch_id=1
+        )
+        _, other = store.append_event(
+            "a", "tool_result", {"call_id": "j2", "output": "y"}
+        )
+        digest = store.event_digest("a")
+        assert digest.job_seqs({"j1"}, set()) == ([0], [2])
+        assert digest.job_seqs({"j1"}, {other}) == ([0], [2, 4])
+        assert digest.job_seqs(set(), set()) == ([], [])
+        pairs = store.get_events_with_previous("a", [4, 2, 0, 99])
+        assert [(e["event_id"], b and b["type"]) for e, b in pairs] == [
+            (1, None),
+            (first, "text"),
+            (other, "tool_call"),
+        ]
+        assert store.get_events_with_previous("a", []) == []
+        assert store.agent_max_event_id("a") == other
+        assert store.agent_max_event_id("nobody") == 0
+    finally:
+        store.close()
+
+
+def test_previous_event_skips_a_gap_in_the_sequence(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        for n in range(3):
+            store.append_event("a", "text", {"content": f"c{n}"})
+        store._flush_events_cache()
+        store.events.delete("a:e000001")
+        store._reset_digest()
+        pairs = store.get_events_with_previous("a", [2])
+        assert [(e["content"], b["content"]) for e, b in pairs] == [("c2", "c0")]
+    finally:
         store.close()

@@ -5,11 +5,12 @@ covers, and compute the event-id range from the event log.
 """
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
-from types import SimpleNamespace
-from typing import Any
+from functools import partial
+from types import EllipsisType, SimpleNamespace
+from typing import Any, NamedTuple
 
 from kohakuterrarium.core.compact.splice import is_real_user_message
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
@@ -232,15 +233,21 @@ def _result_ids(metadata: Mapping[str, Any]) -> set[int]:
 
 def summary_result_event_ids(messages: Sequence[Any], events: list[dict]) -> set[int]:
     """Collect the identities of final results consumed by captured messages."""
+    previous = [None, *events[:-1]] if events else []
+    return _consumed_result_ids(messages, zip(events, previous))
+
+
+def _consumed_result_ids(
+    messages: Sequence[Any], events: Iterable[tuple[dict, dict | None]]
+) -> set[int]:
+    """Result identities ``messages`` consumed, from ``(event, event before it)`` pairs."""
     results: dict[str, set[int]] = {}
-    for index, event in enumerate(events):
+    for event, before in events:
         if event.get("type") != "tool_result" or type(event.get("event_id")) is not int:
             continue
-        if index and {
+        if before is not None and {
             k: v for k, v in event.items() if k not in {"event_id", "ts"}
-        } == {
-            k: v for k, v in events[index - 1].items() if k not in {"event_id", "ts"}
-        }:
+        } == {k: v for k, v in before.items() if k not in {"event_id", "ts"}}:
             continue
         job_id = str(event.get("call_id") or event.get("job_id") or "")
         if job_id:
@@ -290,21 +297,79 @@ async def capture_compact_metadata(
         _parent_branch_path=list(getattr(agent, "_parent_branch_path", None) or []),
     )
     run = getattr(store, "run", None)
-    events = (
-        await run(read_agent_events, store, agent_name)
-        if callable(run)
-        else read_agent_events(store, agent_name)
+    read = partial(
+        _read_compact_inputs, store, agent_name, captured_agent, messages, keep_count
     )
-    source = summary_source_path(messages, origins=job_origin_pairs(events))
+    inputs = await run(read) if callable(run) else read()
     return build_compact_metadata(
         captured_agent,
-        events,
+        [],
         keep_count,
         compact_round=compact_round,
         summary="",
         messages_compacted=len(messages),
-        source_path=source,
-        result_event_ids=summary_result_event_ids(messages, events),
+        source_path=summary_source_path(messages, origins=inputs.origins),
+        result_event_ids=inputs.result_event_ids,
+        replaced=inputs.replaced,
+    )
+
+
+class _CompactInputs(NamedTuple):
+    """What the event log contributes to one compaction's metadata."""
+
+    replaced: tuple[int, int] | None
+    origins: dict[str, tuple[int, int]]
+    result_event_ids: set[int]
+
+
+def _read_compact_inputs(
+    store: Any, agent_name: str, agent: Any, messages: Sequence[Any], keep_count: int
+) -> _CompactInputs:
+    """Read a compaction's inputs, through the event digest when it can answer."""
+    indexed = _indexed_compact_inputs(store, agent_name, agent, messages, keep_count)
+    if indexed is not None:
+        return indexed
+    events = read_agent_events(store, agent_name)
+    path = current_path(agent)
+    return _CompactInputs(
+        compute_replaced_range(events, keep_count, path) if events else None,
+        job_origin_pairs(events),
+        summary_result_event_ids(messages, events),
+    )
+
+
+def _indexed_compact_inputs(
+    store: Any, agent_name: str, agent: Any, messages: Sequence[Any], keep_count: int
+) -> _CompactInputs | None:
+    """The same inputs from the digest and the few events ``messages`` name."""
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return None
+    try:
+        digest = digest_of(agent_name)
+        jobs: set[str] = set()
+        result_ids: set[int] = set()
+        for message in messages:
+            metadata = _message_metadata(message)
+            jobs.update(str(job) for job in metadata.get("job_ids") or () if job)
+            if metadata.get("job_id"):
+                jobs.add(str(metadata["job_id"]))
+            if type(metadata.get("result_event_id")) is int:
+                result_ids.add(metadata["result_event_id"])
+        with store.digest_lock:
+            if not (digest.regular and digest.complete):
+                return None
+            replaced = digest.replaced_range(current_path(agent), keep_count)
+            call_seqs, result_seqs = digest.job_seqs(jobs, result_ids)
+        calls = store.get_events_at_seqs(agent_name, call_seqs)
+        results = store.get_events_with_previous(agent_name, result_seqs)
+    except Exception:  # noqa: BLE001 - compaction falls back to the whole log
+        logger.warning("Compact digest read failed", agent=agent_name, exc_info=True)
+        return None
+    return _CompactInputs(
+        replaced,
+        job_origin_pairs([calls[seq] for seq in sorted(calls)]),
+        _consumed_result_ids(messages, results),
     )
 
 
@@ -366,13 +431,7 @@ def persist_compacted(
         messages, branch, watermark = captured or (
             conversation.snapshot_messages(preserve_pending_tail=True),
             snapshot_tag(agent),
-            max(
-                (
-                    evt.get("event_id", 0)
-                    for evt in read_agent_events(store, agent_name)
-                ),
-                default=0,
-            ),
+            _agent_watermark(store, agent_name),
         )
         saver = getattr(store, "save_branch_snapshot", None)
         if callable(saver):
@@ -416,10 +475,7 @@ async def persist_compacted_async(
     captured = (
         deepcopy(conversation.snapshot_messages(preserve_pending_tail=True)),
         snapshot_tag(agent),
-        max(
-            (evt.get("event_id", 0) for evt in read_agent_events(store, agent_name)),
-            default=0,
-        ),
+        _agent_watermark(store, agent_name),
     )
     run = getattr(store, "run", None)
     if callable(run):
@@ -444,6 +500,20 @@ async def persist_compacted_async(
             last_compact_time,
             captured=captured,
         )
+
+
+def _agent_watermark(store: Any, agent_name: str) -> int:
+    """The largest event id the agent has recorded."""
+    indexed = getattr(store, "agent_max_event_id", None)
+    if callable(indexed):
+        try:
+            return indexed(agent_name)
+        except Exception:  # noqa: BLE001 - fall back to reading the events
+            logger.warning("Compact watermark index read failed", exc_info=True)
+    return max(
+        (evt.get("event_id", 0) for evt in read_agent_events(store, agent_name)),
+        default=0,
+    )
 
 
 def persist_compact_state(
@@ -512,12 +582,17 @@ def build_compact_metadata(
     messages_compacted: int,
     source_path: set[tuple[int, int]] | None = None,
     result_event_ids: set[int] | None = None,
+    replaced: tuple[int, int] | None | EllipsisType = ...,
 ) -> dict:
-    """Serialize replacement coverage and inputs; explicit null denotes unknown."""
+    """Serialize replacement coverage and inputs; explicit null denotes unknown.
+
+    ``replaced`` supplies an already computed range in place of ``events``.
+    """
     compact_path = current_path(agent)
-    replaced = (
-        compute_replaced_range(events, keep_count, compact_path) if events else None
-    )
+    if replaced is ...:
+        replaced = (
+            compute_replaced_range(events, keep_count, compact_path) if events else None
+        )
     metadata = {
         "round": compact_round,
         "summary": summary,

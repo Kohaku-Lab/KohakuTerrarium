@@ -1,7 +1,8 @@
-"""Cross-check every windowed resume in the suite against the whole-log resume."""
+"""Cross-check every digest-backed read in the suite against the whole event log."""
 
 import os
 
+from kohakuterrarium.core.compact import branch as compact_branch
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
@@ -11,6 +12,7 @@ from kohakuterrarium.session.resume import window as window_module
 from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
 
 _real = window_module.read_resume_window
+_real_compact = compact_branch._indexed_compact_inputs
 FAILURES: list[str] = []
 
 
@@ -49,3 +51,36 @@ def shadowed_read_resume_window(store, namespace, *, replay, needs_replay):
     except Exception as exc:  # noqa: BLE001 - reported through FAILURES
         FAILURES.append(f"{namespace}: shadow check raised {exc!r}")
     return window
+
+
+def shadowed_compact_inputs(store, agent_name, agent, messages, keep_count):
+    """Read compaction inputs from the digest, then fail if the whole log disagrees."""
+    indexed = _real_compact(store, agent_name, agent, messages, keep_count)
+    if indexed is None:
+        return None
+    try:
+        events = list(store._iter_events(agent_name))
+        path = compact_branch.current_path(agent)
+        replaced = (
+            compact_branch.compute_replaced_range(events, keep_count, path)
+            if events
+            else None
+        )
+        origins = compact_branch.job_origin_pairs(events)
+        whole = (
+            replaced,
+            compact_branch.summary_source_path(messages, origins=origins),
+            compact_branch.summary_result_event_ids(messages, events),
+        )
+        mine = (
+            indexed.replaced,
+            compact_branch.summary_source_path(messages, origins=indexed.origins),
+            indexed.result_event_ids,
+        )
+        _log(f"compact {agent_name} events={len(events)} replaced={replaced}")
+        if whole != mine:
+            _log(f"DIFF compact whole={whole!r} indexed={mine!r}")
+            FAILURES.append(f"{agent_name}: compaction inputs differ from whole log")
+    except Exception as exc:  # noqa: BLE001 - reported through FAILURES
+        FAILURES.append(f"{agent_name}: compact shadow check raised {exc!r}")
+    return indexed

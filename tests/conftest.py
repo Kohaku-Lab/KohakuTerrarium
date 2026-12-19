@@ -427,10 +427,14 @@ def _block_network(request):
 
 @pytest.fixture(autouse=True)
 def _resume_window_shadow(monkeypatch):
-    """Every windowed resume must agree with a resume that reads the whole log."""
+    """Every digest-backed resume and compaction must agree with the whole log."""
     monkeypatch.setattr(
         "kohakuterrarium.session.resume.resume.read_resume_window",
         resume_shadow.shadowed_read_resume_window,
+    )
+    monkeypatch.setattr(
+        "kohakuterrarium.core.compact.branch._indexed_compact_inputs",
+        resume_shadow.shadowed_compact_inputs,
     )
     # Small sessions must still cross a mark, or no test would resume a window.
     monkeypatch.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)

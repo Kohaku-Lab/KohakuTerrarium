@@ -295,6 +295,31 @@ class EventDigestMixin:
             for key, event in read_values(self.events, keys, what="event")
         }
 
+    def get_events_with_previous(
+        self, agent: str, seqs: list[int]
+    ) -> list[tuple[dict, dict | None]]:
+        """Each event at ``seqs`` with the event recorded just before it, in order."""
+        if not seqs:
+            return []
+        self._flush_events_cache()
+        rows = self._seq_index.rows(self.events, agent, 0, max(seqs) + 1)
+        position = {seq: index for index, (seq, _) in enumerate(rows)}
+        wanted = sorted(position[seq] for seq in set(seqs) if seq in position)
+        needed = sorted({i for index in wanted for i in (index - 1, index) if i >= 0})
+        keys = [rows[index][1] for index in needed]
+        found = dict(read_values(self.events, keys, what="event"))
+        return [
+            (found[rows[index][1]], found.get(rows[index - 1][1]) if index else None)
+            for index in wanted
+            if rows[index][1] in found
+        ]
+
+    def agent_max_event_id(self, agent: str) -> int:
+        """The largest event id ``agent`` has recorded, without reading its events."""
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            return digest.max_id
+
     def get_events_in_seq_range(self, agent: str, start: int, stop: int) -> list[dict]:
         """``agent``'s events with ``start <= seq < stop``, in sequence order."""
         self._flush_events_cache()

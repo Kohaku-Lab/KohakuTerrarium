@@ -23,6 +23,7 @@ from kohakuterrarium.session.resume import images
 from kohakuterrarium.session.resume.resume import inject_saved_state
 from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.snapshot import load_records
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 NAME = "alice"
@@ -237,6 +238,31 @@ def _count_whole_reads(store: SessionStore, monkeypatch) -> list[str]:
 
     monkeypatch.setattr(store, "get_events", counted)
     return reads
+
+
+async def test_compaction_reads_no_whole_log(tmp_path, monkeypatch):
+    path = tmp_path / "s.kohakutr"
+    agent, store = await _open(path, fresh=True)
+    try:
+        for turn in range(6):
+            await agent.run(f"question {turn}")
+        reads = _count_whole_reads(store, monkeypatch)
+        await _compact(agent)
+        assert reads == []
+        summaries = [
+            e for e in store._iter_events(NAME) if e.get("type") == "compact_complete"
+        ]
+        assert len(summaries) == 1
+        assert (
+            summaries[0]["replaced_to_event_id"]
+            > summaries[0]["replaced_from_event_id"]
+        )
+        watermark = load_records(store, NAME)[-1]["watermark"]
+        # Taken when the checkpoint was written; a few closing events follow it.
+        assert summaries[0]["replaced_to_event_id"] < watermark
+        assert watermark <= store.agent_max_event_id(NAME)
+    finally:
+        await _close(agent, store)
 
 
 async def test_replayable_history_is_read_only_when_a_front_end_wants_it(
