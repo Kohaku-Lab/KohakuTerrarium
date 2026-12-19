@@ -2,6 +2,7 @@
 
 import os
 
+from kohakuterrarium.core.agent.history import message_history
 from kohakuterrarium.core.compact import branch as compact_branch
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.session.history.replay import (
@@ -13,6 +14,7 @@ from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
 
 _real = window_module.read_resume_window
 _real_compact = compact_branch._indexed_compact_inputs
+_real_turn_content = message_history._indexed_turn_content
 FAILURES: list[str] = []
 
 
@@ -83,4 +85,43 @@ def shadowed_compact_inputs(store, agent_name, agent, messages, keep_count):
             FAILURES.append(f"{agent_name}: compaction inputs differ from whole log")
     except Exception as exc:  # noqa: BLE001 - reported through FAILURES
         FAILURES.append(f"{agent_name}: compact shadow check raised {exc!r}")
+    return indexed
+
+
+def shadowed_turn_content(store, agent_name, turn_index, branch_view):
+    """Read a turn's user content from the digest, then check the whole log agrees."""
+    try:
+        indexed = _real_turn_content(store, agent_name, turn_index, branch_view)
+    except Exception as raised:  # noqa: BLE001 - compared with the whole-log outcome
+        indexed = repr(raised)
+        failure = raised
+    else:
+        failure = None
+    if indexed is message_history._UNANSWERED:
+        return indexed
+    try:
+        events = list(store._iter_events(agent_name))
+        try:
+            branch = message_history.resolve_branch_view_strict(
+                events, branch_view
+            ).get(turn_index)
+            whole = next(
+                (
+                    event.get("content")
+                    for event in events
+                    if event.get("type") == "user_message"
+                    and event.get("turn_index") == turn_index
+                    and event.get("branch_id") == branch
+                ),
+                None,
+            )
+        except Exception as raised:  # noqa: BLE001 - the same error must come out
+            whole = repr(raised)
+        _log(f"content {agent_name} events={len(events)}")
+        if whole != indexed:
+            FAILURES.append(f"{agent_name}: turn content differs from whole log")
+    except Exception as exc:  # noqa: BLE001 - reported through FAILURES
+        FAILURES.append(f"{agent_name}: turn content shadow raised {exc!r}")
+    if failure is not None:
+        raise failure
     return indexed

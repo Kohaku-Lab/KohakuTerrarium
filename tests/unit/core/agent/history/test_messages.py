@@ -1610,6 +1610,8 @@ class TestUserMessageContentForTurnPaths:
             },
         ]
         monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        # Without a digest the lookup scans the events it is handed.
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
         # Query for turn 2 — turn-1 user_message is skipped (line 467).
         out = agent._user_message_content_for_turn(2)
         assert out == "u2"
@@ -1654,6 +1656,8 @@ class TestUserMessageContentForTurnPaths:
             },
         ]
         monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        # Without a digest the lookup scans the events it is handed.
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
         out = agent._user_message_content_for_turn(1, branch_view={1: 1})
         assert out == "u1-b1"
 
@@ -1670,6 +1674,8 @@ class TestUserMessageContentForTurnPaths:
             # No user_message events at all.
         ]
         monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        # Without a digest the lookup scans the events it is handed.
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
         out = agent._user_message_content_for_turn(1)
         assert out is None
 

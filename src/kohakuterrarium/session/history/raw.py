@@ -1,6 +1,6 @@
 """Select uncompacted persisted history for a branch-aware edit or rerun."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, TypeAlias
@@ -131,6 +131,28 @@ def _target_lineage(
     return lineage
 
 
+def _detacher() -> Callable[[Mapping[str, Any]], dict[str, Any]]:
+    """A deep copier for events that copies each shared branch path once."""
+    paths: dict[int, tuple[Any, Any]] = {}
+
+    def detach(event: Mapping[str, Any]) -> dict[str, Any]:
+        copied = {
+            key: deepcopy(value)
+            for key, value in event.items()
+            if key != "parent_branch_path"
+        }
+        if "parent_branch_path" in event:
+            path = event["parent_branch_path"]
+            # The source list is kept so its id stays unique for this copier.
+            held = paths.get(id(path))
+            if held is None:
+                held = paths[id(path)] = (path, deepcopy(path))
+            copied["parent_branch_path"] = held[1]
+        return copied
+
+    return detach
+
+
 def select_raw_history_prefix(
     events: Iterable[Mapping[str, Any]],
     *,
@@ -139,7 +161,8 @@ def select_raw_history_prefix(
 ) -> RawHistoryPrefix:
     """Return original persisted events strictly before one canonical user event."""
 
-    raw = [deepcopy(dict(event)) for event in events]
+    raw = [event if isinstance(event, dict) else dict(event) for event in events]
+    detach = _detacher()
     positions = _validate_events(raw)
     position = positions.get(selector.event_id)
     if position is None:
@@ -147,7 +170,7 @@ def select_raw_history_prefix(
             f"user_message event_id {selector.event_id} does not exist"
         )
 
-    target = raw[position]
+    target = detach(raw[position])
     if target.get("type") != "user_message":
         raise TargetUserMessageConflictError(
             f"event_id {selector.event_id} is not an editable user_message"
@@ -182,7 +205,7 @@ def select_raw_history_prefix(
             selected_branch = selected.get(turn)
             if selected_branch is not None and selected_branch != branch:
                 continue
-        prefix.append(event)
+        prefix.append(detach(event))
 
     return RawHistoryPrefix(
         events=prefix,

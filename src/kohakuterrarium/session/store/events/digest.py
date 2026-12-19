@@ -316,6 +316,35 @@ class EventDigest:
                 }
         return sorted(rows.items())
 
+    def selection_events(self) -> list[dict]:
+        """Payload-free events that resolve a branch view as the whole log would.
+
+        One per turn-and-branch at its first sequence, plus every user event
+        with the lineage it was recorded under.
+        """
+        rows: dict[int, dict] = {}
+        for (turn, branch), entry in self.pairs.items():
+            rows[entry[0]] = {
+                "type": STUB_TYPE,
+                "event_id": entry[1],
+                "turn_index": turn,
+                "branch_id": branch,
+                STUB_FLAG: True,
+            }
+        paths: dict[int, list[list[int]]] = {}
+        for seq, eid, kind, turn, branch, node in self.users:
+            if node not in paths:
+                paths[node] = [list(pair) for pair in self.path_of(node)]
+            rows[seq] = {
+                "type": kind,
+                "event_id": eid,
+                "turn_index": turn,
+                "branch_id": branch,
+                "parent_branch_path": paths[node],
+                STUB_FLAG: True,
+            }
+        return [rows[seq] for seq in sorted(rows)]
+
     def header(self) -> dict:
         """The persisted head record; row tables are stored beside it in chunks."""
         return {

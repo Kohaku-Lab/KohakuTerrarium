@@ -213,3 +213,37 @@ def test_malformed_explicit_target_ancestry_is_rejected():
 
     with pytest.raises(TargetUserMessageLineageError, match="parent_branch_path"):
         _select(events)
+
+
+def test_prefix_events_are_detached_copies_that_share_one_path_copy():
+    lineage = [[1, 1]]
+    events = [
+        {"event_id": 1, "type": "user_message", "turn_index": 1, "branch_id": 1},
+        {
+            "event_id": 2,
+            "type": "text",
+            "turn_index": 2,
+            "branch_id": 1,
+            "parent_branch_path": lineage,
+            "nested": {"values": [1]},
+        },
+        {
+            "event_id": 3,
+            "type": "user_message",
+            "turn_index": 2,
+            "branch_id": 1,
+            "parent_branch_path": lineage,
+            "content": "target",
+        },
+    ]
+    prefix = select_raw_history_prefix(
+        events, selector=UserMessageSelector(3, 2, 1), branch_view=None
+    )
+    assert prefix.events == events[:2]
+    assert prefix.target == events[2]
+    copied = prefix.events[1]
+    copied["nested"]["values"].append(2)
+    copied["parent_branch_path"].append([9, 9])
+    # The caller's events are untouched by edits to the returned copies.
+    assert events[1]["nested"] == {"values": [1]}
+    assert lineage == [[1, 1]]

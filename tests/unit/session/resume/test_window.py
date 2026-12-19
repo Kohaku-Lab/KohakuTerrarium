@@ -265,6 +265,28 @@ async def test_compaction_reads_no_whole_log(tmp_path, monkeypatch):
         await _close(agent, store)
 
 
+async def test_turn_content_and_regeneration_copy_no_event_twice(tmp_path, monkeypatch):
+    path = tmp_path / "s.kohakutr"
+    agent, store = await _open(path, fresh=True)
+    try:
+        for turn in range(4):
+            await agent.run(f"question {turn}")
+        await agent.regenerate_last_response()
+        reads = _count_whole_reads(store, monkeypatch)
+        assert agent._user_message_content_for_turn(2) == "question 1"
+        assert (
+            agent._user_message_content_for_turn(4, branch_view={4: 1}) == "question 3"
+        )
+        assert agent._user_message_content_for_turn(9) is None
+        assert reads == []
+        assert [e["content"] for e in store.user_message_events(NAME, 4, 2)] == [
+            "question 3"
+        ]
+        assert store.user_message_events(NAME, 4, 7) == []
+    finally:
+        await _close(agent, store)
+
+
 async def test_replayable_history_is_read_only_when_a_front_end_wants_it(
     tmp_path, monkeypatch
 ):

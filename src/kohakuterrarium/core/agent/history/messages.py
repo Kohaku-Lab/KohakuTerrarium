@@ -196,13 +196,9 @@ class AgentMessagesMixin:
             raise ConflictError(
                 "Cannot reconstruct summarized history without a persisted target"
             )
-        targets = [
-            evt
-            for evt in self.session_store.get_events(self.config.name)
-            if evt.get("type") == "user_message"
-            and evt.get("turn_index") == turn_index
-            and evt.get("branch_id") == branch_id
-        ]
+        targets = self.session_store.user_message_events(
+            self.config.name, turn_index, branch_id
+        )
         if len(targets) != 1:
             raise ConflictError("Cannot identify the summarized turn to mutate")
         return prepare_raw_prefix_for_target(

@@ -187,6 +187,36 @@ def max_branch_id_for_turn(agent: Any, turn_index: int) -> int:
     return max_branch
 
 
+_UNANSWERED: Any = object()
+
+
+def _indexed_turn_content(
+    store: Any, agent_name: str, turn_index: int, branch_view: dict[int, int] | None
+) -> Any:
+    """The turn's user content read through the event digest, when it can answer."""
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return _UNANSWERED
+    try:
+        digest = digest_of(agent_name)
+        with store.digest_lock:
+            if not digest.complete:
+                return _UNANSWERED
+            outline = digest.selection_events()
+    except Exception as exc:
+        logger.warning("Turn-content digest read failed", error=str(exc), exc_info=True)
+        return _UNANSWERED
+    target_branch = resolve_branch_view_strict(outline, branch_view).get(turn_index)
+    if target_branch is None:
+        return None
+    try:
+        found = store.user_message_events(agent_name, turn_index, target_branch)
+    except Exception as exc:
+        logger.warning("Turn-content read failed", error=str(exc), exc_info=True)
+        return None
+    return found[0].get("content") if found else None
+
+
 def user_message_content_for_turn(
     agent: Any,
     turn_index: int,
@@ -196,6 +226,11 @@ def user_message_content_for_turn(
     """Return persisted user content from the selected branch of one turn."""
     if agent.session_store is None:
         return None
+    indexed = _indexed_turn_content(
+        agent.session_store, agent.config.name, turn_index, branch_view
+    )
+    if indexed is not _UNANSWERED:
+        return indexed
     try:
         events = agent.session_store.get_events(agent.config.name)
     except Exception as exc:

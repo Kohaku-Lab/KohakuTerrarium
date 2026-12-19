@@ -314,6 +314,29 @@ class EventDigestMixin:
             if rows[index][1] in found
         ]
 
+    def user_message_events(self, agent: str, turn: int, branch: int) -> list[dict]:
+        """The ``user_message`` events ``agent`` recorded for one turn and branch."""
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            if not digest.complete:
+                seqs = None
+            else:
+                seqs = [
+                    row[0]
+                    for row in digest.users
+                    if row[2] == "user_message" and row[3] == turn and row[4] == branch
+                ]
+        if seqs is None:
+            return [
+                event
+                for event in self.get_events(agent)
+                if event.get("type") == "user_message"
+                and event.get("turn_index") == turn
+                and event.get("branch_id") == branch
+            ]
+        found = self.get_events_at_seqs(agent, seqs)
+        return [found[seq] for seq in sorted(found)]
+
     def agent_max_event_id(self, agent: str) -> int:
         """The largest event id ``agent`` has recorded, without reading its events."""
         digest = self.event_digest(agent)
