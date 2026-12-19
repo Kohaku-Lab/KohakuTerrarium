@@ -103,6 +103,7 @@ function onDragStart(ev) {
 }
 
 function onDragEnd(ev) {
+  drag.onTabDragEnd()
   if (editingName.value) return
   if (props.tab.kind !== "attach" || !popoutWindowsSupported() || !endedOutsideWindow(ev)) return
   void moveTabToWindow(props.tab, dragOutPosition(ev))
