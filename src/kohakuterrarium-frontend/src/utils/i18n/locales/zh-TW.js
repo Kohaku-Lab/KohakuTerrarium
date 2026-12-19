@@ -1085,6 +1085,7 @@ export default {
   "studio.picker.allowedRoots": "允許的根目錄",
   "studio.picker.useThisFolder": "使用此資料夾",
   "studio.picker.selectHighlighted": "使用已選取資料夾",
+  "studio.picker.loading": "正在讀取資料夾…",
   "studio.picker.noRoots": "無可用根目錄。",
   "studio.picker.noSubdirs": "此處沒有子目錄。",
 

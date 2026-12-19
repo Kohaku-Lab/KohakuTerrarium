@@ -950,6 +950,7 @@ export default {
   "studio.picker.allowedRoots": "허용된 루트",
   "studio.picker.useThisFolder": "이 폴더 사용",
   "studio.picker.selectHighlighted": "선택된 폴더 사용",
+  "studio.picker.loading": "폴더 불러오는 중…",
   "studio.picker.noRoots": "사용 가능한 루트가 없습니다.",
   "studio.picker.noSubdirs": "여기에는 하위 디렉터리가 없습니다.",
 
