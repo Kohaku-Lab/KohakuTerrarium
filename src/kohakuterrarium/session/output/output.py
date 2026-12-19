@@ -8,6 +8,7 @@ The synchronous hooks keep their signatures for producers that cannot await.
 """
 
 import asyncio
+import threading
 from concurrent.futures import Future
 from typing import Any, Callable
 
@@ -83,6 +84,10 @@ class SessionOutput(
         # turn boundaries. Populated before recovery so the constructor can
         # queue without an event loop.
         self._pending_writes: list[Future] = []
+        self._scratchpad_lock = threading.Lock()
+        self._scratchpad_latest: dict[str, str] | None = None
+        self._scratchpad_pending = False
+        self._scratchpad_scheduled = False
         self._checkpoint_turn_ok = True
         self._run = RunTracker(store, self._event_key_prefix, self._submit_store_write)
         # Recover immediately so read-only resumes expose interrupted text.
@@ -386,6 +391,46 @@ class SessionOutput(
             self._persist_turn_snapshot(
                 messages, branch_tag, state_kwargs, saved_compact_state
             )
+
+    def save_scratchpad(self) -> None:
+        """Queue the current scratchpad snapshot for persistence.
+
+        Repeated toggles coalesce onto at most one queued store write; the
+        write always saves the latest snapshot.
+        """
+        agent = self._agent
+        session = getattr(agent, "session", None)
+        scratchpad = getattr(session, "scratchpad", None)
+        to_dict = getattr(scratchpad, "to_dict", None)
+        if not callable(to_dict):
+            return
+        snapshot = to_dict()
+        with self._scratchpad_lock:
+            self._scratchpad_latest = snapshot
+            self._scratchpad_pending = True
+            if self._scratchpad_scheduled:
+                return
+            self._scratchpad_scheduled = True
+        future = self._submit_store_write(self._flush_scratchpad_save)
+        if future.done() and future.exception() is not None:
+            with self._scratchpad_lock:
+                self._scratchpad_scheduled = False
+
+    def _flush_scratchpad_save(self) -> None:
+        """Write the latest scratchpad snapshot; runs on the store thread."""
+        while True:
+            with self._scratchpad_lock:
+                if not self._scratchpad_pending:
+                    self._scratchpad_scheduled = False
+                    return
+                snapshot = self._scratchpad_latest
+                self._scratchpad_pending = False
+            try:
+                self._store.save_state(self._event_key_prefix, scratchpad=snapshot)
+            except BaseException:
+                with self._scratchpad_lock:
+                    self._scratchpad_scheduled = False
+                raise
 
     def _persist_turn_snapshot(
         self,
