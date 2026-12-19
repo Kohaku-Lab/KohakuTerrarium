@@ -96,7 +96,6 @@ class TestBrowseRoots:
     async def test_a_failed_probe_leaves_the_drive_listed_and_is_tried_again(
         self, monkeypatch
     ):
-        real_isdir = os.path.isdir
         failing = {"Y": True}
 
         def probe(root):
@@ -104,7 +103,7 @@ class TestBrowseRoots:
                 if failing["Y"]:
                     raise OSError("device not ready")
                 return False
-            return real_isdir(root)
+            return True
 
         monkeypatch.setattr(
             roots_mod, "assigned_roots", lambda: [Path("C:/"), Path("Y:/")]
