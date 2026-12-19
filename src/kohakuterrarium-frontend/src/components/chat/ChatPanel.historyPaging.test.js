@@ -462,6 +462,8 @@ describe("connected paged history and reset", () => {
     expect(lines()).toEqual([text])
     expect(ids().at(-1)).toBe("workspace_moved_4")
 
+    // The turn is over, so the older page is merged into canonical history.
+    chat.processingByTab.root = false
     await chat.prefetchOlderHistory("root")
     expect(chat.materializeOlderHistory("root").applied).toBe(true)
     await flushPromises()
@@ -629,21 +631,23 @@ describe("connected paged history and reset", () => {
     expect(ids()).toHaveLength(chat.messagesByTab.root.length)
     const calls = api.mock.calls.length
     const loaded = chat.messagesByTab.root.length
-    // A live turn refuses the fetch instead of spending a discarded request.
+    // A live turn still loads earlier messages, above the reply being streamed.
     chat.processingByTab.root = true
+    chat._appendStreamChunk("root", "streaming reply")
     await flushPromises()
-    expect(wrapper.find("[data-history-generating]").exists()).toBe(true)
+    const live = chat.messagesByTab.root.at(-1)
+    const shown = chat.messagesByTab.root.slice(0, -1).map((message) => message.id)
     vp.scrollTop = 0
     vp.dispatchEvent(new WheelEvent("wheel", { deltaY: -120 }))
     await flushPromises()
-    expect(api).toHaveBeenCalledTimes(calls)
-    expect(chat.messagesByTab.root).toHaveLength(loaded)
-    chat.processingByTab.root = false
-    await flushPromises()
-    expect(wrapper.find("[data-history-generating]").exists()).toBe(false)
-    // The refused fetch resumes on its own once the turn ends.
     expect(api).toHaveBeenCalledTimes(calls + 1)
-    expect(chat.messagesByTab.root.length).toBeGreaterThan(loaded)
+    const rows = chat.messagesByTab.root
+    expect(rows.length).toBeGreaterThan(loaded + 1)
+    expect(rows.at(-1)).toBe(live)
+    expect(live.parts.at(-1)).toMatchObject({ content: "streaming reply", _streaming: true })
+    // The rows already on screen follow the new ones, in their old order.
+    expect(rows.slice(-shown.length - 1, -1).map((message) => message.id)).toEqual(shown)
+    expect(chat.processingByTab.root).toBe(true)
   })
 
   it.each(["tail", "switch", "unmount"])(

@@ -642,6 +642,96 @@ describe("paged history consumers", () => {
     expect(chat.processingByTab.root).toBe(true)
   })
 
+  it("adds an older page above a reply that keeps streaming", async () => {
+    const api = vi
+      .spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20), event(21)], { is_processing: true }))
+      .mockResolvedValueOnce(page([event(10), event(11)], { before: "b10" }))
+      .mockResolvedValueOnce(page([event(5)], { before: "b5", older: false }))
+    await chat._loadHistory("root")
+    expect(chat.processingByTab.root).toBe(true)
+    chat._onMessage({ type: "text", source: "root", content: "streamed " })
+    const live = chat.messagesByTab.root.at(-1)
+
+    const fetching = chat.prefetchOlderHistory("root")
+    // Chunks land while the page is in flight and again before it is applied.
+    chat._onMessage({ type: "text", source: "root", content: "while " })
+    expect((await fetching).cached).toBe(true)
+    chat._onMessage({ type: "text", source: "root", content: "reading" })
+    expect(chat.materializeOlderHistory("root").applied).toBe(true)
+
+    // One request for the older page; the head is not read again.
+    expect(api).toHaveBeenCalledTimes(2)
+    expect(api.mock.calls[1][2]).toMatchObject({ before: "b20", history_id: "h1" })
+    expect(content(chat)).toEqual(["10", "11", "20", "21", "streamed while reading"])
+    expect(chat.messagesByTab.root.at(-1)).toBe(live)
+    expect(chat.eventsByTab.root.map((row) => row.event_id)).toEqual([10, 11, 20, 21])
+    expect(chat.processingByTab.root).toBe(true)
+    expect(chat.historyPageByTab.root.hasOlder).toBe(true)
+
+    // The reply goes on in the same row, and the next page goes above the last.
+    chat._onMessage({ type: "text", source: "root", content: "!" })
+    await chat.prefetchOlderHistory("root")
+    expect(chat.materializeOlderHistory("root").applied).toBe(true)
+    expect(content(chat)).toEqual(["5", "10", "11", "20", "21", "streamed while reading!"])
+    expect(chat.messagesByTab.root.at(-1)).toBe(live)
+    expect(chat.historyPageByTab.root.hasOlder).toBe(false)
+  })
+
+  it("continues a turn cut by the page boundary without undoing live tool results", async () => {
+    const turn = { turn_index: 5, branch_id: 1 }
+    const call = event(20, "tool_call", { name: "read", call_id: "job", args: {}, ts: 1, ...turn })
+    vi.spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(
+        page([call, event(21, "text", turn)], { live_job_ids: ["job"], is_processing: true }),
+      )
+      .mockResolvedValueOnce(
+        page([event(18, "user_message", turn), event(19, "text", turn)], {
+          before: "b18",
+          older: false,
+        }),
+      )
+    await chat._loadHistory("root")
+    expect(chat.messagesByTab.root).toHaveLength(1)
+    const row = chat.messagesByTab.root[0]
+    const tool = row.parts.find((part) => part.type === "tool")
+    expect(tool.status).toBe("running")
+    chat._onMessage({
+      type: "activity",
+      activity_type: "tool_done",
+      source: "root",
+      job_id: "job",
+      name: "read",
+      result: "file body",
+    })
+    expect(tool.status).toBe("done")
+
+    await chat.prefetchOlderHistory("root")
+    expect(chat.materializeOlderHistory("root").applied).toBe(true)
+    const rows = chat.messagesByTab.root
+    expect(rows.map((message) => message.role)).toEqual(["user", "assistant"])
+    expect(rows[1]).toBe(row)
+    // The earlier text of the turn now leads the row; the tool keeps its live result.
+    expect(row.parts[0]).toMatchObject({ type: "text", content: "19" })
+    expect(row.parts.filter((part) => part.type === "tool")).toEqual([tool])
+    expect(tool.status).toBe("done")
+    expect(chat.runningJobs.job).toBeUndefined()
+  })
+
+  it("leaves the screen alone when its rows are not in the longer history", async () => {
+    vi.spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20)], { is_processing: true }))
+      .mockResolvedValueOnce(page([event(10)], { before: "b10", older: false }))
+    await chat._loadHistory("root")
+    chat._onMessage({ type: "text", source: "root", content: "live" })
+    // Rows that never came from history give the merge nothing to line up with.
+    for (const message of chat.messagesByTab.root) delete message._historyKeys
+    const before = [...chat.messagesByTab.root]
+    await chat.prefetchOlderHistory("root")
+    expect(chat.materializeOlderHistory("root").applied).toBe(false)
+    expect(chat.messagesByTab.root).toEqual(before)
+  })
+
   it("treats live job ids as authoritative and retains result-first tools across page boundaries", async () => {
     // The replayed job predates the next live-job snapshot, even within one clock tick.
     const call = event(20, "tool_call", { name: "read", call_id: "job", args: {}, ts: 1 })

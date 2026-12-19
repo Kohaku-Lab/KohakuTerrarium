@@ -71,9 +71,6 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   const hasOlderHistory = computed(() =>
     tabKey.value ? !!chat.historyPageByTab?.[tabKey.value]?.hasOlder : false,
   )
-  const historyBlocked = computed(
-    () => processing.value && windowStart.value === 0 && hasOlderHistory.value,
-  )
 
   let lastScrollTop = 0
   const historyExpander = createChatHistoryExpander({
@@ -108,7 +105,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         expandHistory(step)
         return true
       }
-      if (!hasOlderHistory.value || processing.value) return false
+      if (!hasOlderHistory.value) return false
       const context = scrollKey()
       const epoch = readingEpoch
       const prefetched = await chat.prefetchOlderHistory(tab)
@@ -450,7 +447,6 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     windowMessages,
     windowStart,
     hasOlderHistory,
-    historyBlocked,
     isHistoryMode,
     enterHistoryAt,
     handlers,

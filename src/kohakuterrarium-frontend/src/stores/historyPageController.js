@@ -37,8 +37,8 @@ export function createHistoryPageController({ kind = "live", applyReplay, onChan
     initialize: (initialPayload, canApply) => run("initialize", { initialPayload }, canApply),
     refreshHead: (canApply) => run("refreshHead", undefined, canApply),
     loadRecord: (key) => run("loadRecord", key),
-    async prefetchOlder() {
-      const promise = source.prefetchOlder()
+    async prefetchOlder(options) {
+      const promise = source.prefetchOlder(options)
       publish()
       try {
         return await promise
@@ -46,8 +46,8 @@ export function createHistoryPageController({ kind = "live", applyReplay, onChan
         publish()
       }
     },
-    materializeOlder(beforeApply) {
-      const result = source.materializeCachedOlder(beforeApply)
+    materializeOlder(beforeApply, options) {
+      const result = source.materializeCachedOlder(beforeApply, options)
       const out = result.merged ? apply(result) : { applied: false }
       publish()
       return out

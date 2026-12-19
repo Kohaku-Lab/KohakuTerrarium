@@ -437,6 +437,15 @@ function _indexMsgToolsInto(idx, msg) {
  * when a rebuild produces a message with the same id, so ChatMessage
  * props keep their identity across resyncs and Vue can skip whole
  * re-renders of unchanged messages. */
+/** Give ``row`` the longer history ``fresh`` holds for it. Parts the row
+ *  already shows stay as they are, since live frames may have updated them. */
+function _extendRowUpward(row, fresh) {
+  const shown = new Map()
+  for (const part of row.parts || []) if (part?.id != null) shown.set(part.id, part)
+  const parts = (fresh.parts || []).map((part) => (part?.id != null && shown.get(part.id)) || part)
+  Object.assign(row, fresh, { parts })
+}
+
 function _mergeMessageInPlace(oldMsg, freshMsg) {
   const freshParts = Array.isArray(freshMsg.parts) ? freshMsg.parts : null
   if (freshParts && Array.isArray(oldMsg.parts)) {
@@ -7379,8 +7388,11 @@ const _chatStoreOptions = {
       tab,
       controller,
       records,
-      { payload = {}, fetchedAt, legacy, head } = {},
+      { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
+      if (older && !legacy && this._readsOlderHistoryLive(tab)) {
+        return this._prependOlderHistory(tab, controller, records, older)
+      }
       const stream = controller.getState().stream
       if (!legacy && !this._historyBranchComplete(tab, stream === "events" ? records : [])) {
         this._scheduleBranchResync(tab)
@@ -7488,12 +7500,75 @@ const _chatStoreOptions = {
       return controller.initialize(undefined, opts.canApply)
     },
 
+    /** Whether older pages for ``tab`` are added in front of a running turn. */
+    _readsOlderHistoryLive(tab) {
+      return this.processingByTab[tab] === true && _historyPageMap(this).get(tab)?.kind === "live"
+    },
+
     async prefetchOlderHistory(tab) {
-      return _historyPageMap(this).get(tab)?.prefetchOlder() ?? { discarded: false, cached: false }
+      const live = this._readsOlderHistoryLive(tab)
+      return (
+        _historyPageMap(this).get(tab)?.prefetchOlder({ live }) ?? {
+          discarded: false,
+          cached: false,
+        }
+      )
     },
 
     materializeOlderHistory(tab, beforeApply) {
-      return _historyPageMap(this).get(tab)?.materializeOlder(beforeApply) ?? { applied: false }
+      const live = this._readsOlderHistoryLive(tab)
+      return (
+        _historyPageMap(this).get(tab)?.materializeOlder(beforeApply, { live }) ?? {
+          applied: false,
+        }
+      )
+    },
+
+    /** Put the rows of an older page above the rows on screen, leaving those
+     *  rows as live frames have made them. Returns false when the rows on
+     *  screen cannot be found in the longer history. */
+    _prependOlderHistory(tab, controller, records, older) {
+      const existing = this.messagesByTab[tab] || []
+      const anchorAt = existing.findIndex((message) => message?._historyKeys?.length)
+      if (anchorAt < 0) return false
+      const stream = controller.getState().stream
+      let prepared = null
+      let fresh
+      if (stream === "snapshot") {
+        fresh = _convertHistory(records || [], { paged: true })
+      } else {
+        prepared = _prepareReplayEvents(
+          this._projectHistoryPageRecords(records || [], stream),
+          this.branchViewByTab[tab] || null,
+        )
+        fresh = _replayPreparedEvents([], prepared, tab).messages
+      }
+      const anchor = existing[anchorAt]
+      const keys = new Set(anchor._historyKeys)
+      const at = fresh.findIndex(
+        (message) =>
+          message?._historyKeys?.some((key) => keys.has(key)) || message?.id === anchor.id,
+      )
+      if (at < 0) return false
+      // A turn cut by the page boundary continues upward inside its own row.
+      if (!anchor._streaming) _extendRowUpward(anchor, fresh[at])
+      if (prepared) {
+        const optimistic = (this.eventsByTab[tab] || []).filter((event) => event?._optimistic)
+        this._setEvents(tab, [...prepared.events, ...optimistic])
+        this._adoptInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
+        if (!this.tokenUsage[tab] || this.tokenUsage[tab].partial) {
+          this._restoreTokenUsage(tab, prepared.events, true)
+        }
+      }
+      this.messagesByTab[tab] = [...fresh.slice(0, at), ...existing]
+      this.historyPageByTab[tab] = { ...controller.getState(), initialized: true }
+      if (this.tokenUsage[tab] && !this.tokenUsage[tab].backend) {
+        this.tokenUsage[tab].partial = !!(
+          this.historyPageByTab[tab].hasOlder || this.historyPageByTab[tab].hasNewer
+        )
+      }
+      this._setHistoryDetails(tab, records)
+      return true
     },
 
     async loadHistoryRecord(tab, key) {

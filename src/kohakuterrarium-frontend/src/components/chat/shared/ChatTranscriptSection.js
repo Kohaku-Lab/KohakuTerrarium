@@ -60,8 +60,6 @@ export default defineComponent({
     newerLabel: { type: String, default: "" },
     resetRequired: { type: Boolean, default: false },
     resetLabel: { type: String, default: "" },
-    historyBlocked: { type: Boolean, default: false },
-    historyBlockedLabel: { type: String, default: "" },
     canLoadEarlier: { type: Boolean, default: false },
     earlierCount: { type: Number, default: 0 },
     earlierLabel: { type: String, default: "" },
@@ -157,18 +155,6 @@ export default defineComponent({
               onClick: () => emit("load-earlier"),
             },
             props.earlierLabel,
-          ),
-        )
-      } else if (props.historyBlocked) {
-        content.push(
-          h(
-            "p",
-            {
-              key: "sentinel:generating",
-              class: "kt-transcript-generating",
-              "data-history-generating": "",
-            },
-            props.historyBlockedLabel,
           ),
         )
       }
