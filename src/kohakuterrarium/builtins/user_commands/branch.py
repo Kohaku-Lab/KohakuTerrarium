@@ -1,5 +1,7 @@
 """List or switch the live response branch within the current session."""
 
+import asyncio
+
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -67,11 +69,10 @@ class BranchCommand(BaseUserCommand):
         agent = context.agent
         if not agent or agent.session_store is None:
             return UserCommandResult(error="No agent / session store in context.")
-        events = dedupe_adjacent_duplicate_events(
-            agent.session_store.get_events(agent.config.name)
+        store = agent.session_store
+        events, meta, user_groups = await store.run(
+            _load_branch_history, store, agent.config.name
         )
-        meta = collect_branch_metadata(events)
-        user_groups = collect_user_groups(events)
 
         tokens = (args or "").split()
         if not tokens:
@@ -79,13 +80,13 @@ class BranchCommand(BaseUserCommand):
 
         if tokens[0] == "latest":
             # An empty branch view makes replay select each turn's latest branch.
-            agent._branch_view = {}
-            replayed = replay_conversation(events, include_metadata=True)
-            agent.controller.conversation = _rebuild_conv(
-                replayed, agent.controller.conversation.__class__
+            conversation, count = await asyncio.to_thread(
+                _replay_conversation, events, None, _conversation_class(agent)
             )
+            agent._branch_view = {}
+            agent.controller.conversation = conversation
             return UserCommandResult(
-                output=f"Switched every turn back to its latest branch ({len(replayed)} messages)."
+                output=f"Switched every turn back to its latest branch ({count} messages)."
             )
 
         if len(tokens) < 2:
@@ -113,18 +114,34 @@ class BranchCommand(BaseUserCommand):
         # turns use the selected history.
         view = dict(getattr(agent, "_branch_view", {}) or {})
         view[turn_index] = branch_id
-        agent._branch_view = view
 
-        replayed = replay_conversation(events, branch_view=view, include_metadata=True)
-        agent.controller.conversation = _rebuild_conv(
-            replayed, agent.controller.conversation.__class__
+        conversation, count = await asyncio.to_thread(
+            _replay_conversation, events, view, _conversation_class(agent)
         )
+        agent._branch_view = view
+        agent.controller.conversation = conversation
         return UserCommandResult(
             output=(
                 f"Switched turn {turn_index} → branch {branch_id} "
-                f"({len(replayed)} messages live)."
+                f"({count} messages live)."
             )
         )
+
+
+def _conversation_class(agent):
+    return agent.controller.conversation.__class__
+
+
+def _load_branch_history(store, agent_name: str) -> tuple[list[dict], dict, dict]:
+    """Read an agent's events with their branch and user-edit summaries."""
+    events = dedupe_adjacent_duplicate_events(store.get_events(agent_name))
+    return events, collect_branch_metadata(events), collect_user_groups(events)
+
+
+def _replay_conversation(events: list[dict], view: dict | None, conv_cls):
+    """Rebuild the conversation selected by ``view`` and count its messages."""
+    replayed = replay_conversation(events, branch_view=view, include_metadata=True)
+    return _rebuild_conv(replayed, conv_cls), len(replayed)
 
 
 def _rebuild_conv(messages: list[dict], conv_cls):

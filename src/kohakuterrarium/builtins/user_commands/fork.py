@@ -51,6 +51,27 @@ def _suggest_target_path(parent_path: str, name: str | None) -> str:
     return path_for_version(str(base_dir / base), FORMAT_VERSION)
 
 
+def _latest_event_id(store, agent_name: str) -> int:
+    """Return the highest event ID recorded for ``agent_name``, or 0."""
+    return max(
+        (
+            e.get("event_id", 0)
+            for e in store.get_events(agent_name)
+            if isinstance(e.get("event_id"), int)
+        ),
+        default=0,
+    )
+
+
+def _fork_to_file(store, target_path: str, event_id: int, name: str | None) -> str:
+    """Fork ``store`` at ``event_id``, close the child, and return its path."""
+    child = store.fork(target_path, at_event_id=event_id, name=name)
+    try:
+        return child.path
+    finally:
+        child.close(update_status=False)
+
+
 @register_user_command("fork")
 class ForkCommand(BaseUserCommand):
     name = "fork"
@@ -68,25 +89,17 @@ class ForkCommand(BaseUserCommand):
         event_id, name = _parse_args(args)
         store = agent.session_store
         if event_id is None:
-            events = store.get_events(agent.config.name)
-            event_id = max(
-                (
-                    e.get("event_id", 0)
-                    for e in events
-                    if isinstance(e.get("event_id"), int)
-                ),
-                default=0,
-            )
+            event_id = await store.run(_latest_event_id, store, agent.config.name)
             if event_id <= 0:
                 return UserCommandResult(error="No events to fork from.")
         target_path = _suggest_target_path(store.path, name)
         try:
-            child = store.fork(target_path, at_event_id=event_id, name=name)
+            child_path = await store.run(
+                _fork_to_file, store, target_path, event_id, name
+            )
         except Exception as e:
             logger.warning("Fork failed", error=str(e), exc_info=True)
             return UserCommandResult(error=f"Fork failed: {e}")
-        child_path = child.path
-        child.close(update_status=False)
         return UserCommandResult(
             output=(
                 f"Forked at event {event_id} → {child_path}\n"
