@@ -1,8 +1,13 @@
 """Unit tests for :mod:`kohakuterrarium.studio.deploy`."""
 
+import asyncio
+import base64
+import hashlib
+
 import pytest
 
 from kohakuterrarium.studio import deploy as deploy_mod
+from tests.helpers.loop_witness import LoopWitness
 
 
 class _FakeSender:
@@ -149,3 +154,29 @@ class TestDeployCreatureToNode:
         sender = _FakeSender()
         await deploy_mod.deploy_creature_to_node(sender, "w", tmp_path)
         assert sender.calls[0]["body"]["name"] == tmp_path.name
+
+    async def test_workspace_walk_runs_off_the_loop(self, tmp_path, monkeypatch):
+        (tmp_path / "config.yaml").write_bytes(b"name: alice")
+        witness = LoopWitness(asyncio.get_running_loop())
+        walk = deploy_mod._walk_creature_files
+
+        def observed_walk(root):
+            witness.observe()
+            return walk(root)
+
+        monkeypatch.setattr(deploy_mod, "_walk_creature_files", observed_walk)
+        sender = _FakeSender(response={"target_path": "/remote/alice"})
+
+        out = await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
+
+        assert witness.never_blocked
+        assert out == "/remote/alice"
+        assert sender.calls[0]["body"] == {
+            "name": tmp_path.name,
+            "files": {
+                "config.yaml": [
+                    hashlib.sha256(b"name: alice").hexdigest(),
+                    base64.b64encode(b"name: alice").decode("ascii"),
+                ]
+            },
+        }

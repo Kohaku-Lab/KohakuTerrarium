@@ -16,6 +16,7 @@ separate streaming transfer rather than weakening the bundle's atomicity and
 validation guarantees.
 """
 
+import asyncio
 import base64
 import hashlib
 from pathlib import Path
@@ -73,6 +74,18 @@ def _hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _resolve_local(local_path: str | Path) -> Path:
+    return Path(local_path).expanduser().resolve()
+
+
+def _bundle_wire_files(local: Path) -> dict[str, list[str]]:
+    """Read every deployable file under ``local`` as ``[sha256, base64]``."""
+    return {
+        rel: [_hash(data), base64.b64encode(data).decode("ascii")]
+        for rel, data in _walk_creature_files(local).items()
+    }
+
+
 async def deploy_creature_to_node(
     sender: LabSender,
     target_node: str,
@@ -88,15 +101,11 @@ async def deploy_creature_to_node(
     divergent content. Invalid local input, transport errors, conflicts, and
     partial commits surface as :class:`DeployError`.
     """
-    local = Path(local_path).expanduser().resolve()
+    local = await asyncio.to_thread(_resolve_local, local_path)
     creature_name = name or local.name
     if not creature_name:
         raise DeployError(f"could not infer creature name from {local}")
-    blobs = _walk_creature_files(local)
-    wire_files = {
-        rel: [_hash(data), base64.b64encode(data).decode("ascii")]
-        for rel, data in blobs.items()
-    }
+    wire_files = await asyncio.to_thread(_bundle_wire_files, local)
     body = {"name": creature_name, "files": wire_files}
     response = await sender.request(
         to_node=target_node,
@@ -131,7 +140,7 @@ async def deploy_creature_to_node(
         "deployed creature %r to %s (%d files, %d new)",
         creature_name,
         target_node,
-        len(blobs),
+        len(wire_files),
         len(response.get("deployed", [])),
     )
     return target

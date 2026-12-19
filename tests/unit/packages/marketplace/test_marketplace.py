@@ -8,6 +8,7 @@ for isolation so they never touch the developer's real
 
 import asyncio
 import json
+import threading
 from typing import Any
 
 import pytest
@@ -20,6 +21,7 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceNotFoundError,
     MarketplaceUnavailableError,
 )
+from tests.helpers.loop_witness import LoopWitness
 
 SAMPLE_REGISTRY = {
     "schema_version": 1,
@@ -738,6 +740,59 @@ class TestDiskCache:
         }
         entries = asyncio.run(marketplace.fetch_marketplace())
         assert [e.name for e in entries] == ["kt-biome", "kt-template"]
+
+    async def test_cache_file_io_runs_off_the_loop(self, monkeypatch):
+        witness = LoopWitness(asyncio.get_running_loop())
+        load, save = marketplace._load_disk_cache, marketplace._save_disk_cache
+
+        def observed_load():
+            witness.observe()
+            return load()
+
+        def observed_save(cache):
+            witness.observe()
+            return save(cache)
+
+        monkeypatch.setattr(marketplace, "_load_disk_cache", observed_load)
+        monkeypatch.setattr(marketplace, "_save_disk_cache", observed_save)
+        _FakeAsyncClient.responses = {
+            marketplace.DEFAULT_SOURCE_URL: _yaml_response(_sample_yaml()),
+        }
+
+        fetched = await marketplace.fetch_marketplace()
+        marketplace._memory_cache = None
+        from_disk = await marketplace.fetch_marketplace()
+
+        assert len(witness.results) == 3
+        assert witness.never_blocked
+        assert [e.name for e in fetched] == ["kt-biome", "kt-template"]
+        assert from_disk == fetched
+        assert len(_FakeAsyncClient.requests) == 1
+
+    async def test_invalidation_during_a_cache_read_is_not_undone(self, monkeypatch):
+        cache = {
+            marketplace.DEFAULT_SOURCE_URL: marketplace._CacheEntry(
+                fetched_at=1e12, etag="X", data=SAMPLE_REGISTRY
+            )
+        }
+        marketplace._save_disk_cache(cache)
+        entered, release = threading.Event(), threading.Event()
+        load = marketplace._load_disk_cache
+
+        def slow_load():
+            loaded = load()
+            entered.set()
+            release.wait(10)
+            return loaded
+
+        monkeypatch.setattr(marketplace, "_load_disk_cache", slow_load)
+        fetch = asyncio.create_task(marketplace.fetch_marketplace())
+        await asyncio.to_thread(entered.wait, 10)
+        marketplace.invalidate_cache()
+        release.set()
+
+        assert [e.name for e in await fetch] == ["kt-biome", "kt-template"]
+        assert marketplace._memory_cache is None
 
 
 # ── add_source invalidates cache ────────────────────────────────

@@ -85,6 +85,9 @@ class _CacheEntry:
 
 _memory_cache: dict[str, _CacheEntry] | None = None
 _memory_cache_at: float = 0.0
+# Bumped by every invalidation; a fetch that started before one keeps its
+# result out of the in-memory cache.
+_cache_generation: int = 0
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -280,9 +283,10 @@ def invalidate_cache() -> None:
     automatically after source-list mutations + by ``kt marketplace
     refresh``.
     """
-    global _memory_cache, _memory_cache_at
+    global _memory_cache, _memory_cache_at, _cache_generation
     _memory_cache = None
     _memory_cache_at = 0.0
+    _cache_generation += 1
     path = _cache_path()
     if path.exists():
         try:
@@ -398,14 +402,16 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
     ):
         return _project(_memory_cache, sources)
 
-    cache = _load_disk_cache()
+    generation = _cache_generation
+    cache = await asyncio.to_thread(_load_disk_cache)
     if not force:
         # Try cache-only path: every source covered + within TTL.
         if all(
             s.url in cache and (now - cache[s.url].fetched_at) < ttl for s in sources
         ):
-            _memory_cache = cache
-            _memory_cache_at = now
+            if generation == _cache_generation:
+                _memory_cache = cache
+                _memory_cache_at = now
             return _project(cache, sources)
 
     # Network refresh — fetch each source, falling back to cache on
@@ -451,9 +457,10 @@ async def fetch_marketplace(*, force: bool = False) -> list[MarketplaceEntry]:
             "Could not reach any configured marketplace source and no cache is available"
         )
 
-    _save_disk_cache(new_cache)
-    _memory_cache = new_cache
-    _memory_cache_at = now
+    await asyncio.to_thread(_save_disk_cache, new_cache)
+    if generation == _cache_generation:
+        _memory_cache = new_cache
+        _memory_cache_at = now
     return _project(new_cache, sources)
 
 
