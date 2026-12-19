@@ -1,6 +1,7 @@
 import { computed, defineComponent, h, reactive, ref } from "vue"
 
 import "./conversation-message.css"
+import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "../../../ext/renderers.js"
 import { widgetHidden } from "../../../ext/widgets.js"
@@ -102,12 +103,12 @@ export default defineComponent({
       const key = expansionKey(part, index)
       let content = props.renderContentPart ? props.renderContentPart(part) : null
       if (!content && part.type === "text")
-        content = renderedText(
-          props.renderText,
-          part.content || part.text,
-          textBreaks,
-          assistant ? { assistant: true, streaming: part._streaming === true } : null,
-        )
+        content = h(TextPart, {
+          part,
+          renderText: props.renderText,
+          breaks: textBreaks,
+          assistant,
+        })
       else if (!content && part.type === "reasoning") {
         const reasoningKey = part.id ?? `reasoning_${index}`
         const text = part.text || ""

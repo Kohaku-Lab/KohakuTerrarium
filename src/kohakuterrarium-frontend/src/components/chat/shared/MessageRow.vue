@@ -399,16 +399,23 @@ const showSenderHeader = computed(() => {
   return props.prevMessage.sender !== props.message.sender
 })
 
-// Read-only description of this message handed to extension actions and decorators.
+// Read-only description of this message handed to extension actions and decorators; `text` is read on demand.
 const messageInfo = computed(() => {
   const message = props.message
-  const text = message.parts
-    ? message.parts
-        .filter((part) => part.type === "text" && part.content)
-        .map((part) => part.content)
-        .join("")
-    : contentToText(message.contentParts || message.content)
-  return { id: message.id ?? null, role: message.role, text, turn: message.turnIndex ?? null, tab: messageTab.value }
+  return {
+    id: message.id ?? null,
+    role: message.role,
+    get text() {
+      return message.parts
+        ? message.parts
+            .filter((part) => part.type === "text" && part.content)
+            .map((part) => part.content)
+            .join("")
+        : contentToText(message.contentParts || message.content)
+    },
+    turn: message.turnIndex ?? null,
+    tab: messageTab.value,
+  }
 })
 const actionContext = () => messageInfo.value
 
