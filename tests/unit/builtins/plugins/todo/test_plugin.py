@@ -470,6 +470,66 @@ class TestBranches:
         assert todo.current_items() == []
         assert agent.llm.reminders() == []
 
+    async def test_editing_to_a_sentence_from_another_branch_drops_its_copy(
+        self, make_agent
+    ):
+        agent = await make_agent(
+            [("todo", {"items": _items("turn one")})],
+            "one",
+            [("todo", {"items": _items("turn two")})],
+            "two",
+            "noted",
+            "edited reply",
+            plugins=({"name": "todo", "options": {"interval_tokens": 0}},),
+        )
+        await agent.run("alpha")
+        await agent.run("beta")
+        await agent.run("same sentence")
+        assert "turn two" in agent.llm.reminders()[-1]
+
+        await agent.edit_and_rerun(-1, "same sentence", turn_index=1, user_position=0)
+        request = json.dumps(agent.llm.call_log[-1])
+        assert HEADER not in request
+        assert "turn two" not in request
+
+    async def test_regenerating_onto_a_sentence_from_another_branch_drops_its_copy(
+        self, make_agent
+    ):
+        agent = await make_agent(
+            [("todo", {"items": _items("turn one")})],
+            "one",
+            [("todo", {"items": _items("turn two")})],
+            "two",
+            "noted",
+            "edited reply",
+            "regenerated reply",
+            plugins=({"name": "todo", "options": {"interval_tokens": 0}},),
+            saved=True,
+        )
+        await agent.run("alpha")
+        await agent.run("beta")
+        await agent.run("same sentence")
+        await agent.edit_and_rerun(-1, "same sentence", turn_index=1, user_position=0)
+
+        await agent.regenerate_last_response()
+        request = json.dumps(agent.llm.call_log[-1])
+        assert HEADER not in request
+        assert "turn two" not in request
+
+    async def test_a_copy_stays_unchanged_when_the_branch_continues(self, make_agent):
+        agent = await make_agent(
+            [("todo", {"items": _items("a", "b")})], "saved", "long", "after"
+        )
+        await agent.run("plan it")
+        await agent.run("w" * 5000)
+        marked = agent.llm.call_log[-1]
+        (text,) = agent.llm.reminders()
+
+        await agent.run("short")
+        later = agent.llm.call_log[-1]
+        assert later[: len(marked)] == marked
+        assert agent.llm.reminders() == [text]
+
     async def test_a_fork_resumes_with_the_list_of_the_fork_point(self, tmp_path):
         config_dir = _write_config(tmp_path / "creature")
         path = tmp_path / "worker.kohakutr"

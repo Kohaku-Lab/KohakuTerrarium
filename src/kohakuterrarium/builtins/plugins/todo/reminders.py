@@ -11,6 +11,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.builtins.plugins.todo.board import on_live_path
 from kohakuterrarium.builtins.tools.todo import Item, count_text, render_items
 
 HEADER = "[todo reminder] Your to-do list at this point:"
@@ -24,10 +25,12 @@ BYTES_PER_TOKEN = 4
 
 @dataclass(frozen=True)
 class Spot:
-    """A message that shows the list; ``text`` is ``None`` when a tool call showed it."""
+    """A message showing the list; ``text`` is ``None`` when a tool call showed it."""
 
     digest: str
     text: str | None
+    turn: int = 0
+    branch: int = 0
 
 
 def list_digest(items: list[Item]) -> str:
@@ -104,6 +107,8 @@ class ReminderTrail:
         interval_tokens: int,
         max_items: int,
         just_listed: bool = False,
+        source: tuple[int, int] | None = None,
+        path: dict[int, int] | None = None,
     ) -> list[dict[str, Any]] | None:
         """``messages`` with every copy attached, or ``None`` when there is none.
 
@@ -111,8 +116,10 @@ class ReminderTrail:
         the history shows no copy of it within ``interval_tokens``. When the
         list closes, one final copy records the completed or empty state.
         ``just_listed`` says the last message answers a ``todo`` call that
-        showed the model the list.
+        showed the model the list. Spots rendered from a revision outside
+        ``path`` are dropped; ``source`` is the revision of ``items``.
         """
+        origin = source or (0, 0)
         out: list[dict[str, Any]] | None = None
         shown: str | None = None
         copied: str | None = None
@@ -130,6 +137,9 @@ class ReminderTrail:
             spot = self._spots.get(key)
             if spot is None:
                 continue
+            if path is not None and not on_live_path(spot.turn, spot.branch, path):
+                del self._spots[key]
+                continue
             self._spots.move_to_end(key)
             shown, distance = spot.digest, 0
             if spot.text is not None:
@@ -144,19 +154,24 @@ class ReminderTrail:
         if just_listed:
             if not is_open(items) and copied is not None and copied != digest:
                 return self._remember_and_attach(
-                    out, messages, key, digest, closed_reminder_text(items)
+                    out, messages, key, digest, closed_reminder_text(items), origin
                 )
-            self._remember(key, Spot(digest, None))
+            self._remember(key, Spot(digest, None, *origin))
             return out
         if is_open(items):
             if shown == digest and distance < interval_tokens:
                 return out
             return self._remember_and_attach(
-                out, messages, key, digest, reminder_text(items, max_items)
+                out,
+                messages,
+                key,
+                digest,
+                reminder_text(items, max_items),
+                origin,
             )
         if copied is not None and copied != digest:
             return self._remember_and_attach(
-                out, messages, key, digest, closed_reminder_text(items)
+                out, messages, key, digest, closed_reminder_text(items), origin
             )
         return out
 
@@ -167,8 +182,9 @@ class ReminderTrail:
         key: bytes,
         digest: str,
         text: str,
+        origin: tuple[int, int],
     ) -> list[dict[str, Any]]:
-        self._remember(key, Spot(digest, text))
+        self._remember(key, Spot(digest, text, *origin))
         out = list(messages) if out is None else out
         out[-1] = attach(messages[-1], text)
         return out

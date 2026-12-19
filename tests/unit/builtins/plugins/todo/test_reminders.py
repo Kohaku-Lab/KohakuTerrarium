@@ -54,7 +54,16 @@ def _tool(call_id, content):
     return {"role": "tool", "tool_call_id": call_id, "content": content}
 
 
-def _apply(trail, messages, items=OPEN, interval=100, max_items=20, listed=False):
+def _apply(
+    trail,
+    messages,
+    items=OPEN,
+    interval=100,
+    max_items=20,
+    listed=False,
+    source=None,
+    path=None,
+):
     """The request the model would get, with ``messages`` itself left untouched."""
     before = json.dumps(messages)
     out = trail.apply(
@@ -63,6 +72,8 @@ def _apply(trail, messages, items=OPEN, interval=100, max_items=20, listed=False
         interval_tokens=interval,
         max_items=max_items,
         just_listed=listed,
+        source=source,
+        path=path,
     )
     assert json.dumps(messages) == before
     return messages if out is None else out
@@ -232,6 +243,45 @@ class TestRequestsExtendEachOther:
         assert _copies(_apply(trail, compacted)) == [1]
         # The untouched history still gets exactly what it had.
         assert _copies(_apply(trail, history)) == [0, 2]
+
+    def test_a_copy_rendered_on_another_branch_is_replaced(self):
+        trail = ReminderTrail()
+        other = [{"content": "other", "status": "pending"}]
+        history = [_user("same")]
+        _apply(trail, history, OPEN, interval=0, source=(1, 1), path={1: 1})
+        out = _apply(trail, history, other, interval=0, source=(1, 2), path={1: 2})
+        assert _copies(out) == [0]
+        assert "- [ ] other" in out[0]["content"]
+        assert "- [ ] first" not in out[0]["content"]
+
+    def test_a_stale_listed_marker_does_not_hide_the_next_copy(self):
+        trail = ReminderTrail()
+        history = [_user("go"), _assistant("", "c1"), _tool("c1", "saved")]
+        _apply(
+            trail,
+            history,
+            interval=1000,
+            listed=True,
+            source=(1, 1),
+            path={1: 1},
+        )
+        extended = [*history, _assistant("ok"), _user("next")]
+        out = _apply(trail, extended, interval=1000, source=(1, 2), path={1: 2})
+        assert _copies(out) == [4]
+
+    def test_copies_on_the_live_path_stay_unchanged(self):
+        trail = ReminderTrail()
+        history = [_user("go")]
+        first = _apply(trail, history, interval=0, source=(1, 1), path={1: 1})
+        extended = history + [_assistant("a"), _user("w" * 5000)]
+        second = _apply(trail, extended, interval=0, source=(2, 1), path={1: 1, 2: 1})
+        assert _copies(second) == [0, 2] and second[0] == first[0]
+        extended += [_assistant("b"), _user("after")]
+        third = _apply(
+            trail, extended, interval=100, source=(3, 1), path={1: 1, 2: 1, 3: 1}
+        )
+        assert third[: len(second)] == second
+        assert _copies(third) == [0, 2]
 
     def test_a_repeated_message_is_not_mistaken_for_the_marked_one(self):
         trail = ReminderTrail()

@@ -136,10 +136,13 @@ class TodoPlugin(BasePlugin):
         self, messages: list[dict], **kwargs: Any
     ) -> list[dict] | None:
         just_listed, self._just_listed = self._just_listed, False
+        items, source = self._lists.current_with_source()
         return self._trail.apply(
             messages,
-            self._lists.current(),
+            items,
             interval_tokens=self.options["interval_tokens"],
             max_items=self.options["max_items_shown"],
             just_listed=just_listed,
+            source=source,
+            path=self._lists.live_path(),
         )

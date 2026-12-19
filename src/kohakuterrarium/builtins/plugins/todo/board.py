@@ -33,11 +33,19 @@ class ListHistory:
 
     def current(self) -> list[Item]:
         """The newest list set on the live branch, or an empty one."""
+        return self.current_with_source()[0]
+
+    def current_with_source(self) -> tuple[list[Item], tuple[int, int]]:
+        """The live list and the ``(turn, branch)`` revision it came from."""
         path = self._path()
         for revision in reversed(self._revisions()):
             if _on_path(revision, path):
-                return list(revision["items"])
-        return []
+                return list(revision["items"]), (revision["turn"], revision["branch"])
+        return [], (0, 0)
+
+    def live_path(self) -> dict[int, int]:
+        """The live branch path: turn index -> branch id."""
+        return self._path()
 
     def replace(self, items: list[Item]) -> None:
         """Save ``items`` as the list of the current turn and branch."""
@@ -112,9 +120,13 @@ class ListHistory:
             )
 
 
+def on_live_path(turn: int, branch: int, path: dict[int, int]) -> bool:
+    """Whether revision ``(turn, branch)`` lies on the live branch ``path``."""
+    return turn == 0 or path.get(turn) == branch
+
+
 def _on_path(revision: Revision, path: dict[int, int]) -> bool:
-    turn = revision["turn"]
-    return turn == 0 or path.get(turn) == revision["branch"]
+    return on_live_path(revision["turn"], revision["branch"], path)
 
 
 def _rows(saved: Any) -> list[Revision]:
