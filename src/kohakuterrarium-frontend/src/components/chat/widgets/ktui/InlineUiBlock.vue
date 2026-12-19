@@ -21,6 +21,7 @@
       </div>
       <div v-if="skippedNote" class="text-[11px] text-amber px-1" data-test="inline-ui-skipped">Some parts of this UI block were skipped: {{ skippedNote }}</div>
       <UiTree :widget="widget" :host="host" />
+      <div v-if="incomplete" class="text-[11px] text-amber px-1" data-test="inline-ui-incomplete">{{ t("chat.inlineUi.incomplete") }}</div>
     </template>
     <div v-else class="text-[11px] text-warm-400 px-1" data-test="inline-ui-pending">Building UI…</div>
   </div>
@@ -33,9 +34,13 @@ import { ElButton } from "element-plus"
 import { MarkupError, convertMarkup } from "./markup.js"
 import UiTree from "./UiTree.vue"
 import { repairSpec } from "./repair.js"
+import { getActivePinia } from "pinia"
+import { translate, useI18n } from "@/utils/i18n"
 import { shareSpec } from "./shareSpec.js"
 
 const MAX_SHOWN_ERRORS = 3
+
+const t = getActivePinia() ? useI18n().t : (key, args) => translate("en", key, args)
 
 const props = defineProps({
   source: { type: String, required: true },
@@ -56,6 +61,8 @@ const problem = ref("")
 const renderError = ref("")
 
 const final = computed(() => props.closed || !props.streaming)
+// A reply that ended before the block's closing tag.
+const incomplete = computed(() => !props.closed && !props.streaming)
 const page = computed(() => good.value?.layout === "page")
 const failure = computed(() => renderError.value || (final.value ? problem.value : ""))
 const skippedNote = computed(() => (final.value ? describe(skipped.value) : ""))

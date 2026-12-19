@@ -686,6 +686,7 @@ export default {
   "chat.inlineUi.filterRows": "筛选行",
   "chat.inlineUi.noRowsMatch": "没有符合筛选条件的行。",
   "chat.inlineUi.htmlTitle": "HTML 视图",
+  "chat.inlineUi.incomplete": "此区块不完整：回复在它结束前就中断了。",
   "chat.inlineUi.copy": "复制",
   "chat.inlineUi.copied": "已复制",
   "chat.inlineUi.openLink": "打开这个链接？",

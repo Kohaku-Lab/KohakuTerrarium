@@ -722,6 +722,7 @@ export default {
   "chat.inlineUi.filterRows": "Filter rows",
   "chat.inlineUi.noRowsMatch": "No rows match the filter.",
   "chat.inlineUi.htmlTitle": "HTML view",
+  "chat.inlineUi.incomplete": "This block is incomplete: the reply ended before it was finished.",
   "chat.inlineUi.copy": "Copy",
   "chat.inlineUi.copied": "Copied",
   "chat.inlineUi.openLink": "Open this link?",

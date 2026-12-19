@@ -619,6 +619,7 @@ export default {
   "chat.inlineUi.filterRows": "篩選列",
   "chat.inlineUi.noRowsMatch": "沒有符合篩選條件的列。",
   "chat.inlineUi.htmlTitle": "HTML 檢視",
+  "chat.inlineUi.incomplete": "此區塊不完整：回覆在它結束前就中斷了。",
   "chat.inlineUi.copy": "複製",
   "chat.inlineUi.copied": "已複製",
   "chat.inlineUi.openLink": "開啟這個連結？",
