@@ -13,11 +13,9 @@ from kohakuterrarium.session.store.lifecycle.version import (
 
 
 class TestFormatVersionConstant:
-    def test_current_version_is_two(self):
-        # The framework's current on-disk format is v2 (Wave D migration
-        # framework). detect_format_version of an unmarked store returns
-        # 1, but freshly-created stores stamp this constant.
-        assert FORMAT_VERSION == 2
+    def test_current_version_is_three(self):
+        # An unmarked store reads as 1; a freshly created one stamps this.
+        assert FORMAT_VERSION == 3
 
 
 class TestDetectFormatVersion:

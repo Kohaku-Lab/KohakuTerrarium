@@ -8,8 +8,8 @@ standalone legacy memory archive without a metadata table remains supported
 only when the native constructor raises exactly `KohakuVaultError` with
 `SQLite error: no such table: meta` and its schema matches the known memory
 layout on a private copy. Errors during later reads do not trigger that exception.
-The gate does not apply to `SessionStore(..., read_only=True)`. The existing v2
-format is unchanged; this adds no migration. Read-only version discovery is
+The gate does not apply to `SessionStore(..., read_only=True)`. The gate itself
+changes no format and adds no migration. Read-only version discovery is
 best-effort and descriptive, not writable admission; every writable migration
 and store or memory open performs the strict check independently.
 

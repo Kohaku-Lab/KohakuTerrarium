@@ -63,6 +63,7 @@ def test_read_only_open_never_creates_tables(tmp_path):
         assert store.meta.get("k") == 1
         assert all(
             isinstance(getattr(store, name), AbsentTable)
+            or isinstance(getattr(store, name).raw, AbsentTable)
             for name in TABLE_NAMES
             if name != "meta"
         )

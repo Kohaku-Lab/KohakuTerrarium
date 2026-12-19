@@ -13,6 +13,7 @@ import pytest
 import kohakuterrarium.session.memory.rebuild as maintenance
 import kohakuterrarium.session.store.events.values as event_values
 import kohakuterrarium.studio.sessions.memory.build as builder
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.cli._main import COMMANDS, _build_parser
 from kohakuterrarium.cli.memory import rebuild_memory_cli
 from kohakuterrarium.errors import SessionLockedError
@@ -322,10 +323,10 @@ def test_missing_indexed_namespace_is_not_erased(tmp_path, vector_only):
 def test_original_archive_format_gate_allows_retry(tmp_path):
     path = tmp_path / "session.kohakutr"
     seed(path)
-    future = Path(f"{path}.v3")
+    future = Path(f"{path}.v{FORMAT_VERSION + 1}")
     future.write_bytes(b"future sentinel")
     before = digest(path)
-    with pytest.raises(SessionFormatError, match="format v3"):
+    with pytest.raises(SessionFormatError, match=f"format v{FORMAT_VERSION + 1}"):
         rebuild_session_memory(path)
     assert digest(path) == before and future.read_bytes() == b"future sentinel"
     assert not backups(path)
@@ -343,9 +344,9 @@ def test_symlink_archive_families_and_writer_locks(tmp_path):
         pytest.skip("file symlinks unavailable")
     original = events(path)
     for target in (alias, path):
-        future = Path(f"{target}.v3")
+        future = Path(f"{target}.v{FORMAT_VERSION + 1}")
         future.write_bytes(b"future sentinel")
-        with pytest.raises(SessionFormatError, match="format v3"):
+        with pytest.raises(SessionFormatError, match=f"format v{FORMAT_VERSION + 1}"):
             rebuild_session_memory(alias)
         future.unlink()
         held = acquire_writer_lock(str(target))

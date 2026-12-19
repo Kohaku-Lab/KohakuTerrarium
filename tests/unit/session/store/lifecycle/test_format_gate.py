@@ -19,6 +19,7 @@ from kohakuterrarium.session.migrations import (
 from kohakuterrarium.session.occupancy.gate import GATE, ResourceReleaseError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
     SessionFormatError,
     detect_format_version,
 )
@@ -33,11 +34,14 @@ def _meta(path, version):
         vault.close()
 
 
+FUTURE = FORMAT_VERSION + 1
+
+
 def _snapshot(path):
     return path.read_bytes(), path.stat().st_mtime_ns
 
 
-@pytest.mark.parametrize("version", [3, "3", None, 2.5, 0, -1, "broken"])
+@pytest.mark.parametrize("version", [FUTURE, str(FUTURE), None, 2.5, 0, -1, "broken"])
 @pytest.mark.parametrize("consumer", [SessionStore, SessionMemory])
 def test_unsupported_format_never_opens_writable(
     tmp_path, monkeypatch, consumer, version
@@ -63,9 +67,9 @@ def test_unsupported_format_never_opens_writable(
 @pytest.mark.parametrize("consumer", [SessionStore, SessionMemory])
 def test_future_family_cannot_fall_back(tmp_path, consumer):
     path = tmp_path / "session.kohakutr.v1"
-    future = tmp_path / "session.kohakutr.v3"
+    future = tmp_path / f"session.kohakutr.v{FUTURE}"
     _meta(path, 1)
-    _meta(future, 3)
+    _meta(future, FUTURE)
     before = (_snapshot(path), _snapshot(future))
     with pytest.raises(SessionFormatError):
         result = consumer(str(path))
@@ -76,7 +80,7 @@ def test_future_family_cannot_fall_back(tmp_path, consumer):
 def test_migration_does_not_select_an_older_family_member(tmp_path):
     source = tmp_path / "session.kohakutr"
     _meta(source, 1)
-    _meta(Path(f"{source}.v2"), 3)
+    _meta(Path(f"{source}.v2"), FUTURE)
     for call in (lambda: migrate(source, 2), lambda: ensure_latest_version(source)):
         with pytest.raises(SessionFormatError):
             call()
@@ -90,7 +94,7 @@ def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kin
     else:
         _meta(path, "broken" if kind == "malformed" else 1)
     if kind == "future_sibling":
-        _meta(Path(f"{path}.v3"), 3)
+        _meta(Path(f"{path}.v{FUTURE}"), FUTURE)
     before = {p.name: _snapshot(p) for p in tmp_path.iterdir()}
     assert discover_versions(path)
     assert {p.name: _snapshot(p) for p in tmp_path.iterdir()} == before
@@ -365,11 +369,11 @@ def test_standalone_memory_rejects_spoofed_schema(tmp_path, kind):
 
 def test_readonly_store_does_not_require_writable_format(tmp_path):
     path = tmp_path / "future.kohakutr"
-    _meta(path, 3)
+    _meta(path, FUTURE)
     before = _snapshot(path)
     store = SessionStore(path, read_only=True)
     try:
-        assert store.meta["format_version"] == 3
+        assert store.meta["format_version"] == FUTURE
         with pytest.raises(PermissionError):
             store.append_event("alice", "text", {"content": "no"})
     finally:

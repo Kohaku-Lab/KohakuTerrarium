@@ -11,6 +11,7 @@ import pytest
 import kohakuterrarium.session.store.lifecycle.tables as store_tables_mod
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
 
 try:
     import resource
@@ -1500,7 +1501,7 @@ class TestPartialOpenCleanup:
         threads_before = threading.active_count()
         with pytest.raises(RuntimeError):
             SessionStore(tmp_path / "s.kohakutr")
-        assert len(opened) == 8
+        assert len(opened) == len(TABLE_NAMES)
         assert all(table._closed and table._inner is None for table in opened)
         assert threading.active_count() == threads_before
 
@@ -1521,7 +1522,7 @@ class TestPartialOpenCleanup:
         threads_before = threading.active_count()
         with pytest.raises(RuntimeError):
             SessionStore(tmp_path / "s.kohakutr")
-        assert len(opened) == 8
+        assert len(opened) == len(TABLE_NAMES)
         assert all(table._closed for table in opened)
         assert threading.active_count() == threads_before
 

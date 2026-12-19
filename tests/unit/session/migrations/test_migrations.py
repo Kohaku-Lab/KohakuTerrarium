@@ -216,10 +216,9 @@ class TestEnsureLatestVersion:
         assert out == Path(target)
 
     def test_already_latest(self, tmp_path, monkeypatch):
-        v = tmp_path / "a.kohakutr.v2"
-        _meta(v, 2)
+        v = tmp_path / f"a.kohakutr.v{MAX_SUPPORTED_VERSION}"
+        _meta(v, MAX_SUPPORTED_VERSION)
         out = ensure_latest_version(v)
-        # Best on-disk version (2) ≥ MAX_SUPPORTED_VERSION (also 2).
         assert out == v
 
     def test_all_files_too_new(self, tmp_path, monkeypatch):
@@ -241,10 +240,11 @@ class TestEnsureLatestVersion:
             migrated.append((Path(s), Path(d)))
 
         monkeypatch.setitem(MIGRATORS, (1, 2), _migrator)
+        monkeypatch.setitem(MIGRATORS, (2, 3), _migrator)
         out = ensure_latest_version(src)
-        # The migrator ran and the upgraded ``.v2`` path is returned.
-        assert out == tmp_path / "a.kohakutr.v2"
-        assert len(migrated) == 1
+        # Each step ran once and the newest path is returned.
+        assert out == tmp_path / "a.kohakutr.v3"
+        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr.v3"]
         assert out.exists()
 
 

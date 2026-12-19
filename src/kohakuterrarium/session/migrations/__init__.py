@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kohakuterrarium.session.migrations import v1_to_v2
+from kohakuterrarium.session.migrations import v1_to_v2, v2_to_v3
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.store.lifecycle.version import (
@@ -28,6 +28,7 @@ MAX_SUPPORTED_VERSION: int = FORMAT_VERSION
 # Migrators build a fresh destination and must never modify their source.
 MIGRATORS: dict[tuple[int, int], Callable[[str, str], None]] = {
     (1, 2): v1_to_v2.migrate,
+    (2, 3): v2_to_v3.migrate,
 }
 
 _VERSION_SUFFIX_RE = re.compile(r"\.v(\d+)$")

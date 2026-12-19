@@ -8,7 +8,7 @@ from kohakuterrarium.session.readonly.metadata import read_strict_session_meta
 from kohakuterrarium.session.occupancy.gate import ResourceReleaseError
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
-FORMAT_VERSION: int = 2
+FORMAT_VERSION: int = 3
 
 
 class SessionFormatError(ValueError):

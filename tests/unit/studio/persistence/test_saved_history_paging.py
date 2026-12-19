@@ -159,17 +159,17 @@ def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
     original_many = KVault.get_many
 
     def get(vault, key, *args, **kwargs):
-        if vault is store.events:
+        if vault is store.events.raw:
             reads.append(key)
         return original_get(vault, key, *args, **kwargs)
 
     def item(vault, key):
-        if vault is store.events:
+        if vault is store.events.raw:
             reads.append(key)
         return original_item(vault, key)
 
     def many(vault, keys, *args, **kwargs):
-        if vault is store.events:
+        if vault is store.events.raw:
             reads.extend(keys)
         return original_many(vault, keys, *args, **kwargs)
 

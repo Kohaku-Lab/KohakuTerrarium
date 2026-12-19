@@ -16,15 +16,23 @@ from kohakuvault import KVault
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.store.events.path_codec import coded_events
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix
-from kohakuterrarium.session.vault.read import open_read_table
+from kohakuterrarium.session.vault.read import AbsentTable, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _TABLES = frozenset({"meta", "events", "state", "conversation"})
+_PATHS = "event_paths"
+
+
+def _never() -> bool:
+    return False
+
+
 _MISSING = object()
 
 
@@ -63,7 +71,17 @@ class SessionReadView:
         self._check_open()
         if table not in self._handles:
             self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            if table == "events" and self._handles[table] is not None:
+                self._handles[table] = self._with_paths(self._handles[table])
         return self._handles[table]
+
+    def _with_paths(self, events: KVault) -> Any:
+        """``events`` decoding branch paths through the file's node table."""
+        paths = open_read_table(self._source, _PATHS, snapshot=True)
+        self._handles[_PATHS] = paths
+        return coded_events(
+            events, AbsentTable(_PATHS) if paths is None else paths, encodes=_never
+        )
 
     def get(self, table: str, key: str, default: Any = None) -> Any:
         vault = self._table(table)

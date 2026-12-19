@@ -45,6 +45,7 @@ from kohakuterrarium.session.history.replay import (
     replay_conversation,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
@@ -1158,7 +1159,7 @@ class TestTerrariumIntegration:
                 for event in merged_store.get_events(name)
                 if event["type"] == "user_message"
             ] == [f"before {name}", f"after {name}"]
-        assert merged_store.meta["format_version"] == 2
+        assert merged_store.meta["format_version"] == FORMAT_VERSION
         for name in ("alice", "carol"):
             assert_canonical_replay(merged_store, name, after=True)
 

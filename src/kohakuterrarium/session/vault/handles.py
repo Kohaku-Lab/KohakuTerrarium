@@ -4,6 +4,8 @@ from typing import Any
 
 from kohakuvault import KVault, TextVault, VectorKVault
 
+from kohakuterrarium.session.vault.coded import CodedTable
+
 
 def dispose(handle: Any) -> bool:
     """Release one table's native connections; raise if release failed.
@@ -12,6 +14,8 @@ def dispose(handle: Any) -> bool:
     still alive, so the caller cannot prove the file was released.
     """
     match handle:
+        case CodedTable():
+            return dispose(handle.raw)
         case TextVault():
             # TextVault has no close(); its native object owns the connection.
             try:
@@ -34,6 +38,8 @@ def dispose(handle: Any) -> bool:
 def is_disposed(handle: Any) -> bool:
     """Whether ``handle`` no longer holds a native connection."""
     match handle:
+        case CodedTable():
+            return is_disposed(handle.raw)
         case TextVault():
             return not hasattr(handle, "_vault")
         case KVault():

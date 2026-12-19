@@ -10,7 +10,7 @@ def share_branch_paths(events: Iterator[dict]) -> Iterator[dict]:
     for event in events:
         path = event.get("parent_branch_path") if isinstance(event, dict) else None
         if isinstance(path, list) and path:
-            if path != last:
+            if path is not last and path != last:
                 try:
                     last = shared.setdefault(freeze_path(path), path)
                 except TypeError:

@@ -20,6 +20,7 @@ logger = get_logger(__name__)
 # handled apart.
 TABLE_ATTRS: tuple[str, ...] = (
     "events",
+    "event_paths",
     "meta",
     "state",
     "channels",

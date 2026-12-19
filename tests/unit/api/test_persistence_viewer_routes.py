@@ -431,7 +431,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
     original_read, original_close = KVault.get_many, SessionStore.close
 
     def read(table, keys, *args, **kwargs):
-        if owner and table is owner[0].events and not payloads:
+        if owner and table is owner[0].events.raw and not payloads:
             reads.append(threading.get_ident())
             assert not closed.is_set()
             if len(reads) == 1:

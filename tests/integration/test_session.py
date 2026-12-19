@@ -2535,25 +2535,35 @@ class TestSessionIntegration:
         assert path_for_version(v1_path, 1) == v1_path
         assert path_for_version(v1_path, 2) == tmp_path / "legacy.kohakutr.v2"
 
-        # Migrate: ensure_latest_version returns the .v2 path and leaves
-        # the original v1 file in place.
+        # Migrate: ensure_latest_version walks every step to the newest
+        # format and leaves the earlier files in place.
         migrated_path = ensure_latest_version(v1_path)
         assert migrated_path != v1_path
         assert migrated_path.exists()
         assert v1_path.exists(), "original v1 file must be preserved"
-        assert migrated_path == path_for_version(v1_path, 2)
+        assert migrated_path == path_for_version(v1_path, 3)
 
-        # After migration discover_versions sees both files; the newest
-        # readable one is what ensure_latest_version returned.
+        # After migration discover_versions sees every step's file; the
+        # newest readable one is what ensure_latest_version returned.
         post_versions = dict(discover_versions(v1_path))
-        assert set(post_versions) == {1, 2}
+        assert set(post_versions) == {1, 2, 3}
+        intermediate = SessionStore(str(post_versions[2]), read_only=True)
+        try:
+            assert intermediate.load_meta()["format_version"] == 2
+            v2_events = intermediate.get_events("legacy")
+            # A v2 file never names a lineage node.
+            assert not any("pbn" in row for row in intermediate.events.raw.values())
+        finally:
+            intermediate.close()
 
-        # The migrated file is v2 and carries migration lineage.
+        # The migrated file is v3 and carries both steps' lineage.
         migrated = SessionStore(str(migrated_path))
         try:
             mmeta = migrated.load_meta()
-            assert mmeta["format_version"] == 2
-            assert mmeta["migrated_from"]["source_version"] == 1
+            assert mmeta["format_version"] == 3
+            assert mmeta["migrated_from"]["source_version"] == 2
+            assert mmeta["lineage"]["migration"]["previous"]["source_version"] == 1
+            assert migrated.get_events("legacy") == v2_events
             # The v1 event log was translated into v2 state-bearing events.
             mtypes = [e["type"] for e in migrated.get_events("legacy")]
             assert "user_message" in mtypes
@@ -2570,9 +2580,10 @@ class TestSessionIntegration:
         finally:
             migrated.close()
 
-        # Migration is idempotent: re-running reuses the existing .v2
-        # file rather than rebuilding (or erroring on the existing file).
-        re_migrated = migrate(v1_path, 2)
+        # Migration is idempotent: re-running reuses the existing files
+        # rather than rebuilding (or erroring on the existing file).
+        assert migrate(v1_path, 2) == post_versions[2]
+        re_migrated = migrate(v1_path, 3)
         assert re_migrated == migrated_path
         assert ensure_latest_version(migrated_path) == migrated_path
 
@@ -2707,7 +2718,7 @@ class TestSessionIntegration:
         assert cleanup_paths == [partial_path]
         assert snap_v1_path.exists() and not partial_path.exists()
         snap_migrated_path = ensure_latest_version(snap_v1_path)
-        assert snap_migrated_path == path_for_version(snap_v1_path, 2)
+        assert snap_migrated_path == path_for_version(snap_v1_path, 3)
         snap_migrated = SessionStore(str(snap_migrated_path))
         try:
             # The snapshot was translated into state-bearing events:

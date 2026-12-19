@@ -22,6 +22,7 @@ from kohakuterrarium.session.occupancy.gate import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
     SessionFormatError,
     detect_format_version,
 )
@@ -52,7 +53,7 @@ def test_selection_avoids_unselected_bad_value_and_deduplicates(tmp_path, eligib
         eligible=eligible,
         keys=("format_version", "present_none", "missing", "format_version"),
     )
-    assert result.meta == {"format_version": 2, "present_none": None}
+    assert result.meta == {"format_version": FORMAT_VERSION, "present_none": None}
     with pytest.raises(InvalidArgument, match="magic"):
         read_session_meta(path)
     assert not GATE.snapshot(path).registered
@@ -79,9 +80,9 @@ def test_format_gate_fetches_only_marker(tmp_path):
     path = tmp_path / "session.kohakutr"
     _seed(path)
     _insert_bad_value(path, b"broken")
-    assert detect_format_version(path) == 2
+    assert detect_format_version(path) == FORMAT_VERSION
     assert read_strict_session_meta(path, keys=("format_version",)) == {
-        "format_version": 2
+        "format_version": FORMAT_VERSION
     }
 
 
@@ -131,7 +132,7 @@ def test_format_detection_reads_exactly_the_marker(tmp_path, monkeypatch):
         return original(vault, key)
 
     monkeypatch.setattr(KVault, "__getitem__", counted)
-    assert detect_format_version(path) == 2
+    assert detect_format_version(path) == FORMAT_VERSION
     assert reads == ["format_version"]
 
 
@@ -181,6 +182,6 @@ def test_selected_eligible_read_respects_enrolled_lease(tmp_path):
     try:
         result = read_metadata_candidate(path, eligible=True, keys=("format_version",))
         assert result.reason == "legacy_enrolled"
-        assert result.meta == {"format_version": 2}
+        assert result.meta == {"format_version": FORMAT_VERSION}
     finally:
         lease.finish(source_released=True)

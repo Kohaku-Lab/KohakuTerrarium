@@ -68,6 +68,20 @@ with tables:
    scrollback for TTY users.
 6. Load `subagents[parent:name:run]` → reattach sub-agent convos.
 
+### Branch paths on disk (format v3)
+
+Every event belongs to a lineage: the `(turn, branch)` pairs it descends from.
+Format v2 wrote that whole list into each event, so a session's size grew with
+events times turns. Format v3 writes each distinct lineage step once, as a node
+in the `event_paths` table, and an event carries only its node's id. A node's id
+is derived from what it stands for, so two writers that record the same lineage
+name it alike. Reads give events back with `parent_branch_path` as before;
+nothing above the store sees the difference.
+
+A v2 file is never rewritten in place. Resuming one writes a `.kohakutr.v3`
+copy beside it (every table is carried over, only event rows change) and leaves
+the original for older installations, which refuse to write a v3 file.
+
 ### Search path
 
 - FTS mode: `events` FTS5 match → return blocks in order.

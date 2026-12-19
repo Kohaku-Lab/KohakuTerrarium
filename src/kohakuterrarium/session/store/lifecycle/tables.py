@@ -1,10 +1,12 @@
 """Open the native tables backing a ``SessionStore``."""
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from kohakuvault import KVault, TextVault
 
+from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 
@@ -13,6 +15,7 @@ from kohakuterrarium.session.vault.read import open_read_table_or_absent
 TABLE_NAMES: tuple[str, ...] = (
     "meta",
     "state",
+    "event_paths",
     "events",
     "channels",
     "subagents",
@@ -20,6 +23,10 @@ TABLE_NAMES: tuple[str, ...] = (
     "conversation",
     "turn_rollup",
 )
+
+
+def _never() -> bool:
+    return False
 
 
 def open_store_tables(
@@ -40,6 +47,11 @@ def open_store_tables(
             table = KVault(path, table=name, **options)
             table.enable_auto_pack()
         setattr(store, name, table)
+    store.events = coded_events(
+        store.events,
+        store.event_paths,
+        encodes=_never if read_only else partial(writes_nodes, store.meta),
+    )
     if read_only:
         store.fts = None
         return

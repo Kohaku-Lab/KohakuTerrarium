@@ -33,6 +33,7 @@ from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -47,7 +48,6 @@ logger = get_logger(__name__)
 # stores carry only ``agents`` / ``status`` and a resume request 502s
 # with "Session has no config_path or config_snapshot in metadata".
 _RESUMABLE_META_KEYS: tuple[str, ...] = (
-    "format_version",
     "config_type",
     "config_path",
     "config_snapshot",
@@ -61,6 +61,13 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     "terrarium_creatures",
     "viewer_default_agent",
 )
+
+
+def _new_store(path: str | Path) -> SessionStore:
+    """Open a store for copied events, marked with the format they are written in."""
+    store = SessionStore(path)
+    store.meta["format_version"] = FORMAT_VERSION
+    return store
 
 
 def _inherit_resumable_meta(src_meta: dict, dst_store: SessionStore) -> None:
@@ -112,7 +119,7 @@ def merge_session_stores(
     Meta carries ``parent_session_ids`` so a future viewer can render
     a fork/merge history.
     """
-    new_store = SessionStore(new_path)
+    new_store = _new_store(new_path)
     parents: list[str] = []
     inherited_meta: dict = {}
     for old in old_stores:
@@ -165,7 +172,7 @@ def split_session_store(
         full_old_meta = {}
         logger.warning("split: load_meta failed for inheritance", exc_info=True)
     for path in new_paths:
-        new_store = SessionStore(path)
+        new_store = _new_store(path)
         copy_events_into(old_store, new_store)
         try:
             new_store.meta["session_id"] = new_store.session_id

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.errors import NotAttachedError
 from kohakuterrarium.session.session import Session, _derive_fork_path
 from kohakuterrarium.session.store import SessionStore
@@ -16,9 +17,8 @@ class TestDeriveForkPath:
         parent = str(tmp_path / "alice.kohakutr")
         child = _derive_fork_path(parent, name="abc")
         assert child.parent == tmp_path
-        # v2 suffix since FORMAT_VERSION = 2.
         assert "alice-abc.kohakutr" in child.name
-        assert child.name.endswith(".v2")
+        assert child.name.endswith(f".v{FORMAT_VERSION}")
 
     def test_v2_parent_path(self, tmp_path):
         parent = str(tmp_path / "alice.kohakutr.v2")

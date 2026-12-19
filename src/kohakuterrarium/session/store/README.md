@@ -39,6 +39,7 @@ store/
 │   ├── digest.py        EventDigest             payload-free lineage, job and summary index
 │   ├── digest_store.py  EventDigestMixin        digest load, persistence, sequence reads
 │   ├── paths.py         sharing of equal branch paths across one read
+│   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes
 │   ├── counters.py      counter restore + persistence helpers
 │   ├── flush.py         EventFlushPipeline      batched commit of events + FTS rows
 │   ├── values.py        value iteration over key ranges

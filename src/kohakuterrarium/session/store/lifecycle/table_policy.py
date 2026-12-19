@@ -36,6 +36,7 @@ SMALL_TABLE = TablePolicy(
 DEFAULT_TABLE_POLICY: Mapping[str, TablePolicy] = {
     "meta": SMALL_TABLE,
     "state": SMALL_TABLE,
+    "event_paths": SMALL_TABLE,
     "events": BULK_TABLE,
     "channels": TablePolicy(),
     "subagents": TablePolicy(),

@@ -9,6 +9,7 @@ config_path or config_snapshot in metadata".
 """
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 import pytest
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -41,7 +42,7 @@ def test_split_inherits_resumable_meta(tmp_path):
     try:
         for child in children:
             meta = child.load_meta()
-            assert meta["format_version"] == 2
+            assert meta["format_version"] == FORMAT_VERSION
             assert meta.get("config_type") == "agent"
             assert meta.get("config_path") == "/cfg/path"
             assert meta.get("config_snapshot", {}).get("name") == "alice"
@@ -77,7 +78,7 @@ def test_merge_inherits_resumable_meta_from_first_old_store(tmp_path):
     merged = merge_session_stores([a, b], str(merged_path))
     try:
         meta = merged.load_meta()
-        assert meta["format_version"] == 2
+        assert meta["format_version"] == FORMAT_VERSION
         # First store's config wins for the resumable subset.
         assert meta.get("config_type") == "agent"
         assert meta.get("config_path") == "/cfg/a"
