@@ -303,12 +303,36 @@ def _make_log_filename() -> str:
     return f"{date_str}_pid{pid}_{cwd_hash}.log"
 
 
+_file_logging_off_noted = False
+
+
+def _note_file_logging_off(error: OSError) -> None:
+    """Say once on stderr that this process keeps no log file."""
+    global _file_logging_off_noted
+    if _file_logging_off_noted:
+        return
+    _file_logging_off_noted = True
+    sys.stderr.write(
+        f"kohakuterrarium: no log file ({error}); "
+        "set KT_LOG_STDERR=1 to log to stderr\n"
+    )
+
+
 def _create_file_handler() -> logging.Handler:
-    """Create a per-process file handler with unique filename."""
-    log_dir = _default_log_dir()
-    log_dir.mkdir(parents=True, exist_ok=True)
-    log_file = log_dir / _make_log_filename()
-    handler = logging.FileHandler(log_file, encoding="utf-8")
+    """Create a per-process file handler with unique filename.
+
+    Where the log directory cannot be written (a read-only config directory,
+    a sandbox) the process runs without a log file: a null handler.
+    """
+    try:
+        log_dir = _default_log_dir()
+        log_dir.mkdir(parents=True, exist_ok=True)
+        handler: logging.Handler = logging.FileHandler(
+            log_dir / _make_log_filename(), encoding="utf-8"
+        )
+    except OSError as exc:
+        _note_file_logging_off(exc)
+        return logging.NullHandler()
     handler.setFormatter(ColoredFormatter(use_color=False))
     handler.setLevel(logging.DEBUG)
     return handler
@@ -322,7 +346,10 @@ def enable_file_logging() -> None:
     """
     global _handler
 
-    expected_dir = _default_log_dir().resolve()
+    try:
+        expected_dir = _default_log_dir().resolve()
+    except OSError:
+        expected_dir = None
     current_path = getattr(_handler, "baseFilename", None)
     if current_path is not None:
         path = Path(current_path)

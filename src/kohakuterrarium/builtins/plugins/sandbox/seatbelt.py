@@ -5,8 +5,10 @@ write axis so a spawned command and every process it starts can only write
 where the plugin policy allows, whatever the command itself does.
 """
 
+import functools
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -16,6 +18,9 @@ from kohakuterrarium.builtins.plugins.sandbox.roots import (
     write_roots,
 )
 from kohakuterrarium.modules.sandbox.profile import SandboxProfile
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 
@@ -41,9 +46,36 @@ _LAUNCH_SERVICES: tuple[str, ...] = (
 )
 
 
+@functools.cache
+def _profile_applies() -> bool:
+    """Whether ``sandbox-exec`` can apply a profile from this process.
+
+    The kernel refuses a second profile to a process that already runs under
+    one, so this is false for a process started inside a Seatbelt sandbox.
+    """
+    try:
+        probe = subprocess.run(
+            [SANDBOX_EXEC, "-p", "(version 1)(allow default)", "/usr/bin/true"],
+            capture_output=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if probe.returncode != 0:
+        logger.warning(
+            "Seatbelt profile cannot be applied here; subprocesses run with "
+            "whatever confinement this process already has"
+        )
+    return probe.returncode == 0
+
+
 def seatbelt_available() -> bool:
-    """Whether this host can confine subprocesses with ``sandbox-exec``."""
-    return sys.platform == "darwin" and shutil.which(SANDBOX_EXEC) is not None
+    """Whether this process can confine subprocesses with ``sandbox-exec``."""
+    return (
+        sys.platform == "darwin"
+        and shutil.which(SANDBOX_EXEC) is not None
+        and _profile_applies()
+    )
 
 
 def _real_paths(path: str, cwd: Path) -> list[str]:
