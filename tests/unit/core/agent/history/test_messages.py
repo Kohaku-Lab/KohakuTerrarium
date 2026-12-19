@@ -8,6 +8,7 @@ import pytest
 
 import kohakuterrarium.core.agent.history.messages as agent_messages_module
 
+from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
@@ -15,6 +16,7 @@ from kohakuterrarium.core.agent.history.message_history import (
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.compact.splice import splice_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.event_inbox import EventInbox, TurnOutcome
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.history.replay import InvalidBranchViewError
 from kohakuterrarium.session.history.raw import UserMessageSelector
@@ -32,7 +34,7 @@ class _FakeConfig:
     name = "alice"
 
 
-class _FakeAgent(AgentMessagesMixin):
+class _FakeAgent(AgentClearWayMixin, AgentMessagesMixin):
     def __init__(self, store):
         self.config = _FakeConfig()
         self.session_store = store
@@ -40,7 +42,19 @@ class _FakeAgent(AgentMessagesMixin):
         self._turn_index = 0
         self._branch_id = 0
         self._parent_branch_path: list[tuple[int, int]] = []
+        self._event_inbox = EventInbox()
+        self._consumer_hold: asyncio.Event | None = None
         self._rerun_calls: list = []
+
+    def _flush_trigger_backlog_stash(self) -> None:
+        return None
+
+    async def _await_staged_rerun(self, fut) -> None:
+        # Stands in for the event consumer.
+        for env in self._event_inbox.drain_all():
+            await self._process_event(env.event)
+            env.future.set_result(TurnOutcome())
+        await fut
 
     async def _process_event(self, event) -> None:
         # Capture rather than route — keeps tests deterministic.
@@ -761,7 +775,7 @@ class TestRegenerateNonTailTurn:
         agent._apply_user_input("u2")
         agent._emit_assistant("a2")
         await agent.regenerate_last_response(turn_index=1)
-        # _rerun_from_last invoked via edit_and_rerun.
+        # The rerun is queued via edit_and_rerun.
         assert agent._rerun_calls
 
     async def test_regenerate_turn_index_forwards_request_id(self, agent):
@@ -1343,16 +1357,13 @@ class TestEditWithBranchView:
         assert ok is True
 
 
-class TestRerunFromLast:
+class TestBuildRerunEvent:
     async def test_str_content(self, agent):
-        await agent._rerun_from_last(new_user_content="hello")
-        assert agent._rerun_calls
-        evt = agent._rerun_calls[0]
+        evt = agent._build_rerun_event("hello")
         assert evt.context.get("edited") is True
 
     async def test_empty_content_marks_not_edited(self, agent):
-        await agent._rerun_from_last(new_user_content="")
-        evt = agent._rerun_calls[-1]
+        evt = agent._build_rerun_event("")
         assert evt.context.get("edited") is False
 
 
@@ -1423,13 +1434,12 @@ class TestResolveEditTurnFallback:
         assert idx is not None
 
 
-class TestRerunFromLastNoneNormalisation:
+class TestBuildRerunEventNormalisation:
     async def test_list_content_normalised_to_empty(self, agent):
         """When ``normalize_content_parts`` returns ``None`` for a
         non-str, non-list value, we fall back to empty string."""
         # Use a list that won't normalise.
-        await agent._rerun_from_last(new_user_content=[])
-        evt = agent._rerun_calls[-1]
+        evt = agent._build_rerun_event([])
         # edited is False (empty list is falsy).
         assert evt.context.get("edited") is False
 
@@ -1795,13 +1805,12 @@ def types_simplenamespace_user():
     return _types.SimpleNamespace(role="user", content="x")
 
 
-# ── _rerun_from_last with None input (covers line 291) ──────────
+# ── _build_rerun_event with None input ──────────────────────────
 
 
-class TestRerunFromLastNone:
+class TestBuildRerunEventNone:
     async def test_none_content_falls_back_to_empty(self, agent):
-        await agent._rerun_from_last(new_user_content=None)
-        evt = agent._rerun_calls[-1]
+        evt = agent._build_rerun_event(None)
         # None is falsy → edited=False.
         assert evt.context.get("edited") is False
         # Content fell back to empty string.
