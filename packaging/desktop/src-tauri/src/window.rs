@@ -69,7 +69,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
     } else {
         "index.html"
     };
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(page.into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(page.into()))
         .title(if crate::development::active() {
             "KohakuTerrarium Development"
         } else {
@@ -131,8 +131,12 @@ pub fn create(app: &App) -> tauri::Result<()> {
             } else {
                 backend.mark_shell_loaded();
             }
-        })
-        .build()?;
+        });
+    #[cfg(windows)]
+    let builder = crate::page_drop::prepare(builder);
+    let window = builder.build()?;
+    #[cfg(windows)]
+    crate::page_drop::listen(&window)?;
     material::apply(&window, material);
     Ok(())
 }
