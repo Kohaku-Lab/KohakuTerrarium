@@ -32,6 +32,9 @@ class EventAppendMixin:
     _readonly: bool
     events: Any
     state: Any
+    # Owned by the digest part.
+    _reset_digest: Callable[[], None]
+    _digest_record: Callable[[str, str, int, dict], None]
 
     def _init_events(
         self,
@@ -69,6 +72,7 @@ class EventAppendMixin:
         """
         self._event_keys.clear()
         self._branch_maxima.clear()
+        self._reset_digest()
         counters = restore_event_counters(
             self.events, self._event_seq, state=self.state
         )
@@ -165,6 +169,7 @@ class EventAppendMixin:
 
     def finish_workspace_move(self, key: str, event: dict) -> None:
         self._event_keys.record(key, event["event_id"])
+        self._digest_record(event["agent"], key, int(key.rsplit(":e", 1)[1]), event)
         appended_to_point(self, event["agent"], event)
         self.publish_event(key, event)
 
@@ -207,8 +212,14 @@ class EventAppendMixin:
             data["parent_branch_path"] = [list(p) for p in parent_branch_path]
         if "ts" not in data:
             data["ts"] = time.time()
-        self._branch_maxima.append(self.events, key, agent, data)
+        try:
+            self._branch_maxima.append(self.events, key, agent, data)
+        except BaseException:
+            # The row may or may not have landed, so derived indexes re-read the table.
+            self._reset_digest()
+            raise
         self._event_keys.record(key, event_id)
+        self._digest_record(agent, key, seq, data)
         appended_to_point(self, agent, data)
 
         text = data.get("content") or data.get("output") or data.get("text") or ""

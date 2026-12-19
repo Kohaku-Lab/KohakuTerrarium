@@ -108,7 +108,20 @@ def physical_refs(vault: Any, target: str, kind: str) -> list[str]:
 
 
 def _ordered_event_refs(store: Any, agent: str) -> list[str]:
-    return physical_refs(store.events, agent, "e")
+    indexed = getattr(store, "event_refs", None)
+    return indexed(agent) if indexed else physical_refs(store.events, agent, "e")
+
+
+def _same_turn(one: Any, other: Any) -> bool:
+    """Whether two event records belong to one turn of one branch."""
+    if not isinstance(one, dict) or not isinstance(other, dict):
+        return False
+    turn = one.get("turn_index")
+    return (
+        type(turn) is int
+        and other.get("turn_index") == turn
+        and other.get("branch_id") == one.get("branch_id")
+    )
 
 
 def _history_key(stream: str, target: str, ref: str) -> str:
@@ -184,8 +197,15 @@ def _page(
     live_job_ids: tuple[str, ...] = (),
     envelope: dict | None = None,
     revision: str | None = None,
+    whole_turns: bool = False,
 ) -> dict:
+    """Read one bounded page of ``refs``.
+
+    With ``whole_turns`` a page runs past ``limit``, by at most ``limit`` more,
+    so that it ends on a turn boundary in the direction it was read.
+    """
     limit = _clamp_limit(limit)
+    most = limit * 2 if whole_turns else limit
     if before is not None and after is not None:
         raise HistoryPagingError("before and after cursors are mutually exclusive")
     identity = _stream_identity(session_id, stream, target)
@@ -229,7 +249,7 @@ def _page(
     reserve["history_page"] = {**meta, "before": placeholder, "after": placeholder}
     if envelope is not None:
         reserve = {**reserve, **envelope, "events": [], "messages": []}
-    budget = MAX_PAGE_BYTES - len(_canonical_json(reserve)) - limit
+    budget = MAX_PAGE_BYTES - len(_canonical_json(reserve)) - most
     if budget <= 0:
         raise HistoryPagingError("history metadata exceeds page byte budget")
     if reset:
@@ -241,11 +261,15 @@ def _page(
     )
     consumed = []
     total = 0
+    edge: Any = None
     for idx in indexes:
-        if len(consumed) == limit:
+        if len(consumed) == most:
             break
         ref = refs[idx]
         record, fingerprint = _try_get(get_record, ref)
+        if len(consumed) >= limit and not _same_turn(record, edge):
+            break
+        edge = record
         token = encode_cursor(PageCursor(stream, target, ref, fingerprint, identity))
         key = _history_key(stream, target, ref)
         if record is None:
@@ -284,6 +308,7 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
         stream="events",
         target=agent,
         session_id=session_id,
+        whole_turns=True,
         **kwargs,
     )
 

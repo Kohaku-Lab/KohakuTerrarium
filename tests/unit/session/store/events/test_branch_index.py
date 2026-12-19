@@ -51,6 +51,11 @@ class SignalledLock:
         return self.real_lock.__exit__(*args)
 
 
+def _scan_rows(store) -> None:
+    """Withhold the digest's maxima so the index rebuilds from the event rows."""
+    store.digest_branch_maxima = lambda agent: None
+
+
 def test_maxima_survive_append_mirror_fork_and_reopen(tmp_path):
     path = tmp_path / "parent.kohakutr"
     store = SessionStore(path)
@@ -65,7 +70,6 @@ def test_maxima_survive_append_mirror_fork_and_reopen(tmp_path):
         )
         store.events = ObservedTable(store.events, lambda: reads.append(1))
         assert store.max_branch_id("a", 1) == 2
-        assert reads
         reads.clear()
         for turn in (1, 2, 3):
             assert store.max_branch_id("a", turn) == (2 if turn == 1 else 0)
@@ -111,6 +115,7 @@ def test_maxima_survive_append_mirror_fork_and_reopen(tmp_path):
 def test_failed_cold_read_does_not_cache_missing_branches(tmp_path):
     store = SessionStore(tmp_path / "s.kohakutr")
     original_table = store.events
+    _scan_rows(store)
     try:
         store.append_event("a", "text", {}, turn_index=1, branch_id=5)
         failed = False
@@ -134,6 +139,7 @@ def test_append_during_cold_scan_returns_latest_maximum(tmp_path):
     store = SessionStore(tmp_path / "s.kohakutr")
     original_table = store.events
     entered, release = threading.Event(), threading.Event()
+    _scan_rows(store)
     try:
         store.append_event("a", "text", {}, turn_index=1, branch_id=1)
         store._flush_events_cache()
@@ -247,6 +253,7 @@ def test_cold_scan_paused_does_not_block_append_and_retries(tmp_path):
 
     paused_scan = PausedScan(original_table)
     store.events = paused_scan
+    _scan_rows(store)
     try:
         store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -394,6 +401,7 @@ def test_failed_write_during_cold_scan_forces_rebuild(tmp_path):
 
     table = FailingScanTable()
     store.events = table
+    _scan_rows(store)
     try:
         store.append_event("alice", "text", {}, turn_index=1, branch_id=1)
         with ThreadPoolExecutor(max_workers=1) as executor:
@@ -454,3 +462,91 @@ def test_subscriber_reenters_query_without_deadlock(tmp_path):
     finally:
         store.events = original_events
         store.close(update_status=False)
+
+
+def test_cold_maxima_come_from_the_digest_without_reading_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "kohakuterrarium.session.store.events.digest_store.PERSIST_MIN_EVENTS", 4
+    )
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    for turn in range(1, 9):
+        store.append_event("a", "text", {}, turn_index=turn, branch_id=turn % 3 + 1)
+    store.close()
+    store = SessionStore(path)
+    table = store.events
+    decoded = []
+
+    class Counting:
+        def __getattr__(self, name):
+            return getattr(table, name)
+
+        def __getitem__(self, key):
+            decoded.append(1)
+            return table[key]
+
+        def get_many(self, keys, default=None):
+            decoded.append(len(keys))
+            return table.get_many(keys, default)
+
+        def __setitem__(self, key, value):
+            table[key] = value
+
+    store.events = Counting()
+    try:
+        assert [store.max_branch_id("a", turn) for turn in range(1, 10)] == [
+            2,
+            3,
+            1,
+            2,
+            3,
+            1,
+            2,
+            3,
+            0,
+        ]
+        # Only the digest's two anchor rows are read, never the whole namespace.
+        assert sum(decoded) <= 2
+        store.append_event("a", "text", {}, turn_index=9, branch_id=4)
+        assert store.max_branch_id("a", 9) == 4
+    finally:
+        store.events = table
+        store.close()
+
+
+def _is_second(key) -> bool:
+    text = key.decode() if isinstance(key, bytes) else key
+    return text.endswith("e000001")
+
+
+def test_a_digest_that_missed_a_row_does_not_supply_maxima(tmp_path):
+    path = tmp_path / "s.kohakutr"
+    store = SessionStore(path)
+    store.append_event("a", "text", {}, turn_index=1, branch_id=5)
+    store.append_event("a", "text", {}, turn_index=1, branch_id=9)
+    store.close()
+    store = SessionStore(path)
+    table = store.events
+
+    class Unreadable:
+        def __getattr__(self, name):
+            return getattr(table, name)
+
+        def __getitem__(self, key):
+            if _is_second(key):
+                raise OSError("unreadable row")
+            return table[key]
+
+        def get_many(self, keys, default=None):
+            if any(_is_second(key) for key in keys):
+                raise OSError("unreadable chunk")
+            return table.get_many(keys, default)
+
+    store.events = Unreadable()
+    try:
+        assert store.digest_branch_maxima("a") is None
+        with pytest.raises(OSError):
+            store.max_branch_id("a", 1)
+    finally:
+        store.events = table
+        store.close()

@@ -1,0 +1,337 @@
+"""Windowed resume against sessions a real agent recorded.
+
+Every resume here is also re-run over the whole event log by the suite-wide
+shadow check in ``tests/conftest.py``, which fails the test on any difference.
+"""
+
+import asyncio
+import os
+import random
+
+import pytest
+
+import kohakuterrarium.core.agent.history.compact as compact_mod
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent.history.message_history import (
+    replay_with_settled_tools,
+    snapshot_needs_settled_tool_replay,
+)
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.session.history.raw import TargetUserMessageLineageError
+from kohakuterrarium.session.resume import images
+from kohakuterrarium.session.resume.resume import inject_saved_state
+from kohakuterrarium.session.resume.window import read_resume_window
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+
+NAME = "alice"
+
+
+class _Echo(BaseTool):
+    @property
+    def tool_name(self) -> str:
+        return "echo"
+
+    @property
+    def description(self) -> str:
+        return "echo a message back"
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.DIRECT
+
+    async def _execute(self, args, **kwargs) -> ToolResult:
+        return ToolResult(output=f"echoed: {args.get('content', '')}")
+
+
+class _Slow(_Echo):
+    """A background tool whose result arrives only once the test releases it."""
+
+    def __init__(self):
+        super().__init__()
+        self.release = asyncio.Event()
+
+    @property
+    def tool_name(self) -> str:
+        return "slow"
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.BACKGROUND
+
+    async def _execute(self, args, **kwargs) -> ToolResult:
+        await self.release.wait()
+        return await super()._execute(args, **kwargs)
+
+
+class _TurnLLM(ScriptedLLM):
+    """Call a tool when the question asks for one, then answer in text."""
+
+    def _find_entry(self, messages):
+        last = messages[-1] if messages else {}
+        content = last.get("content")
+        asked = last.get("role") == "user" and isinstance(content, str)
+        if asked and "slow question" in content:
+            return ScriptEntry(response=f"[/slow]call {self.call_count}[slow/]")
+        if asked and "question" in content and self.call_count % 2 == 0:
+            return ScriptEntry(response=f"[/echo]call {self.call_count}[echo/]")
+        return ScriptEntry(response=f"answer {self.call_count}")
+
+
+@pytest.fixture(autouse=True)
+def _compact_llm(monkeypatch):
+    monkeypatch.setattr(
+        compact_mod, "create_llm_from_profile_name", lambda _: ScriptedLLM(["summary"])
+    )
+
+
+async def _agent() -> Agent:
+    agent = await Agent.build(
+        AgentConfig(
+            name=NAME,
+            tool_format="bracket",
+            include_tools_in_prompt=False,
+            include_hints_in_prompt=False,
+            compact={
+                "cooldown_seconds": 0,
+                "keep_recent_turns": 1,
+                "compact_model": "test-compact",
+            },
+        ),
+        llm=_TurnLLM(),
+        io="headless",
+        tools=[_Echo(), slow := _Slow()],
+    )
+    agent.slow_tool = slow
+    return agent
+
+
+def _new_store(path) -> SessionStore:
+    store = SessionStore(str(path))
+    store.init_meta(
+        session_id="s",
+        config_type="agent",
+        config_path="",
+        pwd=str(path.parent),
+        agents=[NAME],
+    )
+    return store
+
+
+async def _open(path, *, fresh: bool = False) -> tuple[Agent, SessionStore]:
+    store = _new_store(path) if fresh else SessionStore(str(path))
+    agent = await _agent()
+    if not fresh:
+        inject_saved_state(agent, store, NAME)
+    await agent.start()
+    agent.attach_session_store(store)
+    return agent, store
+
+
+async def _close(agent: Agent, store: SessionStore) -> None:
+    await agent.stop()
+    store.close()
+
+
+def _busy(agent: Agent) -> bool:
+    jobs = agent.executor.job_store
+    return bool(jobs.get_running_jobs() or jobs.get_pending_jobs())
+
+
+async def _settle(agent: Agent) -> None:
+    """Release the background tool and let its result reach the conversation."""
+    agent.slow_tool.release.set()
+    for _ in range(200):
+        if not _busy(agent):
+            break
+        await asyncio.sleep(0.01)
+    await asyncio.sleep(0.05)
+    agent.slow_tool.release.clear()
+
+
+def _cut_off_a_turn(path) -> None:
+    """Record the opening events of a turn that never reached its snapshot."""
+    store = SessionStore(str(path))
+    try:
+        selected = store.event_digest(NAME).select(None)
+        lineage = [[t, b] for t, b in sorted(selected.items()) if t > 0 and b > 0]
+        turn = max(selected, default=0) + 1
+        for kind, data in (
+            ("user_input", {"content": "question cut off"}),
+            ("user_message", {"content": "question cut off"}),
+            ("processing_start", {}),
+            ("text_chunk", {"content": "half an ans", "chunk_seq": 0}),
+        ):
+            store.append_event(
+                NAME,
+                kind,
+                dict(data),
+                turn_index=turn,
+                branch_id=1,
+                parent_branch_path=lineage,
+            )
+    finally:
+        store.close()
+
+
+async def _compact(agent: Agent) -> None:
+    manager = agent.compact_manager
+    manager._llm = ScriptedLLM(["a summary"])
+    if manager.trigger_compact():
+        await manager.wait_for_current()
+
+
+def _window(store: SessionStore):
+    return read_resume_window(
+        store,
+        NAME,
+        replay=replay_with_settled_tools,
+        needs_replay=snapshot_needs_settled_tool_replay,
+    )
+
+
+async def test_resume_after_compaction_reads_only_the_unreplaced_events(tmp_path):
+    path = tmp_path / "s.kohakutr"
+    agent, store = await _open(path, fresh=True)
+    for turn in range(12):
+        await agent.run(f"question {turn}")
+        if turn % 4 == 3:
+            await _compact(agent)
+    live = agent.controller.conversation.snapshot_messages(preserve_pending_tail=True)
+    await _close(agent, store)
+
+    store = SessionStore(str(path))
+    try:
+        total = len(store.get_events(NAME))
+        window = _window(store)
+        assert window is not None
+        assert window.skipped > total // 2
+        assert len(window.events) < total // 2
+        resumed = await _agent()
+        inject_saved_state(resumed, store, NAME)
+        restored = resumed.controller.conversation.snapshot_messages(
+            preserve_pending_tail=True
+        )
+        assert [m["content"] for m in restored] == [m["content"] for m in live]
+    finally:
+        store.close()
+
+
+async def _compacted_session(path, turns: int = 12) -> None:
+    agent, store = await _open(path, fresh=True)
+    for turn in range(turns):
+        await agent.run(f"question {turn}")
+        if turn % 4 == 3:
+            await _compact(agent)
+    await _close(agent, store)
+
+
+def _count_whole_reads(store: SessionStore, monkeypatch) -> list[str]:
+    reads: list[str] = []
+    whole = store.get_events
+
+    def counted(agent, since_event_id=None):
+        reads.append(agent)
+        return whole(agent, since_event_id)
+
+    monkeypatch.setattr(store, "get_events", counted)
+    return reads
+
+
+async def test_replayable_history_is_read_only_when_a_front_end_wants_it(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "s.kohakutr"
+    await _compacted_session(path)
+    store = SessionStore(str(path))
+    try:
+        expected = store.get_resumable_events(NAME)
+        reads = _count_whole_reads(store, monkeypatch)
+        unread = await _agent()
+        inject_saved_state(unread, store, NAME)
+        # A front end that renders history from the store drops it unread.
+        unread._pending_resume_events = None
+        assert unread._pending_resume_events is None
+        assert reads == []
+
+        replayed = await _agent()
+        inject_saved_state(replayed, store, NAME)
+        assert reads == []
+        assert replayed._pending_resume_events == expected
+        assert replayed._pending_resume_events == expected
+        assert reads == [NAME]
+    finally:
+        store.close()
+
+
+async def test_image_check_skips_the_whole_log_when_the_window_has_no_images(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "s.kohakutr"
+    await _compacted_session(path)
+    store = SessionStore(str(path))
+    try:
+        reads = _count_whole_reads(store, monkeypatch)
+        report, plans = images._inspect_store(store)
+        assert (report.issues, plans, reads) == ((), [], [])
+        # Any image part in the window sends the check back to the whole log.
+        monkeypatch.setattr(images, "_has_images", lambda messages: True)
+        report, plans = images._inspect_store(store)
+        assert (report.issues, plans, reads) == ((), [], [NAME])
+    finally:
+        store.close()
+
+
+def test_has_images_finds_parts_inside_list_content_only():
+    part = {"type": "image_url", "image_url": {"url": "file:///gone.png"}}
+    assert images._has_images([{"role": "user", "content": [part]}])
+    assert images._has_images(
+        [{"content": "text"}, {"content": [{"type": "text"}, part]}]
+    )
+    assert not images._has_images([{"role": "user", "content": "image_url"}])
+    assert not images._has_images([{"content": [{"type": "text"}, "image_url"]}, None])
+
+
+@pytest.mark.parametrize("seed", range(int(os.environ.get("KT_WINDOW_SEEDS", "60"))))
+async def test_random_sessions_resume_the_same_windowed_as_whole(tmp_path, seed):
+    rng = random.Random(seed)
+    path = tmp_path / "s.kohakutr"
+    agent, store = await _open(path, fresh=True)
+    asked = 0
+    ops = ["turn", "slow", "settle", "compact", "regen", "edit", "reopen", "cut"]
+    for _ in range(rng.randint(12, 30)):
+        op = rng.choices(ops, [10, 2, 2, 3, 2, 2, 3, 1])[0]
+        if op == "turn" or asked == 0:
+            await agent.run(f"question {asked}")
+            asked += 1
+        elif op == "slow":
+            await agent.run(f"slow question {asked}")
+            asked += 1
+        elif op == "settle":
+            await _settle(agent)
+        elif op == "compact":
+            await _compact(agent)
+        elif op in ("regen", "edit") and _busy(agent):
+            continue
+        elif op == "regen":
+            await agent.regenerate_last_response()
+        elif op == "edit":
+            turns = agent._live_user_turns()
+            if turns:
+                # A turn whose lineage the live view no longer selects is refused.
+                try:
+                    await agent.edit_and_rerun(
+                        0, f"question edited {asked}", turn_index=rng.choice(turns)
+                    )
+                except TargetUserMessageLineageError:
+                    pass
+        else:
+            await _close(agent, store)
+            if op == "cut":
+                _cut_off_a_turn(path)
+            agent, store = await _open(path)
+    await _close(agent, store)
+    agent, store = await _open(path)
+    await agent.run("question after the last resume")
+    await _close(agent, store)

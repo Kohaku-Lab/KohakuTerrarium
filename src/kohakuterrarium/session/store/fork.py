@@ -23,6 +23,7 @@ from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
     MAX_EVENT_ID_KEY,
 )
+from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -469,6 +470,7 @@ def perform_fork(
             k
             for k in _iter_keys(source.state)
             if k not in (MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY)
+            and not is_digest_key(k)
             and not k.endswith(
                 (
                     ":snapshot_event_id",

@@ -157,6 +157,8 @@ class StoreHandleMixin:
             if self._flush is not None:
                 # The clean-close counter is written only once every row is committed.
                 try:
+                    self._flush.flush()
+                    self.persist_digests()
                     self._flush.close()
                     if persist_event_counter(
                         self.state, self.global_max_event_id, self._reserved_event_id

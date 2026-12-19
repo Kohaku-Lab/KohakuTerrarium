@@ -74,7 +74,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from tests.helpers import real_config_guard  # noqa: E402
+from tests.helpers import real_config_guard, resume_shadow  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", ""}
@@ -423,6 +423,22 @@ def _block_network(request):
     _NETWORK_GUARD["blocked"] = request.node.get_closest_marker("allow_network") is None
     yield
     _NETWORK_GUARD["blocked"] = False
+
+
+@pytest.fixture(autouse=True)
+def _resume_window_shadow(monkeypatch):
+    """Every windowed resume must agree with a resume that reads the whole log."""
+    monkeypatch.setattr(
+        "kohakuterrarium.session.resume.resume.read_resume_window",
+        resume_shadow.shadowed_read_resume_window,
+    )
+    # Small sessions must still cross a mark, or no test would resume a window.
+    monkeypatch.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)
+    resume_shadow.FAILURES.clear()
+    yield
+    failures = list(resume_shadow.FAILURES)
+    resume_shadow.FAILURES.clear()
+    assert not failures, failures
 
 
 @pytest.fixture

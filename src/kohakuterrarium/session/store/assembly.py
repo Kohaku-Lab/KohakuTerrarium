@@ -10,6 +10,7 @@ from pathlib import Path
 from kohakuterrarium.session.store.events.branch_index import BranchIndexMixin
 from kohakuterrarium.session.store.derived import StoreDerivedMixin
 from kohakuterrarium.session.store.events.append import EventAppendMixin
+from kohakuterrarium.session.store.events.digest_store import EventDigestMixin
 from kohakuterrarium.session.store.events.read import EventReadMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
@@ -34,6 +35,7 @@ class SessionStore(
     StoreHandleMixin,
     EventAppendMixin,
     EventReadMixin,
+    EventDigestMixin,
     ConversationRecordsMixin,
     ChannelRecordsMixin,
     SubagentRecordsMixin,
@@ -67,6 +69,7 @@ class SessionStore(
             table_policy=table_policy,
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
+        self._init_digest()
         self._init_channels()
         self._init_subagents()
 

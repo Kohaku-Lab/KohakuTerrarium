@@ -8,6 +8,10 @@ from pathlib import Path
 from typing import Literal
 
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.core.agent.history.message_history import (
+    replay_with_settled_tools,
+    snapshot_needs_settled_tool_replay,
+)
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.conversation.media import (
     MissingHistoryImage,
@@ -23,6 +27,7 @@ from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.resume.resume import final_resume_history
 from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
 
 MissingImagesPolicy = Literal["ignore", "warn", "error"]
@@ -102,6 +107,16 @@ def _namespaces(store: SessionStore) -> list[str]:
     return list(meta.get("agents") or [])
 
 
+def _has_images(messages: list[dict]) -> bool:
+    """Whether any message carries an image part."""
+    return any(
+        isinstance(part, dict) and part.get("type") == "image_url"
+        for message in messages
+        if isinstance(message, dict) and isinstance(message.get("content"), list)
+        for part in message["content"]
+    )
+
+
 def _inspect_store(
     store: SessionStore,
 ) -> tuple[ResumeImageReport, list[_HistoryRepair]]:
@@ -109,6 +124,14 @@ def _inspect_store(
     plans = []
     for namespace in _namespaces(store):
         if verified_text_checkpoint(store, namespace) is not None:
+            continue
+        window = read_resume_window(
+            store,
+            namespace,
+            replay=replay_with_settled_tools,
+            needs_replay=snapshot_needs_settled_tool_replay,
+        )
+        if window is not None and not _has_images(window.prepared["messages"]):
             continue
         events = store.get_events(namespace)
         selected = resolve_selected_branches(

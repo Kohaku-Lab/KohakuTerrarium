@@ -147,3 +147,29 @@ class TestIndexParentPaths:
             9: ((1, 2), (2, 3)),
         }
         assert sorts <= 7
+
+
+def test_shared_and_separate_path_lists_index_the_same():
+    lineage = [[1, 1], [2, 3]]
+    shared = [
+        {"event_id": n, "turn_index": 3, "branch_id": 1, "parent_branch_path": lineage}
+        for n in (1, 2, 3)
+    ]
+    separate = [dict(e, parent_branch_path=[list(p) for p in lineage]) for e in shared]
+    expected = {n: ((1, 1), (2, 3)) for n in (1, 2, 3)}
+    assert index_parent_paths(shared) == expected
+    assert index_parent_paths(separate) == expected
+
+
+def test_a_malformed_shared_path_is_dropped_for_every_event_that_carries_it():
+    broken = [[1, 1], "not a pair", [2, True]]
+    events = [
+        {"event_id": n, "turn_index": 3, "branch_id": 1, "parent_branch_path": broken}
+        for n in (1, 2)
+    ]
+    assert index_parent_paths(events) == {
+        1: ((1, 1), (2, True)),
+        2: ((1, 1), (2, True)),
+    }
+    empty = [{"event_id": 1, "turn_index": 2, "branch_id": 1, "parent_branch_path": []}]
+    assert index_parent_paths(empty) == {1: ()}

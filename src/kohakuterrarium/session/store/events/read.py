@@ -4,6 +4,10 @@ from collections.abc import Iterator
 from typing import Any
 
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
+from kohakuterrarium.session.store.events.paths import (
+    freeze_path,
+    share_branch_paths,
+)
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     normalize_resumable_events,
@@ -52,7 +56,7 @@ class EventReadMixin:
                 value = evt[name]
                 if isinstance(value, list):
                     try:
-                        frozen = _freeze(value)
+                        frozen = freeze_path(value)
                         value = shared.setdefault(frozen, frozen)
                     except TypeError:
                         pass
@@ -64,7 +68,7 @@ class EventReadMixin:
         self, agent: str, since_event_id: int | None = None
     ) -> Iterator[dict]:
         """Iterate values in physical-key order inside the owning store operation."""
-        return _share_branch_paths(
+        return share_branch_paths(
             event for _, event in self._event_rows(agent, since_event_id)
         )
 
@@ -146,25 +150,3 @@ class EventReadMixin:
         """Event keys as text; buffered keys are flushed so they are visible."""
         self._flush_events_cache()
         return [key_text(key) for key in scan_keys(self.events)]
-
-
-def _share_branch_paths(events: Iterator[dict]) -> Iterator[dict]:
-    """Yield events whose equal ``parent_branch_path`` lists are one shared list."""
-    shared: dict[tuple, list] = {}
-    last: list | None = None
-    for event in events:
-        path = event.get("parent_branch_path") if isinstance(event, dict) else None
-        if isinstance(path, list) and path:
-            if path != last:
-                try:
-                    last = shared.setdefault(_freeze(path), path)
-                except TypeError:
-                    last = None
-            if last is not None:
-                event["parent_branch_path"] = last
-        yield event
-
-
-def _freeze(value: list) -> tuple:
-    """Turn nested lists into tuples so equal values can be shared."""
-    return tuple(_freeze(item) if isinstance(item, list) else item for item in value)

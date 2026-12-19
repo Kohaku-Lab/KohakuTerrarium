@@ -1,6 +1,7 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
 import os
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -45,6 +46,7 @@ from kohakuterrarium.session.resume.build import (
     build_conversation as _build_conversation,
 )
 from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
+from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -274,7 +276,15 @@ def _restore_turn_branch_state(
     events_list = list(events)
     parent_paths = index_parent_paths(events_list)
     persisted = load_persisted_branch_view(store, agent_name)
-    selected = resolve_selected_branches(events_list, parent_paths, persisted)
+    _apply_selected_branches(
+        agent,
+        agent_name,
+        resolve_selected_branches(events_list, parent_paths, persisted),
+    )
+
+
+def _apply_selected_branches(agent, agent_name: str, selected: dict[int, int]) -> None:
+    """Point the agent at the newest turn of ``selected`` and its ancestry."""
     if not selected:
         return
     max_turn = max(selected.keys())
@@ -358,15 +368,34 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
     align_agent_name(agent, agent_name)
     prepared = prepare_clean_checkpoint(agent, store, agent_name)
     clean_checkpoint = prepared is not None
-    events = [] if clean_checkpoint else store.get_events(agent_name)
-    if not clean_checkpoint:
-        prepared = prepare_saved_snapshot(store, agent_name, events)
+    window = (
+        None
+        if clean_checkpoint
+        else read_resume_window(
+            store,
+            agent_name,
+            replay=replay_with_settled_tools,
+            needs_replay=snapshot_needs_settled_tool_replay,
+        )
+    )
+    if window is not None:
+        prepared, events = window.prepared, window.events
+        logger.info(
+            "Resume read the post-cutoff window",
+            agent=agent_name,
+            events=len(events),
+            skipped=window.skipped,
+        )
+    else:
+        events = [] if clean_checkpoint else store.get_events(agent_name)
+        if not clean_checkpoint:
+            prepared = prepare_saved_snapshot(store, agent_name, events)
     agent._context_cutoff_event_id = (
         prepared.get("context_cutoff_event_id", 0) if prepared is not None else 0
     )
     loaded = (
         _LoadedConversation(prepared["messages"])
-        if clean_checkpoint
+        if clean_checkpoint or window is not None
         else _load_conversation_result(store, agent_name, events, prepared)
     )
     saved_messages = loaded.messages
@@ -386,6 +415,8 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
         agent._parent_branch_path = [
             (t, selected[t]) for t in sorted(selected) if t < agent._turn_index
         ]
+    elif window is not None:
+        _apply_selected_branches(agent, agent_name, window.selected)
     else:
         _restore_turn_branch_state(agent, store, agent_name, events)
 
@@ -430,7 +461,16 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
     _reapply_options(agent, agent_name, "tool_options")
 
     # Match SessionStore.get_resumable_events using the shared raw read.
-    resume_events = normalize_resumable_events(dedupe_adjacent_duplicate_events(events))
+    defer = getattr(agent, "_defer_resume_events", None)
+    if window is not None and defer is not None:
+        defer(partial(store.get_resumable_events, agent_name))
+        resume_events = []
+    elif window is not None:
+        resume_events = store.get_resumable_events(agent_name)
+    else:
+        resume_events = normalize_resumable_events(
+            dedupe_adjacent_duplicate_events(events)
+        )
     if resume_events:
         agent._pending_resume_events = resume_events
         logger.info("Resume events loaded", agent=agent_name, count=len(resume_events))

@@ -1,7 +1,8 @@
 """Rebuildable per-store branch maxima derived from native event rows."""
 
 import threading
-from typing import Any
+from functools import partial
+from typing import Any, Callable
 
 from kohakuterrarium.session.vault.io import read_prefix
 
@@ -71,8 +72,17 @@ class BranchIndex:
             if upper is not None and type(turn) is int:
                 self._upper_turn[agent] = max(upper, turn)
 
-    def maximum(self, table: Any, agent: str, turn: int) -> int:
-        """Read a maximum, rebuilding a cold namespace without partial publication."""
+    def maximum(
+        self,
+        table: Any,
+        agent: str,
+        turn: int,
+        seed: Callable[[], dict[int, int] | None] | None = None,
+    ) -> int:
+        """Read a maximum, rebuilding a cold namespace without partial publication.
+
+        ``seed`` may supply the namespace's maxima without reading its rows.
+        """
         while True:
             with self._lock:
                 index = self._agents.get(agent)
@@ -82,11 +92,13 @@ class BranchIndex:
                     return 0
                 generation = self._generation
             table.flush_cache()
-            built: dict[int, int] = {}
-            # A skipped row could hold the maximum, so read failures propagate.
-            for _, event in read_prefix(table, f"{agent}:e", strict=True):
-                if isinstance(event, dict):
-                    self._record(built, event)
+            built = seed() if seed is not None else None
+            if built is None:
+                built = {}
+                # A skipped row could hold the maximum, so read failures propagate.
+                for _, event in read_prefix(table, f"{agent}:e", strict=True):
+                    if isinstance(event, dict):
+                        self._record(built, event)
             with self._lock:
                 if generation == self._generation:
                     self._agents[agent] = built
@@ -96,7 +108,12 @@ class BranchIndex:
 class BranchIndexMixin:
     """Expose branch allocation queries on a native session store."""
 
+    # Owned by the event digest part.
+    digest_branch_maxima: Callable[[str], dict[int, int] | None]
+
     def max_branch_id(self, agent: str, turn_index: int) -> int:
         """Return the largest persisted branch ID for one agent and turn."""
         self._flush_events_cache()
-        return self._branch_maxima.maximum(self.events, agent, turn_index)
+        return self._branch_maxima.maximum(
+            self.events, agent, turn_index, partial(self.digest_branch_maxima, agent)
+        )

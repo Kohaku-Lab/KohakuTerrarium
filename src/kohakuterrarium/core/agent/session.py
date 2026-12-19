@@ -1,6 +1,6 @@
 """Agent session surface: store attachment, session info, prompt and state views."""
 
-from typing import Any
+from typing import Any, Callable
 
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
@@ -36,10 +36,29 @@ class AgentSessionMixin:
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None
-        self._pending_resume_events: list[dict] | None = None
+        self._resume_events: list[dict] | None = None
+        self._resume_events_loader: Callable[[], list[dict]] | None = None
         self._system_prompt_override: str | None = None
         self._system_prompt_appends: list[str] = []
         self._managed_prompt_sections: dict[str, str] = {}
+
+    @property
+    def _pending_resume_events(self) -> list[dict] | None:
+        """Saved history a front end replays once; read from the store on first use."""
+        loader, self._resume_events_loader = self._resume_events_loader, None
+        if loader is not None:
+            self._resume_events = loader() or None
+        return self._resume_events
+
+    @_pending_resume_events.setter
+    def _pending_resume_events(self, events: list[dict] | None) -> None:
+        self._resume_events_loader = None
+        self._resume_events = events
+
+    def _defer_resume_events(self, loader: Callable[[], list[dict]]) -> None:
+        """Have ``loader`` supply the replayable history when it is first wanted."""
+        self._resume_events = None
+        self._resume_events_loader = loader
 
     def _publish_session_info(self) -> None:
         """Publish session info to output (for TUI session panel).

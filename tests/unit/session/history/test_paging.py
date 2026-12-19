@@ -475,3 +475,102 @@ def test_encode_cursor_docstring_does_not_claim_tamper_evidence():
     doc = hp.encode_cursor.__doc__ or ""
     assert "tamper" not in doc.lower()
     assert "opaque" in doc.lower() or "exclusive" in doc.lower()
+
+
+def _turns(store, sizes):
+    for turn, size in enumerate(sizes, start=1):
+        for n in range(size):
+            store.append_event(
+                "ag", "text", {"content": f"{turn}.{n}"}, turn_index=turn, branch_id=1
+            )
+
+
+def test_newest_page_reaches_back_to_the_start_of_its_oldest_turn(store):
+    _turns(store, [3, 5, 2])
+    page = page_events(store, "ag", session_id="g", limit=4)
+    assert [item["content"] for item in page["items"]] == [
+        "2.0",
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4",
+        "3.0",
+        "3.1",
+    ]
+    assert page["history_page"]["has_older"] is True
+    older = page_events(
+        store, "ag", session_id="g", limit=4, before=page["history_page"]["before"]
+    )
+    assert [item["content"] for item in older["items"]] == ["1.0", "1.1", "1.2"]
+    assert older["history_page"]["has_older"] is False
+
+
+def test_a_turn_longer_than_the_allowance_is_still_cut_at_twice_the_limit(store):
+    _turns(store, [20])
+    page = page_events(store, "ag", session_id="g", limit=4)
+    assert [item["content"] for item in page["items"]] == [
+        f"1.{n}" for n in range(12, 20)
+    ]
+    ordered, _ = _walk_oldest(store, limit=4)
+    assert len(ordered) == len(set(ordered)) == 20
+
+
+def test_forward_pages_end_on_a_turn_and_loose_records_keep_the_limit(store):
+    _turns(store, [3, 3, 2])
+    head = page_events(store, "ag", session_id="g", limit=2)
+    assert [item["content"] for item in head["items"]] == ["3.0", "3.1"]
+    back = page_events(
+        store, "ag", session_id="g", limit=2, before=head["history_page"]["before"]
+    )
+    assert [item["content"] for item in back["items"]] == ["2.0", "2.1", "2.2"]
+    forward = page_events(
+        store, "ag", session_id="g", limit=2, after=back["history_page"]["after"]
+    )
+    # Walking forward again returns the page that was walked back from.
+    assert forward["items"] == head["items"]
+
+    other = SessionStore(store.path.replace("s.kohakutr", "t.kohakutr"))
+    try:
+        for n in range(4):
+            other.append_event("ag", "text", {"content": f"loose {n}"})
+        other.append_event("ag", "text", {"content": "a"}, turn_index=1, branch_id=1)
+        other.append_event("ag", "text", {"content": "b"}, turn_index=1, branch_id=2)
+        other.append_event("ag", "text", {"content": "c"}, turn_index=1, branch_id=2)
+        page = page_events(other, "ag", session_id="g", limit=1)
+        assert [item["content"] for item in page["items"]] == ["b", "c"]
+        page = page_events(
+            other, "ag", session_id="g", limit=2, before=page["history_page"]["before"]
+        )
+        assert [item["content"] for item in page["items"]] == ["loose 3", "a"]
+    finally:
+        other.close()
+
+
+def test_pages_list_keys_from_the_sequence_index_not_a_table_scan(store):
+    _events(store, [f"c{n}" for n in range(30)])
+    page_events(store, "ag", session_id="g", limit=2)
+    table = store.events
+    scans = []
+
+    class Counting:
+        def __getattr__(self, name):
+            return getattr(table, name)
+
+        def __getitem__(self, key):
+            return table[key]
+
+        def __setitem__(self, key, value):
+            table[key] = value
+
+        def keys(self, *args, **kwargs):
+            scans.append(1)
+            return table.keys(*args, **kwargs)
+
+    store.events = Counting()
+    try:
+        store.append_event("ag", "text", {"content": "newest"})
+        page = page_events(store, "ag", session_id="g", limit=2)
+        assert [item["content"] for item in page["items"]] == ["c29", "newest"]
+        assert scans == []
+    finally:
+        store.events = table

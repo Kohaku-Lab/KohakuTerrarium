@@ -35,6 +35,10 @@ store/
 │   ├── read.py          EventReadMixin          reads, resume normalization, discovery
 │   ├── branch_index.py  BranchIndexMixin        rebuildable per-store branch maxima
 │   ├── key_index.py     rebuildable event-id locators
+│   ├── seq_index.py     rebuildable sequence-ordered key lists (range and reverse reads)
+│   ├── digest.py        EventDigest             payload-free lineage, job and summary index
+│   ├── digest_store.py  EventDigestMixin        digest load, persistence, sequence reads
+│   ├── paths.py         sharing of equal branch paths across one read
 │   ├── counters.py      counter restore + persistence helpers
 │   ├── flush.py         EventFlushPipeline      batched commit of events + FTS rows
 │   ├── values.py        value iteration over key ranges

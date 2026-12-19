@@ -36,6 +36,7 @@ def index_parent_paths(
     paths: dict[int, tuple[tuple[int, int], ...]] = {}
     latest_by_turn: dict[int, int] = {}
     shared: dict[tuple, tuple] = {}
+    coerced: dict[int, tuple] = {}
     legacy: dict[int, tuple] = {}
     latest_cached_turn: int | None = None
     canonical = True
@@ -48,11 +49,16 @@ def index_parent_paths(
         ):
             canonical = False
             legacy.clear()
-        explicit = _coerce_path(evt.get("parent_branch_path"))
+        raw = evt.get("parent_branch_path")
+        # Readers hand equal paths out as one list, so each is normalized once.
+        explicit = coerced.get(id(raw)) if raw else ()
+        if explicit is None:
+            explicit = _coerce_path(raw)
+            if all(type(t) is int and type(b) is int for t, b in explicit):
+                explicit = shared.setdefault(explicit, explicit)
+            coerced[id(raw)] = explicit
         if isinstance(eid, int):
             if explicit:
-                if all(type(t) is int and type(b) is int for t, b in explicit):
-                    explicit = shared.setdefault(explicit, explicit)
                 paths[eid] = explicit
             elif isinstance(ti, int):
                 path = legacy.get(ti) if canonical else None

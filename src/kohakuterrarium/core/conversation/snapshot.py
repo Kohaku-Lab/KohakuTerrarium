@@ -230,8 +230,11 @@ def _replay_context(
     cutoff: int,
     before_turn: int | None,
     replay: Callable,
+    parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[dict]:
-    live_ids = select_live_event_ids(events, branch_view=selected)
+    live_ids = select_live_event_ids(
+        events, branch_view=selected, parent_paths=parent_paths
+    )
     ancestor_jobs = {
         str(event.get("call_id") or event.get("job_id") or "")
         for event in events
@@ -380,12 +383,15 @@ def prepare_snapshot(
     records: list[dict] | None = None,
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
     keep_delivered_pending: bool = False,
+    replay_without_candidate: bool = True,
 ) -> dict | None:
     """Restore a checkpoint prefix; supplied paths match unchanged raw events and order.
 
     ``keep_delivered_pending`` preserves already-delivered background placeholders
     and repairs unambiguous completed slots in intact exact or continued checkpoints.
     Truncated and divergent views still require replay of pending results.
+    ``replay_without_candidate=False`` returns None when no checkpoint qualifies,
+    instead of replaying the events after a context cutoff.
     """
     if records is None:
         records = load_records(store, namespace)
@@ -567,7 +573,7 @@ def prepare_snapshot(
             }
         )
     if not candidates:
-        if not repairs:
+        if not repairs or not replay_without_candidate:
             return None
         _, _, cutoff, record = max(repairs, key=lambda repair: repair[:2])
         messages = [
@@ -575,7 +581,9 @@ def prepare_snapshot(
             for message in record["messages"]
             if message["role"] == "system"
         ]
-        messages.extend(_replay_context(events, selected, cutoff, before_turn, replay))
+        messages.extend(
+            _replay_context(events, selected, cutoff, before_turn, replay, parent_paths)
+        )
         return {
             "messages": messages,
             "compact_state": replayed_compact_state(messages),

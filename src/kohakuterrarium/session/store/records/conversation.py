@@ -53,6 +53,7 @@ class ConversationRecordsMixin:
             compact_state=compact_state,
             preserve_other_paths=preserve_other_paths,
         )
+        self.persist_digest(agent)
 
     def load_branch_snapshot(
         self, agent: str, branch_view: dict[int, int]
