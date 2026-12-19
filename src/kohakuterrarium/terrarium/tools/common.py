@@ -21,7 +21,9 @@ def err(message: str) -> ToolResult:
 
 
 def ok(payload: dict[str, Any]) -> ToolResult:
-    return ToolResult(output=json.dumps(payload, default=str), exit_code=0)
+    return ToolResult(
+        output=json.dumps(payload, default=str, ensure_ascii=False), exit_code=0
+    )
 
 
 def missing_channel_error(

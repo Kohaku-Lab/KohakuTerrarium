@@ -241,7 +241,7 @@ class TestGroupStatusBehaviour:
 
             env = t._environments[root.graph_id]
             ch = env.shared_channels.get("chat")
-            await ch.send(ChannelMessage(sender="root", content="hi"))
+            await ch.send(ChannelMessage(sender="root", content="你好，世界"))
             tool = status_mod.GroupStatusTool()
             result = await tool._execute(
                 {"include_history": True, "history_limit": 5},
@@ -250,7 +250,10 @@ class TestGroupStatusBehaviour:
             body = _parse(result)
             chat = next(c for c in body["channels"] if c["name"] == "chat")
             assert chat["history"]
-            assert chat["history"][0]["content"] == "hi"
+            assert chat["history"][0]["content"] == "你好，世界"
+            # The model reads the raw text, so it must not be \u-escaped.
+            assert "你好，世界" in result.output
+            assert "\\u" not in result.output
         finally:
             await t.shutdown()
 
