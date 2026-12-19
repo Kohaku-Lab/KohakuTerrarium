@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
@@ -28,7 +27,8 @@ from kohakuterrarium.api.routes.persistence.preflight_metadata import (
     read_local_preflight,
 )
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
-    ResumeFlight,
+    answer_operation,
+    read_operation,
     resume_coordinator,
     session_coordination_key,
 )
@@ -76,9 +76,6 @@ from kohakuterrarium.terrarium.resume.resume import prepare_resume_workspace
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
-
-# How long a non-waiting request holds on for a resume that is about to finish.
-FLIGHT_GRACE_SECONDS = 1.0
 
 
 class WorkspacePreflightRequest(BaseModel):
@@ -280,10 +277,7 @@ async def resume_session(
     ``operation=<id>`` reads on until it returns the result or the failure.
     """
     if operation is not None:
-        flight = resume_coordinator.find(operation)
-        if flight is None:
-            raise HTTPException(status_code=404, detail="Unknown resume operation")
-        return await _flight_response(flight)
+        return await answer_operation(read_operation(operation))
     body = req or ResumeRequest()
     if body.pwd is not None and body.workspace_overrides:
         raise HTTPException(
@@ -319,15 +313,7 @@ async def resume_session(
         raise
     if wait:
         return await asyncio.shield(flight.task)
-    return await _flight_response(flight)
-
-
-async def _flight_response(flight: ResumeFlight):
-    """The operation's result once it has one, else a 202 with its progress."""
-    await asyncio.wait({flight.task}, timeout=FLIGHT_GRACE_SECONDS)
-    if not flight.task.done():
-        return JSONResponse(status_code=202, content=flight.status())
-    return flight.task.result()
+    return await answer_operation(flight)
 
 
 async def _resume_session(

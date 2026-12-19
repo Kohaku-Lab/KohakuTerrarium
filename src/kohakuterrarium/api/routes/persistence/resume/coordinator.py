@@ -1,6 +1,8 @@
 """Per-session coordination for idempotent resume requests."""
 
 import asyncio
+import functools
+import inspect
 import os
 import time
 from collections.abc import Awaitable, Callable
@@ -8,6 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 from uuid import uuid4
+
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -163,3 +168,60 @@ class ResumeCoordinator:
 
 
 resume_coordinator = ResumeCoordinator()
+
+# How long a non-waiting request holds on for an operation about to finish.
+GRACE_SECONDS = 1.0
+
+
+async def answer_operation(flight: ResumeFlight) -> object:
+    """The operation's result once it has one, else a 202 with its progress."""
+    await asyncio.wait({flight.task}, timeout=GRACE_SECONDS)
+    if not flight.task.done():
+        return JSONResponse(status_code=202, content=flight.status())
+    return flight.task.result()
+
+
+def read_operation(operation: str) -> ResumeFlight:
+    """The operation a client is following; 404 when it is not known here."""
+    flight = resume_coordinator.find(operation)
+    if flight is None:
+        raise HTTPException(status_code=404, detail="Unknown operation")
+    return flight
+
+
+def detachable(handler: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[T]]:
+    """Let a client start ``handler`` without waiting for it to finish.
+
+    The route gains two query parameters. ``wait=false`` runs the handler on
+    after the response: a 202 carries an operation id, and the same request
+    with ``operation=<id>`` reads on until it returns the handler's result or
+    raises its failure. Without either, the handler runs as before.
+    """
+    signature = inspect.signature(handler)
+    extra = [
+        inspect.Parameter(
+            "wait", inspect.Parameter.KEYWORD_ONLY, default=True, annotation=bool
+        ),
+        inspect.Parameter(
+            "operation",
+            inspect.Parameter.KEYWORD_ONLY,
+            default=None,
+            annotation=str | None,
+        ),
+    ]
+
+    @functools.wraps(handler)
+    async def route(*args, wait: bool = True, operation: str | None = None, **kwargs):
+        if operation is not None:
+            return await answer_operation(read_operation(operation))
+        if wait:
+            return await handler(*args, **kwargs)
+        flight = resume_coordinator.start(
+            f"detached:{uuid4().hex}", lambda: handler(*args, **kwargs)
+        )
+        return await answer_operation(flight)
+
+    route.__signature__ = signature.replace(  # type: ignore[attr-defined]
+        parameters=[*signature.parameters.values(), *extra]
+    )
+    return route

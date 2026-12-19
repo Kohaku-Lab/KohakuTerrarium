@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import api, { RESUME_POLL_MS, sessionAPI } from "@/utils/api"
+import api, { OPERATION_POLL_MS, RESUME_POLL_MS, agentAPI, sessionAPI } from "@/utils/api"
 import { resumeLabel, resumeProgress } from "@/utils/resumeProgress"
 
 const originalAdapter = api.defaults.adapter
@@ -9,7 +9,12 @@ const originalAdapter = api.defaults.adapter
 function script(responses) {
   const requests = []
   api.defaults.adapter = async (config) => {
-    requests.push({ url: config.url, params: config.params, timeout: config.timeout })
+    requests.push({
+      method: config.method,
+      url: config.url,
+      params: config.params,
+      timeout: config.timeout,
+    })
     const next = responses.shift()
     if (typeof next === "function") return next(config)
     return { data: next.data, status: next.status, statusText: "", headers: {}, config }
@@ -33,7 +38,7 @@ describe("sessionAPI.resume", () => {
     const requests = script([{ status: 200, data: { instance_id: "sid" } }])
     await expect(sessionAPI.resume("s1")).resolves.toEqual({ instance_id: "sid" })
     expect(requests).toEqual([
-      { url: "/api/sessions/s1/resume", params: { wait: false }, timeout: 0 },
+      { method: "post", url: "/api/sessions/s1/resume", params: { wait: false }, timeout: 0 },
     ])
     expect(resumeProgress.s1).toBeUndefined()
   })
@@ -94,5 +99,50 @@ describe("sessionAPI.resume", () => {
     await vi.advanceTimersByTimeAsync(RESUME_POLL_MS * 7)
     await outcome
     expect(requests).toHaveLength(7)
+  })
+})
+
+describe("requests that may outlast one response", () => {
+  it("follows a slow delete to its result instead of timing out", async () => {
+    const requests = script([
+      { status: 202, data: { status: "running", operation: "op9", phase: "starting" } },
+      { status: 200, data: { status: "deleted" } },
+    ])
+    const result = sessionAPI.delete("s1")
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_MS)
+    await result
+    expect(requests).toEqual([
+      { method: "delete", url: "/api/sessions/s1", params: { wait: false }, timeout: 0 },
+      { method: "delete", url: "/api/sessions/s1", params: { operation: "op9" }, timeout: 30000 },
+    ])
+  })
+
+  it("starts an agent once and reports the server's refusal", async () => {
+    const refused = (config) => {
+      throw Object.assign(new Error("bad"), {
+        config,
+        response: { status: 400, data: { detail: "no such config" } },
+      })
+    }
+    const requests = script([
+      { status: 202, data: { status: "running", operation: "op3", phase: "starting" } },
+      refused,
+    ])
+    const outcome = expect(agentAPI.create("cfg", "/tmp")).rejects.toMatchObject({
+      response: { status: 400 },
+    })
+    await vi.advanceTimersByTimeAsync(OPERATION_POLL_MS)
+    await outcome
+    expect(requests.map((request) => [request.method, request.params])).toEqual([
+      ["post", { wait: false }],
+      ["post", { operation: "op3" }],
+    ])
+  })
+
+  it("leaves a quick request on the default deadline", async () => {
+    const requests = script([{ status: 200, data: {} }])
+    await sessionAPI.getActive("s1")
+    expect(requests[0].timeout).toBe(30000)
+    expect(requests[0].params).toBeUndefined()
   })
 })

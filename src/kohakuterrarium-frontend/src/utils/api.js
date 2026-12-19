@@ -78,34 +78,58 @@ function buildHistoryPageParams({ limit, before, after, history_id, stream } = {
   return params
 }
 
-/** How often a running resume is read again. */
-export const RESUME_POLL_MS = 1000
-// Consecutive failed reads a running resume survives before it is reported lost.
-const RESUME_POLL_RETRIES = 5
+/** How often a running operation is read again. */
+export const OPERATION_POLL_MS = 1000
+export const RESUME_POLL_MS = OPERATION_POLL_MS
+// Consecutive failed reads a running operation survives before it is reported lost.
+const OPERATION_POLL_RETRIES = 5
 
 /**
- * Start a resume and read it until it ends, reporting progress on the way.
+ * Send a request the server may answer with 202 and read it until it ends.
  * The server keeps the operation running, so no request here has a deadline
- * that a long resume could miss.
+ * that long work could miss. Resolves to the final response.
  */
-async function followResume(sessionName, body, onProgress) {
-  const url = `/sessions/${sessionName}/resume`
-  let response = await api.post(url, body, { params: { wait: false }, timeout: 0 })
+async function followOperation(config, onStatus) {
+  let response = await api.request({
+    ...config,
+    params: { ...config.params, wait: false },
+    timeout: 0,
+  })
   let failures = 0
-  try {
-    while (response.status === 202) {
-      const status = response.data
-      setResumeProgress(sessionName, status)
-      onProgress?.(status)
-      await new Promise((resolve) => setTimeout(resolve, RESUME_POLL_MS))
-      try {
-        response = await api.post(url, body, { params: { operation: status.operation } })
-        failures = 0
-      } catch (err) {
-        // An answer from the server is the resume's own outcome.
-        if (err?.response || ++failures > RESUME_POLL_RETRIES) throw err
-      }
+  while (response.status === 202) {
+    const status = response.data
+    onStatus?.(status)
+    await new Promise((resolve) => setTimeout(resolve, OPERATION_POLL_MS))
+    try {
+      response = await api.request({
+        ...config,
+        params: { ...config.params, operation: status.operation },
+      })
+      failures = 0
+    } catch (err) {
+      // An answer from the server is the operation's own outcome.
+      if (err?.response || ++failures > OPERATION_POLL_RETRIES) throw err
     }
+  }
+  return response
+}
+
+/** Requests whose work may outlast one response: same shape as ``api.post`` / ``api.delete``. */
+export const detached = {
+  post: (url, data, config = {}) => followOperation({ ...config, method: "post", url, data }),
+  delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
+}
+
+/** Start a resume and follow it, showing its progress on the resuming row. */
+async function followResume(sessionName, body, onProgress) {
+  try {
+    const response = await followOperation(
+      { method: "post", url: `/sessions/${sessionName}/resume`, data: body },
+      (status) => {
+        setResumeProgress(sessionName, status)
+        onProgress?.(status)
+      },
+    )
     return response.data
   } finally {
     clearResumeProgress(sessionName)
@@ -288,7 +312,7 @@ export const terrariumAPI = {
     // Lab cluster site — backend defaults to "_host" if absent, so
     // standalone mode is unaffected.
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
-    const { data } = await api.post("/sessions/active/terrariums", body)
+    const { data } = await detached.post("/sessions/active/terrariums", body)
     return data
   },
 
@@ -312,7 +336,7 @@ export const terrariumAPI = {
   },
 
   async stop(id) {
-    await api.delete(`/sessions/active/terrariums/${id}`)
+    await detached.delete(`/sessions/active/terrariums/${id}`)
   },
 
   /** @returns {Promise<object[]>} */
@@ -594,7 +618,7 @@ export const agentAPI = {
     if (pwd) body.pwd = pwd
     if (name) body.name = name
     if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
-    const { data } = await api.post("/sessions/active/agents", body)
+    const { data } = await detached.post("/sessions/active/agents", body)
     return data
   },
 
@@ -627,7 +651,7 @@ export const agentAPI = {
   },
 
   async stop(id) {
-    await api.delete(`/sessions/active/agents/${id}`)
+    await detached.delete(`/sessions/active/agents/${id}`)
   },
 
   /** Regenerate the last assistant response.
@@ -866,12 +890,12 @@ export const sessionAPI = {
   },
 
   async stopActive(id) {
-    await api.delete(`/sessions/active/${encodeTarget(id)}`)
+    await detached.delete(`/sessions/active/${encodeTarget(id)}`)
   },
 
   /** Add a creature from a config path into a running session. */
   async addCreature(id, { name, configPath, listenChannels = [], sendChannels = [] }) {
-    const { data } = await api.post(`/sessions/active/${encodeTarget(id)}/creatures`, {
+    const { data } = await detached.post(`/sessions/active/${encodeTarget(id)}/creatures`, {
       name,
       config_path: configPath,
       listen_channels: listenChannels,
@@ -882,7 +906,7 @@ export const sessionAPI = {
 
   /** Remove one creature from a running session; the graph may split. */
   async removeCreature(id, creatureId) {
-    const { data } = await api.delete(
+    const { data } = await detached.delete(
       `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}`,
     )
     return data
@@ -896,7 +920,7 @@ export const sessionAPI = {
   },
 
   async endConversation(conversationId) {
-    const { data } = await api.post(`/sessions/open/${encodeTarget(conversationId)}/end`)
+    const { data } = await detached.post(`/sessions/open/${encodeTarget(conversationId)}/end`)
     return data
   },
 
@@ -1069,7 +1093,7 @@ export const sessionAPI = {
   },
 
   async delete(sessionName) {
-    const { data } = await api.delete(`/sessions/${sessionName}`)
+    const { data } = await detached.delete(`/sessions/${sessionName}`)
     return data
   },
 
@@ -1103,7 +1127,7 @@ export const sessionAPI = {
   },
 
   async retryRestore(path) {
-    const { data } = await api.post("/sessions/restore-state/retry", { path })
+    const { data } = await detached.post("/sessions/restore-state/retry", { path })
     return data
   },
 

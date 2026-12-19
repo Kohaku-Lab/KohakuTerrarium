@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
+    detachable,
     resume_coordinator,
 )
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
@@ -83,6 +84,7 @@ async def _run_lifecycle_action(
 
 
 @router.post("/creature")
+@detachable
 async def create_creature_session(
     req: CreaturePayload, service: TerrariumService = Depends(get_service)
 ):
@@ -105,6 +107,7 @@ async def create_creature_session(
 
 
 @router.post("/terrarium")
+@detachable
 async def create_terrarium_session(
     req: TerrariumCreate, service: TerrariumService = Depends(get_service)
 ):
@@ -128,6 +131,7 @@ async def create_terrarium_session(
 
 
 @router.post("/agents")
+@detachable
 async def create_agent_compat(
     req: AgentCreate, service: TerrariumService = Depends(get_service)
 ):
@@ -153,6 +157,7 @@ async def create_agent_compat(
 
 
 @router.post("/terrariums")
+@detachable
 async def create_terrarium_compat(
     req: TerrariumCreate, service: TerrariumService = Depends(get_service)
 ):
@@ -237,6 +242,7 @@ async def _resolve_session(service: TerrariumService, identifier: str):
 
 
 @router.delete("/agents/{creature_id}")
+@detachable
 async def stop_creature_by_id(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
@@ -258,6 +264,7 @@ async def stop_creature_by_id(
 
 
 @router.delete("/terrariums/{session_id}")
+@detachable
 async def stop_terrarium_session(
     session_id: str,
     service: TerrariumService = Depends(get_service),
@@ -352,6 +359,7 @@ async def get_active_session(
 
 
 @router.post("/{session_id}/end")
+@detachable
 async def end_active_session(
     session_id: str,
     service: TerrariumService = Depends(get_service),
@@ -371,6 +379,7 @@ async def end_active_session(
 
 
 @router.delete("/{session_id}")
+@detachable
 async def stop_active_session(
     session_id: str,
     service: TerrariumService = Depends(get_service),
@@ -401,6 +410,7 @@ async def list_session_creatures(
 
 
 @router.post("/{session_id}/creatures")
+@detachable
 async def add_session_creature(
     session_id: str, req: CreatureAdd, service: TerrariumService = Depends(get_service)
 ):
@@ -440,6 +450,7 @@ async def add_session_creature(
 
 
 @router.post("/{session_id}/recipes")
+@detachable
 async def apply_session_recipe(
     session_id: str, req: RecipeApply, service: TerrariumService = Depends(get_service)
 ):
@@ -455,6 +466,7 @@ async def apply_session_recipe(
 
 
 @router.delete("/{session_id}/creatures/{creature_id}")
+@detachable
 async def remove_session_creature(
     session_id: str, creature_id: str, service: TerrariumService = Depends(get_service)
 ):

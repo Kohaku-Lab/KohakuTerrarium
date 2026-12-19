@@ -5,7 +5,7 @@
  * `steps.slice(index)` and that `createdId` back resumes where it stopped.
  */
 
-import api from "@/utils/api"
+import api, { detached } from "@/utils/api"
 
 import { NEW } from "./addPlan"
 
@@ -22,7 +22,7 @@ export const addApi = {
     return data
   },
   async addCreature(sid, body) {
-    const { data } = await api.post(`/sessions/active/${enc(sid)}/creatures`, body)
+    const { data } = await detached.post(`/sessions/active/${enc(sid)}/creatures`, body)
     return data
   },
   async addOutput(sid, from, to) {
@@ -43,7 +43,7 @@ export const addApi = {
     return data
   },
   async applyRecipe(sid, configPath) {
-    const { data } = await api.post(`/sessions/active/${enc(sid)}/recipes`, {
+    const { data } = await detached.post(`/sessions/active/${enc(sid)}/recipes`, {
       config_path: configPath,
     })
     return data

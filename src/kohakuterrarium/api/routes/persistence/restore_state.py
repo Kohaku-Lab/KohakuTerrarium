@@ -10,6 +10,10 @@ from pydantic import BaseModel
 
 from kohakuterrarium.session import run_state
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, service_resolver
+from kohakuterrarium.api.routes.persistence.resume.coordinator import (
+    detachable,
+    resume_coordinator,
+)
 from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import restore_row
 
@@ -43,7 +47,15 @@ async def restore_state(request: Request) -> dict:
 
 
 @router.post("/restore-state/retry")
+@detachable
 async def retry_restore(target: RestoreTarget, request: Request) -> dict:
+    """Resume one row again; requests for a row already being retried share it."""
+    return await resume_coordinator.run(
+        f"restore:{path_key(target.path)}", lambda: _retry_restore(target, request)
+    )
+
+
+async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
     registry = live_sessions()
     row = registry.get(target.path)
     if row is None:

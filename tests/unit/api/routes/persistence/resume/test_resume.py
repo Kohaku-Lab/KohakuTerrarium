@@ -14,6 +14,9 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
+from kohakuterrarium.api.routes.persistence.resume import (
+    coordinator as coordinator_mod,
+)
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.routes.persistence.resume.request import canonical_resume_path
 from kohakuterrarium.core.config.load import AgentConfig
@@ -203,7 +206,7 @@ class TestHostResume:
     ):
         path = tmp_path / "big.kohakutr"
         path.write_bytes(b"session")
-        monkeypatch.setattr(resume_mod, "FLIGHT_GRACE_SECONDS", 0.05)
+        monkeypatch.setattr(coordinator_mod, "GRACE_SECONDS", 0.05)
         release = asyncio.Event()
         calls = 0
 
@@ -258,7 +261,7 @@ class TestHostResume:
     ):
         path = tmp_path / "bad.kohakutr"
         path.write_bytes(b"session")
-        monkeypatch.setattr(resume_mod, "FLIGHT_GRACE_SECONDS", 0.05)
+        monkeypatch.setattr(coordinator_mod, "GRACE_SECONDS", 0.05)
         release = asyncio.Event()
 
         async def failing_impl(*args, **kwargs):

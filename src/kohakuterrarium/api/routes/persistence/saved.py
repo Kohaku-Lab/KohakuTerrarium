@@ -33,6 +33,7 @@ from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     session_scope,
@@ -220,6 +221,7 @@ async def _stop_live_session_holders(session_name: str, service: Any) -> None:
 
 
 @router.delete("/{session_name}")
+@detachable
 async def delete_session(
     session_name: str,
     service: Any = Depends(get_service),

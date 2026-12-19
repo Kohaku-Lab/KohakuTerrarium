@@ -15,6 +15,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
+    detachable,
     resume_coordinator,
     session_coordination_key,
 )
@@ -292,6 +293,7 @@ def build_open_session_rows(
 
 
 @router.post("/open/{conversation_id}/end")
+@detachable
 async def end_open_conversation(
     conversation_id: str,
     service: TerrariumService = Depends(get_service),
