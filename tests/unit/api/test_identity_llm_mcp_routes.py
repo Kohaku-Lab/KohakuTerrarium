@@ -38,7 +38,7 @@ class TestMcpRoutes:
         client = TestClient(_app(mcp_mod.router))
         resp = client.get("/mcp")
         assert resp.status_code == 200
-        assert resp.json()["servers"] == [{"name": "s1"}]
+        assert resp.json()["servers"] == [{"name": "s1", "probe_timeout": 25.0}]
 
     def test_upsert(self, monkeypatch):
         captured = []

@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass, field
 
+# How long one APP request waits for its response unless the caller says otherwise.
+DEFAULT_REQUEST_TIMEOUT_SECONDS = 30.0
+
 
 @dataclass(frozen=True)
 class HostConfig:

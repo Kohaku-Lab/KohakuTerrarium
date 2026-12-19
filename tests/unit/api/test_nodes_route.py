@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.api.routes.nodes`."""
 
+import asyncio
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -90,6 +92,36 @@ class TestListNodes:
         body = resp.json()
         w1 = next(n for n in body["nodes"] if n["node_id"] == "w1")
         assert w1["status"] == "unreachable"
+
+    def test_nodes_are_asked_concurrently_and_listed_in_order(self):
+        started: list[str] = []
+
+        class _Gated(_PerNode):
+            """Answers only once every node has been asked."""
+
+            def __init__(self, node_id, creatures):
+                super().__init__(creatures)
+                self._node_id = node_id
+
+            async def list_creatures(self):
+                started.append(self._node_id)
+                for _ in range(200):
+                    if len(started) == 3:
+                        return tuple(self._creatures)
+                    await asyncio.sleep(0.01)
+                raise RuntimeError("the other nodes were never asked")
+
+        nodes = {
+            "_host": _Gated("_host", [_info()]),
+            "w1": _Gated("w1", [_info("a"), _info("b")]),
+            "w2": _Gated("w2", []),
+        }
+        body = _client(_MultiNode(nodes)).get("/nodes").json()
+        assert [(n["node_id"], n["status"], n["creatures"]) for n in body["nodes"]] == [
+            ("_host", "online", 1),
+            ("w1", "online", 2),
+            ("w2", "online", 0),
+        ]
 
 
 # ── node_status ─────────────────────────────────────────────────

@@ -9,7 +9,10 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from kohakuterrarium.laboratory.config import ClientConfig
+from kohakuterrarium.laboratory.config import (
+    DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    ClientConfig,
+)
 from kohakuterrarium.laboratory._internal.app.app import (
     AppMessageError,
     ExtensionHandler,
@@ -232,7 +235,7 @@ class ClientConnector:
         namespace: str,
         type: str,
         body: Any = None,
-        timeout: float = 30.0,
+        timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
     ) -> Any:
         """Send an APP message and await the response.
 

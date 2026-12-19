@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 HOST_NODE = "_host"
@@ -27,7 +28,7 @@ async def call_node_identity(
     type_: str,
     body: dict[str, Any] | None = None,
     *,
-    timeout: float = 30.0,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Invoke a worker's ``studio.identity`` adapter and normalize failures.
 

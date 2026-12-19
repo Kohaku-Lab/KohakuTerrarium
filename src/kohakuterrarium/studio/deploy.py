@@ -23,6 +23,7 @@ from pathlib import Path
 from kohakuterrarium.laboratory.adapters.terrarium.files import (
     MAX_ONESHOT_BYTES,
 )
+from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.utils.logging import get_logger
 
@@ -78,7 +79,7 @@ async def deploy_creature_to_node(
     local_path: str | Path,
     *,
     name: str | None = None,
-    timeout: float = 30.0,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
 ) -> str:
     """Push a creature bundle and return its absolute worker-side path.
 

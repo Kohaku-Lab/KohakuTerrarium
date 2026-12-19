@@ -1,5 +1,6 @@
 """Identity MCP — PATCH / /test / /usage routes."""
 
+import asyncio
 import sys
 
 import pytest
@@ -177,6 +178,34 @@ class TestTest:
         client.patch("/api/settings/mcp/fs", json={"connect_timeout": 3})
         client.post("/api/settings/mcp/fs/test")
         assert seen[-1] == 3
+
+    def test_list_advertises_how_long_the_test_route_can_take(self, client):
+        def advertised():
+            rows = client.get("/api/settings/mcp").json()["servers"]
+            return {row["name"]: row["probe_timeout"] for row in rows}
+
+        assert advertised() == {"fs": 25.0}
+        client.patch("/api/settings/mcp/fs", json={"connect_timeout": 120})
+        assert advertised() == {"fs": 125.0}
+
+    def test_test_route_gives_up_at_the_advertised_limit(self, client, monkeypatch):
+        async def _hang(server):
+            await asyncio.sleep(30)
+
+        monkeypatch.setattr(mcp_mod, "_probe_server", _hang)
+        monkeypatch.setattr(mcp_mod, "_PROBE_GRACE_SECONDS", 0.0)
+        client.patch("/api/settings/mcp/fs", json={"connect_timeout": 0.05})
+        row = client.get("/api/settings/mcp").json()["servers"][0]
+        assert row["probe_timeout"] == 0.05
+        body = client.post("/api/settings/mcp/fs/test").json()
+        assert body["ok"] is False
+        assert body["error"] == "probe timed out after 0.05s"
+        assert body["elapsed_ms"] < 5000
+
+    def test_advertised_limit_is_not_stored(self, client):
+        row = client.get("/api/settings/mcp").json()["servers"][0]
+        client.post("/api/settings/mcp", json=row)
+        assert "probe_timeout" not in mcp_mod.load_servers()[0]
 
     def test_probe_expands_env_vars_but_the_registry_keeps_them_raw(
         self, client, monkeypatch

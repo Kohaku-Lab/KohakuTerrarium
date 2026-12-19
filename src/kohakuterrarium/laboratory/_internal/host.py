@@ -12,7 +12,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.laboratory.config import HostConfig
+from kohakuterrarium.laboratory.config import (
+    DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    HostConfig,
+)
 from kohakuterrarium.laboratory._internal.addressing import AddressDirectory
 from kohakuterrarium.laboratory._internal.app.app import (
     AppMessageError,
@@ -253,7 +256,7 @@ class HostEngine:
         namespace: str,
         type: str,
         body: Any = None,
-        timeout: float = 30.0,
+        timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
     ) -> Any:
         """Send a host-originated APP request and await its response."""
         if to_node not in self._clients:

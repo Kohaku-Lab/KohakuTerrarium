@@ -12,6 +12,9 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
+# How long the host waits on a worker for live billing.
+NODE_USAGE_TIMEOUT_SECONDS = 90.0
+
 
 @router.get("/grok-status")
 async def grok_status(
@@ -32,7 +35,9 @@ async def grok_usage(
     """Return live Grok CLI billing from the node that owns the credentials."""
     if is_host_target(node):
         return await get_usage()
-    return await call_node_identity(service, node, "grok_usage", timeout=90.0)
+    return await call_node_identity(
+        service, node, "grok_usage", timeout=NODE_USAGE_TIMEOUT_SECONDS
+    )
 
 
 __all__ = ["router"]

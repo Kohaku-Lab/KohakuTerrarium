@@ -5,6 +5,7 @@ host as a one-node cluster. Node summaries tolerate unreachable workers so
 operators can still see cluster membership and degraded status.
 """
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -29,26 +30,31 @@ def _multi_node_service(service: TerrariumService):
 
 @router.get("")
 async def list_nodes(service: TerrariumService = Depends(get_service)):
-    """List the host and connected workers with best-effort creature counts."""
+    """List the host and connected workers with best-effort creature counts.
+
+    Nodes are asked concurrently, so the answer takes one request timeout at most.
+    """
     multi = _multi_node_service(service)
     nodes = list(multi.connected_nodes())
-    out: list[dict[str, Any]] = []
-    for node_id in nodes:
-        entry: dict[str, Any] = {
-            "node_id": node_id,
-            "is_host": node_id == "_host",
-            "status": "online",
-        }
-        # A node remains visible when its service call fails; status and a null
-        # count distinguish transient unreachability from cluster removal.
-        try:
-            svc = multi.service_for(node_id)
-            entry["creatures"] = len(await svc.list_creatures())
-        except Exception:
-            entry["creatures"] = None
-            entry["status"] = "unreachable"
-        out.append(entry)
-    return {"nodes": out}
+    return {"nodes": await asyncio.gather(*(_node_entry(multi, n) for n in nodes))}
+
+
+async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:
+    """One node's list row; a failed service call marks it unreachable."""
+    entry: dict[str, Any] = {
+        "node_id": node_id,
+        "is_host": node_id == "_host",
+        "status": "online",
+    }
+    # A node remains visible when its service call fails; status and a null
+    # count distinguish transient unreachability from cluster removal.
+    try:
+        svc = multi.service_for(node_id)
+        entry["creatures"] = len(await svc.list_creatures())
+    except Exception:
+        entry["creatures"] = None
+        entry["status"] = "unreachable"
+    return entry
 
 
 @router.get("/{node_id}/status")

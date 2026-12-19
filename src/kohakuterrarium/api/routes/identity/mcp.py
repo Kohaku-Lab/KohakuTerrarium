@@ -77,8 +77,16 @@ class CreatureRef(BaseModel):
 
 @router.get("/mcp")
 async def list_mcp_servers():
-    """Return all registered MCP server configurations."""
-    return {"servers": load_servers()}
+    """Return all registered MCP server configurations.
+
+    ``probe_timeout`` on each row is the longest its test route can take, in seconds.
+    """
+    return {
+        "servers": [
+            {**server, "probe_timeout": _probe_limit(server)}
+            for server in load_servers()
+        ]
+    }
 
 
 @router.post("/mcp", dependencies=[Depends(verify_admin_token)])
@@ -134,7 +142,7 @@ async def test_mcp_server(name: str) -> MCPTestResult:
     server = find_server(name)
     if server is None:
         raise HTTPException(404, f"MCP server not found: {name}")
-    limit = _probe_timeout(server) + _PROBE_GRACE_SECONDS
+    limit = _probe_limit(server)
     start = time.monotonic()
     try:
         result = await asyncio.wait_for(_probe_server(server), timeout=limit)
@@ -197,6 +205,11 @@ def _probe_timeout(server: dict[str, Any]) -> float:
     except (TypeError, ValueError):
         value = 0.0
     return value if value > 0 else float(DEFAULT_MCP_CONNECT_TIMEOUT)
+
+
+def _probe_limit(server: dict[str, Any]) -> float:
+    """Return how long the test route waits on this entry before giving up."""
+    return _probe_timeout(server) + _PROBE_GRACE_SECONDS
 
 
 def _probe_error_text(error: BaseException) -> str:

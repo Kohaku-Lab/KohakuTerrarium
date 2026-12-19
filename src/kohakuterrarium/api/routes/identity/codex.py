@@ -34,6 +34,9 @@ router = APIRouter()
 # module-level value also permits shorter test intervals.
 HEARTBEAT_INTERVAL = 15.0
 
+# How long the host waits on a worker for an interactive login.
+NODE_LOGIN_TIMEOUT_SECONDS = 300.0
+
 
 @router.post("/codex-login", dependencies=[Depends(verify_admin_token)])
 async def codex_login(
@@ -48,7 +51,9 @@ async def codex_login(
             raise HTTPException(500, f"Codex login failed: {e}") from e
     # Worker login waits for interactive OAuth completion, so it requires a
     # longer cross-node request timeout than ordinary identity operations.
-    return await call_node_identity(service, node, "codex_login", timeout=300.0)
+    return await call_node_identity(
+        service, node, "codex_login", timeout=NODE_LOGIN_TIMEOUT_SECONDS
+    )
 
 
 @router.post(

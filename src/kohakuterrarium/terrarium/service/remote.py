@@ -36,6 +36,7 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     InvalidRequestError,
 )
+from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -205,7 +206,7 @@ class RemoteTerrariumService(
         target_node: str,
         *,
         demux: StreamDemux,
-        request_timeout: float = 30.0,
+        request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
     ) -> None:
         self._sender = sender
         self._target_node = target_node
