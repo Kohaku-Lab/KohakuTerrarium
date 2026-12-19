@@ -1854,10 +1854,31 @@ class TestTerrariumIntegration:
         # — the freshly-opened branch_id lets the frontend's <N/M>
         # navigator promote before the post-turn resync lands. ``False``
         # is reserved for refused edits.
-        regen = await service.regenerate("writer")
+        # A message sent in the same instant waits behind each rerun and then
+        # runs once as its own turn.
+        writer = engine.get_creature("writer").agent
+        asked = len(writer.llm.call_log)
+        turn = writer._turn_index
+        regen, _ = await asyncio.gather(
+            service.regenerate("writer"),
+            service.inject_input("writer", "sent during the rerun"),
+        )
         assert regen["status"] == "completed"
-        assert isinstance(regen["turn_index"], int) and regen["turn_index"] >= 1
-        assert isinstance(regen["branch_id"], int) and regen["branch_id"] >= 1
+        assert (regen["turn_index"], regen["branch_id"]) == (turn, 2)
+        assert [log[-1]["content"] for log in writer.llm.call_log[asked:]] == [
+            "hello writer",
+            "sent during the rerun",
+        ]
+        edited_tail, _ = await asyncio.gather(
+            service.edit_message("writer", -1, "edited tail", turn_index=turn + 1),
+            service.inject_input("writer", "sent during the edit"),
+        )
+        assert (edited_tail["turn_index"], edited_tail["branch_id"]) == (turn + 1, 2)
+        assert edited_tail["parent_branch_path"][-1] == [turn, 2]
+        assert [log[-1]["content"] for log in writer.llm.call_log[asked + 2 :]] == [
+            "edited tail",
+            "sent during the edit",
+        ]
         # find the user message index to edit (the "hello writer" turn).
         hist2 = await service.chat_history("writer")
         user_idx = next(

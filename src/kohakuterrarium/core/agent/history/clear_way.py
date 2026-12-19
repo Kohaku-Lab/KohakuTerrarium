@@ -3,7 +3,8 @@
 Interrupts the active turn, cancels or waits out jobs and compaction, then
 lets the mutation install its rerun envelope at the inbox front so the rerun
 runs before every queued event. The default ``on_busy="reject"`` behaviour
-lives in :mod:`core.agent.history.messages`.
+lives in :mod:`core.agent.history.messages` and shares the consumer hold
+defined here.
 """
 
 import asyncio
