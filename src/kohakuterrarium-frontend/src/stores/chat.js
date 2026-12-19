@@ -728,7 +728,47 @@ function _pathMatches(path, selected, beforeTurn = Infinity) {
   return true
 }
 
+// Answers derived from one cached event array, kept until it is replaced or changes length.
+const _eventAnswers = new WeakMap()
+const EVENT_ANSWER_LIMIT = 64
+
+/** ``compute()`` for ``key``, computed once per cached event array. */
+function _answerForEvents(events, key, compute) {
+  if (!Array.isArray(events)) return compute()
+  let cache = _eventAnswers.get(events)
+  if (!cache || cache.length !== events.length) {
+    cache = { length: events.length, answers: new Map() }
+    _eventAnswers.set(events, cache)
+  }
+  if (cache.answers.has(key)) return cache.answers.get(key)
+  const answer = compute()
+  if (cache.answers.size >= EVENT_ANSWER_LIMIT) cache.answers.clear()
+  cache.answers.set(key, answer)
+  return answer
+}
+
+/** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
+  const key = `ancestors:${turnIndex}:${branchId}:${JSON.stringify(view || {})}:${JSON.stringify(fallbackPath || [])}`
+  return _answerForEvents(events, key, () =>
+    _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath),
+  )
+}
+
+/** The highest branch id recorded for ``turnIndex``, or 0. */
+function _latestRecordedBranch(events, turnIndex) {
+  return _answerForEvents(events, `latest:${turnIndex}`, () => {
+    let latest = 0
+    for (const evt of events) {
+      if (evt?.turn_index === turnIndex && typeof evt?.branch_id === "number") {
+        if (evt.branch_id > latest) latest = evt.branch_id
+      }
+    }
+    return latest
+  })
+}
+
+function _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
   const parentPaths = _indexParentPaths(events || [])
   const selected = _resolveSelectedBranches(events || [], parentPaths, view)
   const anchor = events?.find(
@@ -4916,12 +4956,7 @@ const _chatStoreOptions = {
       // for this turn IS what the user sees by default.
       const cached = this.eventsByTab[tab]
       if (cached) {
-        let latest = 0
-        for (const evt of cached) {
-          if (evt?.turn_index === ft && typeof evt?.branch_id === "number") {
-            if (evt.branch_id > latest) latest = evt.branch_id
-          }
-        }
+        const latest = _latestRecordedBranch(cached, ft)
         if (latest > 0) return latest === fb
       }
       return true
