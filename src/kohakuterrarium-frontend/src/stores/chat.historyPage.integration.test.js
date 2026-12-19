@@ -705,17 +705,30 @@ describe("paged history consumers", () => {
       result: "file body",
     })
     expect(tool.status).toBe("done")
+    // The reply goes on live in this same row, part way through a block.
+    row._streaming = true
+    chat._onMessage({ type: "text", source: "root", content: "<ui><card>" })
+    const live = row.parts.at(-1)
+    expect(live).toMatchObject({ type: "text", content: "<ui><card>", _streaming: true })
+    const shown = [...row.parts]
 
     await chat.prefetchOlderHistory("root")
     expect(chat.materializeOlderHistory("root").applied).toBe(true)
     const rows = chat.messagesByTab.root
     expect(rows.map((message) => message.role)).toEqual(["user", "assistant"])
     expect(rows[1]).toBe(row)
-    // The earlier text of the turn now leads the row; the tool keeps its live result.
+    // The earlier text of the turn now leads the row; what it showed is untouched.
     expect(row.parts[0]).toMatchObject({ type: "text", content: "19" })
+    expect(row.parts.slice(1)).toEqual(shown)
+    expect(row.parts.slice(1).every((part, index) => part === shown[index])).toBe(true)
     expect(row.parts.filter((part) => part.type === "tool")).toEqual([tool])
     expect(tool.status).toBe("done")
     expect(chat.runningJobs.job).toBeUndefined()
+    // The block finishes in the part it began in.
+    chat._onMessage({ type: "text", source: "root", content: "</card></ui>" })
+    expect(row.parts.at(-1)).toBe(live)
+    expect(live.content).toBe("<ui><card></card></ui>")
+    expect(live._streaming).toBe(true)
   })
 
   it("leaves the screen alone when its rows are not in the longer history", async () => {

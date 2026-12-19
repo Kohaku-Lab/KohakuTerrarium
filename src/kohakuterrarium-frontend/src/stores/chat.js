@@ -440,10 +440,32 @@ function _indexMsgToolsInto(idx, msg) {
 /** Give ``row`` the longer history ``fresh`` holds for it. Parts the row
  *  already shows stay as they are, since live frames may have updated them. */
 function _extendRowUpward(row, fresh) {
-  const shown = new Map()
-  for (const part of row.parts || []) if (part?.id != null) shown.set(part.id, part)
-  const parts = (fresh.parts || []).map((part) => (part?.id != null && shown.get(part.id)) || part)
-  Object.assign(row, fresh, { parts })
+  const shown = row.parts || []
+  const longer = fresh.parts || []
+  const ids = new Map()
+  longer.forEach((part, index) => {
+    if (part?.id != null) ids.set(part.id, index)
+  })
+  const at = shown.findIndex((part) => part?.id != null && ids.has(part.id))
+  // Without a shared part the two rows cannot be lined up; the row stays as it is.
+  if (at < 0) return
+  const lead = ids.get(shown[at].id) - at
+  if (lead < 0) return
+  const first = shown[0]
+  const whole = longer[lead]
+  // A text cut by the page boundary gets its beginning back.
+  if (
+    first?.type === "text" &&
+    !first._streaming &&
+    whole?.type === "text" &&
+    whole.content.length > first.content.length &&
+    whole.content.endsWith(first.content)
+  ) {
+    first.content = whole.content
+  }
+  if (lead > 0) row.parts = [...longer.slice(0, lead), ...shown]
+  const keys = new Set([...(fresh._historyKeys || []), ...(row._historyKeys || [])])
+  if (keys.size) row._historyKeys = [...keys]
 }
 
 function _mergeMessageInPlace(oldMsg, freshMsg) {
@@ -7551,7 +7573,7 @@ const _chatStoreOptions = {
       )
       if (at < 0) return false
       // A turn cut by the page boundary continues upward inside its own row.
-      if (!anchor._streaming) _extendRowUpward(anchor, fresh[at])
+      _extendRowUpward(anchor, fresh[at])
       if (prepared) {
         const optimistic = (this.eventsByTab[tab] || []).filter((event) => event?._optimistic)
         this._setEvents(tab, [...prepared.events, ...optimistic])
