@@ -20,6 +20,7 @@ from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent.turn.startup_output import startup_work_running
 from kohakuterrarium.core.config.load import (
     AgentConfig,
     build_agent_config,
@@ -34,7 +35,7 @@ from kohakuterrarium.core.token_ledger import (
     model_context_window,
     token_snapshot,
 )
-from kohakuterrarium.core.turn import AgentEventStream, TurnResult
+from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
@@ -55,6 +56,19 @@ RESTORATION_RESTORING = "restoring"
 RESTORATION_STARTED = "started"
 RESTORATION_STARTUP_SETTLED = "startup_settled"
 RESTORATION_READY = "restoration_ready"
+
+
+def _consume_task_exception(task: "asyncio.Task[Any]") -> None:
+    if not task.cancelled():
+        task.exception()
+
+
+async def _inject_with_capture(agent: Any, message: Any, reply: ReplyCapture) -> None:
+    try:
+        await agent.inject_input(message, source="chat", capture=reply)
+    except BaseException:
+        reply.close()
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -544,13 +558,25 @@ class Creature:
     async def chat(self, message: str | list[dict]) -> AsyncIterator[str]:
         """Inject ``message`` and stream the agent's text response.
 
-        Yields chunks until the agent finishes processing the input.
+        Yields chunks until the reply is complete: the turn the message opens
+        or joins through its end, including later rounds that answer it, and
+        any command continuation the input runs. Background work the turn
+        dispatches reports in later turns that do not belong to this chat.
         Used by HTTP / WS chat endpoints and by tests.
         """
         self._ensure_chat_pipe()
+        if isinstance(self.agent, Agent):
+            reply = ReplyCapture()
+            inject_task = asyncio.create_task(
+                _inject_with_capture(self.agent, message, reply)
+            )
+            inject_task.add_done_callback(_consume_task_exception)
+            while (chunk := await reply.chunks.get()) is not None:
+                yield chunk
+            await inject_task
+            return
         q = self._output_queue
         assert q is not None
-        # Drop any stale chunks from before this turn.
         while not q.empty():
             try:
                 q.get_nowait()
@@ -559,15 +585,20 @@ class Creature:
         inject_task = asyncio.create_task(
             self.agent.inject_input(message, source="chat")
         )
+        inject_task.add_done_callback(_consume_task_exception)
         while not inject_task.done():
-            try:
-                chunk = await asyncio.wait_for(q.get(), timeout=0.1)
-            except asyncio.TimeoutError:
+            getter = asyncio.create_task(q.get())
+            done, _ = await asyncio.wait(
+                {getter, inject_task}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if getter in done:
+                chunk = getter.result()
+                if chunk is None:
+                    break
+                yield chunk
                 continue
-            if chunk is None:
-                break
-            yield chunk
-        # Drain anything that landed after the inject completed.
+            getter.cancel()
+            await asyncio.gather(getter, return_exceptions=True)
         while not q.empty():
             try:
                 chunk = q.get_nowait()
@@ -579,15 +610,15 @@ class Creature:
         await inject_task
 
     def _ensure_chat_pipe(self) -> None:
-        """Lazily wire the agent's output handler to our queue."""
+        """Lazily wire a non-Agent stand-in's output handler to our queue."""
         if self._output_queue is None:
             self._output_queue = asyncio.Queue()
-        if not self._chat_handler_installed:
+        if not self._chat_handler_installed and not isinstance(self.agent, Agent):
             self.agent.set_output_handler(self._on_output_chunk)
             self._chat_handler_installed = True
 
     def _on_output_chunk(self, text: str) -> None:
-        if self._output_queue is None:
+        if self._output_queue is None or startup_work_running(self.agent):
             return
         self._output_queue.put_nowait(text)
 

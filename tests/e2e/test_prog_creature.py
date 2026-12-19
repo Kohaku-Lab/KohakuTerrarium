@@ -53,6 +53,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.mcp_server.config import MCPToolsConfig
 from kohakuterrarium.mcp_server.runtime import ToolRuntime
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -420,8 +421,16 @@ class TestProgCreatureJourney:
             assert agent.llm.call_count == 4
 
             # ---- milestone 4: sub-agent dispatch routes back ---------
-            out4 = await _drain_chat(creature, "delegate the survey")
-            assert "summary: sub-agent reported back" in out4
+            await _drain_chat(creature, "delegate the survey")
+            # The background sub-agent reports in a follow-up turn that may
+            # land after chat() returns.
+            await wait_until(
+                lambda: "summary: sub-agent reported back" in _assistant_text(agent)
+                and not agent.is_processing,
+                timeout=10,
+                what="the sub-agent's follow-up turn",
+            )
+            assert "summary: sub-agent reported back" in _assistant_text(agent)
             # The sub-agent's own LLM output reached the parent
             # conversation as a tool-result message.
             assert "explored:done" in _convo_text(agent)
