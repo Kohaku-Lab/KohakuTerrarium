@@ -17,6 +17,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.resume.target import reject_retired_writer
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
@@ -30,12 +31,14 @@ def open_store_with_migration(
     path in failures. Live resumes may request a writer lock; preview consumers
     remain lock-free.
     """
+    report_progress("opening")
     try:
         resolved = ensure_latest_version(session_path)
     except Exception as exc:
         raise RuntimeError(
             f"Failed to migrate session at {session_path}: {exc}"
         ) from exc
+    report_progress("loading")
     if str(resolved) != str(session_path):
         logger.info(
             "Session auto-migrated before resume",

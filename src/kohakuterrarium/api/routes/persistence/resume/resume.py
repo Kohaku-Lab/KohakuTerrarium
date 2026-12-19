@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
@@ -27,6 +28,7 @@ from kohakuterrarium.api.routes.persistence.preflight_metadata import (
     read_local_preflight,
 )
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
+    ResumeFlight,
     resume_coordinator,
     session_coordination_key,
 )
@@ -74,6 +76,9 @@ from kohakuterrarium.terrarium.resume.resume import prepare_resume_workspace
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
+
+# How long a non-waiting request holds on for a resume that is about to finish.
+FLIGHT_GRACE_SECONDS = 1.0
 
 
 class WorkspacePreflightRequest(BaseModel):
@@ -263,10 +268,22 @@ async def resume_session(
     session_name: str,
     request: Request,
     req: ResumeRequest | None = None,
+    wait: bool = True,
+    operation: str | None = None,
     session_dir: Path = Depends(resolve_request_session_dir),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
 ):
-    """Share one canonical in-flight resume and reject conflicting intents."""
+    """Share one canonical in-flight resume and reject conflicting intents.
+
+    With ``wait=false`` the resume runs on after the response: a 202 carries
+    the operation id and its progress, and the same request with
+    ``operation=<id>`` reads on until it returns the result or the failure.
+    """
+    if operation is not None:
+        flight = resume_coordinator.find(operation)
+        if flight is None:
+            raise HTTPException(status_code=404, detail="Unknown resume operation")
+        return await _flight_response(flight)
     body = req or ResumeRequest()
     if body.pwd is not None and body.workspace_overrides:
         raise HTTPException(
@@ -284,7 +301,7 @@ async def resume_session(
     key = await asyncio.to_thread(session_coordination_key, path, session_dir)
     intent = _resume_intent(body)
     try:
-        return await resume_coordinator.run(
+        flight = resume_coordinator.start(
             key,
             lambda: _resume_session(
                 session_name,
@@ -300,6 +317,17 @@ async def resume_session(
         if "conflicting resume request" in str(exc):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         raise
+    if wait:
+        return await asyncio.shield(flight.task)
+    return await _flight_response(flight)
+
+
+async def _flight_response(flight: ResumeFlight):
+    """The operation's result once it has one, else a 202 with its progress."""
+    await asyncio.wait({flight.task}, timeout=FLIGHT_GRACE_SECONDS)
+    if not flight.task.done():
+        return JSONResponse(status_code=202, content=flight.status())
+    return flight.task.result()
 
 
 async def _resume_session(

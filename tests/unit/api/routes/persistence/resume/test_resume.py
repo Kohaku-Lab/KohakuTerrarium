@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.progress import report_progress
 from kohakuterrarium.terrarium.resume.workspace import (
     WorkspaceResumeError,
     WorkspaceResumeFailure,
@@ -195,6 +196,112 @@ class TestHostResume:
             responses = await asyncio.gather(first, second)
 
         assert [response.status_code for response in responses] == [200, 200]
+
+    @pytest.mark.asyncio
+    async def test_non_waiting_resume_reports_progress_then_the_result(
+        self, tmp_path, monkeypatch
+    ):
+        path = tmp_path / "big.kohakutr"
+        path.write_bytes(b"session")
+        monkeypatch.setattr(resume_mod, "FLIGHT_GRACE_SECONDS", 0.05)
+        release = asyncio.Event()
+        calls = 0
+
+        async def slow_impl(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            # Reported from a worker thread, as a migration does.
+            await asyncio.to_thread(report_progress, "migrating", 3, 9)
+            await release.wait()
+            return {"instance_id": "sid-big"}
+
+        monkeypatch.setattr(resume_mod, "_resume_session", slow_impl)
+        monkeypatch.setattr(
+            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
+        )
+        transport = ASGITransport(app=_app(session_dir=tmp_path))
+        url = "/sessions/big/resume"
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            started = await client.post(url, params={"wait": "false"})
+            assert started.status_code == 202
+            running = started.json()
+            assert running["status"] == "running"
+            assert (running["phase"], running["done"], running["total"]) == (
+                "migrating",
+                3,
+                9,
+            )
+            operation = running["operation"]
+
+            # A second click joins the same operation instead of starting one.
+            again = await client.post(url, params={"wait": "false"})
+            assert again.json()["operation"] == operation
+            poll = await client.post(url, params={"operation": operation})
+            assert poll.status_code == 202
+            assert calls == 1
+
+            release.set()
+            done = await client.post(url, params={"operation": operation})
+            assert done.status_code == 200
+            assert done.json() == {"instance_id": "sid-big"}
+            # The finished operation stays readable; it is not run again.
+            assert (await client.post(url, params={"operation": operation})).json() == {
+                "instance_id": "sid-big"
+            }
+            assert calls == 1
+            unknown = await client.post(url, params={"operation": "nope"})
+            assert unknown.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_non_waiting_resume_delivers_the_failure_to_a_later_read(
+        self, tmp_path, monkeypatch
+    ):
+        path = tmp_path / "bad.kohakutr"
+        path.write_bytes(b"session")
+        monkeypatch.setattr(resume_mod, "FLIGHT_GRACE_SECONDS", 0.05)
+        release = asyncio.Event()
+
+        async def failing_impl(*args, **kwargs):
+            await release.wait()
+            raise HTTPException(status_code=409, detail="workspace is gone")
+
+        monkeypatch.setattr(resume_mod, "_resume_session", failing_impl)
+        monkeypatch.setattr(
+            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
+        )
+        transport = ASGITransport(app=_app(session_dir=tmp_path))
+        url = "/sessions/bad/resume"
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            started = await client.post(url, params={"wait": "false"})
+            assert started.status_code == 202
+            operation = started.json()["operation"]
+            release.set()
+            await asyncio.sleep(0.05)
+            failed = await client.post(url, params={"operation": operation})
+            assert failed.status_code == 409
+            assert failed.json()["detail"] == "workspace is gone"
+
+    @pytest.mark.asyncio
+    async def test_non_waiting_resume_answers_at_once_when_it_is_quick(
+        self, tmp_path, monkeypatch
+    ):
+        path = tmp_path / "quick.kohakutr"
+        path.write_bytes(b"session")
+
+        async def quick_impl(*args, **kwargs):
+            return {"instance_id": "sid-quick"}
+
+        monkeypatch.setattr(resume_mod, "_resume_session", quick_impl)
+        monkeypatch.setattr(
+            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
+        )
+        transport = ASGITransport(app=_app(session_dir=tmp_path))
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post(
+                "/sessions/quick/resume", params={"wait": "false"}
+            )
+        assert response.status_code == 200
+        assert response.json() == {"instance_id": "sid-quick"}
 
     @pytest.mark.asyncio
     async def test_conflicting_target_returns_409(self, tmp_path, monkeypatch):

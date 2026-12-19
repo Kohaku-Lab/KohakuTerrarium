@@ -2,13 +2,17 @@
 
 import asyncio
 import os
+import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
+from uuid import uuid4
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.utils.progress import progress_sink
 
 T = TypeVar("T")
 
@@ -54,17 +58,77 @@ def session_coordination_key(path: str | Path, session_dir: str | Path) -> str:
     return f"{namespace}:path:{resolved}"
 
 
+@dataclass
+class ResumeFlight:
+    """One resume operation: its task and how far it has come."""
+
+    operation: str
+    intent: str
+    task: asyncio.Task[object] | None = None
+    phase: str = "starting"
+    done: int | None = None
+    total: int | None = None
+    finished_at: float | None = None
+
+    def report(self, phase: str, done: int | None, total: int | None) -> None:
+        """Record progress; callable from any thread."""
+        self.phase, self.done, self.total = phase, done, total
+
+    def status(self) -> dict[str, object]:
+        """The running operation as a client sees it."""
+        return {
+            "status": "running",
+            "operation": self.operation,
+            "phase": self.phase,
+            "done": self.done,
+            "total": self.total,
+        }
+
+
 class ResumeCoordinator:
     """Share one in-flight resume operation for each session key.
 
     Waiters are shielded from the shared task so cancelling one request does
-    not cancel the underlying resume or affect other waiters.
+    not cancel the underlying resume or affect other waiters. A finished
+    operation stays readable by its id for ``RETAIN_SECONDS``.
     """
 
+    RETAIN_SECONDS = 600.0
+
     def __init__(self) -> None:
-        self._in_flight: dict[
-            tuple[asyncio.AbstractEventLoop, str], tuple[str, asyncio.Task[object]]
-        ] = {}
+        self._in_flight: dict[tuple[asyncio.AbstractEventLoop, str], ResumeFlight] = {}
+        self._operations: dict[str, ResumeFlight] = {}
+
+    def start(
+        self,
+        session_key: str,
+        resume: Callable[[], Awaitable[T]],
+        *,
+        intent: str = "",
+    ) -> ResumeFlight:
+        """Return the session's running operation, starting it when there is none."""
+        loop = asyncio.get_running_loop()
+        key = (loop, session_key)
+        current = self._in_flight.get(key)
+        if current is not None:
+            if current.intent != intent:
+                raise RuntimeError("conflicting resume request is already in progress")
+            return current
+        self._forget_expired()
+        flight = ResumeFlight(operation=uuid4().hex, intent=intent)
+        with progress_sink(flight.report):
+            flight.task = asyncio.create_task(resume())
+        self._in_flight[key] = flight
+        self._operations[flight.operation] = flight
+        flight.task.add_done_callback(
+            lambda completed, flight_key=key: self._discard(flight_key, completed)
+        )
+        return flight
+
+    def find(self, operation: str) -> ResumeFlight | None:
+        """The running or recently finished operation with this id."""
+        self._forget_expired()
+        return self._operations.get(operation)
 
     async def run(
         self,
@@ -74,20 +138,8 @@ class ResumeCoordinator:
         intent: str = "",
     ) -> T:
         """Return the shared result, rejecting a conflicting in-flight intent."""
-        loop = asyncio.get_running_loop()
-        key = (loop, session_key)
-        current = self._in_flight.get(key)
-        if current is not None and current[0] != intent:
-            raise RuntimeError("conflicting resume request is already in progress")
-        task = current[1] if current is not None else None
-        if task is None:
-            task = asyncio.create_task(resume())
-            self._in_flight[key] = (intent, task)
-            task.add_done_callback(
-                lambda completed, flight_key=key: self._discard(flight_key, completed)
-            )
-
-        return await asyncio.shield(task)  # type: ignore[return-value]
+        flight = self.start(session_key, resume, intent=intent)
+        return await asyncio.shield(flight.task)  # type: ignore[return-value,arg-type]
 
     def _discard(
         self,
@@ -96,8 +148,18 @@ class ResumeCoordinator:
     ) -> None:
         """Remove ``completed`` without deleting a newer task for the key."""
         current = self._in_flight.get(key)
-        if current is not None and current[1] is completed:
+        if current is not None and current.task is completed:
             self._in_flight.pop(key, None)
+            current.finished_at = time.monotonic()
+        # A failure nobody waits for is read later through its operation id.
+        if not completed.cancelled():
+            completed.exception()
+
+    def _forget_expired(self) -> None:
+        cutoff = time.monotonic() - self.RETAIN_SECONDS
+        for operation, flight in list(self._operations.items()):
+            if flight.finished_at is not None and flight.finished_at < cutoff:
+                del self._operations[operation]
 
 
 resume_coordinator = ResumeCoordinator()

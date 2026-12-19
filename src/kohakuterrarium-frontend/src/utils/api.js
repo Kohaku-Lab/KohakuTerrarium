@@ -46,6 +46,7 @@ import axios from "axios"
 
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
+import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
 import { wsUrl } from "@/utils/wsUrl"
 
@@ -75,6 +76,40 @@ function buildHistoryPageParams({ limit, before, after, history_id, stream } = {
   if (before != null) params.before = before
   if (after != null) params.after = after
   return params
+}
+
+/** How often a running resume is read again. */
+export const RESUME_POLL_MS = 1000
+// Consecutive failed reads a running resume survives before it is reported lost.
+const RESUME_POLL_RETRIES = 5
+
+/**
+ * Start a resume and read it until it ends, reporting progress on the way.
+ * The server keeps the operation running, so no request here has a deadline
+ * that a long resume could miss.
+ */
+async function followResume(sessionName, body, onProgress) {
+  const url = `/sessions/${sessionName}/resume`
+  let response = await api.post(url, body, { params: { wait: false }, timeout: 0 })
+  let failures = 0
+  try {
+    while (response.status === 202) {
+      const status = response.data
+      setResumeProgress(sessionName, status)
+      onProgress?.(status)
+      await new Promise((resolve) => setTimeout(resolve, RESUME_POLL_MS))
+      try {
+        response = await api.post(url, body, { params: { operation: status.operation } })
+        failures = 0
+      } catch (err) {
+        // An answer from the server is the resume's own outcome.
+        if (err?.response || ++failures > RESUME_POLL_RETRIES) throw err
+      }
+    }
+    return response.data
+  } finally {
+    clearResumeProgress(sessionName)
+  }
 }
 
 // ``baseURL`` stays empty so the interceptor controls every URL.
@@ -926,8 +961,7 @@ export const sessionAPI = {
     if (Object.keys(opts.memberImageRepairConfirmations || {}).length) {
       body.member_image_repair_confirmations = opts.memberImageRepairConfirmations
     }
-    const { data } = await api.post(`/sessions/${sessionName}/resume`, body)
-    return data
+    return followResume(sessionName, body, opts.onProgress)
   },
 
   /**

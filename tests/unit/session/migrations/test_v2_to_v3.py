@@ -11,6 +11,7 @@ from kohakuterrarium.session.migrations import v2_to_v3
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
+from kohakuterrarium.utils.progress import progress_sink
 
 AGENT = "alice"
 HEAVY = 200_000
@@ -206,6 +207,21 @@ def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
     finally:
         view.close()
     assert events == before["events"]
+
+
+def test_migration_reports_each_phase_and_its_row_count(tmp_path):
+    source = tmp_path / "s.kohakutr.v2"
+    _build_v2(source, turns=20)
+    seen = []
+    with progress_sink(lambda *report: seen.append(report)):
+        v2_to_v3.migrate(str(source), str(tmp_path / "s.kohakutr.v3"))
+    phases = [report[0] for report in seen]
+    assert phases[0] == "copying" and phases[-1] == "compacting"
+    rows = [report for report in seen if report[0] == "migrating"]
+    done = [report[1] for report in rows]
+    assert done == sorted(done) and len(set(done)) == len(done)
+    # The last report covers every row.
+    assert rows[-1][1] == rows[-1][2] > 20
 
 
 def test_only_long_abandoned_copies_are_cleared(tmp_path):

@@ -38,7 +38,7 @@
           <span class="text-sm leading-5 text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-phone-recent-headline">{{ recentHeadline(r) }}</span>
           <span class="block truncate text-xs text-warm-500">{{ [recentTitle(r), whenLabel(r.lastActive, t)].filter(Boolean).join(" · ") }}</span>
         </button>
-        <button type="button" class="shrink-0 h-9 px-3 rounded-lg border border-iolite/40 bg-iolite/10 text-xs text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-phone-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? t("sessions.resuming") : t("common.resume") }}</button>
+        <button type="button" class="shrink-0 h-9 px-3 rounded-lg border border-iolite/40 bg-iolite/10 text-xs text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-phone-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
     </div>
     <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -50,6 +50,7 @@
 </template>
 
 <script setup>
+import { resumeLabel } from "@/utils/resumeProgress"
 import { computed, ref, watch } from "vue"
 
 import { statusStyle } from "@/components/graph/graphTheme"

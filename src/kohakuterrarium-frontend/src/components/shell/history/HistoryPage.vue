@@ -82,7 +82,7 @@
               <button type="button" :class="GHOST" data-test="history-view" @click="view(r)">
                 <span class="i-carbon-view" /><span class="max-sm:hidden">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ resuming === r.key ? t("sessions.resuming") : t("common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t("common.resume") }}</button>
               <el-dropdown trigger="click" @command="(cmd) => onMore(cmd, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
@@ -116,6 +116,7 @@
 </template>
 
 <script setup>
+import { resumeLabel } from "@/utils/resumeProgress"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 

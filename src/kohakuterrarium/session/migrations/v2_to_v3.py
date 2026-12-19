@@ -18,6 +18,7 @@ from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_values, scan_keys
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
@@ -109,6 +110,7 @@ def _rewrite_events(target: Path, lineage: dict) -> tuple[int, int]:
             store.events.flush_cache()
             rewritten += len(rows)
             freed += sum(PAIR_BYTES * len(row[1]["parent_branch_path"]) for row in rows)
+            report_progress("migrating", start + len(chunk), len(keys))
             if time.monotonic() - reported >= PROGRESS_SECONDS:
                 reported = time.monotonic()
                 logger.info(
@@ -199,8 +201,10 @@ def migrate(source_path: str, target_path: str) -> None:
         "migrator": "v2_to_v3",
     }
     try:
+        report_progress("copying")
         _copy_file(source, building)
         events, freed = _rewrite_events(building, lineage)
+        report_progress("compacting")
         _seal(building, freed)
         for sidecar in _sidecars(building):
             sidecar.unlink(missing_ok=True)

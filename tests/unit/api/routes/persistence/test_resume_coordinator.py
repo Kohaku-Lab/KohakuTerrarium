@@ -14,6 +14,7 @@ from kohakuterrarium.api.routes.persistence.resume.resume import (
 )
 from kohakuterrarium.api.routes.persistence.resume.request import resume_intent
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils.progress import report_progress
 
 
 @pytest.mark.asyncio
@@ -248,3 +249,56 @@ def test_merged_source_and_target_share_coordination_key(tmp_path):
     finally:
         source.close(update_status=False)
         target.close(update_status=False)
+
+
+@pytest.mark.asyncio
+async def test_started_operation_reports_progress_and_stays_readable_when_done():
+    coordinator = ResumeCoordinator()
+    release = asyncio.Event()
+
+    async def resume():
+        report_progress("migrating", 2, 5)
+        await release.wait()
+        return "session"
+
+    flight = coordinator.start("session-a", resume, intent="x")
+    await asyncio.sleep(0)
+    assert coordinator.start("session-a", resume, intent="x") is flight
+    assert flight.status() == {
+        "status": "running",
+        "operation": flight.operation,
+        "phase": "migrating",
+        "done": 2,
+        "total": 5,
+    }
+    with pytest.raises(RuntimeError, match="conflicting resume request"):
+        coordinator.start("session-a", resume, intent="other")
+
+    release.set()
+    assert await flight.task == "session"
+    await asyncio.sleep(0)
+    assert coordinator.find(flight.operation) is flight
+    # The session is free again: the next request is a new operation.
+    release.clear()
+    later = coordinator.start("session-a", resume, intent="other")
+    assert later is not flight
+    release.set()
+    await later.task
+
+
+@pytest.mark.asyncio
+async def test_finished_operation_is_forgotten_after_the_retention_window():
+    coordinator = ResumeCoordinator()
+
+    async def fail():
+        raise ValueError("no such workspace")
+
+    flight = coordinator.start("session-a", fail)
+    with pytest.raises(ValueError):
+        await flight.task
+    await asyncio.sleep(0)
+    kept = coordinator.find(flight.operation)
+    assert kept is flight and isinstance(kept.task.exception(), ValueError)
+    coordinator.RETAIN_SECONDS = 0.0
+    await asyncio.sleep(0.01)
+    assert coordinator.find(flight.operation) is None

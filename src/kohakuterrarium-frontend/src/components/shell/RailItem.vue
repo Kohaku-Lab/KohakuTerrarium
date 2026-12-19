@@ -5,6 +5,7 @@
 
     <button type="button" class="flex-1 min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
       <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="sessionTitle.label.value || label || instance.config_name || ''" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
+      <span v-if="resuming" class="block truncate text-[10px] text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
       <span v-if="turnState" class="flex items-center gap-2 text-[10px]" :class="statusColor" data-test="rail-turn">
         <span class="truncate">{{ t(statusKey) }}</span>
         <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
@@ -26,6 +27,7 @@
 </template>
 
 <script setup>
+import { resumeLabel } from "@/utils/resumeProgress"
 import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
