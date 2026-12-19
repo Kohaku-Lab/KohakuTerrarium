@@ -10,19 +10,23 @@
  */
 
 import api from "@/utils/api"
+import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
 
 const PREFIX = "/catalog/marketplace"
+
+// These requests may refetch every configured source in turn, 20 s each at most.
+const SOURCE_FETCH = { timeout: SLOW_READ_TIMEOUT_MS }
 
 export const marketplaceAPI = {
   /** List every package across configured sources. */
   async listPackages() {
-    const { data } = await api.get(`${PREFIX}/packages`)
+    const { data } = await api.get(`${PREFIX}/packages`, SOURCE_FETCH)
     return data
   },
 
   /** Detail view for one package (newest non-yanked version resolved). */
   async getPackage(name) {
-    const { data } = await api.get(`${PREFIX}/packages/${encodeURIComponent(name)}`)
+    const { data } = await api.get(`${PREFIX}/packages/${encodeURIComponent(name)}`, SOURCE_FETCH)
     return data
   },
 
@@ -32,13 +36,13 @@ export const marketplaceAPI = {
     if (q) params.q = q
     if (tag) params.tag = tag
     if (author) params.author = author
-    const { data } = await api.get(`${PREFIX}/search`, { params })
+    const { data } = await api.get(`${PREFIX}/search`, { params, ...SOURCE_FETCH })
     return data
   },
 
   /** Force cache bust + re-fetch.  Backend returns {ok, packages}. */
   async refresh() {
-    const { data } = await api.post(`${PREFIX}/refresh`)
+    const { data } = await api.post(`${PREFIX}/refresh`, undefined, SOURCE_FETCH)
     return data
   },
 

@@ -46,6 +46,14 @@ import axios from "axios"
 
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
+import {
+  CODEX_LOGIN_TIMEOUT_MS,
+  GROK_USAGE_TIMEOUT_MS,
+  LLM_CALL_TIMEOUT_MS,
+  SLOW_READ_TIMEOUT_MS,
+  mcpProbeTimeout,
+  nodeProxiedTimeout,
+} from "@/utils/apiDeadlines"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
 import { wsUrl } from "@/utils/wsUrl"
@@ -943,7 +951,10 @@ export const sessionAPI = {
     if (sort !== "last_active" || order) params.sort = sort
     if (order) params.order = order
     if (project) params.project = project
-    const { data } = await api.get("/sessions", { params })
+    const { data } = await api.get("/sessions", {
+      params,
+      ...(refresh ? { timeout: SLOW_READ_TIMEOUT_MS } : {}),
+    })
     return data
   },
 
@@ -998,6 +1009,7 @@ export const sessionAPI = {
     if (agent) params.agent = agent
     const { data } = await api.get(`/sessions/${sessionName}/memory/search`, {
       params,
+      timeout: SLOW_READ_TIMEOUT_MS,
     })
     return data
   },
@@ -1116,7 +1128,9 @@ export const sessionAPI = {
   },
 
   async refreshSummary(sessionName) {
-    const { data } = await api.post(`/sessions/${sessionName}/summary/refresh`)
+    const { data } = await api.post(`/sessions/${sessionName}/summary/refresh`, undefined, {
+      timeout: LLM_CALL_TIMEOUT_MS,
+    })
     return data
   },
 
@@ -1153,7 +1167,10 @@ export const sessionAPI = {
   async getSummary(sessionName, agent = null) {
     const params = {}
     if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/summary`, { params })
+    const { data } = await api.get(`/sessions/${sessionName}/summary`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
     return data
   },
 
@@ -1183,7 +1200,10 @@ export const sessionAPI = {
     if (fromTurn != null) params.from_turn = fromTurn
     if (toTurn != null) params.to_turn = toTurn
     if (aggregate) params.aggregate = true
-    const { data } = await api.get(`/sessions/${sessionName}/turns`, { params })
+    const { data } = await api.get(`/sessions/${sessionName}/turns`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
     return data
   },
 
@@ -1193,7 +1213,10 @@ export const sessionAPI = {
   async getDiff(sessionName, otherName, agent = null) {
     const params = { other: otherName }
     if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/diff`, { params })
+    const { data } = await api.get(`/sessions/${sessionName}/diff`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
     return data
   },
 
@@ -1216,7 +1239,10 @@ export const sessionAPI = {
   async getTimeline(sessionName, { agent = null, limit = 20000 } = {}) {
     const params = { limit }
     if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/timeline`, { params })
+    const { data } = await api.get(`/sessions/${sessionName}/timeline`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
     return data
   },
 
@@ -1244,7 +1270,10 @@ export const sessionAPI = {
     if (fromTs != null) params.from_ts = fromTs
     if (toTs != null) params.to_ts = toTs
     if (cursor != null) params.cursor = cursor
-    const { data } = await api.get(`/sessions/${sessionName}/events`, { params })
+    const { data } = await api.get(`/sessions/${sessionName}/events`, {
+      params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
     return data
   },
 }
@@ -1256,7 +1285,11 @@ export const sessionAPI = {
  * src/kohakuterrarium/api/routes/identity/node_routing.py). Omit or
  * pass "_host" to hit the host's own store (the default standalone
  * behaviour). */
-const _nodeQuery = (node) => (node && node !== "_host" ? { params: { node } } : undefined)
+// A node-routed request also outlasts the host's wait of ``hostWaitMs`` on that worker.
+const _nodeQuery = (node, hostWaitMs) =>
+  node && node !== "_host"
+    ? { params: { node }, timeout: nodeProxiedTimeout(1, hostWaitMs) }
+    : undefined
 export const settingsAPI = {
   /** Session one-line summary settings: `{source, every_n_turns, model, sources, source_override}`. */
   async getSessionSummary() {
@@ -1288,18 +1321,17 @@ export const settingsAPI = {
   },
   async discoverModels(name, { refresh = false, revalidate = false } = {}) {
     const url = `/settings/backends/${encodeURIComponent(name)}/models`
-    const { data } = await api.post(
-      url,
-      undefined,
-      refresh || revalidate
+    const { data } = await api.post(url, undefined, {
+      timeout: LLM_CALL_TIMEOUT_MS,
+      ...(refresh || revalidate
         ? {
             params: {
               ...(refresh ? { refresh: true } : {}),
               ...(revalidate ? { revalidate: true } : {}),
             },
           }
-        : undefined,
-    )
+        : {}),
+    })
     return data
   },
   /** Cache scope for discovered catalogs: the host these calls reach. */
@@ -1397,10 +1429,13 @@ export const settingsAPI = {
   },
   /**
    * Probe an MCP server: connect, list_tools, disconnect.
+   * ``probeTimeout`` is the server row's ``probe_timeout`` in seconds.
    * @returns {Promise<{ok: boolean, error: string|null, tool_count: number|null, elapsed_ms: number|null}>}
    */
-  async testMCP(name) {
-    const { data } = await api.post(`/settings/mcp/${name}/test`)
+  async testMCP(name, probeTimeout = null) {
+    const { data } = await api.post(`/settings/mcp/${name}/test`, undefined, {
+      timeout: mcpProbeTimeout(probeTimeout),
+    })
     return data
   },
   /**
@@ -1439,11 +1474,14 @@ export const settingsAPI = {
    * contract only — never an upstream error or credential.
    */
   async getGrokUsage(node = "_host") {
-    const { data } = await api.get("/settings/grok-usage", { timeout: 120000, ..._nodeQuery(node) })
+    const { data } = await api.get("/settings/grok-usage", {
+      ..._nodeQuery(node),
+      timeout: GROK_USAGE_TIMEOUT_MS,
+    })
     return data
   },
   async codexLogin(node = "_host") {
-    const cfg = { timeout: 300000, ..._nodeQuery(node) }
+    const cfg = { timeout: CODEX_LOGIN_TIMEOUT_MS, ..._nodeQuery(node, CODEX_LOGIN_TIMEOUT_MS) }
     const { data } = await api.post("/settings/codex-login", {}, cfg)
     invalidateProviderModels()
     return data
@@ -1476,7 +1514,11 @@ export const registryAPI = {
     return data
   },
   async uninstall(name) {
-    const { data } = await api.post("/registry/uninstall", { name })
+    const { data } = await api.post(
+      "/registry/uninstall",
+      { name },
+      { timeout: SLOW_READ_TIMEOUT_MS },
+    )
     return data
   },
   /** Update a single git-backed installed package. */
@@ -1692,6 +1734,9 @@ export const projectsAPI = {
   },
 }
 
+// Worker requests the host makes in turn for one node status: snapshot, creatures, drive.
+const NODE_STATUS_CALLS = 3
+
 /**
  * Cluster (lab-host) nodes API.
  *
@@ -1709,7 +1754,7 @@ export const nodesAPI = {
    * @returns {Promise<{nodes: Array<{node_id: string, is_host: boolean, status: string, creatures: number|null}>}>}
    */
   async list() {
-    const { data } = await api.get("/nodes")
+    const { data } = await api.get("/nodes", { timeout: nodeProxiedTimeout() })
     return data
   },
 
@@ -1719,7 +1764,9 @@ export const nodesAPI = {
    * @returns {Promise<{node_id: string, is_host: boolean, ok: boolean, creatures: number, status_snapshot: object}>}
    */
   async status(nodeId) {
-    const { data } = await api.get(`/nodes/${encodeURIComponent(nodeId)}/status`)
+    const { data } = await api.get(`/nodes/${encodeURIComponent(nodeId)}/status`, {
+      timeout: nodeProxiedTimeout(NODE_STATUS_CALLS),
+    })
     return data
   },
 
@@ -1730,9 +1777,11 @@ export const nodesAPI = {
    * @returns {Promise<{target_path: string, node_id: string}>}
    */
   async deployCreature(nodeId, workspacePath) {
-    const { data } = await api.post(`/nodes/${encodeURIComponent(nodeId)}/deploy/creature`, {
-      workspace_path: workspacePath,
-    })
+    const { data } = await api.post(
+      `/nodes/${encodeURIComponent(nodeId)}/deploy/creature`,
+      { workspace_path: workspacePath },
+      { timeout: nodeProxiedTimeout() },
+    )
     return data
   },
 }

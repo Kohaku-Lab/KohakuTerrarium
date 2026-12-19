@@ -11,6 +11,7 @@
 import axios from "axios"
 
 import { useHostsStore } from "@/stores/hosts"
+import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
 
 // Dynamic baseURL: same-origin by default, route through the active
 // host when one is selected.  Mirrors utils/api.js.
@@ -112,7 +113,12 @@ export const moduleAPI = {
   /** `{ref, name, entry, users}`: how a creature loads it and which creatures do. */
   wiring: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}/wiring`)),
   /** Compile and load the saved module as a creature would: `{ok, errors, loaded}`. */
-  check: (kind, name) => run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/check`)),
+  check: (kind, name) =>
+    run(
+      http.post(`/modules/${kind}/${encodeURIComponent(name)}/check`, undefined, {
+        timeout: SLOW_READ_TIMEOUT_MS,
+      }),
+    ),
   plug: (kind, name, creatures) =>
     run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/plug`, { creatures })),
   unplug: (kind, name, creatures) =>

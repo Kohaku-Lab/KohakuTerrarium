@@ -38,7 +38,7 @@ describe("registry API timeouts", () => {
   it("keeps the default timeout for other registry requests", async () => {
     const requests = captureRequests()
     await registryAPI.listLocal()
-    await registryAPI.uninstall("pack")
+    await registryAPI.listRemote()
     expect(requests.map((r) => r.timeout)).toEqual([30000, 30000])
   })
 })

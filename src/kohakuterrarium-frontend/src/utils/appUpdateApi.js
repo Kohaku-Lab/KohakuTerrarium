@@ -12,6 +12,7 @@
 import axios from "axios"
 
 import { useHostsStore } from "@/stores/hosts"
+import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
 import { wsUrl } from "@/utils/wsUrl"
 
 // Same dynamic-baseURL treatment as utils/api.js — the launcher-
@@ -44,6 +45,9 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// These requests fetch the release feed, which the server gives a 30 s socket timeout.
+const FEED_FETCH = { timeout: SLOW_READ_TIMEOUT_MS }
+
 export const appUpdateAPI = {
   /** Fetch the launcher's current app-settings.json. */
   async getSettings() {
@@ -67,12 +71,12 @@ export const appUpdateAPI = {
   },
   /** Force-fetch the channel manifest; returns releases filtered for this machine. */
   async probeFeed() {
-    const { data } = await api.post("/feeds/probe")
+    const { data } = await api.post("/feeds/probe", undefined, FEED_FETCH)
     return data
   },
   /** Probe what would be installed without installing. */
   async checkUpdate() {
-    const { data } = await api.post("/check")
+    const { data } = await api.post("/check", undefined, FEED_FETCH)
     return data
   },
   /** Acknowledge intent to update; response carries the WS path. */

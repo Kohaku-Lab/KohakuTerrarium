@@ -26,9 +26,25 @@ describe("marketplace API timeouts", () => {
     expect(api.defaults.timeout).toBe(30000)
   })
 
-  it("keeps the default timeout for other marketplace requests", async () => {
+  it("outlasts a refetch of every source on requests that may trigger one", async () => {
     const requests = captureRequests()
     await marketplaceAPI.listPackages()
-    expect(requests).toEqual([{ url: "/api/catalog/marketplace/packages", timeout: 30000 }])
+    await marketplaceAPI.getPackage("kt biome")
+    await marketplaceAPI.search({ q: "x" })
+    await marketplaceAPI.refresh()
+    expect(requests).toEqual([
+      { url: "/api/catalog/marketplace/packages", timeout: 120000 },
+      { url: "/api/catalog/marketplace/packages/kt%20biome", timeout: 120000 },
+      { url: "/api/catalog/marketplace/search", timeout: 120000 },
+      { url: "/api/catalog/marketplace/refresh", timeout: 120000 },
+    ])
+  })
+
+  it("keeps the default timeout for source management", async () => {
+    const requests = captureRequests()
+    await marketplaceAPI.listSources()
+    await marketplaceAPI.addSource({ url: "https://example.com/registry.yaml" })
+    await marketplaceAPI.removeSource("example")
+    expect(requests.map((r) => r.timeout)).toEqual([30000, 30000, 30000])
   })
 })

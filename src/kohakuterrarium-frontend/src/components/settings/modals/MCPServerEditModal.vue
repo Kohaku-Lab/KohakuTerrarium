@@ -232,7 +232,7 @@ async function testConnection() {
   testing.value = true
   testResult.value = null
   try {
-    testResult.value = await settingsAPI.testMCP(props.server.name)
+    testResult.value = await settingsAPI.testMCP(props.server.name, props.server.probe_timeout)
   } catch (err) {
     testResult.value = {
       ok: false,

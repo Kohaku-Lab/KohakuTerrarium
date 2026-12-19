@@ -30,7 +30,7 @@ describe("Grok billing requests", () => {
         {
           url: "/api/settings/grok-status",
           node: node === "_host" ? undefined : node,
-          timeout: 30000,
+          timeout: node === "_host" ? 30000 : 45000,
         },
       ])
       expect(api.defaults.timeout).toBe(30000)
