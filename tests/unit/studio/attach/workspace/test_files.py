@@ -1,12 +1,15 @@
 """Unit tests for :mod:`kohakuterrarium.studio.attach.workspace.files`."""
 
+import asyncio
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.workspace import files as wf
+from tests.helpers.loop_witness import LoopWitness
 
 # ── pure helpers ────────────────────────────────────────────
 
@@ -297,3 +300,62 @@ class TestListBrowseRoots:
         out = wf._list_browse_roots()
         assert out
         assert all(isinstance(p, Path) for p in out)
+
+
+class TestFilesystemWorkRunsOffTheLoop:
+    async def test_every_operation_leaves_the_loop_free(self, tmp_path, monkeypatch):
+        witness = LoopWitness(asyncio.get_running_loop())
+        validate = wf._validate_path
+
+        def observed_validate(path_str):
+            witness.observe()
+            return validate(path_str)
+
+        monkeypatch.setattr(wf, "_validate_path", observed_validate)
+        (tmp_path / "sub").mkdir()
+        note = tmp_path / "note.txt"
+
+        written = await wf.write_file(str(note), "hello")
+        read = await wf.read_file(str(note))
+        raw = await wf.read_file_raw(str(note))
+        tree = await wf.get_file_tree(str(tmp_path), 2)
+        browsed = await wf.browse_directories(str(tmp_path))
+        made = await wf.make_directory(str(tmp_path / "made"))
+        renamed = await wf.rename_file(str(note), str(tmp_path / "moved.txt"))
+        deleted = await wf.delete_file(str(tmp_path / "sub"))
+
+        assert len(witness.results) == 9
+        assert witness.never_blocked
+        assert written == {"success": True, "size": 5}
+        assert read["content"] == "hello"
+        assert raw == (b"hello", "text/plain")
+        assert [child["name"] for child in tree["children"]] == ["sub", "note.txt"]
+        assert [entry["name"] for entry in browsed["directories"]] == ["sub"]
+        assert made == renamed == deleted == {"success": True}
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["made", "moved.txt"]
+
+    async def test_a_slow_read_does_not_delay_another_request(
+        self, tmp_path, monkeypatch
+    ):
+        note = tmp_path / "note.txt"
+        note.write_text("hello", encoding="utf-8")
+        entered, release = threading.Event(), threading.Event()
+        read_text = Path.read_text
+
+        def slow_read_text(self, *args, **kwargs):
+            if self == note:
+                entered.set()
+                release.wait(10)
+            return read_text(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", slow_read_text)
+        slow = asyncio.create_task(wf.read_file(str(note)))
+        await asyncio.to_thread(entered.wait, 10)
+
+        other = await wf.browse_directories(str(tmp_path))
+        still_reading = not slow.done()
+        release.set()
+
+        assert still_reading
+        assert other["current"]["path"] == str(tmp_path)
+        assert (await slow)["content"] == "hello"

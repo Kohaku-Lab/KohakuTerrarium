@@ -1,5 +1,9 @@
-"""Provide route-independent workspace browsing and file operations."""
+"""Provide route-independent workspace browsing and file operations.
 
+Every public coroutine runs its filesystem work on a worker thread.
+"""
+
+import asyncio
 import mimetypes
 import shutil
 import sys
@@ -180,7 +184,7 @@ def _detect_language(path: Path) -> str:
     return _EXT_LANG.get(ext, "plaintext")
 
 
-async def get_file_tree(root: str, depth: int = 1):
+def _get_file_tree_sync(root: str, depth: int = 1):
     """Return a lazily expandable tree rooted at an existing directory.
 
     The default includes immediate children. Callers may request deeper traversal,
@@ -194,7 +198,7 @@ async def get_file_tree(root: str, depth: int = 1):
     return _build_tree(root_path, depth)
 
 
-async def browse_directories(path: str | None = None):
+def _browse_directories_sync(path: str | None = None):
     """List visible child directories plus platform roots and parent navigation."""
     roots = _list_browse_roots()
     if path:
@@ -226,7 +230,7 @@ async def browse_directories(path: str | None = None):
     }
 
 
-async def read_file_raw(path: str) -> tuple[bytes, str]:
+def _read_file_raw_sync(path: str) -> tuple[bytes, str]:
     """Read a file's bytes and guess its media type for direct serving.
 
     This is how a browser loads a ``file://`` media reference a tool result
@@ -247,7 +251,7 @@ async def read_file_raw(path: str) -> tuple[bytes, str]:
     return data, mime or "application/octet-stream"
 
 
-async def read_file(path: str):
+def _read_file_sync(path: str):
     """Read a UTF-8 text file with size, modification time, and language metadata."""
     file_path = _validate_path(path)
     if not file_path.exists():
@@ -275,7 +279,7 @@ async def read_file(path: str):
     }
 
 
-async def write_file(path: str, content: str):
+def _write_file_sync(path: str, content: str):
     """Write UTF-8 text, creating missing parent directories."""
     file_path = _validate_path(path)
 
@@ -291,7 +295,7 @@ async def write_file(path: str, content: str):
     return {"success": True, "size": size}
 
 
-async def rename_file(old_path: str, new_path: str):
+def _rename_file_sync(old_path: str, new_path: str):
     """Move a file or directory without overwriting an existing destination."""
     old = _validate_path(old_path)
     new = _validate_path(new_path)
@@ -312,7 +316,7 @@ async def rename_file(old_path: str, new_path: str):
     return {"success": True}
 
 
-async def delete_file(path: str):
+def _delete_file_sync(path: str):
     """Delete a file or directory tree."""
     target = _validate_path(path)
 
@@ -332,7 +336,7 @@ async def delete_file(path: str):
     return {"success": True}
 
 
-async def make_directory(path: str):
+def _make_directory_sync(path: str):
     """Create a new directory and any missing parents."""
     dir_path = _validate_path(path)
 
@@ -347,3 +351,43 @@ async def make_directory(path: str):
         raise HTTPException(500, f"Mkdir error: {e}")
 
     return {"success": True}
+
+
+async def get_file_tree(root: str, depth: int = 1):
+    """Return a lazily expandable tree rooted at an existing directory."""
+    return await asyncio.to_thread(_get_file_tree_sync, root, depth)
+
+
+async def browse_directories(path: str | None = None):
+    """List visible child directories plus platform roots and parent navigation."""
+    return await asyncio.to_thread(_browse_directories_sync, path)
+
+
+async def read_file_raw(path: str) -> tuple[bytes, str]:
+    """Read a file's bytes and guess its media type for direct serving."""
+    return await asyncio.to_thread(_read_file_raw_sync, path)
+
+
+async def read_file(path: str):
+    """Read a UTF-8 text file with size, modification time, and language metadata."""
+    return await asyncio.to_thread(_read_file_sync, path)
+
+
+async def write_file(path: str, content: str):
+    """Write UTF-8 text, creating missing parent directories."""
+    return await asyncio.to_thread(_write_file_sync, path, content)
+
+
+async def rename_file(old_path: str, new_path: str):
+    """Move a file or directory without overwriting an existing destination."""
+    return await asyncio.to_thread(_rename_file_sync, old_path, new_path)
+
+
+async def delete_file(path: str):
+    """Delete a file or directory tree."""
+    return await asyncio.to_thread(_delete_file_sync, path)
+
+
+async def make_directory(path: str):
+    """Create a new directory and any missing parents."""
+    return await asyncio.to_thread(_make_directory_sync, path)
