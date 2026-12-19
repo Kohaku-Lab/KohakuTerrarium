@@ -60,7 +60,11 @@ Each section names the milestone that added it and the surface to look at.
 - Settings -> Desktop app -> "Answer approvals from notifications" (Windows only): turn it on, make a session ask to run a gated tool while the window is in the background: the toast shows the question and an "Allow once" and a "Deny" button but no "Always allow". Pressing a button answers the prompt without bringing the window forward; clicking the toast body opens the session on the prompt. With the switch off, or on macOS, the toast has no buttons.
 - Command palette "Agents HUD: show or hide" (or the tray entry "Show or hide agents HUD"): a small always-on-top window lists running sessions with their creatures and token counts, working ones first; clicking a session raises the main window on it; hiding it closes the window. In a browser the same list floats inside the page.
 
+## Dragging inside the window
+- Left rail, Projects view: drag a project above another and a session into another project. An insertion line follows the pointer, the cursor is not the "forbidden" one, and the new order survives a restart. Check this on Windows in the packaged app; a browser does not show whether the shell lets the drag through.
+
 ## Files (M7)
+- Drag files and a folder from the file manager onto the message box: their paths appear at the caret, also for names with spaces or non-ASCII characters, and nothing is attached. Escape during the drag removes the drop hint.
 - Settings -> Workspace file tree (local backend only): drag a file row out of the window onto the desktop or into another application: a copy of the file lands there with its name. Folders cannot be dragged, and with a remote host selected nothing drags.
 
 ## Updates (M9)

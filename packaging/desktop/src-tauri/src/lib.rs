@@ -23,6 +23,8 @@ mod overlay_geometry;
 mod overlay_placement;
 mod overlay_store;
 mod overlay_viewport;
+#[cfg(windows)]
+mod page_drop;
 mod popout;
 mod runtime;
 mod settings;
@@ -215,6 +217,7 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+                // Windows reports file drops through `page_drop` instead.
                 tauri::WindowEvent::DragDrop(drag) => {
                     if let Some(main) = window.app_handle().get_webview_window("main") {
                         let _ = main.eval(files::script(&files::detail(drag)));
