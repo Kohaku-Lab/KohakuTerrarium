@@ -1,6 +1,6 @@
 ---
 title: Built-in plugins
-summary: Reference for the runtime plugins shipped with the framework. Sandbox, budget, repeat_guard, permgate, compact.auto, ui.apps, ui.view, browser.
+summary: Reference for the runtime plugins shipped with the framework. Sandbox, todo, budget, repeat_guard, permgate, compact.auto, ui.apps, ui.view, browser.
 tags:
   - reference
   - plugins
@@ -21,6 +21,7 @@ of the sandbox plugin, see
 | Name | Priority | Hooks | Implements |
 |---|---|---|---|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
+| [`todo`](#todo) | 2 | `contribute_tools`, `pre_llm_call`, `pre_tool_execute`, `on_load`, `on_disable` | Per-creature to-do list with automatic reminders. Off by default. |
 | [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_event` | Blocks a tool call that keeps failing the same way. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
@@ -252,6 +253,118 @@ are resolved relative to that base. Enforcing mode rejects absolute patterns
 and parent traversal after wildcard segments; use an explicit allowed `path`
 instead. Audit mode logs violations and off mode bypasses these checks.
 These argument checks do not provide recursive symlink or OS process isolation.
+
+## `todo`
+
+Lets the model keep a to-do list and reminds it of the list near the latest
+message while work remains. Off by default. Implementation:
+`src/kohakuterrarium/builtins/plugins/todo/plugin.py`.
+
+Enable it under `plugins:` (or turn it on in the session's Plugins panel):
+
+```yaml
+plugins:
+  - name: todo
+    options:
+      interval_tokens: 4000   # 0 repeats the list on every new message
+      max_items_shown: 20
+```
+
+The plugin registers the `todo` tool and adds its prompt guidance; its
+on-demand documentation is `src/kohakuterrarium/builtin_skills/tools/todo.md`
+(via `info` / `read`). Each
+creature has its own list; a sub-agent cannot read or change its parent's
+list (give the sub-agent the plugin itself if it needs a list; an inherited
+plugin gives the sub-agent its own in-memory list for that run). The list
+follows the live conversation branch and is saved with the session: resume,
+compaction, regenerate, edit and fork keep the list that was current at that
+point.
+
+### Options
+
+| Option | Type | Default | Purpose |
+|---|---|---|---|
+| `interval_tokens` | int 0–1,000,000 | 4000 | Repeat the list once about this many tokens have passed since it last appeared. `0` repeats it on every new message. |
+| `max_items_shown` | int 1–100 | 20 | Most items one reminder shows, unfinished ones first; the reminder says how many it leaves out. |
+
+### Behaviour
+
+- **The tool**: `todo` takes `items`, the complete list of
+  `{content, status}` objects (`pending`, `in_progress`, `completed`); an item
+  left out is removed, and `[]` clears the list. Omit `items` to read it.
+  Limits: 100 items, 300 characters per `content`. A rejected call explains
+  what is wrong and leaves the saved list unchanged. `run_in_background` is
+  refused; the tool always runs immediately. If several `todo` calls run in
+  the same parallel batch, the last one processed wins because each call
+  replaces the whole list.
+- **Reminders**: while any item is not completed, a copy of the list is
+  attached to the last user or tool message of an outgoing request as
+  `[todo reminder] Your to-do list at this point:` with `- [ ]`, `- [~]` and
+  `- [x]` lines. The `todo` tool call that just showed the list counts as an
+  appearance. A list longer than `max_items_shown` is shortened, unfinished
+  items first, and says how many items are hidden. When every item becomes
+  completed or the list is cleared, one short final copy (`All items are
+  completed.` or `The to-do list is empty.`) is attached and no further
+  copies are added.
+- **Not in the conversation**: copies live only in outgoing requests. They
+  never enter the stored conversation, session records, exports, session
+  titles or search. A copy stays on the message it was attached to while that
+  message is unchanged; the latest reminder, including the final completed or
+  empty one, is current. Reminder placements live in memory for the running
+  process: after resuming a session or re-enabling the plugin, the next
+  request gets a fresh copy of the current list immediately.
+- **Branches and forks**: the list is stored per turn and branch, so a
+  regenerate or edit goes back to the list of that point. A fork starts from
+  the list current at its fork point. Compaction keeps the list.
+- **Disable**: turning the plugin off removes the `todo` tool and every
+  reminder; turning it on again restores the creature's saved list.
+
+### Cost
+
+| Settings | Reminder traffic | Measured extra input tokens |
+|---|---|---|
+| `interval_tokens: 4000` (default) | one copy about every 4,000 tokens of new history | about **+2%** of a 20,000-token request (reminder ≈+1.4% of new history + fixed tool/schema ≈+0.9%) |
+| `interval_tokens: 0` | one copy on every new user/tool message | about **+16%** of the average user/tool message text (reminder 54 / 330 tokens; fixed tool/schema cost on top) |
+| plugin off | none; no tool schema or prompt guidance | 0 |
+
+How this was measured: with the plugin's `estimate_tokens` (UTF-8 bytes ÷ 4,
+which is how the plugin itself estimates), a five-item list reminder is 215
+bytes (≈54 tokens). Enabling the plugin on the prompt-budget reference
+creature (`tests/fixtures/creatures/budget_ref`, standard mode) adds 714
+characters (≈179 tokens) per request for the tool schema and prompt guidance.
+The two percentages use different denominators. For the default, 54 / 4,000
+≈ 1.4% of new history plus the fixed cost on a 20,000-token request (≈0.9%)
+gives the total ≈+2% of request input. For `interval_tokens: 0`, a sample
+20-turn transcript whose user and tool messages average 330 tokens adds
+54 / 330 ≈ 16% to the message text that receives the reminder (the fixed
+tool/schema cost is on top). Actual counts vary with list size, tokenizer and
+provider prompt caching.
+
+### Compared with `scratchpad` and `todo-file`
+
+- **`scratchpad`** is a session-scoped key-value store shared by all agents
+  in the session, for free-form notes, findings and state. It never repeats
+  anything in later requests and is not a checklist; use it for values, not
+  for tracking steps.
+- **`todo-file`** is a skill from the `kt-biome` pack that keeps a visible
+  `todo.md` / `plan.md` file in the workspace for the user to read and edit.
+  It writes to disk and stays across turns, but the model sees it only when
+  it reads the file, and file edits are not tied to conversation branches.
+- **`todo`** keeps a small per-creature checklist in session state and
+  automatically repeats it near the latest message, following branches,
+  forks and compaction. It writes nothing to disk and is not user-visible
+  except through tool calls and the model's replies; use it to keep the
+  model on track, and a todo file when the user should own the plan.
+
+### Example
+
+```yaml
+plugins:
+  - name: todo
+    options:
+      interval_tokens: 4000
+      max_items_shown: 12
+```
 
 ## `budget`
 

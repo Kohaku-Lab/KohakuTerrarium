@@ -1,6 +1,6 @@
 ---
 title: 內建外掛
-summary: 框架附帶的執行期外掛參考：sandbox、budget、repeat_guard、permgate、compact.auto、ui.view、browser。
+summary: 框架附帶的執行期外掛參考：sandbox、todo、budget、repeat_guard、permgate、compact.auto、ui.view、browser。
 tags:
   - reference
   - plugins
@@ -19,6 +19,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子行程能力閘門。 |
+| [`todo`](#todo) | 2 | `contribute_tools`、`pre_llm_call`、`pre_tool_execute`、`on_load`、`on_disable` | 每個 creature 自己的待辦清單與自動提醒。預設關閉。 |
 | [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 回合 / 工具呼叫 / 牆鐘預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
@@ -158,6 +159,63 @@ plugins:
     options:
       profile: PURE
       blocked_tools: ["web_fetch", "web_search", "bash"]
+```
+
+## `todo`
+
+讓模型維護一份待辦清單；還有未完成項目時，在最新訊息附近重複提示這份清單。預設關閉。實作：`src/kohakuterrarium/builtins/plugins/todo/plugin.py`。
+
+在 `plugins:` 中啟用（也可以在會話的外掛面板裡開啟）：
+
+```yaml
+plugins:
+  - name: todo
+    options:
+      interval_tokens: 4000   # 0 表示每則新訊息都重貼
+      max_items_shown: 20
+```
+
+外掛註冊 `todo` 工具並加入提示詞指引；完整文件在 `src/kohakuterrarium/builtin_skills/tools/todo.md`（透過 `info` / `read` 查看）。每個 creature 各有一份清單；子代理無法讀取或修改父代理的清單（需要清單就給子代理也設定該外掛；繼承外掛時子代理得到的是它自己本次執行的記憶體清單）。清單跟隨目前的對話分支並隨會話儲存：恢復、壓縮、重新產生、編輯與 fork 都會保留對應時間點的清單。
+
+### Options
+
+| Option | 類型 | 預設 | 用途 |
+|---|---|---|---|
+| `interval_tokens` | int 0–1,000,000 | 4000 | 距離清單上次出現約經過這麼多 token 後重貼一次；`0` 表示每則新訊息都重貼。 |
+| `max_items_shown` | int 1–100 | 20 | 一則提醒最多顯示多少項目，未完成項目優先；省略的項目會在提醒中註明數量。 |
+
+### 行為
+
+- **工具**：`todo` 接受 `items`，即完整的 `{content, status}` 清單（狀態為 `pending`、`in_progress`、`completed`）；漏掉的項目會被刪除，`[]` 清空清單；省略 `items` 則讀取目前清單。限制：最多 100 項，每項 `content` 最多 300 個字元。被拒絕的呼叫會說明原因，並保持已儲存的清單不變。`run_in_background` 會被拒絕；工具總是立即執行。同一平行批次裡多次呼叫 `todo` 時，後處理的一次生效，因為每次呼叫都會替換整份清單。
+- **提醒**：只要還有未完成項目，發給模型的請求會把清單副本貼在最後一則 user 或 tool 訊息末尾，格式為 `[todo reminder] Your to-do list at this point:`，每項一行 `- [ ]`、`- [~]` 或 `- [x]`。剛展示過清單的 `todo` 工具呼叫也算一次出現。超過 `max_items_shown` 的清單會按「未完成優先」裁剪，並註明省略了多少項目。所有項目變成 `completed` 或清單被清空時，會再貼最後一份簡短副本（`All items are completed.` 或 `The to-do list is empty.`），之後不再加入新副本。
+- **不進入對話**：副本只存在於發往模型的請求裡，不會進入儲存的對話、會話記錄、匯出、會話標題或搜尋。只要某則訊息本身沒變，副本就會繼續留在那則訊息上；最新的一份提醒（包括最終全部完成/清空的那份）代表目前清單。提醒位置只儲存在目前行程的記憶體裡：恢復會話或重新開啟外掛後，下一次請求會立刻貼出目前清單的新副本。
+- **分支與 fork**：清單按輪次和分支儲存，所以重新產生或編輯會回到那個時間點的清單；fork 從分叉點的清單開始；壓縮後清單仍在。
+- **關閉**：關閉外掛會移除 `todo` 工具和所有提醒；重新開啟會恢復該 creature 儲存的清單。
+
+### 成本
+
+| 設定 | 提醒頻率 | 測得額外輸入 token |
+|---|---|---|
+| `interval_tokens: 4000`（預設） | 約每新增 4,000 token 歷史貼一份 | 20,000 token 請求約 **+2%**（提醒佔新增歷史約 +1.4% + 固定工具/schema 約 +0.9%） |
+| `interval_tokens: 0` | 每則新的 user/tool 訊息貼一份 | 平均 user/tool 訊息文本約 **+16%**（提醒 54 / 330 token；固定工具/schema 開銷另計） |
+| 關閉外掛 | 無提醒，也沒有工具 schema 與提示詞指引 | 0 |
+
+測量方法：用外掛自己的 `estimate_tokens`（UTF-8 位元組 ÷ 4，與外掛內部估算一致），五項清單的一份提醒是 215 位元組（約 54 token）。在 prompt-budget 參考 creature（`tests/fixtures/creatures/budget_ref`，standard 模式）上打開外掛，工具 schema 與提示詞指引每個請求增加 714 個字元（約 179 token）。兩個百分比的分母不同：預設設定按 54 / 4,000 ≈ 1.4% 的新增歷史，加上 20,000 token 請求上的固定開銷（約 0.9%），合計約為請求輸入的 +2%；`interval_tokens: 0` 則取一份 20 輪樣例記錄，user 與 tool 訊息平均約 330 token，54 / 330 ≈ 16% 是相對於收到提醒的那則訊息文本的比例（固定工具/schema 開銷另計）。實際數值會隨清單長度、tokenizer 與供應商的提示詞快取而變化。
+
+### 與 `scratchpad`、`todo-file` 的區別
+
+- **`scratchpad`** 是會話層級的鍵值儲存，由會話裡所有 agent 共用，用來放自由格式的筆記、發現與狀態。它不會在後續請求裡自動重複，也不是清單；適合存值，不適合追蹤步驟。
+- **`todo-file`** 是 `kt-biome` 套件裡的 skill，在工作區維護使用者可讀可改的 `todo.md` / `plan.md` 檔案。它寫入磁碟並能跨輪保留，但模型只有在讀取該檔案時才看得到，而且檔案修改不跟隨對話分支。
+- **`todo`** 在會話狀態裡儲存每個 creature 的小型清單，並在最新訊息附近自動重貼，跟隨分支、fork 與壓縮。它不寫磁碟，除工具呼叫和模型回覆外對使用者不可見；用來讓模型不跑偏；如果計畫需要由使用者持有，請用 todo 檔案。
+
+### 範例
+
+```yaml
+plugins:
+  - name: todo
+    options:
+      interval_tokens: 4000
+      max_items_shown: 12
 ```
 
 ## `budget`
