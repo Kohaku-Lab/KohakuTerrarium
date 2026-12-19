@@ -536,7 +536,10 @@ class AgentInitMixin:
         order, with later discoveries replacing earlier names.
         """
         scratchpad = getattr(self, "scratchpad", None)
-        self.skills = SkillRegistry(scratchpad=scratchpad)
+        self.skills = SkillRegistry(
+            scratchpad=scratchpad,
+            on_toggle=getattr(self, "save_scratchpad", None),
+        )
         self.skill_path_scanner = SkillPathScanner()
 
         cwd = Path(self.executor._working_dir) if self.executor else Path.cwd()

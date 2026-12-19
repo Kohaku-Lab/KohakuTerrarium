@@ -206,6 +206,11 @@ class AgentSessionMixin:
         wire_plugin_hook_timing(self)
         logger.debug("Session store attached", agent=self.config.name)
 
+    def save_scratchpad(self) -> None:
+        """Persist the scratchpad now instead of waiting for the next turn end."""
+        if self._session_output is not None:
+            self._session_output.save_scratchpad()
+
     # Aliases preserve the Agent API while session attachment remains centralized.
     attach_to_session = _attach_to_session
     detach_from_session = _detach_from_session
