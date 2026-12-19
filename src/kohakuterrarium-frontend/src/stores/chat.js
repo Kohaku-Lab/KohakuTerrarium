@@ -985,6 +985,17 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // rebuilds reuse component instances. Falls back to the positional
   // form for synthetic events without an event_id.
   let curEventKey = null
+  // Turn and branch of the event being replayed; an assistant row belongs to
+  // those of the event that opens it. Explicitly undefined outside any turn,
+  // because paged replay merges into stable rows.
+  let curEventTurn = { turnIndex: undefined, branchId: undefined }
+  // Untagged output after a user turn shows after that turn's selected branch.
+  let lastUserTurn = 0
+  const untaggedTurn = new WeakMap()
+
+  function markUntagged(row) {
+    if (curEventTurn.turnIndex === undefined && lastUserTurn) untaggedTurn.set(row, lastUserTurn)
+  }
 
   function stableId(prefix) {
     return prefix + (curEventKey ?? String(result.length))
@@ -1027,9 +1038,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         parts: [],
         timestamp: "",
         _historyKeys: [],
+        ...curEventTurn,
       }
       result.push(cur)
       _rowOfPart.set(cur, cur)
+      markUntagged(cur)
     }
     return cur
   }
@@ -1286,6 +1299,13 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       completedJobs.add(jobId)
     }
     curEventKey = evt._history_key ?? (typeof evt.event_id === "number" ? `e${evt.event_id}` : null)
+    curEventTurn = {
+      turnIndex: evt.turn_index > 0 ? evt.turn_index : undefined,
+      branchId: evt.branch_id > 0 ? evt.branch_id : undefined,
+    }
+    if ((t === "user_input" || t === "user_message") && evt.turn_index > 0) {
+      lastUserTurn = evt.turn_index
+    }
 
     // Skip events on a non-selected branch of their turn (siblings of
     // regen / edit+rerun stay on disk for the <1/N> navigator but
@@ -1440,9 +1460,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         parts: [],
         timestamp: "",
         _historyKeys: [],
+        ...curEventTurn,
       }
       result.push(cur)
       _rowOfPart.set(cur, cur)
+      markUntagged(cur)
       addHistoryKey(cur, evt)
     } else if (t === "text" || t === "text_chunk") {
       // text_chunk is the Wave C per-chunk streaming format; replay
@@ -1956,12 +1978,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   }
 
   // Walk events grouped to result messages by turn so each rendered
-  // user / assistant bubble can be tagged with the right turn_index.
+  // user bubble can be tagged with the right turn_index.
   // Dedup user_input + user_message — the renderer only emits one
   // role=user message per (turn, branch).
   const userTurnsForResult = []
-  const assistantTurnsForResult = []
-  const assistantBranchesForResult = []
   const seenUserKey = new Set()
   for (const evt of events) {
     const eid = evt?.event_id
@@ -1974,9 +1994,6 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (seenUserKey.has(key)) continue
       seenUserKey.add(key)
       userTurnsForResult.push(ti)
-    } else if (evt.type === "processing_end") {
-      assistantTurnsForResult.push(ti)
-      assistantBranchesForResult.push(typeof bi === "number" ? bi : null)
     }
   }
 
@@ -2034,7 +2051,6 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   }
 
   let userMsgIdx = 0
-  let assistantMsgIdx = 0
   for (const [index, msg] of result.entries()) {
     if (msg.role === "user") {
       if (msg.injectedMidTurn) continue
@@ -2052,18 +2068,30 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         _syncUserNav(msg, ti)
       }
     } else if (msg.role === "assistant") {
-      const ti = assistantTurnsForResult[assistantMsgIdx]
-      const bi = assistantBranchesForResult[assistantMsgIdx]
-      assistantMsgIdx += 1
-      if (typeof ti === "number") {
-        msg.turnIndex = ti
-        if (typeof bi === "number") msg.branchId = bi
-      }
       _syncAssistantNav(msg, msg.parts?.length > 0)
     } else if (msg.role === "error") {
       msg.isResponse = _errorOwnsResponse(result, index, msg.turnIndex, msg.branchId)
       _syncAssistantNav(msg, msg.isResponse)
     }
+  }
+
+  for (let i = 0; i < result.length; ) {
+    const anchor = untaggedTurn.get(result[i])
+    let at = -1
+    if (anchor != null)
+      for (let j = 0; j < result.length; j++) if (result[j].turnIndex === anchor) at = j
+    if (anchor == null || at <= i) {
+      i += 1
+      continue
+    }
+    let end = i + 1
+    while (end < result.length && !(result[end].turnIndex > 0)) end += 1
+    const segment = result.splice(i, end - i)
+    at = -1
+    for (let j = 0; j < result.length; j++) if (result[j].turnIndex === anchor) at = j
+    const insertAt = at < 0 ? i : at + 1
+    result.splice(insertAt, 0, ...segment)
+    i = insertAt + segment.length
   }
 
   return {

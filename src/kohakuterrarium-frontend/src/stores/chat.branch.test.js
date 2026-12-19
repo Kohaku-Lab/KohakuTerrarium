@@ -784,3 +784,197 @@ describe("chat store — error branches keep the regen navigator", () => {
     expect(messages.filter((m) => m.branchAnchor === "assistant")).toHaveLength(1)
   })
 })
+
+describe("startup output between user turns", () => {
+  function startupEvents() {
+    let eventId = 0
+    const events = []
+    const push = (evt) => events.push({ ...evt, event_id: ++eventId })
+    const cycle = (text, place = {}) => {
+      push({ type: "processing_start", ...place })
+      if (text) push({ type: "text_chunk", content: text, chunk_seq: 0, ...place })
+      push({ type: "processing_end", ...place })
+    }
+    const turn = (turnIndex, branchId, content, text) => {
+      const place = { turn_index: turnIndex, branch_id: branchId }
+      push({ type: "user_input", content, ...place })
+      push({ type: "user_message", content, ...place })
+      cycle(text, place)
+    }
+    return { events, cycle, turn, push }
+  }
+
+  const rows = (messages) =>
+    messages.map((m) => [
+      m.role === "user" ? m.content : (m.parts || []).map((p) => p.content).join(""),
+      m.turnIndex,
+      m.branchId,
+    ])
+
+  it("leaves the turn of every later reply alone", () => {
+    const { events, cycle, turn } = startupEvents()
+    cycle("boot")
+    turn(1, 1, "u1", "a1")
+    cycle("boot again")
+    turn(2, 1, "u2", "a2")
+    cycle("")
+    turn(3, 1, "u3", "a3")
+    const { messages } = _replayEvents([], events)
+    expect(rows(messages).filter(([text]) => text)).toEqual([
+      ["boot", undefined, undefined],
+      ["u1", 1, undefined],
+      ["a1", 1, 1],
+      ["boot again", undefined, undefined],
+      ["u2", 2, undefined],
+      ["a2", 2, 1],
+      ["u3", 3, undefined],
+      ["a3", 3, 1],
+    ])
+  })
+
+  it("is on no branch, so it stays in view whichever reply is selected", () => {
+    const { events, cycle, turn } = startupEvents()
+    turn(1, 1, "u1", "first")
+    cycle("boot")
+    turn(1, 2, "u1", "second")
+    for (const [branch, text] of [
+      [1, "first"],
+      [2, "second"],
+    ]) {
+      const { messages } = _replayEvents([], events, { 1: branch })
+      const replies = messages.filter((m) => m.role === "assistant")
+      const reply = replies.find((m) => m.parts[0].content === text)
+      const boot = replies.find((m) => m.parts[0].content === "boot")
+      expect(replies).toHaveLength(2)
+      expect([reply.turnIndex, reply.branchId]).toEqual([1, branch])
+      expect(reply.assistantBranches).toEqual([1, 2])
+      expect(boot.turnIndex).toBeUndefined()
+      expect(boot.branchAnchor).toBeUndefined()
+    }
+  })
+
+  function wakeAfterBranchEvents() {
+    const { events, cycle, turn } = startupEvents()
+    cycle("boot")
+    turn(1, 1, "u1", "first")
+    cycle("wake")
+    turn(1, 2, "u1", "second")
+    return events
+  }
+
+  const texts = (messages) =>
+    rows(messages)
+      .filter(([text]) => text)
+      .map(([text]) => text)
+
+  it("places wake output after the selected branch answer", () => {
+    const events = wakeAfterBranchEvents()
+    for (const [branch, answer] of [
+      [1, "first"],
+      [2, "second"],
+    ]) {
+      const { messages } = _replayEvents([], events, { 1: branch })
+      expect(texts(messages)).toEqual(["boot", "u1", answer, "wake"])
+      const wake = messages.find((m) => m.role === "assistant" && m.parts?.[0]?.content === "wake")
+      expect([wake?.turnIndex, wake?.branchId, wake?.branchAnchor]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ])
+    }
+  })
+
+  it("keeps the wake output after the selected answer on a second replay", () => {
+    const events = wakeAfterBranchEvents()
+    for (let pass = 0; pass < 2; pass++) {
+      const { messages } = _replayEvents([], events, { 1: 2 })
+      expect(texts(messages)).toEqual(["boot", "u1", "second", "wake"])
+    }
+  })
+
+  it("does not move untagged output between turns after the next turn", () => {
+    const { events, cycle, turn } = startupEvents()
+    cycle("boot")
+    turn(1, 1, "u1", "first")
+    cycle("wake")
+    turn(1, 2, "u1", "second")
+    cycle("between")
+    turn(2, 1, "u2", "third")
+    const { messages } = _replayEvents([], events, { 1: 2 })
+    const order = texts(messages)
+    expect(order).toEqual(["boot", "u1", "second", "wake", "between", "u2", "third"])
+    expect(order.indexOf("between")).toBeLessThan(order.indexOf("u2"))
+  })
+
+  const labels = (messages) =>
+    messages
+      .map((m) => {
+        if (m.role === "user") return m.content
+        if (m.role === "assistant") return (m.parts || []).map((p) => p.content).join("")
+        return m.role === "bg_result" ? m.label : m.role
+      })
+      .filter(Boolean)
+
+  it("keeps an untagged notice before later untagged output without branches", () => {
+    const { events, cycle, turn, push } = startupEvents()
+    cycle("boot")
+    turn(1, 1, "u1", "answer1")
+    push({ type: "background_result", label: "job done" })
+    cycle("wake")
+    const { messages } = _replayEvents([], events)
+    expect(labels(messages)).toEqual(["boot", "u1", "answer1", "job done", "wake"])
+  })
+
+  it("moves a trailing notice together with the wake output in branch 2", () => {
+    const { events, cycle, turn, push } = startupEvents()
+    cycle("boot")
+    turn(1, 1, "u1", "first")
+    cycle("wake")
+    push({ type: "background_result", label: "job done" })
+    turn(1, 2, "u1", "second")
+    const { messages } = _replayEvents([], events, { 1: 2 })
+    expect(labels(messages)).toEqual(["boot", "u1", "second", "wake", "job done"])
+  })
+})
+
+describe("chat store — sessions recorded before per-event turn stamps", () => {
+  it("leaves untagged sessions without turn ids", () => {
+    const events = [
+      { type: "user_message", content: "hi", event_id: 1 },
+      { type: "processing_start", event_id: 2 },
+      { type: "text_chunk", content: "reply", chunk_seq: 0, event_id: 3 },
+      { type: "processing_end", event_id: 4 },
+    ]
+    const { messages } = _replayEvents([], events)
+    const assistant = messages.find((m) => m.role === "assistant")
+    expect(assistant?.turnIndex).toBeUndefined()
+    expect(assistant?.branchId).toBeUndefined()
+    expect(assistant?.branchAnchor).toBeUndefined()
+  })
+
+  it("keeps the turn of a row opened without processing_start", () => {
+    const events = [
+      { type: "user_message", content: "hi", event_id: 1, turn_index: 1, branch_id: 1 },
+      {
+        type: "text_chunk",
+        content: "reply",
+        chunk_seq: 0,
+        event_id: 2,
+        turn_index: 1,
+        branch_id: 1,
+      },
+      {
+        type: "text_chunk",
+        content: " more",
+        chunk_seq: 1,
+        event_id: 3,
+        turn_index: 1,
+        branch_id: 1,
+      },
+    ]
+    const { messages } = _replayEvents([], events)
+    const assistant = messages.find((m) => m.role === "assistant")
+    expect([assistant?.turnIndex, assistant?.branchId]).toEqual([1, 1])
+    expect((assistant?.parts || []).map((p) => p.content).join("")).toBe("reply more")
+  })
+})
