@@ -43,6 +43,31 @@ on:
         description: "Sign the output APK/AAB (requires release secrets)"
         type: boolean
         default: false
+      version:
+        description: "Stamp this nightly version before building (X.Y.Z.devYYYYmmdd)"
+        type: string
+        default: ""
+  # release.yml calls this for a nightly: it builds ``ref`` stamped as
+  # ``version`` (and the matching version code), signed, and adds the
+  # result to the release ``release_tag``.
+  workflow_call:
+    inputs:
+      ref:
+        description: "Tag, branch or sha to build"
+        type: string
+        default: ""
+      version:
+        description: "Stamp this version before building (X.Y.Z.devYYYYmmdd)"
+        type: string
+        default: ""
+      sign:
+        description: "Sign the output APK/AAB (requires release secrets)"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Existing release to add the artifacts to"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -69,11 +94,19 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          # A nightly's version code counts days from its release tag.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+
+      - name: Stamp the nightly version and version code
+        if: inputs.version != ''
+        run: python scripts/set_pyproject_version.py android "${{ inputs.version }}"
 
       - name: Set up JDK 17
         # Briefcase Android currently builds against JDK 17 — newer
@@ -364,6 +397,14 @@ jobs:
         with:
           files: dist/android/*
           fail_on_unmatched_files: false
+
+      - name: Add to the nightly release
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" dist/android/* \
+            --clobber -R "${GITHUB_REPOSITORY}"
 
   validate-manifest:
     # Runs on every PR + every push to catch manifest schema mistakes
