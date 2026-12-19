@@ -35,6 +35,53 @@ function mountPicker(props = {}) {
   return wrapper
 }
 
+function deferred() {
+  let resolve, reject
+  const promise = new Promise((yes, no) => {
+    resolve = yes
+    reject = no
+  })
+  return { promise, resolve, reject }
+}
+
+const folder = (path) => ({ name: path, path, type: "directory" })
+const rootsListing = (...paths) => ({
+  current: null,
+  parent: null,
+  roots: paths.map(folder),
+  directories: [],
+})
+const folderListing = (path, parent, ...children) => ({
+  current: folder(path),
+  parent,
+  roots: [folder("C:\\")],
+  directories: children.map(folder),
+})
+
+/** Hand every listing request a promise the test settles; requests are kept by path, the roots under "". */
+function holdListings() {
+  const held = {}
+  browseDirectories.mockImplementation((path) => {
+    const request = deferred()
+    const key = path || ""
+    held[key] = [...(held[key] || []), request]
+    return request.promise
+  })
+  return held
+}
+
+async function settle(request, data) {
+  if (data instanceof Error) request.reject(data)
+  else request.resolve(data)
+  await flushPromises()
+}
+
+const loadingHint = (wrapper) => wrapper.find('[data-testid="picker-loading"]')
+const entry = (wrapper, path) =>
+  wrapper.findAll("button").find((button) => button.text().includes(path))
+const button = (wrapper, key) =>
+  wrapper.findAll("button").find((item) => item.text() === `studio.picker.${key}`)
+
 beforeEach(() => {
   vi.clearAllMocks()
   browseDirectories.mockResolvedValue({ current: null, roots: [], directories: [] })
@@ -97,7 +144,7 @@ describe("DirectoryPickerDialog native dialog", () => {
     await flushPromises()
 
     expect(pickFolderNative).toHaveBeenCalledTimes(1)
-    expect(browseDirectories).toHaveBeenCalledWith("/home/me")
+    expect(browseDirectories).toHaveBeenCalledWith("/home/me", expect.anything())
     expect(wrapper.emitted("pick")).toBeUndefined()
   })
 
@@ -113,5 +160,203 @@ describe("DirectoryPickerDialog native dialog", () => {
 
     expect(pickFolderNative).not.toHaveBeenCalled()
     expect(browseDirectories).toHaveBeenCalled()
+  })
+})
+
+describe("DirectoryPickerDialog while a listing is slow", () => {
+  async function openAtRoots(held, ...paths) {
+    const wrapper = mountPicker()
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    if (paths.length) await settle(held[""].at(-1), rootsListing(...paths))
+    return wrapper
+  }
+
+  it("says it is loading on first open, then shows the roots", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held)
+
+    expect(loadingHint(wrapper).text()).toBe("studio.picker.loading")
+    expect(wrapper.text()).not.toContain("studio.picker.noRoots")
+
+    await settle(held[""][0], rootsListing("C:\\", "D:\\"))
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    expect(entry(wrapper, "C:\\")).toBeTruthy()
+    expect(entry(wrapper, "D:\\")).toBeTruthy()
+  })
+
+  it("says it is loading while a folder opens, from the roots and from another folder", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held, "C:\\")
+
+    await entry(wrapper, "C:\\").trigger("click")
+    expect(loadingHint(wrapper).exists()).toBe(true)
+    await settle(held["C:\\"][0], folderListing("C:\\", null, "C:\\work"))
+    expect(loadingHint(wrapper).exists()).toBe(false)
+
+    await entry(wrapper, "C:\\work").trigger("dblclick")
+    expect(loadingHint(wrapper).exists()).toBe(true)
+    expect(wrapper.text()).not.toContain("studio.picker.noSubdirs")
+    await settle(held["C:\\work"][0], folderListing("C:\\work", "C:\\"))
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).toContain("studio.picker.noSubdirs")
+  })
+
+  it("drops the hint for the empty text and for an error", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held)
+    await settle(held[""][0], rootsListing())
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).toContain("studio.picker.noRoots")
+
+    await button(wrapper, "roots").trigger("click")
+    await settle(held[""][1], new Error("server is away"))
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    expect(wrapper.text()).toContain("server is away")
+  })
+
+  it("lets another root be opened while one does not answer, and ignores its late answer", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held, "C:\\", "X:\\")
+
+    await entry(wrapper, "X:\\").trigger("click")
+    expect(entry(wrapper, "C:\\").element.disabled).toBe(false)
+    await entry(wrapper, "C:\\").trigger("click")
+
+    await settle(held["X:\\"][0], folderListing("X:\\", null, "X:\\late"))
+    expect(loadingHint(wrapper).exists()).toBe(true)
+    expect(wrapper.text()).not.toContain("X:\\late")
+
+    await settle(held["C:\\"][0], folderListing("C:\\", null, "C:\\work"))
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    expect(entry(wrapper, "C:\\work")).toBeTruthy()
+  })
+
+  it("ignores an older request that answers, or fails, after the newer one", async () => {
+    for (const late of [folderListing("X:\\", null, "X:\\late"), new Error("X: timed out")]) {
+      const held = holdListings()
+      const wrapper = await openAtRoots(held, "C:\\", "X:\\")
+      await entry(wrapper, "X:\\").trigger("click")
+      await entry(wrapper, "C:\\").trigger("click")
+      await settle(held["C:\\"][0], folderListing("C:\\", null, "C:\\work"))
+
+      await settle(held["X:\\"][0], late)
+      expect(entry(wrapper, "C:\\work")).toBeTruthy()
+      expect(wrapper.text()).not.toContain("X:")
+      await button(wrapper, "useThisFolder").trigger("click")
+      expect(wrapper.emitted("pick")).toEqual([["C:\\"]])
+    }
+  })
+
+  it("cancels the request it no longer needs, and asks only once for repeated clicks", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held, "C:\\", "X:\\")
+    await entry(wrapper, "X:\\").trigger("click")
+    await entry(wrapper, "X:\\").trigger("click")
+    expect(held["X:\\"]).toHaveLength(1)
+    const { signal } = browseDirectories.mock.lastCall[1]
+    expect(signal.aborted).toBe(false)
+
+    await entry(wrapper, "C:\\").trigger("click")
+    expect(signal.aborted).toBe(true)
+  })
+
+  async function openFolder(held, path, ...children) {
+    const wrapper = await openAtRoots(held, "C:\\")
+    await entry(wrapper, "C:\\").trigger("click")
+    await settle(held["C:\\"][0], folderListing(path, "C:\\", ...children))
+    return wrapper
+  }
+
+  it("offers no folder while another one is being opened", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    expect(button(wrapper, "useThisFolder").element.disabled).toBe(false)
+    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
+
+    await button(wrapper, "roots").trigger("click")
+    expect(button(wrapper, "useThisFolder").element.disabled).toBe(true)
+    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(true)
+  })
+
+  it("keeps a folder highlighted while another one was being opened", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await entry(wrapper, "C:\\work\\b").trigger("click")
+    expect(loadingHint(wrapper).exists()).toBe(false)
+
+    await settle(held["C:\\work\\a"][0], folderListing("C:\\work\\a", "C:\\work"))
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["C:\\work\\b"]])
+  })
+
+  it("keeps opening a folder whose second click of the double click comes late", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    expect(loadingHint(wrapper).exists()).toBe(true)
+  })
+
+  it("does not offer a folder that could not be opened", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await settle(held["C:\\work\\a"][0], new Error("timed out"))
+    expect(wrapper.text()).toContain("timed out")
+    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(true)
+  })
+
+  it("never claims there are no roots while it closes before they arrived", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held)
+    const { signal } = browseDirectories.mock.lastCall[1]
+    await wrapper.setProps({ modelValue: false })
+    await flushPromises()
+    expect(signal.aborted).toBe(true)
+    expect(wrapper.text()).not.toContain("studio.picker.noRoots")
+  })
+
+  it("starts over when reopened, without the folder or the late answer of the last time", async () => {
+    const held = holdListings()
+    const wrapper = mountPicker({ initialPath: "X:\\old" })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    await wrapper.setProps({ modelValue: false })
+    await settle(held["X:\\old"][0], new Error("X: timed out"))
+    expect(held[""]).toBeUndefined()
+
+    await wrapper.setProps({ modelValue: true, initialPath: "C:\\work" })
+    await flushPromises()
+    await settle(held["C:\\work"][0], folderListing("C:\\work", "C:\\", "C:\\work\\a"))
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true, initialPath: "" })
+    await flushPromises()
+
+    expect(loadingHint(wrapper).exists()).toBe(true)
+    expect(wrapper.text()).not.toContain("C:\\work")
+  })
+
+  it("falls back to the roots when the starting folder is gone", async () => {
+    const held = holdListings()
+    const wrapper = mountPicker({ initialPath: "C:\\gone" })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    await settle(held["C:\\gone"][0], new Error("Not found"))
+    await settle(held[""][0], rootsListing("C:\\"))
+    expect(entry(wrapper, "C:\\")).toBeTruthy()
+  })
+
+  it("keeps a typed worker path when a host listing answers late", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held)
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true, onNode: "worker-1", initialPath: "/worker/old" })
+    await flushPromises()
+    await settle(held[""][0], rootsListing("C:\\"))
+    expect(wrapper.get('[data-testid="remote-workspace-path"]').element.value).toBe("/worker/old")
+    expect(loadingHint(wrapper).exists()).toBe(false)
   })
 })

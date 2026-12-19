@@ -53,6 +53,14 @@ describe("i18n helpers", () => {
     expect(translate("ko", "common.settings")).toBe("설정")
   })
 
+  it("has its own loading text for the folder picker in every locale", () => {
+    const texts = Object.keys(LOCALE_DISPLAY_NAMES).map((locale) =>
+      translate(locale, "studio.picker.loading"),
+    )
+    expect(texts).not.toContain("studio.picker.loading")
+    expect(new Set(texts).size).toBe(texts.length)
+  })
+
   it("interpolates message parameters", () => {
     expect(translate("zh-CN", "sessions.total", { count: 12 })).toBe("共 12 个会话")
     expect(translate("zh-TW", "sessions.total", { count: 12 })).toBe("共 12 個工作階段")

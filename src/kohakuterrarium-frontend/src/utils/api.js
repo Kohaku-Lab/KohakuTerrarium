@@ -755,10 +755,10 @@ export const wiringAPI = {
 
 /** File operations */
 export const filesAPI = {
-  async browseDirectories(path = null) {
+  async browseDirectories(path = null, { signal } = {}) {
     const params = {}
     if (path) params.path = path
-    const { data } = await api.get("/files/browse", { params })
+    const { data } = await api.get("/files/browse", { params, signal })
     return data
   },
 
