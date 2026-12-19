@@ -3630,10 +3630,71 @@ class TestWireTriggerNotifications:
                 context={"channel": "c1", "sender": "s1", "raw_content": "raw"},
             )
             cb("trigger_xyz", evt)
-            # The callback routes a trigger-fired activity to the output.
-            assert len(agent._recorder.activities) > before
+            # Firing only stages the notice; claiming the event shows it.
+            assert len(agent._recorder.activities) == before
+            agent._announce_claimed_triggers([evt])
+            fired = agent._recorder.activities_of_type("trigger_fired")
+            assert len(fired) == 1
+            assert fired[0].detail == "[trigger_xyz] channel=c1 sender=s1"
+            # A claim announces it once.
+            agent._announce_claimed_triggers([evt])
+            assert len(agent._recorder.activities_of_type("trigger_fired")) == 1
         finally:
             await agent.stop()
+
+    async def test_a_trigger_fired_mid_turn_shows_when_the_turn_claims_it(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        await agent.start()
+        try:
+            evt = TriggerEvent(type="timer", content="tick", context={})
+            other = TriggerEvent(type="timer", content="other", context={})
+            async with agent._processing_lock:
+                agent.trigger_manager._fire_notification("trigger_mid", evt)
+                assert await agent._process_event(evt) is False
+                assert agent._recorder.activities_of_type("trigger_fired") == []
+                # A claim of some other event leaves this notice waiting.
+                agent._announce_claimed_triggers([other])
+                assert agent._recorder.activities_of_type("trigger_fired") == []
+                assert await agent._drain_mid_turn_pending_inputs(agent.controller)
+                fired = agent._recorder.activities_of_type("trigger_fired")
+                assert [a.detail.split("]")[0] for a in fired] == ["[trigger_mid"]
+        finally:
+            await agent.stop()
+
+    async def test_a_trigger_fired_while_idle_shows_as_its_turn_starts(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent(script=["ack"])
+        await agent.start()
+        try:
+            evt = TriggerEvent(type="timer", content="tick", context={})
+            agent.trigger_manager._fire_notification("trigger_idle", evt)
+            await agent._process_event(evt)
+            fired = agent._recorder.activities_of_type("trigger_fired")
+            assert [a.detail.split("]")[0] for a in fired] == ["[trigger_idle"]
+            assert agent._trigger_notices == []
+        finally:
+            await agent.stop()
+
+    async def test_unclaimed_notices_are_bounded(self, make_agent):
+        from kohakuterrarium.core.agent.turn.event_loop import MAX_TRIGGER_NOTICES
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        events = [
+            TriggerEvent(type="timer", content=str(i), context={})
+            for i in range(MAX_TRIGGER_NOTICES + 5)
+        ]
+        for i, evt in enumerate(events):
+            agent._stage_trigger_notice(evt, "d", {"trigger_id": str(i)})
+        assert len(agent._trigger_notices) == MAX_TRIGGER_NOTICES
+        assert agent._trigger_notices[-1][0] is events[-1]
 
     async def test_trigger_fired_metadata_carries_the_trigger_ui_name(
         self, make_agent, monkeypatch
@@ -3662,6 +3723,8 @@ class TestWireTriggerNotifications:
             evt = TriggerEvent(type="feed", content="x", context={})
             agent.trigger_manager.on_trigger_fired("trigger_9f1", evt)
             agent.trigger_manager.on_trigger_fired("trigger_gone", evt)
+            assert seen == []
+            agent._announce_claimed_triggers([evt])
             assert [m["ui_name"] for m in seen] == ["qq_feed", ""]
             assert seen[0]["trigger_id"] == "trigger_9f1"
         finally:

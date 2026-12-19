@@ -31,6 +31,10 @@ logger = get_logger(__name__)
 _COALESCE_HOPS = 3
 
 
+# Notices kept for fired triggers whose events no turn has claimed yet.
+MAX_TRIGGER_NOTICES = 256
+
+
 def _is_fresh_user_input(event) -> bool:
     """A user_input that opens a NEW user turn (not a regen/edit rerun,
     whose branch was pre-incremented by its caller)."""
@@ -103,6 +107,8 @@ class AgentEventLoopMixin:
         # A trigger's drained backlog stashed by ``admit_ready_events`` and
         # flushed onto the inbox right after its primary (UXI-08b).
         self._trigger_backlog_stash: list[TriggerEvent] = []
+        # Fired triggers not yet announced: shown when their event is claimed.
+        self._trigger_notices: list[tuple[TriggerEvent, str, dict]] = []
         self._bg_dispatch_acks: list[str] = []
         self.trigger_manager = TriggerManager(self._process_event)
         self.trigger_manager.set_host_agent(self)
@@ -404,7 +410,31 @@ class AgentEventLoopMixin:
             if evt.type in ("user_input", "trigger"):
                 await self._record_folded_user_event(evt, opens_turn=evt is opener)
 
+        self._announce_claimed_triggers(events)
         self._emit_batch_background_banner(events)
+
+    def _stage_trigger_notice(
+        self, event: TriggerEvent, detail: str, metadata: dict
+    ) -> None:
+        """Hold a fired trigger's notice until a turn claims its event."""
+        self._trigger_notices.append((event, detail, metadata))
+        del self._trigger_notices[:-MAX_TRIGGER_NOTICES]
+
+    def _announce_claimed_triggers(self, events: list) -> None:
+        """Emit ``trigger_fired`` for each claimed event a trigger produced."""
+        if not self._trigger_notices:
+            return
+        claimed = {id(event) for event in events}
+        waiting = []
+        for notice in self._trigger_notices:
+            event, detail, metadata = notice
+            if id(event) in claimed:
+                self.output_router.notify_activity(
+                    "trigger_fired", detail, metadata=metadata
+                )
+            else:
+                waiting.append(notice)
+        self._trigger_notices = waiting
 
     def _advance_turn_for_user_input(self) -> None:
         """Bump turn_index + allocate a collision-safe branch_id for a fresh

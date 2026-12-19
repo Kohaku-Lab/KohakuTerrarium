@@ -103,6 +103,7 @@ class AgentMidTurnMixin:
         # this re-claim, plus release each one's output-wire defer: it
         # folded into THIS turn, so no follow-up turn re-emits for it and
         # the membership guard must not strand the wire.
+        self._announce_claimed_triggers(drained)
         self._emit_batch_background_banner(drained)
         owed = getattr(self, "_turn_dispatched_bg", None)
         if owed is not None:

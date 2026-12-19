@@ -96,7 +96,7 @@ class AgentStartupMixin:
             )
 
     def _wire_trigger_notifications(self) -> None:
-        """Wire trigger fired notifications to the output router."""
+        """Stage a notice per fired trigger, shown when a turn claims its event."""
 
         def _on_trigger_fired(trigger_id, event):
             ctx = event.context or {}
@@ -104,10 +104,10 @@ class AgentStartupMixin:
             sender = ctx.get("sender", "")
             raw_content = ctx.get("raw_content", "")
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
-            self.output_router.notify_activity(
-                "trigger_fired",
+            self._stage_trigger_notice(
+                event,
                 detail,
-                metadata={
+                {
                     "trigger_id": trigger_id,
                     "ui_name": getattr(
                         self.trigger_manager.get_trigger(trigger_id), "ui_name", ""
