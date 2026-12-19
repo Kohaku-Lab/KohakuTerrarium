@@ -1,6 +1,6 @@
 <template>
   <!-- Assistant text: Markdown, with each inline <ui> block drawn as a kt.ui tree. -->
-  <MarkdownRenderer v-if="!segments" :content="content" :breaks="breaks" :origin="origin" />
+  <MarkdownRenderer v-if="!segments" :content="shown" :breaks="breaks" :origin="origin" />
   <div v-else class="kt-assistant-text" data-test="assistant-text">
     <template v-for="(segment, i) in segments" :key="`${i}:${segment.kind}`">
       <MarkdownRenderer v-if="segment.kind === 'markdown'" :content="segment.text" :breaks="breaks" :origin="origin" />
@@ -18,6 +18,7 @@ import { splitFences } from "@/ext/fenceSplit"
 import { renderersIn } from "@/ext/messageRenderers"
 import { blockIdsFor } from "../widgets/ktui/blockId.js"
 import InlineUiBlock from "../widgets/ktui/InlineUiBlock.vue"
+import { usePacedContent } from "./pacedContent.js"
 import { mayHaveMarkup, splitMarkup } from "../widgets/ktui/markup.js"
 import MarkdownRenderer from "../../../public/chat/MarkdownRenderer.vue"
 
@@ -37,13 +38,19 @@ const props = defineProps({
 const emit = defineEmits(["say", "open-canvas"])
 
 // Null keeps the plain single-renderer path for text without any <ui> block or extension fence.
+// Parsers read a paced copy, so a fast stream does not re-split the reply per chunk.
+const shown = usePacedContent(
+  () => props.content,
+  () => props.streaming,
+)
+
 const segments = computed(() => {
-  const fenceIds = renderersIn(props.content)
-  const hasMarkup = mayHaveMarkup(props.content)
+  const fenceIds = renderersIn(shown.value)
+  const hasMarkup = mayHaveMarkup(shown.value)
   if (!hasMarkup && !fenceIds.length) return null
-  let parts = hasMarkup ? splitMarkup(props.content, { holdPartial: props.streaming }) : [{ kind: "markdown", text: props.content }]
+  let parts = hasMarkup ? splitMarkup(shown.value, { holdPartial: props.streaming }) : [{ kind: "markdown", text: shown.value }]
   if (fenceIds.length) parts = parts.flatMap((part) => (part.kind === "markdown" ? splitFences(part.text, fenceIds) : [part]))
-  if (parts.length === 1 && parts[0].kind === "markdown" && parts[0].text === props.content) return null
+  if (parts.length === 1 && parts[0].kind === "markdown" && parts[0].text === shown.value) return null
   return parts
 })
 

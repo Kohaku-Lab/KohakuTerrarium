@@ -161,6 +161,32 @@ describe("chat store — websocket ownership", () => {
     }
   })
 
+  it("releases in-flight branch operations without an error when the socket drops", () => {
+    vi.useFakeTimers()
+    try {
+      const sockets = installFakeWebSocket()
+      const chat = useChatStore()
+      chat._openWs({
+        generation: chat._instanceGeneration,
+        url: "ws://dashboard",
+        onOpen: vi.fn(),
+        reconnect: vi.fn(),
+      })
+      // A finished operation leaves its tab key behind with a null value.
+      chat.branchOperationByTab = { done: null, running: { kind: "regenerate" } }
+      chat.branchOperationErrorByTab = { done: "an earlier real failure", running: null }
+
+      sockets[0].onerror()
+      sockets[0].onclose()
+
+      expect(chat.branchOperationErrorByTab.done).toBe("an earlier real failure")
+      expect(chat.branchOperationErrorByTab.running).toBeNull()
+      expect(chat.branchOperationByTab.running).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("keeps reconnecting by default for Dashboard hosts", () => {
     vi.useFakeTimers()
     try {

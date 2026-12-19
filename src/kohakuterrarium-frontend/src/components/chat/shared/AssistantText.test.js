@@ -18,6 +18,7 @@ vi.mock("@/utils/chatAttachments", () => ({
 }))
 
 import AssistantText from "./AssistantText.vue"
+import { STREAM_PACE_MS } from "./pacedContent.js"
 import ChatMessage from "../ChatMessage.vue"
 import InlineUiBlock from "../widgets/ktui/InlineUiBlock.vue"
 import { blockHash } from "../widgets/ktui/blockId.js"
@@ -34,6 +35,11 @@ beforeEach(() => {
   })
   setActivePinia(createPinia())
 })
+
+async function paceElapsed() {
+  await new Promise((resolve) => setTimeout(resolve, STREAM_PACE_MS + 20))
+  await flushPromises()
+}
 
 describe("AssistantText", () => {
   it("keeps the single renderer path for text without a block", () => {
@@ -58,7 +64,11 @@ describe("AssistantText", () => {
     expect(w.text()).not.toContain("<u")
     const first = w.findAllComponents(MarkdownRenderer)[0]
     await w.setProps({ content: `Intro\n${BLOCK.slice(0, 20)}` })
+    await paceElapsed()
     await w.setProps({ content: `Intro\n${BLOCK}\nmore` })
+    // A chunk inside the pace window is not parsed until the window ends.
+    expect(w.findAllComponents(MarkdownRenderer)).toHaveLength(1)
+    await paceElapsed()
     const renderers = w.findAllComponents(MarkdownRenderer)
     expect(renderers[0].vm.$.uid).toBe(first.vm.$.uid)
     expect(renderers[0].props("content")).toBe("Intro\n")

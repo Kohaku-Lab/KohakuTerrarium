@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   CHAT_AUTO_EXPAND_TOP_PX,
   createChatHistoryExpander,
+  EMPTY_BATCH,
   restoreSemanticAnchor,
 } from "./chatHistoryExpand"
 
@@ -146,6 +147,55 @@ describe("chat history auto expansion and initial-fill lifecycle", () => {
     await flushPromises()
 
     expect(el.scrollTop).toBe(10)
+  })
+
+  it("asks for the next batch itself when one added nothing the reader can see", async () => {
+    const el = createViewport({ scrollTop: 0 })
+    const messages = [{ id: "m1" }]
+    let pages = 3
+    const expand = vi.fn(() => {
+      pages -= 1
+      // Only the last page holds a row that renders.
+      if (pages > 0) return EMPTY_BATCH
+      messages.unshift({ id: "m0" })
+      return true
+    })
+    const { expander } = createExpander({
+      expand,
+      canExpand: () => pages > 0,
+      getViewportEl: () => el,
+      getMessages: () => messages,
+    })
+
+    expect(expander.maybeExpandAtTop(0)).toBe(true)
+    await flushPromises()
+
+    expect(expand).toHaveBeenCalledTimes(3)
+    expect(messages).toHaveLength(2)
+  })
+
+  it("stops re-asking after a bounded run of batches that add nothing", async () => {
+    const el = createViewport({ scrollTop: 0 })
+    const expand = vi.fn(() => EMPTY_BATCH)
+    const { expander } = createExpander({ expand, getViewportEl: () => el, getMessages: () => [] })
+
+    expander.maybeExpandAtTop(0)
+    await flushPromises()
+
+    expect(expand).toHaveBeenCalledTimes(9)
+  })
+
+  it("does not re-ask after a refused expansion or one that added rows", async () => {
+    const el = createViewport({ scrollTop: 0 })
+    for (const outcome of [false, true]) {
+      const expand = vi.fn(() => outcome)
+      const { expander } = createExpander({ expand, getViewportEl: () => el })
+
+      expander.maybeExpandAtTop(0)
+      await flushPromises()
+
+      expect(expand).toHaveBeenCalledOnce()
+    }
   })
 
   it("still expands exactly at the threshold", () => {

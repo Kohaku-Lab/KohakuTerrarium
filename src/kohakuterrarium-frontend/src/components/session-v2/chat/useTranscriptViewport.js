@@ -27,6 +27,7 @@ import {
   captureSemanticAnchor,
   CHAT_AUTO_EXPAND_TOP_PX,
   createChatHistoryExpander,
+  EMPTY_BATCH,
 } from "@/components/chat/chatHistoryExpand"
 import {
   CHAT_RENDER_EXPAND_MESSAGE_LIMIT,
@@ -123,9 +124,11 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         () => viewportEl.value,
         () => messages.value,
       )
+      const shownBefore = messages.value.length
       const applied = chat.materializeOlderHistory(tab, () => enterHistoryAt(windowStart.value))
       if (!applied?.applied) return false
       expandHistory(step)
+      if (messages.value.length === shownBefore) return EMPTY_BATCH
       return anchor || true
     },
     getViewportEl: () => viewportEl.value,

@@ -79,6 +79,12 @@ function defaultCancelIdle(handle) {
   }
 }
 
+// Batches in a row that may add nothing visible before the reader must scroll again.
+const MAX_EMPTY_BATCHES = 8
+
+/** What ``expand`` returns for a batch that added no row the reader can see. */
+export const EMPTY_BATCH = "empty"
+
 const initialFills = new WeakMap()
 
 // Coordinate manual, scroll, and idle expansion with semantic compensation.
@@ -96,6 +102,7 @@ export function createChatHistoryExpander({
   cancelIdle = defaultCancelIdle,
 }) {
   let idleHandle = null
+  let emptyBatches = 0
   let expanding = false
   let disposed = false
   let fillState = null
@@ -173,17 +180,18 @@ export function createChatHistoryExpander({
     const result = await expand(step, intent)
     await nextTick()
 
-    if (getContext && getContext() !== context) return
-    if (result === false) return
+    if (getContext && getContext() !== context) return false
+    if (result === false) return false
     const anchor = result && typeof result === "object" ? result : preAnchor
     restoreSemanticAnchor(getViewportEl, getMessages, anchor)
     onCompensated?.()
+    return result === EMPTY_BATCH ? EMPTY_BATCH : true
   }
 
   async function runExpand(step, intent = { idle: false }) {
     expanding = true
     try {
-      await expandAndCompensate(step, intent)
+      return await expandAndCompensate(step, intent)
     } catch (error) {
       // Scroll-handler-originated work must never surface as an
       // unhandled rejection.
@@ -202,11 +210,19 @@ export function createChatHistoryExpander({
     // stale expansion mid-gesture.
     cancelIdleExpand()
     const context = getContext?.()
-    runExpand(autoStep).then(() => {
+    runExpand(autoStep).then((outcome) => {
       // A scope switch or disposal during the in-flight expansion
       // invalidates the continuation: never re-arm the lookahead for a
       // scope the user did not scroll in.
       if (disposed || (getContext && getContext() !== context)) return
+      // A batch that added nothing visible leaves the reader at the top
+      // with no scroll event to come, so the next batch is asked for here.
+      const top = getViewportEl()?.scrollTop
+      if (outcome === EMPTY_BATCH && emptyBatches < MAX_EMPTY_BATCHES) {
+        emptyBatches += 1
+        if (typeof top === "number" && maybeExpandAtTop(top)) return
+      }
+      emptyBatches = 0
       scheduleIdleExpand()
     })
     return true

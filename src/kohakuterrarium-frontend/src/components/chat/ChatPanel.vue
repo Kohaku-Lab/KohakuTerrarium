@@ -120,7 +120,7 @@ import StatusDot from "@/components/common/StatusDot.vue"
 import ChatMessage from "@/components/chat/ChatMessage.vue"
 import { ChatComposer, ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/components/chat/chatRenderWindow"
-import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX } from "@/components/chat/chatHistoryExpand"
+import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX, EMPTY_BATCH } from "@/components/chat/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler"
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import { toolArgsProgressLabel } from "@/components/chat/toolArgsProgress"
@@ -614,9 +614,11 @@ const historyExpander = createChatHistoryExpander({
       () => messagesEl.value,
       () => viewMessages.value,
     )
+    const shownBefore = viewMessages.value.length
     const applied = chat.materializeOlderHistory(tab, () => enterHistoryAt(windowStart.value))
     if (!applied?.applied) return false
     expandHistory(step)
+    if (viewMessages.value.length === shownBefore) return EMPTY_BATCH
     return anchor || true
   },
   getViewportEl: () => messagesEl.value,

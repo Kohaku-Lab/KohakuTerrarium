@@ -3287,9 +3287,7 @@ const _chatStoreOptions = {
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
-        for (const tab of Object.keys(this.branchOperationByTab)) {
-          this._failBranchOperation(tab, "Connection closed before the operation completed.")
-        }
+        this._releaseBranchOperations()
         // First disconnect (was-open → reconnecting): if this session
         // is on a worker, surface a one-shot toast + mark the cluster
         // site offline.  We only fire on the FIRST close — subsequent
@@ -3320,9 +3318,7 @@ const _chatStoreOptions = {
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         // onclose fires after this; reconnect is scheduled there.
-        for (const tab of Object.keys(this.branchOperationByTab)) {
-          this._failBranchOperation(tab, "Connection lost before the operation completed.")
-        }
+        this._releaseBranchOperations()
       }
     },
 
@@ -5043,6 +5039,14 @@ const _chatStoreOptions = {
     _setBranchOperation(tab, operation) {
       this.branchOperationByTab[tab] = operation
       this.branchOperationErrorByTab[tab] = null
+    },
+
+    /** Release in-flight operations when the socket drops: the reconnect banner
+     *  reports the drop and the history resync shows how each one ended. */
+    _releaseBranchOperations() {
+      for (const tab of Object.keys(this.branchOperationByTab)) {
+        if (this.branchOperationByTab[tab]) this.branchOperationByTab[tab] = null
+      }
     },
 
     _failBranchOperation(tab, error) {
