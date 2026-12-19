@@ -56,6 +56,8 @@ const segments = computed(() => {
 
 const blockIds = computed(() => blockIdsFor(segments.value || []))
 
+const bindings = new Map()
+
 /** State binding of one block: stored per reply when addressable, held until then. */
 function bindingFor(block) {
   const store = props.uiStore
@@ -63,8 +65,11 @@ function bindingFor(block) {
   if (!store || !address?.tab || !block) return null
   const { tab, turn, branch } = address
   const keyed = Number.isInteger(turn) && Number.isInteger(branch)
-  return {
-    key: keyed ? `${tab}|${turn}:${branch}:${block}` : `${tab}|${block}`,
+  const key = keyed ? `${tab}|${turn}:${branch}:${block}` : `${tab}|${block}`
+  const known = bindings.get(key)
+  if (known?.store === store) return known.binding
+  const binding = {
+    key,
     get state() {
       return keyed ? store.inlineUiStateOf(tab, turn, branch, block) : null
     },
@@ -76,5 +81,7 @@ function bindingFor(block) {
       if (keyed) store.claimInlineUiState(tab, turn, branch, block)
     },
   }
+  bindings.set(key, { store, binding })
+  return binding
 }
 </script>

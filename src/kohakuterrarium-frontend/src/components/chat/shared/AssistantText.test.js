@@ -76,6 +76,50 @@ describe("AssistantText", () => {
     expect(w.text()).not.toContain("<ui")
   })
 
+  it("leaves a settled block alone while the text after it keeps streaming", async () => {
+    const chat = useChatStore()
+    const updates = { InlineUiBlock: 0, UiTree: 0 }
+    const w = mount(AssistantText, {
+      props: {
+        content: `Pick:\n${BLOCK}\nmore`,
+        streaming: true,
+        uiStore: chat,
+        uiAddress: { tab: "main", turn: 1, branch: 1 },
+      },
+      global: {
+        mixins: [
+          {
+            beforeUpdate() {
+              const name = this.$.type.__name || this.$.type.name
+              if (name in updates) updates[name]++
+            },
+          },
+        ],
+      },
+    })
+    const first = w.getComponent(InlineUiBlock).props("binding")
+    expect(first.key).toBe(`main|1:1:${blockHash(BLOCK)}.0`)
+    for (let i = 0; i < 3; i++) {
+      await w.setProps({ content: `Pick:\n${BLOCK}\nmore${" text".repeat(i + 1)}` })
+      await paceElapsed()
+    }
+    expect(w.text()).toContain("more text text text")
+    expect(w.getComponent(InlineUiBlock).props("binding")).toBe(first)
+    expect(updates).toEqual({ InlineUiBlock: 0, UiTree: 0 })
+  })
+
+  it("gives a block a new binding when its reply gains a turn address", async () => {
+    const chat = useChatStore()
+    const w = mount(AssistantText, {
+      props: { content: BLOCK, uiStore: chat, uiAddress: { tab: "main" } },
+    })
+    const held = w.getComponent(InlineUiBlock).props("binding")
+    await w.setProps({ uiAddress: { tab: "main", turn: 2, branch: 1 } })
+    const keyed = w.getComponent(InlineUiBlock).props("binding")
+    expect(keyed).not.toBe(held)
+    expect(keyed.key).toBe(`main|2:1:${blockHash(BLOCK)}.0`)
+  })
+
   it("passes the streaming flag and forwards say", async () => {
     const w = mount(AssistantText, { props: { content: BLOCK, streaming: true } })
     expect(w.getComponent(InlineUiBlock).props("streaming")).toBe(true)

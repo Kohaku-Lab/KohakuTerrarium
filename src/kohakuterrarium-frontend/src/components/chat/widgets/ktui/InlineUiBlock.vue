@@ -33,6 +33,7 @@ import { ElButton } from "element-plus"
 import { MarkupError, convertMarkup } from "./markup.js"
 import UiTree from "./UiTree.vue"
 import { repairSpec } from "./repair.js"
+import { shareSpec } from "./shareSpec.js"
 
 const MAX_SHOWN_ERRORS = 3
 
@@ -83,7 +84,7 @@ watch(
   () => {
     const result = attempt(props.source, !final.value)
     if (result.spec) {
-      good.value = result.spec
+      good.value = shareSpec(good.value, result.spec)
       skipped.value = result.skipped
       problem.value = ""
       renderError.value = ""

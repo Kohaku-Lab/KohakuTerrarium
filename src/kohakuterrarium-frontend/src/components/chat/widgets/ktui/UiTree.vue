@@ -21,7 +21,10 @@ const props = defineProps({
 
 const spec = computed(() => (props.widget.spec && typeof props.widget.spec === "object" ? props.widget.spec : {}))
 const layout = computed(() => (spec.value.layout === "page" ? "page" : "inline"))
-const order = computed(() => computedOrder(spec.value.computed))
+// Each part is read through its own computed so an update that leaves it equal does not rebuild the scope.
+const specState = computed(() => spec.value.state)
+const specComputed = computed(() => spec.value.computed)
+const order = computed(() => computedOrder(specComputed.value))
 const UI_KEY = "__ui"
 const local = reactive({})
 // UI-only state by node path (table sort, open tree nodes …), saved beside the block state.
@@ -39,17 +42,14 @@ function adoptUi(source) {
   for (const [path, entry] of Object.entries(source)) if (entry && typeof entry === "object") ui[path] = { ...entry }
 }
 
-adopt(spec.value.state)
+adopt(specState.value)
 adopt(props.widget.state)
-watch(
-  () => spec.value.state,
-  (state) => {
-    for (const [key, value] of Object.entries(state || {})) if (!(key in local)) local[key] = value
-  },
-)
+watch(specState, (state) => {
+  for (const [key, value] of Object.entries(state || {})) if (!(key in local)) local[key] = value
+})
 watch(() => props.widget.state, adopt, { deep: true })
 
-const scope = computed(() => buildScope(spec.value, local, order.value))
+const scope = computed(() => buildScope({ state: specState.value, computed: specComputed.value }, local, order.value))
 const titleText = computed(() => (spec.value.title ? resolveText(spec.value.title, scope.value) : ""))
 const disabled = computed(() => props.widget.closed === true)
 
