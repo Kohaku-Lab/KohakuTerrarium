@@ -292,6 +292,29 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         },
         "required": ["action"],
     },
+    "todo": {
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array",
+                "description": (
+                    "The whole list, replacing the saved one; [] clears it. "
+                    "Omit to read the saved list"
+                ),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "content": {"type": "string", "description": "One step"},
+                        "status": {
+                            "type": "string",
+                            "enum": ["pending", "in_progress", "completed"],
+                        },
+                    },
+                    "required": ["content", "status"],
+                },
+            },
+        },
+    },
     "send_message": {
         "type": "object",
         "properties": {

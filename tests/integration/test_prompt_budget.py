@@ -120,6 +120,9 @@ class TestPromptBudget:
             # The browser plugin is off by default and costs nothing while off.
             assert not [s.name for s in schemas if s.name.startswith("browser_")]
             assert "browser_" not in prompt and "page_content" not in prompt
+            # The todo plugin is off by default and costs nothing while off.
+            assert not [s.name for s in schemas if s.name == "todo"]
+            assert "`todo`" not in prompt
 
             # Solo creature: no graph sections at all.
             assert "Working with the group" not in prompt

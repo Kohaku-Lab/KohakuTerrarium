@@ -76,6 +76,7 @@ from kohakuterrarium.parsing import (
     SubAgentCallEvent,
     TextEvent,
     ToolCallEvent,
+    content_arg_map_for,
 )
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
 from kohakuterrarium.utils.logging import get_logger
@@ -282,6 +283,7 @@ class Controller:
             known_outputs=self.config.known_outputs,
             tool_format=tool_format,
             known_commands=set(self._commands.keys()),
+            content_arg_map=content_arg_map_for(self.registry),
         )
         return StreamParser(self._parser_config)
 

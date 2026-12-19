@@ -37,7 +37,13 @@ from kohakuterrarium.modules.subagent.result import (  # noqa: F401
 )
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
-from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
+from kohakuterrarium.parsing import (
+    ParserConfig,
+    StreamParser,
+    TextEvent,
+    ToolCallEvent,
+    content_arg_map_for,
+)
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
 from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
 from kohakuterrarium.utils.logging import get_logger
@@ -123,6 +129,7 @@ class SubAgent:
         self._parser_config = ParserConfig(
             known_tools=set(self.registry.list_tools()),
             tool_format=parser_tool_format,
+            content_arg_map=content_arg_map_for(self.registry),
         )
         self._parser = StreamParser(self._parser_config)
 

@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, ToolCallFormat
 
@@ -24,6 +25,17 @@ DEFAULT_CONTENT_ARG_MAP: dict[str, str] = {
 DEFAULT_COMMANDS: set[str] = {"info", "read_job", "jobs", "wait"}
 
 DEFAULT_SUBAGENT_TAGS: set[str] = {"agent"}
+
+
+def content_arg_map_for(registry: Any) -> dict[str, str]:
+    """Return the body argument map for the tools in ``registry``."""
+    content_map = DEFAULT_CONTENT_ARG_MAP.copy()
+    for name in registry.list_tools():
+        tool = registry.get_tool(name)
+        arg = getattr(tool, "content_arg", None)
+        if isinstance(arg, str) and arg:
+            content_map[name] = arg
+    return content_map
 
 
 @dataclass

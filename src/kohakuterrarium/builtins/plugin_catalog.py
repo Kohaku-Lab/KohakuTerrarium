@@ -35,6 +35,10 @@ _PLUGINS: dict[str, dict[str, str]] = {
         "module": "kohakuterrarium.builtins.plugins.sandbox.plugin",
         "class": "SandboxPlugin",
     },
+    "todo": {
+        "module": "kohakuterrarium.builtins.plugins.todo.plugin",
+        "class": "TodoPlugin",
+    },
     "ui.apps": {
         "module": "kohakuterrarium.builtins.plugins.apps.plugin",
         "class": "AppsPlugin",

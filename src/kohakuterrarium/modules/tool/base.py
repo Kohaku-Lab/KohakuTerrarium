@@ -192,6 +192,9 @@ class BaseTool(UIOwnerMixin):
     # False drops the ``run_in_background`` argument from this tool's schema.
     supports_background: bool = False
 
+    # Body argument for bracket/XML tool calls; None uses DEFAULT_CONTENT_ARG_MAP.
+    content_arg: ClassVar[str | None] = None
+
     # How inline media in results is transported and shown; a result may
     # override it through ``ToolResult.metadata["media_policy"]``.
     media_policy: MediaPolicy = MediaPolicy()

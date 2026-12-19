@@ -45,6 +45,7 @@ from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.plugins.sandbox.confine import confinement_backend
 from kohakuterrarium.builtins.plugins.sandbox import roots
+from kohakuterrarium.builtins.plugins.todo.reminders import HEADER
 from kohakuterrarium.builtins.plugins.ui_declarative.plugin import UiDeclarativePlugin
 from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
@@ -1050,6 +1051,67 @@ class TestModulesIntegration:
                 assert len(looped.executed_with) == runs
         finally:
             await looper.stop()
+
+        # ── todo: the model's list rides on the last host message ──
+        todo_agent = make_agent(
+            script=[
+                ScriptEntry(
+                    "[/todo]\n"
+                    '[{"content": "step one", "status": "pending"}]\n'
+                    "[todo/]",
+                    match="plan the todo",
+                ),
+                ScriptEntry("list saved", match="To-do list saved"),
+                ScriptEntry("long turn done", match="long todo turn"),
+                ScriptEntry("after disable", match="follow one"),
+                ScriptEntry("after enable", match="follow two"),
+            ]
+        )
+        await todo_agent.start()
+        try:
+            assert not todo_agent.plugins.is_enabled("todo")
+            assert "todo" not in todo_agent.registry.list_tools()
+            todo_agent.plugins.enable("todo")
+            await todo_agent.plugins.load_pending()
+            todo_agent.plugins.set_plugin_options("todo", {"interval_tokens": 0})
+            assert "todo" in todo_agent.registry.list_tools()
+            await todo_agent._process_event(create_user_input_event("plan the todo"))
+            todo = todo_agent.plugins.get_plugin("todo")
+            assert todo.current_items() == [
+                {"content": "step one", "status": "pending"}
+            ]
+            await todo_agent._process_event(
+                create_user_input_event("long todo turn " + "w" * 500)
+            )
+            marked = todo_agent.llm.call_log[-1][-1]["content"]
+            assert marked.startswith("long todo turn")
+            assert marked.endswith(
+                "[todo reminder] Your to-do list at this point:\n- [ ] step one"
+            )
+            convo_text = " ".join(
+                m.get_text_content()
+                for m in todo_agent.controller.conversation.get_messages()
+            )
+            assert HEADER not in convo_text
+
+            todo_agent.plugins.disable("todo")
+            assert "todo" not in todo_agent.registry.list_tools()
+            await todo_agent._process_event(
+                create_user_input_event("follow one " + "w" * 500)
+            )
+            assert HEADER not in json.dumps(todo_agent.llm.call_log[-1])
+
+            todo_agent.plugins.enable("todo")
+            await todo_agent.plugins.load_pending()
+            await todo_agent._process_event(
+                create_user_input_event("follow two " + "w" * 500)
+            )
+            assert todo_agent.llm.call_log[-1][-1]["content"].endswith("- [ ] step one")
+            assert todo.current_items() == [
+                {"content": "step one", "status": "pending"}
+            ]
+        finally:
+            await todo_agent.stop()
 
     async def test_trigger_produces_event_and_drives_a_turn(self, make_agent):
         """trigger protocol — a real :class:`TimerTrigger` is hot-plugged

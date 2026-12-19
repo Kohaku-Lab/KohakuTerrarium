@@ -34,6 +34,7 @@ TOOL_MODULES = {
     "image_gen": ("builtins.tools.media.image_gen", "ImageGenTool"),
     "info": ("builtins.tools.info", "InfoTool"),
     "stop_task": ("builtins.tools.stop_task", "StopTaskTool"),
+    "todo": ("builtins.tools.todo", "TodoTool"),
     "tree": ("builtins.tools.files.tree", "TreeTool"),
     "video_gen": ("builtins.tools.media.video_gen", "VideoGenTool"),
     "web_fetch": ("builtins.tools.web.fetch", "WebFetchTool"),
