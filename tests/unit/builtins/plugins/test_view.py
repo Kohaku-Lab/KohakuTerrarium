@@ -92,17 +92,22 @@ def test_runtime_option_change_is_clamped_and_reaches_the_tool():
 
 class TestGate:
     async def test_off_by_default_contributes_nothing(self, tmp_path):
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        agent = await kt.Agent.build(
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), pwd=str(tmp_path)
+        )
         assert not agent.plugins.is_enabled("ui.view")
         assert "adjust_view" not in agent.registry.list_tools()
         assert "adjust_view" not in agent.get_system_prompt()
 
     async def test_on_without_a_kt_view_client_costs_no_prompt_bytes(self, tmp_path):
-        off = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        off = await kt.Agent.build(
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), pwd=str(tmp_path)
+        )
         baseline = off.get_system_prompt()
         agent = await kt.Agent.build(
             _cfg(tmp_path, plugins=[{"name": "ui.view", "enabled": True}]),
             llm=ScriptedLLM(["x"]),
+            pwd=str(tmp_path),
         )
         assert agent.plugins.is_enabled("ui.view")
         assert "adjust_view" in agent.registry.list_tools()
@@ -117,6 +122,7 @@ class TestGate:
         agent = await kt.Agent.build(
             _cfg(tmp_path, plugins=[{"name": "ui.view", "enabled": True}]),
             llm=ScriptedLLM(["x"]),
+            pwd=str(tmp_path),
         )
         client = _Client({"kt.view": 1})
         agent.output_router.add_secondary(client)

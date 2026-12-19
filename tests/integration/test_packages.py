@@ -622,7 +622,7 @@ class TestPackagesIntegration:
         # The headline E1 contract: every config-loading entry point
         # accepts @refs because ``load_agent_config`` resolves them —
         # no caller-side pre-resolution.  Drive the real engine.
-        engine = Terrarium()
+        engine = Terrarium(pwd=str(bundle_root))
         try:
             creature = await engine.add_creature(
                 "@alpha/creatures/swe", start=False, llm=ScriptedLLM(["ack"])
