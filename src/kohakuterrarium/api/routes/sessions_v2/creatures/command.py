@@ -11,6 +11,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.schemas import SlashCommand
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
+from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 
 router = APIRouter()
@@ -44,6 +45,7 @@ async def get_creature_command_inventory(
 
 
 @router.post("/{session_id}/creatures/{creature_id}/command")
+@detachable
 async def execute_creature_command(
     session_id: str,
     creature_id: str,

@@ -553,10 +553,13 @@ export const terrariumAPI = {
 
   /** Execute a slash command on a terrarium creature */
   async executeCreatureCommand(id, name, command, args = "") {
-    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/command`, {
-      command,
-      args,
-    })
+    const { data } = await detached.post(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/command`,
+      {
+        command,
+        args,
+      },
+    )
     return data
   },
 

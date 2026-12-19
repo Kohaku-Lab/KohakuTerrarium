@@ -124,6 +124,8 @@ def test_slow_session_routes_can_be_started_without_waiting():
         ("/api/sessions/active/{session_id}/creatures/{creature_id}", "delete"),
         ("/api/sessions/open/{conversation_id}/end", "post"),
         ("/api/sessions/{session_name}", "delete"),
+        ("/api/sessions/{session_id}/creatures/{creature_id}/command", "post"),
+        ("/api/app/open-session", "post"),
     ]
     for path, method in detachable_routes:
         names = {param["name"] for param in paths[path][method].get("parameters", [])}
