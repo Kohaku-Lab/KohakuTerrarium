@@ -1,0 +1,39 @@
+# Battle Training Arena scout: connects to the remote battle.training
+# Streamable HTTP MCP server and discovers tools on demand via compact listing.
+#
+# Run with any configured LLM preset:
+#   kt run examples/agent-apps/battle_training_arena --llm <your preset>
+#
+# Public discovery tools (list_ladders, get_ladder, get_rules, controller_api,
+# get_starter, get_live) work without an API key. To enable authenticated bot
+# management tools, export BATTLE_TRAINING_API_KEY before running `kt run`.
+# See docs/en/guides/mcp.md for transport and header expansion details.
+
+name: battle_training_arena
+version: "1.0"
+description: Connects to the battle.training Streamable HTTP MCP arena to inspect ladders, rules, and live matches
+
+controller:
+  tool_format: native
+
+system_prompt_file: system.md
+
+# Keep tool schemas out of the startup prompt; the creature inspects tools on
+# demand with `mcp_list` and invokes them with `mcp_call`.
+mcp_tool_listing: compact
+
+tools:
+  - name: read
+    type: builtin
+  - name: glob
+    type: builtin
+  - name: grep
+    type: builtin
+
+mcp_servers:
+  - name: battle_training
+    transport: streamable_http
+    url: https://api.battle.training/mcp
+    connect_timeout: 20
+    headers:
+      Authorization: "Bearer ${BATTLE_TRAINING_API_KEY:}"
