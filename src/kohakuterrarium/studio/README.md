@@ -50,7 +50,7 @@ studio/
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 └── attach/                    attach policies and I/O streams
     ├── pty/                   posix, windows, router
-    ├── workspace/             files, watch
+    ├── workspace/             files, roots, watch
     └── io.py  io_cluster.py  input_ops.py  log.py  observer.py  trace.py  policies.py
 ```
 
