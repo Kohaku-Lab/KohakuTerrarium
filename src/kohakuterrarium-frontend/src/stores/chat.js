@@ -3561,6 +3561,40 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Whether a text frame leaves ``source``'s attention state exactly as it is. */
+    _textFrameLeavesAttention(source, data) {
+      const state = this.attentionByTab[source]
+      if (!state) return false
+      if (data.replay || data.history || state.background) return true
+      return !Object.values(this.runningJobs).some((job) => job.tab === source)
+    },
+
+    /** Fold one frame into ``source``'s attention state and publish it. */
+    _reduceAttentionFrame(scope, source, data) {
+      const { state } = reduceAttentionEdge(
+        this.attentionByTab[source] || createAttentionState(),
+        data,
+        {
+          scope,
+          tab: source,
+          summary: _attentionEdgeSummary(data, this._attentionStreamTextByTab[source]),
+        },
+      )
+      if (!data.replay && !data.history) {
+        const hasJobs = Object.values(this.runningJobs).some((job) => job.tab === source)
+        if (hasJobs) state.background = true
+        else if (
+          data.type === "activity" &&
+          ["tool_done", "tool_error", "subagent_done", "subagent_error"].includes(
+            data.activity_type,
+          )
+        )
+          state.background = false
+      }
+      this.attentionByTab[source] = state
+      publishAttention(scope, source, state, data)
+    },
+
     /** Handle ALL incoming WS messages */
     _onMessage(data) {
       const source = this._tabForSource(data.source || "")
@@ -3627,28 +3661,9 @@ const _chatStoreOptions = {
             data.content,
           )
         }
-        const { state } = reduceAttentionEdge(
-          this.attentionByTab[source] || createAttentionState(),
-          data,
-          {
-            scope,
-            tab: source,
-            summary: _attentionEdgeSummary(data, this._attentionStreamTextByTab[source]),
-          },
-        )
-        if (!data.replay && !data.history) {
-          const hasJobs = Object.values(this.runningJobs).some((job) => job.tab === source)
-          if (hasJobs) state.background = true
-          else if (
-            data.type === "activity" &&
-            ["tool_done", "tool_error", "subagent_done", "subagent_error"].includes(
-              data.activity_type,
-            )
-          )
-            state.background = false
+        if (!(data.type === "text" && this._textFrameLeavesAttention(source, data))) {
+          this._reduceAttentionFrame(scope, source, data)
         }
-        this.attentionByTab[source] = state
-        publishAttention(scope, source, state, data)
       }
 
       if (data.type === "user_input") {
