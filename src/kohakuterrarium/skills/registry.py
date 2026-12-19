@@ -75,7 +75,7 @@ class SkillRegistry:
                 prior_origin=prior.origin,
                 new_origin=skill.origin,
             )
-        self._apply_persisted_state(skill)
+        self._apply_saved_state(skill, self._saved_states())
         self._skills[skill.name] = skill
 
     def add_many(self, skills: list[Skill]) -> None:
@@ -120,31 +120,49 @@ class SkillRegistry:
         logger.info("Skill disabled", skill_name=name)
         return True
 
-    def set_scratchpad(self, scratchpad: "Scratchpad | None") -> None:
-        """Bind persistence storage and replay overrides onto registered skills."""
-        self._scratchpad = scratchpad
-        for skill in self._skills.values():
-            self._apply_persisted_state(skill)
+    def set_scratchpad(self, scratchpad: "Scratchpad | None") -> bool:
+        """Bind persistence storage and replay its toggles onto registered skills.
 
-    def _apply_persisted_state(self, skill: Skill) -> None:
-        """Apply a persisted enabled override when one exists."""
+        Returns whether ``scratchpad`` held any usable toggles.
+        """
+        self._scratchpad = scratchpad
+        states = self._saved_states()
+        for skill in self._skills.values():
+            self._apply_saved_state(skill, states)
+        return bool(states)
+
+    def _saved_states(self) -> dict[str, bool]:
+        """Return the saved ``{skill name: enabled}`` map; empty when unusable."""
         if self._scratchpad is None:
-            return
+            return {}
         raw = self._scratchpad.get(SCRATCHPAD_ENABLED_KEY)
         if not raw:
-            return
+            return {}
         try:
-            persisted = json.loads(raw)
-        except (TypeError, ValueError):
+            states = json.loads(raw)
+        except (TypeError, ValueError, RecursionError):
+            states = None
+        if not isinstance(states, dict):
             logger.warning(
                 "Corrupt skills-enabled scratchpad payload; ignoring",
                 key=SCRATCHPAD_ENABLED_KEY,
             )
-            return
-        if not isinstance(persisted, dict):
-            return
-        if skill.name in persisted:
-            skill.enabled = bool(persisted[skill.name])
+            return {}
+        valid = {name: on for name, on in states.items() if isinstance(on, bool)}
+        dropped = sorted(
+            name for name, on in states.items() if not isinstance(on, bool)
+        )
+        if dropped:
+            logger.warning(
+                "Ignoring non-boolean skills-enabled entries: %s",
+                ", ".join(dropped),
+                key=SCRATCHPAD_ENABLED_KEY,
+            )
+        return valid
+
+    @staticmethod
+    def _apply_saved_state(skill: Skill, states: dict[str, bool]) -> None:
+        skill.enabled = states.get(skill.name, skill.enabled)
 
     def _persist_state(self) -> None:
         if self._scratchpad is None:
