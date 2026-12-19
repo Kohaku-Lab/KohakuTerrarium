@@ -3167,6 +3167,11 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
+      if (tab.startsWith("ch:")) {
+        // The channel's own broadcast shows the message; no local row is added.
+        await terrariumAPI.sendToChannel(this._instanceGraphId, tab.slice(3), contentParts, "human")
+        return
+      }
       const normalized = normalizeMessageContent(contentParts)
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
@@ -3195,32 +3200,19 @@ const _chatStoreOptions = {
         this._addMsg(tab, msg)
       }
 
-      if (tab.startsWith("ch:")) {
-        const chName = tab.slice(3)
-        try {
-          await terrariumAPI.sendToChannel(this._instanceGraphId, chName, contentParts, "human")
-        } catch (err) {
-          if (isProjectMovePendingError(err)) {
-            this._removeUnacceptedInput(tab, eventId)
-            throw err
-          }
-          console.error("Channel send failed:", err)
-        }
-      } else {
-        const target = tab
-        const payload = { type: "input", target, content: contentParts, event_id: eventId }
-        const branchView = this.branchViewByTab[tab]
-        if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
-          payload.branch_view = { ...branchView }
-        this._ws.send(JSON.stringify(payload))
-        _rememberSentInput(this, eventId)
-        this._capturePendingBranchPath(target, payload.branch_view)
-        // Flip processing optimistically — the backend's
-        // processing_start event will confirm it; this ensures the
-        // indicator and interrupt button appear immediately on the
-        // correct tab even before the first chunk arrives.
-        this.processingByTab[target] = true
-      }
+      const target = tab
+      const payload = { type: "input", target, content: contentParts, event_id: eventId }
+      const branchView = this.branchViewByTab[tab]
+      if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
+        payload.branch_view = { ...branchView }
+      this._ws.send(JSON.stringify(payload))
+      _rememberSentInput(this, eventId)
+      this._capturePendingBranchPath(target, payload.branch_view)
+      // Flip processing optimistically — the backend's
+      // processing_start event will confirm it; this ensures the
+      // indicator and interrupt button appear immediately on the
+      // correct tab even before the first chunk arrives.
+      this.processingByTab[target] = true
     },
 
     _removeUnacceptedInput(tab, eventId) {
