@@ -1,19 +1,35 @@
-import { getCurrentScope, onScopeDispose, ref, watch } from "vue"
+import { getCurrentScope, nextTick, onScopeDispose, ref, watch } from "vue"
 
-/** Longest a streamed text waits before the parsers see it again. */
+/** Shortest wait before the parsers see a streamed text again. */
 export const STREAM_PACE_MS = 80
+/** Longest that wait grows to for a reply that is slow to draw. */
+export const STREAM_PACE_MAX_MS = 1000
+// A catch-up may spend at most one part in this many of the stream's time drawing.
+const DRAW_SHARE = 4
 
 /**
  * A copy of ``content()`` that follows a streaming text at a bounded rate.
  *
  * Settled text is passed through at once. While ``streaming()`` is true the
- * copy catches up at most every ``STREAM_PACE_MS``, and not at all while the
- * document is hidden: it catches up once when the page is shown again.
+ * copy catches up at most every ``STREAM_PACE_MS``, less often the longer the
+ * last catch-up took to draw, and not at all while the document is hidden: it
+ * catches up once when the page is shown again.
  */
 export function usePacedContent(content, streaming) {
   const shown = ref(content())
   let timer = null
   let waitingForShow = false
+  let pace = STREAM_PACE_MS
+
+  function show() {
+    const started = performance.now()
+    shown.value = content()
+    // The reply is redrawn before the next tick resolves.
+    nextTick(() => {
+      const drawn = performance.now() - started
+      pace = Math.min(STREAM_PACE_MAX_MS, Math.max(STREAM_PACE_MS, drawn * DRAW_SHARE))
+    })
+  }
 
   function hidden() {
     return typeof document !== "undefined" && document.hidden === true
@@ -25,13 +41,13 @@ export function usePacedContent(content, streaming) {
       waitForShow()
       return
     }
-    shown.value = content()
+    show()
   }
 
   function onVisibility() {
     if (hidden()) return
     stopWaiting()
-    shown.value = content()
+    show()
   }
 
   function waitForShow() {
@@ -57,6 +73,7 @@ export function usePacedContent(content, streaming) {
     ([text, live]) => {
       if (!live) {
         cancel()
+        pace = STREAM_PACE_MS
         shown.value = text
         return
       }
@@ -64,7 +81,7 @@ export function usePacedContent(content, streaming) {
         waitForShow()
         return
       }
-      if (timer == null && !waitingForShow) timer = setTimeout(catchUp, STREAM_PACE_MS)
+      if (timer == null && !waitingForShow) timer = setTimeout(catchUp, pace)
     },
     { flush: "sync" },
   )
