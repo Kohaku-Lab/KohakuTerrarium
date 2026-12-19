@@ -18,6 +18,7 @@ kt run examples/agent-apps/<name>
 | rp_agent | Character roleplay | Memory-first, startup trigger |
 | compact_test | Compaction stress test | Auto-compact with small context |
 | web_tester | Browser QA | `browser` plugin limited to localhost, native tool calls |
+| battle_training_arena | Remote MCP scout | `streamable_http` MCP (`battle.training`), `mcp_tool_listing: compact`, preflight CLI |
 
 ## Terrariums (`terrariums/`)
 
