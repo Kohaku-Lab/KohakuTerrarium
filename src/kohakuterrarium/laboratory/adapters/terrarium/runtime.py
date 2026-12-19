@@ -564,7 +564,7 @@ class TerrariumRuntimeAdapter:
             case "chat_branches":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                return {"branches": chat_branches_for(self._engine, cid)}
+                return {"branches": await chat_branches_for(self._engine, cid)}
 
             case "regenerate":
                 agent = self._require_hosted(msg.body["creature_id"]).agent

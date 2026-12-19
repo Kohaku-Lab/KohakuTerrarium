@@ -17,6 +17,7 @@ Every function here takes either:
 No function in this module imports from ``studio`` or ``api``.
 """
 
+import asyncio
 import os
 import time
 from pathlib import Path
@@ -717,21 +718,40 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
     }
 
 
-def chat_branches_for(engine: Terrarium, creature_id: str) -> list[dict[str, Any]]:
+async def _resumable_events_off_loop(
+    store: Any, name: str, live_jobs: set[str]
+) -> list[dict[str, Any]]:
+    """Read resumable events on the store's own thread when it has one."""
+    run = getattr(store, "run", None)
+    if run is None:
+        return _resumable_events(store, name, live_jobs)
+    try:
+        return await run(_resumable_events, store, name, live_jobs)
+    except Exception:
+        return []
+
+
+def _branch_rows(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {"turn_index": turn_index, **metadata}
+        for turn_index, metadata in project_branch_metadata(events).items()
+    ]
+
+
+async def chat_branches_for(
+    engine: Terrarium, creature_id: str
+) -> list[dict[str, Any]]:
+    """Per-turn branch metadata, read and projected off the event loop."""
     creature = engine.get_creature(creature_id)
     agent = creature.agent
     live_jobs = agent_live_job_ids(agent)
-    events = _resumable_events(
+    events = await _resumable_events_off_loop(
         getattr(agent, "session_store", None), creature.name, live_jobs
     )
     if not events:
         fallback = engine._session_stores.get(creature.graph_id)
-        events = _resumable_events(fallback, creature.name, live_jobs)
-    projection = project_branch_metadata(events)
-    return [
-        {"turn_index": turn_index, **metadata}
-        for turn_index, metadata in projection.items()
-    ]
+        events = await _resumable_events_off_loop(fallback, creature.name, live_jobs)
+    return await asyncio.to_thread(_branch_rows, events)
 
 
 # ---------------------------------------------------------------------------

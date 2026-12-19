@@ -758,7 +758,7 @@ class LocalTerrariumService(
         return {"event": evt, "creature_id": creature_id}
 
     async def chat_branches(self, creature_id: str) -> list[dict[str, Any]]:
-        return _chat_branches_for(self._engine, creature_id)
+        return await _chat_branches_for(self._engine, creature_id)
 
     async def regenerate(
         self,

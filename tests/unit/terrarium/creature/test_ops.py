@@ -4,6 +4,7 @@ Pure-function helpers — exercised against minimal stand-ins for
 ``Agent`` and ``Terrarium``.
 """
 
+import asyncio
 import os
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -15,8 +16,10 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputCo
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.creature import ops as co
+from tests.helpers.loop_witness import LoopWitness
 
 # ── _redact_env / agent_env ───────────────────────────────────
 
@@ -629,7 +632,7 @@ class TestChatHistoryFor:
         assert out["events"] == []
         assert out["is_processing"] is False
 
-    def test_branches_project_session_events(self):
+    async def test_branches_project_session_events(self):
         store = SimpleNamespace()
         store.get_resumable_events = lambda _name, **_kwargs: [
             {"event_id": 1, "type": "user_message", "turn_index": 1, "branch_id": 1},
@@ -641,7 +644,7 @@ class TestChatHistoryFor:
             _direct_job_meta={},
         )
         eng = _Engine(creatures={"c1": _Creature(agent)})
-        out = co.chat_branches_for(eng, "c1")
+        out = await co.chat_branches_for(eng, "c1")
         assert out[0]["turn_index"] == 1
         assert out[0]["latest"] == 1
         assert out[0]["selected"] == 1
@@ -649,10 +652,53 @@ class TestChatHistoryFor:
             {"branch_id": 1, "parent_branch_paths": [[]], "selected": True}
         ]
 
-    def test_branches_without_store(self):
+    async def test_branches_without_store(self):
         agent = SimpleNamespace(session_store=None, _direct_job_meta={})
         eng = _Engine(creatures={"c1": _Creature(agent)})
-        assert co.chat_branches_for(eng, "c1") == []
+        assert await co.chat_branches_for(eng, "c1") == []
+
+    async def test_branches_read_a_live_store_off_the_loop(self, tmp_path, monkeypatch):
+        store = SessionStore(str(tmp_path / "s.kohakutr"))
+        for branch in (1, 2):
+            store.append_event(
+                "alice",
+                "user_message",
+                {"content": "hi"},
+                turn_index=1,
+                branch_id=branch,
+            )
+        witness = LoopWitness(asyncio.get_running_loop())
+        read, project = store.get_resumable_events, co.project_branch_metadata
+
+        def observed_read(*args, **kwargs):
+            witness.observe()
+            return read(*args, **kwargs)
+
+        def observed_project(events):
+            witness.observe()
+            return project(events)
+
+        monkeypatch.setattr(store, "get_resumable_events", observed_read)
+        monkeypatch.setattr(co, "project_branch_metadata", observed_project)
+        agent = SimpleNamespace(session_store=None, _direct_job_meta={})
+        eng = _Engine(creatures={"c1": _Creature(agent)})
+        eng._session_stores["g1"] = store
+        try:
+            from_fallback = await co.chat_branches_for(eng, "c1")
+            agent.session_store = store
+            from_agent = await co.chat_branches_for(eng, "c1")
+            store.close(update_status=False)
+            after_close = await co.chat_branches_for(eng, "c1")
+        finally:
+            store.close(update_status=False)
+
+        assert len(witness.results) == 5
+        assert witness.never_blocked
+        assert from_agent == from_fallback
+        assert [row["turn_index"] for row in from_agent] == [1]
+        assert [b["branch_id"] for b in from_agent[0]["branches"]] == [1, 2]
+        assert from_agent[0]["latest"] == 2
+        assert after_close == []
 
 
 # ── attach_policies_for / session_attach_policies_for ────────
