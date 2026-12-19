@@ -34,7 +34,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import finish_within, wait_until
 
 NAME = "probe"
 WAIT = 20.0
@@ -204,11 +204,17 @@ async def _assign_drive(probe):
 
     async def settled():
         await _answered(probe, "drive_ready")
-        while True:
-            deliveries = await manager.list_deliveries(drive.drive_id)
-            if any(item.state == "acknowledged" for item in deliveries):
-                return deliveries
-            await asyncio.sleep(0.01)
+        live = {"pending", "claimed", "admitted", "retry_wait"}
+
+        async def wait_settled():
+            while True:
+                deliveries = await manager.list_deliveries(drive.drive_id)
+                states = {item.state for item in deliveries}
+                if states and not states & live:
+                    return deliveries
+                await asyncio.sleep(0.01)
+
+        return await finish_within(wait_settled(), "drive deliveries to settle", WAIT)
 
     return asyncio.create_task(settled())
 
