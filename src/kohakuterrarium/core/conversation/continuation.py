@@ -207,7 +207,15 @@ def _require_history_switch_available(agent: Any) -> None:
     require_no_running_jobs(agent)
 
 
-async def continue_on_branch(agent: Any, event: Any, view: dict[int, int]) -> bool:
+async def _submit_event(agent: Any, event: Any, capture: Any) -> bool:
+    if capture is None:
+        return await agent._process_event(event)
+    return await agent._process_event(event, capture=capture)
+
+
+async def continue_on_branch(
+    agent: Any, event: Any, view: dict[int, int], *, capture: Any = None
+) -> bool:
     """Select a persisted subtree when needed, then enqueue the user event."""
     current = live_branch_path(agent)
     store = getattr(agent, "session_store", None)
@@ -220,7 +228,7 @@ async def continue_on_branch(agent: Any, event: Any, view: dict[int, int]) -> bo
             )
         if _history_mutation_in_flight(agent):
             _require_history_switch_available(agent)
-        return await agent._process_event(event)
+        return await _submit_event(agent, event, capture)
     if getattr(agent, "_running", True) is False or _history_mutation_in_flight(agent):
         _require_history_switch_available(agent)
     if (
@@ -229,7 +237,7 @@ async def continue_on_branch(agent: Any, event: Any, view: dict[int, int]) -> bo
         and load_persisted_branch_view(store, namespace) == current
     ):
         persist_branch_view(store, namespace, current)
-        return await agent._process_event(event)
+        return await _submit_event(agent, event, capture)
     try:
         resolved = resolve_branch_view_strict(
             store.get_event_fields(agent.config.name, _BRANCH_FIELDS), view
@@ -245,6 +253,6 @@ async def continue_on_branch(agent: Any, event: Any, view: dict[int, int]) -> bo
         )
         persist_branch_view(store, namespace, resolved)
         apply_prepared_branch_view(agent, prepared)
-        return await agent._process_event(event)
+        return await _submit_event(agent, event, capture)
     persist_branch_view(store, namespace, resolved)
-    return await agent._process_event(event)
+    return await _submit_event(agent, event, capture)

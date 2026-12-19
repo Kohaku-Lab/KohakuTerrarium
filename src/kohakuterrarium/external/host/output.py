@@ -8,6 +8,7 @@ produces. Sinks for interfaces the creature does not declare drop their input.
 import uuid
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.parsing import TextEvent
@@ -101,14 +102,14 @@ class HostOutputMixin:
             return
         text = "".join(self._thoughts)
         self._thoughts = []
-        creature = self.creature
-        creature.output_router.notify_activity(
+        turn_index, branch_id, _ = output_turn(self.creature)
+        self.creature.output_router.notify_activity(
             "assistant_reasoning",
-            f"turn {creature._turn_index} assistant reasoning",
+            f"turn {turn_index} assistant reasoning",
             metadata={
                 "reasoning_content": text,
-                "turn_index": creature._turn_index,
-                "branch_id": creature._branch_id,
+                "turn_index": turn_index,
+                "branch_id": branch_id,
             },
         )
 

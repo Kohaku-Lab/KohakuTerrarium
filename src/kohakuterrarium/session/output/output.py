@@ -11,6 +11,7 @@ import asyncio
 from concurrent.futures import Future
 from typing import Any, Callable
 
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.output.activity import (
     SessionActivityMixin,
@@ -88,23 +89,20 @@ class SessionOutput(
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
 
-    def _current_turn_branch(self) -> tuple[int | None, int | None]:
-        """Return the active positive turn and branch identifiers, if available."""
-        agent = self._agent
-        if agent is None:
-            return None, None
-        ti = getattr(agent, "_turn_index", None)
-        bi = getattr(agent, "_branch_id", None)
+    def _current_turn_branch(
+        self, kind: str = "", job_id: str = ""
+    ) -> tuple[int | None, int | None]:
+        """Return the positive turn and branch to file an event under, if any."""
+        ti, bi, _ = output_turn(self._agent, kind, job_id)
         if isinstance(ti, int) and ti > 0 and isinstance(bi, int) and bi > 0:
             return ti, bi
         return None, None
 
-    def _current_parent_path(self) -> list[tuple[int, int]] | None:
-        """Return a mutable snapshot of the active branch lineage, if available."""
-        agent = self._agent
-        if agent is None:
-            return None
-        path = getattr(agent, "_parent_branch_path", None)
+    def _current_parent_path(
+        self, kind: str = "", job_id: str = ""
+    ) -> list[tuple[int, int]] | None:
+        """Return a mutable snapshot of the matching branch lineage, if any."""
+        _, _, path = output_turn(self._agent, kind, job_id)
         if not isinstance(path, list):
             return None
         return [tuple(p) for p in path]
@@ -125,9 +123,10 @@ class SessionOutput(
 
     def _append_event(self, event_type: str, data: dict) -> Future:
         """Append one event under this sink's configured namespace."""
-        ti, bi = self._current_turn_branch()
+        job_id = data.get("job_id") or data.get("call_id") or ""
+        ti, bi = self._current_turn_branch(event_type, job_id)
         return self._append_event_at(
-            event_type, data, ti, bi, self._current_parent_path()
+            event_type, data, ti, bi, self._current_parent_path(event_type, job_id)
         )
 
     def _append_event_at(

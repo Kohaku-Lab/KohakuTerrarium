@@ -131,6 +131,55 @@ class TurnCapture(BaseOutputModule):
         )
 
 
+class ReplyCapture(BaseOutputModule):
+    """Collect the text of the turn(s) that answer one request.
+
+    A capture stays open while a turn is attached or its event still waits
+    in the inbox.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.chunks: "asyncio.Queue[str | None]" = asyncio.Queue()
+        self.joined = False
+        self._turns = 0
+        self._queued = False
+        self._closed = False
+
+    async def write(self, content: str) -> None:
+        if content and not self._closed:
+            self.chunks.put_nowait(content)
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def mark_queued(self, queued: bool = True) -> None:
+        """Track whether the request's envelope still waits in the inbox."""
+        self.joined = True
+        self._queued = queued
+        self._maybe_close()
+
+    def attach_turn(self) -> None:
+        """Attach this capture to a running turn."""
+        self._turns += 1
+
+    def detach_turn(self) -> None:
+        """Detach from a finished turn; close once nothing else is owed."""
+        self._turns = max(0, self._turns - 1)
+        self._maybe_close()
+
+    def close(self) -> None:
+        """End the stream once, sending the terminal sentinel."""
+        if not self._closed:
+            self._closed = True
+            self.chunks.put_nowait(None)
+
+    def _maybe_close(self) -> None:
+        if not self._closed and self._turns == 0 and not self._queued:
+            self.close()
+
+
 class AgentEventStream:
     """Observe an agent's typed output until the stream is detached.
 
