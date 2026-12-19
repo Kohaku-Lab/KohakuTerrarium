@@ -261,6 +261,20 @@ class TestCleaning:
         )
         assert snap.to_text(lone) == "- generic:\n  - text: Save\n  - paragraph: Save"
 
+    def test_clean_omits_document_base_uris_and_keeps_link_targets(self):
+        nodes = snap.parse(
+            "- /baseURI: https://shop.test/?page=1\n"
+            "- iframe [ref=e1] [origin=https://pay.test]:\n"
+            "  - /baseURI: https://pay.test/card?session=abc#checkout\n"
+            '  - link "Help" [ref=f1e2]:\n'
+            "    - /url: /help?lang=en"
+        )
+        assert snap.to_text(snap.clean(nodes)) == (
+            "- iframe [ref=e1] [origin=https://pay.test]:\n"
+            '  - link "Help" [ref=f1e2]:\n'
+            "    - /url: /help?lang=en"
+        )
+
     def test_collapse_wrappers_rules(self):
         nodes = snap.parse(
             "- generic:\n"
