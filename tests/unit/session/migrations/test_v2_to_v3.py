@@ -1,12 +1,27 @@
 """v2 to v3 migration against real session files."""
 
+import os
+import sqlite3
+import time
+
 import pytest
 
 from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 from kohakuterrarium.session.migrations import v2_to_v3
+from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 
 AGENT = "alice"
+HEAVY = 200_000
+
+
+def _session_files(folder):
+    return sorted(
+        p.name
+        for p in folder.iterdir()
+        if is_session_file_name(p.name) and not p.name.endswith(("-wal", "-shm"))
+    )
 
 
 def _build_v2(path, turns=40):
@@ -32,6 +47,14 @@ def _build_v2(path, turns=40):
         turn_index=3,
         branch_id=2,
         parent_branch_path=lineage[:2],
+    )
+    store.append_event(
+        AGENT,
+        "user_message",
+        {"content": "an attachment " + "x" * HEAVY},
+        turn_index=turns,
+        branch_id=1,
+        parent_branch_path=lineage[:-1],
     )
     store.save_channel_message("ops", {"sender": AGENT, "content": "channel note"})
     store.save_job("job-1", {"status": "completed"})
@@ -79,16 +102,28 @@ def test_migrated_file_reads_the_same_and_stores_nodes(tmp_path):
         assert meta["migrated_from"]["migrated_from"] == str(source)
         assert meta["lineage"]["migration"]["migrator"] == "v2_to_v3"
         raw = list(store.events.raw.values())
-        assert all("parent_branch_path" not in row for row in raw)
-        assert all("pbn" in row for row in raw)
-        # One node per distinct lineage step; the sibling branch adds none.
-        assert len(store.event_paths) == 299
+        coded = [row for row in raw if "pbn" in row]
+        whole = [row for row in raw if "parent_branch_path" in row]
+        assert len(coded) + len(whole) == len(raw)
+        # Rows whose path is a real share of them now name a node.
+        assert len(coded) > len(raw) * 0.8
+        # A row dwarfing its path, or with almost no path, was left alone.
+        assert any(len(row["content"]) > HEAVY for row in whole)
+        assert all(
+            len(row["parent_branch_path"]) < 10 or len(row["content"]) > HEAVY
+            for row in whole
+        )
+        # One node per distinct lineage step that a rewritten row names.
+        assert 280 <= len(store.event_paths) <= 299
         # A migrated store keeps writing nodes.
-        store.append_event(
+        _, appended = store.append_event(
             AGENT, "text", {}, turn_index=2, branch_id=1, parent_branch_path=[(1, 1)]
         )
         store.flush()
-        assert "pbn" in store.events.raw[f"{AGENT}:e{len(raw):06d}"]
+        newest = [
+            row for row in store.events.raw.values() if row["event_id"] == appended
+        ]
+        assert "pbn" in newest[0]
     finally:
         store.close(update_status=False)
 
@@ -120,6 +155,9 @@ def test_resume_path_migrates_and_a_failed_rewrite_leaves_no_target(
         with pytest.raises(RuntimeError, match="v2→v3 failed"):
             ensure_latest_version(source)
     assert not (tmp_path / "s.kohakutr.v3").exists()
+    # Nothing of the abandoned copy is left behind.
+    assert _session_files(tmp_path) == ["s.kohakutr.v2"]
+    assert not list(tmp_path.glob("*.migrating*"))
 
     migrated = ensure_latest_version(source)
     assert migrated == tmp_path / "s.kohakutr.v3"
@@ -131,6 +169,103 @@ def test_resume_path_migrates_and_a_failed_rewrite_leaves_no_target(
     # The migrated file is the newest one from either name.
     assert ensure_latest_version(source) == migrated
     assert ensure_latest_version(migrated) == migrated
+
+
+def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
+    source = tmp_path / "s.kohakutr.v2"
+    target = tmp_path / "s.kohakutr.v3"
+    before = _build_v2(source, turns=3)
+    seen = []
+    steps = {name: getattr(v2_to_v3, name) for name in ("_rewrite_events", "_seal")}
+
+    def watched(name):
+        def step(path, *args):
+            # A listing taken mid-migration shows only the source.
+            seen.append(
+                (name, _session_files(tmp_path), is_session_file_name(path.name))
+            )
+            return steps[name](path, *args)
+
+        return step
+
+    for name in steps:
+        monkeypatch.setattr(v2_to_v3, name, watched(name))
+    v2_to_v3.migrate(str(source), str(target))
+    assert seen == [
+        ("_rewrite_events", ["s.kohakutr.v2"], False),
+        ("_seal", ["s.kohakutr.v2"], False),
+    ]
+    # The finished file stands alone: no write-ahead data beside it.
+    assert sorted(path.name for path in tmp_path.iterdir() if "v3" in path.name) == [
+        "s.kohakutr.v3"
+    ]
+    assert not list(tmp_path.glob(".*.migrating*"))
+    view = SessionReadView(target)
+    try:
+        events = [row for _, row in view.items("events", prefix=f"{AGENT}:e")]
+    finally:
+        view.close()
+    assert events == before["events"]
+
+
+def test_only_long_abandoned_copies_are_cleared(tmp_path):
+    source = tmp_path / "s.kohakutr.v2"
+    _build_v2(source, turns=2)
+    stale = tmp_path / ".dead.migrating"
+    stale_wal = tmp_path / ".dead.migrating-wal"
+    recent = tmp_path / ".other.migrating"
+    for path in (stale, stale_wal, recent):
+        path.write_bytes(b"partial")
+    old = time.time() - v2_to_v3.ABANDONED_SECONDS - 60
+    os.utime(stale, (old, old))
+    os.utime(stale_wal, (old, old))
+    v2_to_v3.migrate(str(source), str(tmp_path / "s.kohakutr.v3"))
+    assert not stale.exists() and not stale_wal.exists()
+    # Another migration may still be writing this one.
+    assert recent.read_bytes() == b"partial"
+
+
+def test_a_file_that_frees_little_is_not_compacted(tmp_path, monkeypatch):
+    source = tmp_path / "s.kohakutr.v2"
+    before = _build_v2(source, turns=3)
+    statements = []
+    real_connect = sqlite3.connect
+
+    class Watched(sqlite3.Connection):
+        def execute(self, sql, *args):
+            statements.append(sql)
+            return super().execute(sql, *args)
+
+    def connect(*args, **kwargs):
+        return real_connect(*args, factory=Watched, **kwargs)
+
+    monkeypatch.setattr(v2_to_v3.sqlite3, "connect", connect)
+    v2_to_v3.migrate(str(source), str(tmp_path / "s.kohakutr.v3"))
+    monkeypatch.undo()
+    assert "VACUUM" not in statements
+    assert "PRAGMA wal_checkpoint(TRUNCATE)" in statements
+    store = SessionStore(tmp_path / "s.kohakutr.v3", read_only=True)
+    try:
+        assert store.get_events(AGENT) == before["events"]
+    finally:
+        store.close()
+
+
+def test_a_target_that_appears_meanwhile_is_not_overwritten(tmp_path, monkeypatch):
+    source = tmp_path / "s.kohakutr.v2"
+    target = tmp_path / "s.kohakutr.v3"
+    _build_v2(source, turns=2)
+    seal = v2_to_v3._seal
+
+    def raced(path, freed):
+        seal(path, freed)
+        target.write_bytes(b"someone else's")
+
+    monkeypatch.setattr(v2_to_v3, "_seal", raced)
+    with pytest.raises(FileExistsError):
+        v2_to_v3.migrate(str(source), str(target))
+    assert target.read_bytes() == b"someone else's"
+    assert not list(tmp_path.glob(".*.migrating*"))
 
 
 def test_a_live_source_is_copied_with_its_buffered_events(tmp_path):
