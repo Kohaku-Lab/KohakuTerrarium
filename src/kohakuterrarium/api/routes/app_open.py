@@ -1,5 +1,6 @@
 """Files the desktop shell was asked to open (a double-clicked session file)."""
 
+import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -25,7 +26,9 @@ async def open_session(request: Request, body: OpenSessionRequest) -> dict[str, 
     """Make a ``.kohakutr`` file from this machine available as a saved session."""
     local_only(request, "session files can only be opened from this machine")
     try:
-        name = import_session_file(Path(body.path), _session_dir())
+        name = await asyncio.to_thread(
+            import_session_file, Path(body.path), _session_dir()
+        )
     except SessionImportError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"session_name": name}
