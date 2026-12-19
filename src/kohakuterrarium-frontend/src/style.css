@@ -531,14 +531,14 @@ html.dark {
 }
 
 .kohaku-pulse {
-  animation: amber-pulse 1.5s steps(6, jump-none) infinite;
+  animation: amber-pulse 1.5s steps(22, jump-none) infinite;
 }
 
-/* Stepped timing: a looping indicator presents a few frames a second, not one per refresh. */
+/* Stepped timing: a looping indicator presents about 30 frames a second, not one per refresh. */
 :root .animate-spin {
-  animation-timing-function: steps(12);
+  animation-timing-function: steps(30);
 }
 
 :root .animate-pulse {
-  animation-timing-function: steps(6, jump-none);
+  animation-timing-function: steps(30, jump-none);
 }

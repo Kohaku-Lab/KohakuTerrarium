@@ -257,7 +257,7 @@
   height: 0.375rem;
   border-radius: 999px;
   background: var(--kt-conversation-warning);
-  animation: kt-conversation-pulse 1.5s steps(6, jump-none) infinite;
+  animation: kt-conversation-pulse 1.5s steps(22, jump-none) infinite;
 }
 
 .kt-conversation-compact__label {

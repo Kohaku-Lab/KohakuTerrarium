@@ -26,7 +26,7 @@
 .kt-transcript-reconnect__icon,
 .kt-transcript-processing__dot,
 .kt-transcript-processing__label {
-  animation: kt-transcript-pulse 1.5s steps(6, jump-none) infinite;
+  animation: kt-transcript-pulse 1.5s steps(22, jump-none) infinite;
 }
 
 .kt-transcript-viewport {
