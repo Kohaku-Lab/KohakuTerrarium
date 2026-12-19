@@ -356,15 +356,11 @@ class TestProgTerrariumJourney:
         # status — lead's snapshot now lists all four creatures.
         status_res = await GroupStatusTool()._execute({}, context=ctx)
         assert status_res.error is None
-        body = json.loads(status_res.output)
-        assert body["self"]["creature_id"] == "root"
-        assert body["self"]["is_privileged"] is True
-        assert {c["creature_id"] for c in body["creatures"]} == {
-            "scout",
-            "writer",
-            "root",
-            analyst_id,
-        }
+        head, members = status_res.output.split("\n\n")[:2]
+        assert head.endswith("You are root (privileged).")
+        assert members.splitlines()[0] == "## Members (4)"
+        for member in ("- scout: ", "- writer: ", "- root (you): ", analyst_id):
+            assert member in members
         # messaging tools — the privileged root broadcasts on a wired
         # channel and fires a point-to-point message at the analyst.
         # First wire root as a sender on ``findings`` (it only listens by

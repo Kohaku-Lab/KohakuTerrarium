@@ -626,13 +626,11 @@ class TestTerrariumIntegration:
         # worker it just spawned and wired.
         status_res = await GroupStatusTool()._execute({}, context=ctx)
         assert status_res.error is None
-        body = json.loads(status_res.output)
-        assert body["self"]["creature_id"] == "lead"
-        assert body["self"]["is_privileged"] is True
-        assert {c["creature_id"] for c in body["creatures"]} == {
-            "lead",
-            worker_id,
-        }
+        head, members = status_res.output.split("\n\n")[:2]
+        assert head == f"Group {gid}. You are lead (privileged)."
+        assert members.splitlines()[0] == "## Members (2)"
+        assert "- lead (you): " in members
+        assert worker_id in members
 
         # 4. group_channel(action="create") — declare a fresh broadcast
         # channel, then wire the lead as a sender on it so it can
