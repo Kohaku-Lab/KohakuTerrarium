@@ -250,6 +250,10 @@ class SessionOutput(
             self._run.touch()
             self._open_text.append(chunk)
 
+    def open_text(self) -> str:
+        """Streamed text of the segment still being written, not yet an event."""
+        return self._open_text.peek()
+
     def _recover_open_text(self) -> None:
         """Flush a segment orphaned by a crashed process, exactly once.
 

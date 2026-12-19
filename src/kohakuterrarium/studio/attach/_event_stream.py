@@ -225,6 +225,27 @@ class StreamOutput(OutputModule):
         if msg.get("type") not in TRANSIENT_FRAMES:
             self._log.append(msg)
 
+    def put_open_text(self) -> None:
+        """Send the text streamed before this viewer attached.
+
+        History holds a text segment only once it ends, so a viewer attaching
+        mid-segment would otherwise see the reply from the middle. The frame
+        stays out of the replay ring: it restates chunks already logged there.
+        """
+        output = getattr(self._agent, "_session_output", None)
+        read = getattr(output, "open_text", None)
+        text = read() if callable(read) else ""
+        if not text:
+            return
+        frame = {"type": "text", "content": text, "source": self._src}
+        frame["ts"] = time.time()
+        ti, bi = self._current_turn_branch()
+        if ti is not None:
+            frame["turn_index"] = ti
+        if bi is not None:
+            frame["branch_id"] = bi
+        self._q.put_nowait(frame)
+
     async def start(self) -> None:
         pass
 

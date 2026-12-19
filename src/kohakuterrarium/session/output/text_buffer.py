@@ -83,6 +83,10 @@ class OpenTextSegment:
             self._persisted_len = len(self._buf)
             self._last_persist = now
 
+    def peek(self) -> str:
+        """The text buffered so far, left in place."""
+        return self._buf
+
     def take(self) -> str:
         """Take buffered text; retain its recovery slot until ``clear``."""
         text = self._buf

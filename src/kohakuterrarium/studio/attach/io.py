@@ -312,6 +312,7 @@ async def attach_io(
     log = get_event_log(f"{session_id}:{creature.creature_id}")
     out_module = StreamOutput(creature.name, queue, log, agent=agent)
     agent.output_router.add_secondary(out_module)
+    out_module.put_open_text()
     sibling_modules: dict[str, tuple[Any, StreamOutput]] = {}
     channel_cbs: list[tuple[Any, Any]] = []
     input_tasks: list[asyncio.Task] = []
@@ -352,6 +353,7 @@ async def attach_io(
                 module = StreamOutput(sibling.name, queue, log, agent=sibling.agent)
                 module.set_client_renderers(out_module.ui_renderers())
                 sibling.agent.output_router.add_secondary(module)
+                module.put_open_text()
                 sibling_modules[cid] = (sibling.agent, module)
             except Exception:
                 logger.warning("Failed to attach sibling output", exc_info=True)

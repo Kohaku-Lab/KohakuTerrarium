@@ -7,6 +7,8 @@ import pytest
 
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.attach import _event_stream as es_mod
 from kohakuterrarium.studio.attach._event_stream import (
     StreamOutput,
@@ -725,3 +727,44 @@ class TestStreamOutputWidgets:
         assert frames[2]["state"] == {"a": 1}
         assert all(f["source"] == "src" and f["event_id"] == "w1" for f in frames)
         assert len(log) == 4
+
+
+class TestOpenTextOnAttach:
+    """A viewer attaching mid-segment is sent the text streamed before it."""
+
+    async def test_real_session_output_supplies_the_segment_so_far(self, tmp_path):
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            agent = SimpleNamespace(_turn_index=3, _branch_id=2)
+            output = SessionOutput("alice", store, agent)
+            agent._session_output = output
+            await output.write_stream("Hello, ")
+            await output.write_stream("wor")
+
+            queue: asyncio.Queue = asyncio.Queue()
+            log: list = []
+            stream = StreamOutput("alice", queue, log, agent=agent)
+            stream.put_open_text()
+            await stream.write_stream("ld")
+
+            frames = [queue.get_nowait() for _ in range(queue.qsize())]
+            assert [f["content"] for f in frames] == ["Hello, wor", "ld"]
+            assert (frames[0]["turn_index"], frames[0]["branch_id"]) == (3, 2)
+            assert frames[0]["source"] == "alice"
+            # Only the live chunk enters the replay ring.
+            assert [f["content"] for f in log] == ["ld"]
+
+            # Once the segment ends it is an event, and nothing is left to send.
+            await output.flush()
+            late: asyncio.Queue = asyncio.Queue()
+            StreamOutput("alice", late, [], agent=agent).put_open_text()
+            assert late.empty()
+            assert [e["content"] for e in store.get_events("alice")] == ["Hello, wor"]
+        finally:
+            store.close()
+
+    def test_an_agent_without_session_output_sends_nothing(self):
+        queue: asyncio.Queue = asyncio.Queue()
+        StreamOutput("solo", queue, [], agent=SimpleNamespace()).put_open_text()
+        StreamOutput("none", queue, [], agent=None).put_open_text()
+        assert queue.empty()
