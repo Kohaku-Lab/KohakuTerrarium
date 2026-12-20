@@ -131,6 +131,40 @@ class TurnCapture(BaseOutputModule):
         )
 
 
+class FollowUpCapture(TurnCapture):
+    """Record the turns that follow a driven turn, one reply per turn."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.turns = 0
+        self.replies: list[str] = []
+
+    async def on_processing_start(self) -> None:
+        self.turns += 1
+        self.replies.append("")
+        await super().on_processing_start()
+
+    async def write_stream(self, chunk: str) -> None:
+        if chunk and self.replies:
+            self.replies[-1] += chunk
+        await super().write_stream(chunk)
+
+    def fold_into(self, first: TurnResult, failure: str | None) -> TurnResult:
+        """``first`` extended by the recorded turns; ``failure`` = a timeout."""
+        later = self.build_result("timeout" if failure else "ok")
+        said = [text for text in (first.text, *self.replies) if text.strip()]
+        return TurnResult(
+            status=later.status,
+            text=said[-1] if said else "",
+            error=failure or later.error,
+            tool_calls=first.tool_calls + later.tool_calls,
+            activities=first.activities + later.activities,
+            usage=later.usage or first.usage,
+            duration_s=first.duration_s,
+            correlation_id=first.correlation_id,
+        )
+
+
 class AgentEventStream:
     """Observe an agent's typed output until the stream is detached.
 

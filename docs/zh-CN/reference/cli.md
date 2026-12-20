@@ -51,9 +51,10 @@ Positional：
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
 | `--mode` | `cli\|plain\|tui` | 自动 | 互动模式。TTY 上默认 `cli`，非 TTY 默认 `plain`。 |
-| `--task` | str | （无） | 让一个 creature 对这段输入执行单个回合后退出。见下文。 |
+| `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
-| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务。 |
+| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。 |
+| `--task-background-wait` | 秒 | （无） | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 
 行为：
 
@@ -69,13 +70,16 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把输入当作一个回合执行（包含工具和子代理），回合结束后进程退出。
-- stdout 只输出回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
+- creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
+  进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。
+- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
   默认输出不会挂载。
-- 退出码：`0` 回合完成；`1` 回合失败（或 creature 无法启动，包括模型没有凭证）；
-  `124` `--task-timeout` 超时；`130` 被中断；`2` 参数不可用。
+- 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；
+  `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
+  `2` 参数不可用。
 - 只运行单个 creature：不能与 recipe 或 `--mode cli|tui|ktui` 一起使用。
-- 回合结束时仍在运行的后台作业会随进程一起停止。
+- 超过时限时，或以 `--task-background-wait 0` 结束运行时，仍在运行的后台作业会
+  随进程一起停止。
 
 ### `kt resume`
 

@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
-# Exit codes of ``kt run --task``: the turn failed, timed out, was interrupted.
+# Exit codes of ``kt run --task``: the run failed, timed out, was interrupted.
 TASK_FAILED = 1
 TASK_TIMED_OUT = 124
 TASK_INTERRUPTED = 130
@@ -72,12 +72,14 @@ def run_agent_cli(
     extra_channels: list[str] | None = None,
     task: str | None = None,
     task_timeout: float | None = None,
+    task_background_wait: float | None = None,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
 
-    ``task`` runs one creature on that input for a single turn and exits:
-    the reply goes to stdout, everything else to stderr, and the exit code
-    is 0, ``TASK_FAILED``, ``TASK_TIMED_OUT`` or ``TASK_INTERRUPTED``.
+    ``task`` runs one creature on that input and exits once its background
+    jobs have reported back: the reply goes to stdout, everything else to
+    stderr, and the exit code is 0, ``TASK_FAILED``, ``TASK_TIMED_OUT`` or
+    ``TASK_INTERRUPTED``.
 
     ``io_mode`` is an *override* — when given, it replaces the focus
     creature's configured input/output modules with a user-facing
@@ -150,6 +152,7 @@ def run_agent_cli(
                 extra_channels=extra_channels or [],
                 task=task,
                 task_timeout=task_timeout,
+                task_background_wait=task_background_wait,
             )
         )
     except KeyboardInterrupt:
@@ -175,9 +178,26 @@ def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
     return ""
 
 
-async def _run_task(agent, task: str, timeout: float | None) -> int:
-    """Run ``task`` as one turn: reply on stdout, failure on stderr."""
-    result = await agent.run(task, timeout=timeout, source="task", raise_on_error=False)
+async def _run_task(
+    agent, task: str, timeout: float | None, background_wait: float | None = None
+) -> int:
+    """Run ``task`` and what its background jobs bring back: reply on stdout.
+
+    ``background_wait`` caps the wait while only background jobs are running;
+    ``0`` ends the run with the first turn.
+    """
+    if background_wait == 0:
+        result = await agent.run(
+            task, timeout=timeout, source="task", raise_on_error=False
+        )
+    else:
+        result = await agent.run_until_settled(
+            task,
+            timeout=timeout,
+            idle_timeout=background_wait,
+            source="task",
+            raise_on_error=False,
+        )
     if result.text:
         print(result.text)
     if result.ok:
@@ -240,6 +260,7 @@ async def _run(
     extra_channels: list[str],
     task: str | None = None,
     task_timeout: float | None = None,
+    task_background_wait: float | None = None,
 ) -> int:
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.studio.identity.drive_settings import (
@@ -323,7 +344,7 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
-                return await _run_task(agent, task, task_timeout)
+                return await _run_task(agent, task, task_timeout, task_background_wait)
             if io_mode == "cli":
                 from kohakuterrarium.terrarium.engine.cli.rich import (
                     run_engine_with_rich_cli,

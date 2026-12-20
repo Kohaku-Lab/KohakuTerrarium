@@ -30,6 +30,16 @@ class AgentRuntimeToolsMixin:
             return bool(meta["notify_controller_on_background_complete"])
         return bool(self._bg_controller_notify.get(job_id, True))
 
+    def _background_no_longer_awaited(self, job_id: str) -> None:
+        """Stop counting ``job_id`` as background work a caller waits for."""
+        awaited = getattr(self, "_awaited_background", None)
+        if awaited is None or job_id not in awaited:
+            return
+        awaited.discard(job_id)
+        wake = getattr(self, "_settle_wake", None)
+        if wake is not None:
+            wake.set()
+
     def _notify_command_result(self, parse_event: CommandResultEvent) -> None:
         """Route command results to activity log (not user-facing output)."""
         activity = "command_error" if parse_event.error else "command_done"
@@ -190,9 +200,10 @@ class AgentRuntimeToolsMixin:
 
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
+        job_id = getattr(event, "job_id", "")
+        self._background_no_longer_awaited(job_id)
         if not self._running:
             return
-        job_id = getattr(event, "job_id", "")
         is_subagent = job_id.startswith("agent_")
         context = event.context or {}
         error = context.get("error")

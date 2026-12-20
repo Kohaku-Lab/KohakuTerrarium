@@ -150,9 +150,10 @@ def _build_parser() -> argparse.ArgumentParser:
         "--task",
         default=None,
         help=(
-            "Run the creature on this input for one turn and exit. The reply "
-            "is printed to stdout, logs and notes to stderr. Exit code: 0 "
-            "done, 1 the turn failed, 124 timed out, 130 interrupted."
+            "Run the creature on this input and exit once its background jobs "
+            "have reported back. The reply is printed to stdout, logs and "
+            "notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed "
+            "out, 130 interrupted."
         ),
     )
     task_group.add_argument(
@@ -167,6 +168,16 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="SECONDS",
         help="Give up on the task after this long (default: no limit).",
+    )
+    run_parser.add_argument(
+        "--task-background-wait",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help=(
+            "Give up when only background jobs have been running for this "
+            "long (default: no limit; 0 = exit after the first turn)."
+        ),
     )
     run_parser.add_argument(
         "--add",
@@ -599,6 +610,7 @@ def _dispatch_run(args: argparse.Namespace) -> int:
         extra_channels=list(getattr(args, "add_channels", None) or []),
         task=task,
         task_timeout=getattr(args, "task_timeout", None),
+        task_background_wait=getattr(args, "task_background_wait", None),
     )
     # ktui's /resume picked a session to continue with
     following = take_next_session()

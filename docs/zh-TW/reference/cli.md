@@ -51,9 +51,10 @@ Positional：
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui` | 自動 | 互動模式。TTY 上預設 `cli`，非 TTY 預設 `plain`。 |
-| `--task` | str |（無）| 讓一個 creature 對這段輸入執行單一回合後結束。見下文。 |
+| `--task` | str |（無）| 讓一個 creature 處理這段輸入，工作完成後結束。見下文。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
-| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務。 |
+| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。 |
+| `--task-background-wait` | 秒 |（無）| 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束。 |
 
 行為：
 
@@ -69,13 +70,16 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把輸入當作一個回合執行（包含工具與子代理），回合結束後行程結束。
-- stdout 只輸出回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
+- creature 把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
+  行程繼續等待：工作的結果會開啟新的回合，沒有這類工作後行程才結束。
+- stdout 只輸出最後一段有內容的回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
   預設輸出不會掛載。
-- 結束碼：`0` 回合完成；`1` 回合失敗（或 creature 無法啟動，包括模型沒有憑證）；
-  `124` `--task-timeout` 逾時；`130` 被中斷；`2` 參數不可用。
+- 結束碼：`0` 執行完成；`1` 執行失敗（或 creature 無法啟動，包括模型沒有憑證）；
+  `124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；
+  `2` 參數不可用。
 - 只執行單一 creature：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
-- 回合結束時仍在執行的背景工作會隨行程一起停止。
+- 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
+  隨行程一起停止。
 
 ### `kt resume`
 

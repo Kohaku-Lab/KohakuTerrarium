@@ -402,6 +402,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 tool is None or tool.execution_mode != ExecutionMode.STATEFUL
             ):
                 self._turn_dispatched_bg.add(job_id)
+                self._awaited_background.add(job_id)
             # Already background — add placeholder
             if tool_call_id:
                 controller.conversation.append(
@@ -490,6 +491,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 cfg is not None and getattr(cfg, "interactive", False)
             ):
                 self._turn_dispatched_bg.add(job_id)
+                self._awaited_background.add(job_id)
             if sa_tool_call_id:
                 controller.conversation.append(
                     "tool",
@@ -637,6 +639,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     promoted_handle, "promoted", False
                 ) and self._bg_controller_notify.get(jid, True):
                     self._turn_dispatched_bg.add(jid)
+                    self._awaited_background.add(jid)
 
         # If promotions happened, the controller must continue so the model
         # sees the placeholder and can proceed working on other tasks.

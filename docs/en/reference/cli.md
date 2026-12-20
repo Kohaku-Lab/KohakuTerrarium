@@ -59,9 +59,10 @@ Flags:
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui` | auto | Interaction mode. Defaults to `cli` on TTY, `plain` otherwise. |
-| `--task` | str | (none) | Run one creature on this input for a single turn and exit. See below. |
+| `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
-| `--task-timeout` | seconds | (none) | Give up on the task after this long. |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. |
+| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
 
 Behaviour:
 
@@ -79,18 +80,21 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
   --no-session --task-file task.md > result.md
 ```
 
-- The creature runs the input as one turn, tools and sub-agents included,
-  and the process exits when the turn ends.
-- The reply is the only thing written to stdout. Logs, errors and the
+- The creature runs the input as one turn, tools and sub-agents included.
+  A background job that is still running keeps the process alive: its
+  result starts a further turn, and the process exits when no such job is
+  left.
+- The last reply that says anything is the only thing written to stdout. Logs, errors and the
   session hint go to stderr. The creature's configured input and default
   output are not mounted.
-- Exit code: `0` the turn completed, `1` it failed (or the creature could
+- Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
-  expired, `130` interrupted, `2` unusable arguments.
+  or `--task-background-wait` expired, `130` interrupted, `2` unusable
+  arguments.
 - Runs a single creature: not combinable with a recipe or with
   `--mode cli|tui|ktui`.
-- Background jobs still running when the turn ends are stopped with the
-  process.
+- Background jobs still running when a limit expires, or when the run
+  ends with `--task-background-wait 0`, are stopped with the process.
 
 ### `kt resume`
 
