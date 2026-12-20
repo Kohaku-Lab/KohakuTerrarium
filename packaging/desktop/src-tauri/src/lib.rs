@@ -196,11 +196,20 @@ pub fn run() {
                 return;
             }
             if popout::is_popout_label(window.label()) {
-                if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                    window
-                        .app_handle()
-                        .state::<popout::PopoutRegistry>()
-                        .forget(window.label());
+                match event {
+                    tauri::WindowEvent::CloseRequested { .. } => {
+                        window
+                            .app_handle()
+                            .state::<popout::PopoutRegistry>()
+                            .forget(window.label());
+                    }
+                    // Windows reports file drops through `page_drop` instead.
+                    tauri::WindowEvent::DragDrop(drag) if !popout::page_drops(window.label()) => {
+                        if let Some(view) = window.app_handle().get_webview_window(window.label()) {
+                            let _ = view.eval(files::script(&files::detail(drag)));
+                        }
+                    }
+                    _ => {}
                 }
                 return;
             }

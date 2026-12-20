@@ -5,7 +5,7 @@
 //! [`crate::files::DROP_EVENT`] and posts the dropped files, whose paths WebView2 tells the shell.
 
 use serde::Deserialize;
-use tauri::{App, AppHandle, DragDropEvent, Manager, PhysicalPosition, Wry};
+use tauri::{AppHandle, DragDropEvent, Manager, PhysicalPosition, Wry};
 use tauri::{Url, WebviewWindow, WebviewWindowBuilder};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     ICoreWebView2, ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs,
@@ -40,9 +40,9 @@ fn drop_point(message: &str) -> Option<Point> {
 }
 
 /// Leaves drags to the page and adds the script that reports file drags.
-pub fn prepare<'a>(
-    builder: WebviewWindowBuilder<'a, Wry, App>,
-) -> WebviewWindowBuilder<'a, Wry, App> {
+pub fn prepare<'a, M: Manager<Wry>>(
+    builder: WebviewWindowBuilder<'a, Wry, M>,
+) -> WebviewWindowBuilder<'a, Wry, M> {
     builder
         .disable_drag_drop_handler()
         .initialization_script_for_all_frames(PAGE_SCRIPT)

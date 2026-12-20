@@ -27,6 +27,12 @@ pub fn is_popout_label(label: &str) -> bool {
     is_label(LABEL_PREFIX, label)
 }
 
+/// Whether a window of `label` reports file drops through the page (`page_drop` on Windows)
+/// rather than as its `WindowEvent::DragDrop`: the main window and every session window do.
+pub fn page_drops(label: &str) -> bool {
+    cfg!(windows) && (label == "main" || is_popout_label(label))
+}
+
 pub fn popout_url(port: u16, scope: &str) -> Option<Url> {
     Url::parse_with_params(&crate::development::origin(port), [(POPOUT_PARAM, scope)]).ok()
 }
@@ -149,15 +155,21 @@ pub fn open(app: &AppHandle, spec: &Value) -> bool {
     if let Some((x, y)) = position_of(spec) {
         builder = builder.position(x, y);
     }
-    let built = builder.build().is_ok();
-    if built {
-        app.state::<PopoutRegistry>().add(Entry {
-            label: label.to_string(),
-            scope: scope.to_string(),
-            title: title.to_string(),
-        });
+    #[cfg(windows)]
+    let builder = crate::page_drop::prepare(builder);
+    let Ok(window) = builder.build() else {
+        return false;
+    };
+    #[cfg(windows)]
+    if let Err(error) = crate::page_drop::listen(&window) {
+        eprintln!("file drops are unavailable: {error}");
     }
-    built
+    app.state::<PopoutRegistry>().add(Entry {
+        label: label.to_string(),
+        scope: scope.to_string(),
+        title: title.to_string(),
+    });
+    true
 }
 
 /// Reopen the session windows the last run ended with.
@@ -298,5 +310,12 @@ mod tests {
         assert_eq!(position_of(&json!({ "x": "10", "y": 5 })), None);
         assert_eq!(position_of(&json!({ "x": 1e9, "y": 5 })), None);
         assert_eq!(position_of(&json!({})), None);
+    }
+
+    #[test]
+    fn windows_takes_file_drops_through_the_page_for_main_and_session_windows() {
+        assert_eq!(page_drops("main"), cfg!(windows));
+        assert_eq!(page_drops("popout-a"), cfg!(windows));
+        assert!(!page_drops("overlay-a"));
     }
 }
