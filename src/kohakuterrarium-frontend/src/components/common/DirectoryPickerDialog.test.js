@@ -106,6 +106,18 @@ describe("DirectoryPickerDialog remote workspace mode", () => {
     await input.trigger("keyup.enter")
     expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
   })
+
+  it("confirms the typed worker path with the footer button", async () => {
+    const wrapper = mountPicker({ onNode: "worker-1", initialPath: "/worker/old" })
+
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+
+    const input = wrapper.get('[data-testid="remote-workspace-path"]')
+    await input.setValue("/worker/new")
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["/worker/new"]])
+  })
 })
 
 describe("DirectoryPickerDialog native dialog", () => {
@@ -243,7 +255,7 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
       await settle(held["X:\\"][0], late)
       expect(entry(wrapper, "C:\\work")).toBeTruthy()
       expect(wrapper.text()).not.toContain("X:")
-      await button(wrapper, "useThisFolder").trigger("click")
+      await button(wrapper, "selectHighlighted").trigger("click")
       expect(wrapper.emitted("pick")).toEqual([["C:\\"]])
     }
   })
@@ -271,12 +283,43 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
   it("offers no folder while another one is being opened", async () => {
     const held = holdListings()
     const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
-    expect(button(wrapper, "useThisFolder").element.disabled).toBe(false)
     expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
 
     await button(wrapper, "roots").trigger("click")
-    expect(button(wrapper, "useThisFolder").element.disabled).toBe(true)
     expect(button(wrapper, "selectHighlighted").element.disabled).toBe(true)
+  })
+
+  it("does not repeat the current folder in a separate button", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+
+    expect(button(wrapper, "useThisFolder")).toBeUndefined()
+    expect(wrapper.text()).not.toContain("studio.picker.useThisFolder")
+  })
+
+  it("shows the whole path on hover and clips its beginning", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    const bar = wrapper.get('[data-testid="picker-path"]')
+
+    expect(bar.attributes("title")).toBe("C:\\work")
+    expect(bar.attributes("dir")).toBe("rtl")
+    expect(bar.classes()).toContain("truncate")
+    expect(bar.text()).toBe("C:\\work")
+  })
+
+  it("selects the current folder again when the highlighted folder is clicked again", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    expect(entry(wrapper, "C:\\work\\a").classes()).toContain("border-iolite")
+
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    expect(entry(wrapper, "C:\\work\\a").classes()).not.toContain("border-iolite")
+    expect(entry(wrapper, "C:\\work\\b").classes()).not.toContain("border-iolite")
+    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
   })
 
   it("keeps a folder highlighted while another one was being opened", async () => {

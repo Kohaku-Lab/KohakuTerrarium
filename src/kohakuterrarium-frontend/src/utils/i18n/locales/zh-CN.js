@@ -1152,7 +1152,6 @@ export default {
   "studio.picker.roots": "根目录",
   "studio.picker.chooseRoot": "选择根目录",
   "studio.picker.allowedRoots": "允许的根目录",
-  "studio.picker.useThisFolder": "使用此文件夹",
   "studio.picker.selectHighlighted": "使用已选中的文件夹",
   "studio.picker.loading": "正在读取文件夹…",
   "studio.picker.noRoots": "没有可用根目录。",

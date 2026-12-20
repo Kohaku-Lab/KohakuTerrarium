@@ -961,7 +961,6 @@ export default {
   "studio.picker.roots": "ルート",
   "studio.picker.chooseRoot": "ルートディレクトリを選択",
   "studio.picker.allowedRoots": "許可されたルート",
-  "studio.picker.useThisFolder": "このフォルダーを使用",
   "studio.picker.selectHighlighted": "選択中のフォルダーを使用",
   "studio.picker.loading": "フォルダーを読み込み中…",
   "studio.picker.noRoots": "利用できるルートはありません。",

@@ -1236,7 +1236,6 @@ export default {
   "studio.picker.roots": "Roots",
   "studio.picker.chooseRoot": "Choose a root directory",
   "studio.picker.allowedRoots": "Allowed roots",
-  "studio.picker.useThisFolder": "Use this folder",
   "studio.picker.selectHighlighted": "Select highlighted folder",
   "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "No roots available.",

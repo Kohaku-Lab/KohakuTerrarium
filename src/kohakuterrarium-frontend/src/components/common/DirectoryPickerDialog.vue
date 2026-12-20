@@ -8,12 +8,9 @@
       <KButton size="sm" icon="i-carbon-data-base" @click="browseTo(null)">
         {{ t("studio.picker.roots") }}
       </KButton>
-      <div class="flex-1 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono text-xs truncate" :title="current?.path || ''">
-        {{ current?.path || t("studio.picker.chooseRoot") }}
+      <div data-testid="picker-path" dir="rtl" class="flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono text-xs truncate text-left" :title="current?.path || ''">
+        <bdi dir="ltr">{{ current?.path || t("studio.picker.chooseRoot") }}</bdi>
       </div>
-      <KButton size="sm" variant="primary" icon="i-carbon-checkmark" :disabled="loading || !current?.path" @click="pick(current?.path)">
-        {{ t("studio.picker.useThisFolder") }}
-      </KButton>
     </div>
 
     <div v-else class="mb-3">
@@ -219,11 +216,11 @@ function isBlocked(path) {
   return Boolean(path) && blocked.value.includes(path)
 }
 
-/** Highlight a listed folder, stopping the opening of another folder if one is under way. */
+/** Highlight a listed folder, or fall back to the current folder when the highlighted one is clicked again. */
 function select(path) {
   if (isBlocked(path)) return
   if (path !== requestedPath) cancelRequest()
-  selectedPath.value = path
+  selectedPath.value = selectedPath.value === path ? current.value?.path || "" : path
 }
 
 function pick(path) {

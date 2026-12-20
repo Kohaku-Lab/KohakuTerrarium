@@ -948,7 +948,6 @@ export default {
   "studio.picker.roots": "루트",
   "studio.picker.chooseRoot": "루트 디렉터리 선택",
   "studio.picker.allowedRoots": "허용된 루트",
-  "studio.picker.useThisFolder": "이 폴더 사용",
   "studio.picker.selectHighlighted": "선택된 폴더 사용",
   "studio.picker.loading": "폴더 불러오는 중…",
   "studio.picker.noRoots": "사용 가능한 루트가 없습니다.",
