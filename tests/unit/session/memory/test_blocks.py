@@ -252,6 +252,34 @@ class TestExtractBlocks:
         assert blocks[0].block_type == "user"
         assert blocks[0].round_num == 1
 
+    def test_a_mid_turn_user_message_is_indexed_in_the_running_round(self):
+        events = [
+            {"type": "user_input", "content": "start the job", "event_id": 1},
+            {"type": "text_chunk", "content": "working on it", "event_id": 2},
+            {
+                "type": "user_input_injected",
+                "content": [{"type": "text", "text": "also check the logs"}],
+                "event_id": 3,
+            },
+            {"type": "text_chunk", "content": "logs checked", "event_id": 4},
+        ]
+        blocks = _extract_blocks("alice", events)
+        assert [(b.block_type, b.content) for b in blocks] == [
+            ("user", "start the job"),
+            ("text", "working on it"),
+            ("user", "also check the logs"),
+            ("text", "logs checked"),
+        ]
+        assert {b.round_num for b in blocks} == {1}
+        assert [b.block_num for b in blocks] == [0, 1, 2, 3]
+
+    def test_an_empty_mid_turn_user_message_is_skipped(self):
+        events = [
+            {"type": "user_input", "content": "q", "event_id": 1},
+            {"type": "user_input_injected", "content": "  ", "event_id": 2},
+        ]
+        assert len(_extract_blocks("alice", events)) == 1
+
     def test_empty_user_input_skipped(self):
         events = [
             {"type": "user_input", "content": "   ", "event_id": 1},
