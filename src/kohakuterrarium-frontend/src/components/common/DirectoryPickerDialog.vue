@@ -2,7 +2,7 @@
   <el-dialog v-model="localOpen" :title="t('studio.picker.title')" width="720px" :close-on-click-modal="true">
     <!-- Nav bar -->
     <div v-if="!remote" class="flex items-center gap-2 mb-3">
-      <KButton size="sm" icon="i-carbon-arrow-up" :disabled="!parent" @click="browseTo(parent)">
+      <KButton size="sm" icon="i-carbon-arrow-up" :disabled="!parent || isBlocked(parent)" :class="isBlocked(parent) ? 'opacity-50 cursor-not-allowed' : ''" @click="browseTo(parent)">
         {{ t("studio.picker.up") }}
       </KButton>
       <KButton size="sm" icon="i-carbon-data-base" @click="browseTo(null)">
@@ -33,7 +33,7 @@
         <div class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
-        <button v-for="r in roots" :key="r.path" class="text-left px-3 py-2 rounded border border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800 transition-colors" @click="browseTo(r.path)">
+        <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
           <div class="flex items-center gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0" />
             <span class="font-medium text-sm text-warm-800 dark:text-warm-200 truncate">
@@ -51,7 +51,7 @@
 
       <!-- Directory view -->
       <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', loading && 'opacity-50']">
-        <button v-for="d in directories" :key="d.path" :class="['text-left px-3 py-2 rounded border transition-colors', selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
+        <button v-for="d in directories" :key="d.path" :disabled="isBlocked(d.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
           <div class="flex items-center gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0" />
             <span class="font-medium text-sm text-warm-800 dark:text-warm-200 truncate">
@@ -79,7 +79,7 @@
     <template #footer>
       <div class="flex justify-between gap-2">
         <KButton @click="close">{{ t("studio.common.cancel") }}</KButton>
-        <KButton variant="primary" :disabled="loading || !selectedPath" @click="pick(selectedPath)">
+        <KButton variant="primary" :disabled="loading || !selectedPath || isBlocked(selectedPath)" @click="pick(selectedPath)">
           {{ t("studio.picker.selectHighlighted") }}
         </KButton>
       </div>
@@ -119,6 +119,7 @@ const parent = ref(null)
 const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
+const blocked = ref([])
 
 // The latest listing request and the path it asked for.
 let request = null
@@ -164,6 +165,7 @@ async function open() {
   roots.value = []
   directories.value = []
   selectedPath.value = remote.value ? initial : ""
+  blocked.value = []
   if (remote.value) return
   if (initial) {
     const listed = await browseTo(initial)
@@ -182,6 +184,7 @@ function cancelRequest() {
 /** List ``path``, or the roots without one. Resolves whether that worked, ``undefined`` when a later request replaced it. */
 async function browseTo(path) {
   if (loading.value && path === requestedPath) return undefined
+  if (isBlocked(path)) return undefined
   cancelRequest()
   request = new AbortController()
   requestedPath = path
@@ -196,29 +199,35 @@ async function browseTo(path) {
     roots.value = data.roots || []
     directories.value = data.directories || []
     selectedPath.value = data.current?.path || ""
+    blocked.value = []
     return true
   } catch (err) {
     if (signal.aborted) return undefined
     error.value = err?.response?.data?.detail || err?.message || String(err)
-    current.value = null
-    parent.value = null
-    directories.value = []
-    selectedPath.value = ""
-    if (!path) roots.value = []
+    if (path) {
+      if (!blocked.value.includes(path)) blocked.value = [...blocked.value, path]
+      if (selectedPath.value === path) selectedPath.value = current.value?.path || ""
+    }
     return false
   } finally {
     if (!signal.aborted) loading.value = false
   }
 }
 
+/** Whether a folder failed to open in this listing; it stays listed but cannot be chosen. */
+function isBlocked(path) {
+  return Boolean(path) && blocked.value.includes(path)
+}
+
 /** Highlight a listed folder, stopping the opening of another folder if one is under way. */
 function select(path) {
+  if (isBlocked(path)) return
   if (path !== requestedPath) cancelRequest()
   selectedPath.value = path
 }
 
 function pick(path) {
-  if (!path) return
+  if (!path || isBlocked(path)) return
   emit("pick", path)
   close()
 }

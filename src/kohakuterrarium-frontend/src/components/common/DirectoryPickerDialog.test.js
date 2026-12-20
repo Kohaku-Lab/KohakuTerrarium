@@ -306,7 +306,102 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await entry(wrapper, "C:\\work\\a").trigger("dblclick")
     await settle(held["C:\\work\\a"][0], new Error("timed out"))
     expect(wrapper.text()).toContain("timed out")
-    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(true)
+    expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(true)
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
+  })
+
+  it("stays in the current folder when a subfolder cannot be opened", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await settle(held["C:\\work\\a"][0], new Error("Permission denied"))
+
+    expect(wrapper.text()).toContain("Permission denied")
+    expect(wrapper.text()).toContain("C:\\work")
+    expect(wrapper.text()).not.toContain("studio.picker.chooseRoot")
+    expect(wrapper.text()).not.toContain("studio.picker.allowedRoots")
+    const blocked = entry(wrapper, "C:\\work\\a")
+    expect(blocked).toBeTruthy()
+    expect(blocked.element.disabled).toBe(true)
+    expect(blocked.classes()).toContain("opacity-50")
+    expect(entry(wrapper, "C:\\work\\b").element.disabled).toBe(false)
+    expect(loadingHint(wrapper).exists()).toBe(false)
+  })
+
+  it("keeps a folder that could not be opened from being clicked, opened, or picked", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await settle(held["C:\\work\\a"][0], new Error("Permission denied"))
+
+    const blocked = entry(wrapper, "C:\\work\\a")
+    expect(blocked.element.disabled).toBe(true)
+    await blocked.trigger("click")
+    await blocked.trigger("dblclick")
+    expect(held["C:\\work\\a"]).toHaveLength(1)
+    expect(wrapper.emitted("pick")).toBeUndefined()
+
+    await entry(wrapper, "C:\\work\\b").trigger("click")
+    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["C:\\work\\b"]])
+  })
+
+  it("selects the current folder again when the folder that failed was selected", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a", "C:\\work\\b")
+    await entry(wrapper, "C:\\work\\a").trigger("click")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await settle(held["C:\\work\\a"][0], new Error("Permission denied"))
+
+    expect(wrapper.text()).toContain("Permission denied")
+    expect(button(wrapper, "selectHighlighted").element.disabled).toBe(false)
+    await button(wrapper, "selectHighlighted").trigger("click")
+    expect(wrapper.emitted("pick")).toEqual([["C:\\work"]])
+  })
+
+  it("dims the up button when the parent folder cannot be opened", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    await button(wrapper, "up").trigger("click")
+    await settle(held["C:\\"][1], new Error("Permission denied"))
+
+    expect(entry(wrapper, "C:\\work\\a")).toBeTruthy()
+    expect(button(wrapper, "up").element.disabled).toBe(true)
+    expect(button(wrapper, "up").classes()).toContain("opacity-50")
+    await button(wrapper, "up").trigger("click")
+    expect(held["C:\\"]).toHaveLength(2)
+  })
+
+  it("tries a blocked folder again after leaving the folder and coming back", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await settle(held["C:\\work\\a"][0], new Error("Permission denied"))
+    expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(true)
+
+    await button(wrapper, "up").trigger("click")
+    await settle(held["C:\\"][1], folderListing("C:\\", null, "C:\\work"))
+    await entry(wrapper, "C:\\work").trigger("dblclick")
+    await settle(held["C:\\work"][0], folderListing("C:\\work", "C:\\", "C:\\work\\a"))
+    expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(false)
+  })
+
+  it("tries a blocked folder again the next time the dialog opens", async () => {
+    const held = holdListings()
+    const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
+    await entry(wrapper, "C:\\work\\a").trigger("dblclick")
+    await settle(held["C:\\work\\a"][0], new Error("Permission denied"))
+    expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(true)
+
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true, initialPath: "C:\\work" })
+    await flushPromises()
+    await settle(held["C:\\work"][0], folderListing("C:\\work", "C:\\", "C:\\work\\a"))
+    expect(entry(wrapper, "C:\\work\\a").element.disabled).toBe(false)
   })
 
   it("never claims there are no roots while it closes before they arrived", async () => {
