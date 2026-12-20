@@ -382,7 +382,7 @@ class SubAgent:
         self, native_tool_schemas: Any
     ) -> tuple[list[ToolCallEvent], list[str]]:
         """Run one model turn and return tool calls with emitted text parts."""
-        messages = self.conversation.to_messages()
+        messages = self.conversation.to_messages(model_notes=True)
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
                 "pre_llm_call",

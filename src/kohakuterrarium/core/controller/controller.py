@@ -885,7 +885,7 @@ class Controller:
 
         if self.before_llm_request is not None:
             self.before_llm_request()
-        messages = self.pinned.apply(self.conversation.to_messages())
+        messages = self.pinned.apply(self.conversation.to_messages(model_notes=True))
         messages = await self._resolve_message_files(messages)
 
         # Insert after the system block and pins so plugin context is early

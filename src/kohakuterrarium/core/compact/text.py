@@ -7,6 +7,12 @@ do not depend on it from elsewhere.
 
 from typing import Any
 
+from kohakuterrarium.core.conversation.model_notes import (
+    MODEL_NOTES_KEY,
+    render_model_notes,
+)
+from kohakuterrarium.llm.message import content_display_text
+
 
 def extract_message_text(msg: Any) -> str:
     """Extract text from plain, framework-part, or raw-dict message content."""
@@ -67,6 +73,7 @@ Rules:
 - Do NOT include raw tool output (it's searchable in session history)
 - Focus on what the agent needs to CONTINUE working, not a narrative
 - If there is a previous summary included, merge its information with new content
+- Bracketed lines such as "[The user sent ...]" are runtime notes, not the user's words: use what they say, never quote them
 """
 
 
@@ -74,12 +81,16 @@ def format_messages_for_summary(messages: list) -> str:
     """Format messages into text for the summarization prompt.
 
     Handles every ``msg.content`` shape :func:`extract_message_text`
-    does; very long tool results are truncated.
+    does; very long tool results are truncated. Notes for the model are included.
     """
     parts = []
     for msg in messages:
         role = msg.role
-        content = extract_message_text(msg)
+        notes = (getattr(msg, "metadata", None) or {}).get(MODEL_NOTES_KEY)
+        if notes:
+            content = content_display_text(render_model_notes(msg.content, notes))
+        else:
+            content = extract_message_text(msg)
 
         # Truncate very long tool results
         if role == "tool" and len(content) > 500:

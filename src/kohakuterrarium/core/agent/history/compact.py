@@ -188,7 +188,7 @@ class AgentCompactMixin:
         controller = getattr(self, "controller", None)
         if controller is None:
             return None
-        messages = controller.conversation.to_messages()
+        messages = controller.conversation.to_messages(model_notes=True)
         pins = getattr(controller, "pinned", None)
         return pins.apply(messages) if pins is not None else messages
 

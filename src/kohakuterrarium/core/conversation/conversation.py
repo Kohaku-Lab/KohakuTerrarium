@@ -21,6 +21,11 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
 )
 from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.model_notes import (
+    MODEL_NOTES_KEY,
+    notes_after_drop,
+    render_model_notes,
+)
 from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
     _is_empty_content,
 )
@@ -222,6 +227,7 @@ class Conversation:
         *,
         preserve_pending_tail: bool = False,
         include_metadata: bool = False,
+        model_notes: bool = False,
     ) -> list[dict[str, Any]]:
         """Return provider message dictionaries with valid native tool pairs.
 
@@ -229,8 +235,15 @@ class Conversation:
         persistence; provider generation rejects unanswered trailing calls.
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
+        ``model_notes`` is for provider calls only; it puts the notes a message
+        carries into its text.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
+        if model_notes:
+            for msg, serialized in zip(self._messages, messages):
+                serialized["content"] = render_model_notes(
+                    serialized["content"], msg.metadata.get(MODEL_NOTES_KEY)
+                )
         if include_metadata:
             for msg, serialized in zip(self._messages, messages):
                 if msg.metadata:
@@ -422,6 +435,14 @@ class Conversation:
                 parts.append(part.to_dict())
         return parts
 
+    def _serialize_metadata(self, msg: Message) -> dict[str, Any]:
+        """Message metadata that fits the parts ``_serialize_content`` keeps."""
+        notes = msg.metadata.get(MODEL_NOTES_KEY)
+        if not notes or not isinstance(msg.content, list):
+            return msg.metadata
+        kept = [isinstance(part, (TextPart, ImagePart)) for part in msg.content]
+        return {**msg.metadata, MODEL_NOTES_KEY: notes_after_drop(notes, kept)}
+
     def _deserialize_content(self, content: Any) -> MessageContent:
         """Deserialize message content from JSON.
 
@@ -477,7 +498,7 @@ class Conversation:
                     "tool_call_id": msg.tool_call_id,
                     "tool_calls": msg.tool_calls,
                     "extra_fields": msg.extra_fields or None,
-                    "metadata": msg.metadata,
+                    "metadata": self._serialize_metadata(msg),
                 }
                 for msg in self._messages
             ],

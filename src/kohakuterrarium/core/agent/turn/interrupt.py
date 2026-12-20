@@ -18,6 +18,8 @@ class AgentInterruptMixin:
         self._interrupt_requested = False
         self._processing_task: asyncio.Task | None = None
         self._turn_completion: asyncio.Future[None] | None = None
+        # How many events of the active run the model has finished answering.
+        self._answered_events = 0
         self._branch_request_id: str | None = None
         self._branch_execution_error: tuple[str | None, str] | None = None
 

@@ -40,6 +40,7 @@ from kohakuterrarium.core.compact.text import (
     split_for_summary,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.session.store import SessionStore
@@ -787,6 +788,13 @@ class TestSummarize:
         # Compact prompt prepended.
         sent_messages = llm.calls[0][0]
         assert sent_messages[0]["content"] == COMPACT_PROMPT
+
+    async def test_summary_never_quotes_a_note_meant_for_the_model(self):
+        llm = _LLM(
+            chunks=["### Goal\n", WORKING_NOTE[:40], WORKING_NOTE[40:], "\n\nTASK B"]
+        )
+        out = await _build_mgr(llm=llm)._summarize("anything")
+        assert out == "### Goal\n\n\nTASK B"
 
     async def test_exception_records_error(self):
         llm = _LLM(raises=RuntimeError("API down"))
