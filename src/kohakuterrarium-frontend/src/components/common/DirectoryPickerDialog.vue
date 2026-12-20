@@ -8,8 +8,11 @@
       <KButton size="sm" icon="i-carbon-data-base" @click="browseTo(null)">
         {{ t("studio.picker.roots") }}
       </KButton>
-      <div data-testid="picker-path" dir="rtl" class="flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono text-xs truncate text-left" :title="current?.path || ''">
-        <bdi dir="ltr">{{ current?.path || t("studio.picker.chooseRoot") }}</bdi>
+      <div data-testid="picker-path" class="flex-1 min-w-0 px-3 py-1.5 rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 font-mono text-xs flex items-start" :title="current?.path || ''">
+        <span v-if="pathParts.head" data-testid="picker-path-head" dir="rtl" class="min-w-0 shrink truncate"
+          ><bdi dir="ltr">{{ pathParts.head }}</bdi></span
+        >
+        <span data-testid="picker-path-tail" class="min-w-0 max-w-full shrink-0 break-words whitespace-normal">{{ pathParts.tail }}</span>
       </div>
     </div>
 
@@ -26,19 +29,17 @@
 
     <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
-      <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', loading && 'opacity-50']">
+      <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
         <div class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
         <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
-          <div class="flex items-center gap-2 min-w-0">
-            <div class="i-carbon-folder text-amber shrink-0" />
-            <span class="font-medium text-sm text-warm-800 dark:text-warm-200 truncate">
-              {{ r.name }}
-            </span>
-            <span class="text-xs text-warm-500 font-mono truncate">
-              {{ r.path }}
-            </span>
+          <div class="flex items-start gap-2 min-w-0">
+            <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
+            <div class="min-w-0 flex-1">
+              <div data-testid="entry-name" class="font-medium text-sm text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
+              <div data-testid="entry-path" class="text-xs text-warm-500 font-mono truncate">{{ r.path }}</div>
+            </div>
           </div>
         </button>
         <div v-if="!loading && !roots.length" class="text-sm text-warm-500 py-6 text-center">
@@ -47,16 +48,14 @@
       </div>
 
       <!-- Directory view -->
-      <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', loading && 'opacity-50']">
+      <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
         <button v-for="d in directories" :key="d.path" :disabled="isBlocked(d.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
-          <div class="flex items-center gap-2 min-w-0">
-            <div class="i-carbon-folder text-amber shrink-0" />
-            <span class="font-medium text-sm text-warm-800 dark:text-warm-200 truncate">
-              {{ d.name }}
-            </span>
-            <span class="text-xs text-warm-500 font-mono truncate">
-              {{ d.path }}
-            </span>
+          <div class="flex items-start gap-2 min-w-0">
+            <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
+            <div class="min-w-0 flex-1">
+              <div data-testid="entry-name" class="font-medium text-sm text-warm-800 dark:text-warm-200 break-words">{{ d.name }}</div>
+              <div data-testid="entry-path" class="text-xs text-warm-500 font-mono truncate">{{ d.path }}</div>
+            </div>
           </div>
         </button>
         <div v-if="!loading && !directories.length" class="text-sm text-warm-500 py-6 text-center">
@@ -65,7 +64,7 @@
       </div>
 
       <!-- Lies over whatever is listed and lets clicks through, so another folder can still be chosen. -->
-      <div v-if="loading" role="status" aria-live="polite" data-testid="picker-loading" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+      <div v-if="showLoading" role="status" aria-live="polite" data-testid="picker-loading" class="absolute inset-0 flex items-center justify-center pointer-events-none">
         <span class="flex items-center gap-2 px-3 py-2 rounded-md border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-sm text-sm text-warm-600 dark:text-warm-300">
           <span class="i-carbon-circle-dash animate-spin shrink-0" />
           {{ t("studio.picker.loading") }}
@@ -110,6 +109,7 @@ const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
 
 const localOpen = ref(props.modelValue)
 const loading = ref(false)
+const showLoading = ref(false)
 const error = ref("")
 const current = ref(null)
 const parent = ref(null)
@@ -117,6 +117,18 @@ const roots = ref([])
 const directories = ref([])
 const selectedPath = ref("")
 const blocked = ref([])
+
+// The hint waits a moment so listings that answer quickly do not flash it.
+const HINT_DELAY_MS = 250
+let hintTimer = null
+
+const pathParts = computed(() => {
+  const path = current.value?.path || ""
+  if (!path) return { head: "", tail: t("studio.picker.chooseRoot") }
+  const cut = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"))
+  if (cut < 0) return { head: "", tail: path }
+  return { head: path.slice(0, cut + 1), tail: path.slice(cut + 1) }
+})
 
 // The latest listing request and the path it asked for.
 let request = null
@@ -147,11 +159,17 @@ async function openNative() {
 }
 
 watch(localOpen, (v) => {
-  if (!v) request?.abort()
+  if (!v) {
+    request?.abort()
+    clearHintTimer()
+  }
   if (v !== props.modelValue) emit("update:modelValue", v)
 })
 
-onBeforeUnmount(() => request?.abort())
+onBeforeUnmount(() => {
+  request?.abort()
+  clearHintTimer()
+})
 
 async function open() {
   const initial = (props.initialPath || "").trim()
@@ -175,7 +193,29 @@ async function open() {
 /** Stop waiting for the latest listing; its answer, should one still come, is dropped. */
 function cancelRequest() {
   request?.abort()
+  endLoading()
+}
+
+function beginLoading() {
+  loading.value = true
+  clearHintTimer()
+  hintTimer = setTimeout(() => {
+    hintTimer = null
+    showLoading.value = true
+  }, HINT_DELAY_MS)
+}
+
+function clearHintTimer() {
+  if (hintTimer !== null) {
+    clearTimeout(hintTimer)
+    hintTimer = null
+  }
+}
+
+function endLoading() {
+  clearHintTimer()
   loading.value = false
+  showLoading.value = false
 }
 
 /** List ``path``, or the roots without one. Resolves whether that worked, ``undefined`` when a later request replaced it. */
@@ -186,7 +226,7 @@ async function browseTo(path) {
   request = new AbortController()
   requestedPath = path
   const { signal } = request
-  loading.value = true
+  beginLoading()
   error.value = ""
   try {
     const data = await filesAPI.browseDirectories(path, { signal })
@@ -207,7 +247,7 @@ async function browseTo(path) {
     }
     return false
   } finally {
-    if (!signal.aborted) loading.value = false
+    if (!signal.aborted) endLoading()
   }
 }
 

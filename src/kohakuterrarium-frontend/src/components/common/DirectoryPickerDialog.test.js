@@ -77,6 +77,10 @@ async function settle(request, data) {
 }
 
 const loadingHint = (wrapper) => wrapper.find('[data-testid="picker-loading"]')
+const waitForHint = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 320))
+  await flushPromises()
+}
 const entry = (wrapper, path) =>
   wrapper.findAll("button").find((button) => button.text().includes(path))
 const button = (wrapper, key) =>
@@ -188,6 +192,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     const held = holdListings()
     const wrapper = await openAtRoots(held)
 
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    await waitForHint()
     expect(loadingHint(wrapper).text()).toBe("studio.picker.loading")
     expect(wrapper.text()).not.toContain("studio.picker.noRoots")
 
@@ -202,16 +208,28 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     const wrapper = await openAtRoots(held, "C:\\")
 
     await entry(wrapper, "C:\\").trigger("click")
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    await waitForHint()
     expect(loadingHint(wrapper).exists()).toBe(true)
     await settle(held["C:\\"][0], folderListing("C:\\", null, "C:\\work"))
     expect(loadingHint(wrapper).exists()).toBe(false)
 
     await entry(wrapper, "C:\\work").trigger("dblclick")
+    await waitForHint()
     expect(loadingHint(wrapper).exists()).toBe(true)
     expect(wrapper.text()).not.toContain("studio.picker.noSubdirs")
     await settle(held["C:\\work"][0], folderListing("C:\\work", "C:\\"))
     expect(loadingHint(wrapper).exists()).toBe(false)
     expect(wrapper.text()).toContain("studio.picker.noSubdirs")
+  })
+
+  it("never shows the loading hint when a listing answers quickly", async () => {
+    const held = holdListings()
+    const wrapper = await openAtRoots(held, "C:\\")
+    await entry(wrapper, "C:\\").trigger("click")
+    await settle(held["C:\\"][0], folderListing("C:\\work", "C:\\", "C:\\work\\a"))
+    await new Promise((resolve) => setTimeout(resolve, 320))
+    expect(loadingHint(wrapper).exists()).toBe(false)
   })
 
   it("drops the hint for the empty text and for an error", async () => {
@@ -236,6 +254,7 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await entry(wrapper, "C:\\").trigger("click")
 
     await settle(held["X:\\"][0], folderListing("X:\\", null, "X:\\late"))
+    await waitForHint()
     expect(loadingHint(wrapper).exists()).toBe(true)
     expect(wrapper.text()).not.toContain("X:\\late")
 
@@ -301,11 +320,63 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     const held = holdListings()
     const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
     const bar = wrapper.get('[data-testid="picker-path"]')
+    const head = wrapper.get('[data-testid="picker-path-head"]')
+    const tail = wrapper.get('[data-testid="picker-path-tail"]')
 
     expect(bar.attributes("title")).toBe("C:\\work")
-    expect(bar.attributes("dir")).toBe("rtl")
-    expect(bar.classes()).toContain("truncate")
+    expect(head.text()).toBe("C:\\")
+    expect(head.attributes("dir")).toBe("rtl")
+    expect(head.classes()).toContain("truncate")
+    expect(tail.text()).toBe("work")
     expect(bar.text()).toBe("C:\\work")
+  })
+
+  it("never clips the last segment of the path", async () => {
+    const held = holdListings()
+    const longName = "最后一个文件夹的名字再长也要显示完整".repeat(2)
+    const full = `C:\\work\\${longName}`
+    const wrapper = await openFolder(held, full, "C:\\work\\a")
+
+    expect(wrapper.get('[data-testid="picker-path"]').attributes("title")).toBe(full)
+    const head = wrapper.get('[data-testid="picker-path-head"]')
+    expect(head.text()).toBe("C:\\work\\")
+    expect(head.classes()).toContain("truncate")
+    const tail = wrapper.get('[data-testid="picker-path-tail"]')
+    expect(tail.text()).toBe(longName)
+    expect(tail.classes()).not.toContain("truncate")
+    expect(tail.classes()).toContain("break-words")
+  })
+
+  it("keeps a long folder name whole and lets its path shrink", async () => {
+    const held = holdListings()
+    const longName = "这是一个非常非常长的文件夹名字".repeat(3)
+    const full = `C:\\work\\${longName}`
+    const wrapper = await openAtRoots(held, "C:\\")
+    await entry(wrapper, "C:\\").trigger("click")
+    await settle(held["C:\\"][0], {
+      current: folder("C:\\work"),
+      parent: "C:\\",
+      roots: [folder("C:\\")],
+      directories: [{ name: longName, path: full, type: "directory" }],
+    })
+    const name = wrapper.get('[data-testid="entry-name"]')
+    expect(name.text()).toBe(longName)
+    expect(name.classes()).not.toContain("truncate")
+    expect(name.classes()).toContain("break-words")
+    const path = wrapper.get('[data-testid="entry-path"]')
+    expect(path.text()).toBe(full)
+    expect(path.classes()).toContain("truncate")
+  })
+
+  it("keeps a long root name whole too", async () => {
+    const held = holdListings()
+    const root = "C:\\一个同样很长的根目录名字".repeat(3)
+    const wrapper = await openAtRoots(held, root)
+    const name = wrapper.get('[data-testid="entry-name"]')
+    expect(name.text()).toBe(root)
+    expect(name.classes()).not.toContain("truncate")
+    expect(name.classes()).toContain("break-words")
+    expect(wrapper.get('[data-testid="entry-path"]').classes()).toContain("truncate")
   })
 
   it("selects the current folder again when the highlighted folder is clicked again", async () => {
@@ -339,6 +410,7 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     const wrapper = await openFolder(held, "C:\\work", "C:\\work\\a")
     await entry(wrapper, "C:\\work\\a").trigger("dblclick")
     await entry(wrapper, "C:\\work\\a").trigger("click")
+    await waitForHint()
     expect(loadingHint(wrapper).exists()).toBe(true)
   })
 
@@ -473,6 +545,8 @@ describe("DirectoryPickerDialog while a listing is slow", () => {
     await wrapper.setProps({ modelValue: true, initialPath: "" })
     await flushPromises()
 
+    expect(loadingHint(wrapper).exists()).toBe(false)
+    await waitForHint()
     expect(loadingHint(wrapper).exists()).toBe(true)
     expect(wrapper.text()).not.toContain("C:\\work")
   })
