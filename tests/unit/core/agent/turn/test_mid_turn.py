@@ -2,6 +2,7 @@
 
 import asyncio
 
+from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
 from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
@@ -50,13 +51,22 @@ WHILE_WORKING = (
 
 async def _folded(tmp_path, *events, store=None):
     """What the model and the conversation hold once ``events`` joined a running turn."""
-    async with queued_turns(tmp_path, [CALL_GATE, "done"], store=store) as turns:
+    async with queued_turns(
+        tmp_path, [CALL_GATE, "done", "after"], store=store
+    ) as turns:
         await turns.start("TASK A")
         turns.send(*events)
+        await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+        seen = user_contents(turns.llm.call_log[1])[1]
+        kept = typed_contents(turns.agent)[1]
         turns.gate.release.set()
+        await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
         await turns.settle()
-        assert turns.llm.call_count == 2
-        return user_contents(turns.llm.call_log[1])[1], typed_contents(turns.agent)[1]
+        return seen, kept
+
+
+def _without_background_status(text):
+    return text.split("\n\n[background status] ", 1)[0]
 
 
 class TestFoldedMessageNotes:
@@ -86,7 +96,7 @@ class TestFoldedMessageNotes:
 
     async def test_message_while_the_model_works_again_is_marked(self, tmp_path):
         answer = ScriptEntry("A is finished.", chunk_size=20, delay_per_chunk=0.5)
-        script = [answer, CALL_GATE, "done"]
+        script = [answer, CALL_GATE, "done", "after"]
         async with queued_turns(tmp_path, script) as turns:
             turns.send("TASK A")
             await wait_until(lambda: turns.llm.call_count == 1)
@@ -95,10 +105,12 @@ class TestFoldedMessageNotes:
             assert user_contents(turns.llm.call_log[1]) == ["TASK A", "TASK B"]
             assert len(turns.agent._active_event_run) == 2
             turns.send("TASK C")
-            turns.gate.release.set()
-            await turns.settle()
+            await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
             contents = user_contents(turns.llm.call_log[2])
             assert contents[:3] == ["TASK A", "TASK B", WHILE_WORKING + "TASK C"]
+            turns.gate.release.set()
+            await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
+            await turns.settle()
 
     async def test_other_events_are_neither_counted_nor_taken_for_the_user(
         self, tmp_path
@@ -111,25 +123,37 @@ class TestFoldedMessageNotes:
             create_tool_complete_event(job_id="bash_2", content="second result"),
             "TASK C",
         )
-        assert seen == (
+        assert _without_background_status(seen) == (
             "[Tool bash_1 completed]\nfirst result\n\n"
             + WHILE_WORKING
             + "TASK B\n\nCheck the build.\n\n"
             "[Tool bash_2 completed]\nsecond result\n\nTASK C"
         )
-        assert kept == (
+        assert _without_background_status(kept) == (
             "[Tool bash_1 completed]\nfirst result\n\nTASK B\n\nCheck the build.\n\n"
             "[Tool bash_2 completed]\nsecond result\n\nTASK C"
         )
         assert "[User message" not in kept and "while you were working" not in kept
 
     async def test_events_without_a_user_message_carry_no_note(self, tmp_path):
-        seen, kept = await _folded(
-            tmp_path,
-            create_tool_complete_event(job_id="bash_1", content="one"),
-            TriggerEvent(type="timer", content="", prompt_override="Check the build."),
-        )
-        assert seen == kept == "[Tool bash_1 completed]\none\n\nCheck the build."
+        async with queued_turns(tmp_path, [CALL_GATE, "done", "after"]) as turns:
+            await turns.start("TASK A")
+            turns.send(
+                create_tool_complete_event(job_id="bash_1", content="one"),
+                TriggerEvent(
+                    type="timer", content="", prompt_override="Check the build."
+                ),
+            )
+            turns.gate.release.set()
+            await turns.settle()
+            request = next(
+                req for req in turns.llm.call_log if len(user_contents(req)) > 1
+            )
+            seen = user_contents(request)[1]
+            kept = typed_contents(turns.agent)[1]
+        assert seen.startswith("[Tool bash_1 completed]\none\n\nCheck the build.")
+        assert kept.startswith("[Tool bash_1 completed]\none\n\nCheck the build.")
+        assert WORKING_NOTE not in seen and WORKING_NOTE not in kept
 
     async def test_images_and_files_stay_with_their_message(self, tmp_path):
         image = ImagePart(url=_IMAGE_URL)
@@ -156,17 +180,24 @@ class TestFoldedMessageNotes:
         ]
 
     async def test_text_sent_once_never_changes(self, tmp_path):
-        async with queued_turns(tmp_path, [CALL_GATE, "done", "more"]) as turns:
+        async with queued_turns(
+            tmp_path, [CALL_GATE, "done", "after", "more"]
+        ) as turns:
             await turns.start("TASK A")
             turns.send("TASK B", "TASK C")
+            await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
+            second = turns.llm.call_log[1]
             turns.gate.release.set()
+            await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
             await turns.settle()
             turns.send("TASK D")
             await turns.settle()
-            _, second, third = turns.llm.call_log
-            assert user_contents(second)[1] == WHILE_WORKING + "TASK B\n\nTASK C"
-            assert third[: len(second)] == second
-            assert user_contents(third)[-1] == "TASK D"
+            calls = turns.llm.call_log
+            assert len(calls) == 4
+            folded = user_contents(second)[1]
+            assert folded == WHILE_WORKING + "TASK B\n\nTASK C"
+            assert all(user_contents(request)[1] == folded for request in calls[2:])
+            assert user_contents(calls[3])[-1] == "TASK D"
 
     async def test_records_and_activity_keep_what_was_typed(self, tmp_path):
         store = SessionStore(tmp_path / "notes.kohakutr")

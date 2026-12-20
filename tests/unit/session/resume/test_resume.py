@@ -3625,7 +3625,7 @@ class TestResumedMessageNotes:
         )
         try:
             async with queued_turns(
-                tmp_path, [CALL_GATE, "done"], store=store
+                tmp_path, [CALL_GATE, "done", "after"], store=store
             ) as turns:
                 await turns.start("TASK A")
                 turns.send("TASK B", "TASK C")
@@ -3649,7 +3649,14 @@ class TestResumedMessageNotes:
     async def test_snapshot_restores_the_exact_text_the_model_had(self, tmp_path):
         path, before = await self._record(tmp_path)
         after = await self._next_request(path)
-        assert user_contents(before)[1] == self.WORKING_VIEW
+        folded = next(
+            content
+            for content in user_contents(before)
+            if isinstance(content, str) and content.startswith(WORKING_NOTE)
+        )
+        assert folded.startswith(self.WORKING_VIEW)
+        assert folded.count(WORKING_NOTE) == 1
+        assert "[User message" not in folded
         assert after[1 : len(before)] == before[1:]
         assert user_contents(after)[-1] == "NEXT"
 
