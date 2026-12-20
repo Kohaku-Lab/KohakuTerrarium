@@ -8,6 +8,7 @@ import yaml
 from kohakuterrarium.cli import _main as cli_main
 from kohakuterrarium.cli import run
 from kohakuterrarium.core.turn import TurnResult
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
 def _creature_dir(root, name="worker", input_type="none", output_type="none"):
@@ -105,6 +106,37 @@ class TestRunTask:
         assert out.out == ("partial\n" if result.text else "")
         assert out.err == f"Error: {message}\n"
 
+    def test_task_foreground_turns_background_jobs_off_for_the_creature(
+        self, tmp_path, capsys, monkeypatch
+    ):
+        built = []
+        original = Terrarium.add_creature
+
+        async def recording(self, config, **kwargs):
+            built.append(config)
+            return await original(self, config, **kwargs)
+
+        monkeypatch.setattr(Terrarium, "add_creature", recording)
+        folder = str(_creature_dir(tmp_path))
+        for foreground in (True, False):
+            code = run.run_agent_cli(
+                folder,
+                "ERROR",
+                session=None,
+                task="say hi",
+                log_stderr="off",
+                task_foreground=foreground,
+            )
+            assert code == 0
+            assert capsys.readouterr().out == "OK\n"
+        assert built[0].background_jobs is False
+        assert built[1] == folder
+
+    def test_task_foreground_without_a_task_is_refused(self, tmp_path, capsys):
+        folder = str(_creature_dir(tmp_path))
+        assert run.run_agent_cli(folder, "ERROR", task_foreground=True) == 2
+        assert "--task-foreground needs --task" in capsys.readouterr().err
+
     @pytest.mark.parametrize(
         ("task", "mode", "recipe", "expected"),
         [
@@ -184,6 +216,10 @@ class TestTaskArguments:
         assert cli_main._dispatch_run(args) == 0
         assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
         assert seen["session"] is None
+        assert seen["task_foreground"] is False
+        args = self._parse("--task", "go", "--task-foreground")
+        assert cli_main._dispatch_run(args) == 0
+        assert seen["task_foreground"] is True
 
     def test_an_unreadable_task_file_stops_before_the_run(
         self, tmp_path, capsys, monkeypatch

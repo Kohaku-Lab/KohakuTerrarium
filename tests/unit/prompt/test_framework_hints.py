@@ -158,3 +158,20 @@ class TestExecutionModelParts:
         both = execution_model("native", subagents=True, background_tools=True)
         assert "the same way" not in solo and "start in the background" in solo
         assert "the same way" in both
+
+    def test_foreground_subagents_keep_isolation_and_lose_background_parts(self):
+        out = execution_model(
+            "native", subagents=True, background_tools=False, background_subagents=False
+        )
+        assert "context-isolated" in out
+        for part in ("Sub-agents run in the background", "Starting background work"):
+            assert part not in out
+            assert part in execution_model(
+                "native", subagents=True, background_tools=False
+            )
+
+    def test_a_background_tool_stands_alone_beside_foreground_subagents(self):
+        out = execution_model(
+            "native", subagents=True, background_tools=True, background_subagents=False
+        )
+        assert "the same way" not in out and "start in the background" in out

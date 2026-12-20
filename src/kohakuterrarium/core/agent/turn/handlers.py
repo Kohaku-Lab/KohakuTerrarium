@@ -349,6 +349,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         tool_call_id = parse_event.args.pop("_tool_call_id", None)
         run_bg = parse_event.args.pop("run_in_background", False)
+        if not self.config.background_jobs:
+            run_bg = False
 
         job_id, task, is_direct = await self._start_tool_async(parse_event)
         self._record_job_spawn_turn(job_id, task)
@@ -453,6 +455,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         native_mode: bool = False,
     ) -> None:
         """Handle a SubAgentCallEvent: wrap in backgroundify and track."""
+        if not self.config.background_jobs:
+            parse_event.args["run_in_background"] = False
         parse_event = await run_pre_subagent_dispatch(self, parse_event, controller)
         if parse_event is None:
             return

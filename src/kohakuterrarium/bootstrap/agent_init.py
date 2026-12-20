@@ -319,6 +319,7 @@ class AgentInitMixin:
             include_job_status=True,
             include_tools_list=False,  # The aggregated prompt already contains tools.
             tool_doc_mode=self.config.tool_doc_mode,
+            background_jobs=self.config.background_jobs,
             max_messages=self.config.max_messages,
             ephemeral=self.config.ephemeral,
             known_outputs=getattr(self, "_known_outputs", set()),
@@ -406,6 +407,7 @@ class AgentInitMixin:
             include_tools=self.config.include_tools_in_prompt,
             include_hints=self.config.include_hints_in_prompt,
             tool_doc_mode=self.config.tool_doc_mode,
+            background_jobs=self.config.background_jobs,
             tool_format=tool_format_name,
             known_outputs=known_outputs,
             extra_context=prompt_extra_context,
