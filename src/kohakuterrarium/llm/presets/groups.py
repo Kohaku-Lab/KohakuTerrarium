@@ -151,6 +151,12 @@ _ANTHROPIC_EFFORT_47_GROUP: dict[str, dict[str, Any]] = {
     "max": {"extra_body.output_config.effort": "max"},
 }
 
+# Lifetime of the prompt cache the native Anthropic provider asks for.
+_ANTHROPIC_CACHE_GROUP: dict[str, dict[str, Any]] = {
+    "5m": {"extra_body.prompt_cache_ttl": "5m"},
+    "1h": {"extra_body.prompt_cache_ttl": "1h"},
+}
+
 # Gemini OpenAI-compat reads ``google`` only nested in a body-level
 # ``extra_body``. 4 Argon / 3.8 Flash reject MINIMAL; 3.5 Flash-Lite takes it.
 _GEMINI_THINKING_PATH = "extra_body.extra_body.google.thinking_config.thinking_level"
