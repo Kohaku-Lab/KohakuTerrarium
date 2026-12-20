@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.cli.picker import pick_runnable
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.config_dir import config_dir
@@ -249,7 +250,6 @@ async def _run(
     task_timeout: float | None = None,
     task_foreground: bool = False,
 ) -> int:
-    from kohakuterrarium.core.config.load import load_agent_config
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.studio.identity.drive_settings import (
         settings as drive_settings,
