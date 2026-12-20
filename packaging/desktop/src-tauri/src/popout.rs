@@ -157,6 +157,7 @@ pub fn open(app: &AppHandle, spec: &Value) -> bool {
     }
     #[cfg(windows)]
     let builder = crate::page_drop::prepare(builder);
+    #[cfg_attr(not(windows), allow(unused_variables))]
     let Ok(window) = builder.build() else {
         return false;
     };
