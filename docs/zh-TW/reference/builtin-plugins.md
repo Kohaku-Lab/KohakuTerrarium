@@ -21,6 +21,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子行程能力閘門。 |
 | [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 回合 / 工具呼叫 / 牆鐘預算記帳。 |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫。 |
+| [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
@@ -28,7 +29,8 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 
 `pre_*` hook 在低 priority 先跑。上面列的順序是預設註冊順序。
 
-`repeat_guard` **預設開啟**（`ui.apps`、`ui.declarative` 也是），其他外掛預設關閉。
+`repeat_guard` **預設開啟**（`persistent`、`ui.apps`、`ui.declarative` 也是），其他外掛預設關閉。
+`persistent` 只有在使用者用 `/persistent on` 開啟模式後才會增加提示詞與工具。
 `repeat_guard` 不增加提示詞，也不增加工具。在 `plugins:` 中加一項即可關閉：
 
 ```yaml
@@ -239,6 +241,52 @@ plugins:
   - name: repeat_guard
     options:
       repeat_failures: 5   # 0 表示關閉；`enabled: false` 移除外掛
+```
+
+## `persistent`
+
+Persistent 模式：agent 會跨回合持續處理任務直到完成，而不是每次回覆後就停下。
+外掛本身預設開啟；模式要等使用者下指令才會啟動。
+實作：`src/kohakuterrarium/builtins/plugins/persistent/`。
+
+### 指令
+
+| 指令 | 作用 |
+|------|------|
+| `/persistent on` | 對目前聚焦的 creature 開啟模式。 |
+| `/persistent off` | 關閉模式，並清除所有待觸發的喚醒。 |
+| `/persistent` 或 `/persistent status` | 顯示是否開啟、是否暫停，以及目前排了什麼。 |
+
+模式沒有選項，沒有時間上限，也沒有回合上限。只作用在收到指令的那個
+creature，並隨 session 一起保存。
+
+### 行為
+
+- **關閉時**：不增加提示詞，`wake_later` 對模型隱藏。
+- **開啟時**：系統提示詞多出 `## Persistent mode` 段落，模型可以用
+  `wake_later(seconds, note)` 替自己排一次性喚醒，可同時排多個。
+- **喚醒**：到期時開啟一個新回合。不會打斷進行中的回合，而是等它結束。
+  使用者發訊息不會取消待觸發的喚醒。
+- **執行期提示**：每次喚醒訊息都會寫出現在時間、模式已開啟多久、距離上一回合
+  結束多久、所有待觸發的喚醒，以及每個執行中的背景工作與其已執行時間。
+  context 壓縮之後，同樣的狀態會被釘選在 context 開頭。
+- **保底喚醒**：回合結束時若還有背景工作在跑，且沒有排任何喚醒，外掛會在
+  30 分鐘後喚醒 agent，請它確認工作仍有進展。間隔固定。不會自動停掉任何東西，
+  由 agent 判斷。
+- **完成確認**：回合結束時若沒有排喚醒，也沒有背景工作，會問 agent 一次任務
+  是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一個回合。
+  它繼續做事的話，那段工作結束時會再問一次。
+- **中斷**：中斷 agent 會暫停模式。待觸發的喚醒會保留，但在使用者下一則訊息
+  之前不會觸發；下一則訊息會恢復模式。這與 [goal](../guides/goal.md) 的規則相同。
+- **Resume**：resume 之後模式維持原狀。session 關閉期間到期的喚醒，會在 agent
+  開始執行後觸發，訊息中會寫明逾期多久。
+
+### 範例
+
+```yaml
+plugins:
+  - name: persistent
+    enabled: false   # 這個 creature 不提供該指令與工具
 ```
 
 ## `compact.auto`

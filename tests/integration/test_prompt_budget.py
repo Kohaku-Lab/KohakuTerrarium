@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.tools.app.show import ShowAppTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.prompt.presentation import CLOSING, HEADING, OPENING
@@ -69,7 +70,13 @@ def _measure(agent, mode):
     """Return (framework_chars, schemas) for one built agent."""
     base = agent.config.system_prompt
     prompt = agent._controller_config.system_prompt
-    schemas = build_tool_schemas(agent.registry, tool_doc_mode=mode)
+    visible = set(visible_tool_names(agent.registry, agent._visible_catalog()))
+    visible |= set(agent.registry.list_subagents())
+    schemas = [
+        schema
+        for schema in build_tool_schemas(agent.registry, tool_doc_mode=mode)
+        if schema.name in visible
+    ]
     schema_chars = sum(
         len(s.name) + len(s.description) + len(json.dumps(s.parameters))
         for s in schemas

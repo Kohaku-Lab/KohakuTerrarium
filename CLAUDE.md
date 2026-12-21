@@ -451,7 +451,7 @@ src/kohakuterrarium/
 │   ├── subagents/            # Built-in sub-agent configs
 │   │                         # (critic, explore, fork, response, summarize,
 │   │                         #  memory_read, memory_write)
-│   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact)
+│   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact, persistent, ...)
 │   ├── inputs/               # cli, none
 │   ├── outputs/              # stdout, tts, none
 │   ├── user_commands/        # Slash commands (branch, channels, clear, compact, edit,

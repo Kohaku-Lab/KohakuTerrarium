@@ -27,6 +27,10 @@ _PLUGINS: dict[str, dict[str, str]] = {
         "module": "kohakuterrarium.builtins.plugins.permgate.plugin",
         "class": "PermGatePlugin",
     },
+    "persistent": {
+        "module": "kohakuterrarium.builtins.plugins.persistent.plugin",
+        "class": "PersistentPlugin",
+    },
     "repeat_guard": {
         "module": "kohakuterrarium.builtins.plugins.repeat_guard.plugin",
         "class": "RepeatGuardPlugin",
@@ -50,8 +54,11 @@ _PLUGINS: dict[str, dict[str, str]] = {
 }
 
 # Catalog plugins discovered enabled. The ui.* pair gates itself on the attached
-# clients' renderers; repeat_guard adds no prompt or tool, only a block message.
-_DEFAULT_ON: frozenset[str] = frozenset({"repeat_guard", "ui.apps", "ui.declarative"})
+# clients' renderers; repeat_guard adds no prompt or tool, only a block message;
+# persistent adds its prompt and tool only while the user has the mode on.
+_DEFAULT_ON: frozenset[str] = frozenset(
+    {"persistent", "repeat_guard", "ui.apps", "ui.declarative"}
+)
 
 # Plugin packs are syntactic sugar for opting into multiple plugins by
 # name. Budget is intentionally NOT bundled into any default pack — it
