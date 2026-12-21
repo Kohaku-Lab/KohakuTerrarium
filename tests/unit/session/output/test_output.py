@@ -7,6 +7,9 @@ import time
 
 import pytest
 
+from kohakuterrarium.core.agent.turn.startup_output import StartupOutput
+from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import (
@@ -471,6 +474,37 @@ class TestStreaming:
             assert tcs[0]["branch_id"] == 1
             # Recovered at construction — no new turn / processing event needed.
             assert not any(e.get("turn_index") == 3 for e in events)
+        finally:
+            store2.close()
+
+    async def test_text_of_a_crashed_startup_turn_is_recovered_outside_turns(
+        self, tmp_path
+    ):
+        path = str(tmp_path / "x.kohakutr")
+        agent = _FakeAgent(turn=2, branch=1)
+        store = SessionStore(path)
+        out = SessionOutput("alice", store, agent)
+        await out.on_processing_start()
+        await out.write_stream("answer")
+        await out.on_processing_end()
+        agent._startup_output = StartupOutput()
+        agent._startup_output.begin_turn(
+            [EventEnvelope(TriggerEvent(type=EventType.STARTUP))]
+        )
+        await out.on_processing_start()
+        await out.write_stream("crashed " + "x" * 600)
+        store.close()
+
+        store2 = SessionStore(path)
+        try:
+            await SessionOutput("alice", store2, _FakeAgent(turn=2, branch=1)).drain()
+            store2.flush()
+            places = [
+                (e["content"][:7], e.get("turn_index"), e.get("branch_id"))
+                for e in store2.get_events("alice")
+                if e["type"] == "text_chunk"
+            ]
+            assert places == [("answer", 2, 1), ("crashed", None, None)]
         finally:
             store2.close()
 

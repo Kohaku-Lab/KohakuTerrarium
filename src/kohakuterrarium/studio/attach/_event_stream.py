@@ -6,6 +6,7 @@ import time
 from collections import deque
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
@@ -46,11 +47,12 @@ def model_recovery_snapshot(agent: Any) -> dict | None:
     )
     if not isinstance(state, dict):
         return None
-    return {
-        **state,
-        "turn_index": getattr(agent, "_turn_index", None),
-        "branch_id": getattr(agent, "_branch_id", None),
-    }
+    turn_index, branch_id, _ = output_turn(agent)
+    if not isinstance(turn_index, int) or turn_index <= 0:
+        turn_index = None
+    if not isinstance(branch_id, int) or branch_id <= 0:
+        branch_id = None
+    return {**state, "turn_index": turn_index, "branch_id": branch_id}
 
 
 def session_info_frame(creature: Any) -> dict[str, Any]:
@@ -200,13 +202,11 @@ class StreamOutput(OutputModule):
             msg["payload"] = dict(event.payload)
         self._put(msg)
 
-    def _current_turn_branch(self) -> tuple[int | None, int | None]:
-        """Return positive current turn and branch IDs when both are assigned."""
-        agent = self._agent
-        if agent is None:
-            return None, None
-        ti = getattr(agent, "_turn_index", None)
-        bi = getattr(agent, "_branch_id", None)
+    def _current_turn_branch(
+        self, kind: str = "", job_id: str = ""
+    ) -> tuple[int | None, int | None]:
+        """Return the positive turn and branch to file a frame under, if any."""
+        ti, bi, _ = output_turn(self._agent, kind, job_id)
         if isinstance(ti, int) and ti > 0 and isinstance(bi, int) and bi > 0:
             return ti, bi
         return None, None
@@ -216,7 +216,9 @@ class StreamOutput(OutputModule):
         msg["ts"] = time.time()
         # Explicit frame metadata wins; otherwise snapshot the live branch so delayed
         # rendering cannot attach output to the branch currently being viewed.
-        ti, bi = self._current_turn_branch()
+        ti, bi = self._current_turn_branch(
+            msg.get("activity_type") or "", msg.get("job_id") or ""
+        )
         if ti is not None and "turn_index" not in msg:
             msg["turn_index"] = ti
         if bi is not None and "branch_id" not in msg:

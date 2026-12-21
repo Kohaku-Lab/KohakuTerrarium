@@ -306,6 +306,18 @@ class TestLookups:
         c.append("assistant", "a2")
         assert c.find_last_user_index() == 2
 
+    def test_find_last_user_index_prefers_messages_of_user_turns(self):
+        c = Conversation()
+        c.append("user", "boot", metadata={"turn_index": 0, "branch_id": 0})
+        c.append("assistant", "a")
+        c.append("user", "again", metadata={"turn_index": 0, "branch_id": 0})
+        assert c.find_last_user_index() == 2
+        c.append("user", "u1", metadata={"turn_index": 1, "branch_id": 1})
+        c.append("assistant", "a1")
+        c.append("user", "boot", metadata={"turn_index": 0, "branch_id": 0})
+        c.append("assistant", "a2")
+        assert c.find_last_user_index() == 3
+
 
 # ── truncate_from / clear ─────────────────────────────────────────
 

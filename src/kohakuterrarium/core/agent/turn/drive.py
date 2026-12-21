@@ -13,6 +13,7 @@ from kohakuterrarium.core.conversation.continuation import (
     normalize_branch_view,
 )
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ContentPart
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -114,6 +115,7 @@ class AgentDriveMixin:
         pending_id: str | None = None,
         *,
         branch_view: dict[int, int] | None = None,
+        capture: ReplyCapture | None = None,
     ) -> bool:
         """Inject user input, optionally continuing a selected persisted branch.
 
@@ -128,20 +130,49 @@ class AgentDriveMixin:
         the input runs immediately (it was never queued).
         ``branch_view`` reseats the in-memory conversation onto that
         persisted subtree before the new turn runs.
+        ``capture`` receives the text of every turn this input opens, folds
+        into, or owes a completion turn to; a request that is rejected or
+        consumed without a turn closes the capture.
         """
         view = normalize_branch_view(branch_view)
-        content = await self._prepare_injected_input(content, source)
+        command = (
+            capture is not None and isinstance(content, str) and content.startswith("/")
+        )
+        if capture is not None:
+            self._track_reply_capture(capture)
+        if command:
+            self.output_router.add_secondary(capture)
+        try:
+            try:
+                content = await self._prepare_injected_input(content, source)
+            finally:
+                if command:
+                    self.output_router.remove_secondary(capture)
+        except BaseException:
+            if capture is not None:
+                self._close_reply_capture(capture)
+            raise
         if content is None:
-            # Slash-command or filter consumed the input — treat the
-            # same as "processed" so the caller still gets its idle.
+            # Slash-command or filter consumed the input — treat as processed.
+            if capture is not None:
+                self._close_reply_capture(capture)
             return True
         event = create_user_input_event(content, source=source)
         if pending_id:
             event.context["pending_id"] = pending_id
-        if view:
-            processed = await continue_on_branch(self, event, view)
-        else:
-            processed = await self._process_event(event)
+        try:
+            if view:
+                processed = await continue_on_branch(self, event, view, capture=capture)
+            elif capture is None:
+                processed = await self._process_event(event)
+            else:
+                processed = await self._process_event(event, capture=capture)
+        except BaseException:
+            if capture is not None:
+                self._close_reply_capture(capture)
+            raise
+        if isinstance(capture, ReplyCapture) and not capture.joined:
+            self._close_reply_capture(capture)
         if error := event.context.get("settlement_error"):
             raise TurnError(error)
         return processed
