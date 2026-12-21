@@ -88,6 +88,7 @@ async def _agent(tmp_path, responses=("ok",), plugins=()):
         llm=ScriptedLLM(list(responses)),
         tools=[_ShowApp()],
         plugins=list(plugins),
+        pwd=str(tmp_path),
     )
     feed = _RendererFeed(agent.output_router)
     agent.watch_renderers()
@@ -207,7 +208,10 @@ class TestRendererChanges:
 
     async def test_router_without_change_events_is_left_alone(self, tmp_path):
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["ok"]), tools=[_ShowApp()]
+            _cfg(tmp_path),
+            llm=ScriptedLLM(["ok"]),
+            tools=[_ShowApp()],
+            pwd=str(tmp_path),
         )
         agent.watch_renderers()
         assert "show_app" not in agent.get_system_prompt()

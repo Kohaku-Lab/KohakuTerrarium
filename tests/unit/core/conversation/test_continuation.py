@@ -927,6 +927,7 @@ async def _started_with_bg(tmp_path, plan, mode=ExecutionMode.BACKGROUND):
         llm=provider,
         tools=[tool],
         io="headless",
+        pwd=str(tmp_path),
         start=True,
     )
     return engine, creature, creature.agent, provider, tool
@@ -944,6 +945,7 @@ async def _started(tmp_path, script, *, barrier_on_call=None):
         AgentConfig(name="alice", system_prompt="plain"),
         llm=provider,
         io="headless",
+        pwd=str(tmp_path),
         start=True,
     )
     return engine, creature, creature.agent, provider
