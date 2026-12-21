@@ -42,6 +42,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Sent inputs remembered so their broadcast copy is not shown to the sender twice.
+MAX_OWN_INPUTS = 512
+
 
 def _handle_ui_reply(
     data: dict[str, Any],
@@ -310,7 +313,10 @@ async def attach_io(
 
     queue: asyncio.Queue = asyncio.Queue()
     log = get_event_log(f"{session_id}:{creature.creature_id}")
-    out_module = StreamOutput(creature.name, queue, log, agent=agent)
+    own_inputs: set[str] = set()
+    out_module = StreamOutput(
+        creature.name, queue, log, agent=agent, own_inputs=own_inputs
+    )
     agent.output_router.add_secondary(out_module)
     out_module.put_open_text()
     sibling_modules: dict[str, tuple[Any, StreamOutput]] = {}
@@ -350,7 +356,13 @@ async def attach_io(
             if cid in sibling_modules:
                 continue
             try:
-                module = StreamOutput(sibling.name, queue, log, agent=sibling.agent)
+                module = StreamOutput(
+                    sibling.name,
+                    queue,
+                    log,
+                    agent=sibling.agent,
+                    own_inputs=own_inputs,
+                )
                 module.set_client_renderers(out_module.ui_renderers())
                 sibling.agent.output_router.add_secondary(module)
                 module.put_open_text()
@@ -493,6 +505,9 @@ async def attach_io(
                 "pending_id": pending_id,
                 "ts": time.time(),
             }
+            if len(own_inputs) >= MAX_OWN_INPUTS:
+                own_inputs.clear()
+            own_inputs.add(pending_id)
             log.append(user_evt)
             await queue.put(user_evt)
             # Do not block delivery of replies that the injected turn may await.

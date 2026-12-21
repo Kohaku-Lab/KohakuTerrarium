@@ -136,10 +136,13 @@ class StreamOutput(OutputModule):
         queue: asyncio.Queue,
         log: deque,
         agent: Any | None = None,
+        own_inputs: set[str] | None = None,
     ):
         self._src = source
         self._q = queue
         self._log = log
+        # Pending ids of inputs this client sent and was already shown.
+        self._own_inputs = own_inputs if own_inputs is not None else set()
         self._n = 0
         self._agent = agent
         self._client_renderers: dict[str, int] = {}
@@ -393,7 +396,10 @@ class StreamOutput(OutputModule):
                 # not bypass the awaiting_background flag.
                 await self.on_processing_end()
             case "user_input":
-                if event.payload.get("request_id"):
+                pending_id = event.payload.get("pending_id")
+                if pending_id in self._own_inputs:
+                    self._own_inputs.discard(pending_id)
+                elif event.payload.get("request_id") or pending_id:
                     self._put(
                         {
                             "type": "user_input",
