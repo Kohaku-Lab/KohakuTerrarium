@@ -80,6 +80,12 @@ class TestSchemaAllowed:
         # unrestricted here — sub-agent restrictions never leak sideways.
         assert _schema_allowed("other", subagents, visibility) is True
 
+    def test_hidden_tools_never_hide_a_subagent_or_an_unnamed_tool(self):
+        visibility = ToolVisibility(hidden_tools=frozenset({"plain", "worker"}))
+        assert _schema_allowed("plain", {"worker"}, visibility) is False
+        assert _schema_allowed("other", {"worker"}, visibility) is True
+        assert _schema_allowed("worker", {"worker"}, visibility) is True
+
     def test_none_category_means_unrestricted(self):
         visibility = ToolVisibility()
         assert _schema_allowed("anything", {"worker"}, visibility) is True
@@ -116,6 +122,21 @@ class TestControllerVisibility:
         assert [
             tool.tool_name for tool in controller._get_provider_native_tools()
         ] == []
+
+    def test_hidden_tools_filter_schemas_and_provider_native_tools(self):
+        controller, _registry = _make_controller()
+        controller.plugins = _VisibilityManager(
+            ToolVisibility(hidden_tools=frozenset({"native"}))
+        )
+        names = [schema.name for schema in controller._get_native_tool_schemas()]
+        assert "plain" in names and "worker" in names and "native" not in names
+        assert controller._get_provider_native_tools() == []
+        controller.plugins = _VisibilityManager(
+            ToolVisibility(hidden_tools=frozenset({"plain"}))
+        )
+        assert [tool.tool_name for tool in controller._get_provider_native_tools()] == [
+            "native"
+        ]
 
     def test_provider_native_tools_pass_with_allowed_name(self):
         controller, _registry = _make_controller()

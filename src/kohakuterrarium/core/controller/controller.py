@@ -111,11 +111,9 @@ def _schema_allowed(
     name: str, subagent_names: set[str], visibility: ToolVisibility
 ) -> bool:
     """Check one schema name against the applicable visibility category."""
-    allowed = (
-        visibility.allowed_subagents
-        if name in subagent_names
-        else visibility.allowed_tools
-    )
+    if name not in subagent_names:
+        return visibility.allows_tool(name)
+    allowed = visibility.allowed_subagents
     return allowed is None or name in allowed
 
 
@@ -322,9 +320,9 @@ class Controller:
         :func:`build_provider_native_tools`."""
         tools = build_provider_native_tools(self.registry)
         visibility = self._get_tool_visibility()
-        if visibility is None or visibility.allowed_tools is None:
+        if visibility is None:
             return tools
-        return [tool for tool in tools if tool.tool_name in visibility.allowed_tools]
+        return [tool for tool in tools if visibility.allows_tool(tool.tool_name)]
 
     def _setup_system_prompt(self) -> None:
         """Setup initial system prompt."""

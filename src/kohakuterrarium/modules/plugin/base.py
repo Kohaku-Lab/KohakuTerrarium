@@ -50,14 +50,26 @@ class ToolVisibility:
 
     ``None`` means the category stays unrestricted; an empty ``frozenset``
     hides every member of that category from the current request.
+    ``hidden_tools`` hides the named tools and nothing else.
     """
 
     allowed_tools: frozenset[str] | None = None
     allowed_subagents: frozenset[str] | None = None
+    hidden_tools: frozenset[str] = frozenset()
 
     def is_unrestricted(self) -> bool:
         """Return True when neither tool nor sub-agent names are restricted."""
-        return self.allowed_tools is None and self.allowed_subagents is None
+        return (
+            self.allowed_tools is None
+            and self.allowed_subagents is None
+            and not self.hidden_tools
+        )
+
+    def allows_tool(self, name: str) -> bool:
+        """Whether the tool ``name`` stays visible under this restriction."""
+        if name in self.hidden_tools:
+            return False
+        return self.allowed_tools is None or name in self.allowed_tools
 
 
 def plugin_state_prefix(agent_name: str) -> str:
@@ -498,6 +510,18 @@ class BasePlugin(UIOwnerMixin):
 
     async def on_event(self, event: Any) -> None:
         """Called on incoming trigger event. Observation only."""
+
+    async def on_session_attach(self) -> None:
+        """Called when a session store is attached while the event loop runs.
+
+        A store attached before the loop exists is visible from ``on_load``.
+        """
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        """Called when the turn ``event`` opened has finished, before it is closed.
+
+        ``interrupted`` is true when the user cut the turn short.
+        """
 
     async def on_interrupt(self) -> None:
         """Called when user interrupts the agent."""

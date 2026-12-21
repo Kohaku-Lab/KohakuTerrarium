@@ -18,6 +18,7 @@ and using a `OutputRecorder` as the default output module.
 
 import asyncio
 import json
+from contextlib import closing
 from unittest.mock import Mock
 
 import pytest
@@ -39,6 +40,7 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import TurnCapture
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -1485,6 +1487,28 @@ class TestAttachSessionStore:
         assert agent.session_store is store
         # Second attach with same store doesn't duplicate.
         agent.attach_session_store(store)
+
+    async def test_attach_tells_plugins_once_a_loop_runs(self, make_agent, tmp_path):
+        class _Attached(BasePlugin):
+            name = "attached"
+            stores: list = []
+
+            async def on_session_attach(self):
+                self.stores.append(self.host.session_store)
+
+        agent = make_agent()
+        plugin = _Attached()
+        plugin.host = agent
+        agent.plugins.register(plugin)
+        assert agent._session_attach_notice is None
+        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
+            agent.attach_session_store(store)
+            await agent._session_attach_notice
+            assert plugin.stores == [store]
+            # Detaching announces nothing.
+            agent._session_attach_notice = None
+            agent.attach_session_store(None)
+            assert agent._session_attach_notice is None
 
     async def test_skill_toggle_without_session_store_is_safe(self, make_agent):
         agent = make_agent()

@@ -781,6 +781,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 metadata=turn_usage,
             )
 
+        if self.plugins is not None:
+            await self.plugins.notify(
+                "on_turn_end",
+                event=event,
+                interrupted=bool((event.context or {}).get("interrupted_by_user")),
+            )
+
         await self.output_router.emit(OutputEvent(type="processing_end"))
         self.output_router.clear_all()
 
