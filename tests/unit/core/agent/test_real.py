@@ -650,6 +650,23 @@ class TestAgentAccessors:
         agent._event_inbox.drain_all()
         assert agent.has_pending_mid_turn_inputs is False
 
+    async def test_holds_event_type_covers_the_inbox_and_the_running_turn(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.event_inbox import EventEnvelope
+
+        agent = make_agent()
+        queued = EventEnvelope(TriggerEvent(type="drive_ready", content="go"))
+        assert agent.holds_event_type("drive_") is False
+        agent._event_inbox.put(queued)
+        assert agent.holds_event_type("drive_") is True
+        assert agent.holds_event_type("user_") is False
+        agent._event_inbox.drain_all()
+        agent._active_event_run = [queued]
+        assert agent.holds_event_type("drive_") is True
+        agent._active_event_run = None
+        assert agent.holds_event_type("drive_") is False
+
 
 class _TurnInputProbeTool(BaseTool):
     """Direct tool recording ``agent.turn_input_ids`` from inside the turn.

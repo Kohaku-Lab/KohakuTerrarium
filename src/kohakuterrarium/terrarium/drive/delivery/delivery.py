@@ -112,6 +112,7 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._inflight: dict[str, str] = {}
         self._consecutive: dict[str, int] = {}
         self._settle_tasks: set[asyncio.Task] = set()
+        self._settling: dict[str, asyncio.Task] = {}
 
     def notify(self) -> None:
         """Wake the claim loop after new or changed delivery work."""
@@ -314,7 +315,19 @@ class DriveDispatcher(DeliveryFailureMixin):
             return
         task = asyncio.create_task(self._settle(delivery, assignee, outcome.settlement))
         self._settle_tasks.add(task)
+        self._settling[assignee] = task
         task.add_done_callback(self._settle_tasks.discard)
+
+    async def wait_settled(self, assignee: str, *, timeout: float = 10.0) -> bool:
+        """Wait for the delivery admitted to ``assignee`` to settle.
+
+        Returns whether it has settled; ``True`` when none is admitted.
+        """
+        task = self._settling.get(assignee)
+        if task is None or task.done():
+            return True
+        await asyncio.wait({task}, timeout=timeout)
+        return task.done()
 
     async def _settle(
         self, delivery: DriveDelivery, assignee: str, source: SettlementSource

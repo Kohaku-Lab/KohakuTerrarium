@@ -67,7 +67,8 @@ from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
+from kohakuterrarium.terrarium.drive.delivery.delivery import USER_INTERRUPTED_REASON
+from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.registration.registration import (
     DriveRegistrationDescriptor,
     GenericDriveRegistration,
@@ -2118,6 +2119,8 @@ class TestTerrariumIntegration:
                 ),
                 "drive is created and acknowledged the drive",
                 "acknowledged the drive",
+                "back again",
+                "resumed the drive",
             ],
         )
         engine = Terrarium(
@@ -2241,6 +2244,29 @@ class TestTerrariumIntegration:
                 await asyncio.sleep(0.03)
             d2 = await manager.list_deliveries(drive2.drive_id)
             assert any(x.state == "acknowledged" for x in d2), [x.state for x in d2]
+
+            # 4b) A drive a user interrupt paused comes back with the user's
+            # next turn and is delivered again.
+            current2 = await manager.get_drive(drive2.drive_id)
+            await manager.repository.transition_drive(
+                drive2.drive_id,
+                DriveStatus.PAUSED,
+                expected_revision=current2.revision,
+                actor=SYSTEM_ACTOR,
+                status_reason=USER_INTERRUPTED_REASON,
+            )
+            await worker.inject_input("hello again")
+            for _ in range(200):
+                d2 = await manager.list_deliveries(drive2.drive_id)
+                if any(x.reason == "resume" and x.state == "acknowledged" for x in d2):
+                    break
+                await asyncio.sleep(0.03)
+            assert any(
+                x.reason == "resume" and x.state == "acknowledged" for x in d2
+            ), [(x.reason, x.state) for x in d2]
+            resumed2 = await manager.get_drive(drive2.drive_id)
+            assert resumed2.status is DriveStatus.ACTIVE
+            assert resumed2.status_reason is None
 
             # 5) Terminal proposal -> repository shows COMPLETED.
             record = await manager.get_drive(drive_id)
