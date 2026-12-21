@@ -75,8 +75,12 @@ def build_tool_schemas(
     registry: Registry,
     *,
     tool_doc_mode: str = DEFAULT_DOC_MODE,
+    background_jobs: bool = True,
 ) -> list[ToolSchema]:
-    """Build callable schemas, excluding tools translated natively by providers."""
+    """Build callable schemas, excluding tools translated natively by providers.
+
+    ``background_jobs`` false leaves ``run_in_background`` out of every schema.
+    """
     schemas: list[ToolSchema] = []
 
     for name in registry.list_tools():
@@ -94,7 +98,11 @@ def build_tool_schemas(
             params = _strip_descriptions(params)
 
         # Copy before adding framework execution controls to shared schemas.
-        if "properties" in params and getattr(tool, "supports_background", False):
+        if (
+            background_jobs
+            and "properties" in params
+            and getattr(tool, "supports_background", False)
+        ):
             params = dict(params)
             params["properties"] = {
                 **params.get("properties", {}),
@@ -112,19 +120,21 @@ def build_tool_schemas(
             if subagent
             else f"Sub-agent: {name}"
         )
+        properties = {
+            "task": {
+                "type": "string",
+                "description": "Complete, self-contained task description.",
+            },
+        }
+        if background_jobs:
+            properties["run_in_background"] = dict(_SUBAGENT_BACKGROUND_ARG)
         schemas.append(
             ToolSchema(
                 name=name,
                 description=desc,
                 parameters={
                     "type": "object",
-                    "properties": {
-                        "task": {
-                            "type": "string",
-                            "description": "Complete, self-contained task description.",
-                        },
-                        "run_in_background": dict(_SUBAGENT_BACKGROUND_ARG),
-                    },
+                    "properties": properties,
                     "required": ["task"],
                 },
             )

@@ -540,7 +540,7 @@ def make_agent(llm_box, tmp_path):
                 named_outputs=named_outputs or {},
             ),
         )
-        agent = Agent(cfg)
+        agent = Agent(cfg, pwd=str(tmp_path))
         recorder = OutputRecorder()
         agent.output_router.default_output = recorder
         agent._recorder = recorder

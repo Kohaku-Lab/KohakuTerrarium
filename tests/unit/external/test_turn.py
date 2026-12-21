@@ -7,6 +7,7 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.turn import IMAGE_OMITTED
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.testing.external import ScriptedExternalCreature
@@ -24,6 +25,19 @@ class Plain(ScriptedExternalCreature):
 
 class WithTriggers(ScriptedExternalCreature):
     interfaces = frozenset({"converse", "triggers"})
+
+
+class GatedSteer(ScriptedExternalCreature):
+    """Park ``steer`` until the test releases it."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.steer_started = asyncio.Event()
+        self.steer_gate = asyncio.Event()
+
+    async def steer(self, inputs):
+        self.steer_started.set()
+        await self.steer_gate.wait()
 
 
 @kt.tool
@@ -141,6 +155,18 @@ class TestMidTurnInput:
         assert len(creature.received) == 1 and result.text == "done"
         injected = [e for e in events_of(store) if e["type"] == "user_input_injected"]
         assert [e["content"] for e in injected] == ["more"]
+
+    async def test_cancelled_steer_closes_the_claimed_capture(self):
+        creature, _ = build(GatedSteer, turns=[[("wait",), ("text", "done")]])
+        async with creature:
+            turn = asyncio.create_task(creature.run("first"))
+            await until(lambda: creature._external_turn_active)
+            capture = ReplyCapture()
+            assert await creature.inject_input("more", capture=capture) is False
+            await until(lambda: creature.steer_started.is_set())
+            creature.release()
+            await turn
+            assert capture.closed
 
     async def test_without_steer_input_waits_for_the_next_turn(self):
         creature, _ = build(Plain, turns=[[("wait",), ("text", "a")], [("text", "b")]])

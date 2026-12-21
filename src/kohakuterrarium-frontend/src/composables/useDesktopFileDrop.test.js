@@ -54,14 +54,52 @@ describe("dropped path text", () => {
 
   it("inserts at the caret replacing the selection, and appends without a valid one", () => {
     expect(insertDroppedPaths("see OLD here", ["/a", "/b"], 4, 7)).toEqual({
-      text: "see `/a`\n`/b` here",
-      caret: 13,
+      text: "see \n`/a`\n`/b`\n here",
+      caret: 14,
     })
     expect(insertDroppedPaths("look at", ["/a"], undefined, undefined)).toEqual({
       text: "look at\n`/a`",
       caret: 12,
     })
     expect(insertDroppedPaths("look at", ["/a"], 3, 99).text).toBe("look at\n`/a`")
+  })
+
+  it("breaks the line before paths dropped at the end of a draft", () => {
+    expect(insertDroppedPaths("look at", ["/a"], 7, 7)).toEqual({
+      text: "look at\n`/a`",
+      caret: 12,
+    })
+  })
+
+  it("keeps consecutive drops on separate lines", () => {
+    const first = insertDroppedPaths("look at", ["/a"], 7, 7)
+    const second = insertDroppedPaths(first.text, ["/b"], first.caret, first.caret)
+    expect(second.text).toBe("look at\n`/a`\n`/b`")
+    expect(second.caret).toBe(second.text.length)
+  })
+
+  it("breaks the line on both sides of paths dropped mid-line", () => {
+    expect(insertDroppedPaths("see here", ["/a"], 4, 4)).toEqual({
+      text: "see \n`/a`\nhere",
+      caret: 9,
+    })
+  })
+
+  it("adds no break at a line start or in an empty draft", () => {
+    expect(insertDroppedPaths("", ["/a"], 0, 0)).toEqual({ text: "`/a`", caret: 4 })
+    expect(insertDroppedPaths("head\n", ["/a"], 5, 5)).toEqual({ text: "head\n`/a`", caret: 9 })
+    expect(insertDroppedPaths("head\ntail", ["/a"], 5, 5)).toEqual({
+      text: "head\n`/a`\ntail",
+      caret: 9,
+    })
+  })
+
+  it("replaces a selected range and breaks the line against the text beside it", () => {
+    expect(insertDroppedPaths("see OLD here", ["/a"], 4, 7)).toEqual({
+      text: "see \n`/a`\n here",
+      caret: 9,
+    })
+    expect(insertDroppedPaths("OLD", ["/a"], 0, 3)).toEqual({ text: "`/a`", caret: 4 })
   })
 })
 

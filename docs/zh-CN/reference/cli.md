@@ -53,6 +53,7 @@ Positional：
 | `--mode` | `cli\|plain\|tui` | 自动 | 互动模式。TTY 上默认 `cli`，非 TTY 默认 `plain`。 |
 | `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
+| `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。 |
 | `--task-background-wait` | 秒 | （无） | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 

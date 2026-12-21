@@ -14,10 +14,11 @@ import asyncio
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.cli.picker import pick_runnable
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.config_dir import config_dir
@@ -73,6 +74,7 @@ def run_agent_cli(
     task: str | None = None,
     task_timeout: float | None = None,
     task_background_wait: float | None = None,
+    task_foreground: bool = False,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
 
@@ -99,6 +101,8 @@ def run_agent_cli(
     input, etc.) depend on — overriding their IO with a TUI breaks
     them. Don't pass ``--mode`` and the engine just lets them run.
 
+    ``task_foreground`` runs every tool and sub-agent call of the task in
+    the foreground.
     ``extra_creatures`` and ``extra_channels`` let callers compose an
     ad-hoc team on the command line:
 
@@ -140,6 +144,9 @@ def run_agent_cli(
         if refusal:
             print(f"Error: {refusal}", file=sys.stderr)
             return 2
+    elif task_foreground:
+        print("Error: --task-foreground needs --task or --task-file", file=sys.stderr)
+        return 2
 
     try:
         return asyncio.run(
@@ -153,6 +160,7 @@ def run_agent_cli(
                 task=task,
                 task_timeout=task_timeout,
                 task_background_wait=task_background_wait,
+                task_foreground=task_foreground,
             )
         )
     except KeyboardInterrupt:
@@ -261,6 +269,7 @@ async def _run(
     task: str | None = None,
     task_timeout: float | None = None,
     task_background_wait: float | None = None,
+    task_foreground: bool = False,
 ) -> int:
     from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.studio.identity.drive_settings import (
@@ -299,8 +308,12 @@ async def _run(
                     config_type="terrarium",
                 )
         else:
+            build_input: Any = agent_path
+            if task_foreground:
+                build_input = load_agent_config(agent_path)
+                build_input.background_jobs = False
             creature = await engine.add_creature(
-                agent_path,
+                build_input,
                 llm=llm,
                 pwd=pwd,
                 is_privileged=True,

@@ -602,6 +602,9 @@ Query 參數：`path` (選用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
+在 Windows 上，`roots` 是系統已指派的磁碟機代號。不帶 `path` 時會逐一檢查每個磁碟機，最多等一秒：
+沒有媒體的磁碟機不列出，還沒回應的磁碟機照樣列出。帶 `path` 時只讀取該目錄，`roots` 沿用先前的檢查結果。
+
 ### `GET /api/files/read`
 
 讀一個文字檔。

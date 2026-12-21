@@ -473,16 +473,16 @@ class AnthropicProvider(BaseLLMProvider):
         )
 
     def _with_prompt_cache_markers(
-        self, create_kwargs: dict[str, Any]
+        self, create_kwargs: dict[str, Any], lifetime: Any = None
     ) -> dict[str, Any]:
         updated = dict(create_kwargs)
         used = 0
         if "system" in updated:
-            updated["system"] = mark_system_cache(updated["system"])
+            updated["system"] = mark_system_cache(updated["system"], lifetime)
             used += 1
         messages = updated.get("messages")
         if isinstance(messages, list):
-            updated["messages"] = mark_tail_cache(messages, max(0, 4 - used))
+            updated["messages"] = mark_tail_cache(messages, max(0, 4 - used), lifetime)
         return updated
 
     def _apply_sampling(
@@ -537,6 +537,7 @@ class AnthropicProvider(BaseLLMProvider):
         merged_extra = {**self.extra_body}
         merged_extra.update(kwargs.get("extra_body") or {})
         disable_cache = bool(merged_extra.get("disable_prompt_caching"))
+        cache_lifetime = merged_extra.get("prompt_cache_ttl")
         for key in list(INTERNAL_EXTRA_KEYS):
             merged_extra.pop(key, None)
         self._apply_sampling(create_kwargs["model"], merged_extra, kwargs)
@@ -549,7 +550,9 @@ class AnthropicProvider(BaseLLMProvider):
         if self._service_tier and "service_tier" not in create_kwargs:
             create_kwargs["service_tier"] = self._service_tier
         if not disable_cache and is_anthropic_api_endpoint(self.base_url):
-            create_kwargs = self._with_prompt_cache_markers(create_kwargs)
+            create_kwargs = self._with_prompt_cache_markers(
+                create_kwargs, cache_lifetime
+            )
         if merged_extra:
             create_kwargs["extra_body"] = merged_extra
         if create_kwargs["model"] == self._stale_thinking_model:

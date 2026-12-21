@@ -49,6 +49,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `system_prompt_file` | str | `null` | no | Path to a markdown prompt file; relative to the agent folder. Concatenated through the inheritance chain. |
 | `prompt_context_files` | dict[str,str] | `{}` | no | Jinja variable → file path; files are read and injected when the prompt is rendered. |
 | `tool_doc_mode` | str | `"standard"` | no | `brief` (name + description only, `info` gated), `standard` (plus full parameter schema), or `full` (usage tier inlined). Per-tool override: `doc_mode` on a `tools:` entry. |
+| `background_jobs` | bool | `true` | no | `false` runs every tool and sub-agent call in the foreground: `run_in_background` is withdrawn from the tool schemas, ignored if passed, and the prompt says nothing about background work. A call the user moves to the background (from the UI, or by sending a message while it runs) is unaffected. |
 | `mcp_tool_listing` | str | `"compact"` | no | MCP startup prompt listing: `compact` (bounded server names + first non-empty instructions line + discovery guidance; details via `mcp_list`) or `full` (legacy full server/tool/parameter listing). Independent of `tool_doc_mode`. |
 | `include_tools_in_prompt` | bool | `true` | no | Include auto-generated tool list. |
 | `include_hints_in_prompt` | bool | `true` | no | Include framework hints (tool-call syntax and `info` / `read_job` / `jobs` / `wait` command examples). |
@@ -196,6 +197,13 @@ it.
 Anthropic-compatible endpoints also get automatic prompt-caching markers
 applied to the system message and the last three non-tool conversation
 messages unless you set `extra_body.disable_prompt_caching: true`.
+
+The native Anthropic provider asks for the five-minute cache by default.
+Set `extra_body.prompt_cache_ttl: 1h`, or pick `cache=1h` on a direct
+Anthropic preset (for example `claude-opus-5.5@cache=1h`), to ask for the
+one-hour cache instead. A one-hour write is billed at a higher rate than a
+five-minute one, so it pays off for a creature that often resumes after more
+than five minutes of inactivity and not for one that calls continuously.
 
 Missing local image files and unavailable session-artifact images are skipped
 when sending conversation history, including Responses HTTP and WebSocket

@@ -212,6 +212,7 @@ Creature名称到状态 dict 的 map。
 - Response：`{"status": "edited"}`。
 - Side effect：从 `msg_idx` 截断历程、注入新消息、重播。
 - `on_busy: "reject"`（默认）在有回合进行中、正在压缩、有排队输入或后台任务运行时返回 409。`on_busy: "clear"`（网页端使用）会先停掉进行中的回合，取消正在进行的压缩和被替换回合启动的任务，然后排在排队输入之前重跑；更早回合启动的任务继续运行。
+- 两种模式下，准备重跑期间到达的输入都会等重跑完成后，在之后的回合中运行。
 - 被拒绝的历史修改返回 409，`detail` 为 `{"code", "message"}`；其他冲突的 `detail` 仍是字符串。
 
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/rewind`
@@ -602,6 +603,9 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 Query 参数：`path` (选用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
+
+在 Windows 上，`roots` 是系统已分配的盘符。不带 `path` 时会逐个检查每个盘，最多等一秒：
+没有介质的盘不列出，还没应答的盘照样列出。带 `path` 时只读取该目录，`roots` 沿用之前的检查结果。
 
 ### `GET /api/files/read`
 

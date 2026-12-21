@@ -38,6 +38,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 档路径，相对于代理目录。会沿继承链串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 变数 → 文件路径；prompt 渲染时读进来插入。 |
 | `tool_doc_mode` | str | `"dynamic"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文件)。单一工具可用 `tools:` 项目的 `doc_mode` 覆写。 |
+| `background_jobs` | bool | `true` | 否 | `false` 时所有工具和子代理调用都在前台执行：工具 schema 不再提供 `run_in_background`，传入也会被忽略，提示词也不再提及后台作业。由用户移到后台的调用（从界面操作，或在调用执行期间发送消息）不受影响。 |
 | `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动 prompt 清单：`compact`（有界服务器名称 + instructions 首个非空行摘要 + 发现指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具清单。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否纳入框架提示 (工具调用语法、`info` / `read_job` / `jobs` / `wait` 指令范例)。 |
@@ -146,6 +147,8 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
 
 Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂就带有 `extra_body.cache_control: {type: ephemeral}`；你写在 `controller.extra_body` 的行内设定会深度合并在它上面，可以关掉或替换。
+
+原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.5@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的 creature，不适合连续调用的 creature。
 
 ### Input
 

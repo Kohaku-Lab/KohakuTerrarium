@@ -63,11 +63,11 @@ afterEach(() => {
 describe("ChatColumn desktop file drops", () => {
   it("replaces the draft selection, marks an input edit, and restores the caret", async () => {
     shellDrop({ phase: "drop", paths: ["/a", "/b"] })
-    expect(state.composer.inputText.value).toBe("see `/a`\n`/b` here")
+    expect(state.composer.inputText.value).toBe("see \n`/a`\n`/b`\n here")
     expect(state.composer.onInputChanged).toHaveBeenCalledOnce()
     await nextTick()
     expect(box.focus).toHaveBeenCalledOnce()
-    expect(box.setSelectionRange).toHaveBeenCalledWith(13, 13)
+    expect(box.setSelectionRange).toHaveBeenCalledWith(14, 14)
     expect(state.composer.composerEl.value.addFiles).not.toHaveBeenCalled()
   })
 

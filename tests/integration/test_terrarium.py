@@ -1853,10 +1853,31 @@ class TestTerrariumIntegration:
         # — the freshly-opened branch_id lets the frontend's <N/M>
         # navigator promote before the post-turn resync lands. ``False``
         # is reserved for refused edits.
-        regen = await service.regenerate("writer")
+        # A message sent in the same instant waits behind each rerun and then
+        # runs once as its own turn.
+        writer = engine.get_creature("writer").agent
+        asked = len(writer.llm.call_log)
+        turn = writer._turn_index
+        regen, _ = await asyncio.gather(
+            service.regenerate("writer"),
+            service.inject_input("writer", "sent during the rerun"),
+        )
         assert regen["status"] == "completed"
-        assert isinstance(regen["turn_index"], int) and regen["turn_index"] >= 1
-        assert isinstance(regen["branch_id"], int) and regen["branch_id"] >= 1
+        assert (regen["turn_index"], regen["branch_id"]) == (turn, 2)
+        assert [log[-1]["content"] for log in writer.llm.call_log[asked:]] == [
+            "hello writer",
+            "sent during the rerun",
+        ]
+        edited_tail, _ = await asyncio.gather(
+            service.edit_message("writer", -1, "edited tail", turn_index=turn + 1),
+            service.inject_input("writer", "sent during the edit"),
+        )
+        assert (edited_tail["turn_index"], edited_tail["branch_id"]) == (turn + 1, 2)
+        assert edited_tail["parent_branch_path"][-1] == [turn, 2]
+        assert [log[-1]["content"] for log in writer.llm.call_log[asked + 2 :]] == [
+            "edited tail",
+            "sent during the edit",
+        ]
         # find the user message index to edit (the "hello writer" turn).
         hist2 = await service.chat_history("writer")
         user_idx = next(
@@ -2465,17 +2486,25 @@ class TestTerrariumIntegration:
     async def test_drive_delivery_waits_for_startup_trigger(
         self, patched_llm, tmp_path
     ):
-        """Respect startup restoration, assignee waiting/resume, and owner pause."""
+        """Respect startup restoration, assignee waiting/resume, and owner pause.
+
+        Chats that wake the saved creature then share nothing with its startup
+        turns: not the reply, the history, the resumed session, or a rerun.
+        """
         patched_llm.set_script(
             "worker",
             [
                 ScriptEntry("STARTUP-DONE-MARKER", match="startup wake"),
                 "DRIVE-DONE-MARKER",
                 "DRIVE-RESUMED-MARKER",
+                ScriptEntry("STARTUP-WOKEN-MARKER", match="startup wake"),
+                ScriptEntry("FIRST-REPLY", match="first question"),
+                ScriptEntry("SECOND-REPLY", match="second question"),
             ],
         )
         engine = Terrarium(
             pwd=str(tmp_path),
+            session_dir=tmp_path / "sessions",
             drive_config=DriveRuntimeConfig(enabled=True, readiness_cooldown_s=60),
             drive_registrations=default_registrations(),
         )
@@ -2596,3 +2625,65 @@ class TestTerrariumIntegration:
             await manager.dispatcher.dispatch_once()
             await manager.dispatcher.drain()
             assert await manager.list_deliveries(record.drive_id) == before_completion
+
+            # --- a chat that wakes the stopped creature gets only its reply ---
+            service = LocalTerrariumService(engine)
+
+            async def ask(runtime, message: str) -> str:
+                return "".join([text async for text in runtime.chat("worker", message)])
+
+            async def saved_texts(runtime) -> list[tuple]:
+                """Every stored reply in log order, with its turn and branch."""
+                page = await runtime.chat_history_page("worker", limit=500)
+                return [
+                    (e.get("turn_index"), e.get("branch_id"), e["content"])
+                    for e in page["events"]
+                    if e["type"] == "text_chunk"
+                ]
+
+            assert await ask(service, "first question") == "FIRST-REPLY"
+            await service.stop_creature("worker")
+            assert await ask(service, "second question") == "SECOND-REPLY"
+            await worker.agent._startup_settled.wait()
+            texts = await saved_texts(service)
+            assert texts[:3] == [
+                (None, None, "STARTUP-DONE-MARKER"),
+                (None, None, "DRIVE-DONE-MARKER"),
+                (None, None, "DRIVE-RESUMED-MARKER"),
+            ]
+            assert sorted(texts[3:], key=str) == [
+                (1, 1, "FIRST-REPLY"),
+                (2, 1, "SECOND-REPLY"),
+                (None, None, "STARTUP-WOKEN-MARKER"),
+            ]
+            session_path = engine._session_stores[worker.graph_id].path
+
+        # --- the saved session resumes with the same turns and branches ---
+        patched_llm.set_script(
+            "worker",
+            [
+                ScriptEntry("THIRD-REPLY", match="third question"),
+                ScriptEntry("SECOND-RETRY", match="second question"),
+                ScriptEntry("FOURTH-REPLY", match="fourth question"),
+                ScriptEntry("STARTUP-RESUMED-MARKER", match="startup wake"),
+            ],
+        )
+        async with await Terrarium.resume(session_path) as resumed_engine:
+            resumed = LocalTerrariumService(resumed_engine)
+            agent = resumed_engine.get_creature("worker").agent
+            assert (agent._turn_index, agent._branch_id) == (2, 1)
+            assert (await saved_texts(resumed))[: len(texts)] == texts
+            assert await ask(resumed, "third question") == "THIRD-REPLY"
+            result = await resumed.regenerate("worker", turn_index=2)
+            assert (result["turn_index"], result["branch_id"]) == (2, 2)
+            assert await ask(resumed, "fourth question") == "FOURTH-REPLY"
+            of_turns = [row for row in await saved_texts(resumed) if row[0]]
+            assert of_turns == [
+                (1, 1, "FIRST-REPLY"),
+                (2, 1, "SECOND-REPLY"),
+                (3, 1, "THIRD-REPLY"),
+                (2, 2, "SECOND-RETRY"),
+                (3, 2, "FOURTH-REPLY"),
+            ]
+            turns = {row["turn_index"] for row in await resumed.chat_branches("worker")}
+            assert turns == {1, 2, 3}

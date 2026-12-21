@@ -986,3 +986,38 @@ it("keeps optimistic messages until the expected branch arrives in paged history
   expect(content(chat)).toEqual(["persisted"])
   expect(chat._branchResyncPendingByTab.root).toBeUndefined()
 })
+
+it("files startup output between turns outside the user branch in paged history", async () => {
+  const turn = (base, turnIndex, text) => [
+    event(base, "user_input", { turn_index: turnIndex, branch_id: 1, content: `u${turnIndex}` }),
+    event(base + 1, "user_message", {
+      turn_index: turnIndex,
+      branch_id: 1,
+      content: `u${turnIndex}`,
+    }),
+    event(base + 2, "processing_start", { turn_index: turnIndex, branch_id: 1 }),
+    event(base + 3, "text_chunk", {
+      turn_index: turnIndex,
+      branch_id: 1,
+      content: text,
+      chunk_seq: 0,
+    }),
+    event(base + 4, "processing_end", { turn_index: turnIndex, branch_id: 1 }),
+  ]
+  const outside = { turn_index: undefined, branch_id: undefined }
+  const startup = [
+    event(10, "processing_start", outside),
+    event(11, "text_chunk", { ...outside, content: "boot", chunk_seq: 0 }),
+    event(12, "processing_end", outside),
+  ]
+  vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(
+    page([...turn(1, 1, "one"), ...startup, ...turn(20, 2, "two")], { older: false }),
+  )
+  await chat.initHistoryPage("root")
+  const replies = chat.messagesByTab.root.filter((m) => m.role === "assistant")
+  expect(replies.map((m) => [m.parts[0].content, m.turnIndex, m.branchId])).toEqual([
+    ["one", 1, 1],
+    ["boot", undefined, undefined],
+    ["two", 2, 1],
+  ])
+})

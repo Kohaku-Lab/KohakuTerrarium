@@ -76,6 +76,7 @@ class TestConstruction:
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
             plugins=[_plugin("apps", "show_app")],
+            pwd=str(tmp_path),
         )
         assert _registered(agent, "show_app")
         assert agent.registry.get_origin("show_app").label == "plugin:apps"
@@ -87,6 +88,7 @@ class TestConstruction:
                 llm=ScriptedLLM(["x"]),
                 tools=[_tool_class("show_app")()],
                 plugins=[_plugin("apps", "show_app")],
+                pwd=str(tmp_path),
             )
 
     async def test_same_tool_class_already_configured_is_kept_not_a_clash(
@@ -102,7 +104,11 @@ class TestConstruction:
                 return [shared()]
 
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), tools=[configured], plugins=[_P()]
+            _cfg(tmp_path),
+            llm=ScriptedLLM(["x"]),
+            tools=[configured],
+            plugins=[_P()],
+            pwd=str(tmp_path),
         )
         assert agent.registry.get_tool("show_chart") is configured
         agent.plugins.disable("ui.declarative")
@@ -116,6 +122,7 @@ class TestConstruction:
                 _cfg(tmp_path),
                 llm=ScriptedLLM(["x"]),
                 plugins=[_plugin("a", "dup"), _plugin("b", "dup")],
+                pwd=str(tmp_path),
             )
 
     def test_conflict_error_is_typed(self):
@@ -129,6 +136,7 @@ class TestBeforeStart:
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
             plugins=[_plugin("apps", "show_app")],
+            pwd=str(tmp_path),
         )
         agent.plugins.disable("apps")
         assert "show_app" not in agent.registry.list_tools()
@@ -140,7 +148,7 @@ class TestBeforeStart:
     async def test_catalog_plugin_enabled_before_start_brings_its_tool(self, tmp_path):
         cfg = _cfg(tmp_path)
         cfg.plugins = [{"name": "ui.apps", "enabled": False}]
-        agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["x"]))
+        agent = await kt.Agent.build(cfg, llm=ScriptedLLM(["x"]), pwd=str(tmp_path))
         assert not agent.plugins.is_enabled("ui.apps"), "config enabled: false wins"
         assert "show_app" not in agent.registry.list_tools()
         agent.plugins.enable("ui.apps")
@@ -157,7 +165,9 @@ class TestBeforeStart:
 
 class TestDefaultOn:
     async def test_ui_plugins_start_enabled_with_a_gated_tool(self, tmp_path):
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        agent = await kt.Agent.build(
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), pwd=str(tmp_path)
+        )
         assert agent.plugins.is_enabled("ui.apps")
         assert agent.plugins.is_enabled("ui.declarative")
         assert not agent.plugins.is_enabled("sandbox"), "policy plugins stay off"
@@ -169,6 +179,7 @@ class TestDefaultOn:
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
             plugins=[_plugin("my_apps", "show_app")],
+            pwd=str(tmp_path),
         )
         assert not agent.plugins.is_enabled("ui.apps")
         assert agent.plugins.is_enabled("my_apps")
@@ -180,7 +191,10 @@ class TestDefaultOn:
 
     async def test_a_configured_tool_keeps_its_name(self, tmp_path):
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), tools=[_tool_class("show_app")()]
+            _cfg(tmp_path),
+            llm=ScriptedLLM(["x"]),
+            tools=[_tool_class("show_app")()],
+            pwd=str(tmp_path),
         )
         assert not agent.plugins.is_enabled("ui.apps")
         assert agent.plugins.is_enabled("ui.declarative")
@@ -191,7 +205,7 @@ class TestRuntimeMembership:
     async def test_disable_removes_and_enable_restores(self, tmp_path):
         plugin = _plugin("apps", "show_app", "read_app")
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin]
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin], pwd=str(tmp_path)
         )
         await agent.start()
         try:
@@ -208,7 +222,9 @@ class TestRuntimeMembership:
             await agent.stop()
 
     async def test_add_plugin_registers_and_unregister_removes(self, tmp_path):
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        agent = await kt.Agent.build(
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), pwd=str(tmp_path)
+        )
         await agent.start()
         try:
             await agent.add_plugin(_plugin("apps", "show_app"))
@@ -221,7 +237,10 @@ class TestRuntimeMembership:
 
     async def test_add_plugin_clash_rolls_back(self, tmp_path):
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), tools=[_tool_class("busy")()]
+            _cfg(tmp_path),
+            llm=ScriptedLLM(["x"]),
+            tools=[_tool_class("busy")()],
+            pwd=str(tmp_path),
         )
         await agent.start()
         try:
@@ -239,6 +258,7 @@ class TestRuntimeMembership:
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
             plugins=[_plugin("apps", "show_app")],
+            pwd=str(tmp_path),
         )
         await agent.start()
         try:
@@ -257,6 +277,7 @@ class TestRuntimeMembership:
             _cfg(tmp_path),
             llm=ScriptedLLM(["x"]),
             plugins=[_plugin("apps", "show_app")],
+            pwd=str(tmp_path),
         )
         await agent.start()
         try:

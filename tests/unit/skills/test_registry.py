@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.core.scratchpad import Scratchpad
+from kohakuterrarium.skills.registry import (
+    SCRATCHPAD_ENABLED_KEY,
+    Skill,
+    SkillRegistry,
+)
 
 
 @pytest.mark.parametrize(
@@ -37,3 +42,17 @@ def test_two_skills_keep_their_own_directory(tmp_path):
 def test_empty_body_still_exposes_known_directory():
     skill = Skill("empty", "Empty", "", base_dir=Path.cwd())
     assert str(skill.base_dir) in skill.render_body()
+
+
+def test_every_successful_toggle_is_reported_after_it_is_stored():
+    seen = []
+    pad = Scratchpad()
+    registry = SkillRegistry(
+        pad, on_toggle=lambda: seen.append(pad.get(SCRATCHPAD_ENABLED_KEY))
+    )
+    registry.add(Skill("one", "", ""))
+    assert registry.disable("missing") is False
+    assert seen == []
+    registry.disable("one")
+    registry.enable("one")
+    assert seen == ['{"one": false}', '{"one": true}']

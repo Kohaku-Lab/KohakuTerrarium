@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.agent.history.messages import RerunBranch
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.terrarium.service.dto import (
     CreatureInfo,
@@ -48,6 +49,25 @@ class TestCompletedBranchResult:
         )
         result["parent_branch_path"][0][1] = 99
         assert agent._parent_branch_path == ((1, 2), (2, 1))
+
+    @pytest.mark.parametrize(
+        ("request_id", "expected"),
+        [("mine", (2, 3, [[1, 1]])), ("other", (3, 1, [[1, 1], [2, 3]]))],
+    )
+    def test_rerun_branch_answers_only_its_own_request(self, request_id, expected):
+        """A turn that started behind the rerun already moved the live branch."""
+        agent = SimpleNamespace(
+            _turn_index=3,
+            _branch_id=1,
+            _parent_branch_path=[(1, 1), (2, 3)],
+            _rerun_branch=RerunBranch("mine", 2, 3, ((1, 1),)),
+        )
+        result = completed_branch_result(agent, request_id)
+        assert (
+            result["turn_index"],
+            result["branch_id"],
+            result["parent_branch_path"],
+        ) == expected
 
 
 class TestCreatureToInfoUsage:
