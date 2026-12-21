@@ -183,7 +183,7 @@ different path; set the knob the provider actually honours:
 
 | Provider | Canonical path | Notes |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max\|ultra`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
+| Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
 | OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
 | OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Unified scale `minimal\|low\|medium\|high`; `xhigh` only honoured by a handful of models (Opus 4.7, GPT-5.x). |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Opus 4.7: `low\|medium\|high\|xhigh\|max`; Opus 4.6 / Sonnet 4.6: `low\|medium\|high\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |

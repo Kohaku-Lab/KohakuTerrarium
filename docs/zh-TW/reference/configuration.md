@@ -140,7 +140,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 | Provider | 標準路徑 | 說明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max\|ultra`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
+| Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh`。 |
 | OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 統一級距 `minimal\|low\|medium\|high`；只有少數幾個 model (Opus 4.7、GPT-5.x) 會認 `xhigh`。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會默默丟掉頂層 `reasoning_effort` / `service_tier`。Opus 4.7：`low\|medium\|high\|xhigh\|max`；Opus 4.6 / Sonnet 4.6：`low\|medium\|high\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
