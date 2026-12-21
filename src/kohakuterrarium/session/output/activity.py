@@ -389,6 +389,7 @@ class SessionActivityMixin:
                 "job_id": metadata.get("job_id", ""),
                 "kind": metadata.get("kind", "tool"),
                 "label": metadata.get("label", ""),
+                "labels": list(metadata.get("labels") or ()),
             },
         )
 

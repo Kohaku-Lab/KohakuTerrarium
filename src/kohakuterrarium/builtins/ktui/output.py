@@ -20,6 +20,11 @@ from kohakuterrarium.builtins.ktui.replay import RESUME_TURNS, replay
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.core.jobs.label import (
+    canonical_tool_name,
+    delivery_labels,
+    delivery_summary,
+)
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -212,10 +217,16 @@ class KtuiOutput(BaseOutputModule):
                 view.traces.promoted(job_id)
                 view.render("promote", job_id, job.name if job else (name or job_id))
             case "background_result":
-                label = str(md.get("label") or job_id).split("[", 1)[0]
-                view.jobs.pop(job_id, None)
+                delivered = md.get("jobs") or [{"job_id": job_id}]
+                for entry in delivered:
+                    view.jobs.pop(entry.get("job_id", ""), None)
+                names = [canonical_tool_name(label) for label in delivery_labels(md)]
+                noun = "result" if len(names) <= 1 else f"{len(names)} results"
                 view.render(
-                    "notice", f"↙ background result delivered · {label}", "accent", None
+                    "notice",
+                    f"↙ background {noun} delivered · {delivery_summary(names)}",
+                    "accent",
+                    None,
                 )
             case "token_usage":
                 self._usage(md)

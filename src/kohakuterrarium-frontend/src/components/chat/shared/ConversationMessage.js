@@ -5,6 +5,7 @@ import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "../../../ext/renderers.js"
 import { widgetHidden } from "../../../ext/widgets.js"
+import { deliverySummary } from "../../../utils/backgroundResult.js"
 
 import { MediaImage } from "../../../public/chat/MediaPreview.js"
 import { computeRenderGroups } from "../../../public/chat/chatToolGrouping.js"
@@ -357,7 +358,7 @@ export default defineComponent({
         content = h("div", { class: "kt-conversation-divider" }, [
           h(
             "span",
-            `${message.kind === "subagent" ? "Sub-agent" : "Tool"} result · ${message.label || "background"}`,
+            `${message.kind === "subagent" ? "Sub-agent" : "Tool"} result · ${deliverySummary(message)}`,
           ),
         ])
       } else {

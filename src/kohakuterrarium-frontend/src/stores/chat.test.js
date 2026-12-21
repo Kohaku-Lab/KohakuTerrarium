@@ -2565,6 +2565,42 @@ describe("chat store — background result banner", () => {
     const banners = chat.messagesByTab.main.filter((m) => m.role === "bg_result")
     expect(banners).toHaveLength(1)
     expect(banners[0].label).toBe("bash[a], bash[b], bash[c]")
+    expect(banners[0].labels).toEqual(["bash[a]", "bash[b]", "bash[c]"])
+  })
+
+  it("a banner groups its results by tool, live and replayed alike", () => {
+    const frame = {
+      job_id: "bash_6ebd80",
+      kind: "mixed",
+      labels: ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]"],
+    }
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.activeTab = "main"
+    chat._handleActivity("main", { activity_type: "background_result", ...frame })
+    const live = chat.messagesByTab.main.find((m) => m.role === "bg_result")
+    const groups = [
+      { name: "read", count: 2 },
+      { name: "bash", count: 1 },
+    ]
+    expect(live.groups).toEqual(groups)
+    expect(live.kind).toBe("mixed")
+
+    // A record written before `labels` was stored carries only the joined label.
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "user_input", event_id: 1, content: "go" },
+        {
+          type: "background_result",
+          event_id: 2,
+          job_id: "bash_6ebd80",
+          kind: "tool",
+          label: "bash[6ebd80], read[fbce44], read[0e88b3]",
+        },
+      ],
+    )
+    expect(messages.find((m) => m.role === "bg_result").groups).toEqual(groups)
   })
 
   it("combined banner replays as a single bg_result row", () => {
