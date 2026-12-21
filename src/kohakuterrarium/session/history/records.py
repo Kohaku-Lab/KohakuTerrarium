@@ -7,6 +7,7 @@ from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     _history_key,
+    _ordered_event_refs,
     _record_fingerprint,
     _stream_identity,
     _unavailable_fingerprint,
@@ -14,7 +15,6 @@ from kohakuterrarium.session.history.paging import (
     page_channel_store,
     page_events,
     page_snapshot,
-    physical_refs,
 )
 
 
@@ -59,11 +59,7 @@ def history_page(
         initial = all(
             kwargs.get(key) is None for key in ("before", "after", "history_id")
         )
-        if (
-            stream == "events"
-            and initial
-            and not physical_refs(store.events, target, "e")
-        ):
+        if stream == "events" and initial and not _ordered_event_refs(store, target):
             stream = "snapshot"
         if stream == "snapshot":
             messages = (

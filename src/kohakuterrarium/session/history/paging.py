@@ -219,10 +219,11 @@ def _page(
             raise HistoryPagingError("cursor stream or target does not match")
         if cursor.history_id and cursor.history_id != identity:
             reset = True
-        if cursor.ref not in refs:
+        try:
+            index = refs.index(cursor.ref)
+        except ValueError:
             reset = True
         else:
-            index = refs.index(cursor.ref)
             _, fingerprint = _try_get(get_record, cursor.ref)
             reset |= fingerprint != cursor.fingerprint
     meta = dict(
@@ -242,7 +243,8 @@ def _page(
         live_job_ids=list(live_job_ids),
     )
     reserve = dict(result)
-    longest = max(refs, key=lambda ref: len(_canonical_json(ref)), default="0")
+    # One stream's refs share a prefix, so the longest ref encodes longest.
+    longest = max(refs, key=len, default="0")
     placeholder = encode_cursor(
         PageCursor(stream, target, longest, "u:" + "f" * 16, identity)
     )

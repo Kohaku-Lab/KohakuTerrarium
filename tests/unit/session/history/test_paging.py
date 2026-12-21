@@ -5,6 +5,7 @@ import json
 import pytest
 
 from kohakuterrarium.session.history import paging as hp
+from kohakuterrarium.session.history import records
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     decode_cursor,
@@ -574,3 +575,59 @@ def test_pages_list_keys_from_the_sequence_index_not_a_table_scan(store):
         assert scans == []
     finally:
         store.events = table
+
+
+def test_page_work_does_not_grow_with_the_length_of_the_log(store, monkeypatch):
+    """A page encodes and reads its own records, never every ref in the log."""
+    _events(store, [f"c{i}" for i in range(300)])
+    encoded = []
+    read = []
+    original = hp._canonical_json
+
+    def counting(record):
+        encoded.append(record)
+        return original(record)
+
+    monkeypatch.setattr(hp, "_canonical_json", counting)
+    refs = hp._ordered_event_refs(store, "ag")
+    first = hp._page(
+        refs,
+        lambda ref: read.append(ref) or store.events[ref],
+        stream="events",
+        target="ag",
+        session_id="g",
+        limit=3,
+    )
+    assert len(first["items"]) == 3 and len(read) == 3
+    assert len(encoded) < 40
+    encoded.clear()
+    read.clear()
+    older = hp._page(
+        refs,
+        lambda ref: read.append(ref) or store.events[ref],
+        stream="events",
+        target="ag",
+        session_id="g",
+        limit=3,
+        before=first["history_page"]["before"],
+    )
+    assert [item["content"] for item in older["items"]] == ["c294", "c295", "c296"]
+    # The three records of the page plus the cursor's own record.
+    assert len(read) == 4 and len(encoded) < 40
+
+
+def test_initial_events_page_uses_the_ref_index_not_a_key_scan(store, monkeypatch):
+    _events(store, ["c0", "c1"])
+
+    def scanned(*args, **kwargs):
+        pytest.fail("scanned every key")
+
+    monkeypatch.setattr(hp, "physical_refs", scanned)
+    monkeypatch.setattr(records, "physical_refs", scanned, raising=False)
+    page = records.history_page(store, "ag", session_id="g", limit=5)
+    assert [item["content"] for item in page["events"]] == ["c0", "c1"]
+    # An agent with no event still falls back to its snapshot.
+    empty = records.history_page(
+        store, "nobody", session_id="g", limit=5, snapshot=[{"role": "user"}]
+    )
+    assert empty["history_page"]["stream"] == "snapshot"

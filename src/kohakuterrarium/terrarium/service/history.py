@@ -39,12 +39,16 @@ def _chat_snapshot(agent) -> list[dict] | None:
 class LocalHistoryServiceMixin:
     async def chat_history_page(self, creature_id: str, **kwargs) -> dict:
         creature, store = self._history_source(creature_id)
+        # Only a snapshot page, or a first page that may fall back to one, reads it.
+        wants_snapshot = kwargs.get("stream") == "snapshot" or all(
+            kwargs.get(key) is None for key in ("before", "after", "history_id")
+        )
         return await store.run(
             history_page,
             store,
             creature.name,
             session_id=creature.graph_id,
-            snapshot=_chat_snapshot(creature.agent),
+            snapshot=_chat_snapshot(creature.agent) if wants_snapshot else None,
             is_processing=bool(creature.agent.is_processing),
             live_job_ids=tuple(sorted(agent_live_job_ids(creature.agent))),
             envelope={
