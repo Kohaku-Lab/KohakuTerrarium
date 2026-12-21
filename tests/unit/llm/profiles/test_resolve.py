@@ -958,9 +958,20 @@ class TestContextSelection:
         "old,tokens", [("1m", 1_000_000), ("272k", 272_000), ("700k", 700_000)]
     )
     def test_removed_group_option_names_still_resolve(self, old, tokens):
-        profile = get_profile(f"codex/gpt-6-astra@reasoning=ultra,context={old}")
+        profile = get_profile(f"codex/gpt-6-astra@reasoning=max,context={old}")
         assert profile.max_context == tokens
-        assert profile.reasoning_effort == "ultra"
+        assert profile.reasoning_effort == "max"
+
+    def test_a_retired_codex_mode_resolves_to_its_replacement(self):
+        ultra = get_profile("codex/gpt-6-astra@reasoning=ultra")
+        assert ultra.reasoning_effort == "max"
+        assert profile_to_identifier(ultra) == "codex/gpt-6-astra@reasoning=max"
+        assert get_profile("codex/gpt-6-astra@ultra").reasoning_effort == "max"
+        persistent = get_profile("codex/gpt-6-astra@reasoning=persistent")
+        assert persistent.reasoning_effort == "xhigh"
+        assert profile_to_identifier(persistent) == "codex/gpt-6-astra"
+        with pytest.raises(ValueError, match="Unknown variation option 'ultra'"):
+            get_profile("openai/gpt-5.6-sol@reasoning=ultra")
 
     def test_old_shorthand_size_still_resolves(self):
         assert get_profile("codex/gpt-5.6-sol@1m").max_context == 1_000_000

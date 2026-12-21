@@ -26,6 +26,7 @@ from kohakuterrarium.llm.base import (
     ToolSchema,
 )
 from kohakuterrarium.llm.codex.auth import CodexTokens, oauth_login, refresh_tokens
+from kohakuterrarium.llm.codex.effort import wire_effort
 from kohakuterrarium.llm.codex.format import (
     extract_instructions,
     fix_tool_call_pairing,
@@ -85,7 +86,13 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     ):
         super().__init__(LLMConfig(model=model, retry_policy=retry_policy))
         self.model = model
-        self.reasoning_effort = reasoning_effort  # Codex effort wire value.
+        self.reasoning_effort = wire_effort(reasoning_effort)
+        if self.reasoning_effort != reasoning_effort:
+            logger.warning(
+                "Codex client mode is not a reasoning effort; using another",
+                configured=reasoning_effort,
+                sent=self.reasoning_effort or "model default",
+            )
         self.service_tier = service_tier  # Optional Responses API service tier.
         self.timeout = timeout
         self.max_retries = max_retries
