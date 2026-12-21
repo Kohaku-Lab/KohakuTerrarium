@@ -247,6 +247,8 @@ Mutate a user message and replay from that point.
   (used by the web UI) stops the running turn, cancels a running
   compaction and the jobs started by the replaced turns, then reruns
   ahead of queued input; jobs from earlier turns keep running.
+- In both modes, input that arrives while the rerun is being prepared waits
+  until the rerun finishes, then runs in a later turn.
 - A refused history mutation returns 409 with
   `detail: {"code", "message"}`; other conflicts keep a string `detail`.
 
