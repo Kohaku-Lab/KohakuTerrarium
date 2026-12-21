@@ -61,6 +61,7 @@ Flags:
 | `--mode` | `cli\|plain\|tui` | auto | Interaction mode. Defaults to `cli` on TTY, `plain` otherwise. |
 | `--task` | str | (none) | Run one creature on this input for a single turn and exit. See below. |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
+| `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long. |
 
 Behaviour:

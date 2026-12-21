@@ -63,20 +63,25 @@ errors, or findings it needs. Never write "continue the previous task".
 
 
 def _compose_execution_model(
-    discipline: str, *, subagents: bool, background_tools: bool
+    discipline: str,
+    *,
+    subagents: bool,
+    background_tools: bool,
+    background_subagents: bool = True,
 ) -> str:
     """Join the execution-model parts whose subject exists into one block."""
     lead = [_EXEC_RESULTS]
-    if subagents:
+    dispatched = subagents and background_subagents
+    if dispatched:
         lead.append(_EXEC_SUBAGENT_DISPATCH)
     if background_tools:
         lead.append(
             _EXEC_TOOL_BACKGROUND_AFTER_SUBAGENTS
-            if subagents
+            if dispatched
             else _EXEC_TOOL_BACKGROUND
         )
     paragraphs = [" ".join(lead)]
-    if subagents or background_tools:
+    if dispatched or background_tools:
         paragraphs.append(_EXEC_BACKGROUND_WORK.strip())
     if background_tools:
         paragraphs.append(_EXEC_LONG_RUNNING.strip())
@@ -194,18 +199,24 @@ def call_discipline(tool_format: str) -> str:
 
 
 def execution_model(
-    tool_format: str, *, subagents: bool, background_tools: bool
+    tool_format: str,
+    *,
+    subagents: bool,
+    background_tools: bool,
+    background_subagents: bool = True,
 ) -> str:
     """Render the default execution-model block for what the creature can call.
 
     ``subagents`` / ``background_tools`` say whether a visible sub-agent or a
     visible tool declaring ``supports_background`` exists; the parts about an
-    absent subject are left out.
+    absent subject are left out. ``background_subagents`` is false when
+    sub-agent calls always run in the foreground.
     """
     return _compose_execution_model(
         call_discipline(tool_format),
         subagents=subagents,
         background_tools=background_tools,
+        background_subagents=background_subagents,
     )
 
 

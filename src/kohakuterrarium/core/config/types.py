@@ -130,6 +130,10 @@ class AgentConfig:
     # See ``modules/tool/doc_mode.py``; individual tools may override it.
     tool_doc_mode: str = DEFAULT_DOC_MODE
 
+    # False runs every tool and sub-agent call in the foreground and withdraws
+    # the ``run_in_background`` argument.
+    background_jobs: bool = True
+
     # Prompt aggregation controls
     # Set to False if you handle tool/output instructions in your own prompt/context
     include_tools_in_prompt: bool = True  # Add tool list to system prompt

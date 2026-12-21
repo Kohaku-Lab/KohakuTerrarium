@@ -159,11 +159,13 @@ def _build_execution_model(
     tool_format: str,
     overrides: dict[str, str] | None = None,
     visibility: ToolVisibility | None = None,
+    background_jobs: bool = True,
 ) -> str:
     """Render the execution-model block from the parts whose subject is visible.
 
     The block exists only while a tool or sub-agent is visible. A custom
     override replaces the whole block verbatim under that same gate.
+    ``background_jobs`` false leaves out everything about background work.
     """
     tool_names = visible_tool_names(registry, visibility)
     subagent_names = visible_subagent_names(registry, visibility)
@@ -177,7 +179,8 @@ def _build_execution_model(
     return execution_model(
         tool_format,
         subagents=bool(subagent_names),
-        background_tools=_has_background_tool(registry, tool_names),
+        background_tools=background_jobs and _has_background_tool(registry, tool_names),
+        background_subagents=background_jobs,
     ).strip()
 
 
@@ -219,6 +222,7 @@ def aggregate_system_prompt(
     runtime_plugins: PluginManager | None = None,
     plugin_context: RuntimePluginContext | None = None,
     visibility: ToolVisibility | None = None,
+    background_jobs: bool = True,
 ) -> str:
     """Build a complete system prompt in stable component order.
 
@@ -323,6 +327,7 @@ def aggregate_system_prompt(
             tool_format,
             overrides=framework_hint_overrides,
             visibility=visibility,
+            background_jobs=background_jobs,
         )
         if execution:
             parts.append(execution)
