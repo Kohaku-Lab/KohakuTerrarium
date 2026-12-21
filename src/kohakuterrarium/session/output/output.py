@@ -227,6 +227,10 @@ class SessionOutput(
         except (KeyError, TypeError):
             pass
 
+    def mark_running(self) -> None:
+        """The agent was started: a stopped run record becomes idle again."""
+        self._run.started()
+
     async def start(self) -> None:
         await self.drain()
         self._ensure_token_totals_restored()

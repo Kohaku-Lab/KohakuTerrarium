@@ -1302,7 +1302,14 @@ class TestStudioIntegration:
             again = await studio.persistence.resume(gone_path)
             again_cid = again.creatures[0]["creature_id"]
             assert studio.engine.get_creature(again_cid).is_running is False
+            # Starting it by hand is remembered, even with no turn run since.
+            await studio.service.start_creature(again_cid)
+            assert studio.engine.get_creature(again_cid).is_running is True
             await studio.sessions.stop(again.session_id)
+            started = await studio.persistence.resume(gone_path)
+            started_cid = started.creatures[0]["creature_id"]
+            assert studio.engine.get_creature(started_cid).is_running is True
+            await studio.sessions.stop(started.session_id)
 
             pair_sid = by_name[pair_name]["session_id"]
             running = {
