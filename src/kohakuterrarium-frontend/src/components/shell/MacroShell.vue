@@ -4,6 +4,7 @@
     <RailPane />
     <StudioApp v-if="appMode === 'studio'" />
     <TabGroupContainer v-else />
+    <TabDragAvatar />
   </div>
 </template>
 
@@ -13,6 +14,7 @@ import { onMounted, onBeforeUnmount } from "vue"
 import CompactShell from "@/components/shell/CompactShell.vue"
 import RailPane from "@/components/shell/RailPane.vue"
 import TabGroupContainer from "@/components/shell/TabGroupContainer.vue"
+import TabDragAvatar from "@/components/shell/TabDragAvatar.vue"
 import { useAppMode } from "@/components/shell/rail/useAppMode"
 import { StudioApp } from "@/components/shell/rail/useOpenStudio"
 import { useDensity } from "@/composables/useDensity"

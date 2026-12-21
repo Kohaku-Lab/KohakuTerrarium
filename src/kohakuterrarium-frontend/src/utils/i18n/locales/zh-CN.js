@@ -1337,7 +1337,6 @@ export default {
   "shell.tab.closeAll": "关闭所有标签页",
   "shell.tab.moveToWindow": "移到新窗口",
   "shell.rail.openInWindow": "在新窗口中打开",
-  "popout.returnToMain": "返回主窗口",
   "desktop.chip.label": "桌面",
   "desktop.chip.tooltip": "桌面应用设置",
   "desktop.chip.on": "开",

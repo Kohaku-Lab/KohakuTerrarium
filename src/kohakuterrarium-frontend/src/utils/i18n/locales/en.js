@@ -1609,7 +1609,6 @@ export default {
   "shell.tab.closeAll": "Close all tabs",
   "shell.tab.moveToWindow": "Move to new window",
   "shell.rail.openInWindow": "Open in new window",
-  "popout.returnToMain": "Return to main window",
   "desktop.chip.label": "Desktop",
   "desktop.chip.tooltip": "Desktop app settings",
   "desktop.chip.on": "on",
