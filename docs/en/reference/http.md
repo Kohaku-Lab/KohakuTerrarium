@@ -688,6 +688,11 @@ Query params: `path` (optional).
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.
 
+On Windows, `roots` are the assigned drives. Without `path`, each drive is
+checked and gets up to one second to answer: a drive that is not ready or has no
+medium is left out, and one that has not answered yet is still listed. With
+`path`, only that directory is read, and `roots` reflects earlier checks.
+
 ### `GET /api/files/read`
 
 Read a text file.

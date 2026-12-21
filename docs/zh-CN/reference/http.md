@@ -604,6 +604,9 @@ Query 参数：`path` (选用)。
 
 Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`。
 
+在 Windows 上，`roots` 是系统已分配的盘符。不带 `path` 时会逐个检查每个盘，最多等一秒：
+没有介质的盘不列出，还没应答的盘照样列出。带 `path` 时只读取该目录，`roots` 沿用之前的检查结果。
+
 ### `GET /api/files/read`
 
 读一个文本档。

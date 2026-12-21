@@ -5,6 +5,8 @@ Provides common async patterns and helpers.
 """
 
 import asyncio
+import threading
+from concurrent.futures import Future
 from typing import Any, AsyncIterator, Awaitable, Callable, TypeVar
 
 from kohakuterrarium.utils.logging import get_logger
@@ -300,3 +302,32 @@ async def to_thread(func: Callable[..., T], *args: Any, **kwargs: Any) -> T:
         Function result
     """
     return await asyncio.to_thread(func, *args, **kwargs)
+
+
+def start_in_daemon_thread(func: Callable[..., T], *args: Any) -> Future[T]:
+    """
+    Start a blocking call that may never return, on a daemon thread of its own.
+
+    The call occupies no worker of a shared pool and does not delay interpreter
+    exit. Its future cannot be cancelled.
+
+    Args:
+        func: Blocking function to run
+        *args: Positional arguments
+
+    Returns:
+        Future of the function result
+    """
+    future: Future[T] = Future()
+    future.set_running_or_notify_cancel()
+
+    def run() -> None:
+        try:
+            result = func(*args)
+        except BaseException as exc:
+            future.set_exception(exc)
+        else:
+            future.set_result(result)
+
+    threading.Thread(target=run, name="kt-blocking-call", daemon=True).start()
+    return future
