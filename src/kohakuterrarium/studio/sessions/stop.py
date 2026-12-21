@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
@@ -345,6 +346,9 @@ async def stop_session(
             )
         raise
 
+    # Unloading stops every creature; that must not read as the user stopping them.
+    if store is not None:
+        run_state.freeze(store)
     try:
         if graph is not None:
             await unload_session_graph(engine, session_id)
@@ -357,6 +361,8 @@ async def stop_session(
         # durable dormant marker until a retry confirms all members are stopped.
         if graph is None:
             raise
+        if store is not None:
+            run_state.thaw(store)
         if store is not None and original_store_lifecycle is not None:
             _set_store_lifecycle(
                 store,
