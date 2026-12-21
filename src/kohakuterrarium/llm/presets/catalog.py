@@ -18,6 +18,7 @@ from kohakuterrarium.llm.presets.aliases import (
 )
 from kohakuterrarium.llm.presets.groups import (
     CODEX_CONTEXT_WINDOW,
+    _ANTHROPIC_CACHE_GROUP,
     _ANTHROPIC_EFFORT_47_GROUP,
     _CODEX_SPEED_GROUP,
     _GEMINI_THINKING_GROUP,
@@ -327,7 +328,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-fable-5.2": {
         "provider": "anthropic",
@@ -337,7 +341,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-fable-5.1": {
         "provider": "anthropic",
@@ -347,7 +354,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-opus-5.5": {
         "provider": "anthropic",
@@ -357,7 +367,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "medium"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-opus-5": {
         "provider": "anthropic",
@@ -367,7 +380,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-sonnet-5.5": {
         "provider": "anthropic",
@@ -377,7 +393,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-opus-4.8": {
         "provider": "anthropic",
@@ -389,7 +408,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-opus-4.7": {
         "provider": "anthropic",
@@ -401,7 +423,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "xhigh"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-sonnet-5": {
         "provider": "anthropic",
@@ -414,7 +439,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "high"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-haiku-5.5": {
         "provider": "anthropic",
@@ -424,7 +452,10 @@ PRESETS: dict[str, dict[str, Any]] = {
             "thinking": {"type": "adaptive", "display": "summarized"},
             "output_config": {"effort": "medium"},
         },
-        "variation_groups": {"reasoning": _ANTHROPIC_EFFORT_47_GROUP},
+        "variation_groups": {
+            "reasoning": _ANTHROPIC_EFFORT_47_GROUP,
+            "cache": _ANTHROPIC_CACHE_GROUP,
+        },
     },
     "claude-haiku-4.5": {
         "provider": "anthropic",
@@ -432,6 +463,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "max_context": 200000,
         # Haiku 4.5 uses the older extended-thinking (budget_tokens), not the
         # adaptive effort scale — not exposed as a variation group here.
+        "variation_groups": {"cache": _ANTHROPIC_CACHE_GROUP},
     },
     # ═══════════════════════════════════════════════════════
     #  Anthropic Claude via OpenRouter (-or suffix).

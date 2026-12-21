@@ -547,3 +547,19 @@ class TestPackagePresetMerge:
         assert get_all_presets()[("py", "m2")]["model"] == "two"
         shutil.rmtree(packages / "a")
         assert ("px", "m1") not in get_all_presets()
+
+
+class TestAnthropicCacheLifetimeGroup:
+    def test_every_direct_anthropic_preset_offers_both_lifetimes(self):
+        direct = {n: d for n, d in PRESETS.items() if d.get("provider") == "anthropic"}
+        assert direct
+        for name, data in direct.items():
+            assert data["variation_groups"]["cache"] == {
+                "5m": {"extra_body.prompt_cache_ttl": "5m"},
+                "1h": {"extra_body.prompt_cache_ttl": "1h"},
+            }, name
+
+    def test_no_other_provider_offers_it(self):
+        for name, data in PRESETS.items():
+            if data.get("provider") != "anthropic":
+                assert "cache" not in data.get("variation_groups", {}), name

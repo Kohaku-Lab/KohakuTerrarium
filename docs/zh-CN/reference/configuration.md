@@ -147,6 +147,8 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 
 Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂就带有 `extra_body.cache_control: {type: ephemeral}`；你写在 `controller.extra_body` 的行内设定会深度合并在它上面，可以关掉或替换。
 
+原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.5@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的 creature，不适合连续调用的 creature。
+
 ### Input
 
 Dict 字段：`{type, module?, class?, options?, ...型别专属 key}`。
