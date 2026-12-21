@@ -20,7 +20,13 @@ __all__ = ["SYNTHETIC_TOOL_RESULT_TEXT", "fix_anthropic_tool_block_pairing"]
 
 KT_CONTENT_KEY = "_kt_anthropic_content"
 DATA_IMAGE_RE = re.compile(r"^data:(?P<mime>[^;,]+);base64,(?P<data>.*)$", re.S)
-INTERNAL_EXTRA_KEYS = {"auth_as_bearer", "disable_prompt_caching", "request_max_bytes"}
+INTERNAL_EXTRA_KEYS = {
+    "auth_as_bearer",
+    "disable_prompt_caching",
+    "prompt_cache_ttl",
+    "request_max_bytes",
+}
+CACHE_LIFETIMES = ("5m", "1h")
 ANTHROPIC_KNOWN_BODY_FIELDS = {
     "metadata",
     "service_tier",
@@ -431,14 +437,30 @@ def _usage_dict(
     return result
 
 
-def mark_system_cache(system: str | list[dict[str, Any]]) -> list[dict[str, Any]]:
+def cache_marker(lifetime: Any = None) -> dict[str, str]:
+    """The ``cache_control`` value for ``lifetime``: unset means five minutes."""
+    if lifetime is None or lifetime == "5m":
+        return {"type": "ephemeral"}
+    if lifetime not in CACHE_LIFETIMES or not isinstance(lifetime, str):
+        raise ValueError(
+            f"prompt_cache_ttl must be one of {', '.join(CACHE_LIFETIMES)}; "
+            f"got {lifetime!r}"
+        )
+    return {"type": "ephemeral", "ttl": lifetime}
+
+
+def mark_system_cache(
+    system: str | list[dict[str, Any]], lifetime: Any = None
+) -> list[dict[str, Any]]:
     blocks = system if isinstance(system, list) else [{"type": "text", "text": system}]
     result = deepcopy(blocks)
-    mark_last_cacheable_block(result)
+    mark_last_cacheable_block(result, lifetime)
     return result
 
 
-def mark_tail_cache(messages: list[dict[str, Any]], slots: int) -> list[dict[str, Any]]:
+def mark_tail_cache(
+    messages: list[dict[str, Any]], slots: int, lifetime: Any = None
+) -> list[dict[str, Any]]:
     if slots <= 0:
         return messages
     result = deepcopy(messages)
@@ -454,19 +476,21 @@ def mark_tail_cache(messages: list[dict[str, Any]], slots: int) -> list[dict[str
                 {
                     "type": "text",
                     "text": content,
-                    "cache_control": {"type": "ephemeral"},
+                    "cache_control": cache_marker(lifetime),
                 }
             ]
         elif isinstance(content, list):
-            mark_last_cacheable_block(content)
+            mark_last_cacheable_block(content, lifetime)
     return result
 
 
-def mark_last_cacheable_block(blocks: list[dict[str, Any]]) -> bool:
+def mark_last_cacheable_block(
+    blocks: list[dict[str, Any]], lifetime: Any = None
+) -> bool:
     for block in reversed(blocks):
         if not isinstance(block, dict):
             continue
         if block.get("type") in {"text", "tool_use", "tool_result"}:
-            block["cache_control"] = {"type": "ephemeral"}
+            block["cache_control"] = cache_marker(lifetime)
             return True
     return False

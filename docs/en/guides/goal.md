@@ -241,9 +241,14 @@ started, the runtime acknowledges that delivery with reason
 `user_interrupted` and moves the Goal to `paused` with the same status
 reason. A `continue_when_ready` Goal therefore does **not** re-arm on
 the next readiness scan, and a delivery that was still queued behind the
-interrupted turn is settled the same way instead of being retried. The
-Goal resumes only through an explicit `/goal resume` (or a wake through
-the generic Drive surfaces). Every surface marks the start of a
+interrupted turn is settled the same way instead of being retried.
+
+The pause lasts until you are back. Your next message to that creature
+(or an edit or regenerate) resumes the Goal and delivers it again after
+that turn, so stopping one reply does not silently end the Goal. To keep
+it stopped, pause it yourself with `/goal pause`: an explicit pause is
+never resumed automatically. `/goal resume` (or a
+wake through the generic Drive surfaces) also resumes it. Every surface marks the start of a
 drive-triggered turn in the transcript with the Goal id and delivery
 reason, so a turn the creature did not start from user input is never
 silent.

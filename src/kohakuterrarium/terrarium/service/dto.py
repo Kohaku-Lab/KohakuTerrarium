@@ -32,9 +32,23 @@ class BranchMutationResult(_BranchExecutionResult):
     parent_branch_path: list[list[int]]
 
 
+def _branch_coordinates(agent: Any, request_id: str | None) -> tuple[int, int, Any]:
+    """Return where the request's rerun ran, else where the agent is now.
+
+    The agent may already be on a later turn when the rerun's caller wakes."""
+    rerun = getattr(agent, "_rerun_branch", None)
+    if rerun is not None and rerun.request_id == request_id:
+        return rerun.turn_index, rerun.branch_id, rerun.parent_branch_path
+    return (
+        int(getattr(agent, "_turn_index", 0)),
+        int(getattr(agent, "_branch_id", 0)),
+        getattr(agent, "_parent_branch_path", ()) or (),
+    )
+
+
 def completed_branch_result(agent: Any, request_id: str | None) -> BranchMutationResult:
     """Serialize an accepted branch mutation and its request-scoped execution error."""
-    parent_path = getattr(agent, "_parent_branch_path", ()) or ()
+    turn_index, branch_id, parent_path = _branch_coordinates(agent, request_id)
     failure = getattr(agent, "_branch_execution_error", None)
     return {
         "status": "completed",
@@ -44,8 +58,8 @@ def completed_branch_result(agent: Any, request_id: str | None) -> BranchMutatio
             else {}
         ),
         "request_id": request_id or uuid.uuid4().hex,
-        "turn_index": int(getattr(agent, "_turn_index", 0)),
-        "branch_id": int(getattr(agent, "_branch_id", 0)),
+        "turn_index": turn_index,
+        "branch_id": branch_id,
         "parent_branch_path": [list(pair) for pair in parent_path],
     }
 

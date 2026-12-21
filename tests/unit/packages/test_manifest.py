@@ -639,6 +639,25 @@ class TestRedirectedInstall:
             "demo-shipped==1.0.0",
         ]
 
+    def test_constraints_skip_a_nameless_distribution_under_the_backport(
+        self, tmp_path
+    ):
+        # The importlib_metadata backport raises for a missing field where
+        # the standard library returns None; importing it installs its finder.
+        pytest.importorskip("importlib_metadata")
+        release = self._release_site(
+            tmp_path / "release-site", (("demo-shipped", "1.0.0"),)
+        )
+        (release / "empty-9.9.9.dist-info").mkdir()
+        (release / "empty-9.9.9.dist-info" / "METADATA").write_text(
+            "Metadata-Version: 2.1\nVersion: 9.9.9\n", encoding="utf-8"
+        )
+        (release / "blank-0.dist-info").mkdir()
+        (release / "blank-0.dist-info" / "METADATA").write_text(
+            "Metadata-Version: 2.1\nName: blank\n", encoding="utf-8"
+        )
+        assert man_mod._release_constraints(release) == ["demo-shipped==1.0.0"]
+
     def test_probe_child_inherits_release_before_package_deps(
         self, tmp_path, monkeypatch
     ):

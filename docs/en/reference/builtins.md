@@ -666,7 +666,7 @@ fixed.
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-6-sol` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
+| `gpt-6-sol` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
 | `gpt-6-sol` | `speed` | `normal`, `fast` (maps to `service_tier: priority`) |
 
 ### OpenAI: Direct API (`-api` suffix)

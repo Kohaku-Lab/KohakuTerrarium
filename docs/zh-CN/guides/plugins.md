@@ -51,7 +51,7 @@ class ProjectHeaderPlugin(BasePlugin):
 
 prompt 聚合器会按 priority 收集这些贡献，放进 system prompt 的“插件贡献”位置，同时适用于父代理与子代理。框架自己的区段（工具清单、工具指引、skills、group 区块、执行模型）是框架区块而不是插件，参见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-运行时插件还可以实现 `get_tool_visibility(context) -> ToolVisibility | None`，按请求裁剪暴露给模型的原生工具目录（`allowed_tools` / `allowed_subagents`，`None` 表示不限制）。
+运行时插件还可以实现 `get_tool_visibility(context) -> ToolVisibility | None`，按请求裁剪暴露给模型的原生工具目录（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定名称的工具，其他工具不受影响）。
 
 除了插件以外，工具本身也可以通过 `prompt_contribution()` 贡献短的 prompt 指引，汇总进 `## Tool guidance` 区段。
 

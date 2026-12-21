@@ -9,12 +9,14 @@ Usage::
     python scripts/set_pyproject_version.py read
     python scripts/set_pyproject_version.py nightly     # X.Y.(Z+1).devYYYYmmdd
     python scripts/set_pyproject_version.py write 2.1.2.dev20260905030000
+    python scripts/set_pyproject_version.py android 2.1.2.dev20260905   # + version_code
     python scripts/set_pyproject_version.py 2.1.2.dev20260905030000   # legacy form
 """
 
 import re
+import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +24,11 @@ PYPROJECT = REPO_ROOT / "pyproject.toml"
 
 VERSION_LINE = re.compile(r'^version = "([^"]*)"', re.MULTILINE)
 CORE = re.compile(r"^(\d+)\.(\d+)\.(\d+)")
+NIGHTLY = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.dev(\d{8})$")
+RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+VERSION_CODE_LINE = re.compile(r'^version_code = "[^"]*"', re.MULTILINE)
+# The last three digits of an Android version code number the nightlies of one release.
+NIGHTLY_SLOTS = 999
 
 
 def read() -> str:
@@ -51,6 +58,63 @@ def nightly(version: str) -> str:
     return f"{major}.{minor}.{patch_num + 1}.dev{stamp}"
 
 
+def android_version_code(version: str, released: date | None = None) -> str:
+    """Return the Android version code for a release or one of its nightlies.
+
+    ``X.Y.Z`` encodes as ``<major><minor:02><patch:02>000``. A nightly
+    ``X.Y.Z.devYYYYmmdd`` takes the code of ``X.Y.(Z-1)`` plus the days since
+    ``released``, the day that release was tagged, so it installs over that
+    release and under the next one.
+    """
+    stable = RELEASE.match(version)
+    if stable:
+        major, minor, patch_num = (int(g) for g in stable.groups())
+        return f"{major}{minor:02}{patch_num:02}000"
+    dev = NIGHTLY.match(version)
+    if not dev:
+        raise SystemExit(f"no Android version code for {version!r}")
+    major, minor, patch_num = (int(g) for g in dev.groups()[:3])
+    if patch_num == 0 or released is None:
+        raise SystemExit(f"{version!r} follows no tagged release")
+    slot = (datetime.strptime(dev.group(4), "%Y%m%d").date() - released).days + 1
+    if not 1 <= slot <= NIGHTLY_SLOTS:
+        raise SystemExit(
+            f"{version!r} is day {slot} after its release; "
+            f"a release has {NIGHTLY_SLOTS} nightly codes"
+        )
+    return f"{major}{minor:02}{patch_num - 1:02}{slot:03}"
+
+
+def release_date(version: str) -> date | None:
+    """Return the day the release a nightly ``version`` follows was tagged."""
+    dev = NIGHTLY.match(version)
+    if not dev or int(dev.group(3)) == 0:
+        return None
+    tag = f"v{dev.group(1)}.{dev.group(2)}.{int(dev.group(3)) - 1}"
+    shown = subprocess.run(
+        ["git", "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d", tag, "--"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if shown.returncode != 0 or not shown.stdout.strip():
+        raise SystemExit(f"release tag {tag} is not in this checkout")
+    return date.fromisoformat(shown.stdout.strip())
+
+
+def patch_android(version: str) -> str:
+    """Stamp ``version`` and its Android version code; return the code."""
+    code = android_version_code(version, release_date(version))
+    patch(version)
+    text = PYPROJECT.read_text(encoding="utf-8")
+    updated, count = VERSION_CODE_LINE.subn(f'version_code = "{code}"', text)
+    if count != 1:
+        raise SystemExit(f"expected 1 version_code line, matched {count}")
+    PYPROJECT.write_text(updated, encoding="utf-8")
+    print(f"[set_pyproject_version] version_code -> {code}")
+    return code
+
+
 def patch(version: str) -> None:
     """Rewrite every authoritative top-level version field in pyproject.toml."""
     text = PYPROJECT.read_text(encoding="utf-8")
@@ -63,11 +127,12 @@ def patch(version: str) -> None:
 
 
 def main() -> int:
-    """Dispatch read / nightly / write, accepting the legacy bare-version form."""
+    """Dispatch read / nightly / write / android, accepting the legacy bare-version form."""
     args = sys.argv[1:]
     if not args:
         print(
-            "usage: set_pyproject_version.py {read|nightly|write <version>|<version>}",
+            "usage: set_pyproject_version.py "
+            "{read|nightly|write <version>|android <version>|<version>}",
             file=sys.stderr,
         )
         return 2
@@ -82,6 +147,11 @@ def main() -> int:
             print("usage: set_pyproject_version.py write <version>", file=sys.stderr)
             return 2
         patch(args[1])
+    elif action == "android":
+        if len(args) != 2:
+            print("usage: set_pyproject_version.py android <version>", file=sys.stderr)
+            return 2
+        patch_android(args[1])
     elif len(args) == 1:
         patch(action)
     else:

@@ -53,6 +53,25 @@ def test_model_overrides_round_trip(tmp_path):
     assert config.child_models == {"default": "fast", "@pkg/worker": "strong"}
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("name: a\n", True),
+        ("name: a\nbackground_jobs: false\n", False),
+        ("name: a\ncontroller: {background_jobs: false}\n", False),
+        (
+            "name: a\nbackground_jobs: false\ncontroller: {background_jobs: true}\n",
+            True,
+        ),
+    ],
+)
+def test_background_jobs_is_read_and_survives_packing(tmp_path, text, expected):
+    (tmp_path / "config.yaml").write_text(text)
+    config = load_agent_config(tmp_path)
+    assert config.background_jobs is expected
+    assert unpack_agent_config(pack_agent_config(config)).background_jobs is expected
+
+
 @pytest.mark.parametrize("field", ["subagent_models", "child_models"])
 @pytest.mark.parametrize("value", [[], {"worker": {}}, {"default": " "}, {1: "fast"}])
 def test_invalid_model_map(tmp_path, field, value):

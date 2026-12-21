@@ -370,11 +370,20 @@ class Conversation:
         return removed
 
     def find_last_user_index(self) -> int:
-        """Return the index of the last user message, or -1 if none."""
+        """Return the index of the last user message, or -1 if none.
+
+        A message filed under no turn, such as the startup prompt, counts only
+        when there is no other.
+        """
+        outside_turns = -1
         for i in range(len(self._messages) - 1, -1, -1):
-            if is_user_turn_message(self._messages[i]):
+            message = self._messages[i]
+            if not is_user_turn_message(message):
+                continue
+            if message.metadata.get("turn_index") != 0:
                 return i
-        return -1
+            outside_turns = max(outside_turns, i)
+        return outside_turns
 
     def clear(self, keep_system: bool = True) -> None:
         """

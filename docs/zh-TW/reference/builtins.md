@@ -535,7 +535,7 @@ Variation group 讓單一 preset 暴露多組旋鈕而不用重複建立條目�
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-6-sol` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max`、`ultra` |
+| `gpt-6-sol` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
 | `gpt-6-sol` | `speed` | `normal`、`fast` (對映 `service_tier: priority`) |
 
 ### OpenAI：直連 API (`-api` 後綴)

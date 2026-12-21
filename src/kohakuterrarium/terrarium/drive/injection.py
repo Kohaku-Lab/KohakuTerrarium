@@ -8,6 +8,7 @@ snapshot instead of duplicating state. Drive-disabled and standalone agents are
 unchanged.
 """
 
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.prompt import DriveRuntimePromptPlugin
@@ -27,8 +28,14 @@ _PROMPT_PLUGIN_NAME = "drive_runtime"
 _PRIVILEGE_MARKER_TOOL = "group_status"
 
 
-async def install_drive_runtime(agent: Any, runtime: Any) -> None:
-    """Install or refresh Drive tools and prompt state on an agent."""
+async def install_drive_runtime(
+    agent: Any, runtime: Any, *, creature_id: str | None = None
+) -> None:
+    """Install or refresh Drive tools and prompt state on an agent.
+
+    With ``creature_id`` the agent's user turns also resume the drives a user
+    interrupt paused for that creature.
+    """
     add_tool = getattr(agent, "add_tool", None)
     if not callable(add_tool):
         return
@@ -41,6 +48,10 @@ async def install_drive_runtime(agent: Any, runtime: Any) -> None:
         for tool in build_group_drive_tools():
             add_tool(tool)
     await _install_prompt_plugin(agent, snapshot)
+    plugins = getattr(agent, "plugins", None)
+    plugin = plugins.get_plugin(_PROMPT_PLUGIN_NAME) if plugins is not None else None
+    if creature_id is not None and hasattr(plugin, "set_user_turn_callback"):
+        plugin.set_user_turn_callback(partial(runtime.on_user_turn, creature_id))
 
 
 def _agent_is_privileged(agent: Any) -> bool:

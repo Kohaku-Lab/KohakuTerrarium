@@ -35,6 +35,7 @@ MAX_LEGACY_PREFIX = 256
 CONTEXT_TYPES = frozenset(
     {
         "user_input",
+        "user_input_injected",
         "user_message",
         "text",
         "text_chunk",

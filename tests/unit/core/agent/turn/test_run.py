@@ -11,6 +11,7 @@ from kohakuterrarium.core.turn import Activity, AgentEventStream, TurnCapture
 from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 
@@ -39,7 +40,7 @@ class _GatedLLM(ScriptedLLM):
             yield chunk
 
 
-async def _build(tmp_path, llm):
+async def _build(tmp_path, llm, **config):
     cfg = AgentConfig(
         name="owned_turns",
         agent_path=tmp_path,
@@ -48,6 +49,7 @@ async def _build(tmp_path, llm):
         tool_format="bracket",
         input=InputConfig(type="none"),
         output=OutputConfig(type="none"),
+        **config,
     )
     agent = await Agent.build(cfg, llm=llm, pwd=tmp_path, io="headless")
     await agent.start()
@@ -570,4 +572,94 @@ async def test_claimed_request_waits_for_resume_and_settles_on_consumer_exit(
             if not task.done():
                 task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await agent.stop()
+
+
+class _QuickTool(BaseTool):
+    tool_name = "quick"
+    description = "Answer at once."
+    execution_mode = ExecutionMode.DIRECT
+    supports_background = True
+
+    def get_parameters_schema(self):
+        return {"type": "object", "properties": {}}
+
+    async def _execute(self, args, context=None):
+        return ToolResult(output="quick result")
+
+
+@pytest.mark.parametrize(("background_jobs", "turns"), [(True, 2), (False, 1)])
+async def test_background_jobs_off_runs_a_background_call_in_the_foreground(
+    tmp_path, background_jobs, turns
+):
+    call = "[/quick]\n@@run_in_background=true\n[quick/]"
+    llm = ScriptedLLM([call, "saw it", "unused"])
+    agent = await _build(tmp_path, llm, background_jobs=background_jobs)
+    agent.add_tool(_QuickTool())
+    started = []
+    agent.output_router.add_secondary(_TurnCounter(started))
+    try:
+        result = await asyncio.wait_for(agent.run("GO"), 10)
+        assert result.status == "ok"
+
+        async def answered():
+            while llm.call_count < 2 or agent.is_processing:
+                await asyncio.sleep(0)
+
+        await asyncio.wait_for(answered(), 10)
+        assert len(started) == turns
+        assert (result.text == "saw it") is (not background_jobs)
+        names = [s.name for s in agent.controller._get_native_tool_schemas()]
+        assert "quick" in names
+        for schema in agent.controller._get_native_tool_schemas():
+            if schema.name == "quick":
+                offered = "run_in_background" in schema.parameters["properties"]
+                assert offered is background_jobs
+    finally:
+        await agent.stop()
+
+
+class _TurnCounter(BaseOutputModule):
+    def __init__(self, started):
+        super().__init__()
+        self.started = started
+
+    async def write(self, content):
+        pass
+
+    async def on_processing_start(self):
+        self.started.append(1)
+
+
+@pytest.mark.parametrize(("background_jobs", "passed"), [(True, None), (False, False)])
+async def test_background_jobs_off_starts_sub_agents_in_the_foreground(
+    tmp_path, background_jobs, passed
+):
+    agent = await _build(
+        tmp_path, ScriptedLLM(["unused"]), background_jobs=background_jobs
+    )
+    seen = []
+    pending = asyncio.create_task(asyncio.sleep(30))
+
+    async def spawn(event):
+        seen.append(event.args.get("run_in_background"))
+        agent.subagent_manager._tasks["agent_probe"] = pending
+        return "agent_probe", event.args.get("run_in_background", True)
+
+    agent.subagent_manager.spawn_from_event = spawn
+    handles, order = {}, []
+    try:
+        await agent._dispatch_subagent_event(
+            SubAgentCallEvent(name="explore", args={"task": "look"}, raw=""),
+            agent.controller,
+            handles,
+            order,
+            {},
+            True,
+        )
+        assert seen == [passed]
+        assert ("agent_probe" in handles) is (not background_jobs)
+    finally:
+        pending.cancel()
+        await asyncio.gather(pending, return_exceptions=True)
         await agent.stop()

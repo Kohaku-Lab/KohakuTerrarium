@@ -415,8 +415,7 @@ def build_transition(
         "updated_by": actor,
         "updated_at": now,
     }
-    if status_reason is not None:
-        fields["status_reason"] = status_reason
+    fields["status_reason"] = status_reason
     if is_terminal(target) and terminal_evidence is not None:
         fields["terminal_evidence"] = terminal_evidence
     updated = replace(current, **fields)

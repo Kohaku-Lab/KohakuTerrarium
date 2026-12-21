@@ -78,6 +78,7 @@ class TestDataclassDefaults:
         assert c.version == "1.0"
         assert c.temperature == 0.7
         assert c.tool_doc_mode == "standard"
+        assert c.background_jobs is True
         assert c.mcp_tool_listing == "compact"
         assert c.include_tools_in_prompt is True
         assert c.sanitize_orphan_tool_calls is True

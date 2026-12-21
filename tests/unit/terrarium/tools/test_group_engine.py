@@ -147,13 +147,12 @@ class TestGroupStatusBehaviour:
             root = t.get_creature("root")
             tool = status_mod.GroupStatusTool()
             result = await tool._execute({}, context=_ctx_for(t, root))
-            body = _parse(result)
-            assert body["self"]["creature_id"] == "root"
-            assert body["self"]["is_privileged"] is True
-            ids = {c["creature_id"] for c in body["creatures"]}
+            head, members = result.output.split("\n\n")[:2]
+            assert head == f"Group {root.graph_id}. You are root (privileged)."
             # Both creatures share the graph → both in the snapshot.
-            assert ids == {"root", "bob"}
-            assert body["graph_id"] == root.graph_id
+            assert members.splitlines()[0] == "## Members (2)"
+            assert "- root (you): idle, privileged" in members
+            assert "- bob: idle" in members
         finally:
             await t.shutdown()
 
@@ -165,10 +164,9 @@ class TestGroupStatusBehaviour:
             result = await status_mod.GroupStatusTool()._execute(
                 {}, context=_ctx_for(t, root)
             )
-            parents = {
-                c["creature_id"]: c["parent_id"] for c in _parse(result)["creatures"]
-            }
-            assert parents == {"root": None, "bob": "root"}
+            members = result.output.split("\n\n")[1]
+            assert "- bob: idle, child of you" in members
+            assert "- root (you): idle, privileged\n" in members
         finally:
             await t.shutdown()
 
@@ -186,11 +184,8 @@ class TestGroupStatusBehaviour:
             root = t.get_creature("root")
             tool = status_mod.GroupStatusTool()
             result = await tool._execute({}, context=_ctx_for(t, root))
-            body = _parse(result)
-            chat = next(c for c in body["channels"] if c["name"] == "chat")
             # connect("root", "bob") → root sends, bob listens.
-            assert "root" in chat["senders"]
-            assert "bob" in chat["listeners"]
+            assert "## Channels (1)\n- chat: root → bob" in result.output
         finally:
             await t.shutdown()
 
@@ -216,11 +211,8 @@ class TestGroupStatusBehaviour:
             await t.wire_output("root", {"to": "bob", "with_content": True})
             tool = status_mod.GroupStatusTool()
             result = await tool._execute({}, context=_ctx_for(t, root))
-            body = _parse(result)
-            assert body["output_edges"]
-            edge = body["output_edges"][0]
-            assert edge["from"] == "root"
-            assert edge["to"] == "bob"
+            wiring = result.output.split("## Output wiring (1)\n")[1]
+            assert wiring.startswith("- root → bob (with content) [wire_bob_")
         finally:
             await t.shutdown()
 
@@ -241,16 +233,15 @@ class TestGroupStatusBehaviour:
 
             env = t._environments[root.graph_id]
             ch = env.shared_channels.get("chat")
-            await ch.send(ChannelMessage(sender="root", content="hi"))
+            await ch.send(ChannelMessage(sender="root", content="你好，世界"))
             tool = status_mod.GroupStatusTool()
             result = await tool._execute(
                 {"include_history": True, "history_limit": 5},
                 context=_ctx_for(t, root),
             )
-            body = _parse(result)
-            chat = next(c for c in body["channels"] if c["name"] == "chat")
-            assert chat["history"]
-            assert chat["history"][0]["content"] == "hi"
+            # The model reads the raw text, so it must not be \u-escaped.
+            assert "### chat (last 1 of 1)\n[root] 你好，世界" in result.output
+            assert "\\u" not in result.output
         finally:
             await t.shutdown()
 

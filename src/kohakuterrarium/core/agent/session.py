@@ -1,5 +1,6 @@
 """Agent session surface: store attachment, session info, prompt and state views."""
 
+import asyncio
 from typing import Any, Callable
 
 from kohakuterrarium.core.agent.history.compact import (
@@ -36,6 +37,7 @@ class AgentSessionMixin:
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None
+        self._session_attach_notice: asyncio.Task | None = None
         self._resume_events: list[dict] | None = None
         self._resume_events_loader: Callable[[], list[dict]] | None = None
         self._system_prompt_override: str | None = None
@@ -204,7 +206,25 @@ class AgentSessionMixin:
         # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
+        self._announce_session_attach()
         logger.debug("Session store attached", agent=self.config.name)
+
+    def _announce_session_attach(self) -> None:
+        """Tell plugins a store was attached, when a loop is there to run them."""
+        plugins = getattr(self, "plugins", None)
+        if not plugins or self.session_store is None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(plugins.notify("on_session_attach"))
+        self._session_attach_notice = task
+
+    def save_scratchpad(self) -> None:
+        """Persist the scratchpad now instead of waiting for the next turn end."""
+        if self._session_output is not None:
+            self._session_output.save_scratchpad()
 
     # Aliases preserve the Agent API while session attachment remains centralized.
     attach_to_session = _attach_to_session

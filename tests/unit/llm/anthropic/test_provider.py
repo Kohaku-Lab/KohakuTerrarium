@@ -260,3 +260,41 @@ class TestRequestAfterClose:
         assert "".join([chunk async for chunk in provider.chat(MESSAGES)]) == ANSWER
         assert provider._client is not closed
         await provider.close()
+
+
+def _markers(create):
+    found = [b["cache_control"] for b in create["system"] if "cache_control" in b]
+    for message in create["messages"]:
+        content = message["content"]
+        if isinstance(content, list):
+            found += [b["cache_control"] for b in content if "cache_control" in b]
+    return found
+
+
+class TestPromptCacheLifetime:
+    def test_the_default_is_the_five_minute_cache(self):
+        create = build()(MESSAGES, stream=True)
+        assert _markers(create) == [{"type": "ephemeral"}] * 2
+
+    def test_one_hour_reaches_every_marker_and_not_the_request_body(self):
+        create = build(extra_body={"prompt_cache_ttl": "1h"})(MESSAGES, stream=True)
+        assert _markers(create) == [{"type": "ephemeral", "ttl": "1h"}] * 2
+        assert "prompt_cache_ttl" not in create
+        assert "extra_body" not in create
+
+    def test_a_call_can_override_the_provider_lifetime(self):
+        create = build(extra_body={"prompt_cache_ttl": "1h"})(
+            MESSAGES, stream=True, extra_body={"prompt_cache_ttl": "5m"}
+        )
+        assert _markers(create) == [{"type": "ephemeral"}] * 2
+
+    def test_a_disabled_cache_ignores_the_lifetime(self):
+        create = build(
+            extra_body={"prompt_cache_ttl": "1h", "disable_prompt_caching": True}
+        )(MESSAGES, stream=True)
+        assert create["system"] == "sys"
+        assert "extra_body" not in create
+
+    def test_an_unknown_lifetime_fails_the_request(self):
+        with pytest.raises(ValueError, match="prompt_cache_ttl"):
+            build(extra_body={"prompt_cache_ttl": "90m"})(MESSAGES, stream=True)

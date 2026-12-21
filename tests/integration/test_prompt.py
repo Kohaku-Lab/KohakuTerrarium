@@ -258,7 +258,9 @@ class TestPromptIntegration:
         )
         _patch_llm(monkeypatch, llm)
 
-        agent = Agent.from_path(str(agent_dir), output_module=OutputRecorder())
+        agent = Agent.from_path(
+            str(agent_dir), output_module=OutputRecorder(), pwd=str(tmp_path)
+        )
         try:
             await agent.start()
 
@@ -445,7 +447,9 @@ class TestPromptIntegration:
 
         llm2 = ScriptedLLM([ScriptEntry("ok")])
         _patch_llm(monkeypatch, llm2)
-        native_agent = Agent.from_path(str(native_dir), output_module=OutputRecorder())
+        native_agent = Agent.from_path(
+            str(native_dir), output_module=OutputRecorder(), pwd=str(tmp_path)
+        )
         try:
             await native_agent.start()
             sp = native_agent.controller.config.system_prompt
@@ -585,7 +589,9 @@ class TestPromptIntegration:
         llm = ScriptedLLM([ScriptEntry("Done.")])
         _patch_llm(monkeypatch, llm)
 
-        agent = Agent.from_path(str(agent_dir), output_module=OutputRecorder())
+        agent = Agent.from_path(
+            str(agent_dir), output_module=OutputRecorder(), pwd=str(tmp_path)
+        )
         try:
             await agent.start()
             system_prompt = agent.controller.config.system_prompt
@@ -634,7 +640,9 @@ class TestPromptIntegration:
         llm = ScriptedLLM([ScriptEntry("Acknowledged.")])
         _patch_llm(monkeypatch, llm)
 
-        agent = Agent.from_path(str(agent_dir), output_module=OutputRecorder())
+        agent = Agent.from_path(
+            str(agent_dir), output_module=OutputRecorder(), pwd=str(tmp_path)
+        )
         try:
             await agent.start()
             system_prompt = agent.controller.config.system_prompt

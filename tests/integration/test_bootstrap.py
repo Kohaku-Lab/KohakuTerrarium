@@ -332,7 +332,7 @@ class TestBootstrapIntegration:
         scripted_llm.set_script(["Hello from the minimal creature."])
         config_dir = _write_minimal_creature(tmp_path)
 
-        agent = Agent.from_path(str(config_dir))
+        agent = Agent.from_path(str(config_dir), pwd=str(tmp_path))
 
         # bootstrap.llm -> the scripted provider is the one the mixin bound.
         assert isinstance(agent.llm, ScriptedLLM)
@@ -342,9 +342,15 @@ class TestBootstrapIntegration:
         # the entries are ``skill`` (auto-registered by _init_controller
         # because skill discovery always produces a registry) and the
         # default-on ``ui.apps`` plugin's ``show_app``, which the model does
-        # not see while no client draws ``kt.app``.
-        assert sorted(agent.registry.list_tools()) == ["show_app", "skill"]
+        # not see while no client draws ``kt.app``, and the default-on
+        # ``persistent`` plugin's ``wake_later``, hidden while the mode is off.
+        assert sorted(agent.registry.list_tools()) == [
+            "show_app",
+            "skill",
+            "wake_later",
+        ]
         assert "show_app" not in agent.get_system_prompt()
+        assert "wake_later" not in agent.get_system_prompt()
 
         # _init_executor -> executor + session wired off the registry.
         assert agent.executor is not None
@@ -406,7 +412,7 @@ class TestBootstrapIntegration:
                 "    timeout: 300\n",
                 encoding="utf-8",
             )
-            configured = Agent.from_path(str(config_dir))
+            configured = Agent.from_path(str(config_dir), pwd=str(tmp_path))
             try:
                 assert configured.subagents == (["fork"] if enabled else [])
                 if enabled:
@@ -529,7 +535,7 @@ class TestBootstrapIntegration:
         )
         config_dir = _write_rich_creature(tmp_path)
 
-        agent = Agent.from_path(str(config_dir))
+        agent = Agent.from_path(str(config_dir), pwd=str(tmp_path))
 
         # bootstrap.llm via profile reference (controller.llm: ...).
         assert isinstance(agent.llm, ScriptedLLM)
@@ -876,12 +882,17 @@ class TestBootstrapIntegration:
         config = build_agent_config(config_data, config_dir)
 
         scripted_llm.set_script(["Inline creature replying."])
-        agent = Agent(config)
+        agent = Agent(config, pwd=str(tmp_path))
 
         # Same wiring guarantees as the from_path path. The config
         # declared ``read``; ``skill`` is the auto-registered extra.
         assert isinstance(agent.llm, ScriptedLLM)
-        assert set(agent.registry.list_tools()) == {"read", "skill", "show_app"}
+        assert set(agent.registry.list_tools()) == {
+            "read",
+            "skill",
+            "show_app",
+            "wake_later",
+        }
         assert "read" in agent.executor._tools
         # Both sub-agents wired: a builtin and an inline custom one.
         assert "critic" in agent.subagent_manager.list_subagents()
@@ -1150,7 +1161,7 @@ class TestBootstrapIntegration:
         scripted_llm.set_script(["Degraded creature still works."])
         # E4: graceful degradation is the LENIENT (interactive-frontend)
         # contract — explicitly opted into via strict=False.
-        agent = Agent.from_path(str(config_dir), strict=False)
+        agent = Agent.from_path(str(config_dir), strict=False, pwd=str(tmp_path))
 
         # The unknown-type tool entry + the custom tool with a missing
         # module were both dropped; the two valid builtins registered
@@ -1196,4 +1207,4 @@ class TestBootstrapIntegration:
         from kohakuterrarium.errors import ConfigError
 
         with pytest.raises(ConfigError):
-            Agent.from_path(str(config_dir))
+            Agent.from_path(str(config_dir), pwd=str(tmp_path))

@@ -307,7 +307,9 @@ async def test_repair_reads_event_fields_off_the_event_loop(history_agent, monke
         for row in reads[0][1]
         if row.get("parent_branch_path")
     ]
-    assert len(paths) == 2 and all(path == ((1, 1),) for path in paths)
+    stored = [event for event in whole if event.get("parent_branch_path")]
+    assert len(paths) == len(stored) >= 2
+    assert all(path == ((1, 1),) for path in paths)
     assert all(path is paths[0] for path in paths)
     await repair_history_images(agent, token)
     assert "Historical image unavailable" in str(

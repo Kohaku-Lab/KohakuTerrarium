@@ -10,12 +10,14 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
+from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
 from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox, TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
 from kohakuterrarium.errors import ResponseStreamError
 from kohakuterrarium.session.history.raw import append_user_event_pair
@@ -29,6 +31,10 @@ logger = get_logger(__name__)
 # Fixed cooperative yields coalesce synchronous tool admission with
 # promoted tool/sub-agent done callbacks before the inbox claim.
 _COALESCE_HOPS = 3
+
+
+# Notices kept for fired triggers whose events no turn has claimed yet.
+MAX_TRIGGER_NOTICES = 256
 
 
 def _is_fresh_user_input(event) -> bool:
@@ -49,11 +55,7 @@ def segment_stackable(batch: list[EventEnvelope]) -> list[list[EventEnvelope]]:
     runs: list[list[EventEnvelope]] = []
     cur: list[EventEnvelope] = []
     for env in batch:
-        if (
-            env.event.stackable
-            and env.capture is None
-            and not env.event.context.get("await_turn")
-        ):
+        if env.event.stackable and not env.event.context.get("await_turn"):
             cur.append(env)
         else:
             if cur:
@@ -86,6 +88,9 @@ class AgentEventLoopMixin:
         # False while a NON-stackable turn (startup / error / Drive) holds
         # the mutex, so nothing folds into it.
         self._active_turn_stackable = True
+        self._startup_output = StartupOutput()
+        # Live chat reply captures this agent still writes into.
+        self._reply_captures: set[ReplyCapture] = set()
         # The single infinite event queue + its one consumer (queue-first
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()
@@ -103,6 +108,8 @@ class AgentEventLoopMixin:
         # A trigger's drained backlog stashed by ``admit_ready_events`` and
         # flushed onto the inbox right after its primary (UXI-08b).
         self._trigger_backlog_stash: list[TriggerEvent] = []
+        # Fired triggers not yet announced: shown when their event is claimed.
+        self._trigger_notices: list[tuple[TriggerEvent, str, dict]] = []
         self._bg_dispatch_acks: list[str] = []
         self.trigger_manager = TriggerManager(self._process_event)
         self.trigger_manager.set_host_agent(self)
@@ -137,6 +144,47 @@ class AgentEventLoopMixin:
         for event in stash:
             self._event_inbox.put(EventEnvelope(event))
         stash.clear()
+
+    def _track_reply_capture(self, capture: Any) -> None:
+        registry = getattr(self, "_reply_captures", None)
+        if isinstance(capture, ReplyCapture) and registry is not None:
+            registry.add(capture)
+
+    def _close_reply_capture(self, capture: Any) -> None:
+        if isinstance(capture, ReplyCapture):
+            capture.close()
+            registry = getattr(self, "_reply_captures", None)
+            if registry is not None:
+                registry.discard(capture)
+
+    def _close_all_reply_captures(self) -> None:
+        registry = getattr(self, "_reply_captures", None)
+        for capture in list(registry or ()):
+            capture.close()
+        if registry is not None:
+            registry.clear()
+
+    def _join_active_turn(self, capture: ReplyCapture) -> None:
+        active = getattr(self, "_active_event_captures", None)
+        if active is None or capture in active:
+            return
+        capture.attach_turn()
+        active.append(capture)
+        self.output_router.add_secondary(capture)
+
+    def _attach_folded_capture(self, capture: Any) -> None:
+        if not isinstance(capture, ReplyCapture):
+            return
+        self._track_reply_capture(capture)
+        capture.mark_queued()
+        self._join_active_turn(capture)
+
+    def _attach_claimed_capture(self, capture: Any) -> None:
+        if not isinstance(capture, ReplyCapture):
+            return
+        self._track_reply_capture(capture)
+        self._join_active_turn(capture)
+        capture.mark_queued(False)
 
     async def _run_event_consumer(self) -> None:
         """Drain the inbox forever: claim ALL → one turn per stackable run.
@@ -238,8 +286,8 @@ class AgentEventLoopMixin:
     async def _run_turn_for_batch(self, run: list[EventEnvelope]) -> None:
         """Run ONE turn for a stackable run and resolve its futures.
 
-        Awaiting captures (``run`` / ``run_stream`` / ``run_event``) attach
-        BEFORE the turn so they record it from the start and detach after.
+        Captures (``run`` / ``run_stream`` / ``run_event`` / a chat reply)
+        attach BEFORE the turn so they record it from the start and detach after.
         The turn mutex is held for the whole turn so ``stop()`` can join."""
         run = [env for env in run if not env.withdrawn]
         if not run:
@@ -261,6 +309,8 @@ class AgentEventLoopMixin:
                         primary.context.get("interrupted_by_user")
                     )
                     if interrupted_by_user or any(env.withdrawn for env in run):
+                        for capture in captures:
+                            self._close_reply_capture(capture)
                         self._resolve_run(
                             run, status="interrupted", interrupted=interrupted_by_user
                         )
@@ -277,6 +327,10 @@ class AgentEventLoopMixin:
                         env.event.context["settlement_error"] = reason
                 raise RuntimeError(reason)
             for cap in captures:
+                if isinstance(cap, ReplyCapture):
+                    self._track_reply_capture(cap)
+                    cap.attach_turn()
+                    cap.mark_queued(False)
                 self.output_router.add_secondary(cap)
             attached = True
             async with self._processing_lock:
@@ -286,20 +340,29 @@ class AgentEventLoopMixin:
                     if not self._running:
                         self._reject_run(run, status="rejected")
                         return
+                    self._startup_output.begin_turn(run)
                     await self._begin_batch(events)
                     await self._process_batch_with_controller(events, self.controller)
                     interrupted = bool(
                         primary.context.get("interrupted_by_user")
                     ) or any(env.withdrawn for env in run)
                 finally:
+                    self._startup_output.end_turn()
                     self._turn_lock_holder = None
                     self._active_turn_stackable = True
                 if interrupted:
                     self._flush_trigger_backlog_stash()
         finally:
             if attached:
-                for cap in captures:
+                for cap in list(captures):
                     self.output_router.remove_secondary(cap)
+                for cap in list(captures):
+                    if isinstance(cap, ReplyCapture):
+                        cap.detach_turn()
+                        if cap.closed:
+                            registry = getattr(self, "_reply_captures", None)
+                            if registry is not None:
+                                registry.discard(cap)
             self._active_event_run = None
             self._active_event_captures = None
             if self._turn_completion is completion:
@@ -340,6 +403,7 @@ class AgentEventLoopMixin:
             fut = env.future
             if fut is not None and not fut.done():
                 fut.set_result(TurnOutcome(status=status, was_primary=False))
+            self._close_reply_capture(env.capture)
 
     def _drain_and_reject_inbox(self) -> None:
         """On consumer exit, reject every leftover awaiting future so no
@@ -348,6 +412,7 @@ class AgentEventLoopMixin:
             fut = env.future
             if fut is not None and not fut.done():
                 fut.set_result(TurnOutcome(status="rejected", was_primary=False))
+        self._close_all_reply_captures()
 
     async def _begin_batch(self, events: list) -> None:
         """Pre-turn side effects for the whole batch: primary branch /
@@ -404,7 +469,31 @@ class AgentEventLoopMixin:
             if evt.type in ("user_input", "trigger"):
                 await self._record_folded_user_event(evt, opens_turn=evt is opener)
 
+        self._announce_claimed_triggers(events)
         self._emit_batch_background_banner(events)
+
+    def _stage_trigger_notice(
+        self, event: TriggerEvent, detail: str, metadata: dict
+    ) -> None:
+        """Hold a fired trigger's notice until a turn claims its event."""
+        self._trigger_notices.append((event, detail, metadata))
+        del self._trigger_notices[:-MAX_TRIGGER_NOTICES]
+
+    def _announce_claimed_triggers(self, events: list) -> None:
+        """Emit ``trigger_fired`` for each claimed event a trigger produced."""
+        if not self._trigger_notices:
+            return
+        claimed = {id(event) for event in events}
+        waiting = []
+        for notice in self._trigger_notices:
+            event, detail, metadata = notice
+            if id(event) in claimed:
+                self.output_router.notify_activity(
+                    "trigger_fired", detail, metadata=metadata
+                )
+            else:
+                waiting.append(notice)
+        self._trigger_notices = waiting
 
     def _advance_turn_for_user_input(self) -> None:
         """Bump turn_index + allocate a collision-safe branch_id for a fresh
@@ -490,6 +579,7 @@ class AgentEventLoopMixin:
             kinds.add(kind)
         if not jobs:
             return
+        turn_index, branch_id, _ = output_turn(self)
         kind = next(iter(kinds)) if len(kinds) == 1 else "mixed"
         noun = "result" if len(labels) == 1 else "results"
         self.output_router.notify_activity(
@@ -502,8 +592,8 @@ class AgentEventLoopMixin:
                 "count": len(labels),
                 "label": labels[0] if len(labels) == 1 else ", ".join(labels),
                 "job_id": jobs[0]["job_id"],
-                "turn_index": self._turn_index,
-                "branch_id": self._branch_id,
+                "turn_index": turn_index,
+                "branch_id": branch_id,
             },
         )
 
@@ -541,8 +631,7 @@ class AgentEventLoopMixin:
         came from and it is marked unknown. A pure feedback round does name
         them (``job_ids``), which is resolvable downstream.
         """
-        turn_index = self._turn_index
-        branch_id = self._branch_id
+        turn_index, branch_id, _ = output_turn(self)
         if not isinstance(turn_index, int) or not isinstance(branch_id, int):
             return {}
         pure_feedback = bool(events) and all(

@@ -113,6 +113,11 @@ def _result_to_settlement(result: Any) -> Settlement:
     return Settlement(SettlementStatus.ERROR, detail)
 
 
+# A user turn waits this long, in short polls, for an interrupted delivery to settle.
+_SETTLE_POLL_S = 0.05
+_SETTLE_POLLS = 100
+
+
 class _EngineDriveSink:
     """Deliver Drive events through engine-owned creatures and track settlement."""
 
@@ -156,6 +161,14 @@ class _EngineDriveSink:
 
         settlement: SettlementSource = _settle
         return DeliveryOutcome.accepted(settlement)
+
+    def holds_delivery(self, creature_id: str) -> bool:
+        """Whether the creature is running or still queues a Drive delivery."""
+        creature = self._engine._creatures.get(creature_id)
+        if creature is None:
+            return False
+        probe = getattr(creature.agent, "holds_event_type", None)
+        return bool(probe("drive_")) if callable(probe) else False
 
     def has_queued_foreign_work(self, creature_id: str) -> bool:
         creature = self._engine._creatures.get(creature_id)
@@ -291,7 +304,9 @@ class DriveRuntime:
             self._started = True
             await self._registry.start_all()
         self._registry.manager_for(creature.graph_id)
-        await install_drive_runtime(creature.agent, self)
+        await install_drive_runtime(
+            creature.agent, self, creature_id=creature.creature_id
+        )
 
     async def bind_graph_store(self, graph_id: str, store: Any) -> None:
         """Recover pending splits before binding a graph's persistent store."""
@@ -413,6 +428,25 @@ class DriveRuntime:
             # Repository closure is a quiescence signal, not an error: the
             # graph's drive repo may already be closed (Windows closes a
             # session-backed repo's sqlite connection with its store).
+            return
+
+    async def on_user_turn(self, creature_id: str) -> None:
+        """Resume the drives a user interrupt paused, now that the user is back."""
+        manager = self._manager_for_creature(creature_id)
+        if manager is None:
+            return
+        try:
+            # An interrupted delivery pauses its drive only once it settles; one
+            # the creature still holds cannot settle before this turn ends.
+            for _ in range(_SETTLE_POLLS):
+                if self._sink.holds_delivery(creature_id):
+                    break
+                if await manager.dispatcher.wait_settled(
+                    creature_id, timeout=_SETTLE_POLL_S
+                ):
+                    break
+            await manager.resume_user_interrupted(creature_id)
+        except DriveRepositoryClosedError:
             return
 
     async def on_creature_removed(

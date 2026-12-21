@@ -359,7 +359,7 @@ describe("ChatPanel disconnected sends", () => {
     )
     expect(wrapper.find("textarea").element.value).toBe("")
     expect(wrapper.findAll(".kt-chat-composer__chip")).toHaveLength(0)
-    expect(chat.messagesByTab["ch:general"]).toHaveLength(1)
+    expect(chat.messagesByTab["ch:general"]).toHaveLength(0)
   })
 
   it("does not clear a replacement draft after an accepted creature send", async () => {

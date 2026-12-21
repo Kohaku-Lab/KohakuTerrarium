@@ -17,6 +17,8 @@ and using a `OutputRecorder` as the default output module.
 """
 
 import asyncio
+import json
+from contextlib import closing
 from unittest.mock import Mock
 
 import pytest
@@ -38,6 +40,9 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import TurnCapture
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.builtins.inputs.none import NoneInput
@@ -646,6 +651,23 @@ class TestAgentAccessors:
         assert agent.has_pending_mid_turn_inputs is True
         agent._event_inbox.drain_all()
         assert agent.has_pending_mid_turn_inputs is False
+
+    async def test_holds_event_type_covers_the_inbox_and_the_running_turn(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.event_inbox import EventEnvelope
+
+        agent = make_agent()
+        queued = EventEnvelope(TriggerEvent(type="drive_ready", content="go"))
+        assert agent.holds_event_type("drive_") is False
+        agent._event_inbox.put(queued)
+        assert agent.holds_event_type("drive_") is True
+        assert agent.holds_event_type("user_") is False
+        agent._event_inbox.drain_all()
+        agent._active_event_run = [queued]
+        assert agent.holds_event_type("drive_") is True
+        agent._active_event_run = None
+        assert agent.holds_event_type("drive_") is False
 
 
 class _TurnInputProbeTool(BaseTool):
@@ -1465,6 +1487,66 @@ class TestAttachSessionStore:
         assert agent.session_store is store
         # Second attach with same store doesn't duplicate.
         agent.attach_session_store(store)
+
+    async def test_attach_tells_plugins_once_a_loop_runs(self, make_agent, tmp_path):
+        class _Attached(BasePlugin):
+            name = "attached"
+            stores: list = []
+
+            async def on_session_attach(self):
+                self.stores.append(self.host.session_store)
+
+        agent = make_agent()
+        plugin = _Attached()
+        plugin.host = agent
+        agent.plugins.register(plugin)
+        assert agent._session_attach_notice is None
+        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
+            agent.attach_session_store(store)
+            await agent._session_attach_notice
+            assert plugin.stores == [store]
+            # Detaching announces nothing.
+            agent._session_attach_notice = None
+            agent.attach_session_store(None)
+            assert agent._session_attach_notice is None
+
+    async def test_skill_toggle_without_session_store_is_safe(self, make_agent):
+        agent = make_agent()
+        agent.skills.add(Skill("alpha", "", ""))
+        assert agent._session_output is None
+        assert agent.skills.disable("alpha") is True
+        saved = json.loads(agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY))
+        assert saved == {"alpha": False}
+        agent.save_scratchpad()
+
+    async def test_skill_toggle_persists_without_another_turn(
+        self, make_agent, tmp_path
+    ):
+        path = tmp_path / "sess.kohakutr.v2"
+        store = SessionStore(str(path))
+        store.init_meta(
+            session_id="s1",
+            config_type="agent",
+            config_path="x",
+            pwd=str(tmp_path),
+            agents=["test_agent"],
+        )
+        agent = make_agent()
+        agent.attach_session_store(store)
+        agent.skills.add(Skill("alpha", "", ""))
+        assert agent.skills.disable("alpha") is True
+        await agent._session_output.drain()
+        saved = json.loads(store.load_scratchpad("test_agent")[SCRATCHPAD_ENABLED_KEY])
+        assert saved == {"alpha": False}
+        store.close()
+        reopened = SessionStore(str(path))
+        try:
+            saved = json.loads(
+                reopened.load_scratchpad("test_agent")[SCRATCHPAD_ENABLED_KEY]
+            )
+            assert saved == {"alpha": False}
+        finally:
+            reopened.close()
 
 
 # ── tools as background mode ─────────────────────────────────────
@@ -3630,10 +3712,71 @@ class TestWireTriggerNotifications:
                 context={"channel": "c1", "sender": "s1", "raw_content": "raw"},
             )
             cb("trigger_xyz", evt)
-            # The callback routes a trigger-fired activity to the output.
-            assert len(agent._recorder.activities) > before
+            # Firing only stages the notice; claiming the event shows it.
+            assert len(agent._recorder.activities) == before
+            agent._announce_claimed_triggers([evt])
+            fired = agent._recorder.activities_of_type("trigger_fired")
+            assert len(fired) == 1
+            assert fired[0].detail == "[trigger_xyz] channel=c1 sender=s1"
+            # A claim announces it once.
+            agent._announce_claimed_triggers([evt])
+            assert len(agent._recorder.activities_of_type("trigger_fired")) == 1
         finally:
             await agent.stop()
+
+    async def test_a_trigger_fired_mid_turn_shows_when_the_turn_claims_it(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        await agent.start()
+        try:
+            evt = TriggerEvent(type="timer", content="tick", context={})
+            other = TriggerEvent(type="timer", content="other", context={})
+            async with agent._processing_lock:
+                agent.trigger_manager._fire_notification("trigger_mid", evt)
+                assert await agent._process_event(evt) is False
+                assert agent._recorder.activities_of_type("trigger_fired") == []
+                # A claim of some other event leaves this notice waiting.
+                agent._announce_claimed_triggers([other])
+                assert agent._recorder.activities_of_type("trigger_fired") == []
+                assert await agent._drain_mid_turn_pending_inputs(agent.controller)
+                fired = agent._recorder.activities_of_type("trigger_fired")
+                assert [a.detail.split("]")[0] for a in fired] == ["[trigger_mid"]
+        finally:
+            await agent.stop()
+
+    async def test_a_trigger_fired_while_idle_shows_as_its_turn_starts(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent(script=["ack"])
+        await agent.start()
+        try:
+            evt = TriggerEvent(type="timer", content="tick", context={})
+            agent.trigger_manager._fire_notification("trigger_idle", evt)
+            await agent._process_event(evt)
+            fired = agent._recorder.activities_of_type("trigger_fired")
+            assert [a.detail.split("]")[0] for a in fired] == ["[trigger_idle"]
+            assert agent._trigger_notices == []
+        finally:
+            await agent.stop()
+
+    async def test_unclaimed_notices_are_bounded(self, make_agent):
+        from kohakuterrarium.core.agent.turn.event_loop import MAX_TRIGGER_NOTICES
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        events = [
+            TriggerEvent(type="timer", content=str(i), context={})
+            for i in range(MAX_TRIGGER_NOTICES + 5)
+        ]
+        for i, evt in enumerate(events):
+            agent._stage_trigger_notice(evt, "d", {"trigger_id": str(i)})
+        assert len(agent._trigger_notices) == MAX_TRIGGER_NOTICES
+        assert agent._trigger_notices[-1][0] is events[-1]
 
     async def test_trigger_fired_metadata_carries_the_trigger_ui_name(
         self, make_agent, monkeypatch
@@ -3662,6 +3805,8 @@ class TestWireTriggerNotifications:
             evt = TriggerEvent(type="feed", content="x", context={})
             agent.trigger_manager.on_trigger_fired("trigger_9f1", evt)
             agent.trigger_manager.on_trigger_fired("trigger_gone", evt)
+            assert seen == []
+            agent._announce_claimed_triggers([evt])
             assert [m["ui_name"] for m in seen] == ["qq_feed", ""]
             assert seen[0]["trigger_id"] == "trigger_9f1"
         finally:

@@ -49,9 +49,10 @@ def test_write_run_records_each_state_and_keeps_the_turn(store):
 
 
 def test_hosted_at_holds_within_a_boot_and_resets_on_the_next(store, monkeypatch):
+    clock = iter([1000.0, 1001.0, 1002.0])
+    monkeypatch.setattr(rs.time, "time", lambda: next(clock))
     monkeypatch.setattr(rs, "BOOT_ID", "first")
     first = rs.set_lifecycle(store, live=True)
-    time.sleep(0.01)
     drained = rs.set_lifecycle(store, live=True, stop_reason=rs.STOP_SHUTDOWN)
     assert drained["hosted_at"] == first["hosted_at"]
     assert drained["updated_at"] > first["updated_at"]

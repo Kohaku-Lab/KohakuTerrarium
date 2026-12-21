@@ -221,9 +221,11 @@ def _extract_blocks(
         if live_ids is not None and isinstance(eid, int) and eid not in live_ids:
             continue
 
-        if etype == "user_input":
-            round_num += 1
-            block_num = 0
+        if etype in ("user_input", "user_input_injected"):
+            # A message sent mid-turn stays in the round already running.
+            if etype == "user_input":
+                round_num += 1
+                block_num = 0
             content = _content_to_text(evt.get("content", ""))
             if content.strip():
                 blocks.append(

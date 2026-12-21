@@ -10,6 +10,7 @@ from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
 )
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.agent.tools.dispatch import (
     AgentToolsMixin,
     _make_job_label,
@@ -26,6 +27,7 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
 )
 from kohakuterrarium.core.pending_input import stamp_pending_id
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.tool.base import ExecutionMode
@@ -123,7 +125,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         )
         await self._process_event(event)
 
-    async def _process_event(self, event: TriggerEvent) -> bool:
+    async def _process_event(
+        self, event: TriggerEvent, *, capture: ReplyCapture | None = None
+    ) -> bool:
         """Ingress: enqueue ``event`` on the single infinite inbox and,
         for a turn PRIMARY, await the turn that consumes it.
 
@@ -138,6 +142,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         while warm-paused. The WS attach path
         (``studio/attach/io.py:_process_input``) uses ``False`` to suppress
         the ``idle`` frame — the running turn owns the terminal frames.
+
+        ``capture`` receives the text of the turn this event opens or folds
+        into, plus the completion turns of jobs those turns dispatch.
         """
         is_rerun = bool(event.context.get("rerun")) if event.context else False
         awaits_turn = bool(event.context.get("await_turn")) if event.context else False
@@ -169,7 +176,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             and getattr(self, "_active_turn_stackable", True)
         ):
             stamp_pending_id(event)
-            self._event_inbox.put(EventEnvelope(event))
+            if capture is not None:
+                self._attach_folded_capture(capture)
+            self._event_inbox.put(EventEnvelope(event, capture=capture))
             self._flush_trigger_backlog_stash()
             logger.info(
                 "Event folded into running turn",
@@ -194,13 +203,21 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         # Primary: enqueue with a future and await the turn that consumes it.
         fut = asyncio.get_running_loop().create_future()
-        env = EventEnvelope(event, future=fut)
+        env = EventEnvelope(event, future=fut, capture=capture)
+        if isinstance(capture, ReplyCapture):
+            self._track_reply_capture(capture)
+            capture.mark_queued()
         if event.context.get("insert_front"):
             self._event_inbox.put_front([env])
         else:
             self._event_inbox.put(env)
         self._flush_trigger_backlog_stash()
         outcome = await fut
+        if (
+            isinstance(capture, ReplyCapture)
+            and getattr(outcome, "status", "") == "rejected"
+        ):
+            self._close_reply_capture(capture)
         return bool(getattr(outcome, "was_primary", True))
 
     def _prepare_processing_cycle(
@@ -350,6 +367,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
 
         tool_call_id = parse_event.args.pop("_tool_call_id", None)
         run_bg = parse_event.args.pop("run_in_background", False)
+        if not self.config.background_jobs:
+            run_bg = False
 
         job_id, task, is_direct = await self._start_tool_async(parse_event)
         self._record_job_spawn_turn(job_id, task)
@@ -454,6 +473,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         native_mode: bool = False,
     ) -> None:
         """Handle a SubAgentCallEvent: wrap in backgroundify and track."""
+        if not self.config.background_jobs:
+            parse_event.args["run_in_background"] = False
         parse_event = await run_pre_subagent_dispatch(self, parse_event, controller)
         if parse_event is None:
             return
@@ -706,11 +727,12 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if value not in (None, "", [], {}):
                 reasoning_metadata[key] = value
         if reasoning_metadata:
-            reasoning_metadata["turn_index"] = self._turn_index
-            reasoning_metadata["branch_id"] = self._branch_id
+            turn_index, branch_id, _ = output_turn(self)
+            reasoning_metadata["turn_index"] = turn_index
+            reasoning_metadata["branch_id"] = branch_id
             self.output_router.notify_activity(
                 "assistant_reasoning",
-                f"turn {self._turn_index} assistant reasoning",
+                f"turn {turn_index} assistant reasoning",
                 metadata=reasoning_metadata,
             )
 
@@ -744,8 +766,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # Emit usage before processing_end so readers can bind it to this turn.
         accum = getattr(self, "_turn_usage_accum", None)
         if isinstance(accum, dict) and any(accum.values()):
+            turn_index, _, _ = output_turn(self)
             turn_usage = {
-                "turn_index": self._turn_index,
+                "turn_index": turn_index,
                 "prompt_tokens": accum.get("prompt_tokens", 0),
                 "completion_tokens": accum.get("completion_tokens", 0),
                 "cached_tokens": accum.get("cached_tokens", 0),
@@ -756,11 +779,18 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             self.output_router.notify_activity(
                 "turn_token_usage",
                 (
-                    f"turn {self._turn_index}: "
+                    f"turn {turn_index}: "
                     f"{accum.get('prompt_tokens', 0)} in, "
                     f"{accum.get('completion_tokens', 0)} out"
                 ),
                 metadata=turn_usage,
+            )
+
+        if self.plugins is not None:
+            await self.plugins.notify(
+                "on_turn_end",
+                event=event,
+                interrupted=bool((event.context or {}).get("interrupted_by_user")),
             )
 
         await self.output_router.emit(OutputEvent(type="processing_end"))

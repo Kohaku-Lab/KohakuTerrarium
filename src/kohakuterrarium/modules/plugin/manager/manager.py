@@ -560,7 +560,7 @@ class PluginManager(
         if not self._plugins:
             return
         for plugin in self._applicable_plugins():
-            if not hasattr(plugin, callback_name):
+            if not _has_override(plugin, callback_name):
                 continue
             start = time.perf_counter()
             try:

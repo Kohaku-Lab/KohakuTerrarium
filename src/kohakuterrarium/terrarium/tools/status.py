@@ -15,10 +15,10 @@ from kohakuterrarium.terrarium.tools.context import (
     compute_group,
 )
 from kohakuterrarium.terrarium.tools.common import (
-    ok,
     resolve_or_error,
     serialize_channel_history,
 )
+from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
 
 @register_builtin("group_status")
@@ -119,9 +119,9 @@ class GroupStatusTool(BaseTool):
             'touching it first (`group_channel(action="unwire"|'
             '"delete", …)`, `group_wire(action="remove", …)`) for a '
             "clean snapshot.\n\n"
-            "**Reading the snapshot.** Each creature carries a "
-            "`status` field — one of `not_started`, `idle`, `busy`, "
-            "`stopped`, `error` — plus `paused` / `killed` flags. "
+            "**Reading the snapshot.** Each member line gives its "
+            "status, one of `not_started`, `idle`, `busy`, `stopped`, "
+            "`error`, then `paused` / `killed` when set. "
             "`busy` means a controller turn is in flight (your dispatch "
             "queues rather than preempts); `idle` means the worker is "
             "ready for the next message; `paused` means it is warm but "
@@ -195,6 +195,7 @@ class GroupStatusTool(BaseTool):
             }
             if include_history and ch is not None:
                 entry["history"] = serialize_channel_history(ch, history_limit)
+                entry["history_total"] = len(getattr(ch, "history", []) or [])
             channels.append(entry)
 
         output_edges: list[dict[str, Any]] = []
@@ -223,7 +224,7 @@ class GroupStatusTool(BaseTool):
         if include_spawnable:
             result["spawnable"] = _list_spawnable_for_caller(gctx)
 
-        return ok(result)
+        return ToolResult(output=render_group_status(result), exit_code=0)
 
 
 def _list_spawnable_for_caller(gctx: GroupContext) -> list[dict[str, Any]]:

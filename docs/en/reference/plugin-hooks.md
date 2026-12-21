@@ -90,6 +90,8 @@ category, so each plugin can only narrow the catalog.
 
 - `allowed_tools: frozenset[str] | None` — `None` means unrestricted.
 - `allowed_subagents: frozenset[str] | None` — `None` means unrestricted.
+- `hidden_tools: frozenset[str]`: tools to hide by name. Unlike `allowed_tools`
+  it leaves every other tool alone, so use it to hide a plugin's own tool.
 
 The resulting catalog is intersected with renderer availability (tools
 declaring `requires_renderers` are hidden while no attached output reports
@@ -164,7 +166,9 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins. |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
+| `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |
+| `on_session_attach` | `async on_session_attach() -> None` | A session store is attached while the event loop runs (the engine may attach one after `start()`). |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | A direct task is promoted to background. |
 | `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | Before compaction. Return `False` to veto this compaction cycle. |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | After compaction finishes. |

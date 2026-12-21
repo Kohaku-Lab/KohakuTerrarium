@@ -153,7 +153,7 @@ applies are its own operating limits and are not imposed here; `context=<size>`
 (for example `context=872k` or `context=272000`) picks any smaller budget for
 KT's compaction threshold. The presets record the 1M window as
 `context_window`.
-GPT-6 Sol and GPT-6.1 Sol expose low through ultra reasoning; Luna stops at max.
+GPT-6 presets expose low through max reasoning.
 These are subscription controls, separate from direct OpenAI API settings.
 
 Existing aliases such as `sol` continue to resolve to their previous models;

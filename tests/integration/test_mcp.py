@@ -81,6 +81,8 @@ from kohakuterrarium.testing.mcp_http import bearer_mcp_server, closed_loopback_
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.logging import ColoredFormatter
 
+from tests.helpers.waiting import wait_until
+
 # ---------------------------------------------------------------------------
 # Real in-process stdio MCP servers — tiny FastMCP scripts spawned as
 # subprocesses by the real mcp SDK stdio transport. Two distinct servers
@@ -1008,6 +1010,10 @@ class TestMcpIntegration:
                 for m in agent.controller.conversation.get_messages()
             )
             assert "Hello, Kohaku!" in convo_text
+            await wait_until(
+                lambda: "CURRENT-GRAPH" not in agent.get_system_prompt(),
+                what="runtime-graph prompt refresh",
+            )
             prompt = agent.get_system_prompt()
             assert prompt.count("## Available MCP Tools") == 1
             assert (

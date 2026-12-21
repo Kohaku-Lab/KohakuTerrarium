@@ -23,6 +23,7 @@ of the sandbox plugin, see
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
 | [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
 | [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_event` | Blocks a tool call that keeps failing the same way. |
+| [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls. |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | Adds `show_app`: model-written HTML apps in the web UI. |
@@ -33,8 +34,10 @@ of the sandbox plugin, see
 Lower priority runs earlier on `pre_*` hooks. The order above is the
 default registration order.
 
-`repeat_guard`, `ui.apps` and `ui.declarative` are **on by default**; every
-other plugin starts off. `repeat_guard` adds no prompt text and no tool; the
+`persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on by
+default**; every other plugin starts off. `persistent` adds its prompt text
+and its tool only while the user has switched the mode on with `/persistent on`.
+`repeat_guard` adds no prompt text and no tool; the
 `ui.*` pair adds nothing until an attached client draws their renderer, so a
 headless creature gets no prompt or tool from them. Turn one off with an entry
 in `plugins:`:
@@ -343,6 +346,60 @@ plugins:
   - name: repeat_guard
     options:
       repeat_failures: 5   # 0 turns it off; `enabled: false` removes it
+```
+
+## `persistent`
+
+Persistent mode: the agent stays on its task across turns until the task is
+done, instead of stopping after each reply. On by default as a plugin; the
+mode itself is off until the user switches it on.
+Implementation: `src/kohakuterrarium/builtins/plugins/persistent/`.
+
+### Command
+
+| Command | Effect |
+|---|---|
+| `/persistent on` | Switch the mode on for the focused creature. |
+| `/persistent off` | Switch it off and drop every pending wake. |
+| `/persistent` or `/persistent status` | Show whether it is on, whether it is paused, and what is scheduled. |
+
+The mode has no option, no time limit and no turn limit. It applies only to
+the creature that received the command, and it is saved with the session.
+
+### Behaviour
+
+- **While off**: no prompt text, and `wake_later` is hidden from the model.
+- **While on**: a `## Persistent mode` section joins the system prompt and the
+  model gets `wake_later(seconds, note)`, a one-shot wake it schedules for
+  itself. Any number of wakes can be pending.
+- **A wake** opens a turn when it is due. It never cuts into a running turn:
+  it waits for the turn to end. A message from the user does not cancel
+  pending wakes.
+- **Runtime hint**: every wake message states the current time, how long the
+  mode has been on, the time since the last turn ended, every pending wake,
+  and each running background job with its running time. After a context
+  compaction the same status is pinned at the top of the context.
+- **Fallback wake**: when a turn ends with a background job still running and
+  no wake scheduled, the plugin wakes the agent after 30 minutes to check that
+  the work is still making progress. The interval is fixed. Nothing is stopped
+  automatically; the agent decides.
+- **Confirmation**: when a turn ends with no wake scheduled and no background
+  job running, the agent is asked once whether the task is finished. If it
+  answers without calling a tool, nothing more is scheduled until the next
+  turn. If it keeps working, it is asked again when that work ends.
+- **Interrupt**: interrupting the agent pauses the mode. Pending wakes are
+  kept and nothing fires until the user's next message, which resumes it. This
+  is the same rule a [goal](../guides/goal.md) follows.
+- **Resume**: on a resumed session the mode comes back as it was. A wake that
+  became due while the session was closed fires once the agent is running, and
+  its message says by how much it is overdue.
+
+### Example
+
+```yaml
+plugins:
+  - name: persistent
+    enabled: false   # removes the command and the tool for this creature
 ```
 
 ## `compact.auto`

@@ -7,6 +7,7 @@ Membership in ``_turn_dispatched_bg``, rather than current job status, closes a
 race where a completed job's queued follow-up still owns the emission.
 """
 
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.utils.logging import get_logger
 
@@ -52,14 +53,13 @@ class AgentOutputWiringMixin:
             return
 
         content = "".join(self._last_turn_text).strip() if publish_content else ""
-        # ``_turn_index`` is bumped at user-input arrival inside
-        # ``_process_event``; output wiring just reads the current value.
+        turn_index, _, _ = output_turn(self)
         try:
             await resolver.emit(
                 source=getattr(self, "_creature_id", self.config.name),
                 content=content,
                 source_event_type=trigger_event.type,
-                turn_index=self._turn_index,
+                turn_index=turn_index,
                 entries=entries,
             )
         except Exception as exc:

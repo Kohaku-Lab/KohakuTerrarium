@@ -192,8 +192,12 @@ side-effecting tool has a stable key to deduplicate against.
 A user interrupt is a deterministic engine fact, so the engine acts on
 it: the interrupted delivery is acknowledged with reason
 `user_interrupted`, the Drive moves to `paused` with the same status
-reason, and no readiness scan re-arms it. Pursuit resumes only through
-an explicit resume or wake by an authorized actor.
+reason, and no readiness scan re-arms it. The pause lasts until the
+user is back: the next turn the user opens on the assignee (a new
+message, an edit or a regenerate) moves the Drive back to `active` and
+delivers it again with reason `resume`, behind that turn. An explicit
+resume or wake by an authorized actor also ends it. A pause with any
+other reason, such as an explicit pause, is left alone.
 
 ### Recovery is honest about uncertainty
 
