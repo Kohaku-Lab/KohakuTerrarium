@@ -479,6 +479,22 @@ class TestToolVisibility:
         assert "read" not in visibility.allowed_tools
         assert "worker" not in visibility.allowed_subagents
 
+    def test_hidden_tools_hide_only_the_named_tools(self):
+        visibility = ToolVisibility(hidden_tools=frozenset({"wake_later"}))
+        assert visibility.is_unrestricted() is False
+        assert visibility.allows_tool("wake_later") is False
+        # A name the plugin never heard of stays visible, unlike an allow-list.
+        assert visibility.allows_tool("anything_else") is True
+        both = ToolVisibility(
+            allowed_tools=frozenset({"read", "bash"}), hidden_tools=frozenset({"bash"})
+        )
+        assert [both.allows_tool(n) for n in ("read", "bash", "grep")] == [
+            True,
+            False,
+            False,
+        ]
+        assert ToolVisibility().allows_tool("read") is True
+
     def test_is_frozen(self):
         visibility = ToolVisibility(allowed_tools=frozenset({"read"}))
         with pytest.raises(FrozenInstanceError):

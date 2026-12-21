@@ -179,7 +179,7 @@ class GroupChannelTool(BaseTool):
                 if result.error:
                     return err(
                         f"{action} stopped at {target.name!r} ({direction}): "
-                        f"{result.error} Applied before it: {json.dumps(done)}"
+                        f"{result.error} Applied before it: {json.dumps(done, ensure_ascii=False)}"
                     )
                 done.append(json.loads(result.output))
         return ok(

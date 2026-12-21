@@ -7,7 +7,7 @@ enable and disable choices across restarts.
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,11 +58,20 @@ class Skill:
 
 
 class SkillRegistry:
-    """Manage per-agent skills with last-wins registration and persisted toggles."""
+    """Manage per-agent skills with last-wins registration and persisted toggles.
 
-    def __init__(self, scratchpad: "Scratchpad | None" = None) -> None:
+    ``on_toggle`` runs after every ``enable`` / ``disable`` that found its skill.
+    """
+
+    def __init__(
+        self,
+        scratchpad: "Scratchpad | None" = None,
+        *,
+        on_toggle: Callable[[], None] | None = None,
+    ) -> None:
         self._skills: dict[str, Skill] = {}
         self._scratchpad = scratchpad
+        self._on_toggle = on_toggle
         self._restored: set[str] = set()
 
     def add(self, skill: Skill) -> None:
@@ -166,7 +175,8 @@ class SkillRegistry:
 
     def _save_toggle(self, skill: Skill) -> None:
         """Record one toggle, leaving skills never toggled to their defaults."""
-        if self._scratchpad is None:
-            return
-        states = {**self._saved_states(), skill.name: skill.enabled}
-        self._scratchpad.set(SCRATCHPAD_ENABLED_KEY, json.dumps(states))
+        if self._scratchpad is not None:
+            states = {**self._saved_states(), skill.name: skill.enabled}
+            self._scratchpad.set(SCRATCHPAD_ENABLED_KEY, json.dumps(states))
+        if self._on_toggle is not None:
+            self._on_toggle()

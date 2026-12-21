@@ -214,7 +214,7 @@ def _release_constraints(release_site: Path) -> list[str]:
     seen: set[str] = set()
     lines: list[str] = []
     for dist in importlib.metadata.distributions(path=[str(release_site)]):
-        name, version = dist.metadata["Name"], dist.version
+        name, version = dist.metadata.get("Name"), dist.metadata.get("Version")
         if not name or not version:
             continue
         key = re.sub(r"[-_.]+", "-", name).lower()

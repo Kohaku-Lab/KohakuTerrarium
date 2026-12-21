@@ -1376,9 +1376,18 @@ describe("chat store — slash commands", () => {
         "human",
       )
       expect(wsSend).not.toHaveBeenCalled()
+      // The channel's broadcast is the only row; no local user bubble is added.
+      expect(chat.messagesByTab["ch:team"]).toHaveLength(0)
+      chat._handleChannelMessage({
+        channel: "team",
+        sender: "human",
+        content: "hello team",
+        message_id: "m1",
+      })
       expect(chat.messagesByTab["ch:team"]).toHaveLength(1)
       expect(chat.messagesByTab["ch:team"][0]).toMatchObject({
-        role: "user",
+        role: "channel",
+        sender: "human",
         content: "hello team",
       })
     } finally {

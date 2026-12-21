@@ -46,6 +46,20 @@ def test_empty_body_still_exposes_known_directory():
     assert str(skill.base_dir) in skill.render_body()
 
 
+def test_every_successful_toggle_is_reported_after_it_is_stored():
+    seen = []
+    pad = Scratchpad()
+    registry = SkillRegistry(
+        pad, on_toggle=lambda: seen.append(pad.get(SCRATCHPAD_ENABLED_KEY))
+    )
+    registry.add(Skill("one", "", ""))
+    assert registry.disable("missing") is False
+    assert seen == []
+    registry.disable("one")
+    registry.enable("one")
+    assert seen == ['{"one": false}', '{"one": true}']
+
+
 def _registry(**defaults: bool) -> SkillRegistry:
     registry = SkillRegistry(Scratchpad())
     for name, enabled in defaults.items():

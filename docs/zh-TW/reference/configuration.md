@@ -38,6 +38,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `system_prompt_file` | str | `null` | 否 | Markdown prompt 檔路徑，相對於代理資料夾。會沿繼承鏈串接。 |
 | `prompt_context_files` | dict[str,str] | `{}` | 否 | Jinja 變數 → 檔案路徑；prompt 渲染時讀進來插入。 |
 | `tool_doc_mode` | str | `"dynamic"` | 否 | `brief` (只有名稱與描述，首次使用前需 `info`)、`standard` (再加完整參數 schema) 或 `full` (內聯使用層文件)。單一工具可用 `tools:` 項目的 `doc_mode` 覆寫。 |
+| `background_jobs` | bool | `true` | 否 | `false` 時所有工具與子代理呼叫都在前景執行：工具 schema 不再提供 `run_in_background`，傳入也會被忽略，提示詞也不再提及背景工作。由使用者移到背景的呼叫（從介面操作，或在呼叫執行期間送出訊息）不受影響。 |
 | `mcp_tool_listing` | str | `"compact"` | 否 | MCP 啟動 prompt 清單：`compact`（有界伺服器名稱 + instructions 第一個非空行摘要 + 探索指引；細節用 `mcp_list`）或 `full`（舊版完整列出 server / 工具 / 參數）。與 `tool_doc_mode` 獨立。 |
 | `include_tools_in_prompt` | bool | `true` | 否 | 是否納入自動生成的工具清單。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否納入框架提示 (工具呼叫語法、`info` / `read_job` / `jobs` / `wait` 指令範例)。 |
@@ -139,13 +140,15 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 | Provider | 標準路徑 | 說明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max\|ultra`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
+| Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh`。 |
 | OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 統一級距 `minimal\|low\|medium\|high`；只有少數幾個 model (Opus 4.7、GPT-5.x) 會認 `xhigh`。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會默默丟掉頂層 `reasoning_effort` / `service_tier`。Opus 4.7：`low\|medium\|high\|xhigh\|max`；Opus 4.6 / Sonnet 4.6：`low\|medium\|high\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
 
 Anthropic-via-OpenRouter (`claude-*-or`) preset 出廠已帶有 `extra_body.cache_control: {type: ephemeral}`；你在 `controller.extra_body` 行內寫的東西會深層合併疊在上面，可以關掉或替換它。
+
+原生 Anthropic provider 預設請求五分鐘的提示快取。設定 `extra_body.prompt_cache_ttl: 1h`，或在直連 Anthropic 的 preset 上選擇 `cache=1h`（例如 `claude-opus-5.5@cache=1h`），即可改為請求一小時的快取。一小時快取的寫入計費比五分鐘的高，所以適合經常閒置超過五分鐘後才繼續的 creature，不適合連續呼叫的 creature。
 
 ### Input
 

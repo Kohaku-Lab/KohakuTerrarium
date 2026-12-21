@@ -26,6 +26,7 @@ from kohakuterrarium.llm.anthropic.format import (
     finalize_block,
     is_anthropic_api_endpoint,
     looks_like_bearer_endpoint,
+    cache_marker,
     mark_last_cacheable_block,
     mark_system_cache,
     mark_tail_cache,
@@ -767,6 +768,33 @@ class TestCacheMarkers:
         ]
         out = mark_tail_cache(messages, slots=1)
         assert out[0]["content"][0]["cache_control"] == {"type": "ephemeral"}
+
+
+class TestCacheLifetime:
+    def test_no_lifetime_and_five_minutes_are_the_plain_marker(self):
+        assert cache_marker(None) == {"type": "ephemeral"}
+        assert cache_marker("5m") == {"type": "ephemeral"}
+
+    def test_one_hour_is_named_on_the_marker(self):
+        assert cache_marker("1h") == {"type": "ephemeral", "ttl": "1h"}
+
+    @pytest.mark.parametrize("lifetime", ["2h", "60m", "", 3600, True])
+    def test_an_unknown_lifetime_is_refused(self, lifetime):
+        with pytest.raises(ValueError, match="prompt_cache_ttl"):
+            cache_marker(lifetime)
+
+    def test_every_marker_carries_the_lifetime(self):
+        hour = {"type": "ephemeral", "ttl": "1h"}
+        assert mark_system_cache("sys", "1h")[0]["cache_control"] == hour
+        messages = [
+            {"role": "user", "content": "u1"},
+            {"role": "assistant", "content": [{"type": "text", "text": "a1"}]},
+        ]
+        out = mark_tail_cache(messages, 2, "1h")
+        assert [m["content"][0]["cache_control"] for m in out] == [hour, hour]
+        blocks = [{"type": "tool_result", "content": "x"}]
+        assert mark_last_cacheable_block(blocks, "1h") is True
+        assert blocks[0]["cache_control"] == hour
 
 
 # ── fix_anthropic_tool_block_pairing ─────────────────────────────

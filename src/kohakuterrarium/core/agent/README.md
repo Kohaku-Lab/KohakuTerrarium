@@ -31,6 +31,7 @@ agent/
 │   ├── input.py           input polling + startup trigger
 │   ├── pre_dispatch.py    pre-dispatch plugin chain
 │   ├── budget_recovery.py provider recovery hooks
+│   ├── startup_output.py  startup-trigger output coordinates
 │   └── output_wiring.py   turn-end output wiring
 ├── tools/                 tools as the agent sees them
 │   ├── dispatch.py        AgentToolsMixin       tool / sub-agent dispatch, completion

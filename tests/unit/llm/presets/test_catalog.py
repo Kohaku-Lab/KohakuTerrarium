@@ -236,14 +236,10 @@ class TestPresetsDataIntegrity:
             ("grok-subscription", "grok-4.7-build-fast-subscription"),
         } <= get_all_presets().keys()
 
-    def test_ultra_is_gpt6_only(self):
-        # ``ultra`` is a real wire value (Codex's ``ReasoningEffort`` serializes
-        # it, nothing rewrites it to max), but only GPT-6 honours it. The 5.6
-        # backend does not, so offering it there would only produce errors.
-        astra = PRESETS["gpt-6-astra"]["variation_groups"]["reasoning"]
-        assert astra["ultra"] == {"reasoning_effort": "ultra"}
-
-        for name in ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"):
+    def test_no_codex_preset_offers_ultra(self):
+        # ``ultra`` is a Codex client mode: its client sends another effort
+        # plus delegation instructions, so no preset offers it as an effort.
+        for name in ("gpt-6-astra", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"):
             group = PRESETS[name]["variation_groups"]["reasoning"]
             assert "ultra" not in group, name
             assert "max" in group, name
@@ -316,9 +312,8 @@ class TestPresetsDataIntegrity:
         assert preset["extra_body"]["websocket_mode"] is True
         assert set(preset["variation_groups"]) == {"reasoning", "speed"}
 
-        # Same shape as the 5.6 flagship it sits above, with two differences:
-        # GPT-6 defaults to the full window, and it is the only one that
-        # honours the ultra effort.
+        # Same shape as the 5.6 flagship it sits above, with one difference:
+        # GPT-6 defaults to the full window.
         sol = PRESETS["gpt-5.6-sol"]
         assert preset["max_context"] == 1_000_000
         assert sol["max_context"] == 400_000
@@ -326,7 +321,7 @@ class TestPresetsDataIntegrity:
         assert preset["context_window"] == sol["context_window"]
         assert set(preset["variation_groups"]["reasoning"]) == set(
             sol["variation_groups"]["reasoning"]
-        ) | {"ultra"}
+        )
 
     def test_mode_group_is_direct_api_only(self):
         # ``reasoning.mode = standard | pro`` is a Responses-API knob. The
@@ -547,3 +542,19 @@ class TestPackagePresetMerge:
         assert get_all_presets()[("py", "m2")]["model"] == "two"
         shutil.rmtree(packages / "a")
         assert ("px", "m1") not in get_all_presets()
+
+
+class TestAnthropicCacheLifetimeGroup:
+    def test_every_direct_anthropic_preset_offers_both_lifetimes(self):
+        direct = {n: d for n, d in PRESETS.items() if d.get("provider") == "anthropic"}
+        assert direct
+        for name, data in direct.items():
+            assert data["variation_groups"]["cache"] == {
+                "5m": {"extra_body.prompt_cache_ttl": "5m"},
+                "1h": {"extra_body.prompt_cache_ttl": "1h"},
+            }, name
+
+    def test_no_other_provider_offers_it(self):
+        for name, data in PRESETS.items():
+            if data.get("provider") != "anthropic":
+                assert "cache" not in data.get("variation_groups", {}), name

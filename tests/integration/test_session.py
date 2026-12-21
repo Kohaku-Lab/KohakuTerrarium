@@ -59,6 +59,7 @@ from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
 from kohakuterrarium.session.session import Session
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
@@ -96,7 +97,6 @@ from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
-from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
@@ -295,7 +295,7 @@ class TestSessionIntegration:
         )
         for name in ("muted", "tuned"):
             _install_kt_skill(name)
-        agent = Agent.from_path(config_path)
+        agent = Agent.from_path(config_path, pwd=str(tmp_path))
         assert "previous-source" in agent.skills.names()
         assert "`previous-source`" in agent.get_system_prompt()
         echo = _EchoTool()
@@ -492,6 +492,13 @@ class TestSessionIntegration:
             # Turning a tool off is saved to the store at once.
             assert agent.set_tool_enabled("echo", False) is True
             assert store.state["scribe:disabled_tools"] == '["echo"]'
+            # A skill toggle is persisted immediately, without another turn.
+            assert agent.skills.disable("previous-source") is True
+            await agent._session_output.drain()
+            toggled = json.loads(
+                store.load_scratchpad("scribe")[SCRATCHPAD_ENABLED_KEY]
+            )
+            assert toggled["previous-source"] is False
         finally:
             await agent.stop()
 
@@ -907,7 +914,7 @@ class TestSessionIntegration:
         resumed_agent.skills.disable("tuned")
         assert json.loads(
             resumed_agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY)
-        ) == {"muted": False, "tuned": False}
+        ) == {"muted": False, "previous-source": False, "tuned": False}
         # The saved tool switch is applied before the agent runs anything.
         assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs
@@ -943,6 +950,10 @@ class TestSessionIntegration:
             )
             # Scratchpad restored exactly.
             assert resumed_agent.session.scratchpad.get("project") == "terrarium"
+            restored_toggle = json.loads(
+                resumed_agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY)
+            )
+            assert restored_toggle["previous-source"] is False
             # Inline UI state came back from the recorded rows, and the
             # resumed agent still accepts edits for the same block.
             inline = resumed_agent.output_router.inline_ui

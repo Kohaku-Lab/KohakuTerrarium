@@ -5,6 +5,7 @@ registrations in stable name order. Current Drive records stay out of the system
 prompt and arrive through event projections or status tools instead.
 """
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
@@ -47,6 +48,17 @@ class DriveRuntimePromptPlugin(BasePlugin):
     def __init__(self, snapshot: EnabledRegistrySnapshot | None = None) -> None:
         super().__init__()
         self._snapshot = snapshot
+        self._on_user_turn: Callable[[], Awaitable[None]] | None = None
+
+    def set_user_turn_callback(
+        self, callback: Callable[[], Awaitable[None]] | None
+    ) -> None:
+        """Set what runs when a turn opens on the user's own input."""
+        self._on_user_turn = callback
+
+    async def on_event(self, event: Any) -> None:
+        if self._on_user_turn is not None and event.type == "user_input":
+            await self._on_user_turn()
 
     def set_snapshot(self, snapshot: EnabledRegistrySnapshot | None) -> None:
         """Replace the enabled-registration snapshot used for prompt content."""

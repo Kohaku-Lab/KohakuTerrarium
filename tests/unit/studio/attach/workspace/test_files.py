@@ -9,7 +9,9 @@ import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.workspace import files as wf
+from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.loop_witness import LoopWitness
+from tests.helpers.waiting import wait_until
 
 # ── pure helpers ────────────────────────────────────────────
 
@@ -181,6 +183,44 @@ class TestBrowseDirectories:
         assert "file.txt" not in names
 
 
+def _drive_letters(listing: dict) -> list[str]:
+    return [root["path"][0] for root in listing["roots"]]
+
+
+class TestBrowseDirectoriesWithSlowDrives:
+    @pytest.mark.parametrize("stuck_path", [None, "X:/"])
+    async def test_stuck_drive_leaves_other_requests_alone(self, tmp_path, stuck_path):
+        (tmp_path / "sub").mkdir()
+        with FakeDrives("CD", stuck="X") as drives:
+            waiting = asyncio.create_task(wf.browse_directories(stuck_path))
+            await wait_until(lambda: "X" in drives.looks, what="a look at X:")
+            out = await wf.browse_directories(str(tmp_path))
+            assert drives.still_stuck
+            assert [d["name"] for d in out["directories"]] == ["sub"]
+        await asyncio.gather(waiting, return_exceptions=True)
+
+    async def test_other_drives_are_listed_while_one_is_stuck(self):
+        with FakeDrives("CD", stuck="X") as drives:
+            out = await wf.browse_directories(None)
+            assert drives.still_stuck
+        assert set("CD") <= set(_drive_letters(out))
+        assert all(root["type"] == "directory" for root in out["roots"])
+
+    async def test_one_broken_drive_does_not_hide_the_others(self):
+        with FakeDrives("CD", broken="L"):
+            out = await wf.browse_directories(None)
+        assert _drive_letters(out) == ["C", "D"]
+
+    async def test_browsing_a_folder_looks_at_no_drive(self, tmp_path):
+        with FakeDrives("CD", empty="E") as drives:
+            await wf.browse_directories(None)
+            drives.looks.clear()
+            out = await wf.browse_directories(str(tmp_path))
+            assert drives.looks == []
+        assert _drive_letters(out) == ["C", "D"]
+        assert out["current"]["path"] == str(tmp_path)
+
+
 class TestReadFile:
     async def test_not_found(self, tmp_path):
         with pytest.raises(HTTPException) as exc:
@@ -290,16 +330,6 @@ class TestMakeDirectory:
         assert out["success"]
         assert new_dir.is_dir()
         assert not (cwd / "file:").exists()
-
-
-# ── _list_browse_roots ─────────────────────────────────────
-
-
-class TestListBrowseRoots:
-    def test_returns_paths(self):
-        out = wf._list_browse_roots()
-        assert out
-        assert all(isinstance(p, Path) for p in out)
 
 
 class TestFilesystemWorkRunsOffTheLoop:

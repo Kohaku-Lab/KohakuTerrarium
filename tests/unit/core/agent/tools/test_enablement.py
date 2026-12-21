@@ -85,6 +85,7 @@ async def _agent(tmp_path, *, responses=("ok",), tool_format="bracket", tools=No
         _cfg(tmp_path, tool_format),
         llm=llm,
         tools=tools if tools is not None else [_Probe(), _Probe("other")],
+        pwd=str(tmp_path),
     )
     return agent, llm
 

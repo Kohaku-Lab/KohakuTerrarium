@@ -728,7 +728,47 @@ function _pathMatches(path, selected, beforeTurn = Infinity) {
   return true
 }
 
+// Answers derived from one cached event array, kept until it is replaced or changes length.
+const _eventAnswers = new WeakMap()
+const EVENT_ANSWER_LIMIT = 64
+
+/** ``compute()`` for ``key``, computed once per cached event array. */
+function _answerForEvents(events, key, compute) {
+  if (!Array.isArray(events)) return compute()
+  let cache = _eventAnswers.get(events)
+  if (!cache || cache.length !== events.length) {
+    cache = { length: events.length, answers: new Map() }
+    _eventAnswers.set(events, cache)
+  }
+  if (cache.answers.has(key)) return cache.answers.get(key)
+  const answer = compute()
+  if (cache.answers.size >= EVENT_ANSWER_LIMIT) cache.answers.clear()
+  cache.answers.set(key, answer)
+  return answer
+}
+
+/** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
+  const key = `ancestors:${turnIndex}:${branchId}:${JSON.stringify(view || {})}:${JSON.stringify(fallbackPath || [])}`
+  return _answerForEvents(events, key, () =>
+    _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath),
+  )
+}
+
+/** The highest branch id recorded for ``turnIndex``, or 0. */
+function _latestRecordedBranch(events, turnIndex) {
+  return _answerForEvents(events, `latest:${turnIndex}`, () => {
+    let latest = 0
+    for (const evt of events) {
+      if (evt?.turn_index === turnIndex && typeof evt?.branch_id === "number") {
+        if (evt.branch_id > latest) latest = evt.branch_id
+      }
+    }
+    return latest
+  })
+}
+
+function _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
   const parentPaths = _indexParentPaths(events || [])
   const selected = _resolveSelectedBranches(events || [], parentPaths, view)
   const anchor = events?.find(
@@ -985,6 +1025,17 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // rebuilds reuse component instances. Falls back to the positional
   // form for synthetic events without an event_id.
   let curEventKey = null
+  // Turn and branch of the event being replayed; an assistant row belongs to
+  // those of the event that opens it. Explicitly undefined outside any turn,
+  // because paged replay merges into stable rows.
+  let curEventTurn = { turnIndex: undefined, branchId: undefined }
+  // Untagged output after a user turn shows after that turn's selected branch.
+  let lastUserTurn = 0
+  const untaggedTurn = new WeakMap()
+
+  function markUntagged(row) {
+    if (curEventTurn.turnIndex === undefined && lastUserTurn) untaggedTurn.set(row, lastUserTurn)
+  }
 
   function stableId(prefix) {
     return prefix + (curEventKey ?? String(result.length))
@@ -1027,9 +1078,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         parts: [],
         timestamp: "",
         _historyKeys: [],
+        ...curEventTurn,
       }
       result.push(cur)
       _rowOfPart.set(cur, cur)
+      markUntagged(cur)
     }
     return cur
   }
@@ -1286,6 +1339,13 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       completedJobs.add(jobId)
     }
     curEventKey = evt._history_key ?? (typeof evt.event_id === "number" ? `e${evt.event_id}` : null)
+    curEventTurn = {
+      turnIndex: evt.turn_index > 0 ? evt.turn_index : undefined,
+      branchId: evt.branch_id > 0 ? evt.branch_id : undefined,
+    }
+    if ((t === "user_input" || t === "user_message") && evt.turn_index > 0) {
+      lastUserTurn = evt.turn_index
+    }
 
     // Skip events on a non-selected branch of their turn (siblings of
     // regen / edit+rerun stay on disk for the <1/N> navigator but
@@ -1440,9 +1500,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         parts: [],
         timestamp: "",
         _historyKeys: [],
+        ...curEventTurn,
       }
       result.push(cur)
       _rowOfPart.set(cur, cur)
+      markUntagged(cur)
       addHistoryKey(cur, evt)
     } else if (t === "text" || t === "text_chunk") {
       // text_chunk is the Wave C per-chunk streaming format; replay
@@ -1956,12 +2018,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   }
 
   // Walk events grouped to result messages by turn so each rendered
-  // user / assistant bubble can be tagged with the right turn_index.
+  // user bubble can be tagged with the right turn_index.
   // Dedup user_input + user_message — the renderer only emits one
   // role=user message per (turn, branch).
   const userTurnsForResult = []
-  const assistantTurnsForResult = []
-  const assistantBranchesForResult = []
   const seenUserKey = new Set()
   for (const evt of events) {
     const eid = evt?.event_id
@@ -1974,9 +2034,6 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (seenUserKey.has(key)) continue
       seenUserKey.add(key)
       userTurnsForResult.push(ti)
-    } else if (evt.type === "processing_end") {
-      assistantTurnsForResult.push(ti)
-      assistantBranchesForResult.push(typeof bi === "number" ? bi : null)
     }
   }
 
@@ -2034,7 +2091,6 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   }
 
   let userMsgIdx = 0
-  let assistantMsgIdx = 0
   for (const [index, msg] of result.entries()) {
     if (msg.role === "user") {
       if (msg.injectedMidTurn) continue
@@ -2052,18 +2108,30 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         _syncUserNav(msg, ti)
       }
     } else if (msg.role === "assistant") {
-      const ti = assistantTurnsForResult[assistantMsgIdx]
-      const bi = assistantBranchesForResult[assistantMsgIdx]
-      assistantMsgIdx += 1
-      if (typeof ti === "number") {
-        msg.turnIndex = ti
-        if (typeof bi === "number") msg.branchId = bi
-      }
       _syncAssistantNav(msg, msg.parts?.length > 0)
     } else if (msg.role === "error") {
       msg.isResponse = _errorOwnsResponse(result, index, msg.turnIndex, msg.branchId)
       _syncAssistantNav(msg, msg.isResponse)
     }
+  }
+
+  for (let i = 0; i < result.length; ) {
+    const anchor = untaggedTurn.get(result[i])
+    let at = -1
+    if (anchor != null)
+      for (let j = 0; j < result.length; j++) if (result[j].turnIndex === anchor) at = j
+    if (anchor == null || at <= i) {
+      i += 1
+      continue
+    }
+    let end = i + 1
+    while (end < result.length && !(result[end].turnIndex > 0)) end += 1
+    const segment = result.splice(i, end - i)
+    at = -1
+    for (let j = 0; j < result.length; j++) if (result[j].turnIndex === anchor) at = j
+    const insertAt = at < 0 ? i : at + 1
+    result.splice(insertAt, 0, ...segment)
+    i = insertAt + segment.length
   }
 
   return {
@@ -3127,6 +3195,11 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
+      if (tab.startsWith("ch:")) {
+        // The channel's own broadcast shows the message; no local row is added.
+        await terrariumAPI.sendToChannel(this._instanceGraphId, tab.slice(3), contentParts, "human")
+        return
+      }
       const normalized = normalizeMessageContent(contentParts)
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
@@ -3155,32 +3228,19 @@ const _chatStoreOptions = {
         this._addMsg(tab, msg)
       }
 
-      if (tab.startsWith("ch:")) {
-        const chName = tab.slice(3)
-        try {
-          await terrariumAPI.sendToChannel(this._instanceGraphId, chName, contentParts, "human")
-        } catch (err) {
-          if (isProjectMovePendingError(err)) {
-            this._removeUnacceptedInput(tab, eventId)
-            throw err
-          }
-          console.error("Channel send failed:", err)
-        }
-      } else {
-        const target = tab
-        const payload = { type: "input", target, content: contentParts, event_id: eventId }
-        const branchView = this.branchViewByTab[tab]
-        if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
-          payload.branch_view = { ...branchView }
-        this._ws.send(JSON.stringify(payload))
-        _rememberSentInput(this, eventId)
-        this._capturePendingBranchPath(target, payload.branch_view)
-        // Flip processing optimistically — the backend's
-        // processing_start event will confirm it; this ensures the
-        // indicator and interrupt button appear immediately on the
-        // correct tab even before the first chunk arrives.
-        this.processingByTab[target] = true
-      }
+      const target = tab
+      const payload = { type: "input", target, content: contentParts, event_id: eventId }
+      const branchView = this.branchViewByTab[tab]
+      if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
+        payload.branch_view = { ...branchView }
+      this._ws.send(JSON.stringify(payload))
+      _rememberSentInput(this, eventId)
+      this._capturePendingBranchPath(target, payload.branch_view)
+      // Flip processing optimistically — the backend's
+      // processing_start event will confirm it; this ensures the
+      // indicator and interrupt button appear immediately on the
+      // correct tab even before the first chunk arrives.
+      this.processingByTab[target] = true
     },
 
     _removeUnacceptedInput(tab, eventId) {
@@ -4916,12 +4976,7 @@ const _chatStoreOptions = {
       // for this turn IS what the user sees by default.
       const cached = this.eventsByTab[tab]
       if (cached) {
-        let latest = 0
-        for (const evt of cached) {
-          if (evt?.turn_index === ft && typeof evt?.branch_id === "number") {
-            if (evt.branch_id > latest) latest = evt.branch_id
-          }
-        }
+        const latest = _latestRecordedBranch(cached, ft)
         if (latest > 0) return latest === fb
       }
       return true

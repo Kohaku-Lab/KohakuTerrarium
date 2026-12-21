@@ -21,6 +21,7 @@ from kohakuterrarium.core.tools.gate import (
     visible_tool_names,
 )
 from kohakuterrarium.modules.plugin.base import ToolVisibility
+from kohakuterrarium.modules.plugin.tool_visibility import merge_visibility
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 
 
@@ -118,6 +119,19 @@ class TestRendererVisibility:
 
 
 class TestVisibleCatalog:
+    def test_hidden_tools_survive_the_merge_and_hide_the_name(self):
+        plugin = ToolVisibility(hidden_tools=frozenset({"read"}))
+        got = visible_catalog(_registry(), _Plugins(plugin), _Router({"kt.app": 1}))
+        assert got.hidden_tools == frozenset({"read"})
+        assert got.allowed_tools == frozenset({"read", "show_app"})
+        assert visible_tool_names(_registry(), got) == ["show_app"]
+        merged = merge_visibility(
+            ToolVisibility(hidden_tools=frozenset({"a"})),
+            ToolVisibility(hidden_tools=frozenset({"b"})),
+        )
+        assert merged.hidden_tools == frozenset({"a", "b"})
+        assert merged.allowed_tools is None
+
     def test_plugin_visibility_alone_when_no_tool_is_gated(self):
         plugin = ToolVisibility(allowed_tools=frozenset({"read"}))
         reg = _registry()

@@ -370,7 +370,11 @@ class TestMCPServer:
                     == 0
                 )
                 code, collision = cli("start")
-                assert code == 1 and "unavailable" in collision["error"]
+                assert code == 1
+                if collision["state"] == "starting":
+                    # A slow supervisor outlives --wait before it reaches the port.
+                    collision = settled(lambda s: s["state"] != "starting")
+                assert "unavailable" in collision["error"]
             tunnel_log = store.directory / "tunnel.log"
             tunnel_log.mkdir()
             (home / "http").write_text(

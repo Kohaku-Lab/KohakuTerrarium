@@ -679,6 +679,25 @@ class TestNativeMode:
         assert result.success is True
         assert llm.request_tools[0] == ["echo"]
 
+        class _Hides(BasePlugin):
+            name = "hides"
+
+            def get_tool_visibility(self, context):
+                return ToolVisibility(hidden_tools=frozenset({"echo", "absent"}))
+
+        hiding = PluginManager()
+        hiding.register(_Hides())
+        llm = _CaptureLLM()
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo", "failtool"], max_turns=5),
+            _registry(echo, fail),
+            llm,
+            tool_format="native",
+            plugin_manager=hiding,
+        )
+        await sa.run("native task")
+        assert llm.request_tools[0] == ["failtool"]
+
     async def test_native_same_name_tool_calls_keep_own_results(self):
         # Regression: several calls to the SAME tool in one turn must each
         # receive their own result and preview; the old first-prefix-match

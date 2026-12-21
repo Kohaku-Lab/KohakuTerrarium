@@ -103,6 +103,32 @@ async def test_lifecycle_independent_search_and_cross_turn_navigation(session):
     )
 
 
+async def test_a_message_sent_mid_turn_is_found_and_shown_in_its_place(session):
+    store, ctx = session
+
+    def append(kind, **data):
+        return store.append_event("alice", kind, data)
+
+    append("user_input", content="OPENING_REQUEST")
+    append("tool_call", name="bash", args={"command": "FIRST_CALL"})
+    append("user_input_injected", content="MIDTURN_NOTE", pending_id="c_1")
+    append("tool_result", name="bash", output="FIRST_RESULT_OUTPUT_TEXT")
+    append("text_chunk", content="CLOSING_REPLY")
+    append("processing_end")
+    hit = await find(ctx, "MIDTURN_NOTE")
+    assert "MIDTURN_NOTE" in await invoke(ctx, anchor=hit, before=0, after=0)
+    for scope in ("selected", "raw"):
+        around = await invoke(
+            ctx, anchor=await find(ctx, "FIRST_CALL"), before=1, after=2, scope=scope
+        )
+        assert (
+            around.index("OPENING_REQUEST")
+            < around.index("FIRST_CALL")
+            < around.index("MIDTURN_NOTE")
+            < around.index("FIRST_RESULT_OUTPUT_TEXT")
+        )
+
+
 async def test_selected_view_switch_and_raw_navigation(session):
     store, ctx = session
     for branch, marker in ((1, "EARLIER"), (2, "LATEST")):

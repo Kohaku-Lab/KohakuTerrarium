@@ -247,6 +247,8 @@ Mutate a user message and replay from that point.
   (used by the web UI) stops the running turn, cancels a running
   compaction and the jobs started by the replaced turns, then reruns
   ahead of queued input; jobs from earlier turns keep running.
+- In both modes, input that arrives while the rerun is being prepared waits
+  until the rerun finishes, then runs in a later turn.
 - A refused history mutation returns 409 with
   `detail: {"code", "message"}`; other conflicts keep a string `detail`.
 
@@ -685,6 +687,11 @@ Query params: `path` (optional).
 
 Response:
 `{"current": {...}, "parent": str|null, "roots": [...], "directories": [...]}`.
+
+On Windows, `roots` are the assigned drives. Without `path`, each drive is
+checked and gets up to one second to answer: a drive that is not ready or has no
+medium is left out, and one that has not answered yet is still listed. With
+`path`, only that directory is read, and `roots` reflects earlier checks.
 
 ### `GET /api/files/read`
 

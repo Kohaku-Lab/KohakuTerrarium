@@ -175,6 +175,9 @@ class AgentRuntimeToolsMixin:
         leaking a spawn-turn entry nothing will ever clean up."""
         if not hasattr(self, "_job_spawn_turn"):
             return
+        startup = getattr(self, "_startup_output", None)
+        if startup is not None:
+            startup.job_started(job_id)
         executor = getattr(self, "executor", None)
         manager = getattr(self, "subagent_manager", None)
         tracked = (

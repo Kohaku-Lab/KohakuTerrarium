@@ -184,7 +184,7 @@ def script_handle(monkeypatch) -> _ScriptHandle:
 
 @pytest.fixture
 def make_agent(script_handle, tmp_path):
-    """Build a real Agent in text (bracket) mode with stub I/O."""
+    """Build a real Agent in text (bracket) mode with stub I/O in ``tmp_path``."""
 
     def _build(
         *,
@@ -209,7 +209,7 @@ def make_agent(script_handle, tmp_path):
             tools=[],
             ephemeral=False,
         )
-        agent = Agent(cfg)
+        agent = Agent(cfg, pwd=str(tmp_path))
         recorder = OutputRecorder()
         agent.output_router.default_output = recorder
         agent._recorder = recorder
@@ -311,7 +311,7 @@ class TestCommandsIntegration:
         assert "## Behavior" in joined
 
     async def test_info_resolves_subagent_and_unknown(
-        self, make_agent, tmp_path
+        self, make_agent, tmp_path, monkeypatch
     ) -> None:
         """One turn: a builtin *subagent* skill resolves, a runtime
         *procedural skill* resolves through the SkillRegistry fallback,
@@ -324,6 +324,16 @@ class TestCommandsIntegration:
         case (unknown target) is the bug we'd most likely introduce, so
         it is asserted explicitly.
         """
+        # Skills in the directory pytest starts from stay out of every count below.
+        launch_dir = tmp_path / "launch"
+        local_skill = launch_dir / ".kt/skills/local-probe/SKILL.md"
+        local_skill.parent.mkdir(parents=True)
+        local_skill.write_text(
+            "---\nname: local-probe\ndescription: Unrelated helper\n---\nLOCAL-BODY\n",
+            encoding="utf-8",
+        )
+        monkeypatch.chdir(launch_dir)
+
         explore_body = _read_builtin_skill_body("subagents", "explore")
         # explore.md ships with `tags: [search, exploration, analysis]`.
         expected_explore = "Tags: search, exploration, analysis\n\n" + explore_body

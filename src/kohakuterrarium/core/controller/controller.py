@@ -111,11 +111,9 @@ def _schema_allowed(
     name: str, subagent_names: set[str], visibility: ToolVisibility
 ) -> bool:
     """Check one schema name against the applicable visibility category."""
-    allowed = (
-        visibility.allowed_subagents
-        if name in subagent_names
-        else visibility.allowed_tools
-    )
+    if name not in subagent_names:
+        return visibility.allows_tool(name)
+    allowed = visibility.allowed_subagents
     return allowed is None or name in allowed
 
 
@@ -139,6 +137,7 @@ class ControllerConfig:
     # either half of such an orphaned exchange.
     sanitize_orphan_tool_calls: bool = True
     tool_doc_mode: str = DEFAULT_DOC_MODE
+    background_jobs: bool = True
 
 
 @dataclass
@@ -301,7 +300,9 @@ class Controller:
     def _get_native_tool_schemas(self) -> "list[ToolSchema]":
         """Build callable schemas, applying the visible tool catalog."""
         schemas = build_tool_schemas(
-            self.registry, tool_doc_mode=self.config.tool_doc_mode
+            self.registry,
+            tool_doc_mode=self.config.tool_doc_mode,
+            background_jobs=self.config.background_jobs,
         )
         visibility = self._get_tool_visibility()
         if visibility is None:
@@ -319,9 +320,9 @@ class Controller:
         :func:`build_provider_native_tools`."""
         tools = build_provider_native_tools(self.registry)
         visibility = self._get_tool_visibility()
-        if visibility is None or visibility.allowed_tools is None:
+        if visibility is None:
             return tools
-        return [tool for tool in tools if tool.tool_name in visibility.allowed_tools]
+        return [tool for tool in tools if visibility.allows_tool(tool.tool_name)]
 
     def _setup_system_prompt(self) -> None:
         """Setup initial system prompt."""

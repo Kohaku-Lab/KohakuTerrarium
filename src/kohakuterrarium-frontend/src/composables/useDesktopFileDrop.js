@@ -21,8 +21,10 @@ export function appendDroppedPaths(draft, paths) {
 
 /**
  * Put dropped paths in place of the draft's ``start``..``end`` selection, or
- * append them when there is no valid selection. Returns the new text and the
- * caret position just after the inserted paths.
+ * append them when there is no valid selection. The paths sit on their own
+ * lines: a line break is added before and after them when the neighbouring
+ * text would otherwise touch. Returns the new text and the caret position
+ * just after the inserted paths, before a trailing line break.
  */
 export function insertDroppedPaths(draft, paths, start, end) {
   const added = formatDroppedPaths(paths)
@@ -36,7 +38,14 @@ export function insertDroppedPaths(draft, paths, start, end) {
     const text = appendDroppedPaths(draft, paths)
     return { text, caret: text.length }
   }
-  return { text: draft.slice(0, start) + added + draft.slice(end), caret: start + added.length }
+  const before = draft.slice(0, start)
+  const after = draft.slice(end)
+  const lead = before && !before.endsWith("\n") ? "\n" : ""
+  const tail = after && !after.startsWith("\n") ? "\n" : ""
+  return {
+    text: `${before}${lead}${added}${tail}${after}`,
+    caret: start + lead.length + added.length,
+  }
 }
 
 function insideElement(element, x, y) {

@@ -846,3 +846,17 @@ jobs:
             echo "pruning ${tag}"
             gh release delete "${tag}" --cleanup-tag --yes -R "${GITHUB_REPOSITORY}"
           done
+
+  # ── Android nightly (signed APK + AAB, added to the nightly release) ──
+  # A formal release builds Android from its tag push instead. This runs
+  # after the release exists and does not gate it.
+  build-android-nightly:
+    if: ${{ !inputs.dry_run && needs.meta.outputs.channel == 'nightly' }}
+    needs: [meta, github-release]
+    uses: ./.github/workflows/android.yml
+    with:
+      ref: ${{ needs.meta.outputs.sha }}
+      version: ${{ needs.meta.outputs.version }}
+      sign: true
+      release_tag: ${{ needs.meta.outputs.tag }}
+    secrets: inherit

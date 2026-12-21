@@ -69,6 +69,7 @@ class AgentStartupMixin:
         # The single event consumer starts last: events queued while the
         # modules above were loading are processed with every module ready.
         self._consumer_resume.set()
+        self._consumer_quiescent.set()
         self._consumer_task = asyncio.create_task(
             self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
         )
@@ -96,7 +97,7 @@ class AgentStartupMixin:
             )
 
     def _wire_trigger_notifications(self) -> None:
-        """Wire trigger fired notifications to the output router."""
+        """Stage a notice per fired trigger, shown when a turn claims its event."""
 
         def _on_trigger_fired(trigger_id, event):
             ctx = event.context or {}
@@ -104,10 +105,10 @@ class AgentStartupMixin:
             sender = ctx.get("sender", "")
             raw_content = ctx.get("raw_content", "")
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
-            self.output_router.notify_activity(
-                "trigger_fired",
+            self._stage_trigger_notice(
+                event,
                 detail,
-                metadata={
+                {
                     "trigger_id": trigger_id,
                     "ui_name": getattr(
                         self.trigger_manager.get_trigger(trigger_id), "ui_name", ""

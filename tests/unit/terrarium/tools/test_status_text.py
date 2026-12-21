@@ -1,0 +1,161 @@
+"""The text report ``group_status`` returns."""
+
+from kohakuterrarium.terrarium.tools.status_text import render_group_status
+
+
+def _member(cid, **over):
+    base = {
+        "creature_id": cid,
+        "name": cid,
+        "status": "idle",
+        "paused": False,
+        "killed": False,
+        "is_privileged": False,
+        "in_my_graph": True,
+        "parent_id": None,
+        "graph_id": "g1",
+        "listen_channels": [],
+        "send_channels": [],
+    }
+    return {**base, **over}
+
+
+def _snapshot(**over):
+    base = {
+        "graph_id": "g1",
+        "self": {"creature_id": "root", "name": "root", "is_privileged": True},
+        "creatures": [_member("root", is_privileged=True)],
+        "channels": [],
+        "output_edges": [],
+    }
+    return {**base, **over}
+
+
+def test_a_lone_member_reports_only_what_is_set():
+    assert render_group_status(_snapshot()) == (
+        "Group g1. You are root (privileged).\n\n"
+        "## Members (1)\n"
+        "- root (you): idle, privileged\n"
+        "    listens: (none) | sends: (none)\n\n"
+        "## Channels (0)\n"
+        "(none)"
+    )
+
+
+def test_member_lines_carry_flags_parents_ids_and_foreign_graphs():
+    text = render_group_status(
+        _snapshot(
+            creatures=[
+                _member("root", is_privileged=True, send_channels=["tasks"]),
+                _member(
+                    "c_1",
+                    name="coder",
+                    status="busy",
+                    parent_id="root",
+                    listen_channels=["tasks", "chat"],
+                ),
+                _member("rev", paused=True, killed=True, parent_id="c_1"),
+                _member("far", in_my_graph=False, graph_id="g2", parent_id="gone"),
+            ]
+        )
+    )
+    assert "## Members (4)" in text
+    assert "- root (you): idle, privileged\n    listens: (none) | sends: tasks" in text
+    assert "- coder [c_1]: busy, child of you\n    listens: tasks, chat" in text
+    assert "- rev: idle, paused, killed, child of coder [c_1]" in text
+    assert "- far: idle, child of gone, other graph g2" in text
+
+
+def test_an_unprivileged_caller_is_not_called_privileged():
+    text = render_group_status(
+        _snapshot(self={"creature_id": "root", "name": "root", "is_privileged": False})
+    )
+    assert text.startswith("Group g1. You are root.\n")
+
+
+def test_channels_name_their_members_and_description():
+    text = render_group_status(
+        _snapshot(
+            creatures=[_member("root"), _member("c_1", name="coder")],
+            channels=[
+                {
+                    "name": "tasks",
+                    "description": "Work items.",
+                    "senders": ["root"],
+                    "listeners": ["c_1", "left"],
+                },
+                {"name": "idle", "description": "", "senders": [], "listeners": []},
+            ],
+        )
+    )
+    assert (
+        "## Channels (2)\n"
+        "- tasks: root → coder [c_1], left\n"
+        "    Work items.\n"
+        "- idle: (none) → (none)"
+    ) in text
+    # No history was asked for, so the section is absent rather than empty.
+    assert "## Recent messages" not in text
+
+
+def test_output_wiring_lists_options_and_the_id_removal_needs():
+    edges = [
+        {"from": "root", "to": "bob", "with_content": True, "id": "wire_1"},
+        {
+            "from": "bob",
+            "to": "root",
+            "with_content": False,
+            "allow_self_trigger": True,
+            "prompt": "x",
+        },
+    ]
+    text = render_group_status(_snapshot(output_edges=edges))
+    assert (
+        "## Output wiring (2)\n"
+        "- root → bob (with content) [wire_1]\n"
+        "- bob → root (ping only, self-trigger, custom prompt)"
+    ) in text
+    assert "## Output wiring" not in render_group_status(_snapshot())
+
+
+def test_messages_keep_their_text_and_mark_only_answered_ids():
+    channel = {
+        "name": "chat",
+        "description": "",
+        "senders": [],
+        "listeners": [],
+        "history_total": 14,
+        "history": [
+            {"message_id": "m1", "sender": "root", "content": "第一行\n第二行"},
+            {"message_id": "m2", "sender": "bob", "content": "ok", "reply_to": "m1"},
+            {"message_id": "m3", "sender": "bob", "content": {"k": "值"}},
+        ],
+    }
+    empty = {**channel, "name": "quiet", "history": [], "history_total": 0}
+    text = render_group_status(_snapshot(channels=[channel, empty]))
+    assert (
+        "## Recent messages\n"
+        "### chat (last 3 of 14)\n"
+        "[root #m1] 第一行\n"
+        "  第二行\n"
+        "[bob, reply to #m1] ok\n"
+        '[bob] {"k": "值"}\n'
+        "### quiet (last 0 of 0)\n"
+        "(none)"
+    ) in text
+
+
+def test_spawnable_is_listed_by_the_ref_a_spawn_takes():
+    text = render_group_status(
+        _snapshot(
+            spawnable=[
+                {"ref": "@pkg/creatures/swe", "name": "swe", "description": "Codes."},
+                {"ref": "", "name": "bare", "description": ""},
+            ]
+        )
+    )
+    assert text.endswith("## Spawnable (2)\n- @pkg/creatures/swe: Codes.\n- bare")
+    assert render_group_status(_snapshot(spawnable=[])).endswith(
+        "## Spawnable (0)\n(none)"
+    )
+    assert "## Spawnable" not in render_group_status(_snapshot())

@@ -27,31 +27,6 @@ class TestValidatePathError:
             monkeypatch.setattr(Path, "resolve", original_resolve)
 
 
-# ── _list_browse_roots platform branches ────────────────────
-
-
-class TestListBrowseRootsPlatform:
-    def test_windows_branch(self, monkeypatch):
-        # Force sys.platform = win32 and stub Path.exists so exactly the
-        # C: and D: drive letters "exist".
-        monkeypatch.setattr(wf.sys, "platform", "win32")
-
-        original_exists = Path.exists
-
-        def _exists(self):
-            return str(self).rstrip("/").rstrip("\\").upper() in {"C:", "D:"}
-
-        monkeypatch.setattr(Path, "exists", _exists)
-        try:
-            out = wf._list_browse_roots()
-            # The win32 branch must enumerate the existing drive roots —
-            # and only those.
-            drives = {str(p).rstrip("/\\").upper() for p in out}
-            assert drives == {"C:", "D:"}
-        finally:
-            monkeypatch.setattr(Path, "exists", original_exists)
-
-
 # ── _has_visible_children error ─────────────────────────────
 
 

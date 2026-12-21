@@ -7,6 +7,9 @@ import time
 
 import pytest
 
+from kohakuterrarium.core.agent.turn.startup_output import StartupOutput
+from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import (
@@ -471,6 +474,37 @@ class TestStreaming:
             assert tcs[0]["branch_id"] == 1
             # Recovered at construction — no new turn / processing event needed.
             assert not any(e.get("turn_index") == 3 for e in events)
+        finally:
+            store2.close()
+
+    async def test_text_of_a_crashed_startup_turn_is_recovered_outside_turns(
+        self, tmp_path
+    ):
+        path = str(tmp_path / "x.kohakutr")
+        agent = _FakeAgent(turn=2, branch=1)
+        store = SessionStore(path)
+        out = SessionOutput("alice", store, agent)
+        await out.on_processing_start()
+        await out.write_stream("answer")
+        await out.on_processing_end()
+        agent._startup_output = StartupOutput()
+        agent._startup_output.begin_turn(
+            [EventEnvelope(TriggerEvent(type=EventType.STARTUP))]
+        )
+        await out.on_processing_start()
+        await out.write_stream("crashed " + "x" * 600)
+        store.close()
+
+        store2 = SessionStore(path)
+        try:
+            await SessionOutput("alice", store2, _FakeAgent(turn=2, branch=1)).drain()
+            store2.flush()
+            places = [
+                (e["content"][:7], e.get("turn_index"), e.get("branch_id"))
+                for e in store2.get_events("alice")
+                if e["type"] == "text_chunk"
+            ]
+            assert places == [("answer", 2, 1), ("crashed", None, None)]
         finally:
             store2.close()
 
@@ -1916,6 +1950,95 @@ class TestWriteBehindQueue:
             assert len(evts) == 3
         finally:
             store.close()
+
+
+class _MutableScratchpad:
+    def __init__(self, data=None):
+        self.data = dict(data or {})
+
+    def to_dict(self):
+        return dict(self.data)
+
+
+class TestImmediateScratchpadSave:
+    async def test_save_scratchpad_persists_without_turn_end(self, tmp_path):
+        agent = _FakeAgent()
+        agent.session.scratchpad = _MutableScratchpad({"project": "now"})
+        store, out = _make(tmp_path, agent)
+        try:
+            out.save_scratchpad()
+            await out.drain()
+            assert store.load_scratchpad("alice") == {"project": "now"}
+        finally:
+            store.close(update_status=False)
+
+    async def test_rapid_saves_coalesce_to_one_write_and_latest_snapshot(
+        self, tmp_path
+    ):
+        agent = _FakeAgent()
+        pad = _MutableScratchpad({"n": "0"})
+        agent.session.scratchpad = pad
+        store, out = _make(tmp_path, agent)
+        entered, release = threading.Event(), threading.Event()
+        writes = []
+        original = store.save_state
+
+        def slow_save(name, **kwargs):
+            writes.append(kwargs["scratchpad"]["n"])
+            if len(writes) == 1:
+                entered.set()
+                assert release.wait(10)
+            original(name, **kwargs)
+
+        store.save_state = slow_save
+        try:
+            out.save_scratchpad()
+            assert await asyncio.to_thread(entered.wait, 10)
+            for i in range(1, 6):
+                pad.data["n"] = str(i)
+                out.save_scratchpad()
+            assert len(out._pending_writes) == 1
+            release.set()
+            await out.drain()
+            assert writes == ["0", "5"]
+            assert store.load_scratchpad("alice") == {"n": "5"}
+
+            pad.data["n"] = "after"
+            out.save_scratchpad()
+            await out.drain()
+            assert store.load_scratchpad("alice") == {"n": "after"}
+        finally:
+            release.set()
+            store.close(update_status=False)
+
+    async def test_toggle_during_turn_snapshot_is_not_overwritten(self, tmp_path):
+        agent = _FakeAgent()
+        pad = _MutableScratchpad({"skills.enabled": '{"alpha": true}'})
+        agent.session.scratchpad = pad
+        store, out = _make(tmp_path, agent)
+        entered, release = threading.Event(), threading.Event()
+        original_persist = out._persist_turn_snapshot
+
+        def slow_persist(*args):
+            entered.set()
+            assert release.wait(10)
+            original_persist(*args)
+
+        out._persist_turn_snapshot = slow_persist
+        try:
+            ending = asyncio.create_task(out.on_processing_end())
+            assert await asyncio.to_thread(entered.wait, 10)
+            pad.data["skills.enabled"] = '{"alpha": false}'
+            out.save_scratchpad()
+            release.set()
+            await ending
+            await out.drain()
+            saved = store.load_scratchpad("alice")["skills.enabled"]
+            assert saved == '{"alpha": false}'
+        finally:
+            release.set()
+            await out.drain()
+            store.close(update_status=False)
 
 
 class TestOpenTextAffinity:

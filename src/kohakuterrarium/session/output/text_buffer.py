@@ -20,16 +20,20 @@ _SLOT_SUFFIX = "open_text"
 def last_persisted_turn_branch(
     store: Any, prefix: str
 ) -> tuple[int | None, int | None, list[tuple[int, int]] | None]:
-    """Return turn, branch, and parent path from the latest indexed event.
+    """Return turn, branch, and parent path of the latest processing cycle.
 
     Recovered text must retain the interrupted turn rather than inherit the
-    resumed agent's already-advanced turn index.
+    resumed agent's already-advanced turn index. A cycle filed under no turn
+    gives ``None``; a log without cycles falls back to its latest indexed event.
     """
     try:
         events = store.get_events(prefix)
     except Exception:  # pragma: no cover - recovery must tolerate unavailable stores
         return None, None, None
-    for evt in reversed(events):
+    cycle = next(
+        (evt for evt in reversed(events) if evt.get("type") == "processing_start"), None
+    )
+    for evt in reversed(events) if cycle is None else (cycle,):
         ti = evt.get("turn_index")
         if isinstance(ti, int) and ti > 0:
             bi = evt.get("branch_id")

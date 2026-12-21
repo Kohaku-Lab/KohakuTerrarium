@@ -39,7 +39,7 @@ from tests.unit._fakes.package_backend import (
     kt_home,  # noqa: F401
 )
 
-CODEX_LEVELS = ("low", "medium", "high", "xhigh", "max", "ultra")
+CODEX_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 
 class TestModelFamily:
@@ -171,10 +171,9 @@ class TestSiblingInheritance:
             "high",
             "xhigh",
             "max",
-            "ultra",
         ]
-        assert draft["variation_groups"]["reasoning"]["ultra"] == {
-            "reasoning_effort": "ultra"
+        assert draft["variation_groups"]["reasoning"]["max"] == {
+            "reasoning_effort": "max"
         }
         assert draft["reasoning_effort"] == "xhigh"
 
@@ -231,7 +230,7 @@ class TestBuiltinReasoningFallback:
     @pytest.mark.parametrize(
         "model,group,key,forbidden",
         [
-            ("gpt-6.2-astra", "reasoning", "ultra", "websocket_mode"),
+            ("gpt-6.2-astra", "reasoning", "max", "websocket_mode"),
             ("GOOGLE/GEMINI-4-ARGON", "reasoning", "low", "cache_control"),
             ("qwen3.8-max-2026-11-01", "reasoning", "high", "cache_control"),
             ("mimo-v2.6-flash", "thinking", "off", None),
@@ -308,10 +307,10 @@ class TestBuiltinReasoningFallback:
             )
         )
         (row,) = catalog_rows("magic-pot", [DiscoveredModel("gpt-6-astra")])
-        assert "ultra" in row["reasoning_levels"]
+        assert "xhigh" in row["reasoning_levels"]
         assert row["preset"]["reasoning_effort"] == "max"
         entry = next(e for e in list_all() if e["name"] == "gpt-6-astra-custom")
-        assert "ultra" in entry["variation_groups"]["reasoning"]
+        assert "xhigh" in entry["variation_groups"]["reasoning"]
         # Default resolution keeps the user's saved reasoning_effort="max".
         assert (
             resolve_controller_llm({}, "magic-pot/gpt-6-astra-custom").reasoning_effort
@@ -824,7 +823,7 @@ class TestCatalogRowsAndSaved:
 
         No shipped preset exists for 6.3: the 6.2 sibling supplies the family
         fields (speed group, websocket_mode, 128k output, the 1M window), the
-        catalog's reported levels are kept in order (persistent included) and
+        catalog's reported levels are kept in order (a new one included) and
         its default_reasoning_level drives the draft default.
         """
         model = DiscoveredModel(
@@ -836,8 +835,7 @@ class TestCatalogRowsAndSaved:
                 "high",
                 "xhigh",
                 "max",
-                "ultra",
-                "persistent",
+                "extreme",
             ),
             default_reasoning_level="low",
         )
@@ -854,11 +852,10 @@ class TestCatalogRowsAndSaved:
             "high",
             "xhigh",
             "max",
-            "ultra",
-            "persistent",
+            "extreme",
         ]
         # A level the sibling never had still maps to the family wire shape.
-        assert groups["reasoning"]["persistent"] == {"reasoning_effort": "persistent"}
+        assert groups["reasoning"]["extreme"] == {"reasoning_effort": "extreme"}
 
     def test_reported_default_outside_the_group_falls_back(self):
         """A default the endpoint names but does not list is not applied."""

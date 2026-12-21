@@ -299,6 +299,6 @@ async def test_finished_operation_is_forgotten_after_the_retention_window():
     await asyncio.sleep(0)
     kept = coordinator.find(flight.operation)
     assert kept is flight and isinstance(kept.task.exception(), ValueError)
-    coordinator.RETAIN_SECONDS = 0.0
-    await asyncio.sleep(0.01)
+    # A window already over, whatever the clock's resolution.
+    coordinator.RETAIN_SECONDS = -1.0
     assert coordinator.find(flight.operation) is None

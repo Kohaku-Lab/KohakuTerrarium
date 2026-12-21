@@ -12,8 +12,10 @@ from typing import Any
 
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import format_events_for_context
+from kohakuterrarium.core.event_inbox import TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import coalesce_user_contents, content_parts_to_dicts
 from kohakuterrarium.utils.logging import get_logger
 
@@ -50,6 +52,13 @@ class AgentMidTurnMixin:
         inbox representation."""
         return bool(self._event_inbox)
 
+    def holds_event_type(self, prefix: str) -> bool:
+        """Whether the running turn or the inbox holds an event type starting with ``prefix``."""
+        active = getattr(self, "_active_event_run", None) or []
+        if any(env.event.type.startswith(prefix) for env in active):
+            return True
+        return self._event_inbox.has_event(lambda ev: ev.type.startswith(prefix))
+
     def admit_ready_events(self, events: list[TriggerEvent]) -> int:
         """Stash drained trigger events for ordered admission after the primary.
 
@@ -72,7 +81,17 @@ class AgentMidTurnMixin:
 
     def cancel_pending(self, pending_id: str) -> bool:
         """Drop a queued message, returning ``False`` if already claimed."""
-        return self._event_inbox.cancel(pending_id)
+        removed = self._event_inbox.remove_where(
+            lambda event: pending_id_of(event) == pending_id
+        )
+        if not removed:
+            return False
+        for envelope in removed:
+            fut = envelope.future
+            if fut is not None and not fut.done():
+                fut.set_result(TurnOutcome(status="rejected", was_primary=False))
+            self._close_reply_capture(envelope.capture)
+        return True
 
     async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
         """Claim the leading foldable events into the active controller turn."""
@@ -91,8 +110,11 @@ class AgentMidTurnMixin:
                 capture = envelope.capture
                 if capture is None:
                     continue
-                active_captures.append(capture)
-                self.output_router.add_secondary(capture)
+                if isinstance(capture, ReplyCapture):
+                    self._attach_claimed_capture(capture)
+                elif capture not in active_captures:
+                    active_captures.append(capture)
+                    self.output_router.add_secondary(capture)
 
         drained: list[TriggerEvent] = [env.event for env in claimed]
 
@@ -103,6 +125,7 @@ class AgentMidTurnMixin:
         # this re-claim, plus release each one's output-wire defer: it
         # folded into THIS turn, so no follow-up turn re-emits for it and
         # the membership guard must not strand the wire.
+        self._announce_claimed_triggers(drained)
         self._emit_batch_background_banner(drained)
         owed = getattr(self, "_turn_dispatched_bg", None)
         if owed is not None:

@@ -249,10 +249,9 @@ class TestGroupStatusBranches:
         result = await status_mod.GroupStatusTool()._execute(
             {"include_spawnable": False}
         )
-        import json
-
-        body = json.loads(result.output)
-        assert body["output_edges"] == []
+        assert result.error is None
+        assert "- root (you): idle, privileged" in result.output
+        assert "## Output wiring" not in result.output
 
 
 # ---------------------------------------------------------------------------
@@ -301,29 +300,25 @@ class TestGroupStatusOutputShape:
         result = await status_mod.GroupStatusTool()._execute(
             {"include_spawnable": False}
         )
-        import json
-
-        return json.loads(result.output)
+        return result.output
 
     async def test_emits_status_field(self, monkeypatch):
-        body = await self._run(monkeypatch, "idle")
-        creature = body["creatures"][0]
-        assert creature["status"] == "idle"
+        text = await self._run(monkeypatch, "idle")
+        assert "- root (you): idle, privileged" in text
 
     async def test_does_not_emit_legacy_running_field(self, monkeypatch):
         """If ``running`` came back, callers would still read the
         broken signal. The whole point of the migration is to make
         the legacy key unreachable."""
-        body = await self._run(monkeypatch, "idle")
-        creature = body["creatures"][0]
-        assert "running" not in creature
+        text = await self._run(monkeypatch, "idle")
+        assert "running" not in text
 
     async def test_propagates_each_status_value(self, monkeypatch):
         """The snapshot must surface each enum value verbatim — not
         coerce to a bool, not normalise to ``alive``/``dead``."""
         for value in ("not_started", "idle", "busy", "stopped", "error"):
-            body = await self._run(monkeypatch, value)
-            assert body["creatures"][0]["status"] == value
+            text = await self._run(monkeypatch, value)
+            assert f"- root (you): {value}, privileged" in text
 
 
 # ---------------------------------------------------------------------------

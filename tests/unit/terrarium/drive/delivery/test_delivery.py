@@ -595,6 +595,88 @@ class TestUserInterrupt:
         record = await h.repo.get(did)
         assert await h.manager._current_generation_settled(record) is False
 
+    async def test_the_users_next_turn_resumes_and_redelivers(self):
+        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
+        h = build_manager(sink=sink, snapshot=make_snapshot(GoalDriveRegistration()))
+        did = await _create_continuing_goal(h)
+        first = (await h.repo.list_deliveries(did))[0]
+        sink.per_delivery_detail[first.delivery_id] = {"interrupted_by_user": True}
+        await _round(h)
+        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
+
+        sink.default = SettlementStatus.OK
+        assert await h.manager.resume_user_interrupted("worker") == (did,)
+        resumed = await h.repo.get(did)
+        assert resumed.status is DriveStatus.ACTIVE
+        assert resumed.status_reason is None
+        await _round(h)
+
+        redelivered = [
+            d for d in await h.repo.list_deliveries(did) if d.reason == "resume"
+        ]
+        assert [d.state for d in redelivered] == ["acknowledged"]
+        assert len(sink.delivered) == 2
+        assert await h.manager.resume_user_interrupted("worker") == ()
+
+        active = await h.repo.get(did)
+        await h.manager.transition(
+            did, DriveStatus.PAUSED, expected_revision=active.revision, actor=WORKER
+        )
+        assert await h.manager.resume_user_interrupted("worker") == ()
+        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
+
+    async def test_a_user_turn_leaves_an_explicit_pause_alone(self):
+        h = build_manager(snapshot=make_snapshot(GoalDriveRegistration()))
+        did = await _create_continuing_goal(h)
+        await _round(h)
+        record = await h.repo.get(did)
+        await h.manager.transition(
+            did, DriveStatus.PAUSED, expected_revision=record.revision, actor=WORKER
+        )
+
+        assert await h.manager.resume_user_interrupted("worker") == ()
+        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
+
+    async def test_another_creatures_user_turn_resumes_nothing(self):
+        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
+        h = build_manager(sink=sink)
+        did = await _create_worker(h)
+        first = (await h.repo.list_deliveries(did))[0]
+        sink.per_delivery_detail[first.delivery_id] = {"interrupted_by_user": True}
+        await _round(h)
+
+        assert await h.manager.resume_user_interrupted("someone-else") == ()
+        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
+
+    async def test_wait_settled_returns_once_the_interrupt_has_paused_the_drive(self):
+        sink = FakeSink(default=SettlementStatus.INTERRUPTED)
+        sink.gate = asyncio.Event()
+        h = build_manager(sink=sink)
+        did = await _create_worker(h)
+        first = (await h.repo.list_deliveries(did))[0]
+        sink.per_delivery_detail[first.delivery_id] = {"interrupted_by_user": True}
+        await h.manager.dispatcher.dispatch_once()
+        assert (await h.repo.get(did)).status is DriveStatus.ACTIVE
+
+        sink.gate.set()
+        await h.manager.dispatcher.wait_settled("worker")
+
+        assert (await h.repo.get(did)).status is DriveStatus.PAUSED
+        assert await h.manager.resume_user_interrupted("worker") == (did,)
+
+    async def test_wait_settled_gives_up_on_a_delivery_that_never_settles(self):
+        sink = FakeSink()
+        sink.gate = asyncio.Event()
+        h = build_manager(sink=sink)
+        await _create_worker(h)
+        await h.manager.dispatcher.dispatch_once()
+
+        assert await h.manager.dispatcher.wait_settled("worker", timeout=0.01) is False
+        assert await h.manager.dispatcher.wait_settled("nobody") is True
+        sink.gate.set()
+        await h.manager.dispatcher.drain()
+        assert await h.manager.dispatcher.wait_settled("worker") is True
+
     async def test_explicit_resume_redelivers_under_a_fresh_generation(self):
         sink = FakeSink(default=SettlementStatus.INTERRUPTED)
         h = build_manager(sink=sink, snapshot=make_snapshot(GoalDriveRegistration()))
