@@ -156,9 +156,11 @@ class TestChanges:
 @pytest.fixture
 def accounts(tmp_path, monkeypatch):
     """The whole app with required accounts, a pool of engines and a fast beat."""
-    monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
-    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    host = tmp_path / "host"
+    host.mkdir()
+    monkeypatch.setenv("KT_AUTH_DB", str(host / "auth.db"))
+    monkeypatch.setenv("KT_CONFIG_DIR", str(host))
+    monkeypatch.setenv("KT_SESSION_DIR", str(host / "sessions"))
     monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.1)
     monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 1.5)
     _reset_migration_state_for_tests()
@@ -184,8 +186,8 @@ def _signed_in(app, name) -> TestClient:
 
 class TestAccounts:
     def test_an_account_hears_only_about_its_own_lists(self, accounts, tmp_path):
-        creature = tmp_path / "probe"
-        creature.mkdir()
+        creature = tmp_path / "work" / "probe"
+        creature.mkdir(parents=True)
         (creature / "config.yaml").write_text(
             "name: probe\nsystem_prompt: hi\ninput: {type: none}\n"
             "output: {type: stdout}\n",
@@ -202,7 +204,7 @@ class TestAccounts:
                 assert _watch(theirs, *kinds)["kinds"] == kinds
                 made = alice.post(
                     "/api/sessions/active/creature",
-                    json={"config_path": str(creature), "pwd": str(tmp_path)},
+                    json={"config_path": str(creature), "pwd": str(creature.parent)},
                 )
                 assert made.status_code == 200, made.text
                 session_id = made.json()["session_id"]
