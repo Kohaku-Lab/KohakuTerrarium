@@ -177,9 +177,15 @@ subagents:
     can_modify: true
 ```
 
-內建：`worker`、`coordinator`、`explore`、`plan`、`research`、`critic`、`response`、`memory_read`、`memory_write`、`summarize`。
+內建：`explore`、`critic`、`fork`、`response`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research` 這些舊條目會產生警告並被略過；這類工作請用自訂子代理或圖中的生物。
 
-內建子代理已經啟用 `default_plugins: ["auto-compact"]`，並設定統一的 `budget` 外掛作為最小預算：`turn_budget: [40, 60]`、`tool_call_budget: [75, 100]`，且沒有 walltime 限制。專家需要更多空間時，請覆蓋 `budget` 外掛的 `options`。
+即使沒有 `subagents:` 清單，也會自動加入 `fork`。它用父代理上下文的快照處理範圍明確的側邊任務；`explore` 與 `critic` 仍從新的上下文開始。名為 `fork` 的明確條目會覆寫隱含的 preset。要停用上下文 fork 並拒絕 `/btw` 側邊提問：
+
+```yaml
+fork_enabled: false
+```
+
+三個檢查型子代理使用 `read`、`glob`、`grep` 與 `tree`，模型呼叫的軟/硬預算是 8/12，工具呼叫是 24/40，絕對上限 14 次呼叫，timeout 600 秒，不自動壓縮。服務型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 與 `tool_call_budget: [75, 100]`。限制與 `/btw` 指令見[子代理指南](sub-agents.md)。
 
 對於純 YAML 專家，使用不帶 `module`/`config` 的 `type: custom`，並把 `SubAgentConfig` 欄位直接寫在條目裡：
 
@@ -399,10 +405,11 @@ memory:
 ## 怎麼把生物釘在特定工作目錄？
 
 ```bash
-kt run path/to/creature --pwd /path/to/project
+cd /path/to/project
+kt run /path/to/creature
 ```
 
-`pwd` 會傳進每個工具的 `ToolContext`。
+執行 `kt run` 時所在的目錄就是工作目錄，會作為 `pwd` 傳進每個工具的 `ToolContext`。已儲存的工作階段用 `kt resume --pwd <path>` 變更。
 
 ## 疑難排解
 
