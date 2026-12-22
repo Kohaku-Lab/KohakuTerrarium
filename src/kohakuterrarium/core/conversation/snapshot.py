@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
+from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     select_live_event_ids,
@@ -152,12 +153,11 @@ def _turn_openers(events: list[dict]) -> list[dict]:
 
 
 def _boundary_turn(
-    record: dict, events: list[dict], selected: dict[int, int], before_turn: int | None
+    record: dict, openers: list[dict], selected: dict[int, int], before_turn: int | None
 ) -> int | None:
     """The last turn a context clear covers, when the view continues past it."""
     cutoff = record.get("context_cutoff_event_id", 0)
     path = dict(record["path"])
-    openers = _turn_openers(events)
     covered = [
         event
         for event in openers
@@ -515,19 +515,29 @@ def prepare_snapshot(
         for event in events
         if type(event.get("turn_index")) is int and type(event.get("branch_id")) is int
     }
-    live_ids = select_live_event_ids(
-        events, branch_view=selected, parent_paths=parent_paths
-    )
-    covered = compact_covered_event_ids(events, selected, parent_paths=parent_paths)
+    paths = index_parent_paths(events) if parent_paths is None else parent_paths
+    live_ids = select_live_event_ids(events, branch_view=selected, parent_paths=paths)
+    covered = compact_covered_event_ids(events, selected, parent_paths=paths)
+    latest = max((event.get("event_id", 0) for event in events), default=0)
+    live_events = [event for event in events if event.get("event_id") in live_ids]
+    users = [event for event in events if event.get("type") == "user_message"]
+    openers = _turn_openers(events)
+    open_results = [
+        event
+        for event in events
+        if event.get("type") == "tool_result" and event.get("event_id") not in covered
+    ]
+    open_calls = [
+        event
+        for event in live_events
+        if event.get("type") == "tool_call" and event.get("event_id") not in covered
+    ]
     # Checkpoint paths record only real turns; pre-turn events sit at (0, 0).
     path_view = {t: b for t, b in selected.items() if t > 0 and b > 0}
-    user_pairs = {
-        (event.get("turn_index"), event.get("branch_id"))
-        for event in events
-        if event.get("type") == "user_message"
-    }
-    candidates, repairs = [], []
-    for record in records:
+    user_pairs = {(event.get("turn_index"), event.get("branch_id")) for event in users}
+    best, best_rank, repairs = None, None, []
+    # Newest first: a later record is only examined while it can still rank higher.
+    for record in sorted(records, key=lambda item: item["watermark"], reverse=True):
         # A turn the view leaves unselected that has no user message (or was
         # never recorded) cannot diverge from the view, so it does not count.
         path = [
@@ -537,12 +547,13 @@ def prepare_snapshot(
         ]
         if len(path) != len(record["path"]):
             record = {**record, "path": path}
-        if not set(map(tuple, record["path"])).issubset(raw_pairs) or not _fresh(
-            store, namespace, events, record["watermark"]
+        if not set(map(tuple, record["path"])).issubset(raw_pairs) or (
+            record["watermark"] > latest
+            and not _fresh(store, namespace, events, record["watermark"])
         ):
             continue
         cutoff = record.get("context_cutoff_event_id", 0)
-        boundary_turn = _boundary_turn(record, events, path_view, before_turn)
+        boundary_turn = _boundary_turn(record, openers, path_view, before_turn)
         if cutoff:
             if boundary_turn is None:
                 continue
@@ -554,6 +565,9 @@ def prepare_snapshot(
             continue
         messages, last_turn, intact_lineage = prefix
         last_turn = max(last_turn, boundary_turn or 0)
+        rank = (last_turn, record["watermark"])
+        if best is not None and rank <= best_rank:
+            continue
         whole = before_turn is None and record["path"] == sorted(
             [t, b] for t, b in path_view.items()
         )
@@ -566,24 +580,21 @@ def prepare_snapshot(
         if whole:
             tail = [
                 event
-                for event in events
+                for event in live_events
                 if event.get("event_id", 0) > record["watermark"]
-                and event.get("event_id") in live_ids
             ]
         else:
             tail = [
                 event
-                for event in events
-                if event.get("event_id") in live_ids
-                and type(event.get("turn_index")) is int
+                for event in live_events
+                if type(event.get("turn_index")) is int
                 and event["turn_index"] > last_turn
                 and (before_turn is None or event["turn_index"] < before_turn)
             ]
         late_turns = {
             event.get("turn_index", last_turn)
-            for event in events
+            for event in live_events
             if event.get("event_id", 0) > record["watermark"]
-            and event.get("event_id") in live_ids
             and event.get("type") in _CONTENT_EVENTS | _REWRITE_EVENTS
             and event.get("turn_index", last_turn) <= last_turn
         }
@@ -597,9 +608,8 @@ def prepare_snapshot(
                 messages,
                 [
                     event
-                    for event in events
-                    if event.get("event_id") in live_ids
-                    and event.get("turn_index") == last_turn
+                    for event in live_events
+                    if event.get("turn_index") == last_turn
                 ],
                 record["watermark"],
             )
@@ -644,10 +654,8 @@ def prepare_snapshot(
             and str(message.get("tool_call_id") or "") not in delivered
         }
         if any(
-            event.get("type") == "tool_result"
-            and event.get("event_id") not in covered
-            and str(event.get("call_id") or event.get("job_id") or "") in pending
-            for event in events
+            str(event.get("call_id") or event.get("job_id") or "") in pending
+            for event in open_results
         ):
             continue
         messages.extend(
@@ -660,13 +668,10 @@ def prepare_snapshot(
                 for call in message.get("tool_calls") or []
             }
             if any(
-                event.get("type") == "tool_call"
-                and event.get("event_id") in live_ids
-                and event.get("event_id") not in covered
-                and event.get("event_id", 0) > cutoff
+                event.get("event_id", 0) > cutoff
                 and event.get("turn_index", before_turn) < before_turn
                 and (event.get("tool_call_id") or event.get("call_id")) not in call_ids
-                for event in events
+                for event in open_calls
             ):
                 continue
         summarized = (
@@ -683,16 +688,14 @@ def prepare_snapshot(
         ]
         if needs_replay(checked_events, selected, snapshot=messages):
             continue
-        candidates.append(
-            {
-                "messages": messages,
-                "compact_state": record["compact_state"],
-                "context_cutoff_event_id": cutoff,
-                "selected": selected,
-                "_rank": (last_turn, record["watermark"]),
-            }
-        )
-    if not candidates:
+        best_rank = rank
+        best = {
+            "messages": messages,
+            "compact_state": record["compact_state"],
+            "context_cutoff_event_id": cutoff,
+            "selected": selected,
+        }
+    if best is None:
         if not repairs or not replay_without_candidate:
             return None
         _, _, cutoff, record = max(repairs, key=lambda repair: repair[:2])
@@ -710,6 +713,4 @@ def prepare_snapshot(
             "context_cutoff_event_id": cutoff,
             "selected": selected,
         }
-    best = max(candidates, key=lambda candidate: candidate["_rank"])
-    best.pop("_rank")
     return best
