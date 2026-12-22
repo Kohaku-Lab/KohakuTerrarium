@@ -470,9 +470,13 @@ describe("LabPage on a phone", () => {
     conversations.rows = [{ ...conversations.rows[0], waiting: ["g1-boss"] }]
     await flushPromises()
     expect(row().find("[data-test='lab-waits']").text()).toContain("g1-boss")
-    const asks = [{ creature: "g1-boss", tool: "bash", subagent: "", text: "rm -rf build" }]
+    const asks = [
+      { creature: "g1-boss", tool: "bash", subagent: "", text: "rm -rf build", count: 3 },
+    ]
     conversations.rows = [{ ...conversations.rows[0], asks }]
     await flushPromises()
+    const heading = w.findAll("h2").find((h) => h.text().startsWith("touch.lab.waiting"))
+    expect(heading.text()).toBe("touch.lab.waiting3")
     expect(row().find("[data-test='lab-waits']").text()).toBe("g1-boss · bash: rm -rf build")
     conversations.rows = [{ ...conversations.rows[0], title: "g1-boss" }]
     await flushPromises()

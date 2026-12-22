@@ -17,7 +17,7 @@
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
 
       <template v-if="items.length">
-        <LabCap :title="t('touch.lab.waiting')" :count="items.length" />
+        <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
         <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
       </template>
 
@@ -84,6 +84,7 @@ import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import PromptSheet from "@/components/shell/touch/waiting/PromptSheet.vue"
 import WaitingRow from "@/components/shell/touch/waiting/WaitingRow.vue"
 import { approvalOf } from "@/components/shell/touch/waiting/approval"
+import { openCount } from "@/components/shell/touch/waiting/model"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useShellKind } from "@/composables/useShellKind"
 import { useConversationsStore } from "@/stores/conversations"
