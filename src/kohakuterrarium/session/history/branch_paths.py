@@ -1,6 +1,19 @@
 """Branch paths and strict branch-view resolution over recorded session events."""
 
+from itertools import chain
 from typing import Any, Iterable
+
+
+def _plain_pairs(raw: Any) -> tuple[tuple[int, int], ...] | None:
+    """``raw`` as pairs when it is a list of two-integer lists, else None."""
+    if (
+        type(raw) is list
+        and set(map(type, raw)) == {list}
+        and set(map(len, raw)) == {2}
+        and set(map(type, chain.from_iterable(raw))) == {int}
+    ):
+        return tuple(map(tuple, raw))
+    return None
 
 
 def _coerce_path(raw: Any) -> tuple[tuple[int, int], ...]:
@@ -53,8 +66,12 @@ def index_parent_paths(
         # Readers hand equal paths out as one list, so each is normalized once.
         explicit = coerced.get(id(raw)) if raw else ()
         if explicit is None:
-            explicit = _coerce_path(raw)
-            if all(type(t) is int and type(b) is int for t, b in explicit):
+            explicit = _plain_pairs(raw)
+            plain = explicit is not None
+            if explicit is None:
+                explicit = _coerce_path(raw)
+                plain = all(type(t) is int and type(b) is int for t, b in explicit)
+            if plain:
                 explicit = shared.setdefault(explicit, explicit)
             coerced[id(raw)] = explicit
         if isinstance(eid, int):
@@ -142,11 +159,17 @@ def _coerce_branch_view(branch_view: dict[int, int] | None) -> dict[int, int]:
 def resolve_branch_view_strict(
     events: Iterable[dict[str, Any]],
     branch_view: dict[int, int] | None,
+    *,
+    parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> dict[int, int]:
-    """Validate a branch view and return its authoritative branch projection."""
+    """Validate a branch view and return its authoritative branch projection.
+
+    Supplied parent paths must describe the same unchanged events in the same order.
+    """
     events_list = list(events)
     requested = _coerce_branch_view(branch_view)
-    parent_paths = index_parent_paths(events_list)
+    if parent_paths is None:
+        parent_paths = index_parent_paths(events_list)
 
     pairs: set[tuple[int, int]] = set()
     pair_paths: dict[tuple[int, int], tuple[tuple[int, int], ...]] = {}

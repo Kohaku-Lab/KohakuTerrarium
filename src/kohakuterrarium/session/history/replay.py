@@ -83,8 +83,10 @@ def project_branch_metadata(
 ) -> dict[int, dict[str, Any]]:
     """Project branch choices, ancestry, and the selected coherent path."""
     events_list = list(events)
-    selected = resolve_branch_view_strict(events_list, branch_view)
     parent_paths = index_parent_paths(events_list)
+    selected = resolve_branch_view_strict(
+        events_list, branch_view, parent_paths=parent_paths
+    )
     branches: dict[int, dict[int, set[tuple[tuple[int, int], ...]]]] = {}
 
     for evt in events_list:
@@ -141,6 +143,7 @@ def collect_branch_metadata(
     parent_paths = index_parent_paths(events_list)
     selected = resolve_selected_branches(events_list, parent_paths, branch_view)
 
+    compatibility = SelectionCompatibility(selected)
     out: dict[int, dict[str, Any]] = {}
     for evt in events_list:
         ti = evt.get("turn_index")
@@ -150,8 +153,7 @@ def collect_branch_metadata(
             continue
         path = parent_paths.get(eid, ()) if isinstance(eid, int) else ()
         # Navigator counts must remain local to the selected ancestry.
-        prior_selected = {t: b for t, b in selected.items() if t < ti}
-        if not _path_matches(path, prior_selected):
+        if path and not compatibility.matches(path, ti):
             continue
         bucket = out.setdefault(
             ti, {"branches": [], "latest_branch": 0, "events_by_branch": {}}
@@ -249,12 +251,48 @@ def select_live_event_ids(
     return live
 
 
+# Fields that identify a stored row rather than what it records.
+_ROW_FIELDS = frozenset({"event_id", "ts"})
+_SCALARS = frozenset({str, int, float, bool, type(None)})
+_ABSENT = object()
+
+
 def _event_signature_value(value: Any) -> Hashable:
     try:
         hash(value)
     except TypeError:
         return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
     return value
+
+
+def _records_equal(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Whether two events record the same thing in two stored rows.
+
+    Scalars compare directly. Containers compare as canonical JSON, and only
+    once every scalar agrees; one object shared by both events is equal.
+    """
+    containers = []
+    fields = 0
+    for key, value in other.items():
+        if key in _ROW_FIELDS:
+            continue
+        fields += 1
+        previous = one.get(key, _ABSENT)
+        if previous is value:
+            continue
+        if previous is _ABSENT:
+            return False
+        if type(previous) in _SCALARS and type(value) in _SCALARS:
+            if previous != value:
+                return False
+        else:
+            containers.append((previous, value))
+    if fields != sum(key not in _ROW_FIELDS for key in one):
+        return False
+    return all(
+        _event_signature_value(previous) == _event_signature_value(value)
+        for previous, value in containers
+    )
 
 
 def dedupe_adjacent_duplicate_events(
@@ -267,19 +305,10 @@ def dedupe_adjacent_duplicate_events(
     remains unchanged.
     """
     out: list[dict[str, Any]] = []
-    previous_signature: tuple[tuple[str, Hashable], ...] | None = None
     for evt in events:
-        signature = tuple(
-            sorted(
-                (k, _event_signature_value(v))
-                for k, v in evt.items()
-                if k not in {"event_id", "ts"}
-            )
-        )
-        if signature == previous_signature:
+        if out and _records_equal(out[-1], evt):
             continue
         out.append(evt)
-        previous_signature = signature
     return out
 
 

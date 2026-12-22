@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history import replay as history
 
 from kohakuterrarium.session.history.replay import (
@@ -1655,6 +1656,56 @@ class TestDedupe:
         out = dedupe_adjacent_duplicate_events(events)
         assert len(out) == 1
 
+    @pytest.mark.parametrize(
+        ("one", "other", "same"),
+        [
+            ({"n": 1}, {"n": 1.0}, True),
+            ({"n": 1}, {"n": True}, True),
+            ({"n": [1]}, {"n": [1.0]}, False),
+            ({"n": [1]}, {"n": [True]}, False),
+            ({"n": [1, 2]}, {"n": (1, 2)}, False),
+            ({"n": [1]}, {"n": "[1]"}, True),
+            ({"n": {"a": 1, "b": 2}}, {"n": {"b": 2, "a": 1}}, True),
+            ({"n": None}, {}, False),
+            ({}, {"n": None}, False),
+            ({"n": 1, "m": 2}, {"m": 2, "n": 1}, True),
+            ({"n": 1, "m": 2}, {"n": 1, "k": 2}, False),
+            ({"n": float("nan")}, {"n": float("nan")}, False),
+            ({"event_id": 1}, {"ts": 2.0}, True),
+        ],
+    )
+    def test_equality_of_recorded_values(self, one, other, same):
+        out = dedupe_adjacent_duplicate_events([one, other])
+        assert out == ([one] if same else [one, other])
+
+    def test_neighbours_sharing_a_long_path_are_compared_without_encoding_it(
+        self, monkeypatch
+    ):
+        encoded = []
+        original = history._event_signature_value
+
+        def counting(value):
+            if isinstance(value, list):
+                encoded.append(value)
+            return original(value)
+
+        monkeypatch.setattr(history, "_event_signature_value", counting)
+        path = [[turn, 1] for turn in range(1, 400)]
+        same_text = [list(pair) for pair in path]
+        events = [
+            {"type": "text_chunk", "content": f"c{i}", "parent_branch_path": path}
+            for i in range(50)
+        ]
+        assert dedupe_adjacent_duplicate_events(events) == events
+        differing = [
+            {**event, "parent_branch_path": list(same_text)} for event in events
+        ]
+        assert dedupe_adjacent_duplicate_events(differing) == differing
+        assert encoded == []
+        twins = [events[0], {**events[0], "parent_branch_path": same_text}]
+        assert dedupe_adjacent_duplicate_events(twins) == events[:1]
+        assert len(encoded) == 2
+
 
 # ── normalize_tool_call_events / normalize_resumable_events ──────
 
@@ -2480,3 +2531,52 @@ class TestSelectLiveEventIdsPrefix:
         live = select_live_event_ids(events)
         assert live == {0, 3}
         assert 4 not in live
+
+
+def _turns(count):
+    """One user message per turn, each naming every earlier turn as ancestry."""
+    return [
+        {
+            "event_id": turn,
+            "type": "user_message",
+            "content": f"q{turn}",
+            "turn_index": turn,
+            "branch_id": 1,
+            "parent_branch_path": [[t, 1] for t in range(1, turn)],
+        }
+        for turn in range(1, count + 1)
+    ]
+
+
+def test_branch_metadata_walks_the_selection_once_per_read(monkeypatch):
+    class Counting(dict):
+        walks = 0
+
+        def items(self):
+            Counting.walks += 1
+            return super().items()
+
+    original = history.resolve_selected_branches
+    monkeypatch.setattr(
+        history,
+        "resolve_selected_branches",
+        lambda *args: Counting(original(*args)),
+    )
+    meta = collect_branch_metadata(_turns(60))
+    assert sorted(meta) == list(range(1, 61))
+    assert Counting.walks <= 2
+
+
+def test_projection_indexes_parent_paths_once(monkeypatch):
+    calls = []
+    original = index_parent_paths
+
+    def counting(events):
+        calls.append(len(events))
+        return original(events)
+
+    monkeypatch.setattr(history, "index_parent_paths", counting)
+    monkeypatch.setattr(branch_paths, "index_parent_paths", counting)
+    projected = project_branch_metadata(_turns(5))
+    assert sorted(projected) == [1, 2, 3, 4, 5]
+    assert calls == [5]
