@@ -172,10 +172,19 @@ With ``required``, every ``/api/*`` request and every ``/ws/*`` connection needs
 login, in every mode of the server. Without one the answer is 401 with
 ``X-Auth-Required: user``. The exceptions are ``/api/auth/capabilities``,
 ``login``, ``logout`` and ``register``, and a package's signed UI files. A request
-with the admin token needs no login for host-wide routes, but still needs one to
+with the admin token needs no login for most host-wide routes, but still needs one to
 list, chat with or control sessions. Workers
 join with the lab token, not with an account. With ``optional``, anonymous callers
 may use the host too.
+
+**Host-wide changes are for operators.** With accounts on (``required`` or
+``optional``), a user without the admin role is refused:
+
+- Settings behind the admin token (LLM keys and profiles, MCP servers, packages):
+  the admin token when one is set, otherwise the admin role.
+- Disconnecting, blocking or deploying to workers, rotating the pairing token,
+  changing or running app updates, and switching skills on or off: the admin role
+  or the admin token.
 
 Three registration modes:
 

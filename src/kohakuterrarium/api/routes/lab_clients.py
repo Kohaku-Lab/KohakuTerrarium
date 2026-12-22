@@ -9,9 +9,10 @@ way to invalidate access after a restart.
 import secrets
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -40,7 +41,7 @@ def _require_lab_host(request: Request) -> Any:
     return host
 
 
-@router.post("/clients/{node_id}/disconnect")
+@router.post("/clients/{node_id}/disconnect", dependencies=[Depends(require_operator)])
 async def disconnect_client(
     request: Request, node_id: str
 ) -> dict[str, Literal["ok"] | str]:
@@ -58,7 +59,7 @@ async def disconnect_client(
     return {"status": "ok", "node_id": node_id}
 
 
-@router.post("/clients/{node_id}/block")
+@router.post("/clients/{node_id}/block", dependencies=[Depends(require_operator)])
 async def block_client(
     request: Request, node_id: str, body: BlockReason
 ) -> dict[str, Any]:
@@ -92,7 +93,7 @@ async def block_client(
     }
 
 
-@router.delete("/clients/blocklist/{node_id}")
+@router.delete("/clients/blocklist/{node_id}", dependencies=[Depends(require_operator)])
 async def unblock_client(request: Request, node_id: str) -> dict[str, Any]:
     """Remove ``node_id`` from the blocklist."""
     host = _require_lab_host(request)
@@ -116,7 +117,11 @@ async def list_blocked(request: Request) -> dict[str, Any]:
     return {"blocked": sorted(blocklist)}
 
 
-@router.post("/pairing-tokens/rotate", response_model=RotateResult)
+@router.post(
+    "/pairing-tokens/rotate",
+    response_model=RotateResult,
+    dependencies=[Depends(require_operator)],
+)
 async def rotate_pairing_token(request: Request) -> RotateResult:
     """Install a fresh pairing token for new joins.
 
