@@ -6,6 +6,8 @@ vi.mock("@/utils/wsUrl", () => ({ wsUrl: (path) => `ws://test${path}` }))
 
 import { useHostsStore } from "@/stores/hosts"
 
+import { SERVER_BACK } from "@/utils/pageVersion/pageVersion"
+
 import { SILENCE_MS } from "./feed"
 import { FULL_REFRESH_MS, SLOW_MS, createChangePoller } from "./poller"
 
@@ -246,6 +248,26 @@ describe("a poller without the change feed", () => {
     last().accept()
     await pass(BEAT * 4)
     for (const ask of Object.values(lists)) expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("tells the page that the server is back, not that it is there", async () => {
+    const back = vi.fn()
+    window.addEventListener(SERVER_BACK, back)
+    start("projects", vi.fn())
+    await pass(0)
+    last().accept()
+    start("metrics", vi.fn())
+    await pass(0)
+    last().say("watching", "projects", "metrics")
+    const before = back.mock.calls.length
+    last().close()
+    await pass(1000)
+    expect(back).toHaveBeenCalledTimes(before)
+    last().accept()
+    expect(back).toHaveBeenCalledTimes(before + 1)
+    last().say("watching", "projects", "metrics")
+    expect(back).toHaveBeenCalledTimes(before + 1)
+    window.removeEventListener(SERVER_BACK, back)
   })
 
   it("treats a silent socket as gone", async () => {

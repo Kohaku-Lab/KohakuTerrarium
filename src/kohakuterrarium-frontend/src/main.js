@@ -23,6 +23,8 @@ import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
 import { loadView, prefetchViews } from "@/utils/lazyView"
+import { watchPageVersion } from "@/utils/pageVersion/pageVersion"
+import { watchTyping } from "@/utils/pageVersion/unsavedWork"
 import { popoutScopeFromSearch } from "@/utils/popout"
 import { returnPopoutWindow } from "@/utils/hostBridge"
 import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
@@ -122,6 +124,8 @@ async function bootstrap() {
     installExternalLinkGuard()
   }
   installDefaultContextMenuGuard()
+  watchPageVersion()
+  watchTyping()
   const contextReady = await startDesktopContext(
     overlayKey ? "overlay" : popoutScope ? "popout" : "main",
     () => {

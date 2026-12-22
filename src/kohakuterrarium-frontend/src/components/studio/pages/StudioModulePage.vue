@@ -67,6 +67,7 @@ import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
 import { moduleAPI } from "@/utils/studio/api"
 import { useStudioNav, STUDIO_NAV_INJECT_KEY } from "@/composables/useStudioNav"
 import { useI18n } from "@/utils/i18n"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 
 const KNOWN_KINDS = new Set(["tools", "subagents", "triggers", "plugins", "inputs", "outputs"])
 
@@ -93,6 +94,7 @@ const nameParam = computed(() => props.moduleNameProp ?? decodeURIComponent(Stri
 const activeTab = ref("editor")
 const docTabOpen = ref(false)
 const docDirty = ref(false)
+registerUnsaved("studio", () => Boolean(mod.dirty || docDirty.value))
 const docSaving = ref(false)
 const docRefreshKey = ref(0)
 

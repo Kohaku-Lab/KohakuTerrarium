@@ -1,6 +1,7 @@
-import { defineStore } from "pinia"
+import { defineStore, getActivePinia } from "pinia"
 
 import { driveSettingsAPI } from "@/utils/driveSettingsApi"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 
 /**
  * Drive runtime-settings store (design §12.2).
@@ -417,3 +418,5 @@ export const useDriveSettingsStore = defineStore("driveSettings", {
     },
   },
 })
+
+registerUnsaved("drives", () => Boolean(getActivePinia()) && Boolean(useDriveSettingsStore().dirty))

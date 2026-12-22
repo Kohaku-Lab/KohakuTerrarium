@@ -64,6 +64,7 @@ import { useStudioUiStore } from "@/stores/studio/ui"
 import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
 import { useStudioNav, STUDIO_NAV_INJECT_KEY } from "@/composables/useStudioNav"
 import { useI18n } from "@/utils/i18n"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 
 // Optional prop — when this page is embedded as a Studio creature tab
 // in v2, the route params are not populated; the host passes the
@@ -80,6 +81,8 @@ const ws = useStudioWorkspaceStore()
 const creature = useStudioCreatureStore()
 const catalog = useStudioCatalogStore()
 const ui = useStudioUiStore()
+
+registerUnsaved("studio", () => creature.dirty)
 
 const displayName = computed(() => props.creatureNameProp ?? decodeURIComponent(String(route.params.name || "")))
 

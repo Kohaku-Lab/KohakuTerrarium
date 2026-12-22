@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
+import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
 
 import WorkspaceShell from "@/components/layout/WorkspaceShell.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
@@ -31,9 +31,10 @@ import { useLayoutStore } from "@/stores/layout"
 import { DEFAULT_PRESET_ID } from "@/stores/layoutPanels"
 import { useTabsStore } from "@/stores/tabs"
 import { buildAttachPanelProps } from "@/utils/attachPanelProps"
+import { lazyView } from "@/utils/lazyView"
 import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
-const SessionShellV2 = defineAsyncComponent(() => import("@/components/session-v2/SessionShellV2.vue"))
+const SessionShellV2 = lazyView(() => import("@/components/session-v2/SessionShellV2.vue"), { prefetch: false })
 
 const props = defineProps({ tab: { type: Object, required: true } })
 
