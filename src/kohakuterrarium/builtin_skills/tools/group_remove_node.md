@@ -13,7 +13,7 @@ Removes a member and its edges from the graph.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| name | string | yes | Creature name or id |
+| creature_id | string | yes | Creature id or name |
 
 ## Behavior
 

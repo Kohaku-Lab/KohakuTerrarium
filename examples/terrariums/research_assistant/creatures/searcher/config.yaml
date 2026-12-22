@@ -6,5 +6,4 @@ system_prompt_file: prompts/system.md
 tools:
   - { name: web_search, type: builtin }
   - { name: web_fetch, type: builtin }
-  - { name: think, type: builtin }
   - { name: send_message, type: builtin }

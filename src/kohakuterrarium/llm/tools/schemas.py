@@ -377,6 +377,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "integer",
                 "description": "Max results (default: 5)",
             },
+            "agent": {
+                "type": "string",
+                "description": "Only results recorded by this agent",
+            },
         },
         "required": [],
     },
@@ -817,8 +821,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "transport": {
                 "type": "string",
-                "enum": ["stdio", "http", "streamable-http"],
-                "description": "MCP transport type.",
+                "enum": ["stdio", "streamable_http", "sse"],
+                "description": (
+                    "Default stdio with command, streamable_http with url."
+                ),
             },
             "command": {
                 "type": "string",
@@ -831,7 +837,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "url": {
                 "type": "string",
-                "description": "Server URL (http / streamable-http transport).",
+                "description": "Server URL (streamable_http / sse transport).",
             },
             "env": {
                 "type": "object",
@@ -839,14 +845,14 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
             "headers": {
                 "type": "object",
-                "description": "HTTP headers for sse / streamable-http transport.",
+                "description": "HTTP headers for streamable_http / sse transport.",
             },
             "connect_timeout": {
                 "type": "number",
                 "description": "Seconds to wait for handshake (default 10).",
             },
         },
-        "required": ["name", "transport"],
+        "required": ["name"],
     },
     "mcp_disconnect": {
         "type": "object",
