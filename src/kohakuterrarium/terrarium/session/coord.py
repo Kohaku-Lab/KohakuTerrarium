@@ -353,11 +353,12 @@ def separate_merged_keys(engine: "Terrarium", delta: "TopologyDelta") -> KeyChan
             for alias in (record_key(creature), *creature.former_names):
                 pin_wiring(members, alias)
         for creature in members:
-            if creature.creature_id in changes.get(gid, {}).values():
+            new_key = changes.get(gid, {}).get(record_key(creature))
+            if new_key is not None:
                 output = getattr(creature.agent, "_session_output", None)
                 if output is not None:
                     output.flush_sync()
-                set_record_key(creature, creature.creature_id)
+                set_record_key(creature, new_key)
     return changes
 
 

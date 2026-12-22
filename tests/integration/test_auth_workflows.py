@@ -163,6 +163,22 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     sid = creature.graph_id
     at = f"/api/sessions/{sid}/creatures/mine"
 
+    # The earlier id of another user's creature leads nowhere, and never to it.
+    stranger = Creature(creature_id="mine_2", name="lead", agent=_FakeAgent("lead"))
+    stranger.former_ids = ("mine", "old")
+    client.portal.call(
+        app.state.engine_pool.get_or_create(other).add_creature, stranger
+    )
+    for session, name in (
+        (stranger.graph_id, "mine"),
+        (stranger.graph_id, "old"),
+        (sid, "old"),
+        ("_", "old"),
+    ):
+        path = f"/api/sessions/{session}/creatures/{name}/working-dir"
+        assert ask("GET", path).status_code == 404, (session, name)
+    assert ask("GET", f"{at}/working-dir").json()["pwd"] == str(code.root)
+
     files = "/api/files"
     for target in (theirs, theirs / "notes.txt", config / "config.toml", shared):
         for route in ("read", "raw", "browse"):

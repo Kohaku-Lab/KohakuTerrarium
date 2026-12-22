@@ -1,44 +1,58 @@
-"""Atomic runtime identity reservation for recipe applications."""
+"""Reservation of creature ids that are unique in one engine."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import (
+    AsyncIterator,
+    Collection,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
+
+from kohakuterrarium.terrarium.creature.ids import next_free
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
 class RecipeIdentityReservations:
-    """Reserve a recipe's runtime creature IDs in one short critical section."""
+    """Reserve the creature IDs of a recipe or a saved graph while it is built."""
 
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
         self._reserved: set[str] = set()
 
     @asynccontextmanager
-    async def reserve_exact(
-        self, engine: "Terrarium", runtime_ids: Iterable[str]
-    ) -> AsyncIterator[tuple[str, ...]]:
-        """Reserve exact persisted IDs before manifest adoption performs I/O."""
-        requested = tuple(runtime_ids)
-        if len(set(requested)) != len(requested):
-            raise ValueError("duplicate runtime identity in one reservation")
+    async def reserve_saved(
+        self,
+        engine: "Terrarium",
+        saved: Mapping[str, str],
+        former: Mapping[str, Sequence[str]],
+    ) -> AsyncIterator[dict[str, str]]:
+        """Yield the ID each saved creature gets, by the ID it was saved with.
+
+        ``saved`` maps saved IDs to creature names and ``former`` to the IDs
+        the creature had before. A free ID is kept. For a taken one the creature
+        goes back to a former ID that is free, or else gets a new ID numbered
+        after its name, which no saved creature has or had.
+        """
         async with self._lock:
-            unavailable = set(engine._creatures) | self._reserved
-            collision = next((item for item in requested if item in unavailable), None)
-            if collision is not None:
-                raise ValueError(f"creature_id {collision!r} already exists")
-            self._reserved.update(requested)
-        try:
-            yield requested
-        finally:
-            release = asyncio.create_task(self._release(requested))
-            try:
-                await asyncio.shield(release)
-            except asyncio.CancelledError:
-                await release
-                raise
+            taken = self._unavailable(engine)
+            used = taken | set(saved)
+            had = {old for ids in former.values() for old in ids}
+            ids = {}
+            for old, name in saved.items():
+                if old in taken:
+                    own = (item for item in former.get(old, ()) if item not in used)
+                    ids[old] = next(own, None) or next_free(name, used | had)
+                    used.add(ids[old])
+                else:
+                    ids[old] = old
+            self._reserved.update(ids.values())
+        async with self._held(ids.values()):
+            yield ids
 
     @asynccontextmanager
     async def reserve(
@@ -57,15 +71,24 @@ class RecipeIdentityReservations:
             raise ValueError("logical creature names must be unique")
 
         async with self._lock:
-            unavailable = set(engine._creatures) | self._reserved
+            unavailable = self._unavailable(engine)
             reserved = {name: _next_available_id(name, unavailable) for name in names}
             self._reserved.update(reserved.values())
-        try:
+        async with self._held(reserved.values()):
             yield reserved
+
+    def _unavailable(self, engine: "Terrarium") -> set[str]:
+        return {*engine._creatures, *self._reserved}
+
+    @asynccontextmanager
+    async def _held(self, runtime_ids: Collection[str]) -> AsyncIterator[None]:
+        """Release ``runtime_ids`` when the block ends, however it ends."""
+        try:
+            yield
         finally:
             # Cancellation can arrive before or during lock acquisition. Keep
             # retrying in a separate task so no reservation can be stranded.
-            release = asyncio.create_task(self._release(reserved.values()))
+            release = asyncio.create_task(self._release(runtime_ids))
             try:
                 await asyncio.shield(release)
             except asyncio.CancelledError:
@@ -90,10 +113,6 @@ class RecipeIdentityReservations:
 
 
 def _next_available_id(name: str, unavailable: set[str]) -> str:
-    candidate = name
-    suffix = 2
-    while candidate in unavailable:
-        candidate = f"{name}_{suffix}"
-        suffix += 1
-    unavailable.add(candidate)
-    return candidate
+    chosen = next_free(name, unavailable)
+    unavailable.add(chosen)
+    return chosen

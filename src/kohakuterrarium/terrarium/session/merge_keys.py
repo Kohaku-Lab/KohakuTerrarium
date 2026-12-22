@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.discovery import is_agent
+from kohakuterrarium.terrarium.creature.ids import next_free
 from kohakuterrarium.terrarium.creature.naming import joined_keys, record_key
 from kohakuterrarium.terrarium.session.event_copy import comparable_event
 
@@ -12,8 +13,8 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
     from kohakuterrarium.terrarium.graph.topology import TopologyDelta
 
-# Per graph of a merge, the record keys that change and what they change to: the
-# ``creature_id`` of the live creature, or a name for the rows of a departed one.
+# Per graph of a merge, the record keys that change and what they change to: a
+# free one named after the live creature's id, or after the departed one's graph.
 KeyChanges = dict[str, dict[str, str]]
 
 
@@ -45,13 +46,20 @@ def clashing_keys(
         store = engine._session_stores.get(gid)
         members = _live_keys(engine, delta, gid)
         changed = changes[gid] = dict((planned or {}).get(gid, {}))
-        for key in dict.fromkeys([*members, *_recorded_keys(store)]):
+        keys = dict.fromkeys([*members, *_recorded_keys(store)])
+        used = {*live, *recorded, *joined, *keys, *_new_keys(changes)}
+        for key in keys:
             clash = key in joined or (key in live and key in members)
             if not clash and key in live | recorded:
                 clash = not _same_history(base, store, key)
-            if clash:
-                changed.setdefault(key, members.get(key, f"{key}_{gid}"))
+            if clash and key not in changed:
+                changed[key] = next_free(members.get(key, f"{key}_{gid}"), used)
+                used.add(changed[key])
     return changes
+
+
+def _new_keys(changes: KeyChanges) -> set[str]:
+    return {new for changed in changes.values() for new in changed.values()}
 
 
 def _live_keys(

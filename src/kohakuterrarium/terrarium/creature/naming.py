@@ -7,6 +7,8 @@ it: events, snapshots, state, plugin state, sub-agent runs, channel triggers.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.creature.ids import next_free
+
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
@@ -119,8 +121,9 @@ def claim_record_key(engine: "Terrarium", creature: Any, graph_id: str) -> None:
     pin_wiring(members, creature.name)
     together = engine._merging_graphs
     graphs = together if graph_id in together else (graph_id,)
-    if any(record_key(creature) in _used_keys(engine, gid) for gid in graphs):
-        set_record_key(creature, creature.creature_id)
+    used = {key for gid in graphs for key in _used_keys(engine, gid)}
+    if record_key(creature) in used:
+        set_record_key(creature, next_free(creature.creature_id, used))
 
 
 def joined_keys(engine: "Terrarium", graph_id: str) -> set[str]:

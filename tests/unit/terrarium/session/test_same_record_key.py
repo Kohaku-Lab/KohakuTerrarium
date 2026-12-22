@@ -170,6 +170,24 @@ async def test_both_histories_survive_with_everything_recorded_meanwhile(
             assert f"{other} 4" not in [e.get("content") for e in events]
 
 
+async def test_an_id_that_is_a_record_key_on_the_other_side_is_not_reused(tmp_path):
+    """Two teams of one recipe: the id of one is the record key of the other."""
+    async with _engine(tmp_path) as engine:
+        await _add(engine, "bob", "bob")
+        await _add(engine, "alice", "alice")
+        for creature_id in ("first", "alice"):
+            _record(_store(engine, creature_id), "alice", creature_id)
+        await engine.connect("first", "alice", channel="team")
+        first, second = (engine.get_creature(c) for c in ("first", "alice"))
+        assert (record_key(first), record_key(second)) == ("alice", "alice_2")
+        store = _store(engine, "first")
+        for key, owner in (("alice", "first"), ("alice_2", "alice")):
+            _assert_records(store, key, owner, [f"{owner}-{i}" for i in range(ROWS)])
+        triggers = second.agent.trigger_manager._triggers
+        assert "channel_alice_2_team" in triggers
+        assert "channel_alice_team" not in triggers
+
+
 class _Hold:
     """Hold the first off-loop copy step until released."""
 
