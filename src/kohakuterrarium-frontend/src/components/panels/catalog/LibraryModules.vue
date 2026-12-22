@@ -53,7 +53,7 @@ const KIND_ICON = {
   io: "i-carbon-data-table",
   "llm-preset": "i-carbon-machine-learning-model",
   skill: "i-carbon-skill-level",
-  command: "i-carbon-command-line",
+  command: "i-carbon-terminal",
   "user-command": "i-carbon-user",
   prompt: "i-carbon-document",
 }

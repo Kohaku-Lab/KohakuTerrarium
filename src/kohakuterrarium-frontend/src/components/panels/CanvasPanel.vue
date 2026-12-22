@@ -29,7 +29,7 @@
     <div class="flex-1 min-h-0 overflow-hidden">
       <div v-if="!canvas.activeArtifact" class="h-full flex items-center justify-center text-warm-400 text-xs">
         <div class="text-center">
-          <div class="i-carbon-canvas text-3xl mb-2 mx-auto opacity-30" />
+          <div class="i-carbon-paint-brush text-3xl mb-2 mx-auto opacity-30" />
           <p>Generated images and apps appear here.</p>
           <p class="text-[10px] mt-1 opacity-70">Use "Open in canvas" on a code block or widget to pin it.</p>
         </div>

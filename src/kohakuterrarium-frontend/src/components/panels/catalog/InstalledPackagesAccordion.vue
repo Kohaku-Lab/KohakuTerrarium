@@ -116,7 +116,7 @@ const SLOTS = [
   { key: "skills", label: "Skills", icon: "i-carbon-book" },
   { key: "commands", label: "Controller commands", icon: "i-carbon-terminal" },
   { key: "user_commands", label: "User slash commands", icon: "i-carbon-cursor-1" },
-  { key: "prompts", label: "Prompt fragments", icon: "i-carbon-text-paragraph" },
+  { key: "prompts", label: "Prompt fragments", icon: "i-carbon-paragraph" },
 ]
 
 function nonEmptySlots(pkg) {

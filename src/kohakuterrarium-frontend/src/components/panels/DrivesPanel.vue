@@ -29,7 +29,7 @@
         <div v-else class="flex flex-col">
           <template v-for="group in groupedList" :key="group.key">
             <div v-if="showGroupHeaders" class="drive-group-header" :data-testid="`drive-group-${group.key}`">
-              <span :class="group.key === UNASSIGNED ? 'i-carbon-user-x' : 'i-carbon-user-avatar'" class="text-[11px]" />
+              <span :class="group.key === UNASSIGNED ? 'i-carbon-unlink' : 'i-carbon-user-avatar'" class="text-[11px]" />
               <span class="truncate">{{ group.label }}</span>
               <span class="text-warm-400 ml-auto">{{ group.rows.length }}</span>
             </div>

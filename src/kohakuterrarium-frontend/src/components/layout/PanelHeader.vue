@@ -59,7 +59,7 @@ const icon = computed(() => {
     "status-dashboard": "i-carbon-dashboard",
     files: "i-carbon-folder",
     "file-tree": "i-carbon-folder",
-    activity: "i-carbon-pulse",
+    activity: "i-carbon-activity",
     state: "i-carbon-data-structured",
     creatures: "i-carbon-network-4",
     "monaco-editor": "i-carbon-code",

@@ -18,7 +18,7 @@
 
     <el-dropdown trigger="click" size="small" @command="onPreset">
       <button class="flex items-center gap-1 px-1.5 py-0.5 rounded text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 transition-colors">
-        <span class="i-carbon-layout text-[12px] text-warm-400" />
+        <span class="i-carbon-template text-[12px] text-warm-400" />
         <span class="font-medium truncate max-w-32">{{ presetLabel }}</span>
         <span class="i-carbon-chevron-down text-[9px] opacity-50" />
       </button>

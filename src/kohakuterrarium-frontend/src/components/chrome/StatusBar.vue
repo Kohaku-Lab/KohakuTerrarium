@@ -30,7 +30,7 @@
 
     <!-- Running jobs count -->
     <div class="status-seg flex items-center gap-1 shrink-0" :class="jobCount ? 'text-amber' : ''">
-      <span class="i-carbon-pulse text-[11px]" />
+      <span class="i-carbon-activity text-[11px]" />
       <span>{{ jobCount }}</span>
     </div>
 
