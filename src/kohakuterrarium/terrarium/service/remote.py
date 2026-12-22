@@ -58,6 +58,7 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServiceMixin
+from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
 from kohakuterrarium.terrarium.recipe.remote import RemoteRecipeServiceMixin
 from kohakuterrarium.terrarium.service.service import CreatureInfo
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult
@@ -183,6 +184,7 @@ def _branch_mutation_result(body: dict[str, Any]) -> BranchMutationResult:
 
 class RemoteTerrariumService(
     RemoteHistoryServiceMixin,
+    RemotePearlServiceMixin,
     RemoteSubagentServiceMixin,
     RemoteRecipeServiceMixin,
     RemoteDriveServiceMixin,

@@ -36,6 +36,7 @@ end — mirroring the REST+WS call sequences the Vue frontend
 
 import asyncio
 import base64
+import json
 import os
 import shutil
 from collections.abc import Iterator
@@ -63,6 +64,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.memory.embedding import NullEmbedder
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.memory import build as _memory_build
@@ -1071,6 +1073,48 @@ class TestApiIntegration:
         assert body["status"] == "completed"
         assert isinstance(body["turn_index"], int) and body["turn_index"] >= 1
         assert isinstance(body["branch_id"], int) and body["branch_id"] >= 1
+
+        # Pearls: the creature makes two versions of one picture, the client
+        # sees each arrive, lists them, reads one and brings the first back.
+        live = get_service_legacy().engine.get_creature(creature_id)
+
+        async def make_picture(body: bytes) -> None:
+            rel = f"canvas_images/{body.decode()}/chart.png"
+            live.agent.session_store.write_artifact(rel, body)
+            await publish_version(
+                live.agent,
+                new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
+            )
+
+        assert client.get(f"{base}/pearls").json() == {"recorded": True, "pearls": []}
+        with client.websocket_connect(ws_url) as viewer:
+            for picture in (b"first", b"second"):
+                client.portal.call(make_picture, picture)
+                frame = viewer.receive_json()
+                while frame.get("type") != "pearl_version":
+                    frame = viewer.receive_json()
+                assert frame["pearl_id"] == "i_1" and frame["title"] == "chart.png"
+        (pearl,) = client.get(f"{base}/pearls").json()["pearls"]
+        assert [v["number"] for v in pearl["versions"]] == [1, 2]
+        first_url = f"{base}/pearls/i_1/versions/{pearl['versions'][0]['version_id']}"
+        resp = client.get(f"{first_url}/content")
+        assert resp.content == b"first"
+        assert resp.headers["content-type"] == "image/png"
+        assert "immutable" in resp.headers["cache-control"]
+        assert client.get(first_url).json()["kind"] == "image"
+        (pearl,) = client.post(f"{first_url}/restore").json()["pearls"]
+        newest = pearl["versions"][-1]
+        assert newest["number"] == 3 and newest["made_by"] == "user"
+        assert newest["change"] == {"kind": "restored", "number": 1}
+        newest_url = f"{base}/pearls/i_1/versions/{newest['version_id']}"
+        assert client.get(f"{newest_url}/content").content == b"first"
+        assert client.post(f"{newest_url}/restore").status_code == 409
+        missing = f"{base}/pearls/i_1/versions/v_none"
+        assert client.get(missing).status_code == 404
+        assert client.get(f"{missing}/content").status_code == 404
+        bad_view = client.get(f"{base}/pearls", params={"branch_view": "[1]"})
+        assert bad_view.status_code == 400
+
         # Edit the first user message in place and re-run from there.
         resp = client.post(
             f"{base}/messages/0/edit",
@@ -1078,6 +1122,11 @@ class TestApiIntegration:
         )
         assert resp.status_code == 200
         assert resp.json()["status"] == "completed"
+        # The new branch of turn one never saw the picture; the old one still has it.
+        assert client.get(f"{base}/pearls").json()["pearls"] == []
+        old_branch = {"branch_view": json.dumps({"1": 1, "2": body["branch_id"]})}
+        (pearl,) = client.get(f"{base}/pearls", params=old_branch).json()["pearls"]
+        assert len(pearl["versions"]) == 3
         # Editing a target that isn't a user message conflicts with the
         # selected conversation branch.
         resp = client.post(

@@ -206,6 +206,10 @@ class StreamOutput(OutputModule):
                 )
             case "inline_ui_state":
                 self._put({"type": "inline_ui_state", **dict(event.payload)})
+            case "pearl_version":
+                # The page's data stays in the session; clients read it by version.
+                record = {k: v for k, v in event.payload.items() if k != "data"}
+                self._put({"type": "pearl_version", **record})
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """Send ``widget_close``, with the reason a legacy interaction ended."""

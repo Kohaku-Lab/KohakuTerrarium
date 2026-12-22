@@ -145,6 +145,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     modules as sessions_creatures_modules,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pearls as sessions_creatures_pearls,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -891,6 +894,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_pearls.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]

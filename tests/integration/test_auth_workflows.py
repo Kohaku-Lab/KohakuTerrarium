@@ -378,6 +378,11 @@ class TestAuthIntegration:
                     headers={**new_bearer, "Cookie": "kt_session=none"},
                 )
                 assert r.status_code == 401
+            # Nor can another account list what the creature made.
+            pearls = f"/api/sessions/{session_id}/creatures/{scope['creature']}/pearls"
+            r = client2.get(pearls, headers=new_bearer)
+            assert r.json() == {"recorded": True, "pearls": []}
+            assert client2.get(pearls, headers=operator_headers).status_code == 404
             r = client2.delete(f"/api/sessions/active/{session_id}", headers=new_bearer)
             assert r.status_code == 200
 

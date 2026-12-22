@@ -80,6 +80,10 @@ from kohakuterrarium.terrarium.service.history import (
     HistoryServiceProtocol,
     LocalHistoryServiceMixin,
 )
+from kohakuterrarium.terrarium.service.pearls import (
+    LocalPearlServiceMixin,
+    PearlServiceProtocol,
+)
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -99,7 +103,11 @@ _normalize_command_args = normalize_command_args
 
 @runtime_checkable
 class TerrariumService(
-    HistoryServiceProtocol, DriveServiceProtocol, SubagentServiceProtocol, Protocol
+    HistoryServiceProtocol,
+    PearlServiceProtocol,
+    DriveServiceProtocol,
+    SubagentServiceProtocol,
+    Protocol,
 ):
     """Operations Studio needs from a terrarium runtime.
 
@@ -480,6 +488,7 @@ class TerrariumService(
 
 class LocalTerrariumService(
     LocalHistoryServiceMixin,
+    LocalPearlServiceMixin,
     LocalCommandServiceMixin,
     LocalSubagentServiceMixin,
     DriveServiceMixin,
