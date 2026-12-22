@@ -11,8 +11,10 @@ from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
 from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.recipe.loader import recipe_names
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -63,49 +65,56 @@ async def start_remote_terrarium(
 
     defaults = load_defaults()
     remote_service = service.service_for(on_node)
-    graph, creatures = await remote_service.apply_recipe(
-        remote_recipe,
-        pwd=pwd,
-        llm=llm,
-        persist=True,
-        start=not defaults,
-        taken_ids=await ids_elsewhere(service, on_node),
-    )
-    registered_ids: list[str] = []
-    try:
-        elsewhere = await ids_elsewhere(service, on_node)
-        collisions = [c.creature_id for c in creatures if c.creature_id in elsewhere]
-        if collisions:
-            raise ValueError(f"remote recipe creature_id collision: {collisions[0]!r}")
-        for creature in creatures:
-            service._home[creature.creature_id] = on_node
-            registered_ids.append(creature.creature_id)
-        for creature in creatures:
-            await initialize_modules(service, creature.creature_id, defaults)
-        if defaults:
-            for creature in creatures:
-                await service.start_creature(creature.creature_id)
-        requested_name = name.strip() if name and name.strip() else None
-        base_name = requested_name or load_terrarium_config(config_path).name
-        existing_names = {entry.get("name") for entry in meta_for(service).values()}
-        session_name = base_name
-        suffix = 2
-        while session_name in existing_names:
-            session_name = f"{base_name} #{suffix}"
-            suffix += 1
-        created_at = datetime.now(timezone.utc).isoformat()
-    except BaseException:
-        for creature_id in registered_ids:
-            if service._home.get(creature_id) == on_node:
-                service._home.pop(creature_id, None)
+    recipe = load_terrarium_config(config_path)
+    choose = choose_for_recipe(recipe_names(recipe))
+    with claim_ids(service) as claim:
+        graph, creatures = await remote_service.apply_recipe(
+            remote_recipe,
+            pwd=pwd,
+            llm=llm,
+            persist=True,
+            start=not defaults,
+            taken_ids=await claim.take(on_node, choose),
+        )
+        registered_ids: list[str] = []
         try:
-            await _discard_remote_recipe(remote_service, graph.graph_id)
+            elsewhere = await ids_elsewhere(service, on_node)
+            collisions = [
+                c.creature_id for c in creatures if c.creature_id in elsewhere
+            ]
+            if collisions:
+                raise ValueError(
+                    f"remote recipe creature_id collision: {collisions[0]!r}"
+                )
+            for creature in creatures:
+                service._home[creature.creature_id] = on_node
+                registered_ids.append(creature.creature_id)
+            for creature in creatures:
+                await initialize_modules(service, creature.creature_id, defaults)
+            if defaults:
+                for creature in creatures:
+                    await service.start_creature(creature.creature_id)
+            requested_name = name.strip() if name and name.strip() else None
+            base_name = requested_name or recipe.name
+            existing_names = {entry.get("name") for entry in meta_for(service).values()}
+            session_name = base_name
+            suffix = 2
+            while session_name in existing_names:
+                session_name = f"{base_name} #{suffix}"
+                suffix += 1
+            created_at = datetime.now(timezone.utc).isoformat()
         except BaseException:
-            logger.exception(
-                "remote recipe compensation failed",
-                extra={"graph_id": graph.graph_id},
-            )
-        raise
+            for creature_id in registered_ids:
+                if service._home.get(creature_id) == on_node:
+                    service._home.pop(creature_id, None)
+            try:
+                await _discard_remote_recipe(remote_service, graph.graph_id)
+            except BaseException:
+                logger.exception(
+                    "remote recipe compensation failed",
+                    extra={"graph_id": graph.graph_id},
+                )
+            raise
     meta_for(service)[graph.graph_id] = {
         "session_id": graph.graph_id,
         "name": session_name,

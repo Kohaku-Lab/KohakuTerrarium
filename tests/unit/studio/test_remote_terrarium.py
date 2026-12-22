@@ -63,7 +63,7 @@ class TestStartRemoteTerrarium:
         monkeypatch.setattr(
             remote_terrarium,
             "load_terrarium_config",
-            lambda path: SimpleNamespace(name="safe-recipe"),
+            lambda path: SimpleNamespace(name="safe-recipe", creatures=[], root=None),
         )
 
         dangerous_name = "../../shared-session"
@@ -153,6 +153,76 @@ class TestStartRemoteTerrarium:
         assert remote.discarded == ["graph-1"]
         assert remote.removed == []
         assert service._home == {"worker-1": "other-node"}
+
+    async def test_a_running_start_holds_its_ids_and_not_the_others(
+        self, tmp_path, monkeypatch
+    ):
+        """A start on a stuck worker; it is cancelled, or its worker fails."""
+        recipe_path = tmp_path / "team.yaml"
+        recipe_path.write_text(
+            "terrarium:\n  name: team\n  creatures:\n    - {name: coder}\n",
+            encoding="utf-8",
+        )
+
+        async def deploy(*args, **kwargs):
+            return "/worker/team"
+
+        class Worker:
+            def __init__(self):
+                self.taken = []
+                self.asked = asyncio.Event()
+                self.answer = asyncio.get_running_loop().create_future()
+
+            async def apply_recipe(self, recipe, *, taken_ids, **kwargs):
+                self.taken.append(taken_ids)
+                self.asked.set()
+                graph_id = await self.answer
+                return GraphTopology(graph_id=graph_id), []
+
+        monkeypatch.setattr(remote_terrarium, "deploy_creature_to_node", deploy)
+        service = SimpleNamespace(
+            host=object(),
+            _home={},
+            _id_claims=[],
+            _creature_name_cache={},
+            list_creatures=_no_creatures,
+            connected_nodes=lambda: ("stuck", "ready"),
+            service_for=lambda node: workers[node],
+        )
+
+        def start(node):
+            return asyncio.create_task(
+                remote_terrarium.start_remote_terrarium(
+                    service,
+                    config_path=str(recipe_path),
+                    name=None,
+                    pwd=None,
+                    llm=None,
+                    on_node=node,
+                )
+            )
+
+        for end in ("cancelled", "failed"):
+            workers = {"stuck": Worker(), "ready": Worker()}
+            workers["ready"].answer.set_result(f"graph-{end}")
+            stuck = start("stuck")
+            await workers["stuck"].asked.wait()
+            session = await asyncio.wait_for(start("ready"), timeout=5)
+            assert session.session_id == f"graph-{end}"
+            assert workers["ready"].taken == [{"coder"}]
+            assert [claim.ids for claim in service._id_claims] == [{"coder"}]
+
+            if end == "cancelled":
+                stuck.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await stuck
+            else:
+                workers["stuck"].answer.set_exception(RuntimeError("no disk"))
+                with pytest.raises(RuntimeError, match="no disk"):
+                    await stuck
+            assert service._id_claims == []
+            await start("ready")
+            assert workers["ready"].taken[-1] == set()
 
     async def test_remote_discard_finishes_under_cancellation(self):
         started = asyncio.Event()

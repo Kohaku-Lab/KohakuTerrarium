@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from kohakuterrarium.api.routes.persistence.resume import (
     cluster_compensation as compensation_mod,
 )
+from kohakuterrarium.api.routes.persistence.resume import cluster as cluster_mod
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.studio.sessions.registry import meta_for
 
@@ -22,6 +23,10 @@ def _resume_boundaries(monkeypatch):
 
     monkeypatch.setattr(resume_mod, "_worker_workspace_preflight", ready)
     # Transport/rollback fixtures are opaque byte payloads, not session DBs.
+    for module in (resume_mod, cluster_mod):
+        monkeypatch.setattr(
+            module, "choose_for_saved", lambda path: lambda _taken: {path.stem}
+        )
     monkeypatch.setattr(resume_mod, "canonical_resume_path", lambda path, root: path)
     monkeypatch.setattr(
         resume_mod,
@@ -60,6 +65,7 @@ class _Service:
         self.host = host
         self._nodes = nodes
         self._home = {}
+        self._id_claims = []
         self.disconnect_calls = []
         self.connect_calls = []
 
@@ -179,6 +185,7 @@ async def test_single_roster_cancellation_restores_pre_refresh_state(
     registry["unrelated"] = {"name": "keep"}
 
     async def push(**_kwargs):
+        assert [claim.ids for claim in service._id_claims] == [{"saved"}]
         return _worker_result("new-sid", "alice", "cid-alice")
 
     async def list_creatures():
@@ -198,6 +205,7 @@ async def test_single_roster_cancellation_restores_pre_refresh_state(
             lambda: service,
         )
 
+    assert service._id_claims == []
     assert service._home == {"cid-alice": "old-node", "unrelated": "w9"}
     assert registry == {
         "new-sid": {"name": "before"},
@@ -248,6 +256,7 @@ async def test_single_response_failure_restores_pre_refresh_state(
         )
 
     assert raised.value.status_code == 502
+    assert service._id_claims == []
     assert service._home == {"cid-alice": "old-node", "unrelated": "w9"}
     assert registry == {
         "new-sid": {"name": "before"},
@@ -275,7 +284,10 @@ async def test_cluster_post_roster_failure_restores_pre_refresh_state(
         "w2": _worker_result("new-b", "bob", "cid-b"),
     }
 
+    claimed = []
+
     async def push(*, on_node, **_kwargs):
+        claimed.append([sorted(claim.ids) for claim in service._id_claims])
         return results[on_node]
 
     host = _Host()
@@ -328,6 +340,9 @@ async def test_cluster_post_roster_failure_restores_pre_refresh_state(
         with pytest.raises(HTTPException) as raised:
             await operation
         assert raised.value.status_code == 502
+    # One claim covers every member, and ends with the resume.
+    assert claimed == [[["sid-a"]], [["sid-a", "sid-b"]]]
+    assert service._id_claims == []
 
     assert service._home == {
         "cid-a": "old-a",

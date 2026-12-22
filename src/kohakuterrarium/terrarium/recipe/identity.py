@@ -5,10 +5,12 @@ from collections.abc import (
     AsyncIterator,
     Collection,
     Iterable,
+    Iterator,
     Mapping,
     Sequence,
 )
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.terrarium.creature.ids import next_free
@@ -17,23 +19,29 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
-class RecipeIdentityReservations:
-    """Reserve the creature IDs of a recipe or a saved graph while it is built.
+# IDs the controller says are taken, for the call that is running.
+_told_taken: ContextVar[frozenset[str]] = ContextVar(
+    "recipe_ids_told_taken", default=frozenset()
+)
 
-    ``elsewhere`` holds IDs of creatures on other nodes; no reservation gives
-    one of them out.
-    """
+
+class RecipeIdentityReservations:
+    """Reserve the creature IDs of a recipe or a saved graph while it is built."""
 
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
         self._reserved: set[str] = set()
-        self.elsewhere: frozenset[str] = frozenset()
 
-    def avoid(self, runtime_ids: object) -> None:
-        """Take the IDs a controller says are in use on its other nodes."""
+    @contextmanager
+    def avoiding(self, runtime_ids: object) -> Iterator[None]:
+        """Give out none of the IDs a controller says are taken, in this block."""
         if not isinstance(runtime_ids, (list, tuple)):
             raise ValueError("taken_ids must be a list")
-        self.elsewhere = frozenset(str(item) for item in runtime_ids)
+        token = _told_taken.set(frozenset(str(item) for item in runtime_ids))
+        try:
+            yield
+        finally:
+            _told_taken.reset(token)
 
     @asynccontextmanager
     async def reserve_saved(
@@ -44,23 +52,10 @@ class RecipeIdentityReservations:
     ) -> AsyncIterator[dict[str, str]]:
         """Yield the ID each saved creature gets, by the ID it was saved with.
 
-        ``saved`` maps saved IDs to creature names and ``former`` to the IDs
-        the creature had before. A free ID is kept. For a taken one the creature
-        goes back to a former ID that is free, or else gets a new ID numbered
-        after its name, which no saved creature has or had.
+        The IDs are those of :func:`resumed_ids`.
         """
         async with self._lock:
-            taken = self._unavailable(engine)
-            used = taken | set(saved)
-            had = {old for ids in former.values() for old in ids}
-            ids = {}
-            for old, name in saved.items():
-                if old in taken:
-                    own = (item for item in former.get(old, ()) if item not in used)
-                    ids[old] = next(own, None) or next_free(name, used | had)
-                    used.add(ids[old])
-                else:
-                    ids[old] = old
+            ids = resumed_ids(saved, former, self._unavailable(engine))
             self._reserved.update(ids.values())
         async with self._held(ids.values()):
             yield ids
@@ -82,14 +77,13 @@ class RecipeIdentityReservations:
             raise ValueError("logical creature names must be unique")
 
         async with self._lock:
-            unavailable = self._unavailable(engine)
-            reserved = {name: _next_available_id(name, unavailable) for name in names}
+            reserved = recipe_ids(names, self._unavailable(engine))
             self._reserved.update(reserved.values())
         async with self._held(reserved.values()):
             yield reserved
 
     def _unavailable(self, engine: "Terrarium") -> set[str]:
-        return {*engine._creatures, *self._reserved, *self.elsewhere}
+        return {*engine._creatures, *self._reserved, *_told_taken.get()}
 
     @asynccontextmanager
     async def _held(self, runtime_ids: Collection[str]) -> AsyncIterator[None]:
@@ -123,7 +117,36 @@ class RecipeIdentityReservations:
             self._reserved.difference_update(runtime_ids)
 
 
-def _next_available_id(name: str, unavailable: set[str]) -> str:
-    chosen = next_free(name, unavailable)
-    unavailable.add(chosen)
-    return chosen
+def recipe_ids(names: Iterable[str], taken: Collection[str]) -> dict[str, str]:
+    """The ID each creature of a recipe gets, by its name."""
+    used = set(taken)
+    ids = {}
+    for name in names:
+        ids[name] = next_free(name, used)
+        used.add(ids[name])
+    return ids
+
+
+def resumed_ids(
+    saved: Mapping[str, str],
+    former: Mapping[str, Sequence[str]],
+    taken: Collection[str],
+) -> dict[str, str]:
+    """The ID each saved creature gets, by the ID it was saved with.
+
+    ``saved`` maps saved IDs to creature names and ``former`` to the IDs
+    the creature had before. A free ID is kept. For a taken one the creature
+    goes back to a former ID that is free, or else gets a new ID numbered
+    after its name, which no saved creature has or had.
+    """
+    used = {*taken, *saved}
+    had = {old for ids in former.values() for old in ids}
+    ids = {}
+    for old, name in saved.items():
+        if old in taken:
+            own = (item for item in former.get(old, ()) if item not in used)
+            ids[old] = next(own, None) or next_free(name, used | had)
+            used.add(ids[old])
+        else:
+            ids[old] = old
+    return ids
