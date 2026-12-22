@@ -18,6 +18,7 @@ import {
   registerScopeDisposer,
   scopeOfStoreId,
 } from "@/composables/useScope"
+import { branchPathPairs, pathMatcher, pathMatches, recordSameThing } from "./replayRecords"
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import {
   attentionSummary,
@@ -741,52 +742,37 @@ export function _convertHistory(messages, options = {}) {
  * derived from their position: snapshot of the highest branch_id seen
  * for every prior turn before this event in event order.
  */
-function _coercePath(raw) {
-  if (!raw || !Array.isArray(raw)) return []
-  const out = []
-  for (const item of raw) {
-    if (Array.isArray(item) && item.length === 2) {
-      const [t, b] = item
-      if (typeof t === "number" && typeof b === "number") out.push([t, b])
-    }
-  }
-  return out
-}
-
 function _indexParentPaths(events) {
   const paths = new Map()
   const latestByTurn = new Map()
+  // The derived path of the turn being read, until a turn gains a branch.
+  let derived = null
   for (const evt of events) {
     const ti = evt?.turn_index
     const bi = evt?.branch_id
     const eid = evt?.event_id
     const hasExplicitPath = Array.isArray(evt?.parent_branch_path)
-    const explicit = _coercePath(evt?.parent_branch_path)
+    const explicit = branchPathPairs(evt?.parent_branch_path)
     if (typeof eid === "number") {
       if (hasExplicitPath) {
         paths.set(eid, explicit)
       } else if (typeof ti === "number") {
-        const snap = []
-        for (const [t, b] of latestByTurn) {
-          if (t < ti) snap.push([t, b])
+        if (derived?.turn !== ti) {
+          const path = [...latestByTurn].filter(([t]) => t < ti).sort((a, b) => a[0] - b[0])
+          derived = { turn: ti, path }
         }
-        snap.sort((a, b) => a[0] - b[0])
-        paths.set(eid, snap)
+        paths.set(eid, derived.path)
       }
     }
     if (typeof ti === "number" && typeof bi === "number") {
       const prev = latestByTurn.get(ti) || 0
-      if (bi > prev) latestByTurn.set(ti, bi)
+      if (bi > prev) {
+        latestByTurn.set(ti, bi)
+        derived = null
+      }
     }
   }
   return paths
-}
-
-function _pathMatches(path, selected, beforeTurn = Infinity) {
-  for (const [t, b] of path) {
-    if (t < beforeTurn && selected.has(t) && selected.get(t) !== b) return false
-  }
-  return true
 }
 
 // Answers derived from one cached event array, kept until it is replaced or changes length.
@@ -837,13 +823,13 @@ function _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
   )
   const path = anchor
     ? Array.isArray(anchor.parent_branch_path)
-      ? _coercePath(anchor.parent_branch_path)
+      ? branchPathPairs(anchor.parent_branch_path)
       : parentPaths.get(anchor.event_id) || []
-    : _coercePath(fallbackPath)
+    : branchPathPairs(fallbackPath)
   for (const [turn, branch] of Object.entries(view || {})) {
     if (!selected.has(Number(turn))) selected.set(Number(turn), branch)
   }
-  return _pathMatches(path, selected, turnIndex)
+  return pathMatches(path, selected, turnIndex)
 }
 
 function _resolveSelectedBranches(
@@ -872,14 +858,17 @@ function _resolveSelectedBranches(
   if (liveBranch) {
     const bucket = branchesByTurn.get(liveBranch.turnIndex) || []
     if (!bucket.some((entry) => entry.branch === liveBranch.branchId)) {
-      bucket.push({ path: _coercePath(liveBranch.parentBranchPath), branch: liveBranch.branchId })
+      bucket.push({
+        path: branchPathPairs(liveBranch.parentBranchPath),
+        branch: liveBranch.branchId,
+      })
       branchesByTurn.set(liveBranch.turnIndex, bucket)
     }
   }
   const selected = new Map()
   const turns = [...branchesByTurn.keys()].sort((a, b) => a - b)
   for (const ti of turns) {
-    const candidates = branchesByTurn.get(ti).filter((entry) => _pathMatches(entry.path, selected))
+    const candidates = branchesByTurn.get(ti).filter((entry) => pathMatches(entry.path, selected))
     if (branchView && Object.prototype.hasOwnProperty.call(branchView, ti)) {
       const requested = branchView[ti]
       const match = candidates.find((entry) => entry.branch === requested)
@@ -923,6 +912,7 @@ export function _normalizeBranchView(view) {
 export function _collectBranchMetadata(events, branchView = null) {
   const parentPaths = _indexParentPaths(events)
   const branchSelection = _resolveSelectedBranches(events, parentPaths, branchView)
+  const matchesSelection = pathMatcher(branchSelection)
 
   // Per-turn metadata, filtered to branches whose parent path is
   // consistent with the current selection of prior turns. The
@@ -935,7 +925,7 @@ export function _collectBranchMetadata(events, branchView = null) {
     const eid = evt?.event_id
     if (typeof ti !== "number" || typeof bi !== "number") continue
     const path = typeof eid === "number" ? parentPaths.get(eid) || [] : []
-    if (!_pathMatches(path, branchSelection, ti)) continue
+    if (!matchesSelection(path, ti)) continue
     let bucket = byTurn.get(ti)
     if (!bucket) {
       bucket = { branches: [], latestBranch: 0, eventIdsByBranch: new Map() }
@@ -962,7 +952,7 @@ export function _collectBranchMetadata(events, branchView = null) {
     }
     if (branchSelection.get(ti) !== bi) continue
     const path = parentPaths.get(eid) || []
-    if (!_pathMatches(path, branchSelection, ti)) continue
+    if (!matchesSelection(path, ti)) continue
     liveIds.add(eid)
   }
   return { byTurn, liveIds, branchSelection }
@@ -971,17 +961,6 @@ export function _collectBranchMetadata(events, branchView = null) {
 function _commandResultBranchSelection(events, branchView) {
   if (!Array.isArray(events)) return null
   return _collectBranchMetadata(events, branchView).branchSelection
-}
-
-function _stableStringify(value) {
-  if (Array.isArray(value)) return `[${value.map((item) => _stableStringify(item)).join(",")}]`
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${_stableStringify(value[key])}`)
-      .join(",")}}`
-  }
-  return JSON.stringify(value)
 }
 
 function _dedupeAdjacentDuplicateEvents(events) {
@@ -996,13 +975,10 @@ function _dedupeAdjacentDuplicateEvents(events) {
       previous = null
       continue
     }
-    const clone = { ...(evt || {}) }
-    delete clone.event_id
-    delete clone.ts
-    const signature = _stableStringify(clone)
-    if (signature === previous) continue
+    const current = evt || {}
+    if (previous && recordSameThing(previous, current)) continue
     out.push(evt)
-    previous = signature
+    previous = current
   }
   return out
 }
@@ -5373,7 +5349,7 @@ const _chatStoreOptions = {
           events.find((event) => event.turn_index === turn && event.branch_id === branch),
         )
         .find(Boolean)
-      const path = parentPaths.get(anchor?.event_id) || _coercePath(anchor?.parent_branch_path)
+      const path = parentPaths.get(anchor?.event_id) || branchPathPairs(anchor?.parent_branch_path)
       for (const [turn, branch] of path) {
         if (!selected.has(turn)) selectedView[turn] = branch
       }
@@ -5936,7 +5912,7 @@ const _chatStoreOptions = {
             if (evt?._optimistic || evt?.turn_index !== turn || evt?.branch_id !== branch) {
               return false
             }
-            const path = parentPaths.get(evt?.event_id) || _coercePath(evt?.parent_branch_path)
+            const path = parentPaths.get(evt?.event_id) || branchPathPairs(evt?.parent_branch_path)
             return [...expected].every(([parentTurn, parentBranch]) => {
               if (parentTurn >= turn) return true
               return path.some(([t, b]) => t === parentTurn && b === parentBranch)
