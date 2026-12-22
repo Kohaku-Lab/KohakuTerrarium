@@ -4,8 +4,9 @@ Modify past messages, regenerate responses, and replay conversation branches.
 """
 
 import asyncio
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 
 from kohakuterrarium.core.agent.lifecycle import wait_for_turn_completion
 from kohakuterrarium.core.agent.history.message_history import (
@@ -18,6 +19,8 @@ from kohakuterrarium.core.agent.history.message_history import (
     user_message_content_for_turn as _user_message_content_for_turn,
 )
 from kohakuterrarium.core.agent.history.raw_history import (
+    HistoryMovedError,
+    prepare_raw_prefix_beside,
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
@@ -187,8 +190,47 @@ class AgentMessagesMixin:
             )
         await self._finish_rerun(staged)
 
-    def _prepare_changed_summary_inputs(
-        self, source: PreparedHistorySource, turn_index: int | None, branch_id: int
+    async def _on_steady_history(self, mutate: Callable[..., Awaitable[bool]]) -> bool:
+        """Run an admitted mutation again when history moved while it prepared.
+
+        The last attempt prepares on the event loop, where nothing can move."""
+        for in_place in (False, False):
+            try:
+                return await mutate(in_place=in_place)
+            except HistoryMovedError:
+                logger.info("History moved; preparing the rerun again")
+        return await mutate(in_place=True)
+
+    async def _prepare_prefix(
+        self,
+        target: UserMessageSelector,
+        *,
+        captured: PreparedHistorySource,
+        source: PreparedHistorySource,
+        branch_view: dict[int, int] | None,
+        in_place: bool,
+    ) -> PreparedHistorySource:
+        """Prepare the history before ``target``; the agent is still admissible after."""
+        if in_place:
+            return prepare_raw_prefix_for_target(
+                self, target, branch_view=branch_view, source=source
+            )
+        prepared = await prepare_raw_prefix_beside(
+            self, target, captured=captured, source=source, branch_view=branch_view
+        )
+        # Input that arrived meanwhile waits behind the rerun.
+        self._ensure_history_mutation_idle(tolerate_queued_input=True)
+        self._ensure_rerun_available(allow_running_jobs=True)
+        return prepared
+
+    async def _prepare_changed_summary_inputs(
+        self,
+        source: PreparedHistorySource,
+        turn_index: int | None,
+        branch_id: int,
+        *,
+        captured: PreparedHistorySource,
+        in_place: bool,
     ) -> PreparedHistorySource:
         """Prepare a reconstructed source when a mutation changes summary inputs."""
         if not any(
@@ -208,11 +250,12 @@ class AgentMessagesMixin:
         )
         if len(targets) != 1:
             raise ConflictError("Cannot identify the summarized turn to mutate")
-        return prepare_raw_prefix_for_target(
-            self,
+        return await self._prepare_prefix(
             UserMessageSelector(targets[0]["event_id"], turn_index, branch_id),
-            branch_view=source.view,
+            captured=captured,
             source=source,
+            branch_view=source.view,
+            in_place=in_place,
         )
 
     async def _regenerate_tail_response(
@@ -220,9 +263,20 @@ class AgentMessagesMixin:
     ) -> bool:
         """Commit a sibling branch of the current tail, then return whether to rerun."""
         await self._admit_history_mutation(tolerate_queued_input=tolerate_queued_input)
-        source = PreparedHistorySource.capture(self)
-        source = self._prepare_changed_summary_inputs(
-            source, source.turn_index, source.branch_id
+        return await self._on_steady_history(
+            partial(self._branch_from_tail, request_id=request_id)
+        )
+
+    async def _branch_from_tail(
+        self, *, request_id: str | None, in_place: bool
+    ) -> bool:
+        captured = PreparedHistorySource.capture(self)
+        source = await self._prepare_changed_summary_inputs(
+            captured,
+            captured.turn_index,
+            captured.branch_id,
+            captured=captured,
+            in_place=in_place,
         )
         last_user = source.conversation.find_last_user_index()
         if last_user < 0:
@@ -401,10 +455,39 @@ class AgentMessagesMixin:
         Accepts canonical targets, turn/user coordinates, or a legacy message index.
         """
         await self._admit_history_mutation(tolerate_queued_input=tolerate_queued_input)
-        source = PreparedHistorySource.capture(self)
+        return await self._on_steady_history(
+            partial(
+                self._branch_from_edit,
+                message_idx,
+                new_content,
+                turn_index=turn_index,
+                user_position=user_position,
+                branch_view=branch_view,
+                request_id=request_id,
+                target=target,
+            )
+        )
+
+    async def _branch_from_edit(
+        self,
+        message_idx: int,
+        new_content: str,
+        *,
+        turn_index: int | None,
+        user_position: int | None,
+        branch_view: dict[int, int] | None,
+        request_id: str | None,
+        target: UserMessageSelector | None,
+        in_place: bool,
+    ) -> bool:
+        captured = source = PreparedHistorySource.capture(self)
         if target is not None:
-            source = prepare_raw_prefix_for_target(
-                self, target, branch_view=branch_view, source=source
+            source = await self._prepare_prefix(
+                target,
+                captured=captured,
+                source=source,
+                branch_view=branch_view,
+                in_place=in_place,
             )
             turn_index = target.turn_index
             user_position = None
@@ -454,8 +537,12 @@ class AgentMessagesMixin:
         resolved_branch = target.metadata.get("branch_id") or (branch_view or {}).get(
             resolved_turn, source.branch_id
         )
-        reconstructed = self._prepare_changed_summary_inputs(
-            source, resolved_turn, resolved_branch
+        reconstructed = await self._prepare_changed_summary_inputs(
+            source,
+            resolved_turn,
+            resolved_branch,
+            captured=captured,
+            in_place=in_place,
         )
         if reconstructed is not source:
             resolved_idx = reconstructed.conversation.find_last_user_index()

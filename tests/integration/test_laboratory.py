@@ -17,6 +17,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.identity.grok import grok_usage
+from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async,
@@ -54,6 +55,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.studio.nodes import NodeMap
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -76,6 +78,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
     assert_empty,
@@ -477,6 +480,22 @@ class TestLaboratoryMultiNodeService:
                     alpha_info.creature_id, before="malformed"
                 )
 
+            # The worker reads its own disk; the host only passes the answer on.
+            project = Tree(tmp_path / "worker-project")
+            project.commit(**{"a.txt": "one\n"})
+            project.write("a.txt", "two\n")
+            await service.set_working_dir(alpha.creature_id, str(project.root))
+            changes = await service.workspace_changes(alpha.creature_id)
+            assert [r["path"] for r in changes["files"]] == ["a.txt"]
+            diff = await service.workspace_diff(
+                alpha.creature_id, "a.txt", root=changes["root"]
+            )
+            assert [x["text"] for x in diff["hunks"][0]["lines"]] == ["one", "two"]
+            with pytest.raises(ValueError):
+                await service.workspace_diff(alpha.creature_id, "../a.txt")
+            with pytest.raises(ValueError):
+                await service.workspace_changes(alpha.creature_id, str(tmp_path))
+
             snapshot = await service.capture_context(alpha.creature_id)
             assert snapshot.messages == alpha.capture_context().messages
             assert snapshot.provenance == w1_engine.capture_context(alpha).provenance
@@ -869,6 +888,17 @@ class TestLaboratoryMultiNodeService:
 
             # A stopped cluster is gone; the worker's other session does not answer.
             assert carol.creature_id in {c.creature_id for c in creatures_after}
+
+            # A creature renamed twice on its worker answers to every name it had.
+            renamed = w1_engine.get_creature(carol.creature_id)
+            first_name = renamed.name
+            for name in ("carol-middle", "carol-last"):
+                rename_creature(w1_engine, renamed, name)
+            for name in ("carol-last", "carol-middle", first_name):
+                assert (
+                    await resolve_creature_id(service, name, carol.graph_id)
+                    == carol.creature_id
+                ), name
             for ref in (alpha_info.creature_id, "alpha"):
                 with pytest.raises(KeyError):
                     await asyncio.wait_for(

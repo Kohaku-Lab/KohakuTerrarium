@@ -51,6 +51,10 @@ from kohakuterrarium.terrarium.service.dto import (
     completed_branch_result as _completed_branch_result,
     creature_to_info,
 )
+from kohakuterrarium.terrarium.creature.changes import (
+    agent_workspace_changes,
+    agent_workspace_diff,
+)
 from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
@@ -353,6 +357,20 @@ class TerrariumService(
     async def get_working_dir(self, creature_id: str) -> str: ...
 
     async def set_working_dir(self, creature_id: str, new_path: str) -> str: ...
+
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]: ...
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]: ...
 
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]: ...
 
@@ -852,6 +870,28 @@ class LocalTerrariumService(
         creature.build_pwd = applied
         await self._engine.checkpoint_graph(creature.graph_id)
         return applied
+
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]:
+        return await agent_workspace_changes(self._agent(creature_id), root)
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]:
+        return await agent_workspace_diff(
+            self._agent(creature_id),
+            path,
+            old_path=old_path,
+            root=root,
+            context=context,
+        )
 
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]:
         return _agent_native_tool_inventory(self._agent(creature_id))

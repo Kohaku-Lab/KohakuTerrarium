@@ -17,6 +17,10 @@ from kohakuterrarium.llm.presets.store import preset_from_data, set_remote_prese
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.terrarium.creature.changes import (
+    agent_workspace_changes,
+    agent_workspace_diff,
+)
 from kohakuterrarium.terrarium.creature.ops import (
     agent_command_inventory,
     agent_execute_command,
@@ -565,6 +569,22 @@ class TerrariumRuntimeAdapter:
                 self._require_hosted(cid)
                 applied = await service.set_working_dir(cid, msg.body["new_path"])
                 return {"working_dir": applied}
+
+            case "workspace_changes":
+                creature = self._require_hosted(msg.body["creature_id"])
+                return await agent_workspace_changes(
+                    creature.agent, msg.body.get("root")
+                )
+
+            case "workspace_diff":
+                creature = self._require_hosted(msg.body["creature_id"])
+                return await agent_workspace_diff(
+                    creature.agent,
+                    msg.body["path"],
+                    old_path=msg.body.get("old_path"),
+                    root=msg.body.get("root"),
+                    context=int(msg.body.get("context", 3)),
+                )
 
             case "native_tool_inventory":
                 cid = msg.body["creature_id"]

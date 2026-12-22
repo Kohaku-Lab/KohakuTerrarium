@@ -497,15 +497,12 @@ class SessionOutput(
             else:
                 self._store.save_conversation(self._event_key_prefix, messages)
             try:
-                self._store.state[f"{self._event_key_prefix}:snapshot_event_id"] = (
-                    last_event_id
-                )
-                snapshot_saved = True
+                marks = {f"{self._event_key_prefix}:snapshot_event_id": last_event_id}
                 if branch_tag is not None:
-                    self._store.state[f"{self._event_key_prefix}:snapshot_branch"] = (
-                        branch_tag
-                    )
-                else:
+                    marks[f"{self._event_key_prefix}:snapshot_branch"] = branch_tag
+                self._store.state.update(marks)
+                snapshot_saved = True
+                if branch_tag is None:
                     # The snapshot was rewritten but the agent's branch state
                     # is missing/invalid; clear any stale tag from a prior
                     # run so resume does not trust a branch that no longer

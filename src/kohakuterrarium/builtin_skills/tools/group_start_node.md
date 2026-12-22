@@ -13,7 +13,7 @@ Starts a member that is registered but not running.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| name | string | yes | Creature name or id |
+| creature_id | string | yes | Creature id or name |
 
 ## Behavior
 

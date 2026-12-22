@@ -1,6 +1,7 @@
 """Asynchronous tool execution, status tracking, and completion events."""
 
 import asyncio
+import math
 from pathlib import Path
 from typing import Any, Callable
 
@@ -194,7 +195,10 @@ class Executor(ExecutorContextMixin):
                         exit_code=-1,
                         metadata={"timed_out": True, "command_started": False},
                     )
-                execute_args["timeout"] = remaining
+                # Tenths of a second, rounded up: approval cards show this number.
+                budget = math.ceil(remaining * 10) / 10
+                if budget < timeout:
+                    execute_args["timeout"] = budget
             return await exec_fn(execute_args, context=context)
         finally:
             if lock_acquired:

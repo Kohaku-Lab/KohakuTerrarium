@@ -631,3 +631,46 @@ def test_initial_events_page_uses_the_ref_index_not_a_key_scan(store, monkeypatc
         store, "nobody", session_id="g", limit=5, snapshot=[{"role": "user"}]
     )
     assert empty["history_page"]["stream"] == "snapshot"
+
+
+def test_each_record_of_a_page_is_encoded_once(store, monkeypatch):
+    for turn in range(40):
+        store.append_event(
+            "ag", "text", {"content": f"c{turn}"}, turn_index=turn, branch_id=1
+        )
+    encoded = []
+    original = hp._canonical_json
+
+    def counting(record):
+        if "content" in record:
+            encoded.append(record["content"])
+        return original(record)
+
+    monkeypatch.setattr(hp, "_canonical_json", counting)
+    page = page_events(store, "ag", session_id="g", limit=20)
+    assert [item["content"] for item in page["items"]] == [
+        f"c{turn}" for turn in range(20, 40)
+    ]
+    assert sorted(set(encoded)) == sorted(encoded)
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {},
+        {"a": 1},
+        {"zz": [1, {"b": None}], "_a": "é"},
+        {"_history_key": "older", "a": 1},
+        {1: "a", "b": 2},
+    ],
+)
+def test_keyed_size_is_the_encoded_length(record):
+    try:
+        size = len(hp._canonical_json(record))
+    except TypeError:
+        # Mixed key types have no canonical order; the page skips such a record.
+        return
+    keyed = {**record, "_history_key": "events:ag:ag:e000001"}
+    assert hp._keyed_size(record, size, "events:ag:ag:e000001") == len(
+        hp._canonical_json(keyed)
+    )

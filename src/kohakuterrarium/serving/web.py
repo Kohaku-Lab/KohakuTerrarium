@@ -17,6 +17,7 @@ import uvicorn
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -242,6 +243,7 @@ def run_web_server(
     # Daemon stderr is the user-facing service log, so mirror framework logs
     # there alongside uvicorn output. Reconfiguration is idempotent.
     enable_stderr_logging(log_level)
+    tune_server_interpreter()
     static_dir = None if dev else WEB_DIST_DIR
 
     if not dev and not (static_dir and static_dir.is_dir()):

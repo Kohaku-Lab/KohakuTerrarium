@@ -99,16 +99,16 @@ class ConversationRecordsMixin:
         compact_count: int | None = None,
     ) -> None:
         """Save per-agent runtime state."""
-        if scratchpad is not None:
-            self.state[f"{agent}:scratchpad"] = scratchpad
-        if turn_count is not None:
-            self.state[f"{agent}:turn_count"] = turn_count
-        if token_usage is not None:
-            self.state[f"{agent}:token_usage"] = token_usage
-        if triggers is not None:
-            self.state[f"{agent}:triggers"] = triggers
-        if compact_count is not None:
-            self.state[f"{agent}:compact_count"] = compact_count
+        values = {
+            "scratchpad": scratchpad,
+            "turn_count": turn_count,
+            "token_usage": token_usage,
+            "triggers": triggers,
+            "compact_count": compact_count,
+        }
+        self.state.update(
+            {f"{agent}:{k}": v for k, v in values.items() if v is not None}
+        )
 
     def load_scratchpad(self, agent: str) -> dict[str, str]:
         """Load scratchpad for an agent."""

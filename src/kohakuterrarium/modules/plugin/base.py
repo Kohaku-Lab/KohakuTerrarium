@@ -290,6 +290,8 @@ class BasePlugin(UIOwnerMixin):
     name: str = "unnamed"
     priority: int = 50
     inherit_fork_policy: bool = False
+    # Whether a parent's default plugins give each sub-agent an instance of its own.
+    copied_to_subagents: bool = True
 
     # An empty applicability filter enables the plugin for every context.
     applies_to: dict[str, list[str]] = {}
@@ -315,7 +317,7 @@ class BasePlugin(UIOwnerMixin):
         self.options: dict[str, Any] = {}
 
     def fork_tool_policy(self) -> Callable[..., Any]:
-        """Return a validation-only pre-tool hook for one context-fork child.
+        """Return a validation-only pre-tool hook for one sub-agent run.
 
         Opted-in hooks must not mutate parent state or transform arguments.
         Stateful policies override this factory to allocate child-private state.
