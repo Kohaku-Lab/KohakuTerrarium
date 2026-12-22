@@ -1,0 +1,362 @@
+"""A saved-session name means the caller's own session, never another user's.
+
+``TestEveryRoute`` compares the routes ``create_app`` mounts with ``ROUTES``: a new
+route or socket that takes a ``{session_name}`` fails until it is listed there.
+Each one is then asked for sessions of the caller, of another user and of the
+operator, two of which have the same name.
+"""
+
+import itertools
+import os
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api import session_folders as folders_mod
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.tokens import create_token
+from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
+from kohakuterrarium.api.session_folders import SessionFolders
+from kohakuterrarium.session.memory.embedding import BaseEmbedder
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.memory import build as build_mod
+
+pytestmark = pytest.mark.timeout(120)
+
+ROUNDS = 4
+ANN, BEN, BOSS = 1, 2, 3
+PREFIX_RE = re.compile(r"^/(?:api|ws)/.*?\{session_name\}")
+
+# What each route needs besides the name. ``{project}`` is a project of the caller.
+ROUTES: dict[tuple[str, str], dict] = {
+    ("GET", "/artifacts/{filepath:path}"): {"path": "/artifacts/a.png"},
+    ("GET", "/artifact-path/{filepath:path}"): {"path": "/artifact-path/a.png"},
+    ("GET", "/history"): {},
+    ("GET", "/history/{target}"): {"path": "/history/alice"},
+    ("GET", "/history/{target}/detail"): {
+        "path": "/history/alice/detail",
+        "params": {"stream": "nope", "ref": "x", "history_id": "x"},
+    },
+    ("GET", "/tree"): {},
+    ("GET", "/summary"): {},
+    ("GET", "/exchanges"): {},
+    ("GET", "/turns"): {},
+    ("GET", "/timeline"): {},
+    ("GET", "/events"): {},
+    ("GET", "/export"): {},
+    ("GET", "/diff"): {"params": {"other": "mine-too"}},
+    ("GET", "/drives"): {},
+    ("GET", "/subagents"): {},
+    ("GET", "/subagents/conversation"): {
+        "params": {"parent": "alice", "name": "x", "run": 0}
+    },
+    ("GET", "/memory/status"): {},
+    ("GET", "/memory/search"): {"params": {"q": "marker", "mode": "fts"}},
+    ("POST", "/memory/build"): {"json": {}},
+    ("WS", "/memory/build"): {},
+    ("POST", "/resume/preflight"): {"json": {}},
+    ("POST", "/resume"): {"json": {}},
+    ("PUT", "/summary/text"): {"json": {"text": "edited"}},
+    ("PUT", "/title"): {"json": {"title": "edited"}},
+    ("POST", "/summary/refresh"): {},
+    ("PUT", "/project"): {"json": {"project_id": "{project}"}},
+    ("POST", "/fork"): {},
+    ("DELETE", ""): {},
+}
+# The sessions of this test lack what these need, so their own answer is an error.
+INCOMPLETE = {"/history/{target}/detail", "/subagents/conversation", "/project"}
+# Reads the caller's own running sessions and opens no file.
+LIVE_ONLY = {("WS", "/events")}
+
+
+def _session(folder: Path, name: str, owner: str) -> Path:
+    path = folder / f"{name}.kohakutr"
+    folder.mkdir(parents=True, exist_ok=True)
+    store = SessionStore(str(path))
+    try:
+        store.init_meta(name, "agent", "/cfg.yaml", str(folder), ["alice"])
+        text = {"content": f"marker of-{owner}", "round": 1}
+        store.append_event("alice", "user_input", text, turn_index=1)
+        store.meta["title"] = f"title of-{owner}"
+    finally:
+        store.close()
+    art = folder / f"{name}.artifacts"
+    art.mkdir()
+    (art / "a.png").write_text(f"of-{owner}", encoding="utf-8")
+    return path
+
+
+class _Embedder(BaseEmbedder):
+    dimensions = 2
+
+    def encode(self, texts):
+        return np.ones((len(texts), 2), dtype=np.float32)
+
+
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    """Three accounts and the shared folder, each with a session named ``same``."""
+    root = tmp_path / "config"
+    root.mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(root))
+    monkeypatch.delenv("KT_AUTH_DB", raising=False)
+    monkeypatch.delenv("KT_SESSION_DIR", raising=False)
+    monkeypatch.setattr(build_mod, "create_embedder", lambda _config: _Embedder())
+
+    async def resumed(name, request, req, path, session_dir, factory):
+        return {"path": str(path), "session_dir": str(session_dir)}
+
+    monkeypatch.setattr(resume_mod, "_resume_session", resumed)
+    _reset_migration_state_for_tests()
+    ensure_migrated()
+    set_service(None)
+    with connection() as conn:
+        create_user(conn, "ann", "x", bcrypt_rounds=ROUNDS)
+        create_user(conn, "ben", "x", bcrypt_rounds=ROUNDS)
+        create_user(conn, "boss", "x", role="admin", bcrypt_rounds=ROUNDS)
+    folders = {
+        "ann": root / "users/1/sessions",
+        "ben": root / "users/2/sessions",
+        "boss": root / "users/3/sessions",
+        "shared": root / "sessions",
+    }
+    for owner, folder in folders.items():
+        _session(folder, "same", owner)
+        _session(folder, f"only-{owner}", owner)
+    _session(folders["ann"], "mine-too", "ann")
+    (tmp_path / "code").mkdir()
+    yield SimpleNamespace(root=root, code=tmp_path / "code", **folders)
+    set_service(None)
+    close_session_index()
+    _reset_migration_state_for_tests()
+
+
+def _app(mode="required", lab_mode="standalone", **auth):
+    app = create_app(lab_mode="standalone")
+    app.state.lab_mode = lab_mode
+    app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
+    return app
+
+
+def _bearer(user_id: int) -> dict[str, str]:
+    with connection() as conn:
+        token, _row = create_token(conn, user_id, "test")
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _named_routes(app) -> dict[tuple[str, str], list[str]]:
+    """``(method, part after the name)`` → the URL templates that serve it."""
+    found: dict[tuple[str, str], list[str]] = {}
+
+    def walk(routes, prefix):
+        for route in routes:
+            inner = getattr(route, "original_router", None)
+            if inner is not None:
+                walk(inner.routes, prefix + (route.include_context.prefix or ""))
+                continue
+            template = prefix + getattr(route, "path", "")
+            if named := PREFIX_RE.match(template):
+                for method in getattr(route, "methods", None) or {"WS"}:
+                    rest = template[named.end() :]
+                    found.setdefault((method, rest), []).append(named.group())
+
+    walk(app.routes, "")
+    return found
+
+
+def _ask(client, headers, method, url, spec) -> tuple[int, str]:
+    if method == "WS":
+        with client.websocket_connect(url, headers=headers) as socket:
+            while "status" not in (frame := socket.receive_json()):
+                pass
+        return (200 if frame["status"] == "ok" else 404), str(frame)
+    sent = {key: spec[key] for key in ("params", "json") if key in spec}
+    answer = client.request(method, url, headers=headers, **sent)
+    return answer.status_code, answer.text
+
+
+def _files(*folders: Path) -> dict[Path, bytes]:
+    return {
+        path: path.read_bytes()
+        for folder in folders
+        for path in sorted(folder.rglob("*"))
+        if path.is_file() and ".kt-index" not in path.name
+    }
+
+
+def _owners(client, headers, *names) -> list[str]:
+    """Whose session each name opens, by the owner its first message names."""
+    found = []
+    for name in names:
+        answer = client.get(f"/api/sessions/{name}/history/alice", headers=headers)
+        owners = set(re.findall(r"of-(\w+)", answer.text))
+        found.append("/".join(sorted(owners)) if answer.status_code == 200 else "")
+    return found
+
+
+class TestEveryRoute:
+    def test_the_table_is_complete(self, host):
+        assert set(_named_routes(_app())) == set(ROUTES) | LIVE_ONLY
+
+    @pytest.mark.parametrize("method,rest", ROUTES, ids=lambda part: str(part))
+    def test_a_name_opens_only_the_callers_own_session(self, host, method, rest):
+        app, ann = _app(), _bearer(ANN)
+        spec = dict(ROUTES[method, rest])
+        others = _files(host.ben, host.boss, host.shared)
+        forks = itertools.count()
+        with TestClient(app) as client:
+            if "project_id" in spec.get("json", {}):
+                made = client.post(
+                    "/api/projects", json={"path": str(host.code)}, headers=ann
+                )
+                assert made.status_code == 200, made.text
+                spec["json"] = {"project_id": made.json()["id"]}
+            for prefix in _named_routes(app)[method, rest]:
+
+                def ask(name):
+                    if rest == "/fork":
+                        spec["json"] = {"at_event_id": 1, "name": f"f{next(forks)}"}
+                    url = prefix.format(session_name=name) + spec.get("path", rest)
+                    status, text = _ask(client, ann, method, url, spec)
+                    return status, text.replace(name, "NAME")
+
+                nobody = ask("nobody")
+                assert nobody[0] == 404, nobody
+                for name in ("only-ben", "only-boss", "only-shared"):
+                    assert ask(name) == nobody, name
+                if rest == "/diff":
+                    for name in ("only-ben", "only-shared"):
+                        spec["params"] = {"other": name}
+                        assert ask("only-ann")[0] == 404
+                    spec["params"] = {"other": "mine-too"}
+                for name in ("same", "only-ann"):
+                    if (host.ann / f"{name}.kohakutr").exists():
+                        answer = ask(name)
+                        assert answer != nobody, answer
+                        assert not re.search(r"of-(ben|boss|shared)", answer[1])
+                        assert answer[0] < 300 or rest in INCOMPLETE, answer
+        assert _files(host.ben, host.boss, host.shared) == others
+
+
+class TestWhoSeesTheSharedFolder:
+    NAMES = ("same", "only-shared", "only-ben")
+
+    def test_operators_and_lab_users_after_their_own(self, host):
+        with TestClient(_app(admin_token="secret")) as client:
+            ann = _bearer(ANN)
+            assert _owners(client, ann, *self.NAMES) == ["ann", "", ""]
+            operator = ann | {"X-Admin-Token": "secret"}
+            assert _owners(client, operator, *self.NAMES) == ["ann", "shared", ""]
+            wrong = ann | {"X-Admin-Token": "wrong"}
+            assert _owners(client, wrong, *self.NAMES) == ["ann", "", ""]
+            assert _owners(client, _bearer(BOSS), *self.NAMES) == ["boss", "shared", ""]
+        with TestClient(_app(lab_mode="lab-host")) as client:
+            assert _owners(client, _bearer(ANN), *self.NAMES) == ["ann", "shared", ""]
+
+    def test_an_exact_shared_name_goes_before_a_part_of_an_own_one(self, host):
+        _session(host.shared, "plan", "shared")
+        _session(host.boss, "plan-b", "boss")
+        with TestClient(_app()) as client:
+            boss = _bearer(BOSS)
+            assert _owners(client, boss, "plan", "plan-", "only-sh") == [
+                "shared",
+                "boss",
+                "shared",
+            ]
+            for route in ("artifacts", "artifact-path"):
+                art = client.get(f"/api/sessions/plan/{route}/a.png", headers=boss)
+                assert art.status_code == 200
+            assert Path(art.json()["path"]).parent.name == "plan.artifacts"
+
+    def test_changes_reach_the_folder_the_session_is_in(self, host):
+        boss = _bearer(BOSS)
+        with TestClient(_app()) as client:
+
+            def do(method, name, rest="", **sent):
+                url = f"/api/sessions/{name}{rest}"
+                answer = client.request(method, url, headers=boss, **sent)
+                assert answer.is_success, answer.text
+                return answer.json()
+
+            listed = client.get("/api/sessions?refresh=true", headers=boss).json()
+            assert {row["name"] for row in listed["sessions"]} == {"same", "only-boss"}
+            resumed = do("POST", "only-shared", "/resume")
+            assert Path(resumed["session_dir"]) == host.shared
+            do("POST", "only-shared", "/fork", json={"at_event_id": 1, "name": "f"})
+            assert list(host.shared.glob("only-shared-f.kohakutr*"))
+            do("DELETE", "same")
+            assert not (host.boss / "same.kohakutr").exists()
+            assert (host.shared / "same.kohakutr").exists()
+            listed = client.get("/api/sessions", headers=boss).json()
+            assert [row["name"] for row in listed["sessions"]] == ["only-boss"]
+            do("DELETE", "only-shared")
+            assert not (host.shared / "only-shared.kohakutr").exists()
+
+
+class TestLists:
+    def test_no_row_count_or_snippet_of_another_user(self, host):
+        lists = (
+            "/api/sessions?refresh=true",
+            "/api/sessions?search=marker",
+            "/api/sessions?search=title",
+            "/api/persistence/saved?full_rescan=true",
+            "/api/sessions/open",
+            "/api/projects",
+        )
+        with TestClient(_app()) as client:
+            ann = _bearer(ANN)
+            for url in lists:
+                answer = client.get(url, headers=ann)
+                assert answer.status_code == 200, url
+                assert not re.search(r"(of|only)-(ben|boss|shared)", answer.text), url
+            for base in ("/api/sessions", "/api/persistence/saved"):
+                stats = client.get(f"{base}/stats", headers=ann).json()
+                assert stats["count"] == 3
+                usage = client.get(f"{base}/disk-usage", headers=ann).json()
+                assert usage["count"] == 3
+                usage = client.get(f"{base}/disk-usage", headers=_bearer(BOSS)).json()
+                assert usage["count"] == 2
+
+
+class TestWithoutAccounts:
+    def test_one_folder_and_one_lookup(self, host, monkeypatch):
+        looked = []
+        real = folders_mod.resolve_session_path
+
+        def count(name, folder, **options):
+            looked.append((name, Path(folder), options.get("partial", True)))
+            return real(name, folder, **options)
+
+        monkeypatch.setattr(folders_mod, "resolve_session_path", count)
+        with TestClient(_app("off")) as client:
+            assert _owners(client, {}, "only-sh", "only-ann") == ["shared", ""]
+            assert looked == [
+                ("only-sh", host.shared, True),
+                ("only-ann", host.shared, True),
+            ]
+            looked.clear()
+            stats = client.get("/api/sessions/stats").json()
+            assert stats["count"] == 2 and looked == []
+
+
+def test_a_folder_given_twice_is_one(tmp_path):
+    folders = SessionFolders(tmp_path, tmp_path / "x" / "..")
+    assert folders.attempts() == [(tmp_path, True)]
+    assert folders.own == folders.widest == tmp_path
+    if os.name == "nt":
+        assert (
+            len(SessionFolders(tmp_path, Path(str(tmp_path).upper())).attempts()) == 1
+        )

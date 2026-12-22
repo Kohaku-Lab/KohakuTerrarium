@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 import kohakuterrarium.session.readonly.live as live_reads
 import kohakuterrarium.session.vault.io as vault_io
+from kohakuterrarium.api import session_folders as folders_mod
 from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.api.deps import get_service
@@ -37,7 +38,7 @@ def _patch_resolve(monkeypatch):
 
     def install(*, resolve_returns=Path("/x/s.kohakutr")):
         monkeypatch.setattr(
-            viewer_mod, "resolve_session_path_default", lambda n: resolve_returns
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: resolve_returns
         )
 
     return install
@@ -48,7 +49,9 @@ def _patch_resolve(monkeypatch):
 
 class TestTree:
     def test_session_missing(self, monkeypatch):
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: None)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         client = TestClient(_app())
         resp = client.get("/sessions/ghost/tree")
         assert resp.status_code == 404
@@ -102,7 +105,9 @@ class TestSummary:
         # invoke the endpoint's ``_build`` closure, which forwards
         # (store, canonical, agent) to build_summary_payload.
         path = _real_session(tmp_path)
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
         captured = {}
 
         def _fake_build(store, canonical, agent):
@@ -141,7 +146,9 @@ class TestPersistedSubagents:
             conv_json='{"messages":[{"role":"assistant","content":"first answer"}]}',
         )
         store.close()
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
 
         client = TestClient(_app())
         response = client.get(
@@ -188,7 +195,7 @@ class TestPersistedSubagents:
             )
         ambiguous.close()
 
-        async def _members(session_name, service):
+        async def _members(session_name, service, folders):
             return [("unique", unique_path), ("ambiguous", ambiguous_path)]
 
         monkeypatch.setattr(subagents_mod, "_resolve_cluster_or_404", _members)
@@ -235,7 +242,7 @@ class TestPersistedSubagents:
             )
         duplicate.close()
 
-        async def _members(session_name, service):
+        async def _members(session_name, service, folders):
             return [("unique", unique_path), ("duplicate", duplicate_path)]
 
         monkeypatch.setattr(subagents_mod, "_resolve_cluster_or_404", _members)
@@ -268,7 +275,9 @@ class TestPersistedSubagents:
                 ),
             )
         store.close()
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
 
         response = TestClient(_app()).get(
             "/sessions/legacy/subagents/conversation",
@@ -311,8 +320,12 @@ class TestLiveSessionResolution:
 
         # On-disk name resolution must MISS the graph_id, proving the live
         # lookup is what resolves it.
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: None)
-        monkeypatch.setattr(history_mod, "resolve_session_path_default", lambda n: None)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
 
         app = FastAPI()
         app.include_router(viewer_mod.router, prefix="/sessions")
@@ -357,7 +370,7 @@ class TestLiveSessionResolution:
             raise AssertionError("live viewer read must not reopen the session file")
 
         monkeypatch.setattr(viewer_mod, "SessionStore", _bomb)
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", _bomb)
+        monkeypatch.setattr(folders_mod, "resolve_session_path", _bomb)
         monkeypatch.setattr(diff_mod, "SessionStore", _bomb)
 
         app = FastAPI()
@@ -397,7 +410,7 @@ class TestLiveSessionResolution:
 
         monkeypatch.setattr(viewer_mod, "build_summary_payload", observed_summary)
         monkeypatch.setattr(
-            viewer_mod, "resolve_session_path_default", lambda n: store_path
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: store_path
         )
         app = FastAPI()
         app.include_router(viewer_mod.router, prefix="/sessions")
@@ -448,7 +461,7 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
     monkeypatch.setattr(LiveReadView, "_read_slice", observed)
     monkeypatch.setattr(live_reads, "SLICE_SECONDS", 0)
     monkeypatch.setattr(live_reads, "READ_CHUNK", 4)
-    monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+    monkeypatch.setattr(folders_mod, "resolve_session_path", lambda n, *_a, **_k: path)
     app = _app()
     engine = types.SimpleNamespace(_session_stores={"graph_live": store})
     app.dependency_overrides[get_service] = lambda: engine
@@ -616,7 +629,9 @@ class TestTurns:
         # The turns ``_build`` closure clamps limit to [1,1000] and
         # offset to >=0 before handing them to build_turns_payload.
         path = _real_session(tmp_path)
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
         captured = {}
 
         def _fake_build(store, canonical, **kw):
@@ -631,7 +646,7 @@ class TestTurns:
         assert captured["offset"] == 0
 
     def test_cluster_applies_offset_after_member_merge(self, monkeypatch):
-        async def _members(_session_name, _service):
+        async def _members(_session_name, _service, _folders):
             return [("member-a", Path("/a")), ("member-b", Path("/b"))]
 
         captured = []
@@ -696,7 +711,9 @@ class TestExport:
         # The export ``_build`` closure forwards a lower-cased format
         # string to build_export.
         path = _real_session(tmp_path)
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
         captured = {}
 
         def _fake_export(store, canonical, fmt, agent):
@@ -718,22 +735,22 @@ class TestDiff:
         # First resolve succeeds; second is None.
         calls = []
 
-        def fake_resolve(name):
+        def fake_resolve(name, *_a, **_k):
             calls.append(name)
             if len(calls) == 1:
                 return Path("/x/a.kohakutr")
             return None
 
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", fake_resolve)
+        monkeypatch.setattr(folders_mod, "resolve_session_path", fake_resolve)
         client = TestClient(_app())
         resp = client.get("/sessions/sess/diff?other=ghost")
         assert resp.status_code == 404
 
     def test_success(self, monkeypatch, _patch_resolve):
         monkeypatch.setattr(
-            viewer_mod,
-            "resolve_session_path_default",
-            lambda n: Path(f"/x/{n}.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path(f"/x/{n}.kohakutr"),
         )
         captured = {}
 
@@ -805,7 +822,9 @@ class TestEvents:
         # The events ``_build`` closure forwards the type / turn / ts
         # filters and clamps limit to build_events_payload.
         path = _real_session(tmp_path)
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
         captured = {}
 
         def _fake_build(store, canonical, **kw):
@@ -842,7 +861,9 @@ class TestTimeline:
     def test_build_closure_clamps_limit(self, monkeypatch, tmp_path):
         # The timeline ``_build`` closure clamps limit to [1, 50000].
         path = _real_session(tmp_path)
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
         captured = {}
 
         def _fake_build(store, canonical, **kw):
@@ -866,7 +887,9 @@ class TestTimeline:
             s.flush()
         finally:
             s.close()
-        monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: path
+        )
         resp = TestClient(_app()).get("/sessions/alice/timeline")
         assert resp.status_code == 200
         body = resp.json()

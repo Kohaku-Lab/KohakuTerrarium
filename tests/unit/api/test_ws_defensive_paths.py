@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 from fastapi import WebSocketDisconnect
 
+from kohakuterrarium.api.auth.host_paths import HostPaths
 from kohakuterrarium.api.ws import files as files_mod
 from kohakuterrarium.api.ws import io as io_mod
 from kohakuterrarium.api.ws import logs as logs_mod
@@ -152,7 +153,9 @@ class TestFilesWsDefensive:
         )
         monkeypatch.setattr(files_mod, "host_engine_or_none", lambda svc: object())
         ws = _FlakyWebSocket()
-        await files_mod.watch_files(ws, "alice", service=object())
+        await files_mod.watch_files(
+            ws, "alice", service=object(), paths=HostPaths(everything=True)
+        )
         assert ws.sent[-1]["type"] == "error"
         assert "working directory" in ws.sent[-1]["text"]
         assert ws.closed is True
@@ -172,7 +175,9 @@ class TestFilesWsDefensive:
         ws = _FlakyWebSocket()
         # WebSocketDisconnect from watch_directory → swallowed, no error
         # frame, endpoint returns cleanly.
-        await files_mod.watch_files(ws, "alice", service=object())
+        await files_mod.watch_files(
+            ws, "alice", service=object(), paths=HostPaths(everything=True)
+        )
         assert not any(s["type"] == "error" for s in ws.sent)
 
     async def test_watch_crash_close_failure_swallowed(self, monkeypatch):
@@ -190,7 +195,9 @@ class TestFilesWsDefensive:
         # watch_directory raises; the error frame sends fine but close()
         # raises → the inner handler logs + swallows.
         ws = _FlakyWebSocket(close_fails=True)
-        await files_mod.watch_files(ws, "alice", service=object())
+        await files_mod.watch_files(
+            ws, "alice", service=object(), paths=HostPaths(everything=True)
+        )
         assert any(s["type"] == "error" for s in ws.sent)
 
 

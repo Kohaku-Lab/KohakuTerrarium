@@ -12,6 +12,7 @@ import axios from "axios"
 
 import { useHostsStore } from "@/stores/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
+import { hostHeaders } from "@/utils/hostHeaders"
 
 // Dynamic baseURL: same-origin by default, route through the active
 // host when one is selected.  Mirrors utils/api.js.
@@ -32,10 +33,7 @@ http.interceptors.request.use((config) => {
   const apiPath = path.startsWith("/") ? `/api/studio${path}` : `/api/studio/${path}`
   if (active) {
     config.url = `${active.url}${apiPath}`
-    if (active.token && !(config.headers && config.headers.Authorization)) {
-      config.headers = config.headers || {}
-      config.headers.Authorization = `Bearer ${active.token}`
-    }
+    config.headers = Object.assign(config.headers || {}, hostHeaders(active))
   } else {
     config.url = apiPath
   }

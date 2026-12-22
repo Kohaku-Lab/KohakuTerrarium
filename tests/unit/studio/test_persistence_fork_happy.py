@@ -57,6 +57,18 @@ class TestForkSessionHandlerHappyPaths:
         assert out["session_id"] == "child-sid"
         assert out["fork_point"] == eid
 
+    @pytest.mark.parametrize("name", ["/../../b/x", "\\..\\x", "x:stream"])
+    async def test_a_name_with_a_folder_part_is_refused(self, tmp_path, name):
+        path, eid = _build_store_with_event(tmp_path)
+        before = sorted(tmp_path.rglob("*"))
+        with pytest.raises(InvalidRequestError, match="Invalid fork name"):
+            await fork_mod.fork_session_handler(
+                path, at_event_id=eid, mutate_kind=None, mutate_args=None, name=name
+            )
+        assert {x for x in tmp_path.rglob("*") if x.suffix == ".kohakutr"} <= set(
+            before
+        )
+
     async def test_success_with_mutation(self, monkeypatch, tmp_path):
         path, eid = _build_store_with_event(tmp_path)
 

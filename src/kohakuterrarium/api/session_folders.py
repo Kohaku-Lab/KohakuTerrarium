@@ -1,0 +1,79 @@
+"""Where a request may open saved sessions by name.
+
+Every route with a saved-session name in its URL asks :class:`SessionFolders`, so
+a name means the caller's own session first and never another user's. Without
+accounts there is one folder and one lookup.
+"""
+
+import os
+from pathlib import Path
+
+from fastapi import Depends
+from starlette.requests import HTTPConnection
+
+from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import resolve_request_session_dir
+from kohakuterrarium.studio.persistence import store as persistence_store
+from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
+
+
+class SessionFolders:
+    """The session folders one caller may open, their own first."""
+
+    def __init__(self, own: Path, *others: Path) -> None:
+        unique: dict[str, Path] = {}
+        for folder in (own, *others):
+            unique.setdefault(os.path.normcase(os.path.abspath(folder)), folder)
+        self._folders = tuple(unique.values())
+
+    @property
+    def own(self) -> Path:
+        """The folder the caller's sessions are saved in."""
+        return self._folders[0]
+
+    @property
+    def widest(self) -> Path:
+        """The shared folder for those who may see it, otherwise the caller's own."""
+        return self._folders[-1]
+
+    def attempts(self) -> list[tuple[Path, bool]]:
+        """``(folder, partial)`` lookups in order: exact names go before partial ones."""
+        if len(self._folders) == 1:
+            return [(self.own, True)]
+        return [
+            (folder, partial) for partial in (False, True) for folder in self._folders
+        ]
+
+    def locate(self, name: str) -> tuple[Path | None, Path]:
+        """The file of session ``name`` and its folder; ``None`` when it is unknown."""
+        for folder, partial in self.attempts():
+            path = resolve_session_path(name, folder, partial=partial)
+            if path is not None:
+                return path, folder
+        return None, self.own
+
+    def find(self, name: str) -> Path | None:
+        """The file of session ``name``."""
+        return self.locate(name)[0]
+
+    def folder_of(self, name: str) -> Path:
+        """The folder session ``name`` is in; the caller's own when it is unknown."""
+        return self.own if len(self._folders) == 1 else self.locate(name)[1]
+
+
+def get_session_folders(
+    conn_info: HTTPConnection,
+    session_dir: Path = Depends(resolve_request_session_dir),
+    paths: HostPaths = Depends(get_host_paths),
+) -> SessionFolders:
+    """Dependency: own folder; operators and users of a lab host also the shared one."""
+    if not get_auth_config(conn_info).multi_user_enabled:
+        return SessionFolders(session_dir)
+    lab_host = getattr(conn_info.app.state, "lab_mode", "") == "lab-host"
+    if paths.everything or lab_host:
+        return SessionFolders(session_dir, Path(persistence_store._session_dir()))
+    return SessionFolders(session_dir)
+
+
+__all__ = ["SessionFolders", "get_session_folders"]

@@ -13,8 +13,12 @@ Wire format (server → client):
     { "type": "error",  "text": "..." }
 """
 
+import asyncio
+from typing import Any
+
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio._runtime import host_engine_or_none
@@ -28,11 +32,31 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
+class _AllowedChanges:
+    """The socket a watcher writes to, without changes the caller may not see."""
+
+    def __init__(self, websocket: WebSocket, paths: HostPaths) -> None:
+        self._websocket = websocket
+        self._paths = paths
+
+    async def send_json(self, data: dict[str, Any]) -> None:
+        if data.get("type") == "change":
+            changes = await asyncio.to_thread(self._allowed, data["changes"])
+            if not changes:
+                return
+            data = {**data, "changes": changes}
+        await self._websocket.send_json(data)
+
+    def _allowed(self, changes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [c for c in changes if not self._paths.refuses(c["abs_path"])]
+
+
 @router.websocket("/ws/files/{agent_id}")
 async def watch_files(
     websocket: WebSocket,
     agent_id: str,
     service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     """Watch file changes in a creature's working directory."""
     await accept_with_auth_echo(websocket)
@@ -83,9 +107,16 @@ async def watch_files(
         await websocket.close()
         return
 
+    if await asyncio.to_thread(paths.refuses, root):
+        await websocket.send_json(
+            {"type": "error", "text": "The working directory is not available"}
+        )
+        await websocket.close()
+        return
+
     logger.info("File watcher starting", root=str(root), agent_id=agent_id)
     try:
-        await watch_directory(str(root), websocket)
+        await watch_directory(str(root), _AllowedChanges(websocket, paths))
     except WebSocketDisconnect:
         pass
     except Exception as e:
