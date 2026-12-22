@@ -107,6 +107,9 @@ class AgentEventLoopMixin:
         # consumer is parked at the top of the loop with nothing drained in
         # hand — the signal a clear flow awaits before enqueueing its rerun.
         self._consumer_hold: asyncio.Event | None = None
+        # Held while an input makes another branch the live one; later inputs
+        # with a branch of their own wait here.
+        self._branch_send_lock = asyncio.Lock()
         self._consumer_quiescent = asyncio.Event()
         # A trigger's drained backlog stashed by ``admit_ready_events`` and
         # flushed onto the inbox right after its primary (UXI-08b).

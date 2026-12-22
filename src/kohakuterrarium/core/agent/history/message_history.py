@@ -213,6 +213,29 @@ def _from_digest(store: Any, agent_name: str, read: Callable[[Any], _T]) -> _T |
         return None
 
 
+def indexed_live_path(
+    store: Any, agent_name: str, branch_view: dict[int, int]
+) -> dict[int, int] | None:
+    """``resolve_live_path`` of the agent's log, when its digest can answer."""
+    outline = _from_digest(
+        store,
+        agent_name,
+        lambda digest: digest.selection_events() if digest.regular else None,
+    )
+    if outline is None:
+        return None
+    last = max(branch_view, default=0)
+    named = {
+        turn: branch
+        for turn, branch in resolve_branch_view_strict(outline, branch_view).items()
+        if turn <= last
+    }
+    path = _from_digest(store, agent_name, lambda digest: digest.select(named))
+    if path is None:
+        return None
+    return {turn: branch for turn, branch in path.items() if turn > 0 and branch > 0}
+
+
 def _indexed_turn_content(
     store: Any, agent_name: str, turn_index: int, branch_view: dict[int, int] | None
 ) -> Any:
