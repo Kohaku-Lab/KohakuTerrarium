@@ -57,6 +57,7 @@ from kohakuterrarium.terrarium.drive.store.store import (
     DriveRepositoryClosedError,
     SqliteDriveRepository,
 )
+from kohakuterrarium.studio.sessions.naming import rename_creature
 from kohakuterrarium.terrarium.config import (
     ChannelConfig,
     CreatureConfig,
@@ -2024,7 +2025,109 @@ class TestTerrariumIntegration:
         writer_creature.agent.output_router.default_output = original_output
         writer_creature.output_log = None
 
+        # --- renames inside a wired graph ---------------------------------
+        # writer becomes editor, then scout takes the free name "writer".
+        # Wiring made by name, channel membership and history follow the
+        # creature, not the name.
         await service.shutdown()
+        service = make_service()
+        engine = service.engine
+        gid = (await engine.apply_recipe(recipe)).graph_id
+        for cid in ("scout", "writer"):
+            async for _ in service.chat(cid, f"{cid} starts"):
+                pass
+
+        def users(host, creature_id):
+            return [m["content"] for m in _dialogue(host.get_creature(creature_id))]
+
+        await service.wire_output("scout", {"to": "writer", "with_content": True})
+        writer_before, scout_before = users(engine, "writer"), users(engine, "scout")
+        triggers_before = {
+            cid: {t["trigger_id"] for t in await service.list_triggers(cid)}
+            for cid in ("scout", "writer")
+        }
+        rename_creature(service, "writer", "draft")
+        rename_creature(service, "writer", "editor")
+        with pytest.raises(ValueError):
+            rename_creature(service, "scout", "editor")
+        rename_creature(service, "scout", "writer")
+        assert {c.creature_id: c.name for c in await service.list_creatures()} == {
+            "root": "root",
+            "scout": "writer",
+            "writer": "editor",
+        }
+
+        async def wired_turn(svc, host, text):
+            """One turn of scout; returns what its wiring gave the writer."""
+            before = len(users(host, "writer"))
+            async for _ in svc.chat("scout", text):
+                pass
+            for _ in range(100):
+                if len(users(host, "writer")) >= before + 2:
+                    break
+                await asyncio.sleep(0.05)
+            return users(host, "writer")[before:]
+
+        assert len(await wired_turn(service, engine, "after the renames")) == 2
+        assert users(engine, "scout") == [*scout_before, "after the renames", "ack"]
+        for cid, before in triggers_before.items():
+            after = {t["trigger_id"] for t in await service.list_triggers(cid)}
+            assert after == before
+        snap = build_runtime_graph_snapshot_for(engine)["graphs"][0]
+        assert [(e["from"], e["to_creature_id"]) for e in snap["output_edges"]] == [
+            ("scout", "writer")
+        ]
+
+        # A broadcast reaches the other listeners once and never its sender,
+        # also when the sender carries a name a listener used to have.
+        async def broadcast(host, text):
+            channel = host._environments[
+                host.get_creature("scout").graph_id
+            ].shared_channels.get("findings")
+            scout_len = len(users(host, "scout"))
+            sent = await SendChannelTool()._execute(
+                {"channel": "findings", "message": text},
+                context=_ctx_for(LocalTerrariumService(host), "scout"),
+            )
+            assert sent.error is None, sent.error
+            assert channel.history[-1].sender == "writer"
+            for _ in range(100):
+                if any(text in str(m) for m in users(host, "writer")):
+                    break
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(0.1)
+            assert sum(text in str(m) for m in users(host, "writer")) == 1
+            assert len(users(host, "scout")) == scout_len
+
+        await broadcast(engine, "found after the renames")
+        saved_dialogue = {cid: users(engine, cid) for cid in ("scout", "writer")}
+        assert saved_dialogue["writer"][: len(writer_before)] == writer_before
+        path = engine._session_stores[gid].path
+        await service.shutdown()
+
+        # A cold resume brings back names, whole histories and wiring; a new
+        # creature may take a name whose records belong to a renamed one.
+        async with await Terrarium.resume(path) as cold:
+            cold_service = LocalTerrariumService(cold)
+            assert {c.creature_id: c.name for c in cold.list_creatures()} == {
+                "root": "root",
+                "scout": "writer",
+                "writer": "editor",
+            }
+            assert {cid: users(cold, cid) for cid in saved_dialogue} == saved_dialogue
+            assert len(await wired_turn(cold_service, cold, "after the resume")) == 2
+            await broadcast(cold, "found after the resume")
+            newcomer = await cold.add_creature(
+                _agent_config("scout", tmp_path),
+                creature_id="newcomer",
+                graph=cold.get_creature("scout").graph_id,
+            )
+            await newcomer.agent.run("first words of the new scout", timeout=5)
+            final = {cid: users(cold, cid) for cid in ("scout", "writer", "newcomer")}
+            assert final["newcomer"] == ["first words of the new scout", "ack"]
+        async with await Terrarium.resume(path) as cold:
+            assert cold.get_creature("newcomer").name == "scout"
+            assert {cid: users(cold, cid) for cid in final} == final
 
     @pytest.mark.timeout(60)
     async def test_group_tools_visible_in_prompt_with_drive_off(

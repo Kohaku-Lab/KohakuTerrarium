@@ -85,9 +85,21 @@ const MAX_EMPTY_BATCHES = 8
 /** What ``expand`` returns for a batch that added no row the reader can see. */
 export const EMPTY_BATCH = "empty"
 
+// Waits before asking again for a batch that was refused because the history changed under it.
+const REFUSED_RETRY_MS = 400
+const MAX_REFUSED_RETRIES = 5
+
 const initialFills = new WeakMap()
 
-// Coordinate manual, scroll, and idle expansion with semantic compensation.
+/**
+ * Coordinate manual, scroll, and idle expansion with semantic compensation.
+ *
+ * `topDistance` is how far from the top (px) an automatic expansion starts.
+ * With `continuous` it goes on until the reader is farther than that from the
+ * top. `initialFill.required` names a part of the first fill that has no page
+ * or time limit. `captureAnchor` / `restoreAnchor` replace the row anchor, and
+ * `onBusy` / `onError` report a load the reader is waiting for.
+ */
 export function createChatHistoryExpander({
   canExpand,
   expand,
@@ -96,6 +108,12 @@ export function createChatHistoryExpander({
   getContext,
   initialFill,
   onCompensated,
+  topDistance = () => CHAT_AUTO_EXPAND_TOP_PX,
+  continuous = false,
+  captureAnchor = () => captureSemanticAnchor(getViewportEl, getMessages),
+  restoreAnchor = (anchor) => restoreSemanticAnchor(getViewportEl, getMessages, anchor),
+  onBusy,
+  onError,
   autoStep = CHAT_HISTORY_AUTO_STEP,
   manualStep = CHAT_HISTORY_MANUAL_STEP,
   scheduleIdle = defaultScheduleIdle,
@@ -107,6 +125,8 @@ export function createChatHistoryExpander({
   let disposed = false
   let fillState = null
   let fillHandle = null
+  let refusedRetries = 0
+  let retryTimer = null
 
   function getFillState() {
     const owner = initialFill.owner()
@@ -118,7 +138,7 @@ export function createChatHistoryExpander({
     }
     const key = initialFill.key()
     let state = session.tabs.get(key)
-    if (!state) session.tabs.set(key, (state = { claimed: false, cancelled: false }))
+    if (!state) session.tabs.set(key, (state = { claimed: false, cancelled: false, run: null }))
     return state
   }
 
@@ -130,44 +150,73 @@ export function createChatHistoryExpander({
     }
     if (fillHandle !== null) cancelIdle(fillHandle)
     fillHandle = null
+    if (state?.run) {
+      state.run = null
+      if (!disposed) onBusy?.(false)
+    }
   }
 
+  /** Fill the tail once per conversation; a later call only completes its required part. */
   function startInitialFill() {
     if (disposed || !initialFill?.ready()) return
     const owner = initialFill.owner()
     const key = initialFill.key()
     const generation = initialFill.generation()
+    const required = () => !!initialFill.required?.()
     const state = getFillState()
-    if (state.claimed) return
+    if (state.run) return
+    const again = state.claimed
+    if (again && !required()) return
     fillState = state
     state.claimed = true
+    state.cancelled = false
     const deadline = Date.now() + 1500
     let pages = 0
+    const run = (state.run = {})
     const current = () =>
       !disposed &&
+      state.run === run &&
       !state.cancelled &&
       initialFill.owner() === owner &&
       initialFill.key() === key &&
       initialFill.generation() === generation &&
-      initialFill.atTail() &&
-      Date.now() < deadline
-    const schedule = () => {
-      if (!current() || pages >= 3 || !initialFill.needsMore()) return
+      initialFill.atTail()
+    const wanted = () =>
+      current() &&
+      (required() || (!again && Date.now() < deadline && pages < 3 && initialFill.needsMore()))
+    const stop = () => {
+      if (state.run !== run) return
+      state.run = null
+      if (!disposed) onBusy?.(false)
+    }
+    const step = async () => {
+      if (await initialFill.mountMore?.()) return true
+      if (required()) onBusy?.(true)
+      const result = await initialFill.prefetch()
+      if (!wanted() || result?.discarded || !initialFill.materialize()?.applied) return false
+      pages += 1
+      return true
+    }
+    const schedule = (refused = 0) => {
+      if (!wanted()) return stop()
       fillHandle = scheduleIdle(async () => {
         fillHandle = null
-        if (!current() || !initialFill.needsMore()) return
-        pages += 1
+        if (!wanted()) return stop()
         try {
-          const result = await initialFill.prefetch()
-          if (!current() || result?.discarded || !initialFill.needsMore()) return
-          if (!initialFill.materialize()?.applied) return
-          await nextTick()
-          if (!current()) return
-          initialFill.scroll()
-          schedule()
+          const more = await step()
+          if (more) {
+            await nextTick()
+            if (!current()) return stop()
+            initialFill.scroll()
+            return schedule()
+          }
+          // The required part is asked for again when the history changed under the read.
+          if (current() && required() && refused < MAX_REFUSED_RETRIES) return schedule(refused + 1)
         } catch (error) {
           console.warn("[chat] initial history fill failed", error)
+          if (current() && required()) onError?.(error)
         }
+        stop()
       })
     }
     schedule()
@@ -175,7 +224,7 @@ export function createChatHistoryExpander({
 
   async function expandAndCompensate(step, intent) {
     const context = getContext?.()
-    const preAnchor = captureSemanticAnchor(getViewportEl, getMessages)
+    const preAnchor = captureAnchor()
 
     const result = await expand(step, intent)
     await nextTick()
@@ -183,27 +232,30 @@ export function createChatHistoryExpander({
     if (getContext && getContext() !== context) return false
     if (result === false) return false
     const anchor = result && typeof result === "object" ? result : preAnchor
-    restoreSemanticAnchor(getViewportEl, getMessages, anchor)
+    restoreAnchor(anchor)
     onCompensated?.()
     return result === EMPTY_BATCH ? EMPTY_BATCH : true
   }
 
   async function runExpand(step, intent = { idle: false }) {
     expanding = true
+    if (!intent.idle) onBusy?.(true)
     try {
       return await expandAndCompensate(step, intent)
     } catch (error) {
       // Scroll-handler-originated work must never surface as an
       // unhandled rejection.
       console.warn("[chat] history expansion failed", error)
+      if (!intent.idle && !disposed) onError?.(error)
     } finally {
       expanding = false
+      if (!intent.idle && !disposed) onBusy?.(false)
     }
   }
 
   function maybeExpandAtTop(scrollTop) {
+    if (disposed || expanding || !canExpand() || scrollTop > topDistance()) return false
     cancelInitialFill()
-    if (disposed || expanding || !canExpand() || scrollTop > CHAT_AUTO_EXPAND_TOP_PX) return false
     // The interactive step mounts the batch a pending lookahead was going
     // to pre-mount, so supersede it: keeps at most one batch ahead of the
     // reading position, and keeps the setTimeout fallback from firing a
@@ -218,7 +270,15 @@ export function createChatHistoryExpander({
       // A batch that added nothing visible leaves the reader at the top
       // with no scroll event to come, so the next batch is asked for here.
       const top = getViewportEl()?.scrollTop
-      if (outcome === EMPTY_BATCH && emptyBatches < MAX_EMPTY_BATCHES) {
+      if (continuous) {
+        if (outcome === true || outcome === EMPTY_BATCH) {
+          refusedRetries = 0
+          if (typeof top === "number" && maybeExpandAtTop(top)) return
+        } else if (outcome === false) {
+          retryRefused()
+          return
+        }
+      } else if (outcome === EMPTY_BATCH && emptyBatches < MAX_EMPTY_BATCHES) {
         emptyBatches += 1
         if (typeof top === "number" && maybeExpandAtTop(top)) return
       }
@@ -228,16 +288,36 @@ export function createChatHistoryExpander({
     return true
   }
 
+  function retryRefused() {
+    if (retryTimer !== null) return
+    if (refusedRetries >= MAX_REFUSED_RETRIES) {
+      refusedRetries = 0
+      return
+    }
+    refusedRetries += 1
+    retryTimer = setTimeout(() => {
+      retryTimer = null
+      const top = getViewportEl()?.scrollTop
+      if (typeof top === "number") maybeExpandAtTop(top)
+    }, REFUSED_RETRY_MS)
+  }
+
   function scheduleIdleExpand() {
     if (disposed || idleHandle !== null || expanding || !canExpand()) return
     idleHandle = scheduleIdle(() => {
       idleHandle = null
       if (disposed || !canExpand()) return
-      runExpand(autoStep, { idle: true })
+      runExpand(autoStep, { idle: true }).then(() => {
+        // A scroll during the read was refused, and at the very top no other event follows it.
+        const top = continuous ? getViewportEl()?.scrollTop : null
+        if (typeof top === "number") maybeExpandAtTop(top)
+      })
     })
   }
 
   function cancelIdleExpand() {
+    if (retryTimer !== null) clearTimeout(retryTimer)
+    retryTimer = null
     if (idleHandle === null) return
     cancelIdle(idleHandle)
     idleHandle = null

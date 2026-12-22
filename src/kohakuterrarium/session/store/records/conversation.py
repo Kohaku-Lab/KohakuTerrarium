@@ -44,6 +44,8 @@ class ConversationRecordsMixin:
         preserve_other_paths: bool = False,
     ) -> None:
         """Save a branch-local checkpoint alongside the latest conversation."""
+        # A checkpoint ahead of its event log is not trusted on resume.
+        self._flush_events_cache()
         save_branch_snapshot(
             self,
             agent,

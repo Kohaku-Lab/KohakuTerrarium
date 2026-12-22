@@ -43,6 +43,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
     windowMessages: ref(messages),
     windowStart: ref(0),
     hasOlderHistory: ref(false),
+    earlierState: ref("start"),
     processing: ref(false),
     isNearBottom: ref(nearBottom),
     handlers: {},

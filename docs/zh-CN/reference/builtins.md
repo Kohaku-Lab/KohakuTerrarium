@@ -328,7 +328,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | `/compact` | | 手动压缩上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 将上一轮 assistant 回应作为 sibling branch 重新执行。 |
 | `/edit <message_index> <new content>` | （无） | 编辑过去的 user message，并从该点作为新 branch 重跑。 |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切换 regen/edit alternatives 的 live branch。 |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切换 regen/edit alternatives 的 live branch。新消息与恢复会话都会接着所选分支。 |
 | `/fork [event_id] [--name name]` | （无） | 将当前 session 复制成新的 `.kohakutr` 文件，用于探索替代路线。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 查看或切换 plugin。 |
 | `/exit` | `/quit`, `/q` | 优雅退出。在 web 上可能需要 force 旗标。 |

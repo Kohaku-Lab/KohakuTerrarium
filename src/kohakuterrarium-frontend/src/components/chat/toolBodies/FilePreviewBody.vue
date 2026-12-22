@@ -3,7 +3,8 @@
     <div v-if="preview" class="border-b border-sapphire/15 dark:border-sapphire/20">
       <div class="flex items-center gap-2 px-3 py-1 text-[10px] text-warm-500 font-mono">
         <span class="i-carbon-document text-[11px]" />
-        <span class="truncate" :title="preview.file_path">{{ preview.file_path }}</span>
+        <button v-if="openFile" type="button" class="truncate hover:text-iolite dark:hover:text-iolite-light hover:underline" :title="preview.file_path" data-test="file-preview-open" @click.stop="openFile({ path: preview.file_path, line: null, endLine: null })">{{ preview.file_path }}</button>
+        <span v-else class="truncate" :title="preview.file_path">{{ preview.file_path }}</span>
       </div>
       <div v-if="preview.content == null" class="px-3 pb-2 text-[11px] text-warm-400" data-test="file-preview-too-large">The file is too large to preview here.</div>
       <div v-else class="px-2 pb-2 max-h-80 overflow-auto text-[12px]" data-test="file-preview-content"><MarkdownRenderer :content="fenced" /></div>
@@ -15,10 +16,12 @@
 <script setup>
 import { computed } from "vue"
 
+import { useFileLinks } from "../../../public/chat/fileLinks.js"
 import MarkdownRenderer from "../../../public/chat/MarkdownRenderer.vue"
 
 /** Built-in body for write / edit / multi_edit: the new file content, then the tool's own output. */
 const props = defineProps({ call: { type: Object, required: true } })
+const openFile = useFileLinks()
 
 const preview = computed(() => {
   const p = props.call.resultMeta?.canvas_preview

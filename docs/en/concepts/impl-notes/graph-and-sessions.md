@@ -122,6 +122,19 @@ appearing again after newer replies when graphs reunite. Repeated text with
 a different timestamp or branch remains a separate event. Split and merge
 stores also retain the source format-version marker.
 
+Creatures of the two graphs may be recorded under the same name. Before the
+stores are combined, all but one of them get their `creature_id` as record
+name, and their events and state are copied under it.
+
+### Names (`terrarium/creature/naming.py`)
+
+A creature has a stable *record key* (`agent.config.name`) and a displayed
+`name`. Session rows, channel subscriber ids and trigger ids use the record
+key; output wiring made by name resolves to the creature. Renaming a live
+creature changes only the displayed name, which the graph manifest saves as
+`display_name`. The record key and earlier names keep addressing the creature
+until another creature of the graph is called that.
+
 ### Split bookkeeping (`channel_lifecycle.apply_split_bookkeeping`, `session_coord.apply_split`)
 
 When a remove or disconnect call returns a delta with `kind="split"`,

@@ -36,6 +36,7 @@ import { computed, h, onActivated, onBeforeUnmount, onDeactivated, ref, watch } 
 import { ConversationMessage, MarkdownRenderer } from "@kohakuterrarium/chat-ui"
 import AssistantText from "@/components/chat/shared/AssistantText.vue"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
+import { provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { subagentBlocks } from "@/components/session-v2/model/widgets/subagentBlocks"
@@ -53,6 +54,7 @@ const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: tGlobal } = useI18n()
+provideConversationFiles(ctx, () => props.payload.parent, { inSide: true })
 const messages = ref([])
 const loading = ref(false)
 const error = ref("")

@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 
 
@@ -43,3 +45,32 @@ def test_background_results_clear_every_delivered_job_and_show_counts():
     assert view.rendered == [
         ("notice", "↙ background result delivered · bash", "accent", None)
     ]
+
+
+@pytest.mark.parametrize(
+    ("agent", "shown", "version"),
+    [
+        (SimpleNamespace(_turn_index=1, _branch_id=1), "old", (1, 2)),
+        (SimpleNamespace(_branch_view={1: 1}), "old", (1, 2)),
+        (SimpleNamespace(_branch_view={}), "new", (2, 2)),
+        (None, "new", (2, 2)),
+    ],
+    ids=["local agent", "remote proxy", "remote proxy on latest", "no agent"],
+)
+async def test_resumed_history_shows_the_selected_version(agent, shown, version):
+    view = _View()
+    view.usage = SimpleNamespace()
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view, agent)
+    events = [
+        {
+            "type": "user_input",
+            "content": content,
+            "event_id": branch,
+            "turn_index": 1,
+            "branch_id": branch,
+        }
+        for branch, content in ((1, "old"), (2, "new"))
+    ]
+    await output.on_resume(events)
+    users = [args[1] for args in view.rendered if args[0] == "user_message"]
+    assert (users, view.versions) == ([shown], {1: version})

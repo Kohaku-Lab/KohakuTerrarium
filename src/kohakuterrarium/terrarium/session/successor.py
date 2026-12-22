@@ -12,6 +12,13 @@ from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store.records.snapshot import compact_state, snapshot_tag
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key
+
+
+def _current_key(engine, member: dict) -> str:
+    """The record key a saved member has now; a merge may have changed it."""
+    creature = engine._creatures.get(member.get("creature_id"))
+    return member["name"] if creature is None else record_key(creature)
 
 
 def stage_successor(engine, source, targets, *, kind="merge") -> None:
@@ -29,7 +36,7 @@ def stage_successor(engine, source, targets, *, kind="merge") -> None:
     ]
     manifest = source.meta.get("live_graph_manifest")
     agents = (
-        [member["name"] for member in manifest.get("creatures", [])]
+        [_current_key(engine, member) for member in manifest.get("creatures", [])]
         if isinstance(manifest, dict)
         else list(source.meta.get("agents") or [])
     )

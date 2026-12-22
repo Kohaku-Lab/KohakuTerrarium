@@ -88,7 +88,8 @@ Chromium with its system libraries and runs `tests/unit/browser/` and
 driver in `tests/helpers/browser_driver.py` and needs no browser.
 
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
-run on the full OS × Python matrix (3.12+ on Linux / macOS / Windows).
+run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
+3.13 for pull requests and `main`, on every version in the daily run).
 **The e2e tier is NOT run in CI.** It spins up real WebSocket-backed
 lab clusters, subprocess workers, multi-node session mirrors, and
 Vue-frontend-style HTTP/WS journeys; the resulting timing depends on

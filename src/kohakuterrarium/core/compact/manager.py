@@ -13,6 +13,7 @@ from kohakuterrarium.core.compact.branch import (
     persist_compacted_async,
 )
 from kohakuterrarium.core.compact.splice import (
+    latest_user_index,
     prefix_fingerprint,
     select_compact_boundary,
     splice_conversation,
@@ -24,6 +25,7 @@ from kohakuterrarium.core.compact.text import (
     format_messages_for_summary,
     split_for_summary,
 )
+from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.jobs.single_flight import (
@@ -82,6 +84,10 @@ class CompactManager:
         self._last_compact_time: float = 0
         self._compact_count: int = 0
         self._last_summary_error: str = ""
+        # Until then a context that compaction could not fit is sent as it is.
+        self._next_fit_attempt: float = 0
+        # Request size the running fit works from; None reads the last usage.
+        self._fit_tokens: int | None = None
         # Why ``trigger_compact`` last returned ``False``. Read by the
         # ``/compact`` slash command (``builtins/user_commands/compact.py``)
         # to surface a precise reason instead of the generic "busy"
@@ -122,6 +128,40 @@ class CompactManager:
         if prompt_tokens < self.config.max_tokens * self.config.threshold:
             return False
         return not self._usage_is_stale_after_splice()
+
+    async def ensure_fits(self) -> None:
+        """Compact before a request whose context is larger than the window.
+
+        Whatever built the history, the request sent next fits the window; one
+        that compaction cannot shrink enough goes out for the provider to judge.
+        """
+        limit = self.config.max_tokens
+        host = self._controller
+        if not self.config.enabled or host is None or request_tokens(host) <= limit:
+            return
+        # Summarizing cannot help a context whose fixed part alone is too large.
+        if mandatory_tokens(host) > limit or time.monotonic() < self._next_fit_attempt:
+            return
+        if self.is_compacting:
+            await self.wait_for_current()
+            if request_tokens(host) <= limit:
+                return
+        # Usage of an earlier request says nothing about a history edited since.
+        self._fit_tokens = request_tokens(host)
+        try:
+            if self.trigger_compact():
+                await self.wait_for_current()
+        finally:
+            self._fit_tokens = None
+        remaining = request_tokens(host)
+        if remaining > limit:
+            self._next_fit_attempt = time.monotonic() + self.config.cooldown_seconds
+            logger.warning(
+                "Context is still larger than the model window after compaction",
+                agent=self._agent_name,
+                estimated_tokens=remaining,
+                window=limit,
+            )
 
     def _usage_is_stale_after_splice(self) -> bool:
         """True when a claimed over-threshold usage can't be justified
@@ -434,7 +474,8 @@ class CompactManager:
                 summary,
                 expected_last=compact_messages[-1],
                 expected_fingerprint=expected_fingerprint,
-                retain_latest_user=boundary > preferred_boundary,
+                retain_latest_user=boundary > preferred_boundary
+                or (latest_user_index(messages) or boundary) < boundary,
                 source_path=source_path,
                 result_event_ids=set(metadata["compact_result_event_ids"]),
             )
@@ -544,7 +585,7 @@ class CompactManager:
 
     def _compact_boundary(self, messages: list) -> int:
         usage = getattr(self._controller, "_last_usage", {}) or {}
-        prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
+        prompt_tokens = self._fit_tokens or int(usage.get("prompt_tokens", 0) or 0)
         return select_compact_boundary(
             messages,
             self.config.keep_recent_turns,

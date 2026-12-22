@@ -5,6 +5,8 @@ from typing import Any, Protocol
 
 from kohakuvault import KVault, TextVault
 
+from kohakuterrarium.session.store.joined.names import JoinedNames
+
 
 class SessionStoreLike(Protocol):
     """Expose the tables and operations required by store helper modules."""
@@ -18,6 +20,7 @@ class SessionStoreLike(Protocol):
     conversation: KVault
     turn_rollup: KVault
     fts: TextVault
+    joined: JoinedNames
     path: str
     artifacts_dir: Path
 

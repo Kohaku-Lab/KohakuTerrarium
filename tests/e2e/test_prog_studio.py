@@ -440,19 +440,17 @@ class TestProgStudioJourney:
             # A Drive-enabled Terrarium turns on its always-on Drive plugins on
             # every creature (the ``goal`` composition + the ``drive_runtime``
             # prompt contributor); every other builtin stays off until toggled.
-            # The UI plugins and repeat_guard are on by default on every creature.
+            # The UI plugins, repeat_guard and persistent are on by default on
+            # every creature.
             terrarium_defaults = {
                 "goal",
                 "drive_runtime",
+                "persistent",
                 "repeat_guard",
                 "ui.apps",
                 "ui.declarative",
             }
-            assert all(
-                p["enabled"] is False
-                for p in plugins
-                if p["name"] not in terrarium_defaults
-            )
+            assert {p["name"] for p in plugins if p["enabled"]} == terrarium_defaults
             toggled_on = await studio.sessions.plugins.toggle(
                 session_id, creature_id, "sandbox"
             )

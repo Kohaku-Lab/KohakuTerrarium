@@ -8,6 +8,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 
 
@@ -36,6 +37,12 @@ def _chat_snapshot(agent) -> list[dict] | None:
     return messages
 
 
+def _live_tail(agent) -> dict | None:
+    """The part of the running turn the log does not hold yet."""
+    read = getattr(getattr(agent, "_session_output", None), "live_tail", None)
+    return read() if callable(read) else None
+
+
 class LocalHistoryServiceMixin:
     async def chat_history_page(self, creature_id: str, **kwargs) -> dict:
         creature, store = self._history_source(creature_id)
@@ -43,19 +50,23 @@ class LocalHistoryServiceMixin:
         wants_snapshot = kwargs.get("stream") == "snapshot" or all(
             kwargs.get(key) is None for key in ("before", "after", "history_id")
         )
+        envelope = {
+            "creature_id": creature_id,
+            "session_id": creature.graph_id,
+            "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
+        }
+        # Taken in the same step that queues the read, so both describe one moment.
+        if kwargs.get("before") is None and (tail := _live_tail(creature.agent)):
+            envelope["live"] = tail
         return await store.run(
             history_page,
             store,
-            creature.name,
+            record_key(creature),
             session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent) if wants_snapshot else None,
             is_processing=bool(creature.agent.is_processing),
             live_job_ids=tuple(sorted(agent_live_job_ids(creature.agent))),
-            envelope={
-                "creature_id": creature_id,
-                "session_id": creature.graph_id,
-                "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
-            },
+            envelope=envelope,
             **kwargs,
         )
 
@@ -64,7 +75,7 @@ class LocalHistoryServiceMixin:
         return await store.run(
             history_detail,
             store,
-            creature.name,
+            record_key(creature),
             session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent),
             **kwargs,

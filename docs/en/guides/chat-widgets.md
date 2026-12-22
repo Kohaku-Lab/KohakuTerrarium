@@ -117,8 +117,38 @@ components. Write several panels as siblings:
 An `items` attribute is not supported on `accordion`; entries such as
 `{title, content}` do not replace its title and children.
 
-Images accept only `data:image/...` URLs and same-origin paths, so a block
-cannot load a remote tracking pixel.
+### Files from the working directory
+
+`image`, `gallery`, `table` and `chart` take a file by its path:
+
+```
+<ui>
+  <image src="out/plot.png" alt="Loss curve"/>
+  <table src="data/results.csv" sortable filter/>
+  <chart kind="line" src="data/results.csv" x="epoch" y={["train", "val"]}/>
+</ui>
+```
+
+- `src` is relative to the creature's working directory, or absolute inside
+  it. An artifact URL of the same session also works.
+- `table` and `chart` read CSV, TSV, JSON (a list of objects or lists, a
+  `{columns, rows}` object, or an object of lists) and JSON Lines. `columns`
+  picks and formats table columns by name; `x` and `y` name a chart's label
+  column and value columns. Without them a table shows every column, and a
+  chart uses the first column as labels and every other numeric column as a
+  series.
+- A table draws the first 500 rows that match its filter; a chart draws the
+  first 1000 rows. Text files are read up to 2 MB, images up to 32 MB.
+- The web UI reads the file when the block is drawn, so a reload or a resumed
+  session shows the file as it is now. A missing or refused file shows a
+  message in its place.
+- The file's content stays in the browser component. It does not enter
+  `state` or expressions, so no `send` can carry it.
+- Remote URLs, `file:` URLs, network shares, files outside the working
+  directory (through `..` or a symlink too) and files of other sessions are
+  refused. A block cannot load a remote tracking pixel.
+- Files of a creature that runs on another node are not shown.
+- Terminals draw images and print the file name of a `table` or `chart`.
 
 ### Expressions
 

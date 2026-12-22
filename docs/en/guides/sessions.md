@@ -58,6 +58,7 @@ Known limits in this release:
 - Studio rejects inline edit of user messages that contain part types other than text, image, and file.
 - A user message with more than one text part can still be rerun, but Studio does not rewrite those texts as a single merged field.
 - Actual history switching, edit/regenerate, and rewind are rejected while a turn or compaction is active, or background work has not settled. Ordinary same-branch input keeps its existing queueing behavior; it does not become a history switch.
+- `/branch <turn> <branch_id>` and `/branch latest` are history switches too. The selected branch is saved with the session: the next message continues it, and reopening the session shows and restores it. Context removed by `/clear` stays removed.
 - Snapshots restore stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. Required missing local images fail request preparation instead of silently disappearing; remote URL availability is not guaranteed.
 - These guarantees cover the framework's existing text/image/file representations and the selected provider's capabilities. They do not promise lossless visual summaries or cross-provider history migration.
 

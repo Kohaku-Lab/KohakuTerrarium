@@ -166,7 +166,7 @@ def _build_tree(path: Path, depth: int) -> dict:
     return node
 
 
-def _detect_language(path: Path) -> str:
+def detect_language(path: Path) -> str:
     """Return the editor language ID inferred from the filename."""
     # Extensionless build files require exact-name handling.
     name_lower = path.name.lower()
@@ -262,7 +262,7 @@ def _read_file_sync(path: str):
         "content": content,
         "size": stat.st_size,
         "modified": modified,
-        "language": _detect_language(file_path),
+        "language": detect_language(file_path),
     }
 
 

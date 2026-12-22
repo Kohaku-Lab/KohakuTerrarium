@@ -73,6 +73,12 @@ Creature有一个 `compact` 配置区块，包含：`enabled`、`max_tokens`
 每回合结束时，如果 `prompt_tokens >= threshold * max_tokens`，
 compact manager 就会启动一个背景 task。
 
+每次请求之前，compact manager 还会检查上下文是否放得进 `max_tokens`。
+编辑、重跑、切换分支、resume 或换用窗口更小的模型之后，重建的历史可能比
+上次测得的 prompt 更大；这时会先压缩，请求等摘要完成后再发出。如果系统
+提示词、固定内容和最新的用户消息本身就超过窗口，请求会原样发出，由
+provider 的溢出恢复处理。`enabled: false` 也会关闭这项检查。
+
 ## 我们怎么实现它
 
 - `session/store.py`：以 KohakuVault 为后端的持久化储存。

@@ -120,7 +120,7 @@ class TestSection:
         assert plugin.doc_prefix == "ui"
         assert plugin.doc_topics(None) == list(COMPONENTS)
         assert plugin.doc_topic("table", None) == component_doc("table")
-        assert "Example:" not in plugin.doc_topic("table", None)
+        assert "Example:" not in plugin.doc_topic("stat", None)
         assert plugin.doc_topic("nope", None) is None
 
     def test_lists_every_component_and_leads_with_when_to_use(self):

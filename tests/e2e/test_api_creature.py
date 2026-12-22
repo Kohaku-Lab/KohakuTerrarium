@@ -248,6 +248,13 @@ def _stream_turn(ws, message: str) -> tuple[str, list[dict]]:
     return "".join(chunks), activities
 
 
+def _split_prompt(prompt: str) -> tuple[str, str]:
+    """The system prompt as (everything else, the turned-off tools block)."""
+    head, marker, rest = prompt.partition("## Tools turned off")
+    block, sep, tail = rest.partition("\n## ")
+    return head + sep + tail, marker + block
+
+
 def _receive_until(ws, frame_type: str, limit: int = 50) -> dict:
     """Read frames until one of ``frame_type`` arrives (bounded)."""
     for _ in range(limit):
@@ -391,7 +398,8 @@ class TestApiCreatureJourney:
 
         # 5b'. Tool switch (frontend: moduleAPI.list / moduleAPI.toggle).
         #      Every tool is a module with its origin; toggling one turns
-        #      it off for this creature and drops it from the system prompt.
+        #      it off for this creature and drops it from the system prompt,
+        #      except the block that names the tools that are turned off.
         modules_url = f"/api/sessions/{session_id}/creatures/{creature_id}/modules"
         prompt_url = f"/api/sessions/{session_id}/creatures/{creature_id}/system-prompt"
         resp = client.get(modules_url)
@@ -403,18 +411,24 @@ class TestApiCreatureJourney:
             "name": "",
             "label": "builtin",
         }
-        assert "`scratchpad`" in client.get(prompt_url).json()["text"]
+        catalog, turned_off = _split_prompt(client.get(prompt_url).json()["text"])
+        assert "`scratchpad`" in catalog
+        assert turned_off == ""
         resp = client.post(f"{modules_url}/tool/scratchpad/toggle")
         assert resp.status_code == 200
         assert resp.json() == {"name": "scratchpad", "enabled": False, "warning": ""}
         resp = client.get(modules_url)
         tools = {m["name"]: m for m in resp.json()["modules"] if m["type"] == "tool"}
         assert tools["scratchpad"]["enabled"] is False
-        assert "`scratchpad`" not in client.get(prompt_url).json()["text"]
+        catalog, turned_off = _split_prompt(client.get(prompt_url).json()["text"])
+        assert "`scratchpad`" not in catalog
+        assert "turned off: `scratchpad`." in turned_off
         assert client.post(f"{modules_url}/tool/no_such_tool/toggle").status_code == 404
         resp = client.post(f"{modules_url}/tool/scratchpad/toggle")
         assert resp.json()["enabled"] is True
-        assert "`scratchpad`" in client.get(prompt_url).json()["text"]
+        catalog, turned_off = _split_prompt(client.get(prompt_url).json()["text"])
+        assert "`scratchpad`" in catalog
+        assert turned_off == ""
 
         # 5c. Scratchpad patch (frontend: terrariumAPI.patchScratchpad).
         resp = client.patch(
@@ -1037,7 +1051,8 @@ class TestApiCreatureJourney:
         assert turns["turns"][0]["turn_index"] == 1
 
         # Viewer events endpoint (frontend: sessionAPI.getEvents) — the
-        # recorded event log carries the user_input for turn 1.
+        # recorded event log carries the user_input for turn 1. Only the
+        # default-on ``persistent`` plugin's store-attach timing is outside it.
         resp = client.get(
             f"/api/sessions/{saved_name}/events", params={"agent": "alice"}
         )
@@ -1045,7 +1060,11 @@ class TestApiCreatureJourney:
         ev_payload = resp.json()
         ev_types = {e.get("type") for e in ev_payload["events"]}
         assert "user_input" in ev_types
-        assert all(e.get("turn_index") == 1 for e in ev_payload["events"])
+        assert {
+            (e["type"], e.get("plugin"), e.get("hook"), e.get("turn_index"))
+            for e in ev_payload["events"]
+            if e.get("turn_index") != 1
+        } == {("plugin_hook_timing", "persistent", "on_session_attach", None)}
 
         # Inline UI: a reply with a <ui> block; one client moves its slider,
         # the other client sees it, a bad block is refused, and the state
@@ -1132,7 +1151,8 @@ class TestApiCreatureJourney:
         resumed_creature_id = resumed["session"]["creatures"][0]["creature_id"]
         resp = client.get(f"/api/sessions/active/{resumed_id}")
         assert resp.status_code == 200
-        assert resp.json()["creatures"][0]["running"] is False
+        # Stopping the session is not stopping its creature: it runs again.
+        assert resp.json()["creatures"][0]["running"] is True
 
         resp = client.get(
             f"/api/sessions/{resumed_id}/memory/search",
@@ -1171,6 +1191,11 @@ class TestApiCreatureJourney:
         }
         assert turn1_branches == {1}
 
+        # The user stops the creature on its own, then starts it again.
+        resp = client.post(f"/api/sessions/{resumed_id}/creatures/alice/stop")
+        assert resp.status_code == 200
+        resp = client.get(f"/api/sessions/active/{resumed_id}")
+        assert resp.json()["creatures"][0]["running"] is False
         resp = client.post(f"/api/sessions/{resumed_id}/creatures/alice/start")
         assert resp.status_code == 200
         assert resp.json() == {

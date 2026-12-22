@@ -1041,5 +1041,29 @@ export default {
   "cluster.settings.headers.status": "Status",
   "cluster.settings.headers.creatures": "Kreaturen",
   "cluster.settings.refresh": "Aktualisieren",
+  "chat.file.outside":
+    "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",
+  "chat.file.missing":
+    "Diese Datei existiert nicht (sie wurde möglicherweise verschoben oder gelöscht).",
+  "chat.file.directory": "Das ist ein Ordner, keine Datei.",
+  "chat.file.denied": "Diese Datei kann nicht gelesen werden.",
+  "chat.file.tooLarge": "Diese Datei ist zu groß, um hier angezeigt zu werden.",
+  "chat.file.binary": "Das ist keine Textdatei.",
+  "chat.file.notImage": "Diese Datei ist kein anzeigbares Bild.",
+  "chat.file.remote":
+    "Diese Kreatur läuft auf einem anderen Rechner, daher können ihre Dateien hier nicht angezeigt werden.",
+  "chat.file.notRunning":
+    "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
+  "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
+  "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
+  "chat.file.loading": "Datei wird geladen…",
+  "chat.file.imageSource":
+    "Hier lassen sich nur Bilder aus dem Arbeitsverzeichnis oder data:image/-URLs anzeigen.",
+  "chat.file.dataSource": "Hier lassen sich nur Datendateien aus dem Arbeitsverzeichnis verwenden.",
+  "chat.file.badData":
+    "Diese Datei enthält keine lesbare Tabelle. Verwende CSV, TSV, JSON oder JSON Lines.",
+  "chat.file.noColumn": "Die Datei hat keine Spalte „{name}“. Vorhanden: {columns}",
+  "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
+  "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",
   "cluster.attach.policiesOrigin": ({ site }) => `Richtlinien von ${site}`,
 }

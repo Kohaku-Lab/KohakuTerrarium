@@ -64,6 +64,21 @@ class WorkspaceMoveError(ConflictError):
         return {"code": self.code, "detail": str(self)}
 
 
+class WorkspaceFileError(KTError):
+    """A file named in a conversation cannot be read for that creature.
+
+    ``code`` is one of ``invalid``, ``outside``, ``missing``, ``directory``,
+    ``denied``, ``too_large``, ``binary``, ``remote`` or ``not_running``.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+    def payload(self) -> dict[str, str]:
+        return {"code": self.code, "detail": str(self)}
+
+
 class PluginToolConflictError(ConflictError, ValueError):
     """A plugin contributed a tool whose name is already taken."""
 
@@ -138,11 +153,15 @@ class ResponseStreamError(LLMError):
         "response_incomplete": "The provider reported that the response is incomplete.",
     }
 
-    def __init__(self, code: str = "response_unconfirmed") -> None:
+    def __init__(
+        self, code: str = "response_unconfirmed", *, context_overflow: bool = False
+    ) -> None:
         if code not in self._MESSAGES:
             raise ValueError(f"Unknown response stream outcome: {code}")
         super().__init__(self._MESSAGES[code])
         self.code = code
+        # The provider refused the request for its length before any output.
+        self.context_overflow = context_overflow
 
     @property
     def response_outcome(self) -> dict[str, str]:

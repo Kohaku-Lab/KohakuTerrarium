@@ -44,6 +44,7 @@ from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
+from kohakuterrarium.terrarium.creature.naming import set_record_key
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,6 +95,7 @@ class Creature:
     """
 
     creature_id: str
+    # What users and models see; ``record_key`` is what records are kept under.
     name: str
     agent: Agent
     graph_id: str = ""
@@ -122,6 +124,9 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # Names shown before a rename, oldest first; they still resolve to this
+    # creature while no other one is called by them.
+    former_names: list[str] = field(default_factory=list)
 
     # Internal queue for chat() output streaming.  Created lazily so
     # the dataclass stays trivially constructible.
@@ -789,51 +794,17 @@ def _build_provenance(
 
 
 def apply_creature_name(creature: "Creature", name: str) -> None:
-    """Push a display-name change onto every nested object that caches it.
+    """Name a creature that has no history yet: its record key and what is shown.
 
-    Setting ``creature.name`` alone is not enough: the executor (and its
-    ToolContexts) keep emitting channel messages under the original
-    config name, the trigger manager logs with the old name, the compact
-    manager too. ``engine.add_creature`` uses this to apply a spawn-time
-    ``name`` override consistently; ``studio.sessions.lifecycle`` calls it
-    for post-spawn renames.
+    ``engine.add_creature`` applies a spawn-time ``name`` with it. A creature
+    that already runs is renamed by ``creature.naming.rename_creature``, which
+    leaves the record key alone.
     """
     creature.name = name
-    agent = getattr(creature, "agent", None)
-    if agent is None:
-        if getattr(creature, "config", None) is not None:
-            creature.config.name = name
-        return
-    if getattr(agent, "config", None) is not None:
-        agent.config.name = name
-    if getattr(creature, "config", None) is not None:
-        creature.config.name = name
-    executor = getattr(agent, "executor", None)
+    set_record_key(creature, name)
+    executor = getattr(getattr(creature, "agent", None), "executor", None)
     if executor is not None and hasattr(executor, "_agent_name"):
         executor._agent_name = name
-    trigger_manager = getattr(agent, "trigger_manager", None)
-    if trigger_manager is not None and hasattr(trigger_manager, "_agent_name"):
-        trigger_manager._agent_name = name
-        if callable(getattr(trigger_manager, "bind_hosts", None)):
-            trigger_manager.bind_hosts()
-    compact_manager = getattr(agent, "compact_manager", None)
-    if compact_manager is not None and hasattr(compact_manager, "_agent_name"):
-        compact_manager._agent_name = name
-    subagent_manager = getattr(agent, "subagent_manager", None)
-    if subagent_manager is not None and hasattr(subagent_manager, "_parent_name"):
-        subagent_manager._parent_name = name
-    # A SessionOutput attached BEFORE the rename keeps recording events
-    # under the old name — but the history/read side resolves events by
-    # the creature's display name, so the rename must follow it onto the
-    # recorder. Only retarget the prefix when it still equals the old
-    # name: attached-agent recorders use custom ``<host>:attached:...``
-    # prefixes that a rename must not clobber.
-    session_output = getattr(agent, "_session_output", None)
-    if session_output is not None:
-        old = getattr(session_output, "_agent_name", None)
-        session_output._agent_name = name
-        if getattr(session_output, "_event_key_prefix", None) == old:
-            session_output._event_key_prefix = name
 
 
 def build_creature(

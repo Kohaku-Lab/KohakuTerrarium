@@ -5,7 +5,7 @@
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center justify-end pb-6 px-4">
       <ChatEmptyHero :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : it('sessionViewer.trace.turn.loadMore')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <JumpToLatest :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     <div ref="composerAreaEl" class="shrink-0 px-4" :class="empty ? '' : 'pb-4 pt-2'" data-test="v2-composer-area">
       <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
@@ -37,6 +37,7 @@ import { useBottomFootprint } from "@/components/session-v2/chat/useBottomFootpr
 import { useComposerSend } from "@/components/session-v2/chat/useComposerSend"
 import { useFileDropHint } from "@/components/session-v2/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/components/session-v2/chat/useTranscriptViewport"
+import { SenderFiles, provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktopFileDrop"
@@ -63,6 +64,7 @@ const { t: it } = useI18n()
 const t = useV2T()
 const tabKey = computed(() => chat.activeTab || null)
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
+provideConversationFiles(ctx, () => tabKey.value)
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
@@ -80,7 +82,14 @@ const composerColumnEl = ref(null)
 const composerFootprint = useBottomFootprint(columnEl, composerAreaEl, "--kt-v2-composer-height")
 
 const pageState = computed(() => (tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null))
-const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder)
+const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder && !["loading", "failed"].includes(viewport.earlierState.value))
+const earlierStatus = computed(() => {
+  const state = viewport.earlierState.value
+  const first = !pageState.value?.initialized
+  if (state === "loading") return t(first ? "transcript.loading" : "transcript.earlierLoading")
+  if (state === "failed") return t(first ? "transcript.loadFailed" : "transcript.earlierFailed")
+  return state === "start" ? t("transcript.start") : ""
+})
 watch(empty, (isEmpty) => isEmpty && viewport.detach())
 // The chat tab rests its floating dock on the composer while the composer sits at the column bottom.
 defineExpose({ composerColumnEl, empty })
@@ -142,15 +151,20 @@ async function loadHistoryDetail(key) {
   }
 }
 
+const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
+
 function renderMessage(message, context) {
-  const row = h(ChatMessage, {
+  const row = withSenderFiles(
     message,
-    prevMessage: context.previousMessage,
-    isFirst: context.isFirst,
-    messageIdx: context.absoluteIndex,
-    isLastAssistant: context.isLastAssistant,
-    tabId: tabKey.value,
-  })
+    h(ChatMessage, {
+      message,
+      prevMessage: context.previousMessage,
+      isFirst: context.isFirst,
+      messageIdx: context.absoluteIndex,
+      isLastAssistant: context.isLastAssistant,
+      tabId: tabKey.value,
+    }),
+  )
   const details = message._historyDetails || []
   if (!details.length) return row
   return h("div", { class: "flex flex-col" }, [

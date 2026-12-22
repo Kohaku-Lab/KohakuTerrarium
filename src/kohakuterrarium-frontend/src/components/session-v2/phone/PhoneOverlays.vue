@@ -11,7 +11,7 @@
 
   <Teleport v-if="side" to="body">
     <div class="kt-v2 kt-touch-page kt-v2-canvas z-[1900]" data-test="phone-side">
-      <PhonePage :title="sideTitle" :icon="SIDE_ICONS[side.kind] || ''" :back-label="t('phone.back')" :scroll="false" @back="ctx.closeSide()">
+      <PhonePage :title="sideTitle" :icon="SIDE_ICONS[side.kind] || ''" :back-label="t('phone.back')" :scroll="false" @back="backFromSide">
         <component :is="WIDGETS[side.payload.id]" v-if="side.kind === 'widget' && WIDGETS[side.payload.id]" mode="side" class="flex-1 min-h-0" />
         <component :is="dockPanelComponent(side.payload.id)" v-else-if="side.kind === 'widget' && dockPanelComponent(side.payload.id)" class="flex-1 min-h-0" />
         <component :is="SIDES[side.kind]" v-else-if="SIDES[side.kind]" :payload="side.payload" class="flex-1 min-h-0" />
@@ -35,6 +35,7 @@ import { SIDES, WIDGETS } from "@/components/session-v2/model/registry"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { baseName } from "@/components/session-v2/model/workspace/languageOf"
 import ConversationSheet from "@/components/session-v2/phone/ConversationSheet.vue"
 import PhoneAgentSheet from "@/components/session-v2/phone/PhoneAgentSheet.vue"
 import PhoneMenuSheet from "@/components/session-v2/phone/PhoneMenuSheet.vue"
@@ -50,6 +51,7 @@ defineEmits(["stop"])
 
 const SIDE_ICONS = {
   canvas: "i-carbon-image",
+  file: "i-carbon-document",
   subagent: "i-carbon-bot",
   peek: "i-carbon-chat",
   drive: "i-carbon-task",
@@ -62,5 +64,15 @@ const ctx = useSessionV2()
 const t = useV2T()
 const sheet = computed(() => ctx.sheet.value)
 const side = computed(() => ctx.side.value)
-const sideTitle = computed(() => (side.value?.kind === "widget" ? dockPanelTitle(side.value.payload.id, () => t(`widget.${side.value.payload.id}.title`)) : t(`side.${side.value?.kind}.title`)))
+/** Back to the side view this one was opened from, else to the tab below. */
+function backFromSide() {
+  const from = side.value?.payload?.back
+  if (from) ctx.openSide(from.kind, from.payload)
+  else ctx.closeSide()
+}
+const sideTitle = computed(() => {
+  const { kind, payload } = side.value || {}
+  if (kind === "widget") return dockPanelTitle(payload.id, () => t(`widget.${payload.id}.title`))
+  return (kind === "file" && baseName(payload.path)) || t(`side.${kind}.title`)
+})
 </script>

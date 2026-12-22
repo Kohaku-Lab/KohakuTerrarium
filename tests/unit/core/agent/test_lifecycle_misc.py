@@ -510,11 +510,8 @@ class TestMetadataForMessages:
     def test_total_chars(self):
         conv = Conversation()
         conv.append("user", "")
-        agent = types.SimpleNamespace(
-            controller=types.SimpleNamespace(conversation=conv)
-        )
         msgs = [{"content": "abc"}, {"content": "de"}]
-        meta = _metadata_for_messages(agent, msgs)
+        meta = _metadata_for_messages(conv, msgs)
         assert meta["message_count"] == 2
         assert meta["total_chars"] == 5
 

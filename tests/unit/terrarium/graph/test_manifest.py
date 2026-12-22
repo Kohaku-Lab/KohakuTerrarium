@@ -440,6 +440,18 @@ class TestGraphManifest:
             parse_manifest(_raw_manifest(creatures=[row]))
         assert raised.value.field == "creatures[0].config_snapshot"
 
+    def test_display_name_is_optional_and_round_trips(self):
+        plain = manifest_to_dict(parse_manifest(_raw_manifest()))
+        assert "display_name" not in plain["creatures"][0]
+        row = {**_creature_row(), "display_name": "shown"}
+        parsed = parse_manifest(_raw_manifest(creatures=[row]))
+        assert parsed.creatures[0].display_name == "shown"
+        assert manifest_to_dict(parsed)["creatures"][0]["display_name"] == "shown"
+        row["display_name"] = 3
+        with pytest.raises(GraphManifestError) as raised:
+            parse_manifest(_raw_manifest(creatures=[row]))
+        assert raised.value.field == "creatures[0].display_name"
+
     def test_capture_records_provenance_topology_and_empty_channel(self):
         root = _runtime_creature(
             "creature_root",
@@ -487,7 +499,8 @@ class TestGraphManifest:
         ]
         assert payload["listen"] == [["creature_root", "tasks"]]
         assert payload["send"] == [["creature_child", "tasks"]]
-        rows = {row["name"]: row for row in payload["creatures"]}
+        rows = {row["display_name"]: row for row in payload["creatures"]}
+        assert rows["root"]["name"] == root.agent.config.name == "root-config"
         assert rows["root"]["is_privileged"] is True
         assert rows["root"]["pwd"] == "/workspace/root"
         assert rows["root"]["source_ref"] == "@pkg/root"

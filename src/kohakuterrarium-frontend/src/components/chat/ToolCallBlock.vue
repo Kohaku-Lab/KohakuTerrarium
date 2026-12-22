@@ -7,7 +7,10 @@
         {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
-        {{ formatArgs(tc.args) }}
+        <template v-for="(piece, i) in argPieces" :key="i"
+          ><span v-if="piece.file && openFile" role="link" tabindex="0" class="hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
+          ><template v-else>{{ piece.text }}</template></template
+        >
         <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · model: {{ tc.llm_name || tc.model }}</span>
       </span>
       <span v-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
@@ -119,11 +122,13 @@ import { toolRenderers } from "@/ext/renderers"
 import { useChatStore } from "@/stores/chat"
 
 import MarkdownRenderer from "../../public/chat/MarkdownRenderer.vue"
+import { useFileLinks } from "../../public/chat/fileLinks.js"
 import { safeArtifactUrl, safeMediaParts } from "../../public/chat/mediaRefs.js"
 import { usePlatformOrigin } from "../../public/chat/platformOrigin.js"
 import { useI18n } from "../../utils/i18n"
 import SubagentConversationPanel from "../subagents/SubagentConversationPanel.vue"
 import { builtinToolBody } from "./toolBodies/builtinToolBodies.js"
+import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "./VideoFilePreview.vue"
 
@@ -137,6 +142,8 @@ const emit = defineEmits(["toggle"])
 const chat = inject("chatStore", null) || useChatStore()
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
+const openFile = useFileLinks()
+const argPieces = computed(() => toolArgPieces(props.tc))
 // The shared platform-origin seam (installed by the host) owns the origin
 // tool-result Markdown links resolve against. It is left uninstalled by the
 // Dashboard, which keeps the browser origin; the VS Code webview installs an
@@ -256,18 +263,6 @@ const statusIcon = computed(() => {
   if (props.tc.status === "interrupted") return { icon: "\u25cb", class: "text-amber" }
   return { icon: "\u2713", class: "text-sage" }
 })
-
-function formatArgs(args) {
-  if (!args) return ""
-  if (typeof args === "string") return args.slice(0, 80)
-  return Object.entries(args)
-    .filter(([k, v]) => k !== "info" || v)
-    .map(([k, v]) => {
-      const val = typeof v === "string" && v.length > 50 ? v.slice(0, 50) + "..." : v
-      return `${k}=${val}`
-    })
-    .join(" ")
-}
 </script>
 
 <style scoped>

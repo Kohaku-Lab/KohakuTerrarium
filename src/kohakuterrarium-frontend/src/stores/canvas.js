@@ -397,7 +397,7 @@ function _setupCanvasStore(scope) {
     }
 
     /** Show an inline <ui> block on the canvas (the user chose "Open in canvas"). */
-    function pinUi({ source, title } = {}) {
+    function pinUi({ source, title, tab } = {}) {
       if (typeof source !== "string" || !source) return null
       const pinned = upsertArtifact({
         sourceId: `ui:${_revisionFingerprint(source)}`,
@@ -406,7 +406,10 @@ function _setupCanvasStore(scope) {
         type: "ktui",
         seedName: title || "UI",
       })
-      if (pinned) activeId.value = pinned.id
+      if (pinned) {
+        activeId.value = pinned.id
+        pinned.tab = tab
+      }
       return pinned
     }
 

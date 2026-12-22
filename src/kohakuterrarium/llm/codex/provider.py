@@ -45,6 +45,7 @@ from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_w
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.recovery.errors import (
+    ErrorClass,
     RetryPolicy,
     backoff_delay,
     classify_openai_error,
@@ -52,6 +53,7 @@ from kohakuterrarium.llm.recovery.errors import (
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.responses.ws_recovery import (
+    STATUS_EVENTS,
     WSRecovery,
     fresh_recovery,
     server_rejected,
@@ -315,7 +317,8 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                                 yield text
                     return
                 except Exception as exc:
-                    if isinstance(exc, ResponseStreamError):
+                    refused = isinstance(exc, ResponseStreamError)
+                    if refused and not exc.context_overflow:
                         raise
                     limit = reported_image_limit(exc, self._request_image_limit)
                     if (
@@ -332,7 +335,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                             continue
                     if recovery is not None and recovery.delivered:
                         raise
-                    cls = classify_openai_error(exc)
+                    cls = ErrorClass.OVERFLOW if refused else classify_openai_error(exc)
                     if not emitted and server_rejected(exc):
                         replacement = await self._recover_context(
                             cls, exc, current, overflow_state
@@ -530,13 +533,20 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             logger.error("Codex API request failed", error=str(e))
             raise
 
+        output_started = False
         try:
             async for event in stream:
                 if recovery is not None:
                     await recovery.status(None)
                 piece = process_codex_event(
-                    self, event, collected_tool_calls, validate_outcome=True
+                    self,
+                    event,
+                    collected_tool_calls,
+                    validate_outcome=True,
+                    output_started=output_started,
                 )
+                if getattr(event, "type", "") not in STATUS_EVENTS:
+                    output_started = True
                 if piece is not None:
                     yield piece
                 if getattr(event, "type", "") == "response.completed":

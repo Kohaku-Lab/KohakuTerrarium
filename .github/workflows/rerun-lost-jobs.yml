@@ -1,0 +1,45 @@
+name: Re-run lost jobs
+
+# Re-runs CI and Release runs whose only unsuccessful jobs never got a runner.
+# Runs on a schedule rather than on completion of a run: that spaces the
+# attempts out, and a shortage of runners usually outlasts an immediate retry.
+
+on:
+  schedule:
+    - cron: "17,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would be re-run, re-run nothing"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: rerun-lost-jobs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+  pull-requests: read
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Re-run runs that only lacked a runner
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        shell: bash
+        run: |
+          args=(--repo "${GITHUB_REPOSITORY}")
+          if [ "${DRY_RUN}" = "true" ]; then args+=(--dry-run); fi
+          python scripts/rerun_lost_jobs.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

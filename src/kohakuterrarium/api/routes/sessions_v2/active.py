@@ -470,7 +470,7 @@ async def apply_session_recipe(
 async def remove_session_creature(
     session_id: str, creature_id: str, service: TerrariumService = Depends(get_service)
 ):
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     try:
         removed = await lifecycle.remove_creature(service, session_id, cid)
     except KeyError as e:

@@ -263,6 +263,10 @@ class SessionMemory:
                 vault.delete(row_id)
 
     def _valid_index(self, agent: str, kind: str) -> bool:
+        joined = getattr(self._store, "joined", None)
+        if joined and joined.head(agent) != agent:
+            # The same events are indexed under the name they are read by.
+            return False
         key = f"{agent}:cursor:{kind}"
         if self._state.get(f"{key}:pending", False):
             return False

@@ -5681,9 +5681,16 @@ class TestAttachSessionStoreReplacesSecondary:
         agent = make_agent()
         agent.attach_session_store(store1)
         old_output = agent._session_output
+        viewer = OutputRecorder()
+        agent.output_router.add_secondary(viewer)
         # Attach a different store — old secondary should be removed.
         agent.attach_session_store(store2)
         assert agent._session_output is not old_output
+        # The replacement still hears each output before the viewers do.
+        assert agent.output_router._secondary_outputs == [
+            agent._session_output,
+            viewer,
+        ]
 
 
 # ── attach_session_store with compact_count saved (lines 826-832) ──

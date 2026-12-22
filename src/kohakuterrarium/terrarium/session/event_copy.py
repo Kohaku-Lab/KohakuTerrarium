@@ -1,5 +1,7 @@
 """Copy one session store's events into another for graph split / merge."""
 
+from collections.abc import Mapping
+
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -29,8 +31,18 @@ def _remap_round_anchor(event: dict, event_ids: dict[int, int]) -> dict:
     return copied
 
 
-def copy_events_into(src: SessionStore, dst: SessionStore) -> int:
-    """Append events beyond the shared prefix, assigning destination event IDs."""
+def _target_namespace(namespace: str, renames: Mapping[str, str]) -> str:
+    host, attached, rest = namespace.partition(":attached:")
+    return f"{renames.get(host, host)}{attached}{rest}"
+
+
+def copy_events_into(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str] | None = None
+) -> int:
+    """Append events beyond the shared prefix, assigning destination event IDs.
+
+    ``renames`` maps source record keys to the ones they get in ``dst``.
+    """
     # This synchronous topology transaction includes all accepted writes.
     for store in (src, dst):
         store.submit(lambda: None).result()
@@ -41,9 +53,10 @@ def copy_events_into(src: SessionStore, dst: SessionStore) -> int:
     n = 0
     for agent in src.discover_agents_from_events():
         incoming = src.get_events(agent)
+        target = _target_namespace(agent, renames or {})
         shared = 0
         event_ids: dict[int, int] = {}
-        for old, new in zip(dst.get_events(agent), incoming):
+        for old, new in zip(dst.get_events(target), incoming):
             if _comparable_event(old) != _comparable_event(
                 _remap_round_anchor(new, event_ids)
             ):
@@ -63,7 +76,7 @@ def copy_events_into(src: SessionStore, dst: SessionStore) -> int:
                 pbp = data.pop("parent_branch_path")
                 if isinstance(pbp, list):
                     kwargs["parent_branch_path"] = [tuple(p) for p in pbp]
-            _, destination_id = dst.append_event(agent, event_type, data, **kwargs)
+            _, destination_id = dst.append_event(target, event_type, data, **kwargs)
             event_ids[raw["event_id"]] = destination_id
             n += 1
     return n
