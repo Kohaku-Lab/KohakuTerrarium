@@ -301,7 +301,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 配方与恢复：
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None) -> GraphTopology`：
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`：
+  `io` 取 `"config"`（每只生物声明的输入都会运行，读终端的除外）、
+  `"none"` 或 `"headless"`，含义同 `add_creature`。
   `session` 遵循 `add_creature` 的约定，但为整张图创建一个
   terrarium 类型的存储。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：

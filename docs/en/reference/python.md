@@ -352,7 +352,9 @@ listener receives every send):
 
 Recipes and resume-into:
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None) -> GraphTopology`:
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`:
+  `io` is `"config"` (each creature's declared input runs, except one that
+  reads the terminal), `"none"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:

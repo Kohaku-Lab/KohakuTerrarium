@@ -45,6 +45,11 @@ from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
 from kohakuterrarium.terrarium.creature.naming import set_record_key
+from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+    TERMINAL_INPUT_TYPES,
+    reads_terminal,
+    replace_input,
+)
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.utils.logging import get_logger
 
@@ -849,7 +854,8 @@ def build_creature(
     ``io`` selects how much of the config's I/O boots:
 
     - ``"config"`` — the config's input + output run as declared (the
-      standalone ``kt run`` path).
+      standalone ``kt run`` path).  A ``CreatureConfig`` whose input
+      reads the terminal gets :class:`NoneInput` instead.
     - ``"none"`` — input forced to :class:`NoneInput`; config output
       still boots.  A creature managed by the Studio / Lab layer is
       driven entirely through the attach WebSocket — it must NEVER
@@ -968,12 +974,12 @@ def _build_creature_from_config(
             build_agent_config(config.config_data, config.base_dir)
         )
         llm = _effective_llm(llm, fallback_llm, agent_config)
-        # CreatureConfig (in-recipe / hot-plug) is always engine-managed
-        # and channel-driven — its input is suppressed unconditionally;
-        # ``io="headless"`` additionally silences the default output.
+        # One terminal cannot serve a whole team.
+        if agent_config.input.type in TERMINAL_INPUT_TYPES:
+            _io_override = NoneInput()
         agent = Agent(
             agent_config,
-            input_module=NoneInput(),
+            input_module=_io_override,
             output_module=_out_override,
             session=environment.get_session(config.name) if environment else None,
             environment=environment,
@@ -983,6 +989,9 @@ def _build_creature_from_config(
             tools=tools,
             plugins=plugins,
         )
+        # An input that fails to load falls back to the terminal.
+        if reads_terminal(agent.input):
+            replace_input(agent)
         cid = creature_id or _safe_creature_id(config.name)
         return Creature(
             creature_id=cid,

@@ -358,6 +358,7 @@ async def start_terrarium(
         strict=False,
         session=False,
         start=False,
+        io="none",
     )
     sid = graph.graph_id
     # In the order the recipe added them: a root starts last.
