@@ -75,10 +75,10 @@ const statusColor = computed(
   () =>
     ({
       running: "text-sapphire-shadow dark:text-sapphire-light",
-      waiting: "text-amber-shadow dark:text-amber-light",
+      waiting: "text-amber-shadow dark:text-amber",
       completed: "text-sage-shadow dark:text-sage-light",
-      stopped: "text-amber-shadow dark:text-amber-light",
-      failed: "text-coral-shadow dark:text-coral-light",
+      stopped: "text-amber-shadow dark:text-amber",
+      failed: "text-coral-shadow dark:text-coral",
     })[turnState.value] || "text-warm-500 dark:text-warm-400",
 )
 

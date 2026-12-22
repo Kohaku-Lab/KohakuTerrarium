@@ -9,6 +9,7 @@ import { defineComponent, h } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import ChatPanelContainer from "./ChatPanelContainer.vue"
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts"
 import { useChatStore } from "@/stores/chat"
 import { useLayoutStore } from "@/stores/layout"
@@ -46,6 +47,7 @@ describe("Ctrl+digit between chat groups and layout presets", () => {
   beforeEach(() => {
     _resetUIPrefsForTests()
     setActivePinia(createPinia())
+    useUiVersion().setUiVersion("v1")
     vi.stubGlobal("localStorage", {
       getItem: () => null,
       setItem: () => {},
