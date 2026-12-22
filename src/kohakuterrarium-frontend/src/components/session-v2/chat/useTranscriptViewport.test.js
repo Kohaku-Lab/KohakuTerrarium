@@ -192,6 +192,112 @@ describe("useTranscriptViewport following the end while earlier messages arrive"
   })
 })
 
+describe("useTranscriptViewport with the render window full", () => {
+  const ROW = 100
+
+  // Like a browser: the offset is clamped, and rows leaving above it take their height off it.
+  async function open(count = 200) {
+    const s = setup()
+    const row = (id) => ({ id: `r${id}`, role: "user", content: `m ${id}` })
+    s.chat.messagesByTab.lead = Array.from({ length: count }, (_, i) => row(i))
+    let top = 0
+    const max = () => el.scrollHeight - el.clientHeight
+    const el = {
+      clientHeight: 400,
+      get scrollHeight() {
+        return s.viewport.windowMessages.value.length * ROW
+      },
+      get scrollTop() {
+        return Math.min(top, max())
+      },
+      set scrollTop(value) {
+        top = Math.max(0, Math.min(value, max()))
+      },
+      classList: { add() {} },
+      querySelector: () => null,
+    }
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 6; i += 1) await settle()
+    let start = s.viewport.windowStart.value
+    const layout = async () => {
+      await nextTick()
+      const before = el.scrollTop
+      const gone = s.viewport.windowStart.value - start
+      start = s.viewport.windowStart.value
+      if (gone > 0) el.scrollTop = before - gone * ROW
+      if (gone > 0) s.viewport.handlers.onScroll()
+      for (let i = 0; i < 3; i += 1) await settle()
+    }
+    const add = async (n = 1) => {
+      for (let i = 0; i < n; i += 1) s.chat.messagesByTab.lead.push(row(`new-${i}`))
+      await layout()
+    }
+    return { s, el, add, layout, fromEnd: () => max() - el.scrollTop }
+  }
+
+  it("follows a sent message and its reply while the oldest rows leave", async () => {
+    const { s, add, fromEnd } = await open()
+    s.viewport.followAfterSend()
+    await add()
+    expect(fromEnd()).toBe(0)
+    await add(3)
+    expect(fromEnd()).toBe(0)
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    expect(s.viewport.windowStart.value).toBe(4)
+    s.wrapper.unmount()
+  })
+
+  it("reaches the end from above when that drops the extra rows", async () => {
+    const { s, el, layout, fromEnd } = await open(300)
+    el.scrollTop = 5000
+    s.viewport.handlers.onScroll()
+    s.viewport.enterHistoryAt(40)
+    await layout()
+    s.viewport.followAfterSend()
+    await layout()
+    expect(s.viewport.windowStart.value).toBe(100)
+    expect(fromEnd()).toBe(0)
+    s.wrapper.unmount()
+  })
+
+  it("lets a gesture win over a row that leaves at the same moment", async () => {
+    const { s, el } = await open()
+    s.viewport.handlers.onWheel({ deltaY: -150 })
+    s.chat.messagesByTab.lead.push({ id: "new", role: "user", content: "new" })
+    await nextTick()
+    const at = el.scrollTop - ROW - 150
+    el.scrollTop = at
+    s.viewport.handlers.onScroll()
+    for (let i = 0; i < 4; i += 1) await settle()
+    expect(el.scrollTop).toBe(at)
+    expect(s.viewport.isNearBottom.value).toBe(false)
+    s.wrapper.unmount()
+  })
+
+  it("stays at the end when rows above it get shorter", async () => {
+    const { s, el, fromEnd } = await open(50)
+    s.chat.messagesByTab.lead.splice(5, 2)
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(fromEnd()).toBe(0)
+    expect(s.viewport.isHistoryMode.value).toBe(false)
+    s.wrapper.unmount()
+  })
+
+  it("still lets a reader who scrolls up go, with new rows arriving", async () => {
+    const { s, el, add } = await open()
+    await add()
+    el.scrollTop -= 600
+    const at = el.scrollTop
+    s.viewport.handlers.onScroll()
+    await settle()
+    await add(2)
+    expect(el.scrollTop).toBe(at)
+    expect(s.viewport.isNearBottom.value).toBe(false)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport across a session switch", () => {
   const message = (i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m ${i}` })
 
@@ -327,14 +433,16 @@ describe("useTranscriptViewport and content that loads late", () => {
 
 describe("useTranscriptViewport width changes", () => {
   function watchedViewport(rect) {
-    const callbacks = []
+    const observed = []
     vi.stubGlobal(
       "ResizeObserver",
       class {
         constructor(callback) {
-          callbacks.push(callback)
+          this.callback = callback
         }
-        observe() {}
+        observe(target) {
+          observed.push({ target, callback: this.callback })
+        }
         disconnect() {}
       },
     )
@@ -342,9 +450,10 @@ describe("useTranscriptViewport width changes", () => {
     const paragraph = document.createElement("p")
     el.appendChild(paragraph)
     let width = 800
+    let height = 400
     Object.defineProperty(el, "clientWidth", { get: () => width })
     Object.defineProperty(el, "scrollHeight", { value: 2000, configurable: true })
-    Object.defineProperty(el, "clientHeight", { value: 400, configurable: true })
+    Object.defineProperty(el, "clientHeight", { get: () => height })
     el.getBoundingClientRect = () => ({ top: 100, bottom: 500, height: 400 })
     paragraph.getBoundingClientRect = () => ({
       top: rect.top,
@@ -354,9 +463,12 @@ describe("useTranscriptViewport width changes", () => {
     document.body.appendChild(el)
     return {
       el,
-      resize: (next) => {
+      resize: (next, nextHeight = height) => {
+        // The content is resized only by a new width.
+        const reflows = next !== width
         width = next
-        callbacks.forEach((callback) => callback())
+        height = nextHeight
+        for (const { target, callback } of observed) if (reflows || target === el) callback()
       },
     }
   }
@@ -387,6 +499,30 @@ describe("useTranscriptViewport width changes", () => {
     Object.assign(rect, { top: 40, height: 800 })
     resize(500)
     expect(el.scrollTop).toBe(300 + 340)
+    s.wrapper.unmount()
+  })
+
+  it("shows the end again when a growing composer takes height from the view", async () => {
+    const s = setup()
+    const { el, resize } = watchedViewport({ top: 0, height: 100 })
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 6; i += 1) await settle()
+    el.scrollTop = 1600
+    resize(800, 300)
+    expect(el.scrollTop).toBe(2000)
+    // The space under the last row shrank and grew back within the frame.
+    el.scrollTop = 1974
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(el.scrollTop).toBe(2000)
+    expect(s.viewport.isHistoryMode.value).toBe(false)
+
+    for (let i = 0; i < 6; i += 1) await settle()
+    el.scrollTop = 900
+    s.viewport.handlers.onScroll()
+    await settle()
+    resize(800, 200)
+    expect(el.scrollTop).toBe(900)
     s.wrapper.unmount()
   })
 
