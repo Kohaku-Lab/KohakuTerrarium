@@ -111,6 +111,8 @@ class WorkerSessionAttacher:
                 raise KeyError(f"creature {creature_id!r} was removed")
             store = self._engine._session_stores.get(graph_id)
             if store is None:
+                if minted.created:
+                    creature.created_session = str(minted.store.path)
                 store, minted = minted.store, None
                 # Publication installs the tee, which snapshots the metadata.
                 self._engine._session_stores[graph_id] = store

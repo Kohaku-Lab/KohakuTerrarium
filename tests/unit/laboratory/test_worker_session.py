@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.laboratory.adapters._worker_session`."""
 
 import asyncio
+import contextlib
 import threading
 from pathlib import Path
 
@@ -260,6 +261,77 @@ class TestStartAfterAttach:
                 await added
                 assert creature.is_running
             assert len(stores) == 1 and isinstance(stores[0], SessionStore)
+            attacher.close_all()
+
+    @pytest.mark.parametrize("leaves", ["while attaching", "while starting"])
+    async def test_a_failed_start_keeps_the_history_of_others(
+        self, tmp_path, monkeypatch, leaves
+    ):
+        """The only other member of the graph leaves before the new one fails."""
+        async with Terrarium() as engine:
+            attacher = WorkerSessionAttacher(
+                engine, _FakeNotifier(), session_dir=tmp_path
+            )
+            adapter = TerrariumRuntimeAdapter(
+                engine, _Registrar(), session_attacher=attacher
+            )
+            build = {"start": False, "session": False, "io": "none"}
+            old = await engine.add_creature(AgentConfig(name="old"), **build)
+            await adapter._attach_then_start(old, True)
+            old.agent.session_store.append_event("old", "note", {"content": "long ago"})
+            path = old.agent.session_store.path
+            new = await engine.add_creature(
+                AgentConfig(name="new"), graph=old.graph_id, **build
+            )
+
+            async def leave_then_fail(*_args):
+                await engine.remove_creature(old)
+                raise RuntimeError("no start")
+
+            if leaves == "while starting":
+                monkeypatch.setattr(Creature, "start", leave_then_fail)
+            else:
+                monkeypatch.setattr(engine, "attach_session", leave_then_fail)
+            with pytest.raises(RuntimeError, match="no start"):
+                await adapter._attach_then_start(new, True)
+            assert not engine.list_creatures() and not engine._session_stores
+            with contextlib.closing(SessionStore(path, writer_lock=True)) as store:
+                said = [e.get("content") for e in store.get_events("old")]
+                assert "long ago" in said
+            attacher.close_all()
+
+    async def test_a_new_file_stays_once_another_creature_recorded_in_it(
+        self, tmp_path, monkeypatch
+    ):
+        async with Terrarium() as engine:
+            attacher = WorkerSessionAttacher(
+                engine, _FakeNotifier(), session_dir=tmp_path
+            )
+            adapter = TerrariumRuntimeAdapter(
+                engine, _Registrar(), session_attacher=attacher
+            )
+            build = {"start": False, "session": False, "io": "none"}
+            new = await engine.add_creature(AgentConfig(name="new"), **build)
+            paths = []
+
+            async def visited_then_fail(_creature):
+                guest = await engine.add_creature(
+                    AgentConfig(name="guest"), graph=new.graph_id, **build
+                )
+                await attacher.attach(guest.creature_id)
+                store = guest.agent.session_store
+                store.append_event("guest", "note", {"content": "was here"})
+                paths.append(store.path)
+                await engine.remove_creature(guest)
+                raise RuntimeError("no start")
+
+            monkeypatch.setattr(Creature, "start", visited_then_fail)
+            with pytest.raises(RuntimeError, match="no start"):
+                await adapter._attach_then_start(new, True)
+            assert not engine._session_stores
+            with contextlib.closing(SessionStore(paths[0], writer_lock=True)) as store:
+                said = [e.get("content") for e in store.get_events("guest")]
+                assert "was here" in said
             attacher.close_all()
 
 

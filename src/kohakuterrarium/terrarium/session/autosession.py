@@ -17,6 +17,7 @@ there that snapshots ``load_meta()`` synchronously on assignment.
 
 import asyncio
 import os
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -200,11 +201,16 @@ async def mint_off_loop(
     return MintedSession(store, created, replaces)
 
 
-async def discard_failed_session(engine: "Terrarium", graph_id: str) -> None:
-    """Close and delete the session of a new graph whose creation failed.
+async def end_failed_session(
+    engine: "Terrarium",
+    graph_id: str,
+    created: Collection[str],
+    names: Collection[str],
+) -> None:
+    """Close the session of a graph that a failed start left without members.
 
-    Called once the added creatures are removed. A graph that still has
-    members keeps its session.
+    The file is deleted when the start created it, so it is in ``created``, and
+    it holds nothing but what ``names`` recorded. Any other file stays.
     """
     if graph_id in engine._topology.graphs:
         return
@@ -213,15 +219,34 @@ async def discard_failed_session(engine: "Terrarium", graph_id: str) -> None:
     if store is None:
         return
     try:
-        await MintedSession(store, created=True, replaces=None).discard()
-        for sidecar in drive_sidecar_family(store.path):
-            Path(sidecar).unlink(missing_ok=True)
+        await finish_owned(asyncio.to_thread(_end_session, store, created, names))
     except Exception:
         logger.warning(
-            "Session of a failed start was not removed",
+            "Session of a failed start was not cleaned up",
             path=str(store.path),
             exc_info=True,
         )
+
+
+def _end_session(
+    store: SessionStore, created: Collection[str], names: Collection[str]
+) -> None:
+    try:
+        own = (
+            str(store.path) in created
+            and not store.meta.get("parent_session_ids")
+            and set(store.discover_agents_from_events()) <= set(names)
+        )
+    except BaseException:
+        store.close(update_status=False)
+        raise
+    if not own:
+        store.close()
+        return
+    store.close(update_status=False)
+    delete_store_files(Path(store.path))
+    for sidecar in drive_sidecar_family(store.path):
+        Path(sidecar).unlink(missing_ok=True)
 
 
 async def _mint_requested(
@@ -311,6 +336,8 @@ async def attach_for_new_creature(
         return session
     if minted is not None and existing is minted.replaces:
         await _attach_minted_store(engine, gid, minted.store)
+        if minted.created:
+            creature.created_session = str(minted.store.path)
         return minted.store
     # The graph's own store is joined, also when a merge brought one meanwhile.
     if minted is not None:

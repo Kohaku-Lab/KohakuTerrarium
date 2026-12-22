@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import (
     agent_command_inventory,
     agent_execute_command,
@@ -34,7 +35,7 @@ from kohakuterrarium.terrarium.service.service import (
     _normalize_command_args,
     creature_to_info,
 )
-from kohakuterrarium.terrarium.session.autosession import discard_failed_session
+from kohakuterrarium.terrarium.session.autosession import end_failed_session
 from kohakuterrarium.terrarium.service.wire import (
     pack_channel_info,
     pack_connection_result,
@@ -147,7 +148,12 @@ class TerrariumRuntimeAdapter:
             self._session_attacher.detach(creature.creature_id)
             if creature.creature_id in self._engine:
                 await self._engine.remove_creature(creature.creature_id, split=False)
-            await discard_failed_session(self._engine, creature.graph_id)
+            await end_failed_session(
+                self._engine,
+                creature.graph_id,
+                [creature.created_session or ""],
+                [record_key(creature)],
+            )
             raise
 
     async def _prewarm_identity(self, config: Any) -> None:

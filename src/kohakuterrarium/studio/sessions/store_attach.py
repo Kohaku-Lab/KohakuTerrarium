@@ -77,6 +77,8 @@ async def attach_session_store_for_creature(
         session_stores[sid] = store
         # Channel persistence resolves stores through the engine-owned map.
         engine._session_stores[sid] = store
+        if minted.created:
+            creature.created_session = str(store.path)
         minted = None
         if getattr(engine, "_drive_runtime", None) is not None:
             await engine._drive_runtime.bind_graph_store(sid, store)

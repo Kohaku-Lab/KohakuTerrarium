@@ -7,6 +7,7 @@ and the retroactive channel-persistence walk.
 """
 
 import asyncio
+import contextlib
 import threading
 from types import SimpleNamespace
 
@@ -145,7 +146,7 @@ class TestStaleClosedStoreSelfHeal:
     async def test_registry_closed_engine_closed_mints_new(self, monkeypatch, tmp_path):
         registry = {}
         closed = SimpleNamespace(_closed=True)
-        minted = SimpleNamespace(_closed=False)
+        minted = SimpleNamespace(_closed=False, path=str(tmp_path / "new.kohakutr"))
         attached = []
         agent = SimpleNamespace(
             config=SimpleNamespace(name="alice"),
@@ -256,6 +257,41 @@ class TestNewSessionBeforeTheStart:
             # Drive keeps its migration locks for good.
             left = {p.name for p in sessions.glob("*.kohakutr*")}
             assert not {name for name in left if not name.endswith(".migrate-lock")}
+
+
+@pytest.mark.parametrize("kind", ["creature", "recipe"])
+@pytest.mark.parametrize("autosession_on", [True, False])
+@pytest.mark.parametrize("newcomer_first", [True, False])
+async def test_a_failed_start_keeps_the_history_of_others(
+    tmp_path, monkeypatch, kind, autosession_on, newcomer_first
+):
+    """The new creature joins another graph, whose member leaves, then fails."""
+    sessions = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+    options = {"session_dir": str(sessions)} if autosession_on else {}
+    async with Terrarium(**options) as engine:
+        service = LocalTerrariumService(engine)
+        old = await lifecycle.start_creature(service, config=AgentConfig(name="old"))
+        [veteran] = engine.list_creatures()
+        veteran.agent.session_store.append_event("old", "note", {"content": "long ago"})
+        assert old.session_id == veteran.graph_id
+        paths = []
+
+        async def join_then_fail(creature):
+            pair = [creature.creature_id, veteran.creature_id]
+            await engine.connect(*(pair if newcomer_first else reversed(pair)))
+            await engine.remove_creature(veteran)
+            paths.append(creature.agent.session_store.path)
+            raise RuntimeError("no start")
+
+        monkeypatch.setattr(Creature, "start", join_then_fail)
+        with pytest.raises(RuntimeError, match="no start"):
+            await _start(service, kind, tmp_path)
+        assert not engine.list_creatures() and not engine._session_stores
+        # The file is whole and free for the next resume.
+        [path] = paths
+        with contextlib.closing(SessionStore(path, writer_lock=True)) as store:
+            assert "long ago" in [e.get("content") for e in store.get_events("old")]
 
 
 class TestChangesWhileTheStoreOpens:

@@ -50,9 +50,11 @@ from kohakuterrarium.terrarium.config import (
 )
 from kohakuterrarium.studio._runtime import as_engine, host_engine_or_none
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
-from kohakuterrarium.terrarium.session.autosession import discard_failed_session
+from kohakuterrarium.terrarium.session.autosession import end_failed_session
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 
@@ -162,7 +164,7 @@ async def start_creature(
             await initialize_modules(service, cid, defaults)
             await engine.start(cid)
         except BaseException:
-            await _undo_start(service, engine, creature.graph_id, [cid])
+            await _undo_start(service, engine, [creature])
             raise
         sid = creature.graph_id
         meta_for(service)[sid] = {
@@ -358,14 +360,21 @@ async def start_terrarium(
         start=False,
     )
     sid = graph.graph_id
+    # In the order the recipe added them: a root starts last.
+    members = [
+        c for c in engine.list_creatures() if c.creature_id in graph.creature_ids
+    ]
+    created: str | None = None
 
     # Recipe sessions persist Studio-specific topology metadata.
     try:
         sess_dir = _session_dir()
         Path(sess_dir).mkdir(parents=True, exist_ok=True)
+        path = Path(sess_dir) / f"{sid}.kohakutr"
+        is_new = not path.exists()
         store = await open_owned_store(
             _open_recipe_store,
-            Path(sess_dir) / f"{sid}.kohakutr",
+            path,
             session_id=sid,
             config_type="terrarium",
             config_path=config_path or "",
@@ -394,24 +403,24 @@ async def start_terrarium(
         except BaseException:
             store.close(update_status=False)
             raise
+        created = str(store.path) if is_new else None
         stores_for(service)[sid] = store
         _index_hooks.attach(sid, store, sess_dir)
         for cid in graph.creature_ids:
             await initialize_modules(service, cid, defaults)
     except Exception as exc:
         if defaults:
-            await _undo_start(service, engine, sid, list(graph.creature_ids))
+            await _undo_start(service, engine, members, created)
             raise
         logger.warning("Session store creation failed", error=str(exc))
     except BaseException:
-        await _undo_start(service, engine, sid, list(graph.creature_ids))
+        await _undo_start(service, engine, members, created)
         raise
     try:
-        # In the order the recipe added them: a root starts last.
-        for cid in [c for c in engine._creatures if c in graph.creature_ids]:
-            await engine.start(cid)
+        for creature in members:
+            await engine.start(creature)
     except BaseException:
-        await _undo_start(service, engine, sid, list(graph.creature_ids))
+        await _undo_start(service, engine, members, created)
         raise
 
     meta_for(service)[sid] = {
@@ -443,18 +452,28 @@ def _open_recipe_store(path: Path, **meta: Any) -> SessionStore:
 
 
 async def _undo_start(
-    service: "TerrariumService", engine: Terrarium, sid: str, creature_ids: list[str]
+    service: "TerrariumService",
+    engine: Terrarium,
+    creatures: list[Creature],
+    created: str | None = None,
 ) -> None:
-    """Remove what a session that failed to start added, its file included."""
-    for cid in creature_ids:
-        if cid in engine:
-            await engine.remove_creature(cid, split=False)
-    if sid not in engine._topology.graphs:
+    """Remove what a failed session start added; other history stays.
+
+    ``created`` is the session file the start made for all of ``creatures``.
+    """
+    for creature in creatures:
+        if creature.creature_id in engine:
+            await engine.remove_creature(creature, split=False)
+    files = {c.created_session for c in creatures} | {created}
+    names = [record_key(creature) for creature in creatures]
+    for sid in {creature.graph_id for creature in creatures}:
+        if sid in engine._topology.graphs:
+            continue
         stores_for(service).pop(sid, None)
         hook = _index_hooks.registry().pop(sid, None)
         if hook is not None:
             await asyncio.to_thread(hook.detach)
-        await discard_failed_session(engine, sid)
+        await end_failed_session(engine, sid, files - {None}, names)
 
 
 async def _start_remote_terrarium(
