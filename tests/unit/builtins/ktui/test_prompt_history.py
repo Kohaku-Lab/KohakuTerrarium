@@ -1,5 +1,8 @@
 """Prompts kept across runs, per creature."""
 
+import os
+import stat
+
 import pytest
 
 from kohakuterrarium.builtins.ktui.prompt_history import KEPT, PromptHistory
@@ -57,3 +60,25 @@ class TestPromptHistory:
         history = PromptHistory("solo", tmp_path / "history")
         history.add("one")
         assert history.load() == []
+
+    @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
+    def test_only_the_owner_can_read_the_file_and_its_rewritten_copy(
+        self, open_history
+    ):
+        def mode() -> int:
+            return stat.S_IMODE(history.path.stat().st_mode)
+
+        history = open_history()
+        history.add("one")
+        assert mode() == 0o600
+
+        # one that was made readable to others is closed again
+        history.path.chmod(0o644)
+        history.add("two")
+        assert mode() == 0o600
+
+        history.path.with_suffix(".tmp").touch(0o644)
+        for i in range(2 * KEPT + 5):
+            history.add(f"n{i}")
+        assert len(open_history().load()) == KEPT
+        assert mode() == 0o600

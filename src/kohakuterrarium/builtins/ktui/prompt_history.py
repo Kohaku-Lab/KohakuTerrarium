@@ -2,6 +2,7 @@
 
 One JSON string per line in ``history/ktui-<creature>.jsonl`` in KT's config directory. Runs
 of the same creature append to the same file; reading it cuts it back to the newest entries.
+Only its owner may read it (0600), where the system has such permissions.
 """
 
 import json
@@ -51,7 +52,7 @@ class PromptHistory:
         self._last = text
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as f:
+            with open(self.path, "a", encoding="utf-8", opener=_private) as f:
                 f.write(json.dumps(text, ensure_ascii=False) + "\n")
         except (OSError, ValueError) as exc:
             logger.warning(
@@ -62,10 +63,22 @@ class PromptHistory:
         tmp = self.path.with_suffix(".tmp")
         try:
             body = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
-            tmp.write_text(body, encoding="utf-8")
+            with open(tmp, "w", encoding="utf-8", opener=_private) as f:
+                f.write(body)
             os.replace(tmp, self.path)
         except (OSError, ValueError) as exc:
             logger.warning("ktui history not cut", path=str(self.path), error=str(exc))
+
+
+def _private(path: str, flags: int) -> int:
+    """Opens a file only its owner can read, also one that exists with wider permissions."""
+    fd = os.open(path, flags, 0o600)
+    if os.name == "posix":
+        try:
+            os.fchmod(fd, 0o600)
+        except OSError as exc:
+            logger.debug("ktui history mode not set", path=str(path), error=str(exc))
+    return fd
 
 
 def _entry(line: str) -> str | None:
