@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -66,7 +67,7 @@ async def wire_creature_output(
         result = await service.wire_output(cid, entry)
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
-    except ValueError as exc:
+    except (ValueError, GraphIdentityError) as exc:
         raise HTTPException(400, str(exc))
     return {
         "status": "wired",
