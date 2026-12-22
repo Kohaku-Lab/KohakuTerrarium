@@ -13,7 +13,11 @@ from kohakuterrarium.studio.persistence.session_index.hooks import (
     SessionIndexHook,
     push_index_update,
 )
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+)
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from tests.helpers.event_keys import no_key_list
 
 
 @pytest.fixture
@@ -46,6 +50,34 @@ class TestPushIndexUpdate:
         finally:
             s.close()
         assert idx.list().total == 1
+
+    def test_a_refresh_lists_no_event_keys_and_reads_the_conversation_once(
+        self, idx, tmp_path, monkeypatch
+    ):
+        s = _make_store(tmp_path, "alice")
+        s.append_event("hot-plugged", "user_input", {"content": "hi"})
+        s.save_conversation(
+            "alice",
+            [
+                {"role": "user", "content": "latest request"},
+                {"role": "assistant", "content": "latest reply"},
+            ],
+        )
+        reads = []
+        load = s.load_conversation
+        monkeypatch.setattr(
+            s, "load_conversation", lambda name: reads.append(name) or load(name)
+        )
+        no_key_list(monkeypatch)
+        try:
+            entry = push_index_update(s, idx)
+            from_disk = read_entry_from_disk(Path(s.path))
+        finally:
+            s.close()
+        assert reads == ["alice"]
+        for row in (entry, from_disk):
+            assert row.agents == ["alice", "hot-plugged"]
+            assert (row.preview, row.last_reply) == ("latest request", "latest reply")
 
     def test_updates_existing_entry(self, idx, tmp_path):
         s = _make_store(tmp_path, "alice")

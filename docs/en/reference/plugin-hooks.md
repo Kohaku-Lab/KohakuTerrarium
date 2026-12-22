@@ -117,6 +117,14 @@ refresh.
 | `pre_tool_dispatch` | `async pre_tool_dispatch(call: ToolCallEvent, context: PluginContext) -> ToolCallEvent \| None` | After parsing, before executor submission. | `None` keeps the call; a returned event rewrites tool name/args. May raise `PluginBlockError`. |
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | Just before tool execution. | `None` keeps `args`; a new dict replaces them. May raise `PluginBlockError`. `kwargs` include `tool_name`, `job_id`. |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | After a tool completes (including error results). | `None` keeps the result; a new `ToolResult` replaces it. `kwargs` include `tool_name`, `job_id`, `args`. |
+| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | A tool or sub-agent call is over, refused ones included; before the next request to the model. | `None` changes nothing. `StopTurn(reason)` ends the turn: the model is not asked again, the user reads `Stopped: <reason>`, and the agent waits for the next input. |
+
+`CallEnd` and `StopTurn` come from `kohakuterrarium.modules.plugin`. A `CallEnd`
+has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the call
+was refused or could not start), `success` and `error`. A cancelled call is not
+reported. When new input from outside joined the turn, a `StopTurn` is ignored so
+that the input is answered. In a sub-agent the hook ends the run, and the parent
+reads the reason in the result.
 
 ---
 

@@ -22,6 +22,7 @@ from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
@@ -582,7 +583,9 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
-    # Refuses paths of the host's own data (no-op without accounts). Innermost, so
+    app.add_middleware(JsonCompressionMiddleware)
+
+    # Refuses paths of the host's own data (no-op without accounts). Inside, so
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
 

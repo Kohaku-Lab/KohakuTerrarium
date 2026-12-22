@@ -22,7 +22,7 @@ of the sandbox plugin, see
 |---|---|---|---|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
 | [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
-| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_event` | Blocks a tool call that keeps failing the same way. |
+| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | Blocks a tool call that keeps failing the same way; ends a turn that repeats a refused call. |
 | [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls. |
@@ -300,14 +300,16 @@ To stop one tool call that keeps failing, see [`repeat_guard`](#repeat_guard).
 
 ## `repeat_guard`
 
-Stops a model that repeats a tool call that keeps failing. On by default.
+Stops a model that repeats a tool call that keeps failing, and ends a turn that
+repeats a refused call. On by default.
 Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 
 ### Options
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `repeat_failures` | int ≥ 0 | 3 | Block a call after it failed this many times in a row with the same arguments and the same error. `0` turns the guard off. |
+| `repeat_failures` | int ≥ 0 | 3 | Block a call after it failed this many times in a row with the same arguments and the same error. `0` turns this block off. |
+| `repeat_refusals` | int ≥ 0 | 10 | End the turn after the same call was refused this many times with no successful call in between. `0` never ends it. |
 
 ### Behaviour
 
@@ -336,8 +338,23 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 - **Scope**: the streaks belong to the plugin instance. Every agent and every
   sub-agent run has its own instance, so one agent's failures never block
   another agent that shares the same tool. A call that another plugin blocks
-  (`sandbox`, `budget`, `permgate`) never runs, so it is not counted. Streaks
-  are not saved with the session.
+  (`sandbox`, `budget`, `permgate`) never runs, so it is not a failure; it
+  counts as a refusal. Counts are not saved with the session.
+- **Refusal**: a tool or sub-agent call that was not run, because a plugin
+  blocked it (this one included), the tool is unknown or turned off, or the
+  sub-agent could not start. Refusals are counted per call, so two refused calls
+  made in turn each reach the limit, while a user who denies several different
+  requests never ends the turn. Any successful call and every new turn set all
+  counts to 0; a call that ran and failed does not.
+- **End of the turn**: at `repeat_refusals` the model is not asked again. The
+  user reads `Stopped: the same call was refused 10 times (bash)`, `agent.run()`
+  returns a result with `status == "stopped"`, and the agent waits for the next
+  input. The model reads the refused results together with that input. A
+  sub-agent ends its run, and its parent reads the reason. `/persistent` pauses
+  until the user's next message.
+- **Not covered**: a model that changes the arguments every time (set
+  `max_iterations` for that), interactive sub-agents, which carry no plugins and
+  end at their `max_turns`, and agents whose loop runs in an external program.
 
 ### Example
 
@@ -345,7 +362,8 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 plugins:
   - name: repeat_guard
     options:
-      repeat_failures: 5   # 0 turns it off; `enabled: false` removes it
+      repeat_failures: 5   # 0 turns the block off
+      repeat_refusals: 20  # 0 never ends the turn; `enabled: false` removes both
 ```
 
 ## `persistent`
@@ -387,7 +405,8 @@ the creature that received the command, and it is saved with the session.
   job running, the agent is asked once whether the task is finished. If it
   answers without calling a tool, nothing more is scheduled until the next
   turn. If it keeps working, it is asked again when that work ends.
-- **Interrupt**: interrupting the agent pauses the mode. Pending wakes are
+- **Interrupt**: interrupting the agent pauses the mode, and so does a turn that a
+  plugin ended (see [`repeat_guard`](#repeat_guard)). Pending wakes are
   kept and nothing fires until the user's next message, which resumes it. This
   is the same rule a [goal](../guides/goal.md) follows.
 - **Resume**: on a resumed session the mode comes back as it was. A wake that

@@ -65,6 +65,13 @@ tags:
 |---|---|---|---|
 | `pre_tool_execute` | `async pre_tool_execute(name: str, args: dict) -> dict \| None` | 工具送入 executor 前。 | `None` 保留 `args`；返回新的 dict 则替换。可抛出 `PluginBlockError`。 |
 | `post_tool_execute` | `async post_tool_execute(name: str, result: ToolResult) -> ToolResult \| None` | 工具完成后触发（包含错误结果）。 | `None` 保留结果；返回新的 `ToolResult` 则替换。 |
+| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理调用结束后触发（包含被拒绝的调用），在下一次请求模型之前。 | `None` 不改变任何东西；`StopTurn(reason)` 结束该轮：不再请求模型，用户会看到 `Stopped: <reason>`，agent 等待下一个输入。 |
+
+`CallEnd` 与 `StopTurn` 来自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
+`kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（调用被拒绝或无法启动时为
+false）、`success` 与 `error`。被取消的调用不会通知。有外部新输入加入该轮时会忽略
+`StopTurn`，让该输入得到回答。在子代理中，这个 hook 会结束该次执行，父代理会在结果中
+读到原因。
 
 ---
 

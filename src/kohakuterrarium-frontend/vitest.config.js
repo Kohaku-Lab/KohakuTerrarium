@@ -3,11 +3,14 @@ import vue from "@vitejs/plugin-vue"
 import AutoImport from "unplugin-auto-import/vite"
 import { fileURLToPath, URL } from "node:url"
 
+import { texts } from "./scripts/vite-texts.mjs"
+
 // Minimal vitest config — shares a subset of vite's plugins so .vue
 // files and pinia/vue auto-imports work in tests.
 export default defineConfig({
   plugins: [
     vue(),
+    texts(),
     AutoImport({
       imports: ["vue", "pinia"],
       dts: false,

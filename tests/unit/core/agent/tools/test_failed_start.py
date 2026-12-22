@@ -9,6 +9,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -16,16 +17,22 @@ VIEWER = SubAgentConfig(name="viewer", description="Looks at things.", tools=[])
 
 
 class _LLM(ScriptedLLM):
-    """Makes ``calls`` (id, name, arguments) once, then answers."""
+    """Makes ``calls`` (id, name, arguments) once, or always, then answers."""
 
-    def __init__(self, native: bool, calls: list[tuple[str, str, dict]]) -> None:
+    def __init__(
+        self,
+        native: bool,
+        calls: list[tuple[str, str, dict]],
+        always: bool = False,
+    ) -> None:
         super().__init__()
+        self.always = always
         self.native = native
         self.calls = calls
         self.last_tool_calls: list[NativeToolCall] = []
 
     async def chat(self, messages, **kwargs):
-        first = not self.call_log
+        first = self.always or not self.call_log
         self.call_log.append(self._normalize_messages(messages))
         self.last_tool_calls = []
         if not first:
@@ -46,14 +53,28 @@ class _Veto(BasePlugin):
     async def pre_subagent_run(self, task, **kwargs):
         raise PluginBlockError("no viewers today")
 
+    async def pre_tool_dispatch(self, call, context):
+        raise PluginBlockError("no tools today")
 
-def _agent(tmp_path, llm, **kwargs) -> Agent:
+
+class _Probe(BaseTool):
+    tool_name = "probe"
+    description = "Looks once."
+    runs = 0
+
+    async def _execute(self, args, **kwargs):
+        type(self).runs += 1
+        return ToolResult(output="ran")
+
+
+def _agent(tmp_path, llm, config=None, **kwargs) -> Agent:
     config = AgentConfig(
         name="host",
         tools=[],
         plugins=[],
         fork_enabled=False,
         tool_format="native" if llm.native else "bracket",
+        **(config or {}),
     )
     return Agent(config, llm=llm, pwd=str(tmp_path), subagents=[VIEWER], **kwargs)
 
@@ -110,16 +131,69 @@ async def test_text_subagent_call_ends_with_the_error(tmp_path, monkeypatch):
         assert "no such model" in str(llm.call_log[1][-1]["content"])
 
 
+VETOED = {
+    "viewer": ("no viewers today", "subagent_call", "subagent_result"),
+    "probe": ("no tools today", "tool_call", "tool_result"),
+}
+
+
+@pytest.mark.parametrize("background", [True, False])
 @pytest.mark.parametrize("native", [True, False])
-async def test_a_vetoed_subagent_call_ends_with_the_reason(tmp_path, native):
-    calls = [("c1", "viewer", {"task": "look"})]
-    llm = _LLM(native, calls)
-    async with _agent(tmp_path, llm, plugins=[_Veto()]) as agent:
+@pytest.mark.parametrize("name", list(VETOED))
+async def test_a_turn_goes_on_with_the_reason_of_a_veto(
+    tmp_path, name, native, background
+):
+    reason, call_type, result_type = VETOED[name]
+    llm = _LLM(native, [("c1", name, {"task": "x", "run_in_background": background})])
+    store = SessionStore(tmp_path / "s.kohakutr")
+    agent = _agent(tmp_path, llm, tools=[_Probe()], plugins=[_Veto()])
+    agent.attach_session_store(store)
+    _Probe.runs = 0
+    try:
+        async with agent:
+            turn = await agent.run("call", timeout=20)
+            assert turn.ok and turn.text.strip().endswith("done")
+            assert len(llm.call_log) == 2
+            assert not agent.controller.has_pending_events()
+            assert str(llm.call_log[1]).count(reason) == 1
+            if native:
+                assert reason in _results(llm)["c1"]
+        assert _Probe.runs == 0
+        events = store.get_events("host")
+        (started,) = [e for e in events if e["type"] == call_type]
+        (ended,) = [e for e in events if e["type"] == result_type]
+        assert reason in str(ended["error"])
+        assert started.get("job_id", started.get("call_id")) == ended.get(
+            "job_id", ended.get("call_id")
+        )
+    finally:
+        store.close()
+
+
+async def test_a_veto_without_a_reason_still_fails_the_call(tmp_path):
+    class Silent(BasePlugin):
+        name = "silent"
+
+        async def pre_subagent_run(self, task, **kwargs):
+            raise PluginBlockError("")
+
+    llm = _LLM(True, [("c1", "viewer", {"task": "look"})])
+    async with _agent(tmp_path, llm, plugins=[Silent()]) as agent:
         assert (await agent.run("call", timeout=20)).ok
-        assert (await agent.run("and?", timeout=20)).ok
-        assert "no viewers today" in str(llm.call_log[1])
-        if native:
-            assert "no viewers today" in _results(llm)["c1"]
+        assert "blocked by a plugin" in _results(llm)["c1"]
+
+
+@pytest.mark.parametrize("name", list(VETOED))
+@pytest.mark.parametrize(
+    "limit", [{"max_iterations": 3}, {"termination": {"max_turns": 3}}]
+)
+async def test_a_repeated_veto_ends_at_the_configured_limit(tmp_path, name, limit):
+    llm = _LLM(True, [("c1", name, {"task": "x"})], always=True)
+    agent = _agent(tmp_path, llm, limit, tools=[_Probe()], plugins=[_Veto()])
+    async with agent:
+        await agent.run("call", timeout=20)
+        assert 3 <= len(llm.call_log) <= 4
+        assert not agent.is_running
 
 
 async def test_two_tool_calls_that_cannot_start_both_end(tmp_path):

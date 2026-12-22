@@ -1,4 +1,4 @@
-"""Hashed build output: gzipped for clients that accept it, cached for good."""
+"""Hashed build output: compressed for clients that accept it, cached for good."""
 
 import gzip
 import os
@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.app import _mount_spa
-from kohakuterrarium.api.static_assets import IMMUTABLE, accepts_gzip
+from kohakuterrarium.api.static_assets import IMMUTABLE, accepts_encoding
 
 SCRIPT = "export const words = 'lorem ipsum dolor sit amet';\n" * 200
 
@@ -109,5 +109,32 @@ def test_a_missing_asset_is_not_cached(client):
         ("", False),
     ],
 )
-def test_accepts_gzip(header, accepted):
-    assert accepts_gzip(header) is accepted
+def test_accepts_encoding(header, accepted):
+    assert accepts_encoding(header, "gzip") is accepted
+
+
+def test_a_brotli_copy_goes_to_a_client_that_accepts_it(client, assets):
+    packed = b"packed by the build"
+    (assets / "app-abc123.js.br").write_bytes(packed)
+    url = "/assets/app-abc123.js"
+    browser = {"Accept-Encoding": "gzip, deflate, br, zstd"}
+    resp, body = _raw(client, url, **browser)
+    assert (resp.headers["content-encoding"], body) == ("br", packed)
+    assert resp.headers["content-length"] == str(len(packed))
+    assert "javascript" in resp.headers["content-type"]
+    assert resp.headers["vary"].lower() == "accept-encoding"
+    assert resp.headers["cache-control"] == IMMUTABLE
+
+    again, body = _raw(
+        client, url, **browser, **{"If-None-Match": resp.headers["etag"]}
+    )
+    assert (again.status_code, body) == (304, b"")
+    resp, body = _raw(client, url, **browser, Range="bytes=0-9")
+    assert (resp.status_code, body) == (206, SCRIPT.encode()[:10])
+    resp, _ = _raw(client, url, **{"Accept-Encoding": "gzip"})
+    assert resp.headers["content-encoding"] == "gzip"
+
+
+def test_a_file_without_a_brotli_copy_is_gzipped(client):
+    resp, _ = _raw(client, "/assets/app-abc123.js", **{"Accept-Encoding": "br, gzip"})
+    assert resp.headers["content-encoding"] == "gzip"

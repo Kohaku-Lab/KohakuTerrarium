@@ -1,8 +1,9 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
  * surface (a session, the code editor, diagrams, graphs, the terminal),
- * loads more than the first screen is allowed, or does not end its
- * stylesheets with the utility classes, which must win over component styles.
+ * loads more than the first screen is allowed, loads anything from another
+ * host, or does not end its stylesheets with the utility classes, which must
+ * win over component styles.
  * Follows static imports from the entry script, so a chunk pulled in by
  * another startup chunk is found too.
  *
@@ -24,7 +25,7 @@ const LAZY = [
   "session",
   "views",
 ]
-export const MAX_STARTUP_KB = 2300
+export const MAX_STARTUP_KB = 2050
 const STATIC_IMPORT =
   /(?:^|[;}\s])(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 
@@ -60,6 +61,12 @@ export function utilitiesLast(dist) {
   return sheets.length > 0 && sheets.at(-1).startsWith("utilities-")
 }
 
+/** What the page itself loads from another host. */
+export function foreignAssets(dist) {
+  const html = readFileSync(join(dist, "index.html"), "utf8")
+  return [...html.matchAll(/(?:src|href)="((?:https?:)?\/\/[^"]+)"/g)].map((m) => m[1])
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const here = dirname(fileURLToPath(import.meta.url))
   const dist = process.argv[2] || join(here, "../../kohakuterrarium/web_dist")
@@ -68,6 +75,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const bytes = assets.reduce((sum, file) => sum + statSync(join(dist, file)).size, 0)
   if (wrong.length) {
     console.error(`startup loads lazy chunks:\n  ${wrong.join("\n  ")}`)
+    process.exit(1)
+  }
+  const foreign = foreignAssets(dist)
+  if (foreign.length) {
+    console.error(`index.html loads from another host:\n  ${foreign.join("\n  ")}`)
     process.exit(1)
   }
   if (!utilitiesLast(dist)) {

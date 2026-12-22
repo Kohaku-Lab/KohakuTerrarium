@@ -583,8 +583,8 @@ class _SubagentGatePlugin(BasePlugin):
     and vetoes one named sub-agent entirely.
 
     Exercises ``run_pre_subagent_dispatch`` — both the task-rewrite arm
-    (returns a new task string) and the ``PluginBlockError`` veto arm
-    that synthesises a blocked sub-agent result back to the controller.
+    (returns a new task string) and the ``PluginBlockError`` veto arm,
+    whose reason the parent reads as the sub-agent's result.
     """
 
     name = "subagent-gate"
@@ -1655,8 +1655,7 @@ class TestCoreIntegration:
                 [
                     # Turn 4: a veto plugin blocks the echo tool.
                     ScriptEntry("[/echo]blocked attempt[echo/]", match="echo again"),
-                    # Turn 4b: the synthesised block result rides the next
-                    # input — the controller sees it and acknowledges.
+                    # The reason is the call's result in the same turn.
                     ScriptEntry("noticed the block", match="is not allowed here"),
                     # Turn 5: TWO direct tools in one round — parallel exec.
                     ScriptEntry(
@@ -1740,14 +1739,11 @@ class TestCoreIntegration:
             # --- Turn 4: a veto plugin blocks the echo tool -------------
             # Register a second plugin whose pre_tool_dispatch raises
             # PluginBlockError for ``echo``. The call never reaches the
-            # executor; the block message is synthesised as a queued
-            # ``tool_complete`` event so the controller sees it on its
-            # next round. Turn 4's own round produces no plain text (it
-            # was a pure tool call), so ``out4`` is empty — the veto
-            # short-circuits before any feedback loop continues.
+            # executor; its reason is the result the model reads in the
+            # next round of the same turn.
             agent.plugins.register(_VetoPlugin("echo"))
             out4 = await _drain_chat(creature, "try echo again")
-            assert out4 == ""  # pure tool-call round, then vetoed
+            assert "noticed the block" in out4
             # The echo tool was NEVER executed for turn 4: the veto fired
             # before the executor, so no new echo job appears.
             echo_jobs = [
@@ -1756,14 +1752,8 @@ class TestCoreIntegration:
                 if "echo" in j.job_id
             ]
             assert len(echo_jobs) == 1  # only turn 1's echo ever ran
-            # The synthesised block result was queued on the controller.
-            assert agent.controller.has_pending_events() is True
-            # Turn 4b: the next input batches with the queued block
-            # result; the controller acknowledges the veto message.
-            out4b = await _drain_chat(creature, "is not allowed here?")
-            assert "noticed the block" in out4b
-            # rest_llm: turn-4 round (1) + turn-4b round (1) = 2.
-            assert rest_llm.call_count == 2
+            assert agent.controller.has_pending_events() is False
+            assert rest_llm.call_count == 2  # the call, then the answer
 
             # --- Turn 5: two DIRECT tools in one round, run in parallel -
             # Disable the veto plugin so this turn's echoes actually run;
@@ -2058,8 +2048,7 @@ class TestCoreIntegration:
                 ScriptEntry("[/explore]check again[explore/]", match="gated rerun"),
                 ScriptEntry("summary: gated run complete", match="explored:gated"),
                 # Turn 4: dispatch the FORBIDDEN sub-agent — the gate
-                # plugin vetoes it; the synthesised block result is
-                # queued and rides the next input.
+                # plugin vetoes it, and the parent reads why.
                 ScriptEntry("[/planner]nope[planner/]", match="forbidden delegate"),
                 ScriptEntry("noticed the veto", match="is forbidden"),
                 # Turn 5: the scribe writes a file while the parent runs permgate.
@@ -2167,25 +2156,20 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 6
 
             # --- Turn 4: pre_subagent_run VETOES a forbidden delegate --
-            # The gate plugin raises PluginBlockError for "planner";
-            # ``run_pre_subagent_dispatch`` synthesises a blocked result
-            # ("planner is forbidden") queued on the controller. Turn 4's
-            # own round is a pure sub-agent call → no plain text out.
+            # The gate plugin raises PluginBlockError for "planner"; the
+            # call fails with that reason and the turn goes on.
             calls_before_veto = agent.llm.call_count
             out4 = await _drain_chat(creature, "forbidden delegate now")
-            assert out4 == ""
-            # The synthesised block result was queued.
-            assert agent.controller.has_pending_events() is True
-            # Turn 4b: the next input batches with the queued veto
-            # result; the controller acknowledges it.
-            out4b = await _drain_chat(creature, "is forbidden, ok?")
-            assert "noticed the veto" in out4b
+            assert "noticed the veto" in out4
+            assert agent.controller.has_pending_events() is False
+            failed = recorder.activities_of_type("subagent_error")
+            assert "planner is forbidden" in failed[-1].detail
             convo_text4 = " ".join(
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
             assert "planner is forbidden" in convo_text4
-            # Turn 4 round (1) + turn 4b round (1) = 2 more parent calls.
+            # The call and the answer to its veto = 2 more parent calls.
             assert agent.llm.call_count == calls_before_veto + 2
 
             # --- Turn 5: the parent's permgate asks for the sub-agent ---

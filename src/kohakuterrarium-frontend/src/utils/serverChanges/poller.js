@@ -9,10 +9,8 @@
  * at once.
  */
 
-import { watch } from "vue"
-
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
-import { getRuntimeScope } from "@/stores/runtimeScope"
+import { watchRuntimeScope } from "@/stores/runtimeScope"
 import { feedSpeaksForUser, watchKind } from "@/utils/serverChanges/feed"
 
 /** How often a list is read again although nothing was reported. */
@@ -105,7 +103,7 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
       stale = true
       if (!opts.immediate) askedAt = Date.now()
       follow()
-      stopScopeWatch = watch(getRuntimeScope, () => subscriber.changed())
+      stopScopeWatch = watchRuntimeScope(() => subscriber.changed())
       interval.start()
     },
     stop() {

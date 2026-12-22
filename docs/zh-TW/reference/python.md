@@ -205,7 +205,8 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
 有型別觀察介面。
 
 - `TurnResult`：一個完整輪次的結果：
-  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"`。
+  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
+    `"stopped"`（外掛結束了該輪；`error` 寫明原因，`run` 會回傳而不是拋錯）。
   - `ok: bool`：property，等於 `status == "ok"`。
   - `text: str`：串接後的 assistant 文字。
   - `error: str | None`：status 非 ok 時的失敗細節。

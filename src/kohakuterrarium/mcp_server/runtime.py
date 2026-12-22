@@ -36,6 +36,7 @@ _UNSUPPORTED_HOOKS = (
     "post_subagent_run",
     "on_agent_start",
     "on_agent_stop",
+    "on_call_end",
     "on_event",
     "on_interrupt",
     "on_compact_start",

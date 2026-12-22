@@ -1,6 +1,6 @@
 /** Highlighting of a whole file for the file view, and its single lines. */
 
-import hljs from "highlight.js"
+import { codeLanguages, highlightCode } from "@/public/chat/codeHighlight"
 
 const MAX_HIGHLIGHT_CHARS = 300_000
 
@@ -9,12 +9,15 @@ const ALIASES = { vue: "xml", html: "xml", toml: "ini", dotenv: "ini", shell: "b
 
 const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-/** `text` as escaped HTML, highlighted when the language is known and the file is not too long. */
+/**
+ * `text` as escaped HTML, highlighted when the language is known and the file is not too long.
+ * Reads `codeLanguages`, so a computed runs again once a language has loaded.
+ */
 export function highlightFile(text, language) {
   const id = ALIASES[language] || language
-  if (!id || id === "plaintext" || text.length > MAX_HIGHLIGHT_CHARS || !hljs.getLanguage(id))
-    return escapeHtml(text)
-  return hljs.highlight(text, { language: id, ignoreIllegals: true }).value
+  if (id === "plaintext" || text.length > MAX_HIGHLIGHT_CHARS) return escapeHtml(text)
+  void codeLanguages.value
+  return highlightCode(text, id, { ignoreIllegals: true }) ?? escapeHtml(text)
 }
 
 export function countLines(text) {

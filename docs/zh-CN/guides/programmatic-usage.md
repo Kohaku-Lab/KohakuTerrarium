@@ -88,7 +88,7 @@ Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应
   `timeout=` 会真正**中断**轮次（不会丢下一个还在跑的 LLM 调用）。
   传 `raise_on_error=False` 则总能拿回 `TurnResult`，自己根据
   `result.status`（`"ok"` / `"error"` / `"timeout"` /
-  `"interrupted"`）分支，这正是批处理任务想要的形态。
+  `"interrupted"` / `"stopped"`）分支，这正是批处理任务想要的形态。
 - `run_stream` 在迭代过程中绝不抛错：错误以
   `Activity(kind="processing_error")` 事件的形式到达，并体现在最后的
   `TurnEnded(result)` 里。

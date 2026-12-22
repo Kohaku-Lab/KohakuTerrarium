@@ -89,7 +89,7 @@ asyncio.run(main())
   `timeout=` 真的會**中斷**輪次 (不會放任一個還在燒的 LLM 呼叫
   不管)。傳 `raise_on_error=False` 可以永遠拿回 `TurnResult`，
   自己依 `result.status`
-  (`"ok"` / `"error"` / `"timeout"` / `"interrupted"`) 分支，
+  (`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`) 分支，
   批次任務就適合這個形狀。
 - `run_stream` 迭代中永遠不拋錯：錯誤以
   `Activity(kind="processing_error")` 事件出現，並寫進最後的

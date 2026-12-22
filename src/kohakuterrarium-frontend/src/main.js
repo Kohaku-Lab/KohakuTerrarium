@@ -12,7 +12,9 @@ import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlayWindows"
 import { installSharedModules } from "@/ext/shared"
 import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
 import { registerBuiltinPanels } from "@/stores/layoutPanels"
+import { installChatLabels } from "@/public/chat/chatLabels"
 import { loadPreferredLocale, useLocaleStore } from "@/stores/locale"
+import { useI18n } from "@/utils/i18n"
 import { tabKindRegistry } from "@/stores/tabKindRegistry"
 import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
@@ -25,6 +27,7 @@ import { popoutScopeFromSearch } from "@/utils/popout"
 import { returnPopoutWindow } from "@/utils/hostBridge"
 import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
 
+import "./fonts.css"
 import "element-plus/es/components/message/style/css"
 import "element-plus/es/components/message-box/style/css"
 import "element-plus/es/components/notification/style/css"
@@ -105,6 +108,7 @@ async function bootstrap() {
   )
 
   app.use(pinia)
+  installChatLabels(app, (key) => useI18n().t(key))
   app.use(router)
 
   registerBuiltinPanels()

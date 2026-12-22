@@ -7,10 +7,8 @@
  * page is visible and something is watched. It carries no content.
  */
 
-import { watch } from "vue"
-
 import { useHostsStore } from "@/stores/hosts"
-import { getRuntimeScope } from "@/stores/runtimeScope"
+import { watchRuntimeScope } from "@/stores/runtimeScope"
 import { wsUrl } from "@/utils/wsUrl"
 
 const PATH = "/ws/changes"
@@ -157,7 +155,7 @@ function onScope() {
 export function watchKind(kind, subscriber) {
   if (!subscribers.size) {
     document.addEventListener("visibilitychange", onVisibility)
-    stopScopeWatch = watch(getRuntimeScope, onScope, { flush: "sync" })
+    stopScopeWatch = watchRuntimeScope(onScope, { flush: "sync" })
   }
   const known = subscribers.get(kind)
   if (known) known.add(subscriber)

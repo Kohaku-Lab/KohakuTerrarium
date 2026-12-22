@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { LOCALE_DISPLAY_NAMES } from "@/stores/locale"
 
-import { conflictCodeText } from "./i18n/locales/messageActions"
-
 import {
+  conflictCodeText,
   translate,
   translateDriveRegistrationDescription,
   translatePanelDescription,

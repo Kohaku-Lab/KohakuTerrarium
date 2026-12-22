@@ -166,7 +166,10 @@ class TestInitPluginsBuiltinCatalog:
         mgr = init_plugins([], loader=None)
         assert mgr.is_enabled("repeat_guard") is True
         assert "repeat_guard" in mgr.default_on_names()
-        assert mgr.get_plugin("repeat_guard").get_options() == {"repeat_failures": 3}
+        assert mgr.get_plugin("repeat_guard").get_options() == {
+            "repeat_failures": 3,
+            "repeat_refusals": 10,
+        }
 
         headless = init_plugins([], loader=None, catalog_defaults=False)
         assert headless.is_enabled("repeat_guard") is False
@@ -181,7 +184,10 @@ class TestInitPluginsBuiltinCatalog:
             loader=None,
         )
         assert tuned.is_enabled("repeat_guard") is True
-        assert tuned.get_plugin("repeat_guard").get_options() == {"repeat_failures": 5}
+        assert tuned.get_plugin("repeat_guard").get_options() == {
+            "repeat_failures": 5,
+            "repeat_refusals": 10,
+        }
 
 
 class TestPackageDiscovery:
