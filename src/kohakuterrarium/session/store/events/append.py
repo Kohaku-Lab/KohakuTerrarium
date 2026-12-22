@@ -11,8 +11,10 @@ from kohakuterrarium.session.store.events.counters import (
     restore_event_counters,
     scan_max_event_id,
 )
+from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.flush import EventFlushPipeline
 from kohakuterrarium.session.store.records.resume_point import appended_to_point
+from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -206,6 +208,24 @@ class EventAppendMixin:
         with self._flush.lock:
             self._flush.flush()
             return dict(self._event_seq)
+
+    def written_namespaces(self) -> list[str] | None:
+        """Every namespace with recorded events, in key order, without a key scan.
+
+        ``None`` from a read-only store: another writer may have added some.
+        """
+        if self._readonly:
+            return None
+        ends = self.event_ends()
+        names = [name for name, end in ends.items() if self._has_events(name, end)]
+        return sorted(names, key=lambda name: f"{name}:e0".encode())
+
+    def _has_events(self, namespace: str, end: int) -> bool:
+        """Whether a row of ``namespace`` exists; its last one is looked at first."""
+        if f"{namespace}:e{end - 1:06d}" in self.events:
+            return True
+        keys = map(key_text, scan_keys(self.events, f"{namespace}:e"))
+        return namespace in discover_namespaces(keys)
 
     def publish_event(self, key: str, data: dict) -> None:
         """Notify subscribers of an event already written to the store."""

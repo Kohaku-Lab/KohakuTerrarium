@@ -3,13 +3,14 @@
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents,
     discover_attached_agents,
+    discover_namespaces,
 )
 
 
 class TestDiscoverAgents:
     def test_returns_agent_names_in_first_seen_order_without_duplicates(self):
         keys = ["bob:e000001", "alice:e000001", "bob:e000002", "carol:e000001"]
-        assert discover_agents(keys) == ["bob", "alice", "carol"]
+        assert discover_agents(discover_namespaces(keys)) == ["bob", "alice", "carol"]
 
     def test_skips_framework_attached_and_malformed_namespaces(self):
         keys = [
@@ -18,10 +19,12 @@ class TestDiscoverAgents:
             "no-sequence-marker",
             "alice:e000001",
         ]
-        assert discover_agents(keys) == ["alice"]
+        assert discover_agents(discover_namespaces(keys)) == ["alice"]
 
     def test_agent_names_may_contain_colons(self):
-        assert discover_agents(["group:alice:e000002"]) == ["group:alice"]
+        assert discover_agents(discover_namespaces(["group:alice:e000002"])) == [
+            "group:alice"
+        ]
 
 
 class TestDiscoverAttachedAgents:
@@ -31,7 +34,7 @@ class TestDiscoverAttachedAgents:
             "alice:attached:helper:1:e000002",
             "alice:attached:reviewer:x:2:e000001",
         ]
-        assert discover_attached_agents(keys) == [
+        assert discover_attached_agents(discover_namespaces(keys)) == [
             {
                 "host": "alice",
                 "role": "helper",
@@ -52,4 +55,4 @@ class TestDiscoverAttachedAgents:
             "alice:attached:helper:not-a-number:e000001",
             "alice:attached:helper:e000001",
         ]
-        assert discover_attached_agents(keys) == []
+        assert discover_attached_agents(discover_namespaces(keys)) == []

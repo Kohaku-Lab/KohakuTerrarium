@@ -28,30 +28,32 @@ def discover_namespaces(event_keys: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(_namespaces(event_keys)))
 
 
-def discover_agents(event_keys: Iterable[str]) -> list[str]:
-    """Return standalone agent names in first-seen order.
+def discover_agents(namespaces: Iterable[str]) -> list[str]:
+    """Return the standalone agent names among ``namespaces``, in their order.
 
     Framework and attached-agent namespaces are excluded so resume does not
     rebuild them as standalone creatures.
     """
-    return list(filter(is_agent, discover_namespaces(event_keys)))
+    return list(filter(is_agent, namespaces))
 
 
-def discover_attached_agents(event_keys: Iterable[str]) -> list[dict[str, Any]]:
-    """Return attached-agent namespaces in first-seen order."""
-    seen: dict[str, dict[str, Any]] = {}
-    for namespace in _namespaces(event_keys):
+def discover_attached_agents(namespaces: Iterable[str]) -> list[dict[str, Any]]:
+    """Return the attached agents among ``namespaces``, in their order."""
+    found = []
+    for namespace in namespaces:
         host, marker, remainder = namespace.partition(_ATTACHED)
-        if not marker or namespace in seen:
+        if not marker:
             continue
         # Roles may contain colons, so split the sequence from the right.
         role, _, sequence = remainder.rpartition(":")
         if not role or not sequence.lstrip("-").isdigit():
             continue
-        seen[namespace] = {
-            "host": host,
-            "role": role,
-            "attach_seq": int(sequence),
-            "namespace": namespace,
-        }
-    return list(seen.values())
+        found.append(
+            {
+                "host": host,
+                "role": role,
+                "attach_seq": int(sequence),
+                "namespace": namespace,
+            }
+        )
+    return found
