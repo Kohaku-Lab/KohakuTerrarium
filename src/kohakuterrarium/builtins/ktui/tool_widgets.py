@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.ui_block import BlockView, UiContext, WidgetLink
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -111,7 +112,10 @@ class ToolWidgets:
         shown.block.freeze()
         # the final widget joins the conversation where the tool left it
         doc = getattr(shown.view, "doc", None) or self.app.transcript
-        shown.holder.move(doc)
+        if isinstance(doc, Transcript):
+            doc.take(shown.holder)
+        else:
+            shown.holder.move(doc)
         shown.holder.seal()
 
     def close_all(self) -> None:

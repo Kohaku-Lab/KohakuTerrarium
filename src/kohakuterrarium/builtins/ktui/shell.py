@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.page_settings import estimate
+from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
@@ -55,6 +56,7 @@ BINDINGS = {
     "ctrl+x": "unqueue",
     "alt+v": "paste_image",
     "f1": "help",
+    "ctrl+t": "toggle_mode",
     # full screen: show or hide the conversation rail and the side panel, pick a page,
     # step through the conversations
     "alt+r": "toggle_rail",
@@ -114,6 +116,8 @@ class KtuiShell(ShellInput):
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         self.attention = Attention(self)
+        # what was typed in earlier runs, by the creature ktui starts on
+        self.history: PromptHistory | None = None
         self.composer: Node | None = None
         self.footer: Node | None = None
         self.active: Node | None = None
@@ -142,6 +146,7 @@ class KtuiShell(ShellInput):
         )
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
+        view.saved = store is not None
         remote = getattr(self.engine, "keeps_running", False)
         view.media = MediaPlace(
             session_path=None if remote else getattr(store, "path", None),
@@ -301,6 +306,9 @@ class KtuiShell(ShellInput):
             self.tool_widgets.close_all()
             self.detach_all()
             self.attention.close()
+            if self.mode == "fullscreen":
+                # stopping writes what the shown document holds: an empty one, so nothing
+                self.app.show_document(self.app.transcript)
             self.app.stop()
             # last: until the terminal is given back, stray output still goes to the Logs tab
             self.chrome.close()
@@ -308,8 +316,17 @@ class KtuiShell(ShellInput):
     def exit(self) -> None:
         self._done.set()
 
+    def set_mode(self, mode: str) -> None:
+        """Full screen or inline; going inline writes the recent part of the conversation."""
+        with self.app.batch():
+            if mode == "inline" and self.mode == "fullscreen":
+                self.chrome.to_chat()
+                (self.chrome.channel or self.focused.view).catch_up()
+            self.app.set_mode(mode)
+
     def _mount(self) -> None:
         app = self.app
+        self.history = PromptHistory(self.focused.creature.name)
         self.composer = app.bottom.add(
             Composer(
                 placeholder="message · / commands · @ files and agents · ? keys",
@@ -318,6 +335,7 @@ class KtuiShell(ShellInput):
                 triggers=["@"],
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
+                history=self.history.load(),
                 modes=[{"prefix": "!", "label": "shell command"}],
             )
         )
@@ -375,6 +393,8 @@ class KtuiShell(ShellInput):
                 if self.mode == "inline":
                     # pages are full screen only: inline is always the conversation
                     self.chrome.to_chat()
+                if self.chrome.channel is not None:
+                    self.chrome.channel.doc.set_printing(self.mode == "inline")
                 for entry in self.entries.values():
                     entry.view.mode_changed(self.mode == "inline")
                 self.interactions.redraw()
@@ -409,6 +429,8 @@ class KtuiShell(ShellInput):
                 self.composing.paste_image()
             case "help":
                 self.spawn(self.show_help())
+            case "toggle_mode":
+                self.set_mode("inline" if self.mode == "fullscreen" else "fullscreen")
             case "toggle_rail" | "toggle_side" | "next_chat" | "prev_chat":
                 self.chrome.action(name)
             case _ if name.startswith("page_"):
@@ -426,7 +448,8 @@ class KtuiShell(ShellInput):
 
     def _update_commands(self) -> None:
         if self.composer is not None:
-            self.composer.update(commands=command_list(self.focused))
+            remote = getattr(self.engine, "keeps_running", False)
+            self.composer.update(commands=command_list(self.focused, remote))
 
     async def command(self, text: str) -> None:
         """Runs a slash command for the focused creature and shows its result."""

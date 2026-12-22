@@ -86,6 +86,15 @@ class RemoteSession(FrameDispatch):
     async def _call(
         self, method: str, path: str, body: Any = None, timeout: Any = 30
     ) -> Any:
+        response = await self._request(method, path, body, timeout)
+        try:
+            return response.json()
+        except ValueError:
+            return None
+
+    async def _request(
+        self, method: str, path: str, body: Any = None, timeout: Any = 30
+    ) -> httpx.Response:
         try:
             response = await self.http.request(method, path, json=body, timeout=timeout)
         except httpx.HTTPError as exc:
@@ -96,15 +105,18 @@ class RemoteSession(FrameDispatch):
             except Exception:
                 detail = response.text
             raise RemoteError(f"{response.status_code}: {detail}")
-        try:
-            return response.json()
-        except ValueError:
-            return None
+        return response
 
     async def get(self, path: str, **params: Any) -> Any:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
         return await self._call("GET", path)
+
+    async def export(self, agent: str, fmt: str) -> str:
+        """The full recorded conversation of one creature, as the server's viewer saves it."""
+        query = httpx.QueryParams({"format": fmt, "agent": agent})
+        path = f"/api/sessions/{self.session_id}/export?{query}"
+        return (await self._request("GET", path, timeout=120)).text
 
     async def post(self, path: str, body: Any = None, timeout: Any = 30) -> Any:
         """``timeout=None`` for calls that last a whole turn (a re-run)."""

@@ -43,6 +43,7 @@ from kohakuterrarium.builtins.ktui.view_state import (
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
+from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 
 STATUS_LABEL = "kohakUwUing · esc to interrupt"
@@ -89,13 +90,16 @@ class CreatureView(SubagentCells, NoticeCells):
         self.focused = focused
         self.unread = 0
 
+        self.ui = ui
+        # its history can be read again (it has a session): old cells may leave the document
+        self.saved = False
         # this creature's transcript; shown while it has the focus
-        self.doc = app.add_document()
+        self.doc = Transcript.create(app)
         if focused:
             app.show_document(self.doc)
+            self.doc.set_printing(self._inline())
         self._assistant: Node | None = None
         self._reply: ReplyStream | None = None
-        self.ui = ui
         # replies whose <ui> blocks still take input: their cells stay open until they freeze
         self._lingering: list[tuple[ReplyStream, Node]] = []
         self._next_turn: tuple[int, int] | None = None  # a replayed reply's own turn
@@ -142,11 +146,15 @@ class CreatureView(SubagentCells, NoticeCells):
         if not focused:
             self._leave()
             self.focused = False
+            self.doc.set_printing(False)
             return
 
         self.focused = True
         self.unread = 0
+        if self._inline():
+            self.catch_up()
         self.app.show_document(self.doc, note)
+        self.doc.set_printing(self._inline())
         for pending_id, (text, _) in list(self._queued.items()):
             self._queue_add(pending_id, text)
         if self.processing:
@@ -160,11 +168,24 @@ class CreatureView(SubagentCells, NoticeCells):
 
     def mode_changed(self, inline: bool) -> None:
         """Inline: the live <ui> blocks freeze (scrollback again); full screen: new hints."""
+        self.doc.set_printing(inline and self.focused)
         if inline:
             self.freeze_blocks()
         last = len(self._lingering) - 1
         for i, (reply, _) in enumerate(self._lingering):
             reply.refresh_hints(quiet=i < last)
+
+    def catch_up(self) -> None:
+        """Before the document is shown inline: of what scrollback lacks only the last part
+        stays, under a mark that loads the rest."""
+        if not self.saved:
+            return
+        self.freeze_blocks()
+        unfinished = {node.id for node in self._cells.values()} | self._runs.open_ids()
+        if self._assistant is not None:
+            unfinished.add(self._assistant.id)
+        for gone in self.doc.trim(unfinished, self._older):
+            self.messages.pop(gone, None)
 
     @property
     def has_live_blocks(self) -> bool:
@@ -180,9 +201,10 @@ class CreatureView(SubagentCells, NoticeCells):
     def reset(self) -> None:
         """A fresh, empty document in place of this one (a branch redrawn from history)."""
         old = self.doc
-        self.doc = self.app.add_document()
+        self.doc = Transcript.create(self.app)
         if self.focused:
             self.app.show_document(self.doc)
+            self.doc.set_printing(self._inline())
         old.remove()
         self._assistant = self._reply = None
         self._lingering.clear()

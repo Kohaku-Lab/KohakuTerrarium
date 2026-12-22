@@ -30,6 +30,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |
 | `config_edit.py` | Providers, models, MCP servers and goals: add, edit, delete; `/login` |
 | `sessions.py` | `/resume` picker, `/rename`, `/export` |
+| `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands, interrupts |
@@ -47,6 +48,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
 | `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds (the Canvas list), compaction and progress rows |
+| `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `inline_ui.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
 | `ui_block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
@@ -75,8 +77,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   terminals that send ctrl+enter as a plain enter) interrupts first.
 - **Several creatures**: every creature draws into its own document; the focused one is
   shown, the others count unread. `@name msg` sends one message, `/focus name`, the board, a
-  tab or the rail switches; inline, the switched-to document's lines not yet in scrollback
-  are written under a `── name ──` divider. Creatures that join the focus creature's graph
+  tab or the rail switches; inline, the switched-to document's recent lines not yet in
+  scrollback are written under a `── name ──` divider. Creatures that join the focus creature's graph
   while ktui runs are attached; ones removed from the engine are let go.
 - **Full screen** (ctrl+t, or `renderer: fullscreen`), after the web's v2 session view:
   page tabs across the top (Chat, Graph, Status, Debug, Settings; alt+1…5). The
@@ -90,6 +92,11 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   / ctrl+pgdn step through the conversations, F6 moves the keys between the chat, the tabs,
   the panels and the input (a click on the input or esc gives it the keys back). The input,
   the spinner row and notices sit in the chat column. Panel sizes are remembered.
+- **Scrollback**: inline, the conversation is the terminal's scrollback. Going inline (ctrl+t,
+  `/renderer`, another creature) writes only the last `CATCH_UP_CELLS` cells scrollback lacks,
+  under an "older turns not shown" mark: `/older` draws them, `/export` saves them all. Leaving
+  from full screen writes nothing but the session's title and the command that resumes it (in
+  a server: that attaches again). ctrl+o from inline is kohakutui's own and writes everything.
 - **Active row** (↓ from the input): one segment per kind (creatures, sub-agents, jobs,
   queued, waiting); ←/→ choose, enter opens the board on that section (an approval directly).
 - **Approvals and questions** (from a creature, or ktui's own first-run offer) never take the

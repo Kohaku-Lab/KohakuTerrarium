@@ -7,6 +7,7 @@ still reports an older version passes, and kohakutui 0.1.0 from PyPI does not.
 """
 
 import importlib
+from pathlib import Path
 
 # what ktui needs beyond kohakutui 0.1.0: form controls, layout, bar, diff and image widgets
 REQUIRED = ("Field", "Columns", "Tabs", "Bars", "Diff", "Image")
@@ -40,6 +41,16 @@ def resume_command(io_mode: str | None) -> str:
     return "kt-ui resume" if io_mode == "ktui" else "kt resume"
 
 
+def resume_note(io_mode: str | None, path: Path, root: Path, title: str = "") -> str:
+    """What is said about a saved session on the way out: its title and the command that
+    resumes it, by name when it is in the session folder ``root``, else by path."""
+    session = path.stem if path.parent.resolve() == root.resolve() else str(path)
+    if any(c.isspace() for c in session):
+        session = f'"{session}"'
+    named = f' "{title}"' if title else ""
+    return f"Session{named} saved. To resume:\n  {resume_command(io_mode)} {session}"
+
+
 # ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
 RENDERER_ENV = "KT_KTUI_RENDERER"
 
@@ -63,6 +74,7 @@ def take_next_session() -> str | None:
 __all__ = [
     "RENDERER_ENV",
     "resume_command",
+    "resume_note",
     "ktui_unavailable",
     "request_session",
     "take_next_session",

@@ -16,6 +16,7 @@ class StartCommand(BaseUserCommand):
     aliases = []
     description = "Start a stopped creature"
     layer = CommandLayer.AGENT
+    needs_engine = True
 
     async def _execute(
         self, args: str, context: UserCommandContext

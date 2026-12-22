@@ -53,7 +53,7 @@ class MessageActions:
         shell = self.shell
         match name.removeprefix("msg:"):
             case "older":
-                self.load_older(entry)
+                self.shell.spawn(self.load_older(entry))
             case "copy":
                 shell.app.copy(msg.text)
             case "edit" if self._ready(entry, msg):
@@ -73,8 +73,9 @@ class MessageActions:
                 shell.spawn(self.switch(entry, msg.turn, 1 if step == "next" else -1))
         return True
 
-    def load_older(self, entry: "Entry") -> None:
+    async def load_older(self, entry: "Entry") -> None:
         """The whole history, not only its last turns."""
+        await _fresh(entry.agent)
         self._redraw(entry, everything=True)
 
     def _ready(self, entry: "Entry", msg: "Message") -> bool:

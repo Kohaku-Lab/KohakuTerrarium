@@ -138,10 +138,15 @@ class Sessions:
         parts = args.split(None, 1)
         fmt = parts[0] if parts and parts[0] in SUPPORTED_FORMATS else "md"
         rest = parts[1] if parts and parts[0] in SUPPORTED_FORMATS else args
+        source = shell.focused.agent
+        agent = source.config.name
         name = Path(str(getattr(store, "path", "session"))).stem
-        agent = shell.focused.agent.config.name
         try:
-            _, body = await store.run(build_export, store, name, fmt, agent)
+            if getattr(shell.engine, "keeps_running", False):
+                name = source.session.session_id
+                body = await source.export(fmt)
+            else:
+                _, body = await store.run(build_export, store, name, fmt, agent)
         except Exception as exc:
             shell.app.notify(f"export failed: {exc}", "error")
             return

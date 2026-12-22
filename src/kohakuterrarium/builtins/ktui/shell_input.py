@@ -29,6 +29,7 @@ class ShellInput:
         else:
             text, now = str(value or ""), False
         self.composing.submitted()
+        self.history.add(text)
         if await self.messages.submit_edit(text):
             return
         text = text.strip()

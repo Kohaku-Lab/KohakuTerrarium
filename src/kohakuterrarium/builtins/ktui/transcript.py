@@ -1,0 +1,94 @@
+"""A conversation's document, and how much of it scrollback still lacks.
+
+Inline, what a shown document holds goes to the terminal's scrollback; a document that grew in
+full screen, or while another conversation was shown, has cells that never went there. Before
+such a document is shown inline, :meth:`Transcript.trim` keeps only the last of them, so going
+inline writes the recent part whatever the length of the conversation.
+"""
+
+from collections.abc import Callable, Collection
+
+from kohakutui import App
+from kohakutui.ui import Cell, Component, Node
+
+# cells written at most when a conversation is shown inline again
+CATCH_UP_CELLS = 24
+
+
+class Transcript(Node):
+    """A document whose cells not yet in scrollback are known while ``printing`` is off."""
+
+    __slots__ = ("printing", "_printed", "_pending")
+
+    def __init__(self, app: App, node_id: int, kind: str):
+        super().__init__(app, node_id, kind)
+        # shown inline: every cell goes to scrollback as it is finished
+        self.printing = False
+        self._printed = 0
+        self._pending: list[tuple[Node, int]] = []
+
+    @classmethod
+    def create(cls, app: App) -> "Transcript":
+        node = app.add_document()
+        return cls(app, node.id, node.kind)
+
+    def add(self, spec: Component, **where) -> Node:
+        """As :meth:`Node.add`; a user message counts as one turn."""
+        node = super().add(spec, **where)
+        self._record(node, int(isinstance(spec, Cell) and spec.role == "user"))
+        return node
+
+    def add_mark(self, spec: Component, turns: int, index: int | None = None) -> Node:
+        """A cell standing for ``turns`` turns that are not in the document."""
+        node = super().add(spec, index=index)
+        if index is None:
+            self._record(node, turns)
+        else:
+            self._pending.insert(0, (node, turns))
+        return node
+
+    def take(self, node: Node) -> None:
+        """Moves a node from elsewhere (the live region) to the end of the document."""
+        node.move(self)
+        self._record(node, 0)
+
+    def _record(self, node: Node, turns: int) -> None:
+        if self.printing:
+            self._printed += 1
+        else:
+            self._pending.append((node, turns))
+
+    def set_printing(self, printing: bool) -> None:
+        """The document is shown inline from now on, or no longer."""
+        if printing:
+            self._printed += len(self._pending)
+            self._pending.clear()
+        self.printing = printing
+
+    def trim(
+        self,
+        unfinished: Collection[int],
+        mark: Callable[[int, int], None],
+        keep: int = CATCH_UP_CELLS,
+    ) -> list[int]:
+        """Removes all but the last ``keep`` cells scrollback lacks (from a turn's start when
+        one is among them), except the ``unfinished``; returns the removed ids. ``mark(turns,
+        index)`` puts a cell in their place."""
+        if self.printing or len(self._pending) <= keep:
+            return []
+        cut = len(self._pending) - keep
+        for i in range(cut, len(self._pending)):
+            if self._pending[i][1]:
+                cut = i
+                break
+        older, recent = self._pending[:cut], self._pending[cut:]
+        held = [entry for entry in older if entry[0].id in unfinished]
+        gone = [entry for entry in older if entry[0].id not in unfinished]
+        if not gone:
+            return []
+        with self.app.batch():
+            for node, _ in gone:
+                node.remove()
+            self._pending = held + recent
+            mark(sum(turns for _, turns in gone), self._printed)
+        return [node.id for node, _ in gone]

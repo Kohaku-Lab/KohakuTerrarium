@@ -80,9 +80,18 @@ async def attach_ktui(
         shell.chrome.release()
         link.cancel()
         await session.close()
-    print(f"\nDetached; {session_id} keeps running at {url}. Back to it:")
-    print(f"  kt attach {session_id}")
+    print(f"\n{attach_note(url, session_id)}")
     return 0
+
+
+def attach_note(url: str, session_id: str) -> str:
+    """What is said on leaving a session in a server: the command that attaches again."""
+    # the server a bare ``kt attach`` finds needs no --url
+    where = "" if server_url() == url else f" --url {url}"
+    return (
+        f"Detached; {session_id} keeps running at {url}. Back to it:\n"
+        f"  kt attach {session_id}{where}"
+    )
 
 
 async def _choose(url: str, session_id: str | None) -> str | None:

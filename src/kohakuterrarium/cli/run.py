@@ -34,7 +34,11 @@ from kohakuterrarium.utils.logging import (
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
-    resume_command,
+    resume_note,
+)
+from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+    reads_terminal,
+    replace_input,
 )
 
 logger = get_logger(__name__)
@@ -384,11 +388,10 @@ async def _run(
             if store is not None:
                 if session is not None:
                     notes = sys.stderr if task is not None else sys.stdout
-                    print(f"\nSession saved. To resume:", file=notes)
-                    print(
-                        f"  {resume_command(io_mode)} {Path(store.path).stem}",
-                        file=notes,
-                    )
+                    path = Path(store.path)
+                    title = str(store.meta.get("name") or "")
+                    note = resume_note(io_mode, path, _session_dir(), title)
+                    print(f"\n{note}", file=notes)
                 store.close()
         return 0
 
@@ -409,7 +412,8 @@ async def _apply_cli_topology(
     graph-wide; every creature in the graph (including the original)
     is wired as both listener and sender, matching what the user
     typically wants when assembling an ad-hoc review/peer setup from
-    the command line.
+    the command line. An added creature that would read the terminal gets no input: the
+    keyboard stays with the creature the run started with.
     """
     if not extra_creatures and not extra_channels:
         return
@@ -418,14 +422,18 @@ async def _apply_cli_topology(
 
     for cfg_path in extra_creatures:
         try:
-            await engine.add_creature(
+            added = await engine.add_creature(
                 cfg_path,
                 graph=graph_id,
                 pwd=pwd,
                 llm=llm,
                 is_privileged=False,
                 strict=False,
+                start=False,
             )
+            if reads_terminal(added.agent.input):
+                replace_input(added.agent)
+            await engine.start(added)
         except Exception as exc:
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True

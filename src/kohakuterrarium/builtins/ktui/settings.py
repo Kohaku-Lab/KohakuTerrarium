@@ -351,7 +351,7 @@ class Settings:
             return
         self.shell.config.renderer = name
         self.shell.config.save()
-        self.shell.app.set_mode("fullscreen" if name == "fullscreen" else "inline")
+        self.shell.set_mode("fullscreen" if name == "fullscreen" else "inline")
         self.shell.app.notify(f"renderer: {name} (remembered)", "success")
 
 
