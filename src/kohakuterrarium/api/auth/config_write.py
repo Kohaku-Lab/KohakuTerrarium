@@ -10,6 +10,7 @@ from pathlib import Path
 import tomllib
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -24,6 +25,7 @@ def read_config_toml() -> dict:
     path = config_toml_path()
     if not path.is_file():
         return {}
+    restrict_to_owner(path)
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -42,8 +44,7 @@ def write_auth_section(updates: dict[str, object]) -> None:
     auth = dict(data.get("auth") or {})
     auth.update(updates)
     data["auth"] = auth
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_dump_toml_like(data), encoding="utf-8")
+    write_private_text(path, _dump_toml_like(data))
 
 
 def _dump_toml_like(data: dict) -> str:

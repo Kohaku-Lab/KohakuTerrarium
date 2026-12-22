@@ -820,6 +820,8 @@ anthropic: sk-ant-...
 
 解析順序：儲存的檔案 → 環境變數 (`api_key_env`) → 空。
 
+在 Linux 與 macOS 上，存放密鑰的檔案（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 與 `auth.db`）只有擁有者能讀寫（權限 `0600`）；既有檔案若權限更寬，KT 下次讀取時會收緊。在 Windows 上，它們沿用使用者資料夾的存取規則。
+
 ---
 
 ## 延伸閱讀
