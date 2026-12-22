@@ -1,5 +1,7 @@
 """Persist completed assistant rounds on the session affinity thread."""
 
+from collections.abc import Callable
+from concurrent.futures import Future
 from copy import deepcopy
 from typing import Any
 
@@ -31,6 +33,18 @@ class AssistantOutputMixin:
         self._assistant_round_anchor = self._append_event_at(
             "assistant_round_start", {}, *self._assistant_round_stamps
         )
+
+    def _rebind_assistant_round(
+        self, event_id: Callable[[int], int | None] | None
+    ) -> None:
+        """Point the open round, if any, at the copy of its start event."""
+        anchor = getattr(self, "_assistant_round_anchor", None)
+        if anchor is None or anchor.exception() is not None:
+            return
+        key, started = anchor.result()
+        moved = Future()
+        moved.set_result((key, event_id(started) if event_id is not None else None))
+        self._assistant_round_anchor = moved
 
     def _finish_assistant_round(self, message: dict[str, Any]) -> None:
         self._recover_open_text()

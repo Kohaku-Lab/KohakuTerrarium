@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
+from tests.helpers.event_copy import copy_events_into
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta
 
 # ---------------------------------------------------------------------------
@@ -49,7 +50,7 @@ class TestCopyEventsIntoBranches:
             # must swallow it rather than propagating — the copy still
             # completes (the data was already flushed at line 15).
             object.__setattr__(src, "events", _FlushFailEvents(src.events))
-            n = sc.copy_events_into(src, dst)
+            n = copy_events_into(src, dst)
             # No crash; the swallowed-flush path returns a real count.
             assert isinstance(n, int)
             assert n >= 0
@@ -71,7 +72,7 @@ class TestCopyEventsIntoBranches:
                 parent_branch_path=[("main", 0)],
             )
             src.flush()
-            n = sc.copy_events_into(src, dst)
+            n = copy_events_into(src, dst)
             assert n == 1
             # The event round-trips with its branch lineage intact.
             events = dst.get_events("alice")

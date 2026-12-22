@@ -668,13 +668,13 @@ class TestStateOps:
                 is_running=False,
                 set_native_tool_option=lambda *a, **k: None,
             )
-            # Patch the helper indirection: the adapter calls
+            # Patch the helper indirection: the service calls
             # agent_set_native_tool_options(agent, tool, values); stub the
             # agent surface that helper reaches.
-            import kohakuterrarium.laboratory.adapters.terrarium.runtime as mod
+            import kohakuterrarium.terrarium.service.service as mod
 
-            orig = mod.agent_set_native_tool_options
-            mod.agent_set_native_tool_options = lambda ag, tool, values: _set_opts(
+            orig = mod._agent_set_native_tool_options
+            mod._agent_set_native_tool_options = lambda ag, tool, values: _set_opts(
                 tool, values
             )
             try:
@@ -689,7 +689,7 @@ class TestStateOps:
                     )
                 )
             finally:
-                mod.agent_set_native_tool_options = orig
+                mod._agent_set_native_tool_options = orig
             assert out == {"options": {"applied": True}}
             assert received == {"tool": "bash", "values": {"timeout": 5}}
         finally:

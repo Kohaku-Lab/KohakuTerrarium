@@ -71,6 +71,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     creature_graph_id,
     list_creatures_fanout,
     purge_node_caches,
+    resolve_cluster_target,
     resolve_graph_home,
     resolve_home,
     route_per_creature,
@@ -707,9 +708,26 @@ class MultiNodeTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
+        """Wire to a creature of the same graph or cluster.
+
+        The home node resolves targets in its own graph; one in another graph
+        of the cluster is resolved here and sent as an exact creature id.
+        """
+        entry = dict(target) if isinstance(target, dict) else {"to": str(target)}
+        if not cluster_target:
+            peer_id = await resolve_cluster_target(
+                self, creature_id, str(entry.get("to", ""))
+            )
+            if peer_id is not None:
+                entry["to"], cluster_target = peer_id, True
         return await self._route_per_creature(
-            creature_id, lambda svc: svc.wire_output(creature_id, target)
+            creature_id,
+            lambda svc: svc.wire_output(
+                creature_id, entry, cluster_target=cluster_target
+            ),
         )
 
     async def unwire_output(self, creature_id: str, edge_id: str) -> bool:

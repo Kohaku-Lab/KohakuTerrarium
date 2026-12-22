@@ -43,6 +43,7 @@ from kohakuterrarium.terrarium.events import (
     EngineEvent,
     EventKind,
 )
+from kohakuterrarium.terrarium.session.precopy import topology_change
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import CreatureRef, Terrarium
@@ -66,6 +67,19 @@ async def disconnect_creatures(
     """
     sid = engine._resolve_creature_id(sender)
     rid = engine._resolve_creature_id(receiver)
+    gid = engine.get_creature(sid).graph_id
+    async with topology_change(
+        engine,
+        [gid],
+        lambda state: _topo.disconnect(state, sid, rid, channel=channel),
+    ):
+        return _disconnect(engine, sid, rid, channel)
+
+
+def _disconnect(
+    engine: "Terrarium", sid: str, rid: str, channel: str | None
+) -> DisconnectionResult:
+    """Apply a disconnect to the engine in one loop step."""
     sender_creature = engine.get_creature(sid)
     receiver_creature = engine.get_creature(rid)
     if sender_creature.graph_id != receiver_creature.graph_id:
@@ -222,6 +236,16 @@ async def remove_channel_from_graph(
     if the channel was the only connectivity bridge between two
     components.
     """
+    async with topology_change(
+        engine, [graph_id], lambda state: _topo.remove_channel(state, graph_id, name)
+    ):
+        return _remove_channel(engine, graph_id, name)
+
+
+def _remove_channel(
+    engine: "Terrarium", graph_id: str, name: str
+) -> _topo.TopologyDelta:
+    """Apply a channel removal to the engine in one loop step."""
     g = engine._topology.graphs.get(graph_id)
     if g is None:
         raise KeyError(f"graph {graph_id!r} does not exist")

@@ -1,6 +1,7 @@
 """Sub-agent run metadata and conversations."""
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.session.store.events.counters import restore_subagent_counters
@@ -26,6 +27,18 @@ class SubagentRecordsMixin:
         self._subagent_runs[sa_key] = run + 1
         return run
 
+    def reserve_subagent_runs(
+        self, other: "SubagentRecordsMixin", parent: Callable[[str], str]
+    ) -> None:
+        """Number later runs above every run ``other`` has handed out.
+
+        ``parent`` gives the name a parent of ``other`` has here.
+        """
+        for other_key, run in dict(other._subagent_runs).items():
+            owner, _, name = other_key.rpartition(":")
+            sa_key = f"{parent(owner)}:{name}"
+            self._subagent_runs[sa_key] = max(self._subagent_runs.get(sa_key, 0), run)
+
     def save_subagent(
         self,
         parent: str,
@@ -38,9 +51,10 @@ class SubagentRecordsMixin:
         prefix = f"{parent}:{name}:{run}"
         if "ts" not in meta:
             meta["ts"] = time.time()
-        self.subagents[f"{prefix}:meta"] = meta
+        # A reader that sees the new metadata also sees its conversation.
         if conv_json is not None:
             self.subagents[f"{prefix}:conversation"] = conv_json
+        self.subagents[f"{prefix}:meta"] = meta
 
     def load_subagent_meta(self, parent: str, name: str, run: int) -> dict | None:
         """Load sub-agent run metadata."""
