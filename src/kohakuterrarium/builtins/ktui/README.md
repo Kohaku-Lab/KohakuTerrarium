@@ -25,7 +25,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
 | `frame/widths.py` | Which widths have room for what |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `facts`) |
-| `pages/debug/debug.py` | The Debug page: Logs (and an attached local server's log), Events, Prompt and Trace views |
+| `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
 | `side_detail.py` | A picture, video or sound drawn in the side panel |
@@ -105,6 +105,14 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   one) says "output appears when it ends". Below 100 columns the list and the entry take turns:
   enter goes in, esc comes out. A job, sub-agent or goal chosen in the side panel, the board or
   the palette opens here, and esc returns to where it was chosen.
+- **Debug** (alt+4): four views on one row, ←→ between them: the log (attached to a server on this
+  machine, its log file above it), what the session recorded for a creature, the parts of its
+  system prompt, its tool calls only. The record the list is on is beside it in full, enter shows
+  an event as JSON. A call and its result are one record, and records that say little alone
+  (plugin timings, pieces of a streamed reply, turn starts) are one row with their number. On the
+  newest record the list follows what comes; anywhere else it stays. The newest 1000 events are
+  read, once a second while they are shown; a session in a server reads them when the page opens
+  or `w` changes the creature.
 - **Settings** (alt+5, `/config`): every setting with its current value on the left, in three
   groups: this session (model, plugins, tools, folder, triggers), your KT (default model, API
   keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
@@ -216,6 +224,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `alt+1 … 5` | Chat, Graph, Work, Debug, Settings |
 | `ctrl+↑` | pick a message, then its keys are on the last row |
 | `ctrl+f` | find in the conversation |
+| `pgup pgdn` | scroll what is shown |
 | `ctrl+home end` | top, bottom of the conversation |
 | `alt+r` | the list of chats |
 | `alt+s` | the activity panel |
@@ -230,7 +239,11 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `o` | open the creature's conversation |
 | `n` | a new goal |
 | `↑ ↓` | the entry above, below; it is shown beside the list |
-| `pgup pgdn` | scroll what is shown (ctrl+end: its end) |
+| **On the Debug page** | |
+| `←→` | logs, events, the system prompt, tool calls |
+| `w` | another creature's records |
+| `/` | find in what is listed |
+| `↑ ↓` | the record above, below; on the newest one it follows what comes |
 | **On the Settings page** | |
 | `space` | switch on, off |
 | `w` | another creature's settings |

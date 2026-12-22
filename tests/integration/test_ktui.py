@@ -106,6 +106,50 @@ def _printer(folder: Path) -> str:
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
 
 
+async def _read_records(shell: KtuiShell, app: App) -> None:
+    """The Debug page: a call with its result among the events, as text and as JSON, only the
+    calls, then the log following its newest line. Ends in the conversation."""
+
+    async def says(*words: str) -> None:
+        def there() -> bool:
+            screen = "\n".join(app.screen())
+            return all(w in screen for w in words)
+
+        await _until(there, " and ".join(words))
+
+    app.inject({"key": "alt+4"})
+    await says("this terminal", "↑↓ pick")
+    app.inject({"key": "right"})
+    await says("you     print please", "small records")
+    app.inject({"key": "/"})
+    await says("Find in events")
+    app.inject({"text": "printer"})
+    await says("› printer")
+    app.inject({"key": "enter"})
+    await says("command", "took")
+    app.inject({"key": "enter"})
+    await says('"args": {')
+    # what is typed on a page reaches no input, and the next view starts as text again
+    app.inject({"text": "zz"}, {"key": "right"})
+    await says("the whole prompt", "Execution model")
+    app.inject({"key": "right"})
+    await says("command", "took")
+    assert "small record" not in "\n".join(app.screen()), "the calls only"
+    app.inject({"key": "right"})
+    await says("this terminal")
+    shell.chrome.logs.add("12:00:00 W probe: one more line")
+    await says("from   probe", "one more line")
+    app.inject({"key": "up"})
+    await _until(lambda: "from   probe" not in "\n".join(app.screen()), "the one above")
+    held = shell.chrome.pages.debug.record()
+    shell.chrome.logs.add("12:00:01 W probe: and another")
+    await says("warning probe: and")
+    assert shell.chrome.pages.debug.record() == held, "it stays on what is read"
+    app.inject({"key": "esc"})
+    await _until(lambda: shell.chrome.page == "chat", "the conversation again")
+    assert "> zz" not in "\n".join(app.screen())
+
+
 def _creature(monkeypatch, tmp_path, script, name: str = "solo") -> Creature:
     def _fake_create(config, llm=None):
         return ScriptedLLM(script)
@@ -142,6 +186,11 @@ async def _until(
 
 def _seen(app: App) -> str:
     return "\n".join(app.history())
+
+
+def _left(app: App) -> str:
+    """What the list of a page says."""
+    return "\n".join(line.partition("│")[0] for line in app.screen()[1:])
 
 
 async def _type(app: App, text: str, key: str = "enter") -> None:
@@ -953,6 +1002,12 @@ class TestKtuiWorkflow:
             await pick("debug")
             assert await asyncio.wait_for(form, 10) is None
             await _until(lambda: shell.chrome.page == "debug", "the Debug page")
+            for _ in range(2):
+                app.inject({"key": "right"})
+            await says("the whole prompt", "helper")
+            app.inject({"key": "w"})
+            await _until(lambda: "helper" not in _left(app), "another creature's")
+            assert "root" in _left(app)
             app.inject({"key": "alt+5"})
             await _until(lambda: shell.chrome.page == "settings", "the page once more")
 
@@ -1268,6 +1323,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
 
         await _read_a_running_job(shell, app, "alice")
+        await _read_records(shell, app)
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")

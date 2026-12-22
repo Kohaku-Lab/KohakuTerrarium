@@ -5,7 +5,8 @@ document shown where the chat is, kept up to date while shown.
   and its edits: add a creature or a channel, connect or disconnect a channel.
 * **Work** (``work/``): a list of what waits for the user, runs, is planned (goals) and is
   finished, then the creatures and totals; the entry the list is on is shown beside it.
-* **Debug** (``debug/``): logs, recorded events, the system prompt, the tool trace.
+* **Debug** (``debug/``): a list of log lines, recorded events, tool calls or the parts of the
+  system prompt, the one the list is on in full beside it.
 * **Settings** (``settings/``): a list of every setting with its value: one creature's (model,
   plugins, tools, folder, triggers), KT's own (default model, keys, providers, look), and
   what can only be read; the rows of the one the list is on are beside it.
@@ -20,7 +21,7 @@ import kohakuterrarium.builtins.ktui.chrome_data as data
 from kohakuterrarium.builtins.ktui.graph_edit import GRAPH_ACTIONS
 from kohakuterrarium.builtins.ktui.keys.stack import Place
 from kohakuterrarium.builtins.ktui.logtail import LogTail
-from kohakuterrarium.builtins.ktui.pages.debug.debug import DebugPage
+from kohakuterrarium.builtins.ktui.pages.debug.debug import DEBUG, DebugPage
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS, SettingsPage
 from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK, WorkPage
@@ -33,17 +34,16 @@ class Pages:
     def __init__(self, shell: "KtuiShell", drives: data.Drives, logs: LogTail):
         self.shell = shell
         self.work = WorkPage(shell, drives)
-        self.logs = logs
         self.debug = DebugPage(shell, logs)
         self.settings = SettingsPage(shell)
         # the pages made of a list and a detail
-        self.lists = {WORK: self.work, SETTINGS: self.settings}
+        self.lists = {WORK: self.work, DEBUG: self.debug, SETTINGS: self.settings}
         self.docs: dict[str, Node] = {}
         self.sections: dict[str, Sections] = {}
         self.shown: str | None = None
 
     @property
-    def _list(self) -> WorkPage | SettingsPage | None:
+    def _list(self) -> WorkPage | DebugPage | SettingsPage | None:
         """The shown page, when it is a list and a detail."""
         return self.lists.get(self.shown or "")
 
@@ -58,8 +58,7 @@ class Pages:
             self.shown = page
             self.lists[page].show(place)
             return
-        # a page opens at its top; Debug follows its newest lines like a chat
-        app.show_document(self.doc(page), top=page != "debug")
+        app.show_document(self.doc(page), top=True)
         self.focus()
 
     def hide(self) -> None:
@@ -118,16 +117,13 @@ class Pages:
             self.docs[page] = self.shell.app.add_document()
             self.sections[page] = Sections(self.docs[page], spaced=False, celled=True)
         self.shown = page
-        self.refresh(force=True)
+        self.refresh()
         return self.docs[page]
 
     def trees(self) -> set[int]:
         return {i for s in self.sections.values() for i in s.trees()}
 
-    def fields(self) -> dict[int, str]:
-        return {i: n for s in self.sections.values() for i, n in s.fields.items()}
-
-    def refresh(self, force: bool = False) -> None:
+    def refresh(self) -> None:
         """Redraws the shown page (only what changed)."""
         page = self.shown
         if self._list is not None:
@@ -135,27 +131,11 @@ class Pages:
             return
         if page is None or page not in self.sections:
             return
-        if page == "debug" and not force and not self.debug.changed():
-            return
         try:
             content = self._content(page)
         except Exception as exc:  # a page must never take the UI down
             content = [("error", None, "text", f"unavailable: {exc}")]
         self.sections[page].show(content)
-
-    def field_changed(self, name: str, value: str) -> bool:
-        """A page's own field (the debug view); False for others."""
-        if name != "debug_view":
-            return False
-        self.debug.view = value
-        self.refresh(force=True)
-        # the page may have been laid out again: the keys stay on the field just used
-        node = self.sections[self.shown].field_node(name) if self.shown else None
-        if node is not None:
-            node.focus()
-        # another view of the page starts at its top (Debug's logs follow their end)
-        self.shell.app.scroll_to(top=value != "logs")
-        return True
 
     def _content(self, page: str) -> list[Section]:
         shell = self.shell
@@ -168,6 +148,4 @@ class Pages:
                     ("tree", "Graph", "tree", tree),
                     ("hint", None, "text", hint),
                 ]
-            case "debug":
-                return self.debug.sections()
         return []

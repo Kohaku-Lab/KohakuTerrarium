@@ -9,6 +9,11 @@ def is_narrow(columns: int) -> bool:
     return columns < NARROW
 
 
+def record_columns(columns: int) -> int:
+    """A list whose rows are sentences, beside one of them in full."""
+    return min(columns // 2, 80)
+
+
 def list_columns(columns: int) -> int:
     """The list of a page beside its detail."""
     return 48 if columns >= WIDE else 40

@@ -12,16 +12,20 @@ WRITING = "Writing"
 WAITING = "Approvals and questions"
 FULL_SCREEN = "Full screen"
 WORK = "On the Work page"
-# pages whose keys go between a list and what is beside it
-LISTS = ("work", "settings")
+DEBUG = "On the Debug page"
 SETTINGS = "On the Settings page"
-GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, WORK, SETTINGS)
+# pages whose keys go between a list and what is beside it
+LISTS = ("work", "debug", "settings")
+GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, WORK, DEBUG, SETTINGS)
 
 ESC_STEP = "esc"
 ESC_STOP = "esc esc"
 
 # what enter does on the Work page's list
 WORK_ENTER = (("read", "read"), ("answer", "answer"), ("menu", "actions"))
+
+# groups of what works in full screen only
+ON_PAGES = (FULL_SCREEN, WORK, DEBUG, SETTINGS)
 
 Hint = Callable[[KeyState], str]
 
@@ -70,11 +74,11 @@ def _enter(s: KeyState) -> str:
         return "open" if s.covered else "run"
     if s.paging and s.page == "work":
         return next((word for what, word in WORK_ENTER if what in s.can), "")
-    if s.paging and s.page == "settings":
+    if s.paging and s.page in ("debug", "settings"):
         words = (c.partition(":")[2] for c in s.can if c.startswith("enter:"))
         return next(words, "")
     if s.paging:
-        return "" if s.page == "debug" else "open"
+        return "open"
     if not s.typing:
         return ""
     if s.editing:
@@ -138,7 +142,15 @@ KEYS = (
         "↑↓",
         "pick; in the input: what was sent before",
         EVERYWHERE,
-        hint=_when("pick", lambda s: s.picking or (s.paging and s.page != "debug")),
+        hint=_when("pick", lambda s: s.picking or s.paging),
+    ),
+    Key(
+        "←→",
+        "logs, events, the system prompt, tool calls",
+        DEBUG,
+        (("left", "debug_left"), ("right", "debug_right"), ("tab", "debug_right")),
+        _can("view", "view"),
+        page="debug",
     ),
     Key(
         "←→",
@@ -146,7 +158,7 @@ KEYS = (
         EVERYWHERE,
         hint=_when(
             "change",
-            lambda s: s.form or (s.paging and (s.page == "debug" or "change" in s.can)),
+            lambda s: s.form or (s.paging and "change" in s.can),
         ),
     ),
     Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter),
@@ -206,11 +218,27 @@ KEYS = (
         page="work",
     ),
     Key(
-        "pgup pgdn",
-        "scroll what is shown (ctrl+end: its end)",
-        WORK,
-        hint=_can("scroll", "scroll"),
-        page="work",
+        "w",
+        "another creature's records",
+        DEBUG,
+        (("w", "debug_whose"),),
+        _can("whose", "whose"),
+        page="debug",
+    ),
+    Key(
+        "/",
+        "find in what is listed",
+        DEBUG,
+        (("/", "debug_find"),),
+        _can("find", "find"),
+        page="debug",
+    ),
+    Key(
+        "↑ ↓",
+        "the record above, below; on the newest one it follows what comes",
+        DEBUG,
+        (("up", "debug_up"), ("down", "debug_down")),
+        page="debug",
     ),
     Key(
         "space",
@@ -357,6 +385,12 @@ KEYS = (
     ),
     Key("ctrl+↑", "pick a message, then its keys are on the last row", FULL_SCREEN),
     Key("ctrl+f", "find in the conversation", FULL_SCREEN),
+    Key(
+        "pgup pgdn",
+        "scroll what is shown",
+        FULL_SCREEN,
+        hint=_can("scroll", "scroll"),
+    ),
     Key("ctrl+home end", "top, bottom of the conversation", FULL_SCREEN),
     Key("alt+r", "the list of chats", FULL_SCREEN, (("alt+r", "toggle_rail"),)),
     Key("alt+s", "the activity panel", FULL_SCREEN, (("alt+s", "toggle_side"),)),
@@ -382,7 +416,7 @@ def page_bindings(page: str) -> dict[str, str]:
 
 def grouped(fullscreen: bool = True) -> list[tuple[str, list[Key]]]:
     """The table by group; inline leaves the full-screen keys out."""
-    groups = [g for g in GROUPS if fullscreen or g not in (FULL_SCREEN, WORK, SETTINGS)]
+    groups = [g for g in GROUPS if fullscreen or g not in ON_PAGES]
     return [(g, [k for k in KEYS if k.group == g]) for g in groups]
 
 

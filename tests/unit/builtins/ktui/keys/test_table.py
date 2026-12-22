@@ -70,7 +70,7 @@ def test_a_letter_is_bound_only_while_its_page_has_the_keys():
     ):
         # the palette has the arrows too, for its own list
         assert bound(page="work", **typing) <= {"up", "down"}, typing
-    assert not bound(page="chat") and not bound(page="debug")
+    assert not bound(page="chat") and not bound(page="graph")
     own = page_bindings("settings")
     assert "space" in own and not {"space", "w", "/"} & bindings().keys()
     keys._bind_passing(KeyState(page="settings"))

@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, SIDE, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
+from kohakuterrarium.builtins.ktui.pages.debug.debug import DEBUG
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
@@ -32,7 +33,7 @@ PAGE_TABS = (
     ("chat", "Chat"),
     ("graph", "Graph"),
     (WORK, "Work"),
-    ("debug", "Debug"),
+    (DEBUG, "Debug"),
     (SETTINGS, "Settings"),
 )
 DEFAULT_WIDTH = {"rail": 22, "side": 34}
@@ -139,7 +140,7 @@ class Chrome:
         badges = {
             WORK: str(running) if running and self.page != WORK else None,
             "chat": str(unread) if unread and self.page != "chat" else None,
-            "debug": str(warnings) if warnings and self.page != "debug" else None,
+            DEBUG: str(warnings) if warnings and self.page != DEBUG else None,
         }
         return [
             {"label": label, "value": value, "badge": badges.get(value)}
@@ -244,11 +245,6 @@ class Chrome:
         if ev.id in self.side.lists() or ev.id in self.pages.trees():
             if ev.kind == "select":
                 self.choose(str(ev.value or ""))
-            return True
-        name = self.pages.fields().get(ev.id)
-        if name is not None:
-            if ev.kind == "change" and ev.value is not None:
-                self.pages.field_changed(name, str(ev.value))
             return True
         return False
 
@@ -499,7 +495,10 @@ class Chrome:
                 self.open(values[(at + step) % len(values)])
 
     async def show_logs(self) -> None:
-        """``/logs``: the log tail docked at the input (inline has no Debug page)."""
+        """``/logs``: the Debug page's logs; inline, which has none, docked at the input."""
+        if self.shell.mode == "fullscreen":
+            self.go(Place(page=DEBUG, item="logs"))
+            return
         lines = self.logs.snapshot(40)
         self.logs.unseen = 0
         body = "```\n" + ("\n".join(lines) or "no log lines yet") + "\n```"
