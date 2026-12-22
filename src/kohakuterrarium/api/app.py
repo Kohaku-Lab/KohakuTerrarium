@@ -160,6 +160,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
 from kohakuterrarium.api.ws import io as ws_io
@@ -759,6 +760,7 @@ def create_app(
     )
 
     # WebSocket routes
+    app.include_router(ws_changes.router, tags=["ws"])
     app.include_router(ws_daemon_logs.router, tags=["ws"])
     app.include_router(ws_files.router, tags=["ws"])
     app.include_router(ws_io.router, tags=["ws"])

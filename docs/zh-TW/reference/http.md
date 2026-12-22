@@ -938,6 +938,17 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隱藏 / 被忽略的資料夾 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 會被過濾。
 - `{"type": "error", "text"}`。
 
+### `WS /ws/changes`
+
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+
+- 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds}`；有變化時傳送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
+- 清單以連線使用者的身分讀取，存取範圍與各路由相同。
+
 ### `WS /ws/logs`
 
 Server 程序 log 檔的即時 tail。

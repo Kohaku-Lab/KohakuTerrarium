@@ -59,6 +59,7 @@ from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
 from kohakuterrarium.session.occupancy.gate import GATE, acquire_legacy, try_fast
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent import model as _agent_model
@@ -2892,11 +2893,15 @@ terrarium:
         assert client.post("/api/sessions/absent/resume/preflight").status_code == 404
 
     def test_terrarium_hotplug_and_runtime_graph_workflow(
-        self, client: TestClient, creature_dir: Path, scripted_llm: ScriptedLLM
+        self,
+        client: TestClient,
+        creature_dir: Path,
+        scripted_llm: ScriptedLLM,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Hot-plug a creature → declare + wire + send to a shared
         channel → output-wiring CRUD → runtime-graph snapshot over HTTP
-        and over four WS streams (graph / observer / logs / files) →
+        and over five WS streams (graph / changes / observer / logs / files) →
         lab-only ``/api/nodes`` 404s in standalone mode.
 
         Mirrors the graph editor's data layer: ``runtimeGraphAPI`` plus
@@ -3260,6 +3265,26 @@ terrarium:
                     break
             else:
                 raise AssertionError("no channel_message frame on /ws/runtime/graph")
+
+        # Change WS: a page watching its lists hears that a rename touched
+        # them, then finds the new name on the normal routes.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
+        kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            resp = client.post(
+                f"/api/sessions/active/terrariums/{session_id}/rename",
+                json={"name": "renamed team"},
+            )
+            assert resp.status_code == 200, resp.text
+            heard: set[str] = set()
+            while heard != set(kinds):
+                frame = ws.receive_json()
+                assert frame["type"] == "changed"
+                assert set(frame) == {"type", "kinds"}
+                heard |= set(frame["kinds"])
+        assert "renamed team" in client.get("/api/sessions/active").text
 
         # Channel-observer WS: subscribing to a real session opens the
         # stream; a bogus session id gets an explicit error frame.

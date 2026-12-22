@@ -1,0 +1,217 @@
+"""WS — /ws/changes says which lists changed, to the account they belong to."""
+
+import time
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.ws import changes as changes_mod
+from kohakuterrarium.api.ws.changes import Kind
+
+_ROUNDS = 4
+URL = "/ws/changes"
+
+
+class Lists:
+    """What each fake kind answers; a test edits it to make a change."""
+
+    def __init__(self):
+        self.values = {"slow": 0, "fast": 0}
+        self.reads: list[str] = []
+
+    def kind(self, name: str, **options) -> Kind:
+        async def read(caller, session_id):
+            self.reads.append(name)
+            value = self.values[f"{name}:{session_id}" if session_id else name]
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        return Kind(read, **options)
+
+
+@pytest.fixture
+def lists(monkeypatch):
+    lists = Lists()
+    monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.05)
+    monkeypatch.setattr(
+        changes_mod,
+        "KINDS",
+        {
+            "fast": lists.kind("fast"),
+            "slow": lists.kind("slow", beats=3),
+            "one": lists.kind("one", of_session=True),
+        },
+    )
+    return lists
+
+
+@pytest.fixture
+def client(lists):
+    set_service(None)
+    app = FastAPI()
+    app.state.auth_config = AuthConfig()
+    app.include_router(changes_mod.router)
+    with TestClient(app) as client:
+        yield client
+    set_service(None)
+
+
+def _watch(ws, *names):
+    ws.send_json({"watch": list(names)})
+    return ws.receive_json()
+
+
+class TestWatching:
+    def test_only_known_kinds_are_accepted_once_each(self, client, lists):
+        lists.values["one:g1"] = 0
+        with client.websocket_connect(URL) as ws:
+            answer = _watch(
+                ws, "fast", "nope", "fast", "one", "one:", "one:g1", "fast:g1", 3
+            )
+        assert answer == {"type": "watching", "kinds": ["fast", "one:g1"]}
+
+    def test_malformed_messages_watch_nothing_and_keep_the_socket(self, client):
+        with client.websocket_connect(URL) as ws:
+            for text in ("not json", "[]", '{"watch": "fast"}'):
+                ws.send_text(text)
+                assert ws.receive_json() == {"type": "watching", "kinds": []}
+            assert _watch(ws, "fast")["kinds"] == ["fast"]
+
+    def test_the_number_of_kinds_is_capped(self, client, lists, monkeypatch):
+        monkeypatch.setattr(changes_mod, "MAX_KINDS", 2)
+        lists.values.update({f"one:g{i}": 0 for i in range(4)})
+        with client.websocket_connect(URL) as ws:
+            assert len(_watch(ws, *(f"one:g{i}" for i in range(4)))["kinds"]) == 2
+
+
+class TestChanges:
+    def test_a_change_names_the_kind_and_carries_no_content(self, client, lists):
+        lists.values["fast"] = [{"title": "secret words"}]
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "fast", "slow")
+            lists.values["fast"] = [{"title": "other secret words"}]
+            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+
+    def test_an_unchanged_list_is_never_reported(self, client, lists, monkeypatch):
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.3)
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "fast", "slow")
+            assert ws.receive_json() == {"type": "alive"}
+        assert lists.reads.count("fast") > lists.reads.count("slow") > 1
+
+    def test_many_changes_within_a_beat_are_one_message(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.4)
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.4)
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "fast")
+            for _ in range(20):
+                lists.values["fast"] += 1
+                time.sleep(0.002)
+            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert ws.receive_json() == {"type": "alive"}
+
+    def test_a_list_that_starts_failing_is_reported_once(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.3)
+        lists.values["one:g1"] = {"id": "g1"}
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "one:g1")
+            lists.values["one:g1"] = HTTPException(404, "gone")
+            assert ws.receive_json() == {"type": "changed", "kinds": ["one:g1"]}
+            assert ws.receive_json() == {"type": "alive"}
+            lists.values["one:g1"] = RuntimeError("worker gone")
+            assert ws.receive_json() == {"type": "changed", "kinds": ["one:g1"]}
+
+    def test_a_change_made_before_a_kind_is_added_again_is_not_lost(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.3)
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "fast")
+            lists.values["fast"] = 1
+            assert _watch(ws, "fast", "slow")["kinds"] == ["fast", "slow"]
+            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+
+
+@pytest.fixture
+def accounts(tmp_path, monkeypatch):
+    """The whole app with required accounts, a pool of engines and a fast beat."""
+    monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 0.1)
+    monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 1.5)
+    _reset_migration_state_for_tests()
+    ensure_migrated()
+    set_service(None)
+    with connection() as conn:
+        for name in ("alice", "bob"):
+            create_user(conn, name, "x", bcrypt_rounds=_ROUNDS)
+    app = create_app()
+    app.state.engine_pool = EnginePool(max_active=4)
+    app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=_ROUNDS)
+    yield app
+    set_service(None)
+    _reset_migration_state_for_tests()
+
+
+def _signed_in(app, name) -> TestClient:
+    client = TestClient(app)
+    answer = client.post("/api/auth/login", json={"username": name, "password": "x"})
+    assert answer.status_code == 200
+    return client
+
+
+class TestAccounts:
+    def test_an_account_hears_only_about_its_own_lists(self, accounts, tmp_path):
+        creature = tmp_path / "probe"
+        creature.mkdir()
+        (creature / "config.yaml").write_text(
+            "name: probe\nsystem_prompt: hi\ninput: {type: none}\n"
+            "output: {type: stdout}\n",
+            encoding="utf-8",
+        )
+        kinds = ["active_sessions", "open_sessions", "runtime_graph"]
+        with TestClient(accounts):
+            alice, bob = _signed_in(accounts, "alice"), _signed_in(accounts, "bob")
+            with (
+                alice.websocket_connect(URL) as hers,
+                bob.websocket_connect(URL) as theirs,
+            ):
+                assert _watch(hers, *kinds)["kinds"] == kinds
+                assert _watch(theirs, *kinds)["kinds"] == kinds
+                made = alice.post(
+                    "/api/sessions/active/creature",
+                    json={"config_path": str(creature), "pwd": str(tmp_path)},
+                )
+                assert made.status_code == 200, made.text
+                session_id = made.json()["session_id"]
+                heard = set()
+                while heard != set(kinds):
+                    frame = hers.receive_json()
+                    assert frame["type"] == "changed", (frame, heard)
+                    assert session_id not in str(frame)
+                    heard |= set(frame["kinds"])
+                assert theirs.receive_json() == {"type": "alive"}
+
+                # Naming the other account's session tells nothing about it either.
+                name = f"session:{session_id}"
+                assert _watch(theirs, name)["kinds"] == [name]
+                stopped = alice.delete(f"/api/sessions/active/{session_id}")
+                assert stopped.status_code == 200, stopped.text
+                assert theirs.receive_json() == {"type": "alive"}
