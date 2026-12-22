@@ -50,7 +50,7 @@ Positional：
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只 Creature 都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。`plain` 尚未提供，行为同 `none` 并打印警告。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的 Creature 没有自己的输入，要对话就必须给模式。`plain` 尚未提供，行为同 `none` 并打印警告。 |
 | `--add` | 路径或套件参照 | （无） | 在同一个图里多生成一只非特权 Creature。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只 Creature 都监听也都能发送。可重复。 |
 | `--task` | str | （无） | 让一个 creature 对这段输入执行单个回合后退出。见下文。 |

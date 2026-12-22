@@ -121,7 +121,7 @@ kt run @kt-biome/terrariums/swe_team --mode tui
 
 `kt run` 能接生物的地方也能接 recipe：含 `terrarium.yaml` 的資料夾、recipe 檔案本身，或套件參照。
 
-- `--mode tui|cli|ktui`：介面。請指定一個：不給 `--mode` 時不掛任何介面，生物用各自設定的輸入執行，適合無頭團隊
+- `--mode tui|cli|ktui`：介面。要和團隊對話就指定一個：recipe 裡的生物沒有自己的輸入，不給 `--mode` 時只有觸發器與外掛（例如 Discord bot、計時器）能喚醒牠們
 - `--llm <profile>`：覆寫每隻生物的 LLM
 - `--session <path>` / `--no-session`：持久化
 - `--add <creature>` / `--channel <name>`：這次執行時替 recipe 的圖多加成員與頻道
