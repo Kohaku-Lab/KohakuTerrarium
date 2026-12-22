@@ -30,8 +30,9 @@ export function stateLine(rows) {
   return busy ? ["touch.session.someBusy", { n, busy }] : ["touch.session.allIdle", { n }]
 }
 
-/** The tools of the sheet, in display order: `{ id, icon, open: "tab" | "widget" | "side" }`. */
+/** The tools of the sheet, in display order: `{ id, icon, open: "tab" | "widget" | "side", label }`; `label` is a string key of its own. */
 export const INSIDE_TOOLS = [
+  { id: "files", icon: "i-carbon-document-multiple-01", open: "side", label: "touch.files.title" },
   { id: "canvas", icon: "i-carbon-image", open: "widget" },
   { id: "graph", icon: "i-carbon-network-3", open: "tab" },
   { id: "terminal", icon: "i-carbon-terminal", open: "side" },

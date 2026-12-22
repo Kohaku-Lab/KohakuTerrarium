@@ -47,7 +47,7 @@
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
       <template #send-icon><span class="i-carbon-send" /></template>
     </ChatComposer>
-    <AttachSheet v-if="attaching" :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @command="startCommand" />
+    <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
   </div>
 </template>
 
@@ -75,7 +75,8 @@ import { PROJECT_MOVE_HINT } from "@/utils/projectMove"
  * meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`
- * with the newest unanswered question's message id.
+ * with the newest unanswered question's message id, and `pick-file` to choose
+ * a file of the project whose path goes into the message.
  */
 const props = defineProps({
   movePending: { type: Boolean, default: false },
@@ -83,7 +84,7 @@ const props = defineProps({
   chat: { type: Object, required: true },
   tabKey: { type: String, default: null },
 })
-const emit = defineEmits(["show-pending"])
+const emit = defineEmits(["show-pending", "pick-file"])
 
 const QUEUE_VISIBLE = 5
 const { t: it } = useI18n()
@@ -128,6 +129,11 @@ function composerActionContext() {
 function attachFiles(files, kind) {
   attaching.value = false
   composerEl.value?.addFiles(files, kind)
+}
+
+function pickInProject() {
+  attaching.value = false
+  emit("pick-file")
 }
 
 async function startCommand() {

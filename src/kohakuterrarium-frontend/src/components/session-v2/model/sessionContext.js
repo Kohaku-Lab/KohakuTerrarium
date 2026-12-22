@@ -23,7 +23,7 @@
  *   Workspace each mount their own): composer attachments, per-conversation
  *   scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch), whether the canvas has auto-opened, and
- *   the shown column's `actions` ({compact, clear}) for the sheet of what is inside.
+ *   the shown column's `actions` ({compact, clear, insert(text)}) for what lies over it.
  */
 
 import { computed, inject, provide, ref, shallowRef } from "vue"

@@ -16,4 +16,7 @@ export const TOUCH_WIDGETS = {
 export const TOUCH_PAGES = {
   job: lazy(() => import("./work/JobPage.vue")),
   drive: lazy(() => import("./drives/DrivePage.vue")),
+  files: lazy(() => import("./files/FilesPage.vue")),
+  diff: lazy(() => import("./files/DiffPage.vue")),
+  file: lazy(() => import("./files/FilePage.vue")),
 }

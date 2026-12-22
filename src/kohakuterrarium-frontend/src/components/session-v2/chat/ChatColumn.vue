@@ -17,7 +17,7 @@
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
-          <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" />
+          <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
       </div>
     </div>
@@ -46,6 +46,8 @@ import { SenderFiles, provideConversationFiles } from "@/components/session-v2/m
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useFirstMessage } from "@/components/shell/newSession/firstMessage"
+import TurnFiles from "@/components/session-v2/touch/files/TurnFiles.vue"
+import { endsTurn } from "@/components/session-v2/touch/files/changes"
 import WaitsBelow from "@/components/session-v2/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/components/shell/touch/waiting/approval"
 import { isOpenPrompt } from "@/components/shell/touch/waiting/model"
@@ -60,7 +62,8 @@ import { useI18n } from "@/utils/i18n"
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
- * stays at the bottom, and an approval it shows is only noted in the transcript.
+ * stays at the bottom, an approval it shows is only noted in the transcript, and
+ * a turn that wrote files ends with a card of them.
  */
 defineProps({
   narrow: { type: Boolean, default: false },
@@ -180,7 +183,9 @@ function renderMessage(message, context) {
     }),
   )
   const details = message._historyDetails || []
-  if (!details.length) return row
+  const messages = viewport.messages.value
+  const written = slots.above && endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(TurnFiles, { messages, index: context.absoluteIndex }) : null
+  if (!details.length && !written) return row
   return h("div", { class: "flex flex-col" }, [
     ...details.map((key) =>
       h(
@@ -196,6 +201,7 @@ function renderMessage(message, context) {
       ),
     ),
     row,
+    written,
   ])
 }
 
@@ -222,8 +228,22 @@ useDesktopFileDrop(columnEl, {
 function onGlobalKeydown(e) {
   if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && viewport.processing.value) chat.interrupt(tabKey.value)
 }
-// The shown column's compact / clear serve the sheet of what is inside the session.
-const columnActions = { compact: () => composer.compact(), clear: () => composer.clear() }
+/** Add text under the draft and leave the caret after it. */
+function insertInDraft(text) {
+  const draft = composer.inputText.value
+  composer.inputText.value = draft && !draft.endsWith("\n") ? `${draft}\n${text}` : draft + text
+  composer.onInputChanged()
+  nextTick(() => {
+    const box = composer.composerEl.value?.textarea
+    composer.composerEl.value?.resize?.()
+    box?.focus()
+    box?.setSelectionRange(box.value.length, box.value.length)
+    if (box) box.scrollTop = box.scrollHeight
+  })
+}
+
+// The shown column's actions serve the pages and sheets that lie over it.
+const columnActions = { compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   ctx.column.actions.value = columnActions

@@ -563,6 +563,27 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Files that differ from the last commit where the creature works; `root` picks another repository. */
+  async getChanges(sid, cid, { root = "" } = {}) {
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/changes`,
+      { params: root ? { root } : {} },
+    )
+    return data
+  },
+
+  /** One changed file's hunks; `path` is relative to the repository `root`. */
+  async getDiff(sid, cid, { path, oldPath = "", root = "", context = 3 }) {
+    const params = { path, context }
+    if (oldPath) params.old_path = oldPath
+    if (root) params.root = root
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/diff`,
+      { params },
+    )
+    return data
+  },
+
   async getScratchpad(id, target) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/scratchpad`)
     return data

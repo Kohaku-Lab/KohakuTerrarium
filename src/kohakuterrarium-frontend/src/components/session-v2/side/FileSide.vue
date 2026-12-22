@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-file">
-    <div class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line text-[11px] text-warm-500">
+    <div v-if="!bare" class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <button v-if="payload.back" class="kt-file-btn" :title="t('side.file.back')" data-test="file-back" @click="ctx.openSide(payload.back.kind, payload.back.payload)"><span class="i-carbon-chevron-left" /></button>
       <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
         ><bdi>{{ label }}</bdi></span
@@ -21,7 +21,7 @@
       </div>
       <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center text-xs text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
       <template v-else-if="view === 'code' && text">
-        <CodeFileView :text="text.content" :language="text.language" :line="payload.line || null" :end-line="payload.endLine || null" />
+        <CodeFileView :text="text.content" :language="text.language" :line="payload.line || null" :end-line="payload.endLine || null" :wrap="wrap" />
       </template>
       <div v-else-if="view === 'markdown' && text" class="kt-file-markdown h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
       <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" fill />
@@ -62,9 +62,15 @@ import { fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@
  * One file named in the conversation, read-only beside the chat. `payload`:
  * {path, line, endLine, scope: {session, creature}, from, back}. `from` is
  * the file whose text named it, so the path is tried beside that file first;
- * `back` is the side view ({kind, payload}) to return to.
+ * `back` is the side view ({kind, payload}) to return to. `bare` leaves out
+ * the toolbar for a page that has its own and drives the exposed actions;
+ * `wrap` breaks long lines of a text.
  */
-const props = defineProps({ payload: { type: Object, required: true } })
+const props = defineProps({
+  payload: { type: Object, required: true },
+  bare: { type: Boolean, default: false },
+  wrap: { type: Boolean, default: false },
+})
 
 const ctx = useSessionV2()
 const t = useV2T()
@@ -190,6 +196,8 @@ async function download() {
     error.value = cause
   }
 }
+
+defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, lineLabel, isCode: computed(() => view.value === "code" && !!text.value), canDownload: computed(() => !error.value || error.value.code === "binary") })
 
 function openInWorkspace() {
   editor.openFile(text.value.path)

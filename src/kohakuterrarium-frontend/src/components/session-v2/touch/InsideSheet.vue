@@ -124,7 +124,8 @@ const tiles = computed(() => {
   ]
 })
 
-const tools = computed(() => [...INSIDE_TOOLS.map((tool) => ({ ...tool, label: vt(tool.open === "widget" ? `widget.${tool.id}.title` : tool.open === "side" ? `side.${tool.id}.title` : `tab.${tool.id}`), count: tool.id === "canvas" ? canvas.artifacts.length : 0 })), ...dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: panel.label, open: "widget" }))])
+const toolKey = ({ open, id }) => (open === "tab" ? `tab.${id}` : `${open}.${id}.title`)
+const tools = computed(() => [...INSIDE_TOOLS.map((tool) => ({ ...tool, label: tool.label ? t(tool.label) : vt(toolKey(tool)), count: tool.id === "canvas" ? canvas.artifacts.length : 0 })), ...dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: panel.label, open: "widget" }))])
 
 const savedName = computed(() => conversations.liveRows.find((row) => row.runtime_id === ctx.instanceId.value)?.saved_name || "")
 const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", label: vt("phone.compact"), disabled: !ctx.column.actions.value, run: () => runInChat("compact") }, { id: "clear", icon: "i-carbon-clean", label: vt("phone.clear"), disabled: !ctx.column.actions.value, run: () => runInChat("clear") }, ...(savedName.value ? [{ id: "rename", icon: "i-carbon-edit", label: t("lab.history.rename"), run: () => renameSession(t, savedName.value, title.label.value) }] : []), { id: "stop", icon: "i-carbon-stop-filled-alt", label: t("touch.session.stop"), danger: true, run: stop }])

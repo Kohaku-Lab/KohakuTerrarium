@@ -1,4 +1,4 @@
-/** Highlighting of a whole file for the file view. */
+/** Highlighting of a whole file for the file view, and its single lines. */
 
 import hljs from "highlight.js"
 
@@ -21,4 +21,16 @@ export function countLines(text) {
   if (!text) return 0
   const breaks = text.split("\n").length
   return text.endsWith("\n") ? breaks - 1 : breaks
+}
+
+/** The lines of highlighted HTML, each complete in itself: a mark that spans lines is closed and opened again. */
+export function htmlLines(html) {
+  const open = []
+  return html.split("\n").map((line) => {
+    const lead = open.join("")
+    for (const [tag] of line.matchAll(/<span[^>]*>|<\/span>/g))
+      if (tag === "</span>") open.pop()
+      else open.push(tag)
+    return lead + line + "</span>".repeat(open.length)
+  })
 }
