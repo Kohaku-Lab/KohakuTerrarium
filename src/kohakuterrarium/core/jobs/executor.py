@@ -11,6 +11,7 @@ from kohakuterrarium.core.tools.execution_context import (
     ExecutorContextMixin,
 )
 from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
+from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import (
     JobResult,
     JobState,
@@ -250,6 +251,7 @@ class Executor(ExecutorContextMixin):
                 self.job_store.store_result(job_result)
                 return job_result
 
+            await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context()
 
             # Call-site wrapping keeps shared tool instances free of agent-specific

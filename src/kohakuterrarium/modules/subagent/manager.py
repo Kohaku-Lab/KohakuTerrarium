@@ -9,6 +9,7 @@ from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.modules.subagent.side import SideConversationMixin, side_title
+from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
 from kohakuterrarium.core.jobs.job import generate_job_id
 from kohakuterrarium.core.loader import ModuleLoader
@@ -366,6 +367,7 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
     ) -> SubAgentResult:
         """Run sub-agent and update status."""
         try:
+            await commit_records(self._session_store)
             result = await job.run(task)
             # Result-site hooks may transform output without mutating shared job methods.
             pm = (

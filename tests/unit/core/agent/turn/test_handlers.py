@@ -1,7 +1,9 @@
 """Dispatching a call: what the session log holds when the work begins."""
 
 import asyncio
+import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -9,6 +11,7 @@ import pytest
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.result import SubAgentJob, SubAgentResult
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 from kohakuterrarium.session.store import SessionStore
@@ -16,7 +19,8 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 class _Work:
-    """Stands for a call's side effects; reads the log as it begins."""
+    """Stands for a call's side effects; reads the file as a killed process
+    would leave it when they begin."""
 
     def __init__(self, store: SessionStore) -> None:
         self.store = store
@@ -25,7 +29,14 @@ class _Work:
 
     async def begin(self) -> None:
         self.begun.set()
-        self.seen = await self.store.run(self.store.get_events, "scribe")
+        killed_path = Path(self.store.path).with_name("killed.kohakutr")
+        with (
+            closing(sqlite3.connect(self.store.path)) as source,
+            closing(sqlite3.connect(killed_path)) as target,
+        ):
+            source.backup(target)
+        with closing(SessionStore(killed_path)) as killed:
+            self.seen = killed.get_events("scribe")
 
     def recorded(self, event_type: str) -> list[str]:
         return [e["name"] for e in self.seen if e["type"] == event_type]
@@ -46,8 +57,12 @@ class _WorkTool(BaseTool):
 
 
 @pytest.mark.parametrize("kind", ["tool", "subagent"])
-async def test_a_call_is_recorded_before_its_work_begins(tmp_path: Path, kind: str):
-    store = SessionStore(tmp_path / "s.kohakutr")
+async def test_a_call_is_on_disk_before_its_work_begins(
+    tmp_path: Path, monkeypatch, kind: str
+):
+    store = SessionStore(
+        tmp_path / "s.kohakutr", flush_every_n_events=0, flush_every_n_seconds=0
+    )
     store.init_meta("s", "agent", "", str(tmp_path), ["scribe"])
     config = AgentConfig(name="scribe", tools=[], plugins=[], tool_format="native")
     agent = Agent(config, llm=ScriptedLLM(["ok"]), pwd=str(tmp_path))
@@ -65,10 +80,11 @@ async def test_a_call_is_recorded_before_its_work_begins(tmp_path: Path, kind: s
         manager = agent.subagent_manager
         manager.register(SubAgentConfig(name="work", description="Work", tools=[]))
 
-        async def run_subagent(job_id, job, task):
+        async def run_job(job, task):
             await work.begin()
+            return SubAgentResult(success=True, output="done")
 
-        manager._run_subagent = run_subagent
+        monkeypatch.setattr(SubAgentJob, "run", run_job)
         dispatch = agent._dispatch_subagent_event
         event = SubAgentCallEvent(name="work", args=call, raw="")
 
