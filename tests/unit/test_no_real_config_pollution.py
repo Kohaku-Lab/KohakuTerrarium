@@ -100,11 +100,9 @@ def test_daemon_probe_ignores_a_missing_or_dead_pid(tmp_path, monkeypatch):
 
 async def test_a_test_cannot_start_a_real_provider_login():
     from kohakuterrarium.llm.codex import auth as codex_auth
-    from kohakuterrarium.llm.codex import provider as codex_provider
 
-    for module in (codex_auth, codex_provider):
-        with pytest.raises(AssertionError, match="real provider login"):
-            await module.oauth_login()
+    with pytest.raises(AssertionError, match="real provider login"):
+        await codex_auth.oauth_login()
 
 
 def test_operator_provider_keys_are_not_visible_to_tests():

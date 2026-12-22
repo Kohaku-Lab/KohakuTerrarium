@@ -6,15 +6,15 @@ when this router is mounted under ``/api/sessions``.
 
 import asyncio
 import mimetypes
+from functools import partial
 from pathlib import Path
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 
-from kohakuterrarium.api.deps import resolve_request_session_dir
-from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.studio.persistence import store as persistence_store
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.artifacts import (
     resolve_artifact_file,
     resolve_artifacts_dir,
@@ -23,18 +23,37 @@ from kohakuterrarium.studio.persistence.artifacts import (
 router = APIRouter()
 
 
-def _resolve_artifact(session_name: str, decoded: str):
-    """Resolve an artifact directory and candidate in one synchronous unit.
+def _resolve_artifact(
+    session_name: str,
+    decoded: str,
+    folders: SessionFolders,
+    *,
+    contained: bool = False,
+) -> Path:
+    """Find an artifact in the folders open to the caller, their own first.
 
-    Both operations inspect the filesystem, so grouping them requires only one
-    event-loop-to-worker handoff.
+    ``contained`` refuses an artifact directory that leads out of its folder.
     """
-    artifacts = resolve_artifacts_dir(session_name, persistence_store._session_dir())
-    return resolve_artifact_file(artifacts, decoded)
+    missing = NotFoundError("session artifacts not found")
+    for folder, fuzzy in folders.attempts():
+        try:
+            artifacts = resolve_artifacts_dir(
+                session_name, folder, isolated=True, partial=fuzzy
+            )
+            if contained and not artifacts.resolve().is_relative_to(folder.resolve()):
+                raise InvalidRequestError("path escapes session namespace")
+            return resolve_artifact_file(artifacts, decoded)
+        except NotFoundError as exc:
+            missing = exc
+    raise missing
 
 
 @router.get("/{session_name}/artifacts/{filepath:path}")
-async def get_session_artifact(session_name: str, filepath: str):
+async def get_session_artifact(
+    session_name: str,
+    filepath: str,
+    folders: SessionFolders = Depends(get_session_folders),
+):
     """Serve a session artifact while enforcing directory containment.
 
     ``filepath`` is relative to ``<session>.artifacts/``. Absolute paths and
@@ -43,7 +62,9 @@ async def get_session_artifact(session_name: str, filepath: str):
     without blocking the event loop.
     """
     decoded = unquote(filepath)
-    candidate = await asyncio.to_thread(_resolve_artifact, session_name, decoded)
+    candidate = await asyncio.to_thread(
+        _resolve_artifact, session_name, decoded, folders
+    )
     mime, _ = mimetypes.guess_type(candidate.name)
     return FileResponse(candidate, media_type=mime or "application/octet-stream")
 
@@ -52,31 +73,17 @@ async def get_session_artifact(session_name: str, filepath: str):
 async def get_session_artifact_path(
     session_name: str,
     filepath: str,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, str]:
     """Report the absolute local path of a session artifact.
 
     The desktop shell drags artifacts out of the window as files by this path.
-    Resolution is confined to the request's session namespace.
+    Resolution is confined to the folders open to the caller.
     """
+    if any(c in session_name for c in "/\\:*?[]") or session_name in ("", ".", ".."):
+        raise InvalidRequestError("invalid session name")
     decoded = unquote(filepath)
     candidate = await asyncio.to_thread(
-        _resolve_artifact_path, session_name, decoded, session_dir
+        partial(_resolve_artifact, contained=True), session_name, decoded, folders
     )
     return {"path": str(candidate)}
-
-
-def _resolve_artifact_path(session_name: str, decoded: str, session_dir: Path) -> Path:
-    """Resolve an artifact within an explicit session namespace."""
-    if (
-        not session_name
-        or any(c in session_name for c in "/\\:*?[]")
-        or session_name in (".", "..")
-    ):
-        raise InvalidRequestError("invalid session name")
-    artifacts = resolve_artifacts_dir(session_name, session_dir, isolated=True)
-    try:
-        artifacts.resolve().relative_to(session_dir.resolve())
-    except ValueError:
-        raise InvalidRequestError("path escapes session namespace")
-    return resolve_artifact_file(artifacts, decoded)

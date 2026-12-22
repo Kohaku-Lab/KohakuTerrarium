@@ -15,18 +15,25 @@ from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 
 
 def resolve_artifacts_dir(
-    session_name: str, session_dir: Path, *, isolated: bool = False
+    session_name: str,
+    session_dir: Path,
+    *,
+    isolated: bool = False,
+    partial: bool = True,
 ) -> Path:
     """Return a session's sibling ``.artifacts`` directory.
 
     The directory may exist before the session file is finalized, so direct
-    artifact-directory lookup precedes session-path resolution.
+    artifact-directory lookup precedes session-path resolution. ``isolated``
+    keeps that resolution in ``session_dir``; ``partial=False`` takes exact names.
     """
+    if Path(session_name).name != session_name:
+        raise NotFoundError("session artifacts not found")
     direct = session_dir / f"{session_name}.artifacts"
     if direct.is_dir():
         return direct
     session_path = (
-        resolve_session_path(session_name, session_dir)
+        resolve_session_path(session_name, session_dir, partial=partial)
         if isolated
         else resolve_session_path_default(session_name)
     )

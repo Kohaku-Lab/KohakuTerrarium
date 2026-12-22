@@ -60,7 +60,8 @@ studio}` 加上多節點。e2e 回答一個問題：*系統從頭到尾能跑嗎
   [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
   fail-accumulator pattern 加進現有 journey 裡，不要做成新的
   最上層測試。
-- **三個層級都會在 CI 上完整的 OS × Python 矩陣裡執行。**
+- **單元與整合測試會在 CI 上執行**，涵蓋 Linux、Windows 與 macOS
+  （Python 3.12+）。e2e 層級只在本機執行。
 
 ### 排除項
 
@@ -139,8 +140,9 @@ uv pip install -e ".[dev,browser-use]"
 playwright install chromium
 ```
 
-缺任一個就會 skip；其他啟動失敗則會讓測試失敗。CI 沒有安裝 Playwright，所以在 CI
-上它們會 skip，`browser/driver.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
+缺任一個就會 skip；其他啟動失敗則會讓測試失敗。CI 的
+`test-browser` job 會安裝這兩者，一旦 skip 就算失敗；其他 CI job 會 skip，
+`browser/driver.py` 屬於覆蓋率例外。雖然測試套件會重導 `HOME`，
 這些測試仍會到操作者真正的 home 底下找 Playwright 的瀏覽器快取；要用別的快取請設
 `PLAYWRIGHT_BROWSERS_PATH`，要用特定執行檔（頁面偵測 fixture）請設
 `KT_CHROMIUM_PATH`。

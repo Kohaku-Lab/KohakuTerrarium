@@ -17,8 +17,8 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.live_paths import live_store_entry
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.store import resolve_session_path_default
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.studio.sessions.lifecycle import rename_session
 from kohakuterrarium.studio.sessions.summary.edit import (
@@ -42,6 +42,7 @@ class TitleBody(BaseModel):
 
 async def _with_store(
     service: TerrariumService,
+    folders: SessionFolders,
     session_name: str,
     action: Callable[[Any], Awaitable[dict]],
 ) -> dict:
@@ -53,7 +54,7 @@ async def _with_store(
         if hook is not None:
             await asyncio.to_thread(hook.flush)
         return record
-    path = await asyncio.to_thread(resolve_session_path_default, session_name)
+    path = await asyncio.to_thread(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     store = await asyncio.to_thread(SessionStore, path)
@@ -70,9 +71,10 @@ async def put_summary_text(
     session_name: str,
     body: SummaryTextBody,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     record = await _with_store(
-        service, session_name, lambda store: set_user_summary(store, body.text)
+        service, folders, session_name, lambda store: set_user_summary(store, body.text)
     )
     return {"summary": record}
 
@@ -82,6 +84,7 @@ async def put_title(
     session_name: str,
     body: TitleBody,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Name a session; a running one is renamed live, empty text clears the name."""
     title = " ".join(body.title.split())
@@ -93,7 +96,7 @@ async def put_title(
             await asyncio.to_thread(hook.flush)
         return {"title": title}
     return await _with_store(
-        service, session_name, lambda store: set_title(store, title)
+        service, folders, session_name, lambda store: set_title(store, title)
     )
 
 
@@ -101,6 +104,7 @@ async def put_title(
 async def post_summary_refresh(
     session_name: str,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    record = await _with_store(service, session_name, regenerate)
+    record = await _with_store(service, folders, session_name, regenerate)
     return {"summary": record}

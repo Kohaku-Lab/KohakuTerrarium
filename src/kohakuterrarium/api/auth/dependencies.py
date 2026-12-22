@@ -7,7 +7,7 @@ WebSocket connections, preferring browser sessions over bearer API tokens.
 
 import secrets
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
@@ -35,32 +35,6 @@ def get_auth_config(conn_info: HTTPConnection) -> AuthConfig:
     if isinstance(cached, AuthConfig):
         return cached
     return load_auth_config()
-
-
-def verify_admin_token(
-    request: Request,
-    x_admin_token: str = Header(default=""),
-) -> None:
-    """Require the independent admin secret for configuration mutations.
-
-    An empty configured secret disables this gate; enabled comparisons use constant
-    time and return a distinct challenge from user authentication.
-    """
-    cfg = get_auth_config(request)
-    if not cfg.admin_token_enabled:
-        return  # An empty configured token explicitly disables this gate.
-    if not admin_token_matches(cfg, x_admin_token):
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "error": "admin_required",
-                "message": "admin token required for this operation",
-            },
-            headers={
-                # Distinguish administrative authorization from a user-login challenge.
-                "X-Auth-Required": "admin",
-            },
-        )
 
 
 def admin_token_matches(cfg: AuthConfig, supplied: str) -> bool:
@@ -152,6 +126,66 @@ def refuse_anonymous(conn_info: HTTPConnection, user: User | None) -> None:
         raise login_required_error()
 
 
+def _admin_token_required_error() -> HTTPException:
+    return HTTPException(
+        status_code=401,
+        detail={
+            "error": "admin_required",
+            "message": "admin token required for this operation",
+        },
+        headers={
+            # Distinguish administrative authorization from a user-login challenge.
+            "X-Auth-Required": "admin",
+        },
+    )
+
+
+def _refuse_non_admin(user: User | None) -> None:
+    """Ask an anonymous caller to log in and refuse a user without the admin role."""
+    if user is None:
+        raise login_required_error()
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "admin_only", "message": "admin role required"},
+        )
+
+
+def verify_admin_token(
+    conn_info: HTTPConnection,
+    x_admin_token: str = Header(default=""),
+    user: User | None = Depends(get_optional_user),
+) -> None:
+    """Gate a change of the host's configuration.
+
+    A configured admin token is always required. Without one, a host with user
+    accounts requires the admin role, and a host without accounts is open.
+    """
+    cfg = get_auth_config(conn_info)
+    if cfg.admin_token_enabled:
+        if not admin_token_matches(cfg, x_admin_token):
+            raise _admin_token_required_error()
+    elif cfg.multi_user_enabled:
+        _refuse_non_admin(user)
+
+
+def require_operator(
+    conn_info: HTTPConnection,
+    x_admin_token: str = Header(default=""),
+    user: User | None = Depends(get_optional_user),
+) -> None:
+    """Gate an action on the whole host: the admin role or a valid admin token.
+
+    A host without user accounts is not gated.
+    """
+    cfg = get_auth_config(conn_info)
+    if not cfg.multi_user_enabled or admin_token_matches(cfg, x_admin_token):
+        return
+    if user is not None and user.role != "admin" and cfg.admin_token_enabled:
+        raise _admin_token_required_error()
+    _refuse_non_admin(user)
+
+
 def get_current_user(
     conn_info: HTTPConnection,
     authorization: str | None = Header(default=None),
@@ -182,5 +216,6 @@ __all__ = [
     "get_optional_user",
     "login_required_error",
     "refuse_anonymous",
+    "require_operator",
     "verify_admin_token",
 ]

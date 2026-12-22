@@ -25,7 +25,7 @@ def test_file_symlink_unlink_locks_only_its_own_family(tmp_path, monkeypatch, su
     alias_drive = Path(str(alias) + ".drives")
     alias_drive.write_bytes(b"alias drive")
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
-    monkeypatch.setattr(persistence, "_purge_index_entries", lambda _: None)
+    monkeypatch.setattr(persistence, "_purge_index_entries", lambda *_: None)
     monkeypatch.setattr(persistence._live, "forget", lambda _: None)
     monkeypatch.setattr(persistence.drive_migration_lock, "_MIGRATE_LOCK_TIMEOUT_S", 0)
     original_detach = persistence.detach_file_family
@@ -103,7 +103,7 @@ def test_directory_symlink_does_not_acquire_same_lock_twice(
     monkeypatch.setattr(
         persistence, "all_versions_for_session_default", lambda _: [alias]
     )
-    monkeypatch.setattr(persistence, "_purge_index_entries", lambda _: None)
+    monkeypatch.setattr(persistence, "_purge_index_entries", lambda *_: None)
     monkeypatch.setattr(persistence._live, "forget", lambda _: None)
     monkeypatch.setattr(persistence.drive_migration_lock, "_MIGRATE_LOCK_TIMEOUT_S", 0)
     for suffix, error in (
