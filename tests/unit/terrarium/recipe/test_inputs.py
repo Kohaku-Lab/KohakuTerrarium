@@ -124,8 +124,24 @@ async def test_a_member_can_leave_the_input_of_its_base_out(recipe):
         assert type(engine.get_creature("listener").agent.input) is NoneInput
 
 
+async def test_an_added_member_uses_its_input_only_when_asked(recipe):
+    """A member config joins a running team quietly; a path runs as declared."""
+    path = recipe(_CUSTOM)
+    (member,) = load_terrarium_config(path).creatures
+    async with Terrarium() as engine:
+        quiet = await engine.add_creature(member, creature_id="quiet", start=False)
+        asked = await engine.add_creature(
+            member, creature_id="asked", start=False, io="config"
+        )
+        alone = await engine.add_creature(
+            member.base_dir, creature_id="alone", start=False
+        )
+        assert type(quiet.agent.input) is NoneInput
+        assert [type(c.agent.input).__name__ for c in (asked, alone)] == ["Hook"] * 2
+
+
 async def test_a_server_runs_no_declared_input(recipe):
-    """Studio starts, merges and resumes recipes; its clients are the input."""
+    """Studio starts, merges, extends and resumes teams; its clients are the input."""
     path = recipe(_CUSTOM)
     async with Terrarium() as engine:
         service = LocalTerrariumService(engine)
@@ -147,3 +163,8 @@ async def test_a_server_runs_no_declared_input(recipe):
             service, solo.session_id, config_path=path
         )
         assert type(engine.get_creature(added).agent.input) is NoneInput
+
+        (member,) = load_terrarium_config(path).creatures
+        member.name = member.config_data["name"] = "late"
+        plugged = await lifecycle.add_creature(service, solo.session_id, member)
+        assert type(engine.get_creature(plugged).agent.input) is NoneInput

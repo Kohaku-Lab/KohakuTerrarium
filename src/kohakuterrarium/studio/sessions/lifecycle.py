@@ -818,7 +818,12 @@ async def add_creature(
         if session_id not in {g.graph_id for g in engine.list_graphs()}:
             raise NotFoundError(f"session {session_id!r} not found")
         creature = await engine.add_creature(
-            config, graph=session_id, is_privileged=is_privileged, start=False, pwd=pwd
+            config,
+            graph=session_id,
+            is_privileged=is_privileged,
+            start=False,
+            pwd=pwd,
+            io="none",
         )
         try:
             # The existing graph store is reused, and its config type must be resumable.

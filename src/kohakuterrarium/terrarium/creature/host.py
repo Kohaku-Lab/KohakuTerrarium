@@ -830,7 +830,7 @@ def build_creature(
     pwd: str | None = None,
     llm: Any = None,
     environment: Environment | None = None,
-    io: str = "config",
+    io: str | None = None,
     strict: bool = True,
     tools: list[Any] | None = None,
     plugins: list[Any] | None = None,
@@ -851,7 +851,8 @@ def build_creature(
     - ``CreatureConfig`` — in-recipe creature dict.  Loaded via
       ``build_agent_config(config_data, base_dir)`` then ``Agent(...)``.
 
-    ``io`` selects how much of the config's I/O boots:
+    ``io`` selects how much of the config's I/O boots; the default is
+    ``"none"`` for a ``CreatureConfig`` and ``"config"`` for the others:
 
     - ``"config"`` — the config's input + output run as declared (the
       standalone ``kt run`` path).  A ``CreatureConfig`` whose input
@@ -870,6 +871,8 @@ def build_creature(
 
     ``fallback_llm`` selects the model when neither ``llm`` nor the config does.
     """
+    if io is None:
+        io = "none" if isinstance(config, CreatureConfig) else "config"
     if io not in ("config", "none", "headless"):
         raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
     with package_snapshot():
