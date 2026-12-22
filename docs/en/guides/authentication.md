@@ -212,6 +212,13 @@ Three registration modes:
 LLM keys, profiles, and MCP servers are **shared** (admin manages
 them once).  Sessions and UI prefs are **per-user**.
 
+**Paths in requests.** With accounts on, a user without the admin role or the
+admin token cannot name a path in ``<config_dir>``, the session folder or the
+account database: reading, writing, listing, watching, moving and starting a
+creature there are refused (403 ``host_path_refused``). Allowed are the user's
+own ``users/<user_id>/``, the local project, the default work folder, and reading
+installed packages. The rest of the host's file system stays open to every user.
+
 ## Bootstrap recipe
 
 For a fresh family server:
@@ -281,6 +288,9 @@ What auth does **not** defend against:
   ``auth.db`` (bcrypt hashes; offline crack is the standard cost)
   AND every user's session files.  Auth is an API boundary, not an
   OS boundary.
+- A user whose creature has a shell or file tools without a sandbox, or who
+  opens a creature's terminal: these run as the server's system account and read
+  the same files, other users' folders included.
 - Side-channel attacks (timing, traffic analysis): out of scope.
 
 ## TLS

@@ -9,11 +9,12 @@ import mimetypes
 from pathlib import Path
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import resolve_request_session_dir
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence import store as persistence_store
 from kohakuterrarium.studio.persistence.artifacts import (
     resolve_artifact_file,
@@ -23,27 +24,41 @@ from kohakuterrarium.studio.persistence.artifacts import (
 router = APIRouter()
 
 
-def _resolve_artifact(session_name: str, decoded: str):
-    """Resolve an artifact directory and candidate in one synchronous unit.
-
-    Both operations inspect the filesystem, so grouping them requires only one
-    event-loop-to-worker handoff.
-    """
+def _resolve_artifact(
+    session_name: str, decoded: str, session_dir: Path, shared: bool
+) -> Path:
+    """Find an artifact in the caller's sessions, then in the shared ones if allowed."""
+    try:
+        own = resolve_artifacts_dir(session_name, session_dir, isolated=True)
+        return resolve_artifact_file(own, decoded)
+    except NotFoundError:
+        if not shared:
+            raise
     artifacts = resolve_artifacts_dir(session_name, persistence_store._session_dir())
     return resolve_artifact_file(artifacts, decoded)
 
 
 @router.get("/{session_name}/artifacts/{filepath:path}")
-async def get_session_artifact(session_name: str, filepath: str):
+async def get_session_artifact(
+    session_name: str,
+    filepath: str,
+    request: Request,
+    session_dir: Path = Depends(resolve_request_session_dir),
+    paths: HostPaths = Depends(get_host_paths),
+):
     """Serve a session artifact while enforcing directory containment.
 
     ``filepath`` is relative to ``<session>.artifacts/``. Absolute paths and
     traversal outside that directory are rejected by resolution. Filesystem
     inspection runs in a worker thread, while ``FileResponse`` handles streaming
-    without blocking the event loop.
+    without blocking the event loop. Users of a lab host share one session folder.
     """
     decoded = unquote(filepath)
-    candidate = await asyncio.to_thread(_resolve_artifact, session_name, decoded)
+    lab_host = getattr(request.app.state, "lab_mode", "") == "lab-host"
+    shared = paths.everything or lab_host
+    candidate = await asyncio.to_thread(
+        _resolve_artifact, session_name, decoded, session_dir, shared
+    )
     mime, _ = mimetypes.guess_type(candidate.name)
     return FileResponse(candidate, media_type=mime or "application/octet-stream")
 

@@ -12,6 +12,7 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
@@ -412,7 +413,10 @@ async def list_session_creatures(
 @router.post("/{session_id}/creatures")
 @detachable
 async def add_session_creature(
-    session_id: str, req: CreatureAdd, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    req: CreatureAdd,
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     # A path source becomes base_config so it resolves like a recipe entry;
     # an inline document is the creature's own config data.
@@ -432,6 +436,7 @@ async def add_session_creature(
             )
         data = {**inline, "name": req.name}
     pwd = session_pwd(service, session_id)
+    await asyncio.to_thread(paths.check_values, data, base=Path(pwd) if pwd else None)
     cfg = CreatureConfig(
         name=req.name,
         config_data=data,
