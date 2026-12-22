@@ -3122,11 +3122,13 @@ class TestModulesIntegration:
             assert plugin.state.check_kind == "" and plugin.state.wakes == []
 
             # An interrupted turn pauses its pending wake until the user returns.
+            # The interrupt lands in the slow reply that follows the scheduling call.
             running = asyncio.create_task(agent.inject_input("one more pass"))
-            for _ in range(200):
-                if plugin.state.wakes:
+            for _ in range(1000):
+                if agent.llm.call_count == settled + 2:
                     break
                 await asyncio.sleep(0.01)
+            assert agent.llm.call_count == settled + 2
             assert [wake.note for wake in plugin.state.wakes] == ["second look"]
             agent.interrupt()
             _, interrupted = await _turn_end()
