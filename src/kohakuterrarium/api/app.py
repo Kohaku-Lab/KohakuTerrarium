@@ -46,6 +46,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
@@ -446,10 +447,11 @@ async def lab_transport_error_handler(
     request: Request, exc: TimeoutError
 ) -> JSONResponse:
     """Map Laboratory transport failures onto gateway statuses: a
-    worker that vanished mid-request is 502, a deadline expiry 504 —
-    neither is an internal server error."""
+    worker that vanished mid-request or lacks the service is 502, a
+    deadline expiry 504 — neither is an internal server error."""
     _ = request
-    status = 502 if isinstance(exc, RequestAbortedError) else 504
+    answered = isinstance(exc, (RequestAbortedError, ServiceNotAvailableError))
+    status = 502 if answered else 504
     return JSONResponse(
         status_code=status,
         content={"detail": str(exc) or type(exc).__name__},
@@ -584,6 +586,7 @@ def create_app(
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER],
     )
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).

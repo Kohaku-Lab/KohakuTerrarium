@@ -20,6 +20,7 @@ from kohakuterrarium.laboratory._internal.addressing import AddressDirectory
 from kohakuterrarium.laboratory._internal.app.app import (
     AppMessageError,
     ExtensionHandler,
+    answer_not_available,
     build_app_envelope,
     new_request_id,
     parse_app_envelope,
@@ -29,6 +30,7 @@ from kohakuterrarium.laboratory._internal.auth import TokenAuth
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestTimeoutError,
+    checked_reply,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
     BackpressureError,
@@ -258,7 +260,11 @@ class HostEngine:
         body: Any = None,
         timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
     ) -> Any:
-        """Send a host-originated APP request and await its response."""
+        """Send a host-originated APP request and await its response.
+
+        Raises as :meth:`ClientConnector.request` does, and ``KeyError`` for a
+        node that is not connected.
+        """
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
         request_id = new_request_id()
@@ -276,7 +282,8 @@ class HostEngine:
         )
         try:
             await self._route_send(env)
-            return await asyncio.wait_for(future, timeout=timeout)
+            reply = await asyncio.wait_for(future, timeout=timeout)
+            return checked_reply(reply, to_node=to_node, namespace=namespace, type=type)
         except asyncio.TimeoutError as exc:
             # Preserve aborted-request subtypes caught through TimeoutError.
             if isinstance(exc, RequestTimeoutError):
@@ -743,7 +750,9 @@ class HostEngine:
                 sender.client_id,
                 msg.namespace,
             )
-            return
+            if msg.request_id is None:
+                return
+            handler = answer_not_available
         # Run handlers separately so nested requests can receive responses on this read loop.
         asyncio.create_task(
             self._run_handler_and_reply(msg, handler),

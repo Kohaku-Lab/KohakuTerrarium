@@ -41,6 +41,7 @@ from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
 from kohakuterrarium.session.history.raw import UserMessageSelector
@@ -1018,11 +1019,11 @@ class RemoteTerrariumService(
         failure (and possibly retried) — best-effort interrupt the
         creature so the orphaned mutation cannot land. A dead link
         (``RequestAbortedError``) skips the interrupt: nothing to send
-        it over.
+        it over. So does a worker without the operation: nothing runs there.
         """
         try:
             return await self._req(type_, body, timeout=TURN_REQUEST_TIMEOUT)
-        except RequestAbortedError:
+        except (RequestAbortedError, ServiceNotAvailableError):
             raise
         except RequestTimeoutError:
             creature_id = body.get("creature_id")

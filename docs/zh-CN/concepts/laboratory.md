@@ -166,6 +166,12 @@ APP 携带命名空间（例如 `terrarium.runtime`、`studio.identity`、
 msgpack body。两端按命名空间注册 *扩展处理器*；分发表是它们唯
 一需要达成一致的东西。
 
+如果请求的命名空间或 type 在接收方不存在，接收方会立即答复，调用方得到
+`ServiceNotAvailableError`（HTTP 502）。这个答复不会被记住：稍后才注册的处理器
+可以处理下一个请求。没有 request id 的消息永远不会得到答复。`GET /api/nodes`
+会在工作节点的 `unreachable` 状态旁给出原因；`GET /api/sessions/active` 的响应头
+`X-KT-Unanswered-Nodes` 会列出没有答复的工作节点，它们的会话按最后已知的状态显示。
+
 ## 透明化目标 1：Studio 只看到一套系统
 
 Studio 永远不知道某个生物是跑在进程内、还是远端机器上。

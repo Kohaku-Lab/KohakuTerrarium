@@ -198,7 +198,7 @@ class TestSessionMirrorWriter:
                 in_reply_to=None,
             )
             out = await writer._dispatch(msg)
-            assert out is None
+            assert out["error"]["kind"] == "unknown_type"
             # No store opened.
             assert "s" not in writer._stores
         finally:

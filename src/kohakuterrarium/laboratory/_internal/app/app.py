@@ -110,6 +110,27 @@ def parse_app_envelope(env: Envelope) -> AppMessage:
     )
 
 
+# Error kinds of a reply that says the receiver has no such service or operation.
+NOT_AVAILABLE_KINDS = frozenset({"not_available", "unknown_type"})
+
+
+async def answer_not_available(msg: AppMessage) -> dict[str, Any]:
+    """Handle a message for a namespace that nothing is registered for."""
+    return {
+        "error": {
+            "kind": "not_available",
+            "message": f"service {msg.namespace!r} is not available here",
+        }
+    }
+
+
+def not_available_kind(reply: Any) -> str:
+    """The kind of a reply from a receiver without the service, else empty."""
+    error = reply.get("error") if isinstance(reply, dict) else None
+    kind = error.get("kind") if isinstance(error, dict) else None
+    return kind if isinstance(kind, str) and kind in NOT_AVAILABLE_KINDS else ""
+
+
 def new_request_id() -> str:
     """Generate a fresh request correlation id."""
     return uuid.uuid4().hex
@@ -120,7 +141,10 @@ __all__ = [
     "AppMessageError",
     "ExtensionHandler",
     "ExtensionNotFoundError",
+    "NOT_AVAILABLE_KINDS",
+    "answer_not_available",
     "build_app_envelope",
     "new_request_id",
+    "not_available_kind",
     "parse_app_envelope",
 ]

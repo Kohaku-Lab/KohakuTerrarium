@@ -467,10 +467,15 @@ class SessionMirrorWriter:
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: withdraw failed for %s", session_id)
 
-    async def _dispatch(self, msg: AppMessage) -> None:
+    async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
         if msg.type not in ("meta", "event", "withdraw"):
-            return None
+            return {
+                "error": {
+                    "kind": "unknown_type",
+                    "message": f"unsupported {NAMESPACE} type: {msg.type!r}",
+                }
+            }
         session_id = body.get("session_id")
         if not _is_file_name(session_id):
             logger.warning(

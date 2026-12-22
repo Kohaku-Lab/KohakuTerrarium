@@ -50,7 +50,10 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
-from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.client import (
+    ClientConnector,
+    ServiceNotAvailableError,
+)
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.adapters import (
@@ -1263,8 +1266,8 @@ class TestTerrariumBroadcastAdapter:
                 assert (gid, "chat") not in adapter._subs
 
                 # An unknown verb is rejected by name.
-                resp = await call(host, "bogus", where)
-                assert resp["error"]["kind"] == "unknown_type"
+                with pytest.raises(ServiceNotAvailableError, match="broadcast/bogus"):
+                    await call(host, "bogus", where)
             finally:
                 await peer_client.stop()
                 await client.stop()

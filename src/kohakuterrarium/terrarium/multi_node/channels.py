@@ -15,6 +15,7 @@ Free functions keep cluster fan-out and merge logic separate from the
 
 from typing import Any
 
+from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
@@ -88,8 +89,11 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     # No cluster grouping known yet — fall back to the "ask each worker,
     # first hit wins" behaviour.  Keeps an unknown graph_id (no engine
     # hosts it) returning ``()`` rather than raising.
-    for svc in service._remotes.values():
-        r = await svc.list_channels(graph_id)
+    for svc in list(service._remotes.values()):
+        try:
+            r = await svc.list_channels(graph_id)
+        except ServiceNotAvailableError:
+            continue
         if r:
             return r
     return ()

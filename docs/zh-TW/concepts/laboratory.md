@@ -165,6 +165,12 @@ APP 帶著 namespace（例如 `terrarium.runtime`、`studio.identity`、
 msgpack body。兩端各自註冊 namespace 的*擴充 handler*；雙方唯一
 要達成共識的就是 dispatch 表。
 
+如果請求的 namespace 或 type 在接收方不存在，接收方會立即回覆，呼叫方得到
+`ServiceNotAvailableError`（HTTP 502）。這個回覆不會被記住：稍後才註冊的 handler
+可以處理下一個請求。沒有 request id 的訊息永遠不會得到回覆。`GET /api/nodes`
+會在 worker 的 `unreachable` 狀態旁給出原因；`GET /api/sessions/active` 的回應標頭
+`X-KT-Unanswered-Nodes` 會列出沒有回覆的 worker，它們的工作階段依最後已知的狀態顯示。
+
 ## 透明化目標 1：Studio 看到單一系統
 
 Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
