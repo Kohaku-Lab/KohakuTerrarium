@@ -139,9 +139,9 @@ async function start() {
   try {
     const active = hosts.activeHost
     const headers = { "Content-Type": "application/json" }
-    if (active && active.token) {
-      headers.Authorization = `Bearer ${active.token}`
-    }
+    if (active?.token) headers["X-KT-Host-Token"] = active.token
+    if (active?.adminToken) headers["X-Admin-Token"] = active.adminToken
+    if (active?.userToken) headers.Authorization = `Bearer ${active.userToken}`
     const resp = await fetch(buildLoginUrl(), {
       method: "POST",
       headers,
