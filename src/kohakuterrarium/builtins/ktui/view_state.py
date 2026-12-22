@@ -10,7 +10,7 @@ from kohakutui.ui import Node
 
 @dataclass
 class Usage:
-    """Token and context figures for the footer."""
+    """Token and context figures of a conversation."""
 
     model: str = ""
     tokens_in: int = 0

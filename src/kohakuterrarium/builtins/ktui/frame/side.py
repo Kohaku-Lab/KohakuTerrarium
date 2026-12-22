@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Node, Pane, Text, Tree
 
 from kohakuterrarium.builtins.ktui.format import clock, one_line
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, SIDE
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON, Step, Trace
 
@@ -32,6 +33,7 @@ class Side:
 
     def build(self) -> None:
         spec = Pane(side="right", min=MIN_WIDTH[SIDE], title="Running", hidden=True)
+        spec.background = FRAME
         self.pane = self.shell.app.panels.add(spec)
         self._nothing = self.pane.add(Text(NOTHING, tone="faint"))
         self.tree = self.pane.add(Tree(items=[]))

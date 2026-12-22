@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     model_rows,
     provider_rows,
 )
+from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.models import model_id, model_items, selector_of
 from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
 from kohakuterrarium.llm.profiles.api_keys import (
@@ -323,7 +324,7 @@ class Settings:
             if name:
                 self.shell.app.notify(f"unknown theme {name!r}", "error")
             return
-        self.shell.app.set_theme(name)
+        paint(self.shell.app, name)
         self.shell.config.theme = name
         self.shell.config.save()
         self.shell.app.notify(f"theme: {name}", "success")

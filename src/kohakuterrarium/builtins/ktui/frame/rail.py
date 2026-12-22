@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Node, Pane, TabStrip, Tree
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.work.items import running
@@ -32,9 +33,11 @@ class Rail:
     def build(self) -> None:
         app = self.shell.app
         spec = Pane(side="left", min=MIN_WIDTH[RAIL], title="Chats", hidden=True)
+        spec.background = FRAME
         self.pane = app.panels.add(spec)
         self.tree = self.pane.add(Tree(items=[]))
-        self.strip = app.bottom.add(TabStrip(tabs=[]), index=0)
+        strip = TabStrip(tabs=[], look="page", background=FRAME)
+        self.strip = app.bottom.add(strip, index=0)
         self.strip.update(hidden=True)
 
     def lay_out(self, column: dict | None, tabs: bool) -> None:
@@ -98,7 +101,11 @@ class Rail:
             if entries:
                 items.append({"label": title, "value": HEAD + title, "tone": "faint"})
             for e in entries:
-                items.append(row(e, e.action, cells, e.action == at, LEAST))
+                item = row(e, e.action, cells, e.action == at, LEAST)
+                if title == "creatures":
+                    # the mark says how it is; its name is a name
+                    item["icon_tone"] = item.pop("tone")
+                items.append(item)
         tabs = [_tab(e) for e in creatures] + [_tab(e, "#") for e in channels]
         drawn = (items, tabs, at)
         if drawn == self._drawn:

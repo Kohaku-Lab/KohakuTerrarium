@@ -14,7 +14,8 @@ def key_line(state: KeyState, width: int) -> tuple[str, str]:
     left: list[str] = []
     right: list[str] = []
     for key in KEYS:
-        word = key.hint(state) if key.hint is not None else ""
+        here = key.hint is not None and key.page in ("", state.page)
+        word = key.hint(state) if here else ""
         if word:
             (right if key.right else left).append(f"{key.show} {word}")
     end = _fit(right, width // 2)

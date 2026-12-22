@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Component, Node, Pane, Text, Tree
 
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow, list_columns
 from kohakuterrarium.builtins.ktui.palette.entry import Entry, row
 
@@ -14,8 +15,9 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 HEAD = "head:"
-# the tab strip above and the key line below a list
-AROUND = 2
+# the tab strip above and the key line below a list; in the conversation's place also the
+# blank line over the key line
+AROUND, AROUND_NARROW = 2, 3
 # a head and the blank line below it
 HEAD_ROWS = 2
 
@@ -94,7 +96,9 @@ class ListDetail:
         if self._pane is not None:
             return
         app = self.shell.app
-        self._pane = app.panels.add(Pane(side="left", min=30, width=40))
+        self._pane = app.panels.add(
+            Pane(side="left", min=30, width=40, background=FRAME)
+        )
         self._list_doc = app.add_document()
         if self._head is not None:
             self._heads = [n.add(self._head) for n in (self._pane, self._list_doc)]
@@ -132,8 +136,9 @@ class ListDetail:
                     # its background may have the tone's own colour
                     item["tone"] = None
                 items.append(item)
-        above = HEAD_ROWS if self._head is not None else 0
-        height = max(3, self.shell.size[1] - AROUND - above)
+        around = AROUND_NARROW if self.narrow else AROUND
+        around += HEAD_ROWS if self._head is not None else 0
+        height = max(3, self.shell.size[1] - around)
         drawn = (items, at, height, self.narrow)
         if drawn != self._drawn:
             self._drawn = drawn

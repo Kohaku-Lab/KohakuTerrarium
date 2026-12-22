@@ -20,6 +20,7 @@ from kohakutui.ui import Card, Node, TabStrip
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.rail import Rail
 from kohakuterrarium.builtins.ktui.frame.side import Side
 from kohakuterrarium.builtins.ktui.frame.widths import (
@@ -75,7 +76,10 @@ class Chrome:
     def build(self) -> None:
         self.rail.build()
         self.side.build()
-        self.tabs = self.shell.app.head.add(TabStrip(tabs=self._page_tabs(), active=0))
+        strip = TabStrip(
+            tabs=self._page_tabs(), active=0, look="page", background=FRAME
+        )
+        self.tabs = self.shell.app.head.add(strip)
         self.lay_out()
         self.refresh()
 
@@ -317,15 +321,15 @@ class Chrome:
 
     def clear_below(self, cleared: bool) -> None:
         """The rows under the input box make room for the palette, and come back."""
-        for node in (self.shell.active, self.shell.footer):
-            if node is not None and self.page == CHAT:
-                node.update(hidden=cleared)
+        active = self.shell.active
+        if active is not None and self.page == CHAT:
+            active.update(hidden=cleared)
 
     def _chat_input(self, shown: bool) -> None:
         shell = self.shell
         self._typing = shown
         self.lay_out()
-        for node in (shell.composer, shell.active, shell.footer):
+        for node in (shell.composer, shell.active):
             if node is not None:
                 node.update(hidden=not shown)
         if shown and shell.composer is not None:

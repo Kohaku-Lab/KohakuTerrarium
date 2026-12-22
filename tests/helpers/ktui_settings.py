@@ -154,7 +154,9 @@ class Shell:
         self.page = SettingsPage(self)
         self.page.frame = Frame()
         self.chrome = SimpleNamespace(
-            pages=SimpleNamespace(settings=self.page), page="settings", go=self.page.show
+            pages=SimpleNamespace(settings=self.page),
+            page="settings",
+            go=self.page.show,
         )
 
     @property
@@ -162,7 +164,9 @@ class Shell:
         return self.entries[self.focus_id]
 
     def host(self, creature):
-        usage = SimpleNamespace(model=model_id(creature.agent), tokens_in=0, tokens_out=0)
+        usage = SimpleNamespace(
+            model=model_id(creature.agent), tokens_in=0, tokens_out=0
+        )
         view = SimpleNamespace(name=creature.name, usage=usage)
         self.entries[creature.creature_id] = SimpleNamespace(
             creature=creature, agent=creature.agent, view=view

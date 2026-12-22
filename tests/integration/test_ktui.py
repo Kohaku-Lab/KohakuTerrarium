@@ -17,6 +17,7 @@ import httpx
 import pytest
 import uvicorn
 from kohakutui import App
+from rich.cells import cell_len
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
@@ -128,15 +129,18 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     def said() -> str:
         """The row above the input (above the tabs, where there are some)."""
         rows, y = app.screen(), box()[0]
-        return rows[y - 1 - ("│ #review" in rows[y - 1])].rpartition("│ ")[2].strip()
+        return rows[y - 1 - ("#review" in rows[y - 1])].rpartition("│ ")[2].strip()
 
     out = shell.focused.output
     for columns in (80, 99, 100, 120, 159, 160, 200):
         await resize(columns)
         before = box()
-        rail, tabs = "creatures" in screen(), "│ #review" in app.screen()[before[0] - 1]
+        rail, tabs = "creatures" in screen(), "#review" in app.screen()[before[0] - 1]
         assert (rail, tabs) == (columns >= 100, columns < 100), columns
         assert ("nothing runs" in screen()) == (columns >= 160), columns
+        # the box says whose it is, unless the tabs above it do
+        border = app.screen()[before[0]][before[1] :]
+        assert (shell.focused.view.name in border) == rail, columns
         assert not said().replace("│", ""), "a row is kept free"
         await out.on_processing_start()
         md = {"job_id": f"w{columns}", "task": "look around", "background": True}
@@ -196,6 +200,52 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the chat")
     await resize(100)
+
+
+def _areas(app: App, color: str | None = None) -> list[set[tuple[int, int]]]:
+    """The connected areas with ``color`` behind them (any colour without one)."""
+    app.sync()
+    left = set()
+    for y, row in enumerate(app.screen_cells()):
+        at = 0
+        for symbols, _, bg, _ in row:
+            for x in range(at, at := at + cell_len(symbols)):
+                if bg and color in (None, bg):
+                    left.add((x, y))
+    areas = []
+    while left:
+        area, edge = set(), [left.pop()]
+        while edge:
+            x, y = edge.pop()
+            area.add((x, y))
+            near = {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} & left
+            left -= near
+            edge.extend(near)
+        areas.append(area)
+    return areas
+
+
+async def _one_area_has_the_keys(shell: KtuiShell, app: App) -> None:
+    """Every page, wherever tab goes on it: violet is behind one thing, behind none while text
+    is typed. In the terminal's own colours nothing else has a background."""
+    pages = ("chat", "graph", "work", "debug", "settings")
+    for theme, violet in (("kohaku-dark", "#312a7a"), ("terminal", None)):
+        await _type(app, f"/theme {theme}")
+        for columns in (80, 120, 200):
+            app.inject({"resize": (columns, 30)})
+            await _until(lambda: shell.size[0] == columns, f"{columns} columns")
+            for number, page in enumerate(pages, 1):
+                app.inject({"key": f"alt+{number}"})
+                await _until(lambda: shell.chrome.page == page, page)
+                for step in range(4):
+                    await asyncio.sleep(0.05)
+                    # the chat: the input, the pages' tabs, the conversations, the input
+                    typing = page == "chat" and step in (0, 3)
+                    lit = len(_areas(app, violet))
+                    assert lit == (0 if typing else 1), (theme, columns, page, step)
+                    app.inject({"key": "tab"})
+            app.inject({"key": "alt+1"})
+            await _until(lambda: shell.chrome.page == "chat", "chat")
 
 
 async def _read_records(shell: KtuiShell, app: App) -> None:
@@ -1313,6 +1363,7 @@ class TestKtuiWorkflow:
             )
 
             await _same_place_whatever_runs(shell, app)
+            await _one_area_has_the_keys(shell, app)
 
             # /resume: a session is found by words said in it, and takes this one's place
             sessions = tmp_path / "sessions"

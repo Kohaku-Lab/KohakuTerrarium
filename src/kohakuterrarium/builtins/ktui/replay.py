@@ -2,7 +2,7 @@
 
 Only the live branch is shown (after a regenerate or an edit), text of one turn becomes one
 assistant message, and tool calls wait for their results so each lands as one sealed cell.
-Token usage and the context limit are restored for the footer.
+Token usage and the context limit are restored too.
 """
 
 from typing import TYPE_CHECKING, Any

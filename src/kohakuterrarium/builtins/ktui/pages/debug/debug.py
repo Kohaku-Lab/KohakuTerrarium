@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import KV, Code, Picker, TabStrip, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import record_columns
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.logtail import LogTail
@@ -55,7 +56,8 @@ class DebugPage:
     def __init__(self, shell: "KtuiShell", logs: LogTail):
         self.shell = shell
         self.logs = logs
-        self.frame = ListDetail(shell, record_columns, TabStrip(tabs=_tabs(), active=0))
+        views = TabStrip(tabs=_tabs(), active=0, look="page", background=FRAME)
+        self.frame = ListDetail(shell, record_columns, views)
         self.view = LOGS
         self.target = ""
         # the record each view is on; none: the newest, also when newer ones come

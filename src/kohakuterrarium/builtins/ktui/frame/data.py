@@ -9,7 +9,6 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
 )
 from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.remote_drives import drive_service
-from kohakuterrarium.builtins.ktui.trace import board_label
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.utils.logging import get_logger
 
@@ -56,8 +55,10 @@ def running_traces(shell: "KtuiShell") -> list[dict]:
     """Running sub-agents, the newest of each creature first."""
     return [
         {
-            "label": one_line(board_label(trace), 60),
+            "label": trace.name,
+            "icon": "◆",
             "tone": "info",
+            "detail": one_line(trace.task, 60),
             "value": f"trace:{cid}:{trace.job_id}",
         }
         for cid, entry in shell.entries.items()

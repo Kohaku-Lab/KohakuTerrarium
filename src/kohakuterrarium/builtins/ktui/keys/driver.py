@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Footer, Node, Picker, Text
 
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, escape
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.stack import BASE, CHAT
@@ -42,7 +43,7 @@ class Keys:
         app = self.shell.app
         for chord, action in bindings().items():
             app.bind(chord, action)
-        self.line = app.bottom.add(Footer())
+        self.line = app.bottom.add(Footer(background=FRAME))
         self.warning = app.bottom.add(Text("", tone="attention", bold=True))
         self.warning.update(hidden=True)
 

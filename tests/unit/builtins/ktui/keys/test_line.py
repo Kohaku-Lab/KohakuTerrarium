@@ -1,7 +1,12 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.line`."""
 
+import inspect
+import re
+
+import pytest
 from rich.cells import cell_len
 
+from kohakuterrarium.builtins.ktui.keys import table
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
 
@@ -56,8 +61,18 @@ def test_the_work_page_names_what_its_entry_can():
     assert "enter read" in _line(can=frozenset({"read"}), **work)
     assert "stop" not in _line(can=frozenset({"stop"}), dialog=True, **work)
     graph = {"page": "graph", "opened": True}
-    assert _line(can=frozenset({"halt"}), **graph).startswith("t stop   ↑↓ pick")
-    assert _line(can=frozenset({"wake"}), **graph).startswith("t start   ↑↓ pick")
+    assert _line(can=frozenset({"stop"}), **graph).startswith("t stop   ↑↓ pick")
+    assert _line(can=frozenset({"start"}), **graph).startswith("t start   ↑↓ pick")
+
+
+@pytest.mark.parametrize("page", ["graph", "work", "debug", "settings"])
+def test_a_page_names_no_key_of_another_page_and_none_twice(page):
+    every = frozenset(re.findall(r'_can\("(\w+)"', inspect.getsource(table)))
+    assert len(every) > 10
+    left = key_line(KeyState(page=page, opened=True, can=every), 1000)[0].split("   ")
+    letters = [entry.split()[0] for entry in left if len(entry.split()[0]) == 1]
+    assert len(letters) == len(set(letters)) and letters
+    assert set(letters) <= table.page_bindings(page).keys()
 
 
 def test_the_palette_names_its_keys_and_hides_the_others():

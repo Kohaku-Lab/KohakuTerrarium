@@ -1,6 +1,6 @@
 """The ktui shell: one kohakutui app driving every creature of a running engine.
 
-The shell owns the app, the composer, the active-items row and the footer, and consumes the
+The shell owns the app, the composer and the active-items row, and consumes the
 app's events on KT's own asyncio loop, so outputs, input and dialogs never need locks. Every
 creature gets a :class:`KtuiOutput` and a :class:`CreatureView`; one creature holds the inline
 view at a time (the others buffer, see ``view.py``). Messages typed while the agent works are
@@ -16,22 +16,22 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakutui import App, Event
-from kohakutui.ui import Button, Component, Composer, Footer, Node
+from kohakutui.ui import Button, Component, Composer, Node
 
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.format import tokens
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.builtins.ktui.forms import Forms
+from kohakuterrarium.builtins.ktui.frame.look import paint
+from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
@@ -69,12 +69,6 @@ class Entry:
         return self.creature.agent
 
 
-def _cost(usage: Any) -> str:
-    """The estimated spend of this conversation (models with a known price)."""
-    cost = estimate(usage.model, usage.tokens_in, usage.cached, usage.tokens_out)
-    return f"~${cost:.3f}" if cost else ""
-
-
 class KtuiShell(ShellInput):
     """Runs until ``/exit``, a second ctrl+c with nothing to stop, or the app stopping."""
 
@@ -84,9 +78,7 @@ class KtuiShell(ShellInput):
         self.engine = engine
         self.config = config
         mode = "fullscreen" if config.renderer == "fullscreen" else "inline"
-        self.app = app or App(
-            mode=mode, interrupt="event", theme=config.theme, links=config.links
-        )
+        self.app = app or App(mode=mode, interrupt="event", links=config.links)
         self.mode = mode
         self.entries: dict[str, Entry] = {}
         self.focus_id = focus_id
@@ -108,9 +100,9 @@ class KtuiShell(ShellInput):
         # what was typed in earlier runs, by the creature ktui starts on
         self.history: PromptHistory | None = None
         self.composer: Node | None = None
-        self.footer: Node | None = None
         self.active: Node | None = None
-        self._shown: tuple[str, str, str] = ("", "", "")
+        self._shown: tuple[str, str] = ("", "")
+        self._active: list[str] = []
         self._tasks: set[asyncio.Task] = set()
         # turns started from here run to completion or interrupt, never get cancelled by us
         self._turns: set[asyncio.Task] = set()
@@ -276,6 +268,7 @@ class KtuiShell(ShellInput):
     async def run(self, resume_events: list[dict] | None = None) -> None:
         """Takes the terminal, replays ``resume_events`` into the focus view, serves events."""
         self.app.start()
+        paint(self.app, self.config.theme)
         try:
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
@@ -336,7 +329,6 @@ class KtuiShell(ShellInput):
                 modes=[{"prefix": "!", "label": "shell command"}],
             )
         )
-        self.footer = app.bottom.add(Footer())
         self.keys.build()
         self.chrome.build()
         self.refresh()
@@ -514,44 +506,41 @@ class KtuiShell(ShellInput):
             # the callers go on from here
             await asyncio.sleep(0)
 
-    # -- footer and active row ------------------------------------------
+    # -- the input's border and the active row --------------------------
+
+    def _border(self) -> tuple[str, str]:
+        """Whose conversation the input is in, and what answers there."""
+        view, channel = self.focused.view, self.chrome.channel
+        name = f"#{channel.name}" if channel is not None else view.name
+        if self.mode == "fullscreen" and is_narrow(self.size[0]):
+            # the tabs above the input name it
+            name = ""
+        if channel is not None:
+            return name, "you send as human"
+        pct = view.usage.context_pct()
+        model = view.usage.model.rpartition("/")[2]
+        parts = (model, f"ctx {pct}%" if pct is not None else "")
+        return name, " · ".join(p for p in parts if p)
 
     def refresh(self) -> None:
-        """Redraws the footer, the active-items row and the full-screen chrome when changed."""
-        if self.footer is None or not self.entries:
+        """Redraws the input's border, the active-items row and the full-screen chrome when
+        changed."""
+        if self.composer is None or not self.entries:
             return
         self.composing.follow_conversation()
         self.chrome.refresh()
         self.keys.refresh()
         self.attention.update()
-        view = self.focused.view
-        usage = view.usage
-        left = f"{view.name} · {usage.model}" if usage.model else view.name
-        channel = self.chrome.channel
-        if channel is not None:
-            left = f"#{channel.name} · you send as human"
-        pct = usage.context_pct()
-        right = " · ".join(
-            part
-            for part in (
-                f"ctx {pct}%" if pct is not None else "",
-                (
-                    f"in {tokens(usage.tokens_in)} (cache {tokens(usage.cached)}) out {tokens(usage.tokens_out)}"
-                    if usage.tokens_in or usage.tokens_out
-                    else ""
-                ),
-                _cost(usage),
-            )
-            if part
-        )
+        border = self._border()
+        if border != self._shown:
+            self._shown = border
+            self.composer.update(title=border[0] or None, title_right=border[1] or None)
         # full screen has the rail and the Work page for these
         segments = self.board.segments() if self.mode == "inline" else []
-        active = " · ".join(seg["label"] for seg in segments)
-        if (left, right, active) == self._shown:
+        active = [seg["label"] for seg in segments]
+        if active == self._active:
             return
-        self._shown = (left, right, active)
-        self.footer.update(left=left, right=right)
-
+        self._active = active
         hint = "  ←→ choose · enter opens · ↑ back to the input"
         if segments and self.active is None:
             self.active = self.app.bottom.add(

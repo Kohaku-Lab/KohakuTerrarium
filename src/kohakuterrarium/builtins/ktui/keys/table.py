@@ -168,7 +168,7 @@ KEYS = (
         "stop the creature, or start it again",
         GRAPH,
         (("t", "graph_switch"),),
-        lambda s: _can("halt", "stop")(s) or _can("wake", "start")(s),
+        lambda s: _can("stop", "stop")(s) or _can("start", "start")(s),
         page="graph",
     ),
     Key(

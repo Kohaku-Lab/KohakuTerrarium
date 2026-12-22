@@ -14,6 +14,7 @@ from kohakutui.ui import Button, Field, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate, interpolate
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
+from kohakuterrarium.builtins.ktui.frame.look import FIELD
 from kohakuterrarium.builtins.ktui.ui_values import number, text, value
 
 CONTROLS = {
@@ -68,6 +69,8 @@ def control(slot: Any, node: dict, scope: dict) -> None:
         placeholder=text(node.get("placeholder"), scope) or None,
         disabled=not ui.live,
     )
+    if ui.live and kind in ("text", "date"):
+        spec.background = FIELD
     drawn = slot.add(spec)
     if ui.live and isinstance(name, str):
         ui.bind(drawn.node, name)
