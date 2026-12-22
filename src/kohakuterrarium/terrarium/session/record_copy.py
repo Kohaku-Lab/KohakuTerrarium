@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from shutil import copy2
 from typing import Any
 
 from kohakuterrarium.modules.plugin.base import plugin_state_prefix
@@ -13,7 +14,7 @@ from kohakuterrarium.session.store.events.counters import (
     MAX_EVENT_ID_KEY,
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
-from kohakuterrarium.session.store.fork import copy_artifacts
+from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -66,7 +67,7 @@ def copy_records(
         ("sub-agent runs", lambda: _copy_subagents(src, dst, names)),
         ("jobs", lambda: _copy_jobs(src, dst)),
         ("turn rollups", lambda: _copy_rollups(src, dst, names)),
-        ("artifacts", lambda: copy_artifacts(Path(src.path), Path(dst.path))),
+        ("artifacts", lambda: _copy_artifacts(src, dst)),
     )
     for what, copy in parts:
         try:
@@ -301,3 +302,17 @@ def _copy_rollups(src: SessionStore, dst: SessionStore, names: list[str]) -> Non
         if key not in present or key_text(key).rpartition(":turn:")[0] in names
     ]
     copy_rows(src.turn_rollup, dst.turn_rollup, wanted, what="turn rollup")
+
+
+def _copy_artifacts(src: SessionStore, dst: SessionStore) -> None:
+    """Copy every artifact file whose relative path ``dst`` does not use."""
+    path = Path(src.path)
+    root = path.parent / f"{path.stem}.artifacts"
+    if not root.is_dir():
+        return
+    into = artifacts_dir_for(Path(dst.path))
+    for item in root.rglob("*"):
+        target = into / item.relative_to(root)
+        if item.is_file() and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            copy2(item, target)

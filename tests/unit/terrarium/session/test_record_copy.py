@@ -171,7 +171,11 @@ class TestJobsRollupsArtifacts:
     def test_artifact_files_follow(self, stores):
         src, dst = stores
         src.write_artifact("shots/one.png", b"pixels")
+        src.write_artifact("shots/both.png", b"from src")
+        # The destination already has this folder and one of its files.
+        dst.write_artifact("shots/both.png", b"from dst")
         _copy(src, dst, ["alice"])
+        assert (dst.artifacts_dir / "shots" / "both.png").read_bytes() == b"from dst"
         assert (dst.artifacts_dir / "shots" / "one.png").read_bytes() == b"pixels"
 
     def test_one_failing_part_does_not_stop_the_others(self, stores, monkeypatch):
