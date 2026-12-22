@@ -1,7 +1,7 @@
 """Event identity, counters, buffering and subscription for ``SessionStore``."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
@@ -144,6 +144,54 @@ class EventAppendMixin:
         self.publish_event(key, data)
         self._flush.appended()
         return key, event_id
+
+    def append_events(
+        self,
+        agent: str,
+        rows: Sequence[dict],
+        *,
+        translate: Callable[[dict], dict] = dict,
+        placed: Callable[[dict, int], None] | None = None,
+    ) -> int:
+        """Append events recorded in another log as one commit. Returns the count.
+
+        Each row keeps its fields and gets a new ``event_id``. ``translate``
+        returns the copy to store, and ``placed(row, event_id)`` is called
+        before the next row is translated, so later rows can refer to it.
+        """
+        if self._flush is None:
+            raise PermissionError(f"Session store is read-only: {self._path}")
+        written: list[tuple[str, dict]] = []
+        with self._flush.lock:
+            first = max(self.global_max_event_id, self._id_floor)
+            self._reserve_through(first + len(rows))
+            for row in rows:
+                data = translate(row)
+                data.pop("event_id", None)
+                key, event_id = self._buffer_event(
+                    agent,
+                    data.pop("type", "event"),
+                    data,
+                    turn_index=data.get("turn_index"),
+                    spawned_in_turn=None,
+                    branch_id=None,
+                    parent_branch_path=None,
+                )
+                written.append((key, data))
+                if placed is not None:
+                    placed(row, event_id)
+            self._flush.flush()
+        for key, data in written:
+            self.publish_event(key, data)
+        return len(written)
+
+    def event_ends(self) -> dict[str, int]:
+        """Commit buffered rows; return each namespace's next sequence number."""
+        if self._flush is None:
+            return dict(self._event_seq)
+        with self._flush.lock:
+            self._flush.flush()
+            return dict(self._event_seq)
 
     def publish_event(self, key: str, data: dict) -> None:
         """Notify subscribers of an event already written to the store."""
