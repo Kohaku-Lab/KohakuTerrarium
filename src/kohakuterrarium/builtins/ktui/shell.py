@@ -50,8 +50,8 @@ FOLD_PASTE_LINES = 12
 
 BINDINGS = {
     "ctrl+b": "jobs",
+    "f2": "answer",
     "alt+j": "next_approval",
-    "ctrl+k": "approve",
     "ctrl+x": "unqueue",
     "alt+v": "paste_image",
     "f1": "help",
@@ -100,7 +100,7 @@ class KtuiShell(ShellInput):
         self.mode = mode
         self.entries: dict[str, Entry] = {}
         self.focus_id = focus_id
-        self.interactions = Interactions(self.app, self.refresh)
+        self.interactions = Interactions(self)
         self.ui_host = UiHost()
         self.tool_widgets = ToolWidgets(self.app)
         self.board = Board(self)
@@ -297,7 +297,7 @@ class KtuiShell(ShellInput):
                         entry.agent.interrupt()
             for task in list(self._tasks - self._turns):
                 task.cancel()
-            self.interactions.hide()
+            self.interactions.close()
             self.tool_widgets.close_all()
             self.detach_all()
             self.attention.close()
@@ -377,6 +377,7 @@ class KtuiShell(ShellInput):
                     self.chrome.to_chat()
                 for entry in self.entries.values():
                     entry.view.mode_changed(self.mode == "inline")
+                self.interactions.redraw()
                 # the chrome is kept up to date only while drawn
                 self.refresh()
             case "focus":
@@ -398,10 +399,10 @@ class KtuiShell(ShellInput):
                     self.refresh()
             case "jobs":
                 self.spawn(self.board.open(jobs_only=True))
+            case "answer":
+                self.interactions.open_current()
             case "next_approval":
-                self.interactions.show_next()
-            case "approve":
-                self.interactions.approve_oldest()
+                self.interactions.next()
             case "unqueue":
                 self._unqueue()
             case "paste_image":

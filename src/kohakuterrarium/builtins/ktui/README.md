@@ -42,7 +42,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
 | `servers.py` | Finding a KT server, its running sessions (and stopping one) and its log file |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |
-| `onboarding.py` | First run: no model yet, so sign in, add a provider or pick a model |
+| `onboarding.py` | First run: no model yet, so a waiting question offers to sign in, add a provider or pick a model |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
@@ -56,7 +56,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `ui_charts.py` | Charts: line kinds as `Chart`, bar / stacked / radar / pie / gauge as `Bars`, heatmap as a shaded grid |
 | `ui_values.py` | Prop values evaluated in a block's scope (templates, lists, numbers) |
 | `tool_widgets.py` | `ToolWidgets`: kt.ui widgets tools open (`widget` / `widget_state` / `widget_close`), drawn in the live region, frozen into the transcript on close |
-| `interactions.py` | `Interactions`: approvals and questions from all creatures; hide (esc / Later), alt+j, ctrl+k, replies |
+| `interactions.py` | `Interactions`: approvals and questions from all creatures: the notice above the input, F2 / alt+j, replies; `ask` for ktui's own questions |
+| `pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view_state.py` | The plain state beside a creature's document: usage, jobs, messages |
 | `replay.py` | Session resume through the view (live branch only) |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
@@ -91,11 +92,18 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   the spinner row and notices sit in the chat column. Panel sizes are remembered.
 - **Active row** (↓ from the input): one segment per kind (creatures, sub-agents, jobs,
   queued, waiting); ←/→ choose, enter opens the board on that section (an approval directly).
-- **Docked dialogs**: pickers, the board, traces and approval cards open where the input box
+- **Approvals and questions** (from a creature, or ktui's own first-run offer) never take the
+  keys. A notice above the input says what is asked and how much of it is not shown; typing,
+  pastes and key repeat go on in the input. F2, or ↓ and enter on the active row, opens it as
+  a list at the input with the declining answer highlighted: enter declines, ↓ enter takes
+  the first other answer, typed text chooses nothing, esc or "Later" keeps it waiting with
+  the draft untouched. When it goes away the keys return to the input; the next one is only
+  announced, and an F2 within half a second of the notice changing by itself is not taken
+  for it. alt+j announces another one. No key answers without opening it.
+- **Docked dialogs**: pickers, the board, traces and approvals open where the input box
   is, in every mode; esc gives the input back. Pickers have focus areas (sections, list,
   options): ←/→ move the focus, ↑↓ act on it. Multi-select questions tick with space and
-  answer every ticked id (one id for single choice, as the web does). An approval hidden with esc (the agent keeps
-  waiting) comes back with alt+j; ctrl+k approves the oldest.
+  answer every ticked id (one id for single choice, as the web does).
 - **Inline UI**: ktui reports the `kt.ui` renderer, so the `ui.declarative` plugin teaches
   the model `<ui>` blocks. A block streams in place ("building UI…" until it closes) and is
   drawn with kohakutui widgets; a block that fails to validate shows the reason. The newest

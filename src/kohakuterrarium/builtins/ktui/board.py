@@ -37,7 +37,7 @@ class Board:
         shell = self.shell
         match section:
             case "approvals":
-                shell.interactions.show_next()
+                shell.interactions.open_current()
                 return
             case "queued":
                 shell.app.notify("ctrl+x cancels the newest queued message", "info")
@@ -65,8 +65,7 @@ class Board:
                 pending = next(
                     (p for p in shell.interactions.items if p.id == rest), None
                 )
-                shell.interactions.hide()
-                shell.interactions.show(pending)
+                shell.interactions.open(pending)
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 await self.trace(cid, job_id)
@@ -151,7 +150,7 @@ class Board:
         if queued:
             segments.append({"label": f"⋯ {queued} queued", "value": "queued"})
         if shell.interactions.count:
-            label = f"! {shell.interactions.count} waiting · alt+j"
+            label = f"! {shell.interactions.count} waiting · F2"
             segments.append({"label": label, "value": "approvals"})
         return segments
 

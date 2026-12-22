@@ -1,92 +1,72 @@
-"""Approvals and questions from every creature, shown one at a time and never trapping.
+"""Approvals and questions from every creature: announced, then answered when asked for.
 
-An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) opens as
-an overlay. Esc or "Later" only hides it: the agent keeps waiting, the item stays in the
-active-items row, and alt+j (or the row) shows it again unchanged. ctrl+k picks the approving
-option of the oldest one without opening it. Answers go back to the waiting router as a
-``UIReply``; a supersede or the event's own timeout removes the item.
+An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) never
+takes the keys by itself. It is announced by a notice above the input, which keeps the keys
+and the draft. F2 (or its entry in the active row or the board) opens the announced one as a
+dialog at the input; esc or "Later" closes that again with the agent still waiting. alt+j
+announces the next one. When an item goes away the keys return to the input and the next one
+is only announced. Answers go back to the waiting router as a ``UIReply``; a supersede or the
+event's own timeout removes the item.
 """
 
 import asyncio
+import shutil
 import time
-from collections.abc import Callable
-from dataclasses import dataclass, field
+import uuid
 from typing import TYPE_CHECKING, Any
 
-from kohakutui import App
-from kohakutui.ui import Card, Picker, Prompt
+from kohakutui.ui import Cell, Node, Text
 
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view import CreatureView
 
 logger = get_logger(__name__)
 
-LATER = "__later"
-APPROVING = ("allow_once", "approve", "allow", "yes", "confirm", "ok", "submit")
+# F2 this soon after the announced item changed by itself was meant for the one before
+SETTLE_SECONDS = 0.5
+NOTICE_ROWS = 5
 
 
-@dataclass
-class Pending:
-    """One unanswered interactive event."""
+class LocalRouter:
+    """Takes the reply to a question ktui itself asks."""
 
-    event: OutputEvent
-    router: Any
-    view: "CreatureView"
-    created: float = field(default_factory=time.monotonic)
+    def __init__(self) -> None:
+        self.reply: asyncio.Future = asyncio.get_running_loop().create_future()
 
-    @property
-    def id(self) -> str:
-        return str(self.event.id or "")
-
-    @property
-    def title(self) -> str:
-        payload = self.event.payload or {}
-        return one_line(
-            payload.get("prompt") or payload.get("title") or self.event.type, 70
-        )
-
-    def options(self) -> list[dict]:
-        payload = self.event.payload or {}
-        match self.event.type:
-            case "confirm":
-                return list(payload.get("options") or []) or [
-                    {"id": "confirm", "label": "Yes", "style": "primary"},
-                    {"id": "cancel", "label": "No", "style": "danger"},
-                ]
-            case "card":
-                return [
-                    a for a in payload.get("actions") or [] if a.get("style") != "link"
-                ]
-            case _:
-                return []
-
-    def remaining(self) -> float | None:
-        timeout = self.event.timeout_s
-        return (
-            None
-            if not timeout
-            else max(0.0, timeout - (time.monotonic() - self.created))
-        )
+    def submit_reply(self, reply: UIReply) -> bool:
+        if self.reply.done():
+            return False
+        self.reply.set_result(reply)
+        return True
 
 
 class Interactions:
-    """The queue of pending interactive events and the one overlay showing its head."""
+    """The queue of pending interactive events, the notice announcing one of them and the
+    dialog answering it."""
 
-    def __init__(self, app: App, on_change: Callable[[], None]):
-        self.app = app
-        self.on_change = on_change
+    def __init__(self, shell: "KtuiShell"):
+        self.shell = shell
+        self.app = shell.app
         self.items: list[Pending] = []
-        self._shown: tuple[Pending, asyncio.Task] | None = None
+        # the announced item; the one F2 opens
+        self.current: Pending | None = None
+        self._changed = 0.0
+        self._notice: Node | None = None
+        self._clipped = False
+        self._open: tuple[Pending, asyncio.Task] | None = None
         self._timers: dict[str, asyncio.TimerHandle] = {}
         self._tasks: set[asyncio.Task] = set()
 
     @property
     def count(self) -> int:
         return len(self.items)
+
+    # -- the queue ------------------------------------------------------
 
     def add(self, event: OutputEvent, router: Any, view: "CreatureView") -> None:
         if not event.id or any(p.id == event.id for p in self.items):
@@ -99,52 +79,29 @@ class Interactions:
                 event.timeout_s, self.supersede, pending.id, "timed out"
             )
         self.app.bell()
-        self.on_change()
-        if self._shown is None:
-            self.show(pending)
+        if self.current is None:
+            self._announce(pending)
+        else:
+            self.redraw()
+        self.shell.refresh()
 
-    def show(self, pending: Pending | None = None) -> None:
-        """Opens ``pending`` (default: the oldest) unless another one is open."""
-        pending = pending or (self.items[0] if self.items else None)
-        if pending is None or self._shown is not None:
-            return
-        # hide() cancels only the dialog: once it has answered, the cancel is a no-op and
-        # the answer still reaches _ask
-        dialog = asyncio.ensure_future(self.app.run_dialog_async(self._spec(pending)))
-        self._shown = (pending, dialog)
-        task = asyncio.create_task(self._ask(pending, dialog))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    def show_next(self) -> None:
-        """alt+j: the item after the one on screen, or the oldest."""
-        if not self.items:
-            self.app.notify("nothing is waiting for you", "info")
-            return
-        current = self._shown[0] if self._shown else None
-        self.hide()
-        index = (
-            (self.items.index(current) + 1) % len(self.items)
-            if current in self.items
-            else 0
+    async def ask(self, title: str, options: list[dict]) -> str | None:
+        """A question of ktui's own, waiting its turn like a creature's; the chosen id."""
+        router = LocalRouter()
+        event = OutputEvent(
+            type="selection",
+            interactive=True,
+            id=f"ktui:{uuid.uuid4().hex[:8]}",
+            payload={"prompt": title, "options": options},
         )
-        self.show(self.items[index])
-
-    def hide(self) -> None:
-        if self._shown is not None:
-            _, dialog = self._shown
-            self._shown = None
-            dialog.cancel()
-
-    def approve_oldest(self) -> None:
-        """ctrl+k: answers the oldest item with its approving option."""
-        for pending in self.items:
-            option = _approving(pending.options())
-            if option is not None:
-                self.app.notify(f"approved · {pending.title}", "success")
-                self._reply(pending, option, {"action_id": option})
-                return
-        self.app.notify("no approval to answer with ctrl+k", "info")
+        self.add(event, router, self.shell.focused.view)
+        try:
+            reply = await router.reply
+        finally:
+            pending = next((p for p in self.items if p.id == event.id), None)
+            if pending is not None:
+                self._drop(pending)
+        return reply.values.get("selected")
 
     def supersede(
         self, event_id: str | None, reason: str = "answered elsewhere"
@@ -156,17 +113,169 @@ class Interactions:
         pending.view.render("notice", f"{pending.title} · {reason}", "muted", None)
 
     def _drop(self, pending: Pending) -> None:
-        if pending in self.items:
-            self.items.remove(pending)
+        if pending not in self.items:
+            return
+        index = self.items.index(pending)
+        self.items.remove(pending)
         timer = self._timers.pop(pending.id, None)
         if timer is not None:
             timer.cancel()
-        if self._shown is not None and self._shown[0] is pending:
-            self.hide()
-            # the one on screen went away: the next waiting item takes its place
-            if self.items:
-                self.show()
-        self.on_change()
+        if self._open is not None and self._open[0] is pending:
+            self._close_dialog()
+        if self.current is pending:
+            following = self.items[index:] or self.items
+            self._announce(following[0] if following else None)
+        else:
+            self.redraw()
+        self.shell.refresh()
+
+    # -- the notice -----------------------------------------------------
+
+    def _announce(self, pending: Pending | None) -> None:
+        self.current = pending
+        self._changed = time.monotonic()
+        self.redraw()
+
+    def redraw(self) -> None:
+        """The notice, fitted to the screen: the question, what it is about, how to answer."""
+        if self._notice is not None:
+            self._notice.remove()
+            self._notice = None
+        pending = self.current
+        if pending is None or not self.app.running:
+            return
+        opened = self._open is not None and self._open[0] is pending
+        width, rows = self._room(opened)
+        body, hidden = clip_rows(pending.body, width, rows)
+        self._clipped = hidden > 0
+        lines = [Text(body)] if body else []
+        if hidden:
+            plural = "s" if hidden > 1 else ""
+            lines.append(Text(f"… {hidden} more line{plural}", tone="muted"))
+        lines.append(Text(self._hint(pending, opened), tone="muted"))
+        place = f"{self.items.index(pending) + 1} of {self.count}"
+        spec = Cell(
+            role="system",
+            icon="!",
+            title=pending.title,
+            detail=" · ".join(
+                p for p in (pending.view.name, place if self.count > 1 else "") if p
+            )
+            or None,
+            tone="attention",
+            children=lines,
+        )
+        self._notice = self.app.live.add(spec, index=0)
+
+    def _hint(self, pending: Pending, opened: bool) -> str:
+        if opened:
+            return f"answer below{pending.deadline()}"
+        following = " · alt+j the next one" if self.count > 1 else ""
+        return f"F2 to answer{following}{pending.deadline()}"
+
+    def _room(self, opened: bool) -> tuple[int, int]:
+        """The cells and rows the notice's body may take: what the live region surely shows
+        beside the side panels, the question and the hints."""
+        columns, lines = shutil.get_terminal_size((100, 30))
+        if self.shell.mode == "fullscreen":
+            width, rows = columns - 66, lines // 3 - 4
+        else:
+            width, rows = columns - 6, lines // 2 - 4
+        rows = max(2, rows)
+        return max(24, width), rows if opened else min(NOTICE_ROWS, rows)
+
+    # -- answering ------------------------------------------------------
+
+    def open_current(self) -> None:
+        """F2: the announced item's dialog."""
+        if self._open is not None:
+            return
+        if self.current is None:
+            self.app.notify("nothing is waiting for you", "info")
+        elif time.monotonic() - self._changed < SETTLE_SECONDS:
+            self.app.notify("that one just came up · F2 again opens it", "info")
+        else:
+            self.open(self.current)
+
+    def open(self, pending: Pending | None) -> None:
+        """Opens ``pending``'s dialog in place of the open one."""
+        if pending is None or pending not in self.items:
+            return
+        self._close_dialog()
+        self.current = pending
+        task = asyncio.create_task(self._ask(pending))
+        self._open = (pending, task)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        self.redraw()
+
+    def next(self) -> None:
+        """alt+j: announces the item after the current one (an open dialog closes)."""
+        if self.current is None:
+            self.app.notify("nothing is waiting for you", "info")
+            return
+        self._close_dialog()
+        at = self.items.index(self.current)
+        self.current = self.items[(at + 1) % len(self.items)]
+        self.redraw()
+
+    def close(self) -> None:
+        """Leaves every item unanswered and takes the dialog and the notice away."""
+        self._close_dialog()
+        for timer in self._timers.values():
+            timer.cancel()
+        self._timers.clear()
+        self.items.clear()
+        self.current = None
+        self.redraw()
+
+    def _close_dialog(self) -> None:
+        if self._open is not None:
+            _, task = self._open
+            self._open = None
+            task.cancel()
+
+    async def _ask(self, pending: Pending) -> None:
+        answer: Any = SHOW_ALL
+        try:
+            while answer == SHOW_ALL:
+                answer = await self.app.run_dialog_async(pending.dialog(self._clipped))
+                if answer == SHOW_ALL:
+                    self._show_all(pending)
+        finally:
+            if self._open is not None and self._open[1] is asyncio.current_task():
+                self._open = None
+        if pending not in self.items:
+            return
+        if answer is None or answer == LATER:
+            self.redraw()
+            return
+
+        match pending.event.type:
+            case "ask_text":
+                self._reply(pending, "submit", {"text": str(answer)})
+            case "selection":
+                # like the web and kt-cli: a list for multi-select, one id otherwise
+                selected = (
+                    [str(a) for a in answer]
+                    if isinstance(answer, list)
+                    else str(answer)
+                )
+                self._reply(pending, "submit", {"selected": selected})
+            case _:
+                self._reply(pending, str(answer), {"action_id": str(answer)})
+
+    def _show_all(self, pending: Pending) -> None:
+        """Writes the whole question into the conversation on screen."""
+        body = pending.body
+        if pending.event.type != "card":
+            fence = "```"
+            while fence in body:
+                fence += "`"
+            body = f"{fence}\n{body}\n{fence}"
+        self.shell.chrome.to_chat()
+        view = self.shell.focused.view
+        view.render("markdown_notice", pending.title, body, False)
 
     def _reply(self, pending: Pending, action_id: str, values: dict) -> None:
         self._drop(pending)
@@ -187,94 +296,3 @@ class Interactions:
             logger.warning(
                 "ktui reply failed", event_id=pending.id, error=str(exc), exc_info=True
             )
-
-    async def _ask(self, pending: Pending, dialog: asyncio.Future) -> None:
-        try:
-            answer = await dialog
-        except asyncio.CancelledError:
-            return
-        if self._shown is not None and self._shown[0] is pending:
-            self._shown = None
-        if answer is None or answer == LATER:
-            if self.app.running and pending in self.items:
-                self.app.notify("hidden · alt+j or ↓ brings it back", "info")
-            return
-
-        match pending.event.type:
-            case "ask_text":
-                self._reply(pending, "submit", {"text": str(answer)})
-            case "selection":
-                # like the web and kt-cli: a list for multi-select, one id otherwise
-                selected = (
-                    [str(a) for a in answer]
-                    if isinstance(answer, list)
-                    else str(answer)
-                )
-                self._reply(pending, "submit", {"selected": selected})
-            case _:
-                self._reply(pending, str(answer), {"action_id": str(answer)})
-        if self.items:
-            self.show()
-
-    def _spec(self, pending: Pending) -> Any:
-        payload = pending.event.payload or {}
-        source = f"{pending.view.name} · " if pending.view.name else ""
-        remaining = pending.remaining()
-        expiry = f" · {int(remaining)}s left" if remaining else ""
-        title = f"{payload.get('prompt') or payload.get('title') or 'Question'}"
-        match pending.event.type:
-            case "ask_text":
-                return Prompt(
-                    dock="input",
-                    question=f"{title}\n{source}esc hides it for later{expiry}",
-                    placeholder=payload.get("placeholder") or None,
-                    multiline=bool(payload.get("multiline")) or None,
-                    value=payload.get("default") or None,
-                )
-            case "selection":
-                multi = bool(payload.get("multi"))
-                default = payload.get("default")
-                ticked = (
-                    {str(d) for d in default} if isinstance(default, list) else set()
-                )
-                items = []
-                for o in payload.get("options") or []:
-                    value = str(o.get("id", o.get("label", "")))
-                    items.append(
-                        {
-                            "label": str(o.get("label", o.get("id", ""))),
-                            "value": value,
-                            "detail": o.get("description"),
-                            "checked": (value in ticked) if multi else None,
-                            "current": (value == str(default)) if not multi else None,
-                        }
-                    )
-                return Picker(
-                    dock="input",
-                    items=items,
-                    multi=multi or None,
-                    title=f"{title}  ({source}esc hides{expiry})",
-                )
-
-        detail = str(payload.get("detail") or payload.get("body") or "")
-        body = (
-            f"```\n{detail}\n```"
-            if pending.event.type == "confirm" and detail
-            else detail
-        )
-        actions = [
-            {"id": str(o.get("id")), "label": str(o.get("label", o.get("id")))}
-            for o in pending.options()
-        ]
-        actions.append({"id": LATER, "label": "Later"})
-        footer = f"\n\n*{source}esc or Later keeps it waiting{expiry}*"
-        return Card(title=title, body=body + footer, actions=actions, dock="input")
-
-
-def _approving(options: list[dict]) -> str | None:
-    ids = [str(o.get("id", "")) for o in options]
-    for preferred in APPROVING:
-        if preferred in ids:
-            return preferred
-    primary = [str(o.get("id")) for o in options if o.get("style") == "primary"]
-    return primary[0] if primary else None

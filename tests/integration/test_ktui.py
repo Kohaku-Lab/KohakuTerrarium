@@ -298,60 +298,85 @@ class TestKtuiWorkflow:
             await _until(lambda: "○ interrupted" in _seen(app), "the interrupt")
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
 
-            # an approval: esc hides it without answering, alt+j brings it back, 1 answers
+            # an approval is only announced: what is typed, pasted or repeated stays in the
+            # input and answers nothing; F2 opens it on Deny, and typing there chooses nothing
             router = creature.agent.output_router
-            event = OutputEvent(
-                type="confirm",
-                interactive=True,
-                id="ask-1",
-                payload={
-                    "prompt": "Allow tool: bash?",
-                    "detail": "rm -rf build",
-                    "options": [
-                        {"id": "allow_once", "label": "Allow once", "style": "primary"},
-                        {"id": "deny", "label": "Deny", "style": "danger"},
-                    ],
-                },
-            )
-            answer = asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
-            await _until(
-                lambda: "Allow tool: bash?" in "\n".join(app.screen()),
-                "the approval card",
-            )
-            # docked: it sits where the input box was
+
+            def screen() -> str:
+                return "\n".join(app.screen())
+
+            def approval(event_id: str, prompt: str) -> asyncio.Task:
+                event = OutputEvent(
+                    type="confirm",
+                    interactive=True,
+                    id=event_id,
+                    payload={
+                        "prompt": prompt,
+                        "detail": "rm -rf build",
+                        "options": [
+                            {
+                                "id": "allow_once",
+                                "label": "Allow once",
+                                "style": "primary",
+                            },
+                            {"id": "allow_session", "label": "Always allow"},
+                            {"id": "deny", "label": "Deny", "style": "danger"},
+                        ],
+                    },
+                )
+                return asyncio.create_task(router.emit_and_wait(event, timeout_s=60))
+
+            app.inject({"text": "fix"})
+            answer = approval("ask-1", "Allow tool: bash?")
+            app.inject({"text": " 2 files y1"}, {"key": "ctrl+k"})
+            await _until(lambda: "F2 to answer" in screen(), "the announced approval")
+            app.inject({"text": "22"})
+            await _until(lambda: "fix 2 files y122" in screen(), "the draft")
+            assert "rm -rf build" in screen() and "! 1 waiting" in screen()
+            app.inject({"key": "f2"})
             await asyncio.sleep(0.1)
-            assert not any("message · / commands" in line for line in app.screen())
-            app.inject({"key": "esc"})
-            await _until(
-                lambda: "Allow tool: bash?" not in "\n".join(app.screen()),
-                "the card hidden",
-            )
-            await _until(
-                lambda: "! 1 waiting" in "\n".join(app.screen()), "the waiting item"
-            )
-            assert any("message · / commands" in line for line in app.screen())
+            assert not answer.done(), "nothing answers an approval by itself"
+            assert "Deny" not in screen(), "F2 as it came up is not taken for it"
+            await asyncio.sleep(0.5)
+            app.inject({"key": "f2"})
+            await _until(lambda: "› ✗  Deny" in screen(), "the dialog, on Deny")
+            # docked: it sits where the input box was, under what it is about
+            assert "fix 2 files" not in screen() and "rm -rf build" in screen()
+            app.inject({"text": "2 always allow"}, {"key": "enter"})
+            await _until(lambda: "no matches" in screen(), "typing finds no answer")
             assert not answer.done()
-            # ↓ to the active row, enter on its "waiting" segment: the approval comes back
-            app.inject({"key": "down"}, {"key": "enter"})
-            await _until(
-                lambda: "Allow tool: bash?" in "\n".join(app.screen()),
-                "the card back from the row",
-            )
             app.inject({"key": "esc"})
-            await _until(
-                lambda: "Allow tool: bash?" not in "\n".join(app.screen()),
-                "hidden again",
-            )
-            app.inject({"key": "alt+j"})
-            await _until(
-                lambda: "Allow tool: bash?" in "\n".join(app.screen()), "the card back"
-            )
-            app.inject({"text": "1"})
+            await _until(lambda: "fix 2 files y122" in screen(), "the draft is back")
+            assert "F2 to answer" in screen() and not answer.done()
+
+            # a second one waits its turn: alt+j announces it without giving it the keys
+            second = approval("ask-1b", "Allow tool: edit?")
+            await _until(lambda: "! 2 waiting" in screen(), "both waiting")
+            assert "Allow tool: bash?" in screen() and "1 of 2" in screen()
+            app.inject({"key": "alt+j"}, {"text": "1"}, {"key": "alt+j"})
+            await _until(lambda: "fix 2 files y1221" in screen(), "still the input's")
+            app.inject({"key": "f2"})
+            await _until(lambda: "› ✗  Deny" in screen(), "the first one's dialog")
+            # answered by its second row; the keys go back to the input, not to the second
+            app.inject({"key": "down"}, {"key": "enter"})
             reply = await asyncio.wait_for(answer, 10)
             assert reply.action_id == "allow_once"
             await _until(
-                lambda: "! 1 waiting" not in "\n".join(app.screen()), "the row cleared"
+                lambda: "Allow tool: edit?" in screen(), "the second announced"
             )
+            app.inject({"text": "1"})
+            await _until(lambda: "fix 2 files y12211" in screen(), "the input again")
+            assert not second.done() and "✗  Deny" not in screen()
+
+            # from the active row (↓), enter opens it and enter again denies
+            await asyncio.sleep(0.5)
+            app.inject({"key": "down"}, {"key": "enter"})
+            await _until(lambda: "› ✗  Deny" in screen(), "the dialog from the row")
+            app.inject({"key": "enter"})
+            assert (await asyncio.wait_for(second, 10)).action_id == "deny"
+            await _until(lambda: "waiting" not in screen(), "the row cleared")
+            assert "fix 2 files y12211" in screen()
+            app.inject(*[{"key": "backspace"}] * 20)
 
             # answered by another client (the web UI): the card and the waiting item go away
             other = OutputEvent(
@@ -371,12 +396,9 @@ class TestKtuiWorkflow:
                 lambda: "Allow tool: write? · answered elsewhere" in _seen(app),
                 "the card closed by the other client",
             )
-            # (the closing line reaches scrollback on the frame that removes the card, which
+            # (the closing line reaches scrollback on the frame that removes the notice, which
             # the screen copy may not have caught yet)
-            await _until(
-                lambda: not any(l.startswith("│ Allow tool") for l in app.screen()),
-                "the card gone from the screen",
-            )
+            await _until(lambda: "F2 to answer" not in screen(), "the notice gone")
             assert shell.interactions.count == 0
 
             # a multi-select question: the default is ticked, space ticks more, enter answers
@@ -394,9 +416,10 @@ class TestKtuiWorkflow:
                 },
             )
             asked = asyncio.create_task(router.emit_and_wait(pick, timeout_s=60))
-            await _until(
-                lambda: "☑ Green" in "\n".join(app.screen()), "the ticked default"
-            )
+            await _until(lambda: "Red · Green · Blue" in screen(), "the options")
+            await asyncio.sleep(0.5)
+            app.inject({"key": "f2"})
+            await _until(lambda: "☑ Green" in screen(), "the ticked default")
             app.inject(
                 {"key": "down"}, {"key": "down"}, {"text": " "}, {"key": "enter"}
             )
@@ -409,7 +432,10 @@ class TestKtuiWorkflow:
                 payload={"prompt": "Pick one", "options": options},
             )
             asked = asyncio.create_task(router.emit_and_wait(single, timeout_s=60))
-            await _until(lambda: "Pick one" in "\n".join(app.screen()), "single choice")
+            await _until(lambda: "Pick one" in screen(), "single choice")
+            await asyncio.sleep(0.5)
+            app.inject({"key": "f2"})
+            await _until(lambda: "› Red" in screen(), "its list")
             app.inject({"key": "down"}, {"key": "enter"})
             reply = await asyncio.wait_for(asked, 10)
             assert reply.values == {"selected": "green"}, reply
@@ -781,9 +807,18 @@ class TestKtuiWorkflow:
         assert "served answer" in screen() and "served again" not in screen()
 
         await _type(app, "ask me")
-        await _until(lambda: "Favourite colour?" in screen(), "the question")
+        # the question is only announced; F2 opens it and the draft waits meanwhile
+        await _until(lambda: "F2 to answer" in screen(), "the question")
+        app.inject({"text": "red then"})
+        await _until(lambda: "red then" in screen(), "the draft")
+        await asyncio.sleep(0.5)
+        app.inject({"key": "f2"})
+        await _until(lambda: "answer below" in screen(), "the question's dialog")
+        await _until(lambda: "red then" not in screen(), "docked at the input")
         app.inject({"text": "blue"}, {"key": "enter"})
         await _until(lambda: "you said blue" in screen(), "the answer taken")
+        assert "red then" in screen() and "F2 to answer" not in screen()
+        app.inject(*[{"key": "backspace"}] * 8)
 
         await _type(app, "/help")
         await _until(lambda: "TUI shortcuts" in screen(), "a command run in the server")

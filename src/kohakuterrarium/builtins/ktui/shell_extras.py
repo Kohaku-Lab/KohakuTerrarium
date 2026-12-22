@@ -25,7 +25,7 @@ KEYS_COMMON = """\
 - ctrl+g — edit the message in `$EDITOR`
 - alt+v · `/attach <path>` — attach the clipboard image · a file
 - ↓ from the input · ctrl+b — agents, sub-agents, jobs and approvals · jobs
-- alt+j · ctrl+k — the next approval · approve the oldest
+- F2 · alt+j — answer the approval or question shown above the input · show the next one
 - ctrl+x — cancel the last queued message
 - ctrl+t · ctrl+o — full screen on / off · open every folded call
 """
