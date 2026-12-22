@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import clock
-from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
 from kohakuterrarium.builtins.ktui.trace import Trace, step_props
 
@@ -131,20 +130,6 @@ def _result(trace: Trace) -> Cell:
         return Cell(role="error", children=[Text(trace.error)])
     text = trace.result or "(it returned nothing)"
     return Cell(role="assistant", children=[Markdown(source=text)])
-
-
-class Figures(Detail):
-    """Titled lists of facts, asked for again on every refresh."""
-
-    def __init__(self, shell: "KtuiShell", read: Any):
-        super().__init__(shell)
-        self._read = read
-        self._sections = Sections(self.doc, spaced=False)
-        self.refresh()
-
-    def refresh(self) -> None:
-        found: list[Section] = self._read()
-        self._sections.show(found)
 
 
 def when(at: datetime) -> str:

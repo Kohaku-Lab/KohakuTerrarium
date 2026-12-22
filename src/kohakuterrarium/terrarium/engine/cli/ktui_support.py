@@ -1,19 +1,19 @@
 """Whether the installed kohakutui can run ktui, checked before anything imports ktui.
 
-kohakutui comes with the ``ktui`` extra (``kohakutui>=0.2.0``), the release trees and the
-one-line installers; plain ``pip install kohakuterrarium`` leaves it out, so KT runs without
-it. The check looks for the features ktui uses rather than a version, so a source checkout that
-still reports an older version passes, and kohakutui 0.1.0 from PyPI does not.
+kohakutui comes with the ``ktui`` extra, the release trees and the one-line installers;
+plain ``pip install kohakuterrarium`` leaves it out, so KT runs without it. The check looks
+for the features ktui uses rather than a version, so a source checkout that still reports an
+older version passes, and kohakutui 0.2.0 from PyPI does not.
 """
 
 import importlib
 from pathlib import Path
 
-# what ktui needs beyond kohakutui 0.1.0: form controls, layout, bar, diff and image widgets
-REQUIRED = ("Field", "Columns", "Tabs", "Bars", "Diff", "Image")
+# what ktui needs beyond kohakutui 0.2.0: who is on which channel, frames and heat maps
+REQUIRED = ("Matrix", "Frame", "Heatmap")
 INSTALL = (
-    'ktui needs kohakutui 0.2 or newer: pip install "kohakuterrarium[ktui]" (or KohakuTUI '
-    "from source: pip install -e <path to KohakuTUI>)."
+    'ktui needs a kohakutui newer than 0.2.0: pip install -U "kohakuterrarium[ktui]", or '
+    "KohakuTUI from source: pip install -e <path to KohakuTUI>."
 )
 
 
@@ -24,9 +24,6 @@ def ktui_unavailable() -> str | None:
     except ImportError:
         return f"--mode ktui: kohakutui is not installed. {INSTALL}"
     missing = [name for name in REQUIRED if not hasattr(module, name)]
-    text = getattr(module, "Text", None)
-    if "link" not in getattr(text, "__dataclass_fields__", {}):
-        missing.append("Text.link")
     if missing:
         version = getattr(module, "__version__", "?")
         return (

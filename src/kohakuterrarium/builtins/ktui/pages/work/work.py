@@ -2,11 +2,8 @@
 it is on beside it. The keys stay on the list; what they do follows the entry.
 """
 
-import time
 from collections.abc import Coroutine
 from typing import TYPE_CHECKING, Any
-
-from kohakutui.ui import Picker
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import enabled_actions
@@ -15,15 +12,10 @@ from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.builtins.ktui.pages.work.detail import (
     Detail,
-    Figures,
     Gone,
     Media,
     Question,
     TraceDetail,
-)
-from kohakuterrarium.builtins.ktui.pages.work.facts import (
-    creature_sections,
-    session_sections,
 )
 from kohakuterrarium.builtins.ktui.pages.work.goals import GoalDetail, Goals
 from kohakuterrarium.builtins.ktui.pages.work.items import Groups, groups
@@ -37,6 +29,7 @@ logger = get_logger(__name__)
 
 WORK = "work"
 STEPS = {"up": -1, "down": 1}
+QUIET = "What runs, waits for your answer, is planned or is finished is listed here."
 
 
 class WorkPage:
@@ -46,11 +39,10 @@ class WorkPage:
         self.goals = Goals(shell)
         self.frame = ListDetail(shell)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
-        # art:<creature>:<number>, facts:<creature>, or facts: for the session
+        # art:<creature>:<number>, or none: while there is nothing
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
-        self._started = time.monotonic()
 
     # -- showing --------------------------------------------------------
 
@@ -168,10 +160,8 @@ class WorkPage:
                 row = self._drive(rest)
                 if row is not None:
                     return GoalDetail(shell, self.goals, row)
-            case "facts" if not cid:
-                return Figures(shell, lambda: session_sections(shell, self._started))
-            case "facts" if entry is not None:
-                return Figures(shell, lambda: creature_sections(shell, cid))
+            case "none":
+                return Gone(shell, QUIET)
         return Gone(shell)
 
     def _drive(self, drive_id: str) -> dict | None:
@@ -191,7 +181,7 @@ class WorkPage:
         can.add("scroll" if reading else "read")
         if reading and kind == "ask":
             can.add("answer")
-        elif reading and (kind == "drive" or (kind == "facts" and rest)):
+        elif reading and kind == "drive":
             can.add("menu")
         if entry is not None:
             can.add("chat")
@@ -200,8 +190,6 @@ class WorkPage:
             can.add("stop")
             if not job.background:
                 can.add("background")
-        if kind == "facts" and entry is not None and self.shell.is_busy(entry):
-            can.add("stop")
         row = self._drive(rest) if kind == "drive" else None
         if row is not None:
             known = {a["id"] for a in enabled_actions(row)}
@@ -278,8 +266,7 @@ class WorkPage:
         elif "answer" in can:
             shell.interactions.open(shell.interactions.find(rest))
         elif "menu" in can:
-            menu = self.goals.menu(rest) if kind == "drive" else self._creature(rest)
-            self._start(menu)
+            self._start(self.goals.menu(rest))
 
     def _start(self, coro: Coroutine) -> None:
         self.shell.spawn(self._tried(coro))
@@ -296,38 +283,10 @@ class WorkPage:
 
     def _stop(self, cid: str) -> None:
         agent, job = self.shell.entries[cid].agent, self._job()
-        name = job.name if job is not None else self.shell.entries[cid].view.name
-        if job is not None:
-            agent._cancel_job(job.job_id, job.name)
-        else:
-            agent.interrupt()
-        self.shell.app.notify(f"stopping {name}", "info")
+        agent._cancel_job(job.job_id, job.name)
+        self.shell.app.notify(f"stopping {job.name}", "info")
 
     async def new_goal(self) -> None:
-        """For the creature the list is on, else for the one of the conversation."""
-        kind, _, cid = self.at.partition(":")
-        on_creature = self.frame.shown and kind == "facts" and cid
-        await self.goals.create(cid if on_creature else self.shell.focus_id)
+        """For the creature of the conversation."""
+        await self.goals.create(self.shell.focus_id)
         self.drives.again()
-
-    async def _creature(self, cid: str) -> None:
-        """Its conversation, its model, and whether it runs at all."""
-        shell = self.shell
-        entry = shell.entries[cid]
-        alive = getattr(entry.agent, "_running", True)
-        switch = "stop" if alive else "start"
-        items = [
-            {"label": "open its conversation", "value": "chat"},
-            {"label": "switch the model…", "value": "model"},
-            {"label": f"{switch} the creature", "value": switch},
-        ]
-        picked = await shell.panel(Picker(items=items, title=entry.view.name))
-        match picked:
-            case "chat":
-                shell.chrome.open(f"creature:{cid}")
-            case "model":
-                await shell.settings.pick_model(entry)
-            case "stop":
-                await shell.engine.stop(cid)
-            case "start":
-                await shell.engine.start(cid)

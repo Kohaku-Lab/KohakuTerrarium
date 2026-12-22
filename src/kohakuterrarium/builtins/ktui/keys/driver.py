@@ -58,6 +58,7 @@ class Keys:
             page=chrome.page,
             dialog=shell.dialogs > 0,
             form=shell.forms.is_open,
+            writing=chrome.pages.writing,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
             opened=chrome.place() != BASE,
@@ -90,14 +91,16 @@ class Keys:
         a form or the palette also esc, so it goes back whichever control has the keys
         (KohakuTUI would first only take them away from the control)."""
         wanted = dict(PICKING) if state.picking and not state.dialog else {}
-        if not state.dialog and (state.paging or state.form or state.picking):
+        taken = state.paging or state.form or state.picking or state.writing
+        if not state.dialog and taken:
             wanted["esc"] = "escape"
         if state.paging:
             wanted.update(page_bindings(state.page))
         app = self.shell.app
-        for chord in self._passing.keys() - wanted.keys():
+        bound = self._passing
+        for chord in [c for c, action in bound.items() if wanted.get(c) != action]:
             app.unbind(chord)
-        for chord in wanted.keys() - self._passing.keys():
+        for chord in [c for c, action in wanted.items() if bound.get(c) != action]:
             app.bind(chord, wanted[chord])
         self._passing = wanted
 

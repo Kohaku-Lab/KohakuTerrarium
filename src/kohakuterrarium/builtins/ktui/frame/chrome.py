@@ -30,10 +30,10 @@ from kohakuterrarium.builtins.ktui.frame.widths import (
     panel_columns,
     panels,
 )
-from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.builtins.ktui.pages.debug.debug import DEBUG
+from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 
 PAGE_TABS = (
     (CHAT, "Chat"),
-    ("graph", "Graph"),
+    (GRAPH, "Graph"),
     (WORK, "Work"),
     (DEBUG, "Debug"),
     (SETTINGS, "Settings"),
@@ -59,7 +59,6 @@ class Chrome:
         self.side = Side(shell)
         self.live = LiveRow(shell.app)
         self.pages = Pages(shell, self.drives, self.logs)
-        self.graph = GraphEdit(shell)
         self.tabs: Node | None = None
         self.page = CHAT
         self.stack = Stack()
@@ -172,8 +171,6 @@ class Chrome:
         """Takes the chrome's own events: pane resizes, rail, page tabs, panel and page lists."""
         if ev.kind == "pane":
             return self._pane(ev)
-        if self._strayed(ev):
-            return True
         if ev.kind == "select":
             self.shell.palette.close(refocus=False)
         if self.tabs is not None and ev.id == self.tabs.id:
@@ -184,24 +181,7 @@ class Chrome:
             if ev.kind == "select":
                 self.choose(str(ev.value or ""))
             return True
-        if self.pages.picked(ev):
-            return True
-        if ev.id in self.pages.trees():
-            if ev.kind == "select":
-                self.choose(str(ev.value or ""))
-            return True
-        return False
-
-    def _strayed(self, ev: Event) -> bool:
-        """KohakuTUI gives letters no control of a page takes to the hidden input box: they are
-        dropped, and the page has the keys again."""
-        composer = self.shell.composer
-        if composer is None or ev.id != composer.id or self.page == CHAT:
-            return False
-        if ev.kind in ("change", "submit"):
-            self.shell.composing.restore()
-            self.pages.focus()
-        return True
+        return self.pages.picked(ev)
 
     def _pane(self, ev: Event) -> bool:
         for name, node in ((RAIL, self.rail.pane), (SIDE, self.side.pane)):
@@ -230,8 +210,6 @@ class Chrome:
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.trace(cid, job_id))
-            case "graph":
-                shell.spawn(self.graph.act(rest))
             case "creature" | "channel":
                 self.open(value)
             case "cfg":
@@ -248,6 +226,11 @@ class Chrome:
         self.refresh()
 
     # -- pages ----------------------------------------------------------
+
+    @property
+    def chatting(self) -> bool:
+        """A conversation is what is shown, not a page or a form in its place."""
+        return self.page == CHAT and not self.shell.forms.is_open
 
     def place(self) -> Place:
         """Where the user is: a page, or the conversation."""

@@ -11,12 +11,11 @@ EVERYWHERE = "Everywhere"
 WRITING = "Writing"
 WAITING = "Approvals and questions"
 FULL_SCREEN = "Full screen"
+GRAPH = "On the Graph page"
 WORK = "On the Work page"
 DEBUG = "On the Debug page"
 SETTINGS = "On the Settings page"
-# pages whose keys go between a list and what is beside it
-LISTS = ("work", "debug", "settings")
-GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, WORK, DEBUG, SETTINGS)
+GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, GRAPH, WORK, DEBUG, SETTINGS)
 
 ESC_STEP = "esc"
 ESC_STOP = "esc esc"
@@ -25,7 +24,7 @@ ESC_STOP = "esc esc"
 WORK_ENTER = (("read", "read"), ("answer", "answer"), ("menu", "actions"))
 
 # groups of what works in full screen only
-ON_PAGES = (FULL_SCREEN, WORK, DEBUG, SETTINGS)
+ON_PAGES = (FULL_SCREEN, GRAPH, WORK, DEBUG, SETTINGS)
 
 Hint = Callable[[KeyState], str]
 
@@ -79,6 +78,8 @@ def _enter(s: KeyState) -> str:
         return next(words, "")
     if s.paging:
         return "open"
+    if s.writing:
+        return "create"
     if not s.typing:
         return ""
     if s.editing:
@@ -89,9 +90,7 @@ def _enter(s: KeyState) -> str:
 def _tab(s: KeyState) -> str:
     if s.picking:
         return "" if s.covered else "fill in"
-    if s.form:
-        return "next field"
-    return "next" if s.paging and s.page not in LISTS else ""
+    return "next field" if s.form else ""
 
 
 def _can(what: str, word: str) -> Hint:
@@ -109,6 +108,8 @@ def _step_back(s: KeyState) -> str:
         return "cancel"
     if s.picking:
         return "close"
+    if s.writing:
+        return "cancel"
     if s.opened:
         return "back"
     if s.editing:
@@ -139,6 +140,74 @@ KEYS = (
     ),
     Key("tab", "next area, control or field", EVERYWHERE, hint=_tab),
     Key(
+        "s",
+        "the creature sends to the channel, or no longer",
+        GRAPH,
+        (("s", "graph_send"),),
+        _can("send", "sends"),
+        page="graph",
+    ),
+    Key(
+        "l",
+        "the creature listens to the channel, or no longer",
+        GRAPH,
+        (("l", "graph_listen"),),
+        _can("listen", "listens"),
+        page="graph",
+    ),
+    Key(
+        "m",
+        "the creature's model",
+        GRAPH,
+        (("m", "graph_model"),),
+        _can("model", "model"),
+        page="graph",
+    ),
+    Key(
+        "x",
+        "remove the creature or the channel whose name it is on",
+        GRAPH,
+        (("x", "graph_remove"),),
+        _can("remove", "remove"),
+        page="graph",
+    ),
+    Key(
+        "n",
+        "a new channel",
+        GRAPH,
+        (("n", "graph_name"),),
+        _can("name", "new channel"),
+        page="graph",
+    ),
+    Key(
+        "u",
+        "undo the last change to who sends or listens, or the new channel",
+        GRAPH,
+        (("u", "graph_undo"),),
+        _can("undo", "undo"),
+        page="graph",
+    ),
+    Key(
+        "a",
+        "add a creature",
+        GRAPH,
+        (("a", "graph_add"),),
+        _can("add", "add creature"),
+        page="graph",
+    ),
+    Key(
+        "↑ ↓ ← →",
+        "over the creatures, the channels and where they cross",
+        GRAPH,
+        (
+            ("up", "graph_up"),
+            ("down", "graph_down"),
+            ("left", "graph_left"),
+            ("right", "graph_right"),
+        ),
+        page="graph",
+    ),
+    Key(
         "↑↓",
         "pick; in the input: what was sent before",
         EVERYWHERE,
@@ -164,7 +233,7 @@ KEYS = (
     Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter),
     Key(
         "s",
-        "stop the call, the sub-agent or the creature's turn",
+        "stop the call or the sub-agent",
         WORK,
         (("s", "work_stop"),),
         _can("stop", "stop"),

@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
     project_view,
 )
-from kohakuterrarium.builtins.ktui.channels import open_channels
 from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.remote_drives import drive_service
 from kohakuterrarium.builtins.ktui.trace import board_label
@@ -21,10 +20,6 @@ logger = get_logger(__name__)
 
 # drives are read from the service at most this often (seconds)
 DRIVE_EVERY = 3.0
-
-
-def names(shell: "KtuiShell") -> dict[str, str]:
-    return {cid: e.view.name for cid, e in shell.entries.items()}
 
 
 def graph_of(shell: "KtuiShell") -> Any:
@@ -68,94 +63,6 @@ def running_traces(shell: "KtuiShell") -> list[dict]:
         for cid, entry in shell.entries.items()
         for trace in reversed(list(entry.view.traces.items.values()))
         if trace.running
-    ]
-
-
-def members(shell: "KtuiShell", channel: str) -> list[dict]:
-    """Who listens and who sends on ``channel``."""
-    graph = graph_of(shell)
-    if graph is None:
-        return []
-    known = names(shell)
-    out = []
-    for cid in sorted(graph.creature_ids, key=lambda c: known.get(c, c)):
-        listens = channel in graph.listen_edges.get(cid, ())
-        sends = channel in graph.send_edges.get(cid, ())
-        if listens or sends:
-            how = " · ".join(
-                w for w, on in (("listens", listens), ("sends", sends)) if on
-            )
-            out.append(
-                {
-                    "label": known.get(cid, cid),
-                    "icon": "●",
-                    "detail": how,
-                    "value": f"creature:{cid}",
-                }
-            )
-    return out
-
-
-def graph_tree(shell: "KtuiShell") -> list[dict]:
-    """The focused graph: creatures with what they listen and send on, channels with members."""
-    graph = graph_of(shell)
-    if graph is None:
-        return []
-    known, shown = names(shell), open_channels(graph)
-    creatures = []
-    for cid in sorted(graph.creature_ids, key=lambda c: known.get(c, c)):
-        listen = [c for c in shown if c in graph.listen_edges.get(cid, ())]
-        send = [c for c in shown if c in graph.send_edges.get(cid, ())]
-        parent = graph.parent_links.get(cid)
-        kids = [{"label": f"listens  #{c}", "value": f"channel:{c}"} for c in listen]
-        kids += [{"label": f"sends    #{c}", "value": f"channel:{c}"} for c in send]
-        if parent:
-            kids.append(
-                {
-                    "label": f"child of {known.get(parent, parent)}",
-                    "value": f"creature:{parent}",
-                }
-            )
-        busy = cid in shell.entries and shell.is_busy(shell.entries[cid])
-        creatures.append(
-            {
-                "label": known.get(cid, cid),
-                "icon": "⚙" if busy else "●",
-                "tone": "info" if busy else "success",
-                "value": f"creature:{cid}",
-                "open": True,
-                "children": kids or None,
-            }
-        )
-    channels = []
-    for name in shown:
-        who, about = members(shell, name), graph.channels[name].description
-        channels.append(
-            {
-                "label": f"#{name}",
-                "value": f"channel:{name}",
-                "detail": one_line(about, 40) if about else None,
-                "open": True,
-                "children": [
-                    {"label": f"{m['label']}  {m['detail']}", "value": m["value"]}
-                    for m in who
-                ]
-                or None,
-            }
-        )
-    return [
-        {
-            "label": f"creatures  ({len(creatures)})",
-            "value": "group:creatures",
-            "open": True,
-            "children": creatures or None,
-        },
-        {
-            "label": f"channels  ({len(channels)})",
-            "value": "group:channels",
-            "open": True,
-            "children": channels or None,
-        },
     ]
 
 

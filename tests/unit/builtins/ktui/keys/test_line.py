@@ -39,7 +39,7 @@ def test_stopping_is_offered_only_where_it_works():
 
 def test_a_page_and_a_dialog_name_their_own_keys():
     page = _line(page="graph", opened=True, chats=3, waiting=1)
-    assert page.startswith("F2 answer   tab next   ↑↓ pick   enter open")
+    assert page.startswith("F2 answer   ↑↓ pick   enter open")
     assert page.endswith("|esc back   ctrl+k go to…   F1 keys")
     assert "/ commands" not in page and "switch chat" not in page
     # a dialog lists its own keys; the page under it has none then

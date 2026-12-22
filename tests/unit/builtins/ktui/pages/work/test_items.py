@@ -2,7 +2,11 @@
 
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.pages.work.items import MEDIA_SHOWN, media
+from kohakuterrarium.builtins.ktui.pages.work.items import (
+    MEDIA_SHOWN,
+    groups,
+    media,
+)
 
 
 def _shell(**artifacts):
@@ -34,3 +38,10 @@ def test_one_conversation_full_of_pictures_leaves_room_for_the_others():
     assert len(listed) == MEDIA_SHOWN + 1
     assert listed[0].action == f"art:coder:{MEDIA_SHOWN + 4}"
     assert listed[-1].action == "art:lead:0"
+
+
+def test_with_nothing_at_all_the_list_still_has_a_row_to_be_on():
+    here = _shell()
+    here.interactions = SimpleNamespace(items=[])
+    ((_, entries),) = groups(here, [])
+    assert [e.action for e in entries] == ["none:"]

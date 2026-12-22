@@ -25,6 +25,13 @@ def list_columns(columns: int) -> int:
     return 48 if is_wide(columns) else 40
 
 
+def about_columns(columns: int) -> int:
+    """What the Graph page says about its picture, beside it; 0: below it."""
+    if is_narrow(columns):
+        return 0
+    return 60 if is_wide(columns) else 42
+
+
 def record_columns(columns: int) -> int:
     """A list whose rows are sentences, beside one of them in full."""
     return min(columns // 2, 80)

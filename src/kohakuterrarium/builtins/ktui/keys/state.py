@@ -12,6 +12,8 @@ class KeyState:
     # a dialog has the keys (it names them itself), or a form page has
     dialog: bool = False
     form: bool = False
+    # a page's own text field has the keys
+    writing: bool = False
     # the palette is open; ``covered``: in place of the input box, not under it
     picking: bool = False
     covered: bool = False
@@ -38,4 +40,5 @@ class KeyState:
     @property
     def paging(self) -> bool:
         """A page has the keys."""
-        return self.page != "chat" and not (self.dialog or self.form or self.covered)
+        taken = self.dialog or self.form or self.covered or self.writing
+        return self.page != "chat" and not taken

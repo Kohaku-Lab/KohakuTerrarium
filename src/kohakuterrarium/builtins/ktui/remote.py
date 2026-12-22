@@ -126,8 +126,8 @@ class RemoteSession(FrameDispatch):
     async def patch(self, path: str, body: Any = None) -> Any:
         return await self._call("PATCH", path, body)
 
-    async def delete(self, path: str) -> Any:
-        return await self._call("DELETE", path)
+    async def delete(self, path: str, body: Any = None) -> Any:
+        return await self._call("DELETE", path, body)
 
     def spawn(self, coro: Any) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(self._quiet(coro))

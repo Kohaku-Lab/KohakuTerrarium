@@ -162,7 +162,7 @@ class MessageActions:
         """The creature's transcript again from history, on the branch now selected: its
         last turns (a re-run from an older message, or ``everything``: all of it)."""
         view = entry.view
-        view.reset()
+        view.reset(self.shell.chrome.chatting)
         replay(
             view,
             _events(entry.agent),

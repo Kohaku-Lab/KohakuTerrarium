@@ -77,7 +77,7 @@ def test_it_opens_on_the_first_entry_and_on_a_named_one(monkeypatch):
 def test_the_list_stays_on_an_entry_that_moves_and_goes_on_from_one_that_leaves(
     monkeypatch,
 ):
-    listed = {"running": ["job:c:a", "job:c:b"], "session": ["facts:c"]}
+    listed = {"running": ["job:c:a", "job:c:b"], "goals": ["job:c:c"]}
     page = _page(monkeypatch, listed)
     page.show(Place(page="work", item="job:c:b"))
     listed.update({"running": ["job:c:a"], "finished": ["job:c:b"]})
@@ -85,14 +85,14 @@ def test_the_list_stays_on_an_entry_that_moves_and_goes_on_from_one_that_leaves(
     assert page.at == "job:c:b", "finished, and still what is read"
     listed.update({"running": ["job:c:a"], "finished": []})
     page.refresh()
-    assert page.at == "facts:c", "what took its place"
-    listed["session"] = []
+    assert page.at == "job:c:c", "what took its place"
+    listed["goals"] = []
     page.refresh()
     assert page.at == "job:c:a", "else the last one"
 
 
 def test_a_form_in_the_details_place_is_not_drawn_over(monkeypatch):
-    listed = {"running": ["job:c:a"], "session": ["facts:c"]}
+    listed = {"running": ["job:c:a"], "goals": ["job:c:c"]}
     page = _page(monkeypatch, listed)
     page.show(Place(page="work"))
     page.shell.forms.is_open = True
@@ -105,29 +105,29 @@ def test_a_form_in_the_details_place_is_not_drawn_over(monkeypatch):
     page.shell.forms.is_open = False
     page.resized()
     page.refresh()
-    assert drawn and page.at == "facts:c"
+    assert drawn and page.at == "job:c:c"
 
 
 def test_the_arrows_stop_at_both_ends(monkeypatch):
-    page = _page(monkeypatch, {"a": ["facts:c"], "b": ["facts:"]})
+    page = _page(monkeypatch, {"a": ["job:c:c"], "b": ["drive:d"]})
     page.show(Place(page="work"))
     seen = []
     for key in ("up", "down", "down", "up"):
         page.key(key)
         seen.append(page.at)
-    assert seen == ["facts:c", "facts:", "facts:", "facts:c"]
+    assert seen == ["job:c:c", "drive:d", "drive:d", "job:c:c"]
 
 
 def test_narrow_goes_in_and_comes_out_on_the_entry_it_was_moved_to(monkeypatch):
-    page = _page(monkeypatch, {"a": ["facts:c", "facts:"]}, narrow=True)
+    page = _page(monkeypatch, {"a": ["job:c:c", "drive:d"]}, narrow=True)
     page.show(Place(page="work"))
     outside = page.place()
     assert page.can() == {"read", "chat"}
-    page.picked(0, "facts:c")
+    page.picked(0, "job:c:c")
     assert page.frame.inside and page.place() != outside
     page.key("down")
     page.show(outside)
-    assert not page.frame.inside and page.at == "facts:"
+    assert not page.frame.inside and page.at == "drive:d"
 
 
 @pytest.mark.parametrize(
@@ -136,8 +136,7 @@ def test_narrow_goes_in_and_comes_out_on_the_entry_it_was_moved_to(monkeypatch):
         ("job:c:a", False, {"stop", "background", "chat", "scroll"}),
         ("job:c:a", True, {"stop", "chat", "scroll"}),
         ("job:c:over", False, {"chat", "scroll"}),
-        ("facts:c", False, {"menu", "chat", "scroll"}),
-        ("facts:", False, {"scroll"}),
+        ("none:", False, {"scroll"}),
         ("ask:1", False, {"answer", "scroll"}),
     ],
 )

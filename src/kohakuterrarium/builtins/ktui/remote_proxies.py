@@ -12,6 +12,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -319,13 +320,17 @@ class RemoteCreature:
         self.name = str(info.get("name", ""))
         self.graph_id = str(info.get("graph_id") or session.session_id)
         self.agent = RemoteAgent(session, info)
-        self.listen_channels = list(info.get("listen_channels") or [])
-        self.send_channels = list(info.get("send_channels") or [])
+        self._wiring(info)
 
     def update(self, info: dict) -> None:
         self.agent.update(info)
+        self._wiring(info)
+
+    def _wiring(self, info: dict) -> None:
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
+        self.is_privileged = bool(info.get("is_privileged"))
+        self.parent_creature_id = info.get("parent_creature_id")
 
 
 class RemoteEngine:
@@ -385,6 +390,8 @@ class RemoteEngine:
         for cid, creature in session.creatures.items():
             graph.listen_edges[cid] = set(creature.listen_channels)
             graph.send_edges[cid] = set(creature.send_channels)
+            if creature.parent_creature_id:
+                graph.parent_links[cid] = creature.parent_creature_id
         return graph
 
     def channel(self, graph_id: str, name: str) -> RemoteChannel:
@@ -436,22 +443,27 @@ class RemoteEngine:
         )
         await self.session.refresh_creatures()
 
-    async def _wire(self, verb: str, sender: str, receiver: str, channel: Any) -> None:
-        body = {"sender": sender, "receiver": receiver, "channel": channel}
-        await self.session.post(
-            f"/api/sessions/topology/{self.session.session_id}/{verb}", body
+    async def remove_channel(self, graph_id: str, name: str) -> None:
+        await self.session.delete(
+            f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}"
         )
         await self.session.refresh_creatures()
 
-    async def connect(
-        self, sender: str, receiver: str, *, channel: str | None = None, **_: Any
+    async def wire_creature(
+        self,
+        graph_id: str,
+        cid: str,
+        channel: str,
+        direction: str,
+        *,
+        enabled: bool = True,
     ) -> None:
-        await self._wire("connect", sender, receiver, channel)
-
-    async def disconnect(
-        self, sender: str, receiver: str, *, channel: str | None = None, **_: Any
-    ) -> None:
-        await self._wire("disconnect", sender, receiver, channel)
+        """``TerrariumService.wire_creature`` through the server's route."""
+        path = f"/api/sessions/topology/{self.session.session_id}/creatures/{cid}/wire"
+        body = {"channel": channel, "direction": direction}
+        call = self.session.post if enabled else self.session.delete
+        await call(path, body)
+        await self.session.refresh_creatures()
 
 
 def _raise_failed(body: Any) -> None:

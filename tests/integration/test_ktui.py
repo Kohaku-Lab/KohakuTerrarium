@@ -40,6 +40,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -1173,6 +1174,51 @@ class TestKtuiWorkflow:
                 await _until(lambda: stops, "the interrupt")
                 app.inject({"key": "ctrl+c"})
                 await _until(lambda: len(stops) == 2, "ctrl+c stops at once")
+            # the Graph page: who sends and who listens, changed where the picture shows it
+            other = _creature(monkeypatch, tmp_path, [], "other")
+            await engine.add_creature(other, graph=helper.graph_id)
+            await _until(lambda: "other" in shell.entries, "another creature")
+            graph = engine.get_graph(helper.graph_id)
+            app.inject({"key": "alt+2"})
+            await says("Session", "x remove", "● other")
+            app.inject({"key": "down"})
+            await says("helper is not on #review.")
+            app.inject({"key": "s"})
+            await says("helper sends to #review")
+            assert graph.send_edges["helper"] >= {"review"}
+            app.inject({"key": "right"}, {"key": "l"})
+            await says("other listens to #review")
+            assert "review" in graph.listen_edges["other"]
+            # what is typed is a channel's name there, whatever the letters do on the page
+            app.inject({"key": "n"})
+            await says("enter create")
+            app.inject({"text": "sum"}, {"key": "enter"})
+            await says("other is not on #sum.")
+            assert "sum" in graph.channels
+            for _ in range(3):
+                app.inject({"key": "u"})
+            await _until(
+                lambda: "sum" not in graph.channels
+                and "review" not in graph.listen_edges.get("other", ())
+                and "review" not in graph.send_edges.get("helper", ()),
+                "all three undone",
+            )
+            # a creature is removed after a question; the picture moves on to its neighbour
+            app.inject({"key": "up"}, {"key": "up"}, {"key": "x"})
+            await says("Remove other?")
+            app.inject({"key": "n"})
+            await _until(lambda: "Remove other?" not in "\n".join(app.screen()), "kept")
+            assert "other" in graph.creature_ids
+            app.inject({"key": "x"})
+            await says("Remove other?")
+            app.inject({"key": "y"})
+            await _until(lambda: "other" not in shell.entries, "other removed")
+            await _until(
+                lambda: "● other" not in "\n".join(app.screen()), "its column gone"
+            )
+            assert "x remove" not in app.screen()[-1], "the last creature stays"
+            app.inject({"key": "esc"})
+            await _until(lambda: shell.chrome.page == "chat", "back in the chat")
             shell.chrome.show_channel("review")
 
             # a page replaces the chat, its panels and its input; alt+1 is the chat again
@@ -1375,13 +1421,11 @@ class TestKtuiWorkflow:
         session.on_state = lambda level, text: app.notify(text, level)
         redrawn = []
 
-        async def redraw() -> None:
+        async def reconnected() -> None:
+            await redraw(session, shell)
             redrawn.append(True)
-            entry = shell.focused
-            entry.view.reset()
-            await entry.output.on_resume(await session.history(focus))
 
-        session.on_reconnect = redraw
+        session.on_reconnect = reconnected
         link = asyncio.create_task(session.run())
         run = asyncio.create_task(shell.run())
         screen = lambda: "\n".join(app.screen())  # noqa: E731
@@ -1440,6 +1484,31 @@ class TestKtuiWorkflow:
 
         await _read_a_running_job(shell, app, "alice")
         await _read_records(shell, app)
+
+        # the Graph page changes the graph in the server, and a dropped connection leaves it shown
+        def wired() -> tuple[set, set]:
+            url_ = f"{url}/api/sessions/active/{session_id}/creatures"
+            (alice,) = httpx.get(url_, timeout=10).json()
+            return set(alice["send_channels"]), set(alice["listen_channels"])
+
+        app.inject({"key": "alt+2"})
+        await _until(lambda: "n new channel" in screen(), "the Graph page")
+        app.inject({"key": "n"})
+        await _until(lambda: "enter create" in screen(), "the field for a name")
+        app.inject({"text": "ops"}, {"key": "enter"})
+        await _until(lambda: "alice is not on #ops." in screen(), "the new channel")
+        app.inject({"key": "s"})
+        await _until(lambda: "ops" in wired()[0], "alice sends in the server")
+        assert "ops" not in wired()[1]
+        await _until(lambda: "alice sends to #ops" in screen(), "and here")
+        redrawn.clear()
+        await session.drop()
+        await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
+        assert "# ops" in _left(app) and "back again" not in screen(), "the page stays"
+        app.inject({"key": "u"})
+        await _until(lambda: "ops" not in wired()[0], "undone in the server")
+        app.inject({"key": "alt+1"})
+        await _until(lambda: "back again" in screen(), "the conversation")
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")

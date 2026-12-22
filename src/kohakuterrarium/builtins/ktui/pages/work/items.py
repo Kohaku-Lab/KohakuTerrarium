@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
-FINISHED, MEDIA, SESSION = "finished", "pictures and sounds", "session"
+FINISHED, MEDIA = "finished", "pictures and sounds"
 FINISHED_SHOWN = 20
 # of one conversation
 MEDIA_SHOWN = 12
@@ -20,10 +20,13 @@ MEDIA_ICON = {"image": "▣", "video": "▶", "audio": "♪"}
 STATUS_TONE = {"ok": "success", "error": "error", "interrupted": "muted"}
 
 Groups = list[tuple[str, list[Entry]]]
+NOTHING: Groups = [
+    (RUNNING, [Entry(name="nothing yet", about="all is quiet", action="none:")])
+]
 
 
 def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
-    """Every group with something in it."""
+    """Every group with something in it; at least one entry that says there is nothing."""
     over = [d for d in drives if d["status"] in TERMINAL_STATUSES]
     found = [
         (NEEDS_YOU, waiting(shell)),
@@ -31,9 +34,8 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
         (GOALS, [_goal(d) for d in drives if d["status"] not in TERMINAL_STATUSES]),
         (FINISHED, finished(shell, over)),
         (MEDIA, media(shell)),
-        (SESSION, session(shell)),
     ]
-    return [(title, entries) for title, entries in found if entries]
+    return [(title, entries) for title, entries in found if entries] or NOTHING
 
 
 def waiting(shell: "KtuiShell") -> list[Entry]:
@@ -123,23 +125,3 @@ def media(shell: "KtuiShell") -> list[Entry]:
                 )
             )
     return out
-
-
-def session(shell: "KtuiShell") -> list[Entry]:
-    """The creatures with their figures, then the session's totals."""
-    out = []
-    for cid, entry in shell.entries.items():
-        usage, busy = entry.view.usage, shell.is_busy(entry)
-        alive = getattr(entry.agent, "_running", True)
-        pct = usage.context_pct()
-        out.append(
-            Entry(
-                name=entry.view.name,
-                about=(usage.model or "?").rpartition("/")[2],
-                kind=f"{pct}% context" if pct is not None else "",
-                action=f"facts:{cid}",
-                icon="●" if alive else "○",
-                tone="running" if busy else "attention" if alive else None,
-            )
-        )
-    return [*out, Entry(name="totals", about="tokens, health", action="facts:")]

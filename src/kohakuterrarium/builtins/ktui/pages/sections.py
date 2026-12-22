@@ -1,108 +1,37 @@
-""":class:`Sections`: the titled lists, figures and texts the pages draw."""
+""":class:`Sections`: titled lists of facts under one another."""
 
 from typing import Any
 
-from kohakutui.ui import KV, Bars, Cell, Node, Table, Text, Tree
+from kohakutui.ui import KV, Node, Stack, Text
 
-# (key, title or None, kind: tree | kv | table | text | spec | bars, payload); spec: (version,
-# component), drawn again when the version changes (only as the last section: it is added at the
-# end)
-Section = tuple[str, str | None, str, Any]
-
-
-def _spec(kind: str, payload: Any) -> Any:
-    match kind:
-        case "tree":
-            return Tree(items=payload)
-        case "kv":
-            return KV(fields=payload)
-        case "table":
-            columns, rows = payload
-            return Table(columns=columns, rows=rows)
-        case "spec":
-            return payload[1]
-        case "bars":
-            return Bars(**payload)
-    return Text(str(payload), tone="faint")
-
-
-def _update(node: Node, kind: str, payload: Any) -> None:
-    match kind:
-        case "tree":
-            node.update(items=payload)
-        case "kv":
-            node.update(fields=payload)
-        case "table":
-            columns, rows = payload
-            node.update(columns=columns, rows=rows)
-        case "bars":
-            node.update(**payload)
-        case _:
-            node.update(value=str(payload))
+# a title, and (label, value) rows
+Section = tuple[str, list[tuple[str, Any]]]
 
 
 class Sections:
-    """Titled bodies under ``parent``. While the same sections (keys and kinds) are shown,
-    their nodes are updated in place, so a list keeps its cursor while its entries tick.
-    """
+    """While the same titles are shown, their rows are updated in place."""
 
-    def __init__(self, parent: Node, spaced: bool = True, celled: bool = False):
-        """``spaced``: a blank line above every title but the first (a document already
-        puts one between its nodes). ``celled``: lists sit in a cell each, where a document
-        draws which one has the keys."""
+    def __init__(self, parent: Node, gap: bool = False):
+        """``gap``: a blank line between them (a document already puts one there)."""
         self.parent = parent
-        self.celled = celled
-        self.spaced = spaced
-        # [key, kind, title node or None, body node, last (title, payload), body's cell or None]
+        self._gap = gap
+        # [title, its node, the rows' node, the rows]
         self._shown: list[list[Any]] = []
 
-    def trees(self) -> set[int]:
-        return {s[3].id for s in self._shown if s[1] == "tree"}
-
-    def first(self) -> Node | None:
-        """The first list, where a page's keys start."""
-        return next(
-            (body for _, kind, _, body, *_ in self._shown if kind == "tree"), None
-        )
-
     def show(self, sections: list[Section]) -> None:
-        layout = [(key, kind, title is None) for key, title, kind, _ in sections]
-        if layout != [(s[0], s[1], s[2] is None) for s in self._shown]:
-            self._rebuild(sections)
-            return
-        for i, (shown, (_, title, kind, payload)) in enumerate(
-            zip(self._shown, sections)
-        ):
-            if (title, payload) == shown[4]:
-                continue
-            if shown[2] is not None:
-                shown[2].update(value=self._title(title or "", i))
-            if kind == "spec":
-                if payload[0] != shown[4][1][0]:
-                    shown[3].remove()
-                    shown[3] = self.parent.add(payload[1])
-            else:
-                _update(shown[3], kind, payload)
-            shown[4] = (title, payload)
+        if [title for title, _ in sections] != [s[0] for s in self._shown]:
+            for shown in self._shown:
+                shown[1].remove()
+            self._shown = [self._add(i, title) for i, (title, _) in enumerate(sections)]
+        for shown, (_, rows) in zip(self._shown, sections):
+            if rows != shown[3]:
+                shown[3] = rows
+                fields = [
+                    {"label": label, "value": str(value)} for label, value in rows
+                ]
+                shown[2].update(fields=fields)
 
-    def clear(self) -> None:
-        self._rebuild([])
-
-    def _title(self, title: str, index: int) -> str:
-        return f"\n{title}" if self.spaced and index > 0 else title
-
-    def _rebuild(self, sections: list[Section]) -> None:
-        for shown in self._shown:
-            if shown[2] is not None:
-                shown[2].remove()
-            (shown[5] or shown[3]).remove()
-        self._shown = []
-        for i, (key, title, kind, payload) in enumerate(sections):
-            header = None
-            if title is not None:
-                header = self.parent.add(Text(self._title(title, i), bold=True))
-            cell = None
-            if self.celled and kind == "tree":
-                cell = self.parent.add(Cell(role="output"))
-            body = (cell or self.parent).add(_spec(kind, payload))
-            self._shown.append([key, kind, header, body, (title, payload), cell])
+    def _add(self, index: int, title: str) -> list[Any]:
+        above = "\n" if self._gap and index else ""
+        node = self.parent.add(Stack([Text(above + title, bold=True)]))
+        return [title, node, node.add(KV(fields=[])), None]

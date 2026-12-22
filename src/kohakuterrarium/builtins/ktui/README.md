@@ -20,16 +20,16 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `frame/chrome.py` | `Chrome`: what full screen draws around the conversation: the page tabs on top, the rail, the third column and the live row; which page is shown and the way back |
 | `frame/rail.py` | `Rail`: creatures, channels and what runs, beside the chat, or as a row of tabs above the input |
 | `frame/live_row.py` | `LiveRow`: the row above the input that says what happens now |
-| `frame/data.py` | What the pages and the palette list, read from the shell: jobs, sub-agents, the graph, members, drives (read in the background) |
+| `frame/data.py` | What the pages and the palette list, read from the shell: jobs, sub-agents, the graph, drives (read in the background) |
 | `frame/side.py` | `Side`: the third column of a wide terminal: the running work with its last calls |
-| `pages/sections.py` | `Sections`: the titled lists, figures and texts the pages draw |
+| `pages/sections.py` | `Sections`: titled lists of facts |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
 | `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
-| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `facts`) |
+| `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`) |
+| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
-| `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
@@ -236,8 +236,17 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F6` | next area |
 | `alt+←→` | width of the panel with the keys |
 | `drag` | select and copy text (shift+drag: the terminal's way) |
+| **On the Graph page** | |
+| `s` | the creature sends to the channel, or no longer |
+| `l` | the creature listens to the channel, or no longer |
+| `m` | the creature's model |
+| `x` | remove the creature or the channel whose name it is on |
+| `n` | a new channel |
+| `u` | undo the last change to who sends or listens, or the new channel |
+| `a` | add a creature |
+| `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
-| `s` | stop the call, the sub-agent or the creature's turn |
+| `s` | stop the call or the sub-agent |
 | `b` | let the call run in the background |
 | `p` | pause or resume the goal |
 | `e` | edit the goal |

@@ -422,7 +422,7 @@ class KtuiShell(ShellInput):
             self.palette.key(name.removeprefix("pick_"))
             return
         page, _, key = name.partition("_")
-        if page in self.chrome.pages.lists:
+        if page in self.chrome.pages.all:
             self.chrome.pages.key(page, key)
             return
         if name not in ("escape", "palette"):

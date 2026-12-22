@@ -180,10 +180,6 @@ class ComposerHelper:
             self.shell.composer.update(value=text)
         self.drafts[self._conversation()] = text
 
-    def restore(self) -> None:
-        """The input box holds this conversation's draft again."""
-        self.shell.composer.update(value=self.drafts.get(self._conversation(), ""))
-
     def replace(self, text: str) -> None:
         """Puts ``text`` in the composer; ↑ brings back what was there."""
         before = self.drafts.get(self._conversation(), "")
