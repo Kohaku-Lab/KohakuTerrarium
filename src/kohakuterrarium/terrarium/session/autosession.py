@@ -29,7 +29,10 @@ from kohakuterrarium.session.store.lifecycle.open import (
     open_owned_store,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.session.files import delete_store_files
+from kohakuterrarium.terrarium.session.files import (
+    delete_store_files,
+    sweep_partials,
+)
 from kohakuterrarium.terrarium.session.precopy import drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -91,6 +94,7 @@ def mint_store(
         path = coerce_fs_path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
+    _sweep_session_dir(engine)
     store = SessionStore(path, writer_lock=True)
     try:
         existing = store.load_meta()
@@ -115,6 +119,15 @@ def mint_store(
         fresh=not existing.get("session_id"),
     )
     return store
+
+
+def _sweep_session_dir(engine: "Terrarium") -> None:
+    """Remove unfinished copies from the engine's session dir, once per engine."""
+    directory = getattr(engine, "_session_dir", None)
+    if directory is None or getattr(engine, "_session_dir_swept", False):
+        return
+    engine._session_dir_swept = True
+    sweep_partials(coerce_fs_path(directory))
 
 
 def register_agents_in_meta(store: SessionStore, names: list[str]) -> None:

@@ -138,6 +138,8 @@ class Terrarium:
         self._prepared_copies: PreparedCopies | None = None
         # Closers of the stores a merge or split replaced.
         self._retired_stores: list[Callable[[], None]] = []
+        # Unfinished copies of an earlier run are removed from the session dir once.
+        self._session_dir_swept = False
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
