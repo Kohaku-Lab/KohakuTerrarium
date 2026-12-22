@@ -1,0 +1,189 @@
+"""One waiting approval or question: what its notice says and the dialog that answers it.
+
+An approval's dialog is a list whose first, highlighted row declines. Its rows are named in
+the detail column, which the list's filter does not search, so typed text never moves the
+highlight onto another row.
+"""
+
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+from kohakutui.ui import Picker, Prompt
+from rich.cells import cell_len
+
+from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.modules.output.event import OutputEvent
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.view import CreatureView
+
+LATER = "__later"
+SHOW_ALL = "__show_all"
+# option ids that decline, the plainest first
+DECLINING = (
+    "deny",
+    "reject",
+    "decline",
+    "no",
+    "cancel",
+    "abort",
+    "dismiss",
+    "skip",
+)
+TITLE_LIMIT = 70
+CHOOSE_HINT = "↑↓ choose · enter answers · esc keeps it waiting"
+
+
+@dataclass
+class Pending:
+    """One unanswered interactive event."""
+
+    event: OutputEvent
+    router: Any
+    view: "CreatureView"
+    created: float = field(default_factory=time.monotonic)
+
+    @property
+    def id(self) -> str:
+        return str(self.event.id or "")
+
+    @property
+    def question(self) -> str:
+        """The whole question, as many lines as it has."""
+        payload = self.event.payload or {}
+        text = payload.get("prompt") or payload.get("title") or ""
+        return str(text).strip() or self.event.type
+
+    @property
+    def title(self) -> str:
+        return one_line(self.question, TITLE_LIMIT)
+
+    @property
+    def body(self) -> str:
+        """What the question is about, after the question itself when the title cuts it."""
+        payload = self.event.payload or {}
+        parts = [self.question] if self.title != self.question else []
+        if self.event.type == "selection":
+            labels = [str(o.get("label", o.get("id", ""))) for o in self.options()]
+            parts.append(" · ".join(labels))
+        else:
+            parts.append(str(payload.get("detail") or payload.get("body") or ""))
+        return "\n".join(p.strip("\n") for p in parts if p.strip())
+
+    def options(self) -> list[dict]:
+        payload = self.event.payload or {}
+        match self.event.type:
+            case "confirm":
+                return list(payload.get("options") or []) or [
+                    {"id": "confirm", "label": "Yes", "style": "primary"},
+                    {"id": "cancel", "label": "No", "style": "danger"},
+                ]
+            case "card":
+                return [
+                    a for a in payload.get("actions") or [] if a.get("style") != "link"
+                ]
+            case "selection":
+                return list(payload.get("options") or [])
+            case _:
+                return []
+
+    def deadline(self) -> str:
+        """``" · answer by 14:02:31"``, or nothing when it waits without a limit."""
+        if not self.event.timeout_s:
+            return ""
+        left = self.event.timeout_s - (time.monotonic() - self.created)
+        return f" · answer by {datetime.now() + timedelta(seconds=left):%H:%M:%S}"
+
+    def dialog(self, clipped: bool) -> Picker | Prompt:
+        """The dialog that answers it; ``clipped``: its notice does not show all of it."""
+        payload = self.event.payload or {}
+        source = f"{self.view.name} · " if self.view.name else ""
+        match self.event.type:
+            case "ask_text":
+                return Prompt(
+                    dock="input",
+                    question=f"{self.title}\n{source}esc keeps it waiting",
+                    placeholder=payload.get("placeholder") or None,
+                    multiline=bool(payload.get("multiline")) or None,
+                    value=payload.get("default") or None,
+                )
+            case "selection":
+                multi = bool(payload.get("multi"))
+                return Picker(
+                    dock="input",
+                    items=_choices(self.options(), payload.get("default"), multi),
+                    multi=multi or None,
+                    title=f"{self.title}  ({source}esc keeps it waiting)",
+                )
+        return Picker(
+            dock="input",
+            items=_answers(self.options(), clipped),
+            title=f"{self.title}  ({source}{self.event.type})",
+            placeholder=CHOOSE_HINT,
+        )
+
+
+def _choices(options: list[dict], default: Any, multi: bool) -> list[dict]:
+    ticked = {str(d) for d in default} if isinstance(default, list) else set()
+    items = []
+    for option in options:
+        value = str(option.get("id", option.get("label", "")))
+        items.append(
+            {
+                "label": str(option.get("label", option.get("id", ""))),
+                "value": value,
+                "detail": option.get("description"),
+                "checked": (value in ticked) if multi else None,
+                "current": (value == str(default)) if not multi else None,
+            }
+        )
+    return items
+
+
+def _answers(options: list[dict], clipped: bool) -> list[dict]:
+    """The rows of an approval: the declining option first, or "Later" when it has none."""
+    ids = [str(o.get("id", "")) for o in options]
+    declining = next((i for i in DECLINING if i in ids), None)
+    rows = [
+        {
+            "label": "✗" if value == declining else "•",
+            "value": value,
+            "detail": str(option.get("label", value)),
+        }
+        for value, option in zip(ids, options)
+    ]
+    rows.sort(key=lambda row: row["value"] != declining)
+    later = {"label": "…", "value": LATER, "detail": "Later"}
+    rows.insert(len(rows) if declining else 0, later)
+    if clipped:
+        detail = "Show all of it in the conversation"
+        rows.append({"label": "↑", "value": SHOW_ALL, "detail": detail})
+    return rows
+
+
+def clip_rows(text: str, width: int, rows: int) -> tuple[str, int]:
+    """As much of ``text`` as fits ``rows`` rows of ``width`` cells, and the lines left out
+    (a line cut short counts)."""
+    kept: list[str] = []
+    lines = text.split("\n") if text else []
+    for i, line in enumerate(lines):
+        need = max(1, -(-cell_len(line) // width))
+        if need > rows:
+            if rows > 0:
+                kept.append(_cut(line, width * rows))
+            return "\n".join(kept), len(lines) - i
+        kept.append(line)
+        rows -= need
+    return "\n".join(kept), 0
+
+
+def _cut(line: str, cells: int) -> str:
+    out, used = [], 1
+    for ch in line:
+        used += cell_len(ch)
+        if used > cells:
+            break
+        out.append(ch)
+    return "".join(out) + "…"

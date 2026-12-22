@@ -1,0 +1,209 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.interactions`, on a real test app."""
+
+import asyncio
+import time
+
+import pytest
+from kohakutui import App
+from kohakutui.ui import Composer
+
+import kohakuterrarium.builtins.ktui.interactions as mod
+from kohakuterrarium.builtins.ktui.interactions import Interactions
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+
+
+class _View:
+    name = "probe"
+
+    def __init__(self):
+        self.rendered: list[tuple] = []
+
+    def render(self, *args) -> None:
+        self.rendered.append(args)
+
+
+class _Router:
+    def __init__(self, accept: bool = True):
+        self.replies: list[UIReply] = []
+        self.accept = accept
+
+    def submit_reply_with_status(self, reply: UIReply) -> tuple[bool, str]:
+        self.replies.append(reply)
+        return self.accept, "applied" if self.accept else "superseded"
+
+
+class _Shell:
+    """The parts of ``KtuiShell`` the queue uses, on an app with an input box."""
+
+    mode = "inline"
+
+    def __init__(self, app: App):
+        self.app = app
+        self.view = _View()
+        self.focused = self
+        self.chrome = self
+        self.composer = app.bottom.add(Composer(boxed=True))
+        self.composer.focus()
+        self.interactions = Interactions(self)
+
+    def refresh(self) -> None:
+        pass
+
+    def to_chat(self) -> None:
+        pass
+
+
+@pytest.fixture
+async def shell(monkeypatch):
+    monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
+    app = App(backend="test", size=(90, 30), interrupt="event")
+    app.start()
+    yield _Shell(app)
+    app.stop()
+
+
+def _ask(shell, event_id: str, router=None, detail: str = "ls", **kwargs) -> _Router:
+    router = router or _Router()
+    options = [{"id": i, "label": i.title()} for i in ("allow", "deny")]
+    event = OutputEvent(
+        type="confirm",
+        interactive=True,
+        id=event_id,
+        payload={"prompt": f"Allow {event_id}?", "detail": detail, "options": options},
+        **kwargs,
+    )
+    shell.interactions.add(event, router, shell.view)
+    return router
+
+
+async def _until(predicate, what: str) -> None:
+    end = time.monotonic() + 10
+    while not predicate():
+        assert time.monotonic() < end, f"timed out: {what}"
+        await asyncio.sleep(0.02)
+
+
+def _screen(shell) -> str:
+    return "\n".join(shell.app.screen())
+
+
+async def test_every_key_goes_to_the_input_until_it_is_opened(shell):
+    router = _ask(shell, "a")
+    shell.app.inject({"text": "1 2 y n"}, {"paste": "\n2\n"}, {"text": "2" * 9})
+    await _until(lambda: "2" * 9 in _screen(shell), "the draft")
+    assert "F2 to answer" in _screen(shell) and "1 2 y n" in _screen(shell)
+    assert router.replies == [] and shell.interactions.count == 1
+
+
+async def test_opened_it_declines_by_default_and_enter_answers(shell):
+    router = _ask(shell, "a")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: router.replies, "the reply")
+    assert router.replies[0].action_id == "deny"
+    assert shell.interactions.count == 0 and shell.interactions.current is None
+
+
+async def test_the_next_one_is_announced_not_opened(shell):
+    first, second = _ask(shell, "a"), _ask(shell, "b")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: "Allow b?" in _screen(shell), "the second one")
+    assert first.replies
+    shell.app.inject({"key": "enter"}, {"text": "1x"})
+    await _until(lambda: "1x" in _screen(shell), "the input has the keys")
+    assert second.replies == []
+
+
+async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
+    _ask(shell, "a")
+    second = _ask(shell, "b")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    shell.interactions.supersede("a")
+    await _until(lambda: "│ > " in _screen(shell), "the input box back")
+    shell.app.inject({"key": "enter"}, {"text": "1x"})
+    await _until(lambda: "1x" in _screen(shell), "the input has the keys")
+    assert second.replies == [] and shell.interactions.current.id == "b"
+    assert shell.view.rendered == [
+        ("notice", "Allow a? · answered elsewhere", "muted", None)
+    ]
+
+
+async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkeypatch):
+    monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.2)
+    _ask(shell, "a")
+    shell.interactions.open_current()
+    assert shell.interactions._open is None
+    await asyncio.sleep(0.25)
+    shell.interactions.open_current()
+    assert shell.interactions._open is not None
+
+
+async def test_next_walks_the_queue_and_closes_the_dialog(shell):
+    _ask(shell, "a")
+    _ask(shell, "b")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    shell.interactions.next()
+    await _until(lambda: "2 of 2" in _screen(shell), "the second one")
+    assert "✗  Deny" not in _screen(shell)
+    shell.interactions.next()
+    assert shell.interactions.current.id == "a"
+
+
+async def test_a_long_one_says_what_is_hidden_and_shows_all_of_it(shell):
+    detail = "\n".join(f"step {i}" for i in range(60))
+    router = _ask(shell, "a", detail=detail)
+    await _until(lambda: "… 55 more lines" in _screen(shell), "the count")
+    shell.interactions.open_current()
+    await _until(lambda: "Show all of it" in _screen(shell), "the row")
+    shell.app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
+    await _until(lambda: shell.view.rendered, "the whole text")
+    kind, title, body, _ = shell.view.rendered[0]
+    assert (kind, title) == ("markdown_notice", "Allow a?") and "step 59" in body
+    # still open, back on the declining answer
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
+    assert router.replies == []
+
+
+async def test_a_timeout_removes_it_and_a_late_reply_says_so(shell):
+    _ask(shell, "a", timeout_s=0.05)
+    await _until(lambda: shell.interactions.count == 0, "the timeout")
+    assert shell.view.rendered[0][1] == "Allow a? · timed out"
+    router = _ask(shell, "b", router=_Router(accept=False))
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: "too late (superseded)" in _screen(shell), "the notice")
+    assert router.replies
+
+
+async def test_a_question_of_its_own_waits_like_the_others(shell):
+    asked = asyncio.create_task(
+        shell.interactions.ask("Which?", [{"id": "x", "label": "X"}])
+    )
+    await _until(lambda: "Which?" in _screen(shell), "the notice")
+    shell.app.inject({"text": "1"}, {"key": "enter"})
+    await asyncio.sleep(0.1)
+    assert not asked.done()
+    shell.interactions.open_current()
+    await _until(lambda: "› X" in _screen(shell), "the list")
+    shell.app.inject({"key": "enter"})
+    assert await asyncio.wait_for(asked, 5) == "x"
+
+    gone = asyncio.create_task(shell.interactions.ask("Again?", []))
+    await _until(lambda: shell.interactions.count == 1, "the second question")
+    gone.cancel()
+    await _until(lambda: shell.interactions.count == 0, "withdrawn")
+
+
+async def test_close_leaves_nothing_behind(shell):
+    router = _ask(shell, "a", timeout_s=60)
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    shell.interactions.close()
+    await _until(lambda: "Allow a?" not in _screen(shell), "the notice gone")
+    assert router.replies == [] and not shell.interactions._timers
