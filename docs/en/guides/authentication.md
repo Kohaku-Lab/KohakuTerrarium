@@ -224,6 +224,7 @@ them once).  Sessions and UI prefs are **per-user**.
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
 their own; users of a lab host can too, because its sessions are all kept there.
+The list of saved sessions shows every session the user can open this way.
 
 **Paths in requests.** With accounts on, a user without the admin role or the
 admin token cannot name a path in ``<config_dir>``, the session folder or the

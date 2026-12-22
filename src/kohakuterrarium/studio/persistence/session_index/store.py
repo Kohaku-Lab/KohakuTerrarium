@@ -339,6 +339,10 @@ class SessionIndex:
         for entry in self._entry_rows():
             yield _strip_internal(entry)
 
+    def names(self) -> set[str]:
+        """The names sessions of this folder are opened by."""
+        return {str(entry.get("name") or "") for entry in self._entry_rows()}
+
     def count(self) -> int:
         return len(self._entries)
 
@@ -354,6 +358,28 @@ class SessionIndex:
             count, latest = out.get(key, (0, ""))
             out[key] = (count + 1, max(latest, last_active))
         return out
+
+    def matching(
+        self,
+        *,
+        search: str = "",
+        status: str | None = None,
+        config_type: str | None = None,
+        node_id: str | None = None,
+        locations: set[tuple[str, str]] | None = None,
+        reach: int = 20,
+    ) -> list[dict[str, Any]]:
+        """Every stored row a query selects, for :func:`page_of`.
+
+        ``reach`` is the last row the caller shows; a search reads enough hits for it.
+        """
+        q = (search or "").strip()
+        rows = self._search_rows(q, reach) if q else self._entry_rows()
+        return [
+            row
+            for row in rows
+            if row and self._passes(row, status, config_type, node_id, locations)
+        ]
 
     def list(
         self,
@@ -376,33 +402,17 @@ class SessionIndex:
         unbounded above because programmatic callers request the complete index;
         HTTP callers enforce their own page sizes.
         """
-        sort = sort if sort in _VALID_SORT_KEYS else "last_active"
-        order = order if order in ("asc", "desc") else "desc"
         limit = max(1, int(limit))
         offset = max(0, int(offset))
-        q = (search or "").strip()
-        if q:
-            return self._list_searched(
-                q,
-                status=status,
-                config_type=config_type,
-                node_id=node_id,
-                sort=sort,
-                order=order,
-                limit=limit,
-                offset=offset,
-                locations=locations,
-            )
-        return self._list_unsearched(
+        rows = self.matching(
+            search=search,
             status=status,
             config_type=config_type,
             node_id=node_id,
-            sort=sort,
-            order=order,
-            limit=limit,
-            offset=offset,
             locations=locations,
+            reach=limit + offset,
         )
+        return page_of(rows, sort=sort, order=order, limit=limit, offset=offset)
 
     def _passes(
         self,
@@ -423,75 +433,23 @@ class SessionIndex:
             return where in locations
         return True
 
-    def _list_unsearched(
-        self,
-        *,
-        status: str | None,
-        config_type: str | None,
-        node_id: str | None,
-        sort: str,
-        order: str,
-        limit: int,
-        offset: int,
-        locations: set[tuple[str, str]] | None = None,
-    ) -> SessionIndexPage:
-        rows = [
-            entry
-            for entry in self._entry_rows()
-            if entry and self._passes(entry, status, config_type, node_id, locations)
-        ]
-        rows.sort(key=lambda e: (e.get(sort) or ""), reverse=(order == "desc"))
-        total = len(rows)
-        page = [_strip_internal(e) for e in rows[offset : offset + limit]]
-        return SessionIndexPage(page, total, offset, limit)
-
-    def _list_searched(
-        self,
-        q: str,
-        *,
-        status: str | None,
-        config_type: str | None,
-        node_id: str | None,
-        sort: str,
-        order: str,
-        limit: int,
-        offset: int,
-        locations: set[tuple[str, str]] | None = None,
-    ) -> SessionIndexPage:
+    def _search_rows(self, q: str, reach: int) -> Iterator[dict[str, Any]]:
+        """Stored rows of the full-text hits, most relevant first, with their score."""
         # Over-fetch before facet filtering. The requested page size prevents
         # full-index programmatic searches from truncating at the HTTP-oriented
         # baseline of 2,000 hits.
-        k = max(2_000, limit + offset, (limit + offset) * 5)
-        k = max(200, k)
         hits = [
             (value, score)
-            for _rowid, score, value in self._search.search(q, k=k)
+            for _rowid, score, value in self._search.search(q, k=max(2_000, reach * 5))
             if isinstance(value, str) and value
         ]
         # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
         found = dict(
             read_values(self._entries, [f for f, _ in hits], what="index entry")
         )
-        rows: list[dict[str, Any]] = []
         for fname, score in hits:
-            entry_dict = found.get(fname)
-            if not entry_dict or not self._passes(
-                entry_dict, status, config_type, node_id, locations
-            ):
-                continue
-            entry_dict = dict(entry_dict)
-            entry_dict["_fts_score"] = float(score)
-            rows.append(entry_dict)
-        if sort == "relevance":
-            # KohakuVault returns lower BM25 scores first; ascending order is
-            # defined here as the explicit least-relevant-first inversion.
-            if order == "asc":
-                rows.reverse()
-        else:
-            rows.sort(key=lambda e: (e.get(sort) or ""), reverse=(order == "desc"))
-        total = len(rows)
-        page = [_strip_internal(e) for e in rows[offset : offset + limit]]
-        return SessionIndexPage(page, total, offset, limit)
+            if entry := found.get(fname):
+                yield {**entry, "_fts_score": float(score)}
 
     def meta_get(self, key: str, default: Any = None) -> Any:
         return self._meta.get(key, default)
@@ -529,6 +487,25 @@ class SessionIndex:
     @property
     def path(self) -> str:
         return self._path
+
+
+def page_of(
+    rows: list[dict[str, Any]], *, sort: str, order: str, limit: int, offset: int
+) -> SessionIndexPage:
+    """Sort stored rows and cut out one page of public rows.
+
+    KohakuVault gives better hits a higher score; ``relevance`` puts those first
+    and ``asc`` turns that order round.
+    """
+    sort = sort if sort in _VALID_SORT_KEYS else "last_active"
+    if sort == "relevance":
+        rows = sorted(rows, key=lambda e: -e.get("_fts_score", 0.0))
+        if order == "asc":
+            rows.reverse()
+    else:
+        rows = sorted(rows, key=lambda e: e.get(sort) or "", reverse=order != "asc")
+    page = [_strip_internal(e) for e in rows[offset : offset + limit]]
+    return SessionIndexPage(page, len(rows), offset, limit)
 
 
 def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:

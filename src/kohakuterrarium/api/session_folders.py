@@ -28,6 +28,11 @@ class SessionFolders:
         self._folders = tuple(unique.values())
 
     @property
+    def all(self) -> tuple[Path, ...]:
+        """Every folder, in the order names are looked up."""
+        return self._folders
+
+    @property
     def own(self) -> Path:
         """The folder the caller's sessions are saved in."""
         return self._folders[0]

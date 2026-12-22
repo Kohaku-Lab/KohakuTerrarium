@@ -292,7 +292,8 @@ class TestWhoSeesTheSharedFolder:
                 return answer.json()
 
             listed = client.get("/api/sessions?refresh=true", headers=boss).json()
-            assert {row["name"] for row in listed["sessions"]} == {"same", "only-boss"}
+            names = sorted(row["name"] for row in listed["sessions"])
+            assert names == ["only-boss", "only-shared", "same"]
             resumed = do("POST", "only-shared", "/resume")
             assert Path(resumed["session_dir"]) == host.shared
             do("POST", "only-shared", "/fork", json={"at_event_id": 1, "name": "f"})
@@ -301,12 +302,46 @@ class TestWhoSeesTheSharedFolder:
             assert not (host.boss / "same.kohakutr").exists()
             assert (host.shared / "same.kohakutr").exists()
             listed = client.get("/api/sessions", headers=boss).json()
-            assert [row["name"] for row in listed["sessions"]] == ["only-boss"]
+            rows = {row["name"]: row["preview"] for row in listed["sessions"]}
+            rows.pop("only-shared-f", None)
+            assert rows == {
+                "only-boss": "marker of-boss",
+                "only-shared": "marker of-shared",
+                "same": "marker of-shared",
+            }
             do("DELETE", "only-shared")
             assert not (host.shared / "only-shared.kohakutr").exists()
 
 
 class TestLists:
+    def test_the_list_has_what_the_caller_may_open(self, host):
+        def listed(client, headers, query="refresh=true"):
+            answer = client.get(f"/api/sessions?{query}", headers=headers)
+            assert answer.status_code == 200, answer.text
+            body = answer.json()
+            rows = {row["name"]: row["preview"] for row in body["sessions"]}
+            assert len(rows) == len(body["sessions"])
+            opened = _owners(client, headers, *rows)
+            assert list(rows.values()) == [f"marker of-{who}" for who in opened]
+            return sorted(rows), body["total"]
+
+        with TestClient(_app(lab_mode="lab-host")) as client:
+            ann = _bearer(ANN)
+            names, total = listed(client, ann)
+            assert names == ["mine-too", "only-ann", "only-shared", "same"]
+            assert total == 4
+            pages = [listed(client, ann, f"limit=3&offset={at}") for at in (0, 3)]
+            assert sorted(pages[0][0] + pages[1][0]) == names
+            assert [total for _, total in pages] == [4, 4]
+            assert listed(client, ann, "search=only") == (
+                ["only-ann", "only-shared"],
+                2,
+            )
+        with TestClient(_app(admin_token="secret")) as client:
+            ann = _bearer(ANN)
+            assert listed(client, ann) == (["mine-too", "only-ann", "same"], 3)
+            assert listed(client, ann | {"X-Admin-Token": "secret"}) == (names, 4)
+
     def test_no_row_count_or_snippet_of_another_user(self, host):
         lists = (
             "/api/sessions?refresh=true",
