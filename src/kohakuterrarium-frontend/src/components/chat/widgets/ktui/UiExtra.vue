@@ -15,12 +15,13 @@
   </span>
   <div v-else-if="type === 'gallery'" class="ktui-gallery" :style="{ gridTemplateColumns: `repeat(${galleryColumns}, minmax(0, 1fr))` }" data-test="ktui-gallery">
     <figure v-for="(img, i) in galleryItems" :key="i" class="ktui-gallery-item">
-      <button v-if="img.src" type="button" class="ktui-gallery-open" :title="img.caption || img.alt" @click="zoomed = img"><img :src="img.src" :alt="img.alt" loading="lazy" /></button>
-      <div v-else class="ktui-note">{{ img.alt || "image not shown" }}</div>
+      <UiImage v-slot="{ url }" :src="img.src" :alt="img.alt">
+        <button type="button" class="ktui-gallery-open" :title="img.caption || img.alt" @click="zoomed = { ...img, url }"><img :src="url" :alt="img.alt" loading="lazy" /></button>
+      </UiImage>
       <figcaption v-if="img.caption">{{ img.caption }}</figcaption>
     </figure>
     <div v-if="zoomed" class="ktui-gallery-zoom" role="dialog" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
-      <img :src="zoomed.src" :alt="zoomed.alt" />
+      <img :src="zoomed.url" :alt="zoomed.alt" />
       <button type="button" class="ktui-gallery-close" :title="t('chat.inlineUi.closeImage')"><span class="i-carbon-close" /></button>
     </div>
   </div>
@@ -86,7 +87,8 @@ import AppFrame from "../app/AppFrame.vue"
 import { findWidgetRenderer } from "../../../../ext/widgets.js"
 import { useKtUi } from "./context.js"
 import { toDisplay, truthy } from "./expr.js"
-import { normalizeOptions, resolve, resolveText, safeImageSrc } from "./runtime.js"
+import { normalizeOptions, resolve, resolveText } from "./runtime.js"
+import UiImage from "./UiImage.vue"
 import UiTimer from "./UiTimer.vue"
 
 const ICON_CLASSES = {
@@ -154,7 +156,7 @@ const galleryColumns = computed(() => Math.min(6, Math.max(1, Math.round(num(pro
 const galleryItems = computed(() =>
   listOf(props.node.items).map((item) => {
     const raw = item && typeof item === "object" ? item : { src: item }
-    return { src: safeImageSrc(valueOf(raw.src)), alt: shown(raw.alt ?? ""), caption: shown(raw.caption ?? "") }
+    return { src: valueOf(raw.src), alt: shown(raw.alt ?? ""), caption: shown(raw.caption ?? "") }
   }),
 )
 const compareItems = computed(() =>

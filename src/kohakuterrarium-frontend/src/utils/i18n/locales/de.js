@@ -1056,5 +1056,13 @@ export default {
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
   "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
   "chat.file.loading": "Datei wird geladen…",
+  "chat.file.imageSource":
+    "Hier lassen sich nur Bilder aus dem Arbeitsverzeichnis oder data:image/-URLs anzeigen.",
+  "chat.file.dataSource": "Hier lassen sich nur Datendateien aus dem Arbeitsverzeichnis verwenden.",
+  "chat.file.badData":
+    "Diese Datei enthält keine lesbare Tabelle. Verwende CSV, TSV, JSON oder JSON Lines.",
+  "chat.file.noColumn": "Die Datei hat keine Spalte „{name}“. Vorhanden: {columns}",
+  "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
+  "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",
   "cluster.attach.policiesOrigin": ({ site }) => `Richtlinien von ${site}`,
 }

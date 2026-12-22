@@ -365,7 +365,7 @@ describe("browser validator rules match spec.py", () => {
   it("reports the media, link and widget problems with their paths", () => {
     const nodes = [
       { type: "link", href: "javascript:alert(1)" },
-      { type: "gallery", items: ["https://cdn.example/a.png"] },
+      { type: "gallery", items: ["a.png", { alt: "no source" }] },
       { type: "compare", items: [] },
       { type: "quiz", question: "Q", options: ["a"], answer: "c" },
       { type: "timer" },
@@ -374,7 +374,8 @@ describe("browser validator rules match spec.py", () => {
     ]
     const errors = Object.fromEntries(validateSpec({ root: { type: "stack", children: nodes } }))
     expect(errors["root.children[0].href"]).toContain("http://")
-    expect(errors["root.children[1].items[0]"]).toContain("same-origin")
+    expect(errors["root.children[1].items[0]"]).toBeUndefined()
+    expect(errors["root.children[1].items[1]"]).toContain("src string")
     expect(errors["root.children[2].items"]).toContain("1-6")
     expect(errors["root.children[3].answer"]).toContain("one of the options")
     expect(errors["root.children[4].seconds"]).toContain("seconds")

@@ -214,7 +214,8 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
  * A FAILED read is NOT silent: the raw ``<img>`` is replaced by the same
  * production ``.kt-media-status.is-error`` leaf the shared ``MediaImage``/
  * ``VideoFilePreview`` components render, carrying the localized
- * ``chat.media.unavailable`` string the injected resolver's dictionary supplies
+ * ``chat.media.unavailable`` string the injected resolver's dictionary supplies,
+ * or the rejection's ``userText`` when the resolver wrote one for the reader
  * (never the raw Host rejection, which could leak a token). The failed op is
  * KEPT in the diff map, so a streaming re-render of the same source shows the
  * status without firing a fresh Host read per frame (no busy retry loop); an
@@ -243,7 +244,8 @@ export function createMarkdownMediaResolver(resolver) {
   // partially-translated locale still read coherently. The raw rejection reason
   // is NEVER rendered — a Host transport error (or a token inside it) must not
   // reach the transcript.
-  const unavailableText = () => {
+  const unavailableText = (op) => {
+    if (typeof op.error === "string") return op.error
     const translate = resolver.translate
     if (typeof translate === "function") {
       const text = translate("chat.media.unavailable")
@@ -259,14 +261,14 @@ export function createMarkdownMediaResolver(resolver) {
   // by the shared ``.kt-media-status.is-error`` rule in conversation-message.css.
   // Elements are created from the owning node's own document so this shared graph
   // never reaches for a host global.
-  const makeStatus = (doc, src, alt) => {
+  const makeStatus = (doc, src, alt, text) => {
     const span = doc.createElement("span")
     span.className = "kt-media-status is-error"
     span.setAttribute("role", "status")
     span.setAttribute("data-media-src", src)
     span.setAttribute("data-media-status", "error")
     if (alt) span.setAttribute("data-media-alt", alt)
-    span.textContent = unavailableText()
+    span.textContent = text
     return span
   }
 
@@ -285,9 +287,12 @@ export function createMarkdownMediaResolver(resolver) {
   // without a ``src`` (never the raw route).
   const renderNode = (node, op) => {
     if (op.error) {
-      if (isStatusNode(node)) node.textContent = unavailableText()
-      else
-        node.replaceWith(makeStatus(node.ownerDocument, op.src, node.getAttribute?.("alt") || ""))
+      const text = unavailableText(op)
+      if (isStatusNode(node)) node.textContent = text
+      else {
+        const alt = node.getAttribute?.("alt") || ""
+        node.replaceWith(makeStatus(node.ownerDocument, op.src, alt, text))
+      }
       return
     }
     if (op.resolvedUrl) {
@@ -363,9 +368,9 @@ export function createMarkdownMediaResolver(resolver) {
   // Mark a read as failed and keep its op in the map: the visible status is
   // replayed on every later pass over the same source, but NO further Host read
   // is issued until an explicit ``retry``/fence flip drops this op.
-  const fail = (op) => {
+  const fail = (op, cause) => {
     if (op.dropped || op.disposed || op.released) return
-    op.error = true
+    op.error = typeof cause?.userText === "string" && cause.userText ? cause.userText : true
     op.resolvedUrl = ""
     if (!ops.has(op.src)) ops.set(op.src, op)
     apply(op)
@@ -390,8 +395,8 @@ export function createMarkdownMediaResolver(resolver) {
         name: nodes[0]?.getAttribute("alt") || "",
         signal: op,
       })
-    } catch {
-      fail(op)
+    } catch (cause) {
+      fail(op, cause)
       return
     }
     if (!resolved) {
@@ -426,8 +431,8 @@ export function createMarkdownMediaResolver(resolver) {
         op.resolvedUrl = url
         apply(op)
       })
-      .catch(() => {
-        fail(op)
+      .catch((cause) => {
+        fail(op, cause)
       })
   }
 

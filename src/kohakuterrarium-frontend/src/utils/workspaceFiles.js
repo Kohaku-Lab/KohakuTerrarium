@@ -62,6 +62,20 @@ export async function readWorkspaceImage(scope, path, options = {}) {
   return blob
 }
 
+/**
+ * A URL an `<img>` or player can load the bytes from; revoke it when it is a
+ * `blob:` URL. SVG becomes a `data:` URL, which has no access to the app even
+ * when someone opens the picture in its own tab.
+ */
+export async function imageUrl(blob) {
+  if (!/^image\/svg/i.test(blob.type)) return URL.createObjectURL(blob)
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let binary = ""
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return `data:image/svg+xml;base64,${btoa(binary)}`
+}
+
 const MESSAGE_KEYS = {
   outside: "chat.file.outside",
   missing: "chat.file.missing",

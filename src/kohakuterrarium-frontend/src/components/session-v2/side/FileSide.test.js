@@ -152,6 +152,29 @@ describe("FileSide", () => {
     expect(wrapper.get("[data-test=file-error]").text()).toContain(words)
   })
 
+  it("shows an SVG outside the app's origin, and an artifact by its name", async () => {
+    const art = "/api/sessions/20260101_ab12/artifacts/shots/x.svg"
+    files[art] = "image/svg+xml"
+    await open({ path: art })
+    await vi.waitFor(() => expect(wrapper.find("[data-test=file-image]").exists()).toBe(true))
+    expect(wrapper.get("[data-test=file-image]").attributes("src")).toBe(
+      `data:image/svg+xml;base64,${btoa("x")}`,
+    )
+    expect(wrapper.get("bdi").text()).toBe("shots/x.svg")
+    expect(wrapper.html()).not.toContain("20260101_ab12")
+  })
+
+  it("shows the pictures of a Markdown file from beside it", async () => {
+    files["docs/a.md"] = "![p](img/p.png)"
+    files["docs/img/p.png"] = "image/png"
+    await open({ path: "docs/a.md" })
+    await vi.waitFor(() =>
+      expect(wrapper.get("[data-test=file-markdown] img").attributes("src")).toBe(
+        "blob:image/png:1",
+      ),
+    )
+  })
+
   it("explains a missing image, whose error body is a blob", async () => {
     await open({ path: "none.png" })
     expect(wrapper.get("[data-test=file-error]").text()).toContain("does not exist")

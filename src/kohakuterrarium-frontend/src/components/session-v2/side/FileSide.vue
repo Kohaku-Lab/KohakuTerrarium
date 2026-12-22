@@ -2,8 +2,8 @@
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-file">
     <div class="shrink-0 flex items-center gap-1 px-2 h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <button v-if="payload.back" class="kt-file-btn" :title="t('side.file.back')" data-test="file-back" @click="ctx.openSide(payload.back.kind, payload.back.payload)"><span class="i-carbon-chevron-left" /></button>
-      <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="fullPath"
-        ><bdi>{{ shownPath }}</bdi></span
+      <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
+        ><bdi>{{ label }}</bdi></span
       >
       <span v-if="payload.line" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono text-[10px]" data-test="file-line">{{ lineLabel }}</span>
       <span class="flex-1" />
@@ -17,7 +17,7 @@
       <div v-if="error" class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert" data-test="file-error">
         <span class="i-carbon-document-unknown text-2xl text-warm-400" />
         <span class="text-xs text-warm-600 dark:text-warm-300">{{ fileErrorText(error, tGlobal) }}</span>
-        <span class="text-[11px] text-warm-400 font-mono break-all">{{ payload.path }}</span>
+        <span class="text-[11px] text-warm-400 font-mono break-all">{{ readablePath(payload.path) }}</span>
       </div>
       <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center text-xs text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
       <template v-else-if="view === 'code' && text">
@@ -44,7 +44,9 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
 import AppFrame from "@/components/chat/widgets/app/AppFrame.vue"
-import { besideFile, fileKind, hasSource } from "@/components/session-v2/model/files/fileKind"
+import { readablePath } from "@/components/chat/widgets/ktui/fileSource"
+import { fileKind, hasSource } from "@/components/session-v2/model/files/fileKind"
+import { provideFileMedia, readBeside } from "@/components/session-v2/model/files/workspaceMedia"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { baseName } from "@/components/session-v2/model/workspace/languageOf"
@@ -53,7 +55,7 @@ import { useDensity } from "@/composables/useDensity"
 import { provideFileLinks } from "@/public/chat/fileLinks"
 import { useEditorStore } from "@/stores/editor"
 import { useI18n } from "@/utils/i18n"
-import { fileErrorText, readWorkspaceBlob, readWorkspaceText } from "@/utils/workspaceFiles"
+import { fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/utils/workspaceFiles"
 
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
@@ -84,6 +86,8 @@ const canToggle = computed(() => !error.value && hasSource(props.payload.path))
 const wantsText = computed(() => source.value || ["text", "markdown", "html"].includes(kind.value))
 const view = computed(() => (!source.value && ["markdown", "html"].includes(kind.value) ? kind.value : "code"))
 const shownPath = computed(() => foundPath.value || props.payload.path)
+const label = computed(() => readablePath(shownPath.value))
+const isArtifact = computed(() => label.value !== shownPath.value)
 const fullPath = computed(() => text.value?.path || shownPath.value)
 const lineLabel = computed(() => (props.payload.endLine ? `${props.payload.line}–${props.payload.endLine}` : `${props.payload.line}`))
 const canShowPdf = globalThis.navigator?.pdfViewerEnabled !== false
@@ -99,17 +103,7 @@ function dropUrl() {
   url.value = ""
 }
 
-/** Run `read(path)` beside the naming file first, then from the working directory: `{path, value}`. */
-async function locate(read) {
-  const { path, from } = props.payload
-  const beside = besideFile(from, path)
-  try {
-    return { path: beside, value: await read(beside) }
-  } catch (cause) {
-    if (beside === path || !["missing", "outside"].includes(cause.code)) throw cause
-    return { path, value: await read(path) }
-  }
-}
+const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
 
 async function load() {
   request?.abort()
@@ -122,10 +116,11 @@ async function load() {
   const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
   try {
     const found = await locate((path) => (asText ? readWorkspaceText : readWorkspaceBlob)(scope, path, options))
-    if (request !== mine) return
+    const shown = asText ? "" : await imageUrl(found.value)
+    if (request !== mine) return void URL.revokeObjectURL(shown)
     dropUrl()
     text.value = asText ? found.value : null
-    if (!asText) url.value = URL.createObjectURL(found.value)
+    url.value = shown
     foundPath.value = found.path
     error.value = null
   } catch (cause) {
@@ -166,6 +161,10 @@ function toggleSource() {
   if (wantsText.value ? !text.value : !url.value) void load()
 }
 
+provideFileMedia(
+  () => props.payload.scope,
+  () => shownPath.value,
+)
 provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
 
 function copyPath() {

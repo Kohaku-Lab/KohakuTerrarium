@@ -466,6 +466,7 @@ export default {
     "이 버튼의 메시지는 '/'로 시작해 명령처럼 보이므로 보내지 않았습니다.",
   "chat.inlineUi.sendMainChatOnly": "메시지를 보내는 버튼은 메인 채팅에서 사용할 수 있습니다.",
   "chat.inlineUi.filterRows": "행 필터",
+  "chat.inlineUi.firstRows": "전체 {total}행 중 처음 {n}행 표시",
   "chat.inlineUi.noRowsMatch": "필터와 일치하는 행이 없습니다.",
   "chat.inlineUi.htmlTitle": "HTML 보기",
   "chat.inlineUi.copy": "복사",
@@ -524,6 +525,13 @@ export default {
   "chat.file.invalid": "올바른 파일 경로가 아닙니다.",
   "chat.file.failed": "파일을 읽을 수 없습니다: {error}",
   "chat.file.loading": "파일을 불러오는 중…",
+  "chat.file.imageSource":
+    "여기에는 작업 디렉터리 안의 이미지나 data:image/ URL만 표시할 수 있습니다.",
+  "chat.file.dataSource": "여기에는 작업 디렉터리 안의 데이터 파일만 사용할 수 있습니다.",
+  "chat.file.badData":
+    "이 파일에는 읽을 수 있는 표가 없습니다. CSV, TSV, JSON 또는 JSON Lines를 사용하세요.",
+  "chat.file.noColumn": "파일에 “{name}” 열이 없습니다. 있는 열: {columns}",
+  "chat.file.noData": "이 파일에는 표시할 데이터가 없습니다.",
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
   "app.dismiss": "닫기",

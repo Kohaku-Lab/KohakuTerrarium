@@ -1,11 +1,12 @@
 /**
- * Lets the text of one conversation open files: provides the file-link opener
- * for everything rendered below, reading as the creature that wrote the text.
+ * Lets one conversation use files: links in its text open them, and its
+ * pictures and kt.ui blocks load them, read as the creature that wrote them.
  */
 
 import { defineComponent } from "vue"
 
 import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+import { provideFileMedia } from "@/components/session-v2/model/files/workspaceMedia"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { provideFileLinks } from "@/public/chat/fileLinks"
 
@@ -20,7 +21,7 @@ export function fileScope(ctx, who) {
 }
 
 /**
- * Provide file opening below the calling component; `who()` names the creature
+ * Provide file links and file media below the calling component; `who()` names the creature
  * the text belongs to. `inSide` marks a side view, which the file can go back to.
  */
 export function provideConversationFiles(ctx, who, { inSide = false } = {}) {
@@ -28,6 +29,7 @@ export function provideConversationFiles(ctx, who, { inSide = false } = {}) {
     const back = inSide ? ctx.side.value : null
     ctx.openSide("file", { ...target, scope: fileScope(ctx, who()), back })
   })
+  provideFileMedia(() => fileScope(ctx, who()))
 }
 
 /** Wraps one channel message, so its paths resolve for the creature that sent it. */

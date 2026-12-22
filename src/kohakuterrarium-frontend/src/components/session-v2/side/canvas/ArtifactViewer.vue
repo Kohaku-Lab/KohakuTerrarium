@@ -17,6 +17,8 @@ import AppFrame from "@/components/chat/widgets/app/AppFrame.vue"
 import CanvasWidgetView from "@/components/chat/widgets/CanvasWidgetView.vue"
 import InlineUiBlock from "@/components/chat/widgets/ktui/InlineUiBlock.vue"
 import { sayToChat } from "@/components/chat/widgets/ktui/sayMessage.js"
+import { findWidgetMessage } from "@/components/chat/widgets/widgetHost.js"
+import { provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { artifactViewer } from "@/components/session-v2/model/widgets/widgetData"
 import { useCanvasStore } from "@/stores/canvas"
@@ -29,6 +31,8 @@ const props = defineProps({
 
 const ctx = useSessionV2()
 const canvas = useCanvasStore(ctx.instanceId.value)
+const madeIn = computed(() => (props.artifact.type === "widget" ? findWidgetMessage(ctx.chat, props.artifact.content)?.tab : props.artifact.tab))
+provideConversationFiles(ctx, () => madeIn.value || ctx.chat.activeTab, { inSide: true })
 const viewer = computed(() => artifactViewer(props.artifact))
 // Code goes through the chat markdown renderer as one fenced block, for its highlighting.
 const fenced = computed(() => {

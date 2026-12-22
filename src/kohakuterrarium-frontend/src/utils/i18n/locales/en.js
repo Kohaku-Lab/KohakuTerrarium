@@ -720,6 +720,7 @@ export default {
     "This button's message starts with '/', like a command, so it was not sent.",
   "chat.inlineUi.sendMainChatOnly": "Buttons that send a message work in the main chat.",
   "chat.inlineUi.filterRows": "Filter rows",
+  "chat.inlineUi.firstRows": "Showing the first {n} of {total} rows",
   "chat.inlineUi.noRowsMatch": "No rows match the filter.",
   "chat.inlineUi.htmlTitle": "HTML view",
   "chat.inlineUi.incomplete": "This block is incomplete: the reply ended before it was finished.",
@@ -788,6 +789,13 @@ export default {
   "chat.file.invalid": "This is not a valid file path.",
   "chat.file.failed": "Could not read the file: {error}",
   "chat.file.loading": "Loading the file…",
+  "chat.file.imageSource":
+    "Only an image inside the working directory or a data:image/ URL can be shown here.",
+  "chat.file.dataSource": "Only a data file inside the working directory can be used here.",
+  "chat.file.badData":
+    "This file holds no table that can be read. Use CSV, TSV, JSON or JSON Lines.",
+  "chat.file.noColumn": "The file has no column “{name}”. It has: {columns}",
+  "chat.file.noData": "This file has no data to show.",
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
   "app.dismiss": "Dismiss",
