@@ -25,7 +25,7 @@
 <script setup>
 import { computed } from "vue"
 
-import UIEventBlock from "@/components/chat/UIEventBlock.vue"
+import { UIEventBlock } from "@/components/shell/touch/lazyParts"
 import PromptTitle from "@/components/shell/touch/waiting/PromptTitle.vue"
 import { LONG_LINES, approvalOf, pathEnd } from "@/components/shell/touch/waiting/approval"
 import { useSettledTap } from "@/components/shell/touch/waiting/useSettledTap"

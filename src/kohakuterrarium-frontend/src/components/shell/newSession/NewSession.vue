@@ -5,7 +5,7 @@
 
 <script setup>
 import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
-import NewSessionSheet from "@/components/shell/newSession/touch/NewSessionSheet.vue"
+import { NewSessionSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
 
 /** Starts a session: a sheet that begins with the message on a phone, the full dialog elsewhere. A phone always opens the chat, also when `silent`. */
