@@ -22,10 +22,12 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from "vue"
 
+import { useBackClose } from "@/composables/useBackClose"
+
 /**
  * A bottom sheet for phones: title bar with close, a scrolling body and an
  * optional sticky footer. `full` gives it nearly the whole screen height.
- * The backdrop, the close button and Esc emit `close`.
+ * The backdrop, the close button, Esc and the browser's Back emit `close`.
  */
 defineProps({
   title: { type: String, default: "" },
@@ -35,6 +37,7 @@ defineProps({
   testId: { type: String, default: "phone-sheet" },
 })
 const emit = defineEmits(["close"])
+useBackClose(() => emit("close"))
 
 function onKeydown(e) {
   if (e.key !== "Escape") return

@@ -61,6 +61,7 @@ import SitePicker from "@/components/cluster/SitePicker.vue"
 import ConfigPicker from "@/components/session-v2/add/ConfigPicker.vue"
 import LocalPathField from "@/components/session-v2/add/LocalPathField.vue"
 import { lastWorkdir, rememberWorkdir } from "@/components/shell/newSession/lastWorkdir"
+import { useBackClose } from "@/composables/useBackClose"
 import { useClusterStore } from "@/stores/cluster"
 import { useTabsStore } from "@/stores/tabs"
 import { configAPI, projectsAPI } from "@/utils/api"
@@ -199,6 +200,7 @@ function openHistory() {
 function close() {
   if (!starting.value) emit("close")
 }
+useBackClose(close)
 
 // An open dropdown or nested dialog (folder browser) takes Esc first.
 const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"

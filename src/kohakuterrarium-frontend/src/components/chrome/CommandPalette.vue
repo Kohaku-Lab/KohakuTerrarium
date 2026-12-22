@@ -30,6 +30,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
+import { useBackClose } from "@/composables/useBackClose"
 import { usePaletteStore } from "@/stores/palette"
 import { useI18n } from "@/utils/i18n"
 import { LAYOUT_EVENTS, onLayoutEvent } from "@/utils/layoutEvents"
@@ -86,6 +87,7 @@ function onKey(e) {
 function onClose() {
   palette.closePalette()
 }
+useBackClose(onClose, () => palette.open)
 
 function focusInput() {
   inputEl.value?.focus()

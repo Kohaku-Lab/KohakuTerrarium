@@ -11,7 +11,9 @@
 </template>
 
 <script setup>
-/** A full-screen phone page pushed over a list: back bar with title and actions, then its body (scrolling unless `scroll` is false). */
+import { useBackClose } from "@/composables/useBackClose"
+
+/** A full-screen phone page pushed over a list: back bar with title and actions, then its body (scrolling unless `scroll` is false). The browser's Back emits `back` too. */
 defineProps({
   title: { type: String, default: "" },
   icon: { type: String, default: "" },
@@ -19,5 +21,6 @@ defineProps({
   scroll: { type: Boolean, default: true },
   testId: { type: String, default: "phone-page" },
 })
-defineEmits(["back"])
+const emit = defineEmits(["back"])
+useBackClose(() => emit("back"))
 </script>

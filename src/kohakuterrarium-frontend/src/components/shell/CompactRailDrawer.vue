@@ -20,6 +20,7 @@
 import { onBeforeUnmount, watch } from "vue"
 
 import RailPane from "@/components/shell/RailPane.vue"
+import { useBackClose } from "@/composables/useBackClose"
 import { useTabsStore } from "@/stores/tabs"
 
 const props = defineProps({
@@ -33,6 +34,8 @@ const tabs = useTabsStore()
 function close() {
   emit("update:open", false)
 }
+
+useBackClose(close, () => props.open)
 
 // Auto-close when the active tab changes (e.g. user picked a tab from
 // the rail and it became active). This is the primary success path.
