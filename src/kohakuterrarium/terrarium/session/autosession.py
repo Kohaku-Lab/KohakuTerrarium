@@ -15,13 +15,21 @@ Meta is always written BEFORE the store lands in
 there that snapshots ``load_meta()`` synchronously on assignment.
 """
 
+import asyncio
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import (
+    finish_owned,
+    open_owned_store,
+)
+from kohakuterrarium.terrarium.session.files import delete_store_files
+from kohakuterrarium.terrarium.session.precopy import drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -148,16 +156,96 @@ def describe_build_input(config: Any) -> tuple[str, dict | None]:
     return "", None
 
 
-async def attach_for_new_creature(
+@dataclass(eq=False)
+class MintedSession:
+    """A store opened off the loop for a graph, until it is attached."""
+
+    store: SessionStore
+    created: bool
+    # The store the graph had when this one was opened.
+    replaces: SessionStore | None
+
+    async def discard(self) -> None:
+        """Close the store and remove the file if this opened a new one."""
+        await finish_owned(asyncio.to_thread(self._discard))
+
+    def _discard(self) -> None:
+        self.store.close(update_status=False)
+        if self.created:
+            delete_store_files(Path(self.store.path))
+
+
+async def _mint_off_loop(
+    engine: "Terrarium", graph_id: str, stem: str, session: SessionArg, **meta: Any
+) -> MintedSession | None:
+    """Open the file ``session`` names, or the default one; None to not persist."""
+    if session is not None and not isinstance(session, (bool, str, Path)):
+        raise TypeError(
+            f"session= accepts a path, True/False, or a SessionStore — "
+            f"got {type(session).__name__}"
+        )
+    if isinstance(session, (str, Path)):
+        path = coerce_fs_path(session)
+    elif session is True or getattr(engine, "_session_dir", None) is not None:
+        path = default_session_dir(engine) / f"{stem}.kohakutr"
+    else:
+        return None
+    replaces = engine._session_stores.get(graph_id)
+    created = not path.exists()
+    store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
+    return MintedSession(store, created, replaces)
+
+
+async def mint_for_new_creature(
     engine: "Terrarium",
     creature: "Creature",
     *,
     config: Any,
     session: SessionArg,
+) -> MintedSession | None:
+    """Open the store ``add_creature(session=...)`` needs, before the start.
+
+    Opening waits on a thread, and a started creature could run a turn
+    meanwhile. None when the creature persists nowhere or uses a store that
+    is already open.
+    """
+    if session is False or isinstance(session, SessionStore):
+        return None
+    existing = engine._session_stores.get(creature.graph_id)
+    if existing is not None and not getattr(existing, "_closed", False):
+        if session is None or (
+            isinstance(session, (str, Path))
+            and recipe_session_reuses_store(existing, session)
+        ):
+            return None
+    config_path, snapshot = describe_build_input(config)
+    # The default file name carries the creature id (``alice_3f2a...``): the
+    # saved-session list shows the stem. Graph ids name merge/split children.
+    return await _mint_off_loop(
+        engine,
+        creature.graph_id,
+        creature.creature_id,
+        session,
+        config_type="agent",
+        config_path=config_path,
+        config_snapshot=snapshot,
+        agents=[creature.name],
+        session_id=creature.creature_id,
+        pwd=creature.build_pwd,
+    )
+
+
+async def attach_for_new_creature(
+    engine: "Terrarium",
+    creature: "Creature",
+    *,
+    session: SessionArg,
+    minted: MintedSession | None,
 ) -> SessionStore | None:
     """Resolve ``add_creature(session=...)`` for a freshly added creature.
 
-    Returns the store that ended up attached (or None).  Semantics:
+    ``minted`` is what :func:`mint_for_new_creature` opened. Returns the store
+    that ended up attached (or None).  Semantics:
 
     - ``False`` → never persist (even with autosession configured).
     - ``SessionStore`` → attach the caller's store as-is (meta merged).
@@ -175,120 +263,82 @@ async def attach_for_new_creature(
         register_agents_in_meta(session, [creature.name])
         await engine.attach_session(gid, session)
         return session
-
-    if session is None and existing is not None:
-        # Joining a graph that already persists — fold this creature in.
-        if getattr(existing, "_closed", False):
-            # Defensive: never attach a closed store (e.g. after a merge
-            # replaced the graph store); treat it as absent and rebuild.
-            logger.warning(
-                "engine session store is closed; rebuilding",
-                graph_id=gid,
-            )
-            existing = None
-        else:
-            register_agents_in_meta(existing, [creature.name])
-            if hasattr(creature.agent, "attach_session_store"):
-                creature.agent.attach_session_store(existing)
-            return existing
-
-    if (
-        existing is not None
-        and not getattr(existing, "_closed", False)
-        and isinstance(session, (str, Path))
-        and recipe_session_reuses_store(existing, session)
-    ):
-        register_agents_in_meta(existing, [creature.name])
+    if minted is not None and existing is minted.replaces:
+        await _attach_minted_store(engine, gid, minted.store)
+        return minted.store
+    # The graph's own store is joined, also when a merge brought one meanwhile.
+    if minted is not None:
+        await minted.discard()
+        existing = engine._session_stores.get(gid := creature.graph_id)
+    if existing is None or getattr(existing, "_closed", False):
+        return None
+    register_agents_in_meta(existing, [creature.name])
+    if session is not None:
         await engine.attach_session(gid, existing)
-        return existing
+    elif hasattr(creature.agent, "attach_session_store"):
+        creature.agent.attach_session_store(existing)
+    return existing
 
-    path: "str | Path | None"
-    if isinstance(session, (str, Path)):
-        path = session
-    elif session is True:
-        path = None
-    elif session is None:
-        if getattr(engine, "_session_dir", None) is None:
-            return None
-        path = None
-    else:
-        raise TypeError(
-            f"session= accepts a path, True/False, or a SessionStore — "
-            f"got {type(session).__name__}"
-        )
 
-    config_path, snapshot = describe_build_input(config)
-    if path is None:
-        # Default file name carries the creature id (``alice_3f2a...``)
-        # — the saved-session list shows the stem, and ``alice_...`` is
-        # what a human (and the session viewer) recognizes; bare graph
-        # ids are reserved for merge/split children.
-        directory = default_session_dir(engine)
-        directory.mkdir(parents=True, exist_ok=True)
-        path = directory / f"{creature.creature_id}.kohakutr"
-    store = mint_store(
+async def mint_for_recipe(
+    engine: "Terrarium",
+    graph_id: str,
+    *,
+    recipe: Any,
+    session: SessionArg = None,
+) -> MintedSession | None:
+    """:func:`mint_for_new_creature` for the one store a recipe's graph gets."""
+    if session is False or isinstance(session, SessionStore):
+        return None
+    existing = engine._session_stores.get(graph_id)
+    if existing is not None and recipe_session_reuses_store(existing, session):
+        return None
+    return await _mint_off_loop(
         engine,
-        gid,
-        path=path,
-        config_type="agent",
-        config_path=config_path,
-        config_snapshot=snapshot,
-        agents=[creature.name],
-        session_id=creature.creature_id,
-        pwd=creature.build_pwd,
+        graph_id,
+        graph_id,
+        session,
+        config_type="terrarium",
+        config_path=str(recipe) if isinstance(recipe, (str, Path)) else "",
+        agents=_graph_names(engine, graph_id),
     )
-    await _attach_minted_store(engine, gid, store)
-    return store
 
 
 async def attach_for_recipe(
     engine: "Terrarium",
     graph_id: str,
     *,
-    recipe: Any,
     session: SessionArg = None,
+    minted: MintedSession | None = None,
 ) -> SessionStore | None:
-    """Autosession for ``apply_recipe`` — one terrarium-typed store."""
+    """Attach the terrarium-typed store of ``apply_recipe``.
+
+    ``minted`` is what :func:`mint_for_recipe` opened.
+    """
     existing = engine._session_stores.get(graph_id)
     if session is False:
         return existing
+    if isinstance(session, SessionStore):
+        existing = session
+    elif minted is not None:
+        await _attach_minted_store(engine, graph_id, minted.store)
+        return minted.store
+    if existing is None:
+        return None
+    register_agents_in_meta(existing, _graph_names(engine, graph_id))
+    # The recipe may have just added graph members. Reattaching the same
+    # store wires persistence into every member without replacing the
+    # existing writer.
+    await engine.attach_session(graph_id, existing)
+    return existing
 
-    names = [
+
+def _graph_names(engine: "Terrarium", graph_id: str) -> list[str]:
+    return [
         engine.get_creature(cid).name
         for cid in sorted(engine.get_graph(graph_id).creature_ids)
         if cid in engine._creatures
     ]
-    if isinstance(session, SessionStore):
-        register_agents_in_meta(session, names)
-        await engine.attach_session(graph_id, session)
-        return session
-    if existing is not None and recipe_session_reuses_store(existing, session):
-        register_agents_in_meta(existing, names)
-        # The recipe may have just added graph members. Reattaching the same
-        # store wires persistence into every member without replacing the
-        # existing writer.
-        await engine.attach_session(graph_id, existing)
-        return existing
-
-    if isinstance(session, (str, Path)):
-        path: "str | Path | None" = session
-    elif session is True:
-        path = None
-    else:  # None
-        if getattr(engine, "_session_dir", None) is None:
-            return None
-        path = None
-
-    store = mint_store(
-        engine,
-        graph_id,
-        path=path,
-        config_type="terrarium",
-        config_path=str(recipe) if isinstance(recipe, (str, Path)) else "",
-        agents=names,
-    )
-    await _attach_minted_store(engine, graph_id, store)
-    return store
 
 
 async def _attach_minted_store(
@@ -326,21 +376,33 @@ def recipe_session_reuses_store(
         return False
 
 
-def close_attached_stores(engine: "Terrarium") -> None:
+async def close_attached_stores(engine: "Terrarium") -> None:
     """Close every store attached to a graph, minted by the engine or not.
 
     Called from ``shutdown``: a store that stays open keeps its writer lock and
-    its ``running`` status after the engine is gone.
+    its ``running`` status after the engine is gone. Waits for a running merge
+    or split to give up, and for the stores one replaced.
     """
-    for gid, store in list(engine._session_stores.items()):
-        try:
-            store.close()
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.warning(
-                "session store close failed",
-                graph_id=gid,
-                owned=gid in engine._owned_sessions,
-                error=str(exc),
+    async with engine._topology_lock:
+        await drain_retired(engine)
+        closing = [
+            asyncio.to_thread(
+                _close_attached, gid, store, gid in engine._owned_sessions
             )
-    engine._owned_sessions.clear()
-    engine._session_stores.clear()
+            for gid, store in engine._session_stores.items()
+        ]
+        await asyncio.gather(*closing)
+        engine._owned_sessions.clear()
+        engine._session_stores.clear()
+
+
+def _close_attached(graph_id: str, store: SessionStore, owned: bool) -> None:
+    try:
+        store.close()
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning(
+            "session store close failed",
+            graph_id=graph_id,
+            owned=owned,
+            error=str(exc),
+        )

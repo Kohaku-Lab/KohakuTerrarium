@@ -21,7 +21,10 @@ from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
+from kohakuterrarium.terrarium.session.precopy import PreparedCopies
+from kohakuterrarium.terrarium.session.session_copy import SessionCopy
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.event_copy import copy_events_into
 
 # ── copy_events_into ──────────────────────────────────────────
 
@@ -37,18 +40,18 @@ class TestCopyEventsInto:
             dst.append_event("other", "text_chunk", {"content": "unrelated"})
             src.flush()
 
-            n = sc.copy_events_into(src, dst)
+            n = copy_events_into(src, dst)
             assert n == 2
             events = dst.get_events("alice")
             assert len(events) == 2
             assert events[0]["event_id"] != src.get_events("alice")[0]["event_id"]
             dst.append_event("alice", "user_input", {"content": "new", "ts": 30})
             retained = dst.get_events("alice")
-            assert sc.copy_events_into(src, dst) == 0
+            assert copy_events_into(src, dst) == 0
             assert dst.get_events("alice") == retained
             src.append_event("alice", "user_input", {"content": "new", "ts": 30})
             src.append_event("alice", "user_input", {"content": "bye", "ts": 40})
-            assert sc.copy_events_into(src, dst) == 1
+            assert copy_events_into(src, dst) == 1
             combined = dst.get_events("alice")
             assert combined[:3] == retained
             assert [event["content"] for event in combined] == [
@@ -57,7 +60,7 @@ class TestCopyEventsInto:
                 "new",
                 "bye",
             ]
-            assert sc.copy_events_into(src, dst) == 0
+            assert copy_events_into(src, dst) == 0
         finally:
             src.close()
             dst.close()
@@ -106,7 +109,7 @@ class TestCopyEventsInto:
                         "event_id"
                     ]
                 dst.append_event("alice", raw["type"], data)
-            assert sc.copy_events_into(src, dst) == len(originals) - shared
+            assert copy_events_into(src, dst) == len(originals) - shared
             copied = dst.get_events("alice")
             assert copied[3]["round_start_event_id"] == copied[1]["event_id"]
             assert copied[1]["event_id"] != anchor
@@ -114,7 +117,7 @@ class TestCopyEventsInto:
                 {"role": "user", "content": "question"},
                 message,
             ]
-            assert sc.copy_events_into(src, dst) == 0
+            assert copy_events_into(src, dst) == 0
             assert dst.get_events("alice") == copied
             assert src.get_events("alice") == originals
         finally:
@@ -143,7 +146,7 @@ class TestCopyEventsInto:
             )
             for _ in range(2):
                 dst.append_event("other", "activity:thinking", {})
-            assert sc.copy_events_into(src, dst) == 4
+            assert copy_events_into(src, dst) == 4
             copied = dst.get_events("alice")
             assert copied[1]["event_id"] == 4
             assert copied[-1]["round_start_event_id"] is None
@@ -151,7 +154,7 @@ class TestCopyEventsInto:
                 {"role": "user", "content": "question"},
                 {"role": "assistant", "content": "legacy fallback"},
             ]
-            assert sc.copy_events_into(src, dst) == 0
+            assert copy_events_into(src, dst) == 0
             assert dst.get_events("alice") == copied
             assert src.get_events("alice")[-1]["round_start_event_id"] == 4
         finally:
@@ -178,7 +181,7 @@ class TestCopyEventsInto:
                 branch_id=2,
             )
             src.flush()
-            n = sc.copy_events_into(src, dst)
+            n = copy_events_into(src, dst)
             assert n == 1
             assert [event["branch_id"] for event in dst.get_events("alice")] == [1, 2]
         finally:
@@ -200,12 +203,12 @@ class TestCopyEventsInto:
             original.append_event("alice", "tool_result", {"content": "c", "ts": 3})
             original.flush()
 
-            assert sc.copy_events_into(original, split) == 3
+            assert copy_events_into(original, split) == 3
             assert split.get_events("alice")[1]["spawned_in_turn"] == 1
             original.append_event("alice", "user_input", {"content": "d", "ts": 4})
             split.flush()
 
-            assert sc.copy_events_into(split, original) == 0
+            assert copy_events_into(split, original) == 0
             assert [e["content"] for e in original.get_events("alice")] == [
                 "a",
                 "b",
@@ -353,7 +356,7 @@ def test_copied_history_stays_compacted_and_checkpointed(tmp_path, shape):
         }
         assert None not in checkpoints.values()
         if shape == "merge in place":
-            sc._merge_into_existing_store(alice, [bob], live, {})
+            sc._merge_into_existing_store(alice, [bob], live, {}, PreparedCopies())
             copies = [alice]
         else:
             merged = sc.merge_session_stores(
@@ -393,23 +396,23 @@ def test_ranges_damaged_by_an_earlier_copy_do_not_fork_the_history(tmp_path):
             if event["type"] == "compact_complete":
                 copy.events[key] = {**event, "replaced_to_event_id": 999}
         copy.append_event("alice", "user_message", {"content": "later"})
-        assert sc.copy_events_into(copy, source) == 1
+        assert copy_events_into(copy, source) == 1
     finally:
         source.close(update_status=False)
         copy.close(update_status=False)
 
 
-# ── _store_path_for ───────────────────────────────────────────
+# ── store_path_for ───────────────────────────────────────────
 
 
 class TestStorePathFor:
     def test_no_session_dir(self):
         engine = SimpleNamespace()
-        assert sc._store_path_for(engine, "g1") is None
+        assert sc.store_path_for(engine, "g1") is None
 
     def test_with_session_dir(self, tmp_path):
         engine = SimpleNamespace(_session_dir=str(tmp_path))
-        out = sc._store_path_for(engine, "g1")
+        out = sc.store_path_for(engine, "g1")
         assert out == tmp_path / "g1.kohakutr"
 
 
@@ -442,6 +445,8 @@ def _make_engine(tmp_path, *, session_dir=True):
         _topology=SimpleNamespace(graphs=graphs),
         _creatures=creatures,
         _owned_sessions=set(),
+        _topology_lock=asyncio.Lock(),
+        _retired_stores=[],
     )
     if session_dir:
         eng._session_dir = str(tmp_path)
@@ -563,7 +568,7 @@ class TestApplyMerge:
             # Ownership followed the merge to the surviving id only.
             assert eng._owned_sessions == {"g1"}
             # Shutdown-time closure can now find + close the survivor.
-            close_attached_stores(eng)
+            asyncio.run(close_attached_stores(eng))
             assert getattr(s1, "_closed", False) is True
         finally:
             s1.close()
@@ -576,7 +581,7 @@ class TestApplyMerge:
         eng._session_stores.update({"minted": minted, "attached": attached})
         eng._owned_sessions.add("minted")
         try:
-            close_attached_stores(eng)
+            asyncio.run(close_attached_stores(eng))
 
             assert getattr(minted, "_closed", False) is True
             assert getattr(attached, "_closed", False) is True
@@ -736,7 +741,7 @@ class TestApplySplit:
             assert getattr(sa, "_closed", False) is False
             assert getattr(sb, "_closed", False) is False
             # Shutdown-time closure reaches the children (not the parent).
-            close_attached_stores(eng)
+            asyncio.run(close_attached_stores(eng))
             assert getattr(sa, "_closed", False) is True
             assert getattr(sb, "_closed", False) is True
         finally:
@@ -810,7 +815,9 @@ async def test_copy_includes_accepted_writes_before_appending(tmp_path, queued_o
         )
         if queued_on == "destination":
             src.append_event("alice", "text_chunk", {"content": "copied"})
-        copying = asyncio.create_task(asyncio.to_thread(sc.copy_events_into, src, dst))
+        copying = asyncio.create_task(
+            asyncio.to_thread(SessionCopy(src, dst).finish, ["alice"])
+        )
         try:
             await asyncio.wait_for(asyncio.shield(copying), timeout=0.2)
         except asyncio.TimeoutError:

@@ -22,21 +22,24 @@ external callers should go through ``Terrarium.connect`` /
 
 import time
 from collections.abc import Iterable
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.drive.topology as _drive_topology
 import kohakuterrarium.terrarium.graph.leftovers as _topo_leftovers
-from kohakuterrarium.terrarium.session.event_copy import copy_events_into
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap
 from kohakuterrarium.terrarium.session.handoff import hand_off_agent
-from kohakuterrarium.terrarium.session.record_copy import copy_records
+from kohakuterrarium.terrarium.session.precopy import (
+    PreparedCopies,
+    same_file,
+    store_path_for,
+)
 from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -66,13 +69,6 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
 
 # Per source store, the id every copied event has in the new store.
 EventIds = dict[SessionStore, dict[str, EventIdMap]]
-
-
-def _new_store(path: str | Path) -> SessionStore:
-    """Open a store for copied events, marked with the format they are written in."""
-    store = SessionStore(path)
-    store.meta["format_version"] = FORMAT_VERSION
-    return store
 
 
 def _inherit_resumable_meta(src_meta: dict, dst_store: SessionStore) -> None:
@@ -119,13 +115,12 @@ def _copy_session(
     destination: SessionStore,
     names: Iterable[str],
     event_ids: EventIds | None,
+    prepared: PreparedCopies,
     *,
     duplicate: bool = False,
 ) -> None:
     """Copy events and records; ``names`` are the creatures moving along."""
-    copied: dict[str, EventIdMap] = {}
-    copy_events_into(source, destination, copied)
-    copy_records(source, destination, names, copied, duplicate=duplicate)
+    copied = prepared.copy(source, destination).finish(names, duplicate=duplicate)
     if event_ids is not None:
         event_ids[source] = copied
 
@@ -135,15 +130,18 @@ def merge_session_stores(
     new_path: str | Path,
     live: dict[SessionStore, list[str]] | None = None,
     event_ids: EventIds | None = None,
+    prepared: PreparedCopies | None = None,
 ) -> SessionStore:
     """Build a new store at ``new_path`` containing every event and record
     from every ``old_stores`` entry.  Returns the new store.
 
     ``live`` names the creatures whose state each source is authoritative for;
-    ``event_ids`` receives the id translation of each source. Meta carries
+    ``event_ids`` receives the id translation of each source; ``prepared``
+    supplies copies made ahead. Meta carries
     ``parent_session_ids`` so a viewer can render a fork/merge history.
     """
-    new_store = _new_store(new_path)
+    prepared = prepared or PreparedCopies()
+    new_store = prepared.claim(new_path, old_stores)
     parents: list[str] = []
     inherited_meta: dict = {}
     for old in old_stores:
@@ -158,7 +156,7 @@ def merge_session_stores(
                 inherited_meta = old_meta
         except Exception:
             logger.warning("merge: load_meta failed", exc_info=True)
-        _copy_session(old, new_store, (live or {}).get(old, ()), event_ids)
+        _copy_session(old, new_store, (live or {}).get(old, ()), event_ids, prepared)
     try:
         new_store.meta["session_id"] = new_store.session_id
         new_store.meta["parent_session_ids"] = parents
@@ -184,12 +182,14 @@ def split_session_store(
     new_paths: list[str | Path],
     live: list[list[str]] | None = None,
     event_ids: list[EventIds] | None = None,
+    prepared: PreparedCopies | None = None,
 ) -> list[SessionStore]:
     """Duplicate ``old_store`` into one new store per ``new_paths``.
 
     ``live`` names the creatures of each child; ``event_ids`` receives one id
-    translation per child.
+    translation per child; ``prepared`` supplies copies made ahead.
     """
+    prepared = prepared or PreparedCopies()
     new_stores: list[SessionStore] = []
     try:
         old_meta = old_store.load_meta()
@@ -202,10 +202,10 @@ def split_session_store(
         full_old_meta = {}
         logger.warning("split: load_meta failed for inheritance", exc_info=True)
     for index, path in enumerate(new_paths):
-        new_store = _new_store(path)
+        new_store = prepared.claim(path, [old_store])
         copied: EventIds = {}
         names = live[index] if live is not None else ()
-        _copy_session(old_store, new_store, names, copied, duplicate=True)
+        _copy_session(old_store, new_store, names, copied, prepared, duplicate=True)
         if event_ids is not None:
             event_ids.append(copied)
         try:
@@ -256,18 +256,18 @@ def _stamp_split_meta(store: SessionStore) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _store_path_for(engine: "Terrarium", graph_id: str) -> Path | None:
-    """Where should a new store for ``graph_id`` live?
+def _prepared(engine: "Terrarium") -> PreparedCopies:
+    """The copies made ahead for the change being applied, if any."""
+    return getattr(engine, "_prepared_copies", None) or PreparedCopies()
 
-    Today we put each graph's session under
-    ``<engine.session_dir>/<graph_id>.kohakutr`` when a session_dir is
-    configured; otherwise sessions are file-backed wherever the user
-    pointed them.  When the user never attached one, returns None.
-    """
-    base = getattr(engine, "_session_dir", None)
-    if base is None:
-        return None
-    return Path(base) / f"{graph_id}.kohakutr"
+
+def _retire_store(engine: "Terrarium", store: SessionStore) -> None:
+    """Close a replaced store, off the loop when the change was prepared."""
+    prepared = getattr(engine, "_prepared_copies", None)
+    if prepared is None:
+        _close_superseded(store)
+    else:
+        prepared.retired.append(partial(_close_superseded, store))
 
 
 def _close_superseded(store: SessionStore) -> None:
@@ -347,7 +347,7 @@ def apply_merge(
     owned_source_gids = {
         gid for gid in source_gids if owned is not None and gid in owned
     }
-    new_path = _store_path_for(engine, keep_gid)
+    new_path = store_path_for(engine, keep_gid)
     if new_path is None:
         # No persistence configured — keep the first store as the
         # "merged" one; later writes simply land in it.  Drop the others'
@@ -355,15 +355,12 @@ def apply_merge(
         kept = old_stores[0]
         first_source_gid = next(iter(source_stores))
         kept_owned = first_source_gid in owned_source_gids
-        _merge_into_existing_store(kept, old_stores[1:], live, event_ids)
+        _merge_into_existing_store(
+            kept, old_stores[1:], live, event_ids, _prepared(engine)
+        )
     else:
         kept_store = engine._session_stores.get(keep_gid)
-        kept_path = (
-            Path(getattr(kept_store, "_path", "")).resolve()
-            if kept_store is not None
-            else None
-        )
-        if kept_store is not None and kept_path == Path(new_path).resolve():
+        if same_file(kept_store, new_path):
             # The merge target is the kept graph's existing file —
             # opening a second SessionStore at that path and copying
             # the kept store back into itself would duplicate every
@@ -373,7 +370,7 @@ def apply_merge(
             for old in old_stores:
                 if old is kept_store:
                     continue
-                _copy_session(old, kept, live[old], event_ids)
+                _copy_session(old, kept, live[old], event_ids, _prepared(engine))
             # Stamp the merge lineage on the kept store's meta so
             # downstream viewers still see ``parent_session_ids`` /
             # ``merged_at`` like the multi-store branch produces.
@@ -394,7 +391,9 @@ def apply_merge(
         else:
             # A brand-new file is minted here; the engine now holds its
             # handle, so it is engine-owned regardless of the sources.
-            kept = merge_session_stores(old_stores, new_path, live, event_ids)
+            kept = merge_session_stores(
+                old_stores, new_path, live, event_ids, _prepared(engine)
+            )
             kept_owned = True
     # Observers read the metadata when the graph gets its store.
     _refresh_graph_meta(engine, keep_gid, kept)
@@ -407,7 +406,7 @@ def apply_merge(
             continue
         stage_successor(engine, store, [kept])
         if gid in owned_source_gids:
-            _close_superseded(store)
+            _retire_store(engine, store)
     if owned is not None:
         for gid in source_gids:
             owned.discard(gid)
@@ -437,7 +436,7 @@ def apply_split(
     owned = getattr(engine, "_owned_sessions", None)
     parent_owned = owned is not None and parent_gid in owned
     _flush_graph_outputs(engine, [parent])
-    new_paths = [_store_path_for(engine, gid) for gid in delta.new_graph_ids]
+    new_paths = [store_path_for(engine, gid) for gid in delta.new_graph_ids]
     if any(p is None for p in new_paths):
         # No session_dir — keep the parent on the largest new graph
         # (the kept one, which by topology convention is
@@ -464,13 +463,8 @@ def apply_split(
     # ``SQLite error: disk I/O error`` under WAL); reuse the live parent store
     # for that child instead. Only the OTHER children get a fresh duplicate.
     # Mirrors the same-path reuse ``apply_merge`` already performs.
-    parent_path = Path(getattr(parent, "_path", "")).resolve()
     reuse_gid = next(
-        (
-            gid
-            for gid, p in zip(delta.new_graph_ids, new_paths)
-            if Path(p).resolve() == parent_path
-        ),
+        (gid for gid, p in zip(delta.new_graph_ids, new_paths) if same_file(parent, p)),
         None,
     )
     fresh = [
@@ -482,7 +476,9 @@ def apply_split(
     ]
     event_ids: list[EventIds] = []
     new_stores = (
-        split_session_store(parent, [p for _, p in fresh], live, event_ids)
+        split_session_store(
+            parent, [p for _, p in fresh], live, event_ids, _prepared(engine)
+        )
         if fresh
         else []
     )
@@ -503,7 +499,7 @@ def apply_split(
     if reuse_gid is None:
         stage_successor(engine, parent, new_stores, kind="split")
         if parent_owned:
-            _close_superseded(parent)
+            _retire_store(engine, parent)
     if owned is not None:
         for gid in delta.old_graph_ids:
             owned.discard(gid)
@@ -542,6 +538,7 @@ def _merge_into_existing_store(
     sources: list[SessionStore],
     live: dict[SessionStore, list[str]],
     event_ids: EventIds,
+    prepared: PreparedCopies,
 ) -> None:
     """Preserve source histories when a merge reuses an attached store."""
     destination_id = destination.meta.get("session_id", "")
@@ -553,7 +550,7 @@ def _merge_into_existing_store(
         parent_ids.update(source.meta.get("parent_session_ids", []))
         if source_id:
             parent_ids.add(source_id)
-        _copy_session(source, destination, live[source], event_ids)
+        _copy_session(source, destination, live[source], event_ids, prepared)
     destination.meta["parent_session_ids"] = sorted(parent_ids)
     destination.meta["merged_at"] = time.time()
     destination.flush()

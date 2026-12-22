@@ -89,7 +89,7 @@ delta 報告 `kind="split"` 與受影響的生物。
    在正確的位置）。
 4. `session_coord.apply_merge(engine, delta)` 整合 session store。它
    呼叫 `merge_session_stores(old_stores, new_path)`，在存活圖的路徑
-   下建立新 store，把每一個事件透過 `copy_events_into` 從每一個舊
+   下建立新 store，把每一個事件透過 `EventCopy` 從每一個舊
    store 複製到新 store（保留 `turn_index`、`spawned_in_turn`、
    `branch_id`，重新打 event id），並把
    `parent_session_ids: [old_a, old_b]` 加上
@@ -100,16 +100,36 @@ delta 報告 `kind="split"` 與受影響的生物。
 （因為第 2 步重新注入觸發器，而 callback 會閉包
 `engine.session_store_for(graph_id)`，現在解析到合併 store）。
 
-`copy_events_into` 為每個 agent 回報每個複製事件的新 id
+`EventCopy` 為每個 agent 回報每個複製事件的新 id
 （`event_ids.EventIdMap`），凡以 id 指向事件的欄位都用它轉換：壓縮範圍
 （`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的結果、
 assistant 回合錨點、檢查點水位與 context cutoff，以及已存訊息的
-metadata。接著 `record_copy.copy_records` 複製 store 在事件之外保存的
+metadata。接著 `record_copy.RecordCopy` 複製 store 在事件之外保存的
 內容：agent、外掛與執行狀態，檢查點與對話，頻道訊息，子代理執行，
 job，回合彙總與 artifact 檔案。每隻生物的資料以牠當時所在的 store
 為準，其他 store 裡的舊副本只補空缺。`handoff.hand_off_agent` 移動
 執行中的 agent：未結束的回合、壓縮、子代理執行與附加的 agent 都以新
 id 在新 store 繼續。
+
+### 在變更之前先複製（`session/precopy.py`）
+
+一個 session 可能有數十 MB，所以 `topology_change` 會在圖變更之前，先在目標
+store 自己的執行緒上複製：
+
+1. 先在拓樸的副本上執行這次變更。只有合併或分裂才會繼續，而且每個引擎一次只
+   處理一個；下一個會等它完成後重新規劃。
+2. `SessionCopy.warm` 以每塊最多 256 列複製。期間生物繼續寫入來源 store，後續
+   幾輪會補上。新檔案先以 `<graph_id>.kohakutr.partial` 建立（任何 session
+   列表都不會比對到它），複製完成後才改成正式名稱。
+3. 上述合併或分裂步驟隨後在事件迴圈的單一步驟內執行。`SessionCopy.finish`
+   在同一步補上最後幾列並把 agent 移到新 store，中間不可能有寫入。變更會在這裡
+   重新計算；與之不符的副本會被刪除，改由這一步自行複製。
+4. 被取代的 store 之後在執行緒上關閉。
+
+在第 3 步之前，來源始終是唯一權威。取消、失敗的複製與關閉引擎都讓圖保持原樣。
+第 2 步中途當機會留下來源與一個 `.partial` 檔案；改名之後當機會留下來源與一份
+沒有 session 身分的完整副本。合併進保留圖自己的檔案時，會提早加入另一個 session
+的資料；重複合併時會認出它們，不會再加一次。
 
 ### 分裂記帳（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 
@@ -122,7 +142,7 @@ id 在新 store 繼續。
    env 的頻道物件拆掉重注入。
 3. `session_coord.apply_split(engine, delta)` 呼叫
    `split_session_store(old_store, new_paths)`，在每一個新分量路徑下
-   建立一個新 store，並 `copy_events_into` 把完整的分裂前歷史複製進
+   建立一個新 store，並 `EventCopy` 把完整的分裂前歷史複製進
    每一個子 store。每一個子 store 在 meta 記下
    `parent_session_ids: [old_graph_id]` 與 `split_at: <timestamp>`。
    session store 反向映射被更新，讓每一個新 graph id 解析到自己的
@@ -197,7 +217,10 @@ scratchpad、觸發器）。
   `apply_split_bookkeeping`、頻道移除流程、environment 重新分配。
 - `src/kohakuterrarium/terrarium/session/coord.py`：`apply_merge`、
   `apply_split`、`merge_session_stores`、`split_session_store`、
-  `copy_events_into`、meta 刷新輔助函數。
+  meta 刷新輔助函數。
+- `src/kohakuterrarium/terrarium/session/`：`precopy.topology_change`、
+  `session_copy.SessionCopy`、`event_copy.EventCopy`、
+  `record_copy.RecordCopy`。
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：事件驅動的
   per-creature 提示詞刷新，監聽 `TOPOLOGY_CHANGED`、
   `CREATURE_STARTED`、`CREATURE_STOPPED`、`OUTPUT_WIRE_ADDED`、

@@ -819,6 +819,7 @@ class TestApplyRecipe:
             creature_builder=None,
             created_ids=None,
             transaction=None,
+            before_start=None,
         ):
             captured["recipe"] = recipe
             captured["pwd"] = pwd

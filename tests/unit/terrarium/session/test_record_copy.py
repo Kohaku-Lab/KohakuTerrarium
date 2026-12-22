@@ -4,8 +4,8 @@ import pytest
 
 from kohakuterrarium.modules.plugin.base import plugin_state_prefix
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.terrarium.session.event_copy import copy_events_into
-from kohakuterrarium.terrarium.session.record_copy import copy_records
+from tests.helpers.event_copy import copy_events_into
+from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def stores(tmp_path):
 def _copy(src, dst, live=(), *, duplicate=False):
     ids = {}
     copy_events_into(src, dst, ids)
-    copy_records(src, dst, live, ids, duplicate=duplicate)
+    RecordCopy(src, dst).finish(live, ids, duplicate=duplicate)
     return ids
 
 

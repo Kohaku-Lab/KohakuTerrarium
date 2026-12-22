@@ -34,6 +34,7 @@ from kohakuterrarium.terrarium.graph.identity_engine import (
     resolve_and_guard_connect,
 )
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -416,16 +417,28 @@ async def connect_creatures(
     """
     sid = engine._resolve_creature_id(sender)
     rid = engine._resolve_creature_id(receiver)
-    sender_creature = engine.get_creature(sid)
-    receiver_creature = engine.get_creature(rid)
-    sender_gid = engine._topology.creature_to_graph[sid]
-    receiver_gid = engine._topology.creature_to_graph[rid]
-    if sender_gid != receiver_gid and any(
-        graph_id in engine._session_stores for graph_id in (sender_gid, receiver_gid)
+    graph_ids = _guard_merge(engine, sid, rid)
+    async with topology_change(
+        engine,
+        graph_ids,
+        lambda state: _topo.connect(state, sid, rid, channel=channel)[1],
     ):
+        _guard_merge(engine, sid, rid)
+        return _connect(engine, sid, rid, channel)
+
+
+def _guard_merge(engine: "Terrarium", a_id: str, b_id: str) -> list[str]:
+    """Refuse to merge graphs that share a creature name; return both graph ids."""
+    graph_ids = [
+        engine._topology.creature_to_graph[engine.get_creature(cid).creature_id]
+        for cid in (a_id, b_id)
+    ]
+    if graph_ids[0] == graph_ids[1]:
+        return graph_ids
+    if any(graph_id in engine._session_stores for graph_id in graph_ids):
         names = [
             engine._creatures[cid].name
-            for graph_id in (sender_gid, receiver_gid)
+            for graph_id in graph_ids
             for cid in engine._topology.graphs[graph_id].creature_ids
             if cid in engine._creatures
         ]
@@ -435,7 +448,16 @@ async def connect_creatures(
                 "Cannot merge persisted graphs with duplicate creature names: "
                 + ", ".join(duplicates)
             )
+    resolve_and_guard_connect(engine, a_id, b_id)
+    return graph_ids
 
+
+def _connect(
+    engine: "Terrarium", sid: str, rid: str, channel: str | None
+) -> ConnectionResult:
+    """Apply a connect to the engine in one loop step."""
+    sender_creature = engine.get_creature(sid)
+    receiver_creature = engine.get_creature(rid)
     channel_name, delta = _topo.connect(engine._topology, sid, rid, channel=channel)
     if delta.kind == "merge":
         # The kept graph's id is delta.new_graph_ids[0].  Move every
@@ -529,37 +551,25 @@ async def ensure_same_graph(
     """
     sid = engine._resolve_creature_id(a)
     rid = engine._resolve_creature_id(b)
-    a_gid = engine._topology.creature_to_graph[sid]
-    b_gid = engine._topology.creature_to_graph[rid]
-    if a_gid == b_gid:
-        return a_gid
-    persisted = any(graph_id in engine._session_stores for graph_id in (a_gid, b_gid))
-    if persisted:
-        names = [
-            engine._creatures[cid].name
-            for graph_id in (a_gid, b_gid)
-            for cid in engine._topology.graphs[graph_id].creature_ids
-            if cid in engine._creatures
-        ]
-        duplicates = sorted({name for name in names if names.count(name) > 1})
-        if duplicates:
-            raise SessionNotResumableError(
-                "Cannot merge persisted graphs with duplicate creature names: "
-                + ", ".join(duplicates)
-            )
-    resolve_and_guard_connect(engine, a, b)
-    delta = _topo._merge_graphs(engine._topology, a_gid, b_gid)
-    keep_gid = delta.new_graph_ids[0]
-    drop_gids = [g for g in delta.old_graph_ids if g != keep_gid]
-    for drop_gid in drop_gids:
-        _merge_environment_into(engine, keep_gid, drop_gid)
-    for cid in delta.affected_creatures:
-        creature = engine._creatures.get(cid)
-        if creature is not None:
-            creature.graph_id = engine._topology.creature_to_graph.get(
-                cid, creature.graph_id
-            )
-    _session_coord.apply_merge(engine, delta)
+    graph_ids = _guard_merge(engine, sid, rid)
+    async with topology_change(
+        engine, graph_ids, lambda state: _topo._ensure_same_graph(state, sid, rid)
+    ):
+        _guard_merge(engine, sid, rid)
+        delta = _topo._ensure_same_graph(engine._topology, sid, rid)
+        if delta.kind != "merge":
+            return engine._topology.creature_to_graph[sid]
+        keep_gid = delta.new_graph_ids[0]
+        drop_gids = [g for g in delta.old_graph_ids if g != keep_gid]
+        for drop_gid in drop_gids:
+            _merge_environment_into(engine, keep_gid, drop_gid)
+        for cid in delta.affected_creatures:
+            creature = engine._creatures.get(cid)
+            if creature is not None:
+                creature.graph_id = engine._topology.creature_to_graph.get(
+                    cid, creature.graph_id
+                )
+        _session_coord.apply_merge(engine, delta)
     checkpoint = getattr(engine, "checkpoint_graph", None)
     if checkpoint is not None:
         await checkpoint(keep_gid)

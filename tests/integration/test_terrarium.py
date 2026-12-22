@@ -1169,7 +1169,19 @@ class TestTerrariumIntegration:
         # component fragments again into two singletons, each with a
         # fresh per-side environment and a per-side session store whose
         # lineage points back at the merged store.
-        disc = await service.disconnect("alice", "carol", channel="reunite")
+        # Both keep recording while the session is copied off the loop.
+        splitting = asyncio.create_task(
+            service.disconnect("alice", "carol", channel="reunite")
+        )
+        during = {"alice": [], "carol": []}
+        while not splitting.done():
+            for name, notes in during.items():
+                notes.append(len(notes))
+                engine.get_creature(name).agent.session_store.append_event(
+                    name, "probe_note", {"n": notes[-1]}
+                )
+            await asyncio.sleep(0.001)
+        disc = await splitting
         assert disc.delta_kind == "split"
         assert "reunite" in disc.channels
         graphs = await service.list_graphs()
@@ -1186,6 +1198,9 @@ class TestTerrariumIntegration:
         assert post_store_carol.meta["parent_session_ids"] == [merged_store.session_id]
         assert_canonical_replay(post_store_alice, "alice", after=True)
         assert_canonical_replay(post_store_carol, "carol", after=True)
+        for name, own in (("alice", post_store_alice), ("carol", post_store_carol)):
+            notes = [e["n"] for e in own.get_events(name) if e["type"] == "probe_note"]
+            assert len(notes) > 1 and notes == during[name]
         # The post-split environments are distinct, freshly minted.
         assert (
             engine._environments[a3.graph_id] is not engine._environments[c3.graph_id]

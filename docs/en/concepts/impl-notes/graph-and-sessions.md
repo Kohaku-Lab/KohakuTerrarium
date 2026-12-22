@@ -103,7 +103,7 @@ layer and the result is `kind="merge"`, the engine:
    session stores. It calls `merge_session_stores(old_stores,
    new_path)` which creates a new store at the surviving graph's
    path, copies every event from each old store into the new store
-   via `copy_events_into` (preserving `turn_index`, `spawned_in_turn`,
+   via `EventCopy` (preserving `turn_index`, `spawned_in_turn`,
    `branch_id` and re-stamping event ids), and writes
    `parent_session_ids: [old_a, old_b]` plus `merged_at: <timestamp>`
    into the new store's meta.
@@ -114,7 +114,7 @@ callback in the surviving environment, because step 2 re-injected the
 triggers (the callback closes over `engine.session_store_for(graph_id)`,
 which now resolves to the merged store).
 
-When stores share an initial event sequence for an agent, `copy_events_into`
+When stores share an initial event sequence for an agent, `EventCopy`
 skips that shared prefix and appends only the remaining source events. It
 compares complete payloads, including timestamps and branch metadata, while
 ignoring reassigned event IDs. This prevents an older saved prefix from
@@ -122,18 +122,43 @@ appearing again after newer replies when graphs reunite. Repeated text with
 a different timestamp or branch remains a separate event. Split and merge
 stores also retain the source format-version marker.
 
-`copy_events_into` returns the new id of every copied event per agent
+`EventCopy` returns the new id of every copied event per agent
 (`event_ids.EventIdMap`), and everything that names events by id is
 translated with it: compaction ranges (`replaced_from_event_id` /
 `replaced_to_event_id`), summarised results, assistant round anchors,
 checkpoint watermarks and context cutoffs, and the metadata of saved
-messages. `record_copy.copy_records` then copies what a store keeps beside
+messages. `record_copy.RecordCopy` then copies what a store keeps beside
 its events: agent, plugin and run state, checkpoints and conversations,
 channel messages, sub-agent runs, jobs, turn rollups and artifact files.
 A creature's rows come from the store it was live in; rows of a creature
 that is not live there only fill gaps. `handoff.hand_off_agent` moves the
 running agent: its open round, compaction, sub-agent runs and attached
 agents continue in the new store under the new ids.
+
+### Copying ahead of the change (`session/precopy.py`)
+
+A session can be tens of megabytes, so `topology_change` copies it on the
+destination store's own thread before the graph changes:
+
+1. The change runs on a copy of the topology. Only a merge or a split goes on,
+   and only one at a time per engine; the next one plans again after it.
+2. `SessionCopy.warm` copies in pieces of at most 256 rows. Creatures keep
+   recording into the source meanwhile, and later passes pick that up. A new
+   file is built as `<graph_id>.kohakutr.partial`, which no session listing
+   matches, and gets its name once the copy is complete.
+3. The merge or split steps above then run in one event-loop step.
+   `SessionCopy.finish` adds the last rows and the agents move to the new
+   store in that step, so nothing can be recorded in between. The change is
+   computed again here; a copy that does not match it is deleted and the
+   step copies on its own.
+4. The replaced stores close on a thread afterwards.
+
+Until step 3 the sources stay the only authority. A cancelled or failed copy
+and a shutdown leave the graph as it was. A crash during step 2 leaves the
+sources plus a `.partial` file; a crash after the rename leaves the sources
+plus a full copy without a session identity. A merge into the kept graph's
+own file adds the other session's rows to it early; a repeated merge
+recognises them instead of adding them again.
 
 ### Split bookkeeping (`channel_lifecycle.apply_split_bookkeeping`, `session_coord.apply_split`)
 
@@ -148,7 +173,7 @@ the engine:
    against the new env's channel objects.
 3. `session_coord.apply_split(engine, delta)` calls
    `split_session_store(old_store, new_paths)` which creates one new
-   store per new component path and `copy_events_into` each child
+   store per new component path and `EventCopy` each child
    store with the full pre-split history. Each child store records
    `parent_session_ids: [old_graph_id]` and `split_at: <timestamp>`
    in its meta. The session store reverse map is updated so each new
@@ -238,7 +263,10 @@ topology returns to the recipe's natural shape.
   reallocation.
 - `src/kohakuterrarium/terrarium/session/coord.py`: `apply_merge`,
   `apply_split`, `merge_session_stores`, `split_session_store`,
-  `copy_events_into`, meta refresh helpers.
+  meta refresh helpers.
+- `src/kohakuterrarium/terrarium/session/`: `precopy.topology_change`,
+  `session_copy.SessionCopy`, `event_copy.EventCopy`,
+  `record_copy.RecordCopy`.
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`: event-driven
   per-creature prompt refresh on `TOPOLOGY_CHANGED`,
   `CREATURE_STARTED`, `CREATURE_STOPPED`, `OUTPUT_WIRE_ADDED`,

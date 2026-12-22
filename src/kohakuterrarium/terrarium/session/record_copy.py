@@ -1,6 +1,7 @@
 """Copy what a session store keeps beside its events for graph split / merge."""
 
-from collections.abc import Callable, Iterable
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from shutil import copy2
 from typing import Any
@@ -17,6 +18,7 @@ from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.vault.io import (
+    READ_CHUNK,
     copy_rows,
     key_text,
     read_prefix,
@@ -43,43 +45,67 @@ _FILE_STATE_KEYS = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
 _FLUSHED_SUFFIX = "open_text"
 
 
-def copy_records(
-    src: SessionStore,
-    dst: SessionStore,
-    live: Iterable[str],
-    event_ids: dict[str, EventIdMap],
-    *,
-    duplicate: bool,
-) -> None:
-    """Copy agent state, channels, runs, jobs, rollups and artifacts into ``dst``.
+class RecordCopy:
+    """Copy agent state, channels, runs, jobs, rollups and artifacts.
 
-    ``live`` names the creatures moving with ``src``: its rows replace theirs in
-    ``dst``. Rows of any other agent only fill gaps. ``duplicate`` marks ``dst``
-    as an independent copy of the whole session, which also takes the rows no
-    agent owns. A part that fails is logged and the others still copy.
+    :meth:`warm` copies the bulky append-only parts ahead of time in small
+    pieces; :meth:`finish` completes the copy and is correct on its own.
     """
-    names = list(dict.fromkeys(live))
-    parts: tuple[tuple[str, Callable[[], Any]], ...] = (
-        ("plugin state", lambda: _copy_plugin_state(src, dst, names)),
-        ("agent state", lambda: _copy_state(src, dst, names, event_ids, duplicate)),
-        ("conversations", lambda: _copy_conversations(src, dst, names, event_ids)),
-        ("channel messages", lambda: _copy_channels(src, dst)),
-        ("sub-agent runs", lambda: _copy_subagents(src, dst, names)),
-        ("jobs", lambda: _copy_jobs(src, dst)),
-        ("turn rollups", lambda: _copy_rollups(src, dst, names)),
-        ("artifacts", lambda: _copy_artifacts(src, dst)),
-    )
-    for what, copy in parts:
-        try:
-            copy()
-        except Exception:
-            logger.warning(
-                "Failed to migrate session records",
-                records=what,
-                source=str(src.path),
-                destination=str(dst.path),
-                exc_info=True,
-            )
+
+    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+        self.src = src
+        self.dst = dst
+        self._channels = ChannelCopy(src, dst)
+        self._artifacts = ArtifactCopy(src, dst)
+
+    def reopened(self, dst: SessionStore) -> None:
+        """Continue into ``dst``, the same file opened again."""
+        self.dst = self._channels.dst = self._artifacts.dst = dst
+
+    def warm(self) -> Iterator[None]:
+        """Yield after each bounded piece of work (blocking)."""
+        yield from self._channels.warm()
+        yield from _warm_subagents(self.src, self.dst)
+        yield from self._artifacts.warm()
+
+    def finish(
+        self,
+        live: Iterable[str],
+        event_ids: dict[str, EventIdMap],
+        *,
+        duplicate: bool,
+    ) -> None:
+        """Bring ``dst`` up to date with everything ``src`` holds.
+
+        ``live`` names the creatures moving with ``src``: its rows replace
+        theirs in ``dst``. Rows of any other agent only fill gaps.
+        ``duplicate`` marks ``dst`` as an independent copy of the whole
+        session, which also takes the rows no agent owns. A part that fails is
+        logged and the others still copy.
+        """
+        src, dst = self.src, self.dst
+        names = list(dict.fromkeys(live))
+        parts: tuple[tuple[str, Callable[[], Any]], ...] = (
+            ("plugin state", lambda: _copy_plugin_state(src, dst, names)),
+            ("agent state", lambda: _copy_state(src, dst, names, event_ids, duplicate)),
+            ("conversations", lambda: _copy_conversations(src, dst, names, event_ids)),
+            ("channel messages", self._channels.finish),
+            ("sub-agent runs", lambda: _copy_subagents(src, dst, names)),
+            ("jobs", lambda: _copy_jobs(src, dst)),
+            ("turn rollups", lambda: _copy_rollups(src, dst, names)),
+            ("artifacts", self._artifacts.finish),
+        )
+        for what, copy in parts:
+            try:
+                copy()
+            except Exception:
+                logger.warning(
+                    "Failed to migrate session records",
+                    records=what,
+                    source=str(src.path),
+                    destination=str(dst.path),
+                    exc_info=True,
+                )
 
 
 def _owner(key: str, agents: list[str]) -> tuple[str, str] | None:
@@ -170,70 +196,90 @@ def _copy_conversations(
             dst.conversation[key] = remap_messages(src.conversation[key], ids)
 
 
-def _channel_rows(store: SessionStore) -> dict[str, list[tuple[int, dict]]]:
-    """Messages by physical channel name, in sequence order."""
-    channels: dict[str, list[tuple[int, dict]]] = {}
-    store.channels.flush_cache()
-    for key, value in read_prefix(store.channels, what="channel message"):
-        name, separator, seq = key_text(key).rpartition(":m")
-        if separator and seq.isascii() and seq.isdigit():
-            channels.setdefault(name, []).append((int(seq), value))
-    for rows in channels.values():
-        rows.sort(key=lambda row: row[0])
-    return channels
-
-
 def _message_identity(row: Any) -> str:
     """What two copies of one message share: its id, or the timestamped row."""
     message_id = row.get("message_id") if isinstance(row, dict) else None
     return str(message_id) if message_id else repr(row)
 
 
-def _copy_channels(src: SessionStore, dst: SessionStore) -> None:
+class _Channel:
+    """Copy position of one physical channel."""
+
+    def __init__(self, held: Iterable[tuple[int, Any]]) -> None:
+        self.next = 0
+        # Source sequence → destination sequence, in source order.
+        self.placed: list[tuple[int, int]] = []
+        # Destination messages not yet matched to a source message.
+        self.held: dict[str, deque[int]] = {}
+        for seq, row in held:
+            self.held.setdefault(_message_identity(row), deque()).append(seq)
+
+
+class ChannelCopy:
     """Append the messages ``dst`` lacks and carry the renames that index them."""
-    present = _channel_rows(dst)
-    positions: dict[str, list[tuple[int, int]]] = {}
-    for name, rows in _channel_rows(src).items():
-        known = present.get(name, [])
-        shared = 0
-        for (_, old), (_, new) in zip(known, rows):
-            if old != new:
-                break
-            shared += 1
-        placed = [
-            (seq, dst_seq) for (seq, _), (dst_seq, _) in zip(rows[:shared], known)
-        ]
-        held = {_message_identity(row): seq for seq, row in known[shared:]}
+
+    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+        self.src = src
+        self.dst = dst
+        self._channels: dict[str, _Channel] = {}
+        self._dst_ends: dict[str, int] | None = None
+
+    def warm(self) -> Iterator[None]:
+        """Copy up to where ``src`` ends now, one bounded piece at a time."""
+        if self._dst_ends is None:
+            self._dst_ends = self.dst.channel_ends()
+        for name, end in self.src.channel_ends().items():
+            at = self._channels.get(name)
+            if at is None:
+                held = self.dst.channel_rows(name, 0, self._dst_ends.get(name, 0))
+                at = self._channels[name] = _Channel(held)
+            while at.next < end:
+                self._copy(name, at, min(end, at.next + READ_CHUNK))
+                yield
+
+    def finish(self) -> None:
+        for _ in self.warm():
+            pass
+        self._copy_renames()
+
+    def _copy(self, name: str, at: _Channel, stop: int) -> None:
         fresh = []
-        for seq, row in rows[shared:]:
-            same = held.get(_message_identity(row))
-            if same is None:
-                fresh.append((seq, row))
+        for seq, row in self.src.channel_rows(name, at.next, stop):
+            same = at.held.get(_message_identity(row))
+            if same:
+                at.placed.append((seq, same.popleft()))
             else:
-                placed.append((seq, same))
-        appended = dst.append_channel_messages(name, [row for _, row in fresh])
-        placed.extend(zip((seq for seq, _ in fresh), appended))
-        positions[name] = sorted(placed)
-    _copy_renames(src, dst, positions)
+                fresh.append((seq, row))
+        appended = self.dst.append_channel_messages(name, [r for _, r in fresh])
+        at.placed.extend(zip((seq for seq, _ in fresh), appended))
+        at.next = stop
+
+    def _copy_renames(self) -> None:
+        incoming = self.src.meta.get(RENAMES_KEY) or []
+        known = list(self.dst.meta.get(RENAMES_KEY) or [])
+        merged = list(known)
+        for record in incoming:
+            at = self._channels.get(record["old"])
+            before = [
+                place
+                for seq, place in (at.placed if at is not None else ())
+                if seq < record["upto"]
+            ]
+            moved = {**record, "upto": max(before) + 1 if before else 0}
+            if moved not in known:
+                merged.append(moved)
+        if merged != known:
+            self.dst.meta[RENAMES_KEY] = merged
 
 
-def _copy_renames(
-    src: SessionStore, dst: SessionStore, positions: dict[str, list[tuple[int, int]]]
-) -> None:
-    incoming = src.meta.get(RENAMES_KEY) or []
-    known = list(dst.meta.get(RENAMES_KEY) or [])
-    merged = list(known)
-    for record in incoming:
-        before = [
-            place
-            for seq, place in positions.get(record["old"], [])
-            if seq < record["upto"]
-        ]
-        moved = {**record, "upto": max(before) + 1 if before else 0}
-        if moved not in known:
-            merged.append(moved)
-    if merged != known:
-        dst.meta[RENAMES_KEY] = merged
+def _warm_subagents(src: SessionStore, dst: SessionStore) -> Iterator[None]:
+    """Copy the runs whose number ``dst`` does not use."""
+    taken = {(r["parent"], r["name"], r["run"]) for r in dst.list_subagent_runs()}
+    for row in src.list_subagent_runs():
+        if (row["parent"], row["name"], row["run"]) not in taken:
+            run = f"{row['parent']}:{row['name']}:{row['run']}"
+            _copy_run(src, run, dst, run)
+            yield
 
 
 def _copy_subagents(src: SessionStore, dst: SessionStore, names: list[str]) -> None:
@@ -247,6 +293,8 @@ def _copy_subagents(src: SessionStore, dst: SessionStore, names: list[str]) -> N
         parent, name, run = row["parent"], row["name"], row["run"]
         source = f"{parent}:{name}:{run}"
         held = present.get((parent, name, run))
+        if held == row["meta"]:
+            continue
         if held is not None and not _same_run(held, row["meta"]):
             if parent in names:
                 # A live parent addresses its runs by number, so the other moves.
@@ -304,15 +352,36 @@ def _copy_rollups(src: SessionStore, dst: SessionStore, names: list[str]) -> Non
     copy_rows(src.turn_rollup, dst.turn_rollup, wanted, what="turn rollup")
 
 
-def _copy_artifacts(src: SessionStore, dst: SessionStore) -> None:
+class ArtifactCopy:
     """Copy every artifact file whose relative path ``dst`` does not use."""
-    path = Path(src.path)
-    root = path.parent / f"{path.stem}.artifacts"
-    if not root.is_dir():
-        return
-    into = artifacts_dir_for(Path(dst.path))
-    for item in root.rglob("*"):
-        target = into / item.relative_to(root)
-        if item.is_file() and not target.exists():
+
+    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+        path = Path(src.path)
+        self._root = path.parent / f"{path.stem}.artifacts"
+        self.dst = dst
+        # Size and mtime of each source file when it was copied.
+        self._copied: dict[Path, tuple[int, int]] = {}
+
+    def warm(self) -> Iterator[None]:
+        if not self._root.is_dir():
+            return
+        into = artifacts_dir_for(Path(self.dst.path))
+        for item in self._root.rglob("*"):
+            if not item.is_file():
+                continue
+            name = item.relative_to(self._root)
+            stat = item.stat()
+            state = (stat.st_size, stat.st_mtime_ns)
+            target = into / name
+            if self._copied.get(name) == state or (
+                name not in self._copied and target.exists()
+            ):
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             copy2(item, target)
+            self._copied[name] = state
+            yield
+
+    def finish(self) -> None:
+        for _ in self.warm():
+            pass
