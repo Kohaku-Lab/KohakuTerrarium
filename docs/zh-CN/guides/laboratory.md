@@ -306,7 +306,9 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 点。Recipe 文件目前还不支持每生物的节点指定。Studio 的
 **Run on** 选择器（或 `apply_recipe(..., on_node="worker-1")`）
 会把整份 recipe 部署到一个已连接的工作节点，并由该节点持有
-session 持久化。若要让一个 terrarium 横跨多个工作节点，请用
+session 持久化。同一份 recipe 可以在多个工作节点上运行：一个生物 id
+同一时间只在一个工作节点上使用，第二个团队会得到带编号的 id（`coder_2`）。
+若要让一个 terrarium 横跨多个工作节点，请用
 命令式的方式搭建拓扑：
 
 ```python

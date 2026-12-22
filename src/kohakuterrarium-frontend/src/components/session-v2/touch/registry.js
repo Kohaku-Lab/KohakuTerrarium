@@ -12,6 +12,7 @@ const lazy = (loader) => defineAsyncComponent(loader)
 export const TOUCH_WIDGETS = {
   jobs: lazy(() => import("./work/JobsList.vue")),
   drives: lazy(() => import("./drives/DriveList.vue")),
+  canvas: lazy(() => import("./canvas/PearlList.vue")),
 }
 
 export const TOUCH_TABS = {
@@ -23,5 +24,6 @@ export const TOUCH_PAGES = {
   drive: lazy(() => import("./drives/DrivePage.vue")),
   files: lazy(() => import("./files/FilesPage.vue")),
   diff: lazy(() => import("./files/DiffPage.vue")),
+  canvas: lazy(() => import("./canvas/PearlPage.vue")),
   file: lazy(() => import("./files/FilePage.vue")),
 }

@@ -20,7 +20,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, provide, ref, watch } from "vue"
+import { computed, provide, ref } from "vue"
 
 import { WIDGET_SURFACE_KEY } from "@/components/chat/widgets/useWidget"
 import AddDialog from "@/components/session-v2/add/AddDialog.vue"
@@ -30,12 +30,12 @@ import ConversationRail from "@/components/session-v2/chat/ConversationRail.vue"
 import { useBottomFootprint } from "@/components/session-v2/chat/useBottomFootprint"
 import Dock from "@/components/session-v2/dock/Dock.vue"
 import WidgetFrame from "@/components/session-v2/dock/WidgetFrame.vue"
+import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import SideView from "@/components/session-v2/side/SideView.vue"
 import { useDensity } from "@/composables/useDensity"
 import { provideCodePin } from "@/public/chat/codePin"
-import { useCanvasStore } from "@/stores/canvas"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
@@ -44,13 +44,12 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
  * hideable), the dock with its floating widget at the column's
  * bottom-right, the side view when one is open, and the "Add to session"
  * dialog. Phones get only the chat column, with the `above` slot over its
- * composer. The first artifact of a session opens the canvas side
- * view once.
+ * composer.
  */
 const MEMBERS_KEY = "kt.v2.members.open"
 const ctx = useSessionV2()
 const t = useV2T()
-const canvas = useCanvasStore()
+const canvas = useSessionCanvas()
 const { isExpansive, isCompact } = useDensity()
 const activeChannel = computed(() => {
   const tab = ctx.chat.activeTab || ""
@@ -58,24 +57,15 @@ const activeChannel = computed(() => {
 })
 const membersOpen = ref(readLocalPref(MEMBERS_KEY) !== "0")
 
-function openCanvasAt(sourceId) {
-  const index = canvas.artifacts.findIndex((a) => a.sourceId === sourceId)
-  if (index >= 0) ctx.openSide("canvas", { index })
-}
-
 // Chat stubs reveal side-panel widgets in the side view and canvas widgets in the canvas.
 provide(WIDGET_SURFACE_KEY, {
   surfaces: ["side-panel", "canvas"],
   open(surface, widgetId) {
     if (surface === "side-panel") ctx.openSide("widgets", { eventId: widgetId })
-    if (surface === "canvas") openCanvasAt(`widget:${widgetId}`)
+    if (surface === "canvas") canvas.showWidget(widgetId)
   },
 })
-// "Open in canvas" on a code block pins it and shows the canvas.
-provideCodePin((block) => {
-  const pinned = canvas.pinBlock(block)
-  if (pinned) openCanvasAt(pinned.sourceId)
-})
+provideCodePin((block) => canvas.locals.pinBlock(block))
 function setMembersOpen(value) {
   membersOpen.value = value
   writeLocalPref(MEMBERS_KEY, value ? "1" : "0")
@@ -96,25 +86,6 @@ const composerColumnEl = computed(() => {
 })
 const dockFloor = useBottomFootprint(columnHostEl, composerColumnEl, "--kt-v2-dock-floor", { beside: dockEl })
 const dockClearance = useBottomFootprint(columnHostEl, dockEl, "--kt-dock-clearance", { moved: dockFloor })
-const hasArtifacts = computed(() => canvas.artifacts.length > 0)
-
-// Artifacts found in the loaded history count as seen (baseline taken a tick after
-// history lands, once the detector scanned it); the flag lives in the context so a remount keeps it.
-watch(
-  () => [ctx.chat._historyLoaded, hasArtifacts.value],
-  async ([loaded, has]) => {
-    if (!loaded) return
-    if (ctx.column.canvasAutoOpened === null) {
-      await nextTick()
-      if (ctx.column.canvasAutoOpened === null) ctx.column.canvasAutoOpened = hasArtifacts.value
-      return
-    }
-    if (!has || ctx.column.canvasAutoOpened) return
-    ctx.column.canvasAutoOpened = true
-    if (!ctx.side.value && !isCompact.value) ctx.openSide("canvas", { index: 0 })
-  },
-  { immediate: true },
-)
 </script>
 
 <style scoped>

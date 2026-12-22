@@ -15,6 +15,7 @@ from kohakuterrarium.laboratory.adapters._worker_session import (
     WorkerSessionAttacher,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from tests.helpers.waiting import wait_until
 
 
 def _write_dummy_agent_cfg(root: Path, name: str) -> Path:
@@ -62,65 +63,27 @@ async def test_path_form_spawn_persists_config_path_in_meta(tmp_path):
 
 @pytest.mark.asyncio
 async def test_meta_is_populated_before_session_store_publish(tmp_path):
-    """``ObservingSessionStores`` triggers a Tee on store assignment.
-
-    If meta were written AFTER ``engine._session_stores[gid] = store``,
-    the Tee's synchronous ``_meta_item`` snapshot would race the
-    ``init_meta`` write and the host mirror would receive a meta with
-    only ``agents`` (load_meta's default) — losing ``config_path`` /
-    ``config_snapshot`` and breaking resume.  The attacher MUST populate
-    meta before publishing the store.
-    """
-    from kohakuterrarium.session.sync import SessionEventTee
-
+    """The first metadata the controller gets is enough to resume from."""
     cdir = _write_dummy_agent_cfg(tmp_path, "gamma")
     engine = Terrarium(session_dir=str(tmp_path / "worker-sessions"))
-    snapshot_seen: dict = {}
+    sent: list[tuple[str, dict]] = []
 
     class _CapturingNode:
-        async def notify(self, *args, **kwargs):
-            body = kwargs.get("body") or (args[3] if len(args) > 3 else {})
-            type_ = kwargs.get("type") or (args[2] if len(args) > 2 else "")
-            if type_ == "meta":
-                snapshot_seen["meta"] = body.get("meta") or {}
+        async def notify(self, *, to_node, namespace, type, body):
+            sent.append((type, body))
 
-        def register_app_extension(self, *a, **kw):
-            pass
-
-        def unregister_app_extension(self, *a, **kw):
-            pass
-
-    node = _CapturingNode()
     attacher = WorkerSessionAttacher(
-        engine, node, session_dir=tmp_path / "worker-sessions"
+        engine, _CapturingNode(), session_dir=tmp_path / "worker-sessions"
     )
     try:
-        # Patch SessionEventTee to capture meta the moment it enqueues.
-        original_enqueue = SessionEventTee._meta_item
-
-        def _capture(self):
-            item = original_enqueue(self)
-            snapshot_seen["from_tee"] = dict(item[1].get("meta") or {})
-            return item
-
-        SessionEventTee._meta_item = _capture
-        try:
-            creature = await engine.add_creature(str(cdir), io="none", strict=False)
-            await attacher.attach(creature.creature_id)
-            # Allow the pump one tick to send.
-            import asyncio as _aio
-
-            for _ in range(5):
-                await _aio.sleep(0.01)
-                if "from_tee" in snapshot_seen:
-                    break
-            tee_meta = snapshot_seen.get("from_tee") or {}
-            # The Tee MUST snapshot meta after init_meta wrote it.
-            assert tee_meta.get(
-                "config_path"
-            ), f"Tee captured meta before init_meta finished; keys={sorted(tee_meta)}"
-        finally:
-            SessionEventTee._meta_item = original_enqueue
+        creature = await engine.add_creature(
+            str(cdir), io="none", strict=False, session=False
+        )
+        await attacher.attach(creature.creature_id)
+        await wait_until(lambda: sent, timeout=5, what="first message")
+        kind, body = sent[0]
+        assert kind == "meta"
+        assert body["meta"]["config_path"] and body["meta"]["config_snapshot"]
     finally:
         attacher.close_all()
         await engine.shutdown()

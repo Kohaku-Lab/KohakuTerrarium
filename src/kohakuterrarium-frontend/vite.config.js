@@ -9,6 +9,7 @@ import UnoCSS from "unocss/vite"
 import { fileURLToPath, URL } from "node:url"
 
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { viewChunks } from "./scripts/vite-view-chunks.mjs"
 
 // Backend the dev server proxies to; set KT_API_TARGET when the API runs on another port.
 const apiTarget = process.env.KT_API_TARGET || "http://127.0.0.1:8001"
@@ -19,6 +20,7 @@ const notCompiler = (id) => !id.includes("vue/dist/vue.esm-bundler")
 // A module goes to the first matching group by priority, together with what it imports.
 // Vite's dynamic-import helper comes first: every entry uses it, so whichever
 // library chunk held it would load on every page.
+const views = viewChunks()
 const CHUNK_GROUPS = [
   { name: "preload-helper", test: (id) => id.includes("vite/preload-helper"), priority: 20 },
   {
@@ -26,10 +28,11 @@ const CHUNK_GROUPS = [
     test: (id) => notCompiler(id) && /node_modules\/(vue|pinia)/.test(id),
     priority: 10,
   },
-  { name: "highlight", test: /highlight\.js/ },
-  { name: "element-plus", test: /element-plus/ },
-  { name: "vue-flow", test: /vue-flow/ },
-  { name: "monaco-editor", test: /monaco-editor/ },
+  { name: "highlight", test: /highlight\.js(?!.*\.css)/, priority: 5 },
+  { name: "element-plus", test: /element-plus/, priority: 5 },
+  { name: "vue-flow", test: /vue-flow/, priority: 5 },
+  { name: "monaco-editor", test: /monaco-editor/, priority: 5 },
+  ...views.groups,
 ]
 
 export default defineConfig({
@@ -48,6 +51,7 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
     extSharedPlugin(),
+    views.plugin,
   ],
   resolve: {
     alias: [

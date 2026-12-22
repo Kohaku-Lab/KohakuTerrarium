@@ -15,12 +15,12 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ## Server 配置
 
-- 默认 host：`0.0.0.0`。
+- 默认 host：`kt web` 和 `kt serve` 为 `127.0.0.1`；`python -m kohakuterrarium.api.main` 为 `0.0.0.0` (所有网络接口)，没有设置登录时会给出警告。
 - 默认 port：`8001` (`kt web` 下面被占用会自动递增)。
 - 覆盖：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆盖默认会话目录。
 - CORS 全开：`allow_origins=["*"]`、所有方法、所有 header。
-- 没有验证。把这个 server 当成被信任的本机服务处理。
+- 默认不需要登录：能连到这个 server 的人都可以在它的电脑上执行命令。请参见 [身份验证](../guides/authentication.md)。
 - 版本字符串：`0.1.0`。没有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
@@ -434,7 +434,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 ### 运行中 creature 的模块
 
 模块是运行中 creature 可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其显示名称。
+`{creature_id}` 接受 creature id、其显示名称，或该生物在会话恢复之前用过的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -469,6 +469,26 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
 读取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。没有运行时选项的工具，其 `schema` 为空。
+
+---
+
+### 珍珠：creature 做出来的东西，带版本
+
+珍珠是 creature 做的网页（`show_app`）或图片（`canvas_image`）。每次改动都是一个
+版本，保存在会话里。基础路径是
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
+
+| 方法 + 路径 | 用途 |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。creature 没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用 creature 当前选中的分支。 |
+| `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`。 |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
+
+版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
+（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
+`replaced`、`updated`、`data` 或 `restored`）。未知版本返回 `404`。每有新版本，
+已连接的客户端会收到一个 `pearl_version` 帧。
 
 ---
 
@@ -923,6 +943,17 @@ Terrarium的只读频道 feed。
 - `{"type": "ready", "root"}`：watcher 已启动。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隐藏 / 被忽略的目录 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 会被过滤。
 - `{"type": "error", "text"}`。
+
+### `WS /ws/changes`
+
+告知页面所显示的某个列表已变化，页面随后重新请求对应的普通路由，不必轮询。不发送任何内容。
+
+- 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不会出现在应答中。
+- 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
+- 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/logs`
 

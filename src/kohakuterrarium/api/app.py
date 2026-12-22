@@ -45,7 +45,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
+    RequestEndedError,
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
@@ -148,6 +148,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     modules as sessions_creatures_modules,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pearls as sessions_creatures_pearls,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -158,6 +161,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
 from kohakuterrarium.api.ws import io as ws_io
@@ -462,10 +466,10 @@ async def lab_transport_error_handler(
     request: Request, exc: TimeoutError
 ) -> JSONResponse:
     """Map Laboratory transport failures onto gateway statuses: a
-    worker that vanished mid-request is 502, a deadline expiry 504 —
+    request known to get no result is 502, a deadline expiry 504 —
     neither is an internal server error."""
     _ = request
-    status = 502 if isinstance(exc, RequestAbortedError) else 504
+    status = 502 if isinstance(exc, RequestEndedError) else 504
     return JSONResponse(
         status_code=status,
         content={"detail": str(exc) or type(exc).__name__},
@@ -563,7 +567,7 @@ def create_app(
     # Drive errors need 403/422/429 beyond the generic table; Starlette picks
     # the most specific handler by MRO, so this wins for every ``DriveError``.
     app.add_exception_handler(DriveError, drive_error_handler)
-    # RequestAbortedError subclasses RequestTimeoutError, so this one
+    # RequestEndedError subclasses RequestTimeoutError, so this one
     # registration covers both (Starlette dispatches by MRO).
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
@@ -600,6 +604,7 @@ def create_app(
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER],
     )
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
@@ -761,6 +766,7 @@ def create_app(
     )
 
     # WebSocket routes
+    app.include_router(ws_changes.router, tags=["ws"])
     app.include_router(ws_daemon_logs.router, tags=["ws"])
     app.include_router(ws_files.router, tags=["ws"])
     app.include_router(ws_io.router, tags=["ws"])
@@ -911,6 +917,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_pearls.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]

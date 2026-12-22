@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from weakref import finalize
 
 from kohakuterrarium.errors import MCPConfigError
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 _REQUEST_TIMEOUT = 5.0
@@ -139,7 +140,8 @@ class BrowserCallback:
             threading.Thread(
                 target=self._open_browser, args=(url, loop, result), daemon=True
             ).start()
-            await asyncio.wait_for(result, self.timeout)
+            with waiting_for_person():
+                await asyncio.wait_for(result, self.timeout)
         except asyncio.TimeoutError:
             raise asyncio.TimeoutError(
                 "Timed out waiting for browser authorization"

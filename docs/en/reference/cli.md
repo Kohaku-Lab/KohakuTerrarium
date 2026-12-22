@@ -59,13 +59,13 @@ Flags:
 | `--session` | path | auto | Session file to write; absolute or name under `~/.kohakuterrarium/sessions/`. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe do not read their configured input. Without the flag, in a terminal, and when no member has a trigger or a startup prompt, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run. `plain` is not available yet and behaves as without the flag, with a warning. |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run. `plain` is not available yet and behaves as without the flag, with a warning. |
 | `--add` | path or package ref | (none) | Spawn one more creature into the same graph, not privileged. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input for a single turn and exit. See below. |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
-| `--task-timeout` | seconds | (none) | Give up on the task after this long. |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long. A question nobody can answer counts too. |
 
 Behaviour:
 
@@ -684,8 +684,8 @@ kt serve restart [--timeout 5.0] [flags of start]
 
 #### `kt serve status`
 
-Print `running` / `stopped` / `stale`, PID, URL, started_at, version,
-git commit.
+Print `running` / `stopped` / `stale` / `unknown`, PID, URL, started_at,
+version, git commit.
 
 #### `kt serve logs`
 

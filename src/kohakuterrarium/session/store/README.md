@@ -36,7 +36,7 @@ store/
 │   ├── branch_index.py  BranchIndexMixin        rebuildable per-store branch maxima
 │   ├── key_index.py     rebuildable event-id locators
 │   ├── seq_index.py     rebuildable sequence-ordered key lists (range and reverse reads)
-│   ├── digest.py        EventDigest             payload-free lineage, job and summary index
+│   ├── digest.py        EventDigest             payload-free lineage, job, summary and pearl index
 │   ├── digest_store.py  EventDigestMixin        digest load, persistence, sequence reads
 │   ├── paths.py         sharing of equal branch paths across one read
 │   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes

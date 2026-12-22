@@ -30,6 +30,7 @@ from kohakuterrarium.terrarium.creature.ops import (
 from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
 from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shielded
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.pearls import pack_pearl_content
 from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     _normalize_command_args,
@@ -145,15 +146,19 @@ class TerrariumRuntimeAdapter:
             if start:
                 await self._engine.start(creature.creature_id)
         except BaseException:
-            self._session_attacher.detach(creature.creature_id)
+            graph = self._engine._topology.graphs.get(creature.graph_id)
+            if graph is not None and graph.creature_ids == {creature.creature_id}:
+                self._session_attacher.discard_graph(creature.graph_id)
             if creature.creature_id in self._engine:
                 await self._engine.remove_creature(creature.creature_id, split=False)
-            await end_failed_session(
+            names = [record_key(creature)]
+            if await end_failed_session(
                 self._engine,
                 creature.graph_id,
                 [creature.created_session or ""],
-                [record_key(creature)],
-            )
+                names,
+            ):
+                await self._session_attacher.withdraw(creature.graph_id, names)
             raise
 
     async def _prewarm_identity(self, config: Any) -> None:
@@ -311,6 +316,8 @@ class TerrariumRuntimeAdapter:
                 persist = msg.body.get("persist", False)
                 if not isinstance(persist, bool):
                     raise ValueError("persist must be a boolean")
+                if "taken_ids" in msg.body:
+                    self._engine._recipe_identities.avoid(msg.body["taken_ids"])
                 graph = await self._engine.apply_recipe(
                     recipe_path,
                     pwd=msg.body.get("pwd"),
@@ -318,6 +325,7 @@ class TerrariumRuntimeAdapter:
                     strict=bool(msg.body.get("strict", True)),
                     start=bool(msg.body.get("start", True)),
                     session=True if persist else False,
+                    io="none",
                 )
                 creatures = [
                     pack_creature_info(creature_to_info(creature))
@@ -332,17 +340,21 @@ class TerrariumRuntimeAdapter:
                 graph_id = str(msg.body.get("graph_id") or "")
                 if not graph_id:
                     raise ValueError("graph_id is required")
+                names = [
+                    record_key(creature)
+                    for creature in self._engine.list_creatures()
+                    if creature.graph_id == graph_id
+                ]
+                attacher = self._session_attacher
                 await discard_recipe_graph_shielded(
                     self._engine,
                     graph_id,
                     before_store_close=(
-                        lambda: (
-                            self._session_attacher.discard_graph(graph_id)
-                            if self._session_attacher is not None
-                            else None
-                        )
+                        lambda: attacher and attacher.discard_graph(graph_id)
                     ),
                 )
+                if attacher is not None:
+                    await attacher.withdraw(graph_id, names)
                 return {}
             case "add_creature":
                 config = unpack_creature_build_input(msg.body["config"])
@@ -380,9 +392,6 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 # Validate routing before mutation so inner failures cannot trigger a retry.
                 self._require_hosted(cid)
-                # Detach event forwarding before removal while retaining resumable storage.
-                if self._session_attacher is not None:
-                    self._session_attacher.detach(cid)
                 await self._engine.remove_creature(cid)
                 return {}
 
@@ -485,11 +494,21 @@ class TerrariumRuntimeAdapter:
                 creature = self._require_hosted(msg.body["creature_id"])
                 return creature.capture_context().to_dict()
 
-            case "read_subagent_conversation" | "send_to_subagent":
+            case (
+                "read_subagent_conversation"
+                | "send_to_subagent"
+                | "list_pearls"
+                | "read_pearl_version"
+                | "read_pearl_content"
+                | "restore_pearl"
+            ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")
                 self._require_hosted(cid)
-                return await getattr(service, msg.type)(cid, **body)
+                result = await getattr(service, msg.type)(cid, **body)
+                if msg.type == "read_pearl_content":
+                    return pack_pearl_content(result)
+                return result
 
             case "chat_history":
                 cid = msg.body["creature_id"]

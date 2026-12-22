@@ -94,6 +94,17 @@ describe("an answered prompt", () => {
     expect(w.text()).not.toContain("elsewhere")
   })
 
+  it.each([
+    [{ cancelled: true }, "cancelled"],
+    [{ timedOut: true }, "timed out"],
+  ])("says how a question without an answer ended (%#)", (ending, text) => {
+    const w = answered(ConfirmRenderer, { options: OPTIONS }, { replied: false, ...ending })
+    expect(w.text()).toContain(text)
+    expect(w.text()).not.toContain("elsewhere")
+    expect(w.find('[data-test="ui-event-answer"]').exists()).toBe(false)
+    expect(w.findAll("button").every((b) => b.element.disabled)).toBe(true)
+  })
+
   it("shows an answer given on another screen as such, with the answer", () => {
     const w = answered(
       ConfirmRenderer,

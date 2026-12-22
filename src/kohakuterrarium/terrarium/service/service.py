@@ -35,6 +35,7 @@ from contextlib import aclosing
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
+from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
@@ -84,6 +85,10 @@ from kohakuterrarium.terrarium.service.history import (
     HistoryServiceProtocol,
     LocalHistoryServiceMixin,
 )
+from kohakuterrarium.terrarium.service.pearls import (
+    LocalPearlServiceMixin,
+    PearlServiceProtocol,
+)
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -103,7 +108,11 @@ _normalize_command_args = normalize_command_args
 
 @runtime_checkable
 class TerrariumService(
-    HistoryServiceProtocol, DriveServiceProtocol, SubagentServiceProtocol, Protocol
+    HistoryServiceProtocol,
+    PearlServiceProtocol,
+    DriveServiceProtocol,
+    SubagentServiceProtocol,
+    Protocol,
 ):
     """Operations Studio needs from a terrarium runtime.
 
@@ -506,6 +515,7 @@ class TerrariumService(
 
 class LocalTerrariumService(
     LocalHistoryServiceMixin,
+    LocalPearlServiceMixin,
     LocalCommandServiceMixin,
     LocalSubagentServiceMixin,
     DriveServiceMixin,
@@ -743,9 +753,7 @@ class LocalTerrariumService(
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent
-        jobs = [j.to_dict() for j in agent.executor.get_running_jobs()]
-        jobs.extend(j.to_dict() for j in agent.subagent_manager.get_running_jobs())
-        return jobs
+        return [job.to_dict() for job in running_jobs(agent)]
 
     async def stop_job(self, creature_id: str, job_id: str) -> bool:
         agent = self._engine.get_creature(creature_id).agent
@@ -798,6 +806,7 @@ class LocalTerrariumService(
         on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
+        await self._engine.wake_for_rerun(creature_id)
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -824,6 +833,7 @@ class LocalTerrariumService(
         on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
+        await self._engine.wake_for_rerun(creature_id)
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,

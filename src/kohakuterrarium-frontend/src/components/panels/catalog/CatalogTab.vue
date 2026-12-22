@@ -3,9 +3,9 @@
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">
-        <button v-for="t in tabs" :key="t.id" type="button" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors" :class="activeTab === t.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = t.id">
-          {{ t.label }}
-          <span v-if="t.count != null" class="ml-1 text-[10px] text-warm-500 dark:text-warm-500 font-normal">({{ t.count }})</span>
+        <button v-for="tab in tabs" :key="tab.id" type="button" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
+          {{ tab.label }}
+          <span v-if="tab.count != null" class="ml-1 text-[10px] text-warm-500 dark:text-warm-500 font-normal">({{ tab.count }})</span>
         </button>
       </div>
 
@@ -14,28 +14,28 @@
         <input v-model="query" type="search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
       </div>
 
-      <button type="button" class="btn-icon !w-7 !h-7" title="Refresh" :disabled="loading" @click="onRefresh">
+      <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
         <span class="i-carbon-renew text-[13px]" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="activeTab === 'installed'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? 'No git-backed packages to update' : `Update all ${gitInstalled.length} git-backed package(s)`" @click="onUpdateAll">
+      <button v-if="activeTab === 'installed'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
         <span class="i-carbon-renew text-[10px] mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
-        Update all
+        {{ t("library.updateAll") }}
       </button>
 
-      <button type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" title="Install from URL / local path / spec" @click="installFromSourceOpen = true">
+      <button type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
         <span class="i-carbon-add text-[10px] mr-1" />
-        Install from source
+        {{ t("library.fromSource") }}
       </button>
 
-      <button type="button" class="btn-icon !w-7 !h-7" title="Marketplace sources" @click="sourcesOpen = true">
+      <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.sources')" @click="sourcesOpen = true">
         <span class="i-carbon-settings text-[13px]" />
       </button>
     </div>
 
     <!-- Tag chips (browse-tab only) -->
     <div v-if="activeTab === 'browse' && allTags.length" class="flex flex-wrap gap-1 shrink-0 px-3 pt-2 [@media(pointer:coarse)]:flex-nowrap [@media(pointer:coarse)]:overflow-x-auto scrollbar-none">
-      <button type="button" class="chip shrink-0" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">all</button>
+      <button type="button" class="chip shrink-0" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
       <button v-for="tag in allTags" :key="tag" type="button" class="chip shrink-0" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
         {{ tag }}
       </button>
@@ -73,12 +73,12 @@
           {{ emptyTitle }}
         </h3>
         <p class="text-[11px] text-warm-500 dark:text-warm-400 max-w-xs">{{ emptyHint }}</p>
-        <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !text-[11px] mt-1" @click="clearFilters">Clear filters</button>
+        <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !text-[11px] mt-1" @click="clearFilters">{{ t("library.clearFilters") }}</button>
       </div>
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" mode="browse" :installed="isInstalled(pkg.name)" @install="onInstall" @tag-click="onTagClick" />
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="isInstalled(pkg.name)" @install="onInstall" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -87,7 +87,7 @@
            user_commands / prompts). -->
       <div v-else class="flex flex-col gap-2">
         <h2 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300 px-1">
-          Installed packages
+          {{ t("library.installedTitle") }}
           <span class="text-[10px] font-normal text-warm-500 dark:text-warm-400"> ({{ currentList.length }}) </span>
         </h2>
         <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" />
@@ -97,11 +97,9 @@
     <!-- Status footer -->
     <div v-if="activeTab !== 'modules'" class="flex items-center justify-between text-[10px] text-warm-500 dark:text-warm-400 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
-        {{ currentList.length }} shown
-        <template v-if="activeTab === 'browse'">/ {{ marketplace.packages.length }} in marketplace</template>
-        <template v-else>/ {{ installed.length }} installed</template>
+        {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>
-      <span v-if="marketplace.lastFetched">Marketplace refreshed {{ relativeTime(marketplace.lastFetched) }}</span>
+      <span v-if="marketplace.lastFetched">{{ t("library.refreshed", { time: relativeTime(marketplace.lastFetched, locale) }) }}</span>
     </div>
 
     <InstallConfirmModal :open="installOpen" :pkg="pendingInstall" @close="installOpen = false" @installed="onInstalled" />
@@ -124,9 +122,12 @@ import SourceListSettings from "@/components/panels/catalog/SourceListSettings.v
 import PackageFilesDrawer from "@/components/registry/PackageFilesDrawer.vue"
 import { useMarketplaceStore } from "@/stores/marketplace"
 import { packagesAPI, registryAPI } from "@/utils/api"
+import { useI18n } from "@/utils/i18n"
+import { relativeTime } from "@/utils/relativeTime"
 
 const props = defineProps({ initialTab: { type: String, default: "browse" } })
 
+const { t, locale } = useI18n()
 const marketplace = useMarketplaceStore()
 
 const activeTab = ref(["browse", "installed", "modules"].includes(props.initialTab) ? props.initialTab : "browse")
@@ -154,9 +155,9 @@ const updatingSet = ref(new Set())
 const updatingAll = ref(false)
 
 const tabs = computed(() => [
-  { id: "browse", label: "Browse", count: marketplace.packages.length || null },
-  { id: "installed", label: "Installed", count: installed.value.length || null },
-  { id: "modules", label: "Modules", count: moduleCount.value || null },
+  { id: "browse", label: t("library.tab.browse"), count: marketplace.packages.length || null },
+  { id: "installed", label: t("library.tab.installed"), count: installed.value.length || null },
+  { id: "modules", label: t("library.tab.modules"), count: moduleCount.value || null },
 ])
 
 const loading = computed(() => (activeTab.value === "browse" ? marketplace.loading : installedLoading.value))
@@ -185,10 +186,9 @@ const installedNameSet = computed(() => {
 const gitInstalled = computed(() => installed.value.filter((p) => !p.editable))
 
 const searchPlaceholder = computed(() => {
-  if (activeTab.value === "modules") return moduleCount.value ? `Search ${moduleCount.value} modules…` : "Search modules…"
+  if (activeTab.value === "modules") return moduleCount.value ? t("library.search.modulesN", { n: moduleCount.value }) : t("library.search.modules")
   const n = activeTab.value === "browse" ? marketplace.packages.length : installed.value.length
-  const what = activeTab.value === "browse" ? "marketplace" : "installed"
-  return n ? `Search ${n} ${what} package${n === 1 ? "" : "s"}…` : `Search ${what}…`
+  return n ? t(`library.search.${activeTab.value}N`, { n }) : t(`library.search.${activeTab.value}`)
 })
 
 const currentList = computed(() => {
@@ -202,14 +202,14 @@ const currentList = computed(() => {
   })
 })
 
-const emptyTitle = computed(() => (activeTab.value === "browse" ? "No marketplace matches" : "No installed packages match"))
+const emptyTitle = computed(() => (activeTab.value === "browse" ? t("library.empty.browse") : t("library.empty.installed")))
 const emptyHint = computed(() => {
   if (activeTab.value === "browse") {
-    if (marketplace.packages.length === 0) return "Click refresh to load the marketplace, or use Install from source for a git URL or local path."
-    return "Try a different search term or clear the tag filter."
+    if (marketplace.packages.length === 0) return t("library.empty.load")
+    return t("library.empty.otherTag")
   }
-  if (installed.value.length === 0) return "Browse the marketplace and click Install, or use Install from source for a git URL or local path."
-  return "Try a different search term."
+  if (installed.value.length === 0) return t("library.empty.first")
+  return t("library.empty.other")
 })
 
 function pkgKey(pkg) {
@@ -285,17 +285,17 @@ async function onSourceInstalled() {
 
 async function onUninstall(pkg) {
   try {
-    await ElMessageBox.confirm(`Uninstall ${pkg.name}?`, "Confirm", {
+    await ElMessageBox.confirm(t("library.uninstall.ask", { name: pkg.name }), t("library.confirm"), {
       type: "warning",
-      confirmButtonText: "Uninstall",
-      cancelButtonText: "Cancel",
+      confirmButtonText: t("library.uninstall"),
+      cancelButtonText: t("library.cancel"),
     })
   } catch {
     return
   }
   try {
     await registryAPI.uninstall(pkg.name)
-    ElMessage.success(`${pkg.name} uninstalled`)
+    ElMessage.success(t("library.uninstall.done", { name: pkg.name }))
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
@@ -308,7 +308,7 @@ async function onUpdate(pkg) {
   updatingSet.value = next
   try {
     const r = await registryAPI.update(pkg.name)
-    ElMessage.success(r?.message ? `${pkg.name}: ${r.message}` : `${pkg.name} updated`)
+    ElMessage.success(r?.message ? `${pkg.name}: ${r.message}` : t("library.update.done", { name: pkg.name }))
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
@@ -325,7 +325,7 @@ async function onUpdateAll() {
   try {
     const r = await registryAPI.updateAll()
     const lines = (r.messages || []).join("\n")
-    await ElMessageBox.alert(lines || "Nothing to update.", `Updated ${r.updated || 0} · skipped ${r.skipped || 0}`, { confirmButtonText: "Close" }).catch(() => {})
+    await ElMessageBox.alert(lines || t("library.updateAll.nothing"), t("library.updateAll.result", { updated: r.updated || 0, skipped: r.skipped || 0 }), { confirmButtonText: t("library.close") }).catch(() => {})
     await loadInstalled()
   } catch (err) {
     ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
@@ -342,13 +342,6 @@ function onEditFiles(pkg) {
 function onTagClick(tag) {
   activeTag.value = tag
   activeTab.value = "browse"
-}
-
-function relativeTime(ts) {
-  const diff = (Date.now() - ts) / 1000
-  if (diff < 60) return "just now"
-  if (diff < 3600) return `${Math.round(diff / 60)} min ago`
-  return new Date(ts).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit" })
 }
 
 watch(

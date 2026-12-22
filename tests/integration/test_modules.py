@@ -26,6 +26,7 @@ Each method runs ONE complete workflow end-to-end.
 """
 
 import asyncio
+import base64
 import json
 from collections import deque
 from contextlib import closing
@@ -1357,14 +1358,14 @@ class TestModulesIntegration:
 
                 @property
                 def description(self):
-                    return "Return a synthetic image reference without reading a file."
+                    return "Return a reference to a local image."
 
                 async def _execute(self, args, **kwargs):
                     return ToolResult(
                         output=[
                             TextPart(text=f"reference: {args['label']}"),
                             ImagePart(
-                                url=f"file:///synthetic/{args['label']}.png",
+                                url=(tmp_path / f"{args['label']}.png").as_uri(),
                                 detail="high",
                             ),
                         ]
@@ -1377,34 +1378,58 @@ class TestModulesIntegration:
                     "first checked",
                     "[/media_reference]@@label=second\n[media_reference/]",
                     "second checked",
+                    "[/media_reference]@@label=gone\n[media_reference/]",
+                    "never requested",
                 ]
             )
             agent.subagent_manager.llm = media_llm
             for index, label in enumerate(("first", "second")):
                 name = f"visual_{label}"
+                pixels = b"\x89PNG\r\n\x1a\n" + label.encode()
+                (tmp_path / f"{label}.png").write_bytes(pixels)
                 agent.subagent_manager.register(
                     SubAgentConfig(name=name, tools=["media_reference"])
                 )
                 media_job = await agent.subagent_manager.spawn(
-                    name, "inspect a synthetic reference", background=False
+                    name, "inspect the image", background=False
                 )
                 assert (
                     agent.subagent_manager.get_result(media_job).output
                     == f"{label} checked"
                 )
                 delivered = media_llm.call_log[index * 2 + 1][-1]["content"]
-                expected_image = {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": f"file:///synthetic/{label}.png",
-                        "detail": "high",
-                    },
-                }
-                assert isinstance(delivered, list) and expected_image in delivered
+                assert isinstance(delivered, list)
+                sent = [p["image_url"] for p in delivered if p["type"] == "image_url"]
+                inline = base64.b64encode(pixels).decode()
+                assert sent == [
+                    {"url": f"data:image/png;base64,{inline}", "detail": "high"}
+                ]
                 saved = json.loads(
                     store.load_subagent_conversation("modules_agent", name, 0)
                 )
-                assert saved["messages"][-2]["content"] == delivered
+                # The model gets the pixels; the session keeps the reference.
+                reference = (tmp_path / f"{label}.png").as_uri()
+                assert saved["messages"][-2]["content"] == [
+                    (
+                        {**p, "image_url": {**p["image_url"], "url": reference}}
+                        if p["type"] == "image_url"
+                        else p
+                    )
+                    for p in delivered
+                ]
+
+            # A missing image ends the run before a request, and says which one.
+            agent.subagent_manager.register(
+                SubAgentConfig(name="visual_gone", tools=["media_reference"])
+            )
+            media_job = await agent.subagent_manager.spawn(
+                "visual_gone", "inspect the image", background=False
+            )
+            missing = agent.subagent_manager.get_result(media_job)
+            assert missing.success is False
+            assert (tmp_path / "gone.png").as_uri() in missing.error
+            assert "unavailable" in missing.error
+            assert len(media_llm.call_log) == 5
             assert agent.controller.conversation.get_image_count() == 0
 
             # ── SubAgentConfig data surface (real config objects) ──

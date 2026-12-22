@@ -19,6 +19,16 @@ import { useTabsStore } from "@/stores/tabs"
 const STORAGE_KEY = "kt.tabs.state"
 const DEBOUNCE_MS = 50
 
+/** The kind of the tab this window opens on: the saved one, or the home tab. */
+export function restoredTabKind() {
+  try {
+    const { tabs = [], activeId } = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}
+    return tabs.find((tab) => tab.id === activeId)?.kind || "dashboard"
+  } catch {
+    return "dashboard"
+  }
+}
+
 export function useTabPersistence() {
   const tabs = useTabsStore()
   let timer = null

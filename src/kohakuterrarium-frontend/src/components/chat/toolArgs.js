@@ -13,6 +13,8 @@ const FILE_TOOLS = new Set([
   "notebook_edit",
 ])
 const MAX_VALUE = 50
+// Tools whose result has its own card in the chat; only these arguments say anything beside it.
+const CARD_TOOL_ARGS = { show_app: ["title"], canvas_image: ["path"] }
 
 function argsOf(call) {
   if (typeof call.args !== "string") return call.args || {}
@@ -42,11 +44,16 @@ function fileTarget(call, args, value) {
 export function toolArgPieces(call) {
   if (!call.args) return []
   const args = argsOf(call)
-  if (!args) return [{ text: String(call.args).slice(0, 80), file: null }]
-  if (typeof call.args === "string" && !Object.keys(args).some((key) => PATH_KEYS.has(key)))
+  const shownKeys = CARD_TOOL_ARGS[call.name]
+  if (!args) return shownKeys ? [] : [{ text: String(call.args).slice(0, 80), file: null }]
+  if (
+    !shownKeys &&
+    typeof call.args === "string" &&
+    !Object.keys(args).some((key) => PATH_KEYS.has(key))
+  )
     return [{ text: call.args.slice(0, 80), file: null }]
   return Object.entries(args)
-    .filter(([key, value]) => key !== "info" || value)
+    .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
     .flatMap(([key, value]) => {
       const long = typeof value === "string" && value.length > MAX_VALUE
       const shown = long ? `${value.slice(0, MAX_VALUE)}...` : value

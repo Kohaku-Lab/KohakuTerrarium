@@ -45,14 +45,17 @@ vi.mock("@/components/shell/newSession/NewSession.vue", () => ({
 }))
 
 import LabPage from "./LabPage.vue"
+import { GraphSurface } from "@/components/graph/lazyGraphSurface"
 import { TILE } from "@/components/lab/model/labSessions"
 import { _resetWaitingForTests } from "@/components/shell/touch/waiting/useWaiting"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
+import { loadView } from "@/utils/lazyView"
 
-beforeAll(() => {
+beforeAll(async () => {
+  await loadView(GraphSurface)
   globalThis.ResizeObserver = class {
     constructor(cb) {
       this.cb = cb

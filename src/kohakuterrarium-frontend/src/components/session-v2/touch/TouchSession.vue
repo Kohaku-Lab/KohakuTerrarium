@@ -41,7 +41,6 @@ import ApprovalDock from "@/components/session-v2/touch/ask/ApprovalDock.vue"
 import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
 import { sessionState, stateLine } from "@/components/session-v2/touch/model/inside"
 import { useSessionRoom } from "@/components/session-v2/touch/useSessionRoom"
-import { useUnseenWork } from "@/components/session-v2/touch/useUnseenWork"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import { waitLine } from "@/components/shell/touch/waiting/approval"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
@@ -66,7 +65,6 @@ const { back, alone } = useTouchBack()
 const { columns } = useShellKind()
 const title = useSessionTitle({ target: () => ctx.instanceId.value })
 useSessionDrives(ctx, { poll: true })
-useUnseenWork(ctx)
 
 const askingKey = ref("")
 const asks = computed(() => asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value))

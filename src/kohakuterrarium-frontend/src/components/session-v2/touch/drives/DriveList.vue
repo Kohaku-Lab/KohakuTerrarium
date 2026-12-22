@@ -16,19 +16,20 @@
 <script setup>
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
-import { assigneeName, driveTroubles, statusKey, statusLook } from "@/components/session-v2/touch/drives/driveModel"
+import { assigneeName, driveTroubles, statusLook } from "@/components/session-v2/touch/drives/driveModel"
+import { useDriveText } from "@/composables/useDriveText"
 import { TONE_TEXT } from "@/utils/driveStatus"
 import { useI18n } from "@/utils/i18n"
 
 /** The session's drives: how each stands and who has it; a row opens it. */
 const ctx = useSessionV2()
 const { t } = useI18n()
+const { status } = useDriveText()
 const { store } = useSessionDrives(ctx)
 
 function line(record) {
-  const key = statusKey(record.status)
   const who = assigneeName(record, ctx.instance.value?.creatures)
-  return [key ? t(key) : record.status, who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
+  return [status(record.status), who || t("touch.drive.nobody"), record.kind].filter(Boolean).join(" · ")
 }
 
 const troubles = (record) =>

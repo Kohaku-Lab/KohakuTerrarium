@@ -65,7 +65,6 @@ async def call_node_identity(
         status = {
             "not_found": 404,
             "invalid": 400,
-            "unknown_type": 400,
         }.get(kind, 502)
         raise HTTPException(
             status_code=status,

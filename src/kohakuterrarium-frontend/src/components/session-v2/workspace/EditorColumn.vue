@@ -50,7 +50,7 @@ import { ElMessageBox } from "element-plus"
 import { computed, ref } from "vue"
 
 import MonacoEditor from "@/components/editor/MonacoEditor.vue"
-import VditorEditor from "@/components/editor/VditorEditor.vue"
+import { VditorEditor } from "@/components/editor/lazyVditor"
 import { baseName, languageOf } from "@/components/session-v2/model/workspace/languageOf"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import DiffView from "@/components/session-v2/workspace/DiffView.vue"

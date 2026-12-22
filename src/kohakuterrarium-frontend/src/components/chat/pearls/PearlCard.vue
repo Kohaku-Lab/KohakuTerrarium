@@ -1,0 +1,116 @@
+<template>
+  <button v-if="host && !shownInPlace" type="button" class="pearl-card" :class="{ 'pearl-card-old': older }" data-test="pearl-card" @click="host.open(creature, pearlId, version?.version_id || versionId)">
+    <span class="pearl-card-icon"><span :class="pearlIcon(kind)" /></span>
+    <span class="pearl-card-text">
+      <b>{{ version?.title || title || t("pearl.name") }}</b>
+      <small>{{ detail }}</small>
+    </span>
+    <span class="pearl-card-open">{{ t("pearl.open") }}</span>
+  </button>
+</template>
+
+<script setup>
+import { computed } from "vue"
+
+import { usePearlHost } from "@/components/chat/pearls/pearlHost"
+import { changeText, pearlIcon } from "@/components/chat/pearls/pearlText"
+import { useI18n } from "@/utils/i18n"
+
+/**
+ * One pearl version in the chat: its title, what changed and its number; a
+ * click opens it on the canvas. Without `versionId` it is the latest version.
+ */
+const props = defineProps({
+  tab: { type: String, default: "" },
+  pearlId: { type: String, required: true },
+  versionId: { type: String, default: "" },
+  kind: { type: String, default: "page" },
+  title: { type: String, default: "" },
+  surface: { type: String, default: "canvas" },
+  change: { type: Object, default: null },
+})
+
+const { t } = useI18n()
+const host = usePearlHost()
+const creature = computed(() => host?.creatureOf(props.tab) || "")
+const pearl = computed(() => host?.store.find(creature.value, props.pearlId) || null)
+const version = computed(() => {
+  if (!pearl.value) return null
+  if (!props.versionId) return pearl.value.latest
+  return pearl.value.versions.find((v) => v.ids.includes(props.versionId)) || null
+})
+// An app drawn in the chat itself needs no card for its first version.
+const shownInPlace = computed(() => props.surface === "chat" && (version.value ? version.value.number === 1 : props.change?.kind === "made"))
+const older = computed(() => !!version.value && version.value !== pearl.value.latest)
+const detail = computed(() => {
+  const changed = changeText(version.value?.change || props.change, t)
+  return version.value ? `${changed} · ${t("pearl.version", { n: version.value.number })}` : changed
+})
+</script>
+
+<style scoped>
+.pearl-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 32rem;
+  min-height: 3.5rem;
+  margin: 0.375rem 0;
+  padding: 0.5rem 0.875rem 0.5rem 0.625rem;
+  border: 1px solid var(--color-border, rgba(160, 160, 160, 0.3));
+  border-radius: 0.75rem;
+  background: var(--color-card, transparent);
+  color: var(--color-text, inherit);
+  text-align: left;
+  cursor: pointer;
+}
+.pearl-card:hover {
+  border-color: rgba(90, 79, 207, 0.6);
+}
+.pearl-card-old {
+  opacity: 0.72;
+}
+.pearl-card-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  background: rgba(90, 79, 207, 0.12);
+  color: #5a4fcf;
+  font-size: 1.05rem;
+}
+html.dark .pearl-card-icon {
+  background: rgba(185, 174, 242, 0.16);
+  color: #b9aef2;
+}
+.pearl-card-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.pearl-card-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pearl-card-text b {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.pearl-card-text small {
+  color: var(--color-text-muted, rgba(120, 120, 120, 0.95));
+  font-size: 0.75rem;
+}
+.pearl-card-open {
+  flex: none;
+  color: #5a4fcf;
+  font-size: 0.8125rem;
+}
+html.dark .pearl-card-open {
+  color: #b9aef2;
+}
+</style>

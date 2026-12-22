@@ -1,5 +1,5 @@
 """Runtime extension injection — ``add_tool`` / ``add_plugin`` /
-``add_subagent`` / ``refresh_system_prompt``.
+``add_subagent`` / ``remove_subagent`` / ``refresh_system_prompt``.
 
 Each runtime registration method performs the associated registry, lifecycle,
 and prompt bookkeeping needed to make an extension immediately usable.
@@ -77,13 +77,24 @@ class AgentExtensionsMixin:
         logger.info("Plugin added at runtime", plugin_name=name or "?")
 
     def add_subagent(self, config: Any) -> None:
-        """Register a :class:`SubAgentConfig` instance + refresh prompt."""
+        """Register a :class:`SubAgentConfig`; the model can call it next turn."""
         self.subagent_manager.register(config)
         self.refresh_system_prompt()
         logger.info(
             "Sub-agent added at runtime",
             subagent=getattr(config, "name", "?"),
         )
+
+    def remove_subagent(self, name: str) -> bool:
+        """Withdraw a sub-agent from the model; its running jobs finish.
+
+        Returns whether it was registered.
+        """
+        removed = self.subagent_manager.unregister(name)
+        if removed:
+            self.refresh_system_prompt()
+            logger.info("Sub-agent removed at runtime", subagent=name)
+        return removed
 
     def set_system_prompt_section(self, owner: str, content: str) -> None:
         """Set an owner-managed prompt suffix retained across runtime refreshes."""

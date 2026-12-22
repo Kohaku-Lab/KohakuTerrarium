@@ -22,8 +22,8 @@
  * - `column`: chat-column state that outlives one mounted column (Chat and
  *   Workspace each mount their own): composer attachments, per-conversation
  *   scroll offsets (kept with the chat store, so they also survive the shell
- *   remounting on a session switch), whether the canvas has auto-opened, and
- *   the shown column's `actions` ({compact, clear, insert(text)}) for what lies over it.
+ *   remounting on a session switch) and the shown column's `actions`
+ *   ({compact, clear, insert(text)}) for what lies over it.
  */
 
 import { computed, inject, provide, ref, shallowRef } from "vue"
@@ -60,7 +60,6 @@ export function createSessionV2({
   const column = {
     attachments: shallowRef([]),
     scrollPositions: chatViewState(chat).scrollPositions,
-    canvasAutoOpened: null,
     actions: shallowRef(null),
   }
 

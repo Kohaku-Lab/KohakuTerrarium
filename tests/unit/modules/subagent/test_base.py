@@ -1,11 +1,15 @@
 """Exercise sub-agent turns, tool results, budgets, and failure handling."""
 
+import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.core.budget import IterationBudget
+from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.llm.media.reference import current_media_session_path
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
@@ -16,7 +20,9 @@ from kohakuterrarium.modules.subagent.runtime_builders import build_compact_mana
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, ToolResult
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.modules.tool.origin import ToolOrigin
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 
 class _EchoTool(BaseTool):
@@ -62,6 +68,10 @@ def _registry(*tools):
 def _bracket_call(name, **args):
     arg_lines = "".join(f"@@{k}={v}\n" for k, v in args.items())
     return f"[/{name}]\n{arg_lines}[{name}/]"
+
+
+def _snapshot(**provenance):
+    return ContextSnapshot("[]", json.dumps(provenance))
 
 
 class TestBasicRun:
@@ -265,8 +275,6 @@ class TestErrorHandling:
     async def test_timeout_returns_failed_result(self):
         # A sub-agent with a tiny timeout against a slow LLM times out
         # cleanly instead of hanging or raising.
-        import asyncio
-
         class _SlowLLM:
             model = "slow"
 
@@ -282,6 +290,29 @@ class TestErrorHandling:
         result = await sa.run("task")
         assert result.success is False
         assert "Timed out" in result.error
+
+    @pytest.mark.parametrize("attended", [True, False])
+    async def test_timeout_leaves_out_a_tools_question_somebody_can_answer(
+        self, attended
+    ):
+        class _AskingTool(_EchoTool):
+            async def _execute(self, args, **kwargs):
+                with waiting_for_person(attended):
+                    await asyncio.sleep(1.5)
+                return ToolResult(output="allowed")
+
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo"], max_turns=3, timeout=1),
+            _registry(_AskingTool()),
+            ScriptedLLM([_bracket_call("echo", text="hi"), "finished"]),
+            tool_format="bracket",
+        )
+        result = await sa.run("task")
+        assert result.success is attended
+        if attended:
+            assert result.output == "finished"
+        else:
+            assert "Timed out" in result.error
 
 
 class _NativeToolCall:
@@ -797,6 +828,32 @@ class TestTokenAccounting:
 
 
 class TestSessionStorePersistence:
+    async def test_model_calls_read_images_beside_the_parents_session(self, tmp_path):
+        seen = []
+
+        class _LLM(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                seen.append(current_media_session_path())
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        store = SessionStore(str(tmp_path / "s.kohakutr"))
+        try:
+            for snapshot, expected in (
+                (None, Path(store.path)),
+                (_snapshot(session_path="other.kohakutr"), Path("other.kohakutr")),
+                (_snapshot(), Path(store.path)),
+            ):
+                llm = _LLM(["done"])
+                config = SubAgentConfig(name="x", max_turns=1)
+                sa = SubAgent(config, _registry(), llm, snapshot=snapshot)
+                sa._session_store, sa._parent_name = store, "root"
+                assert (await sa.run("look")).success
+                assert seen.pop() == expected and not seen
+        finally:
+            store.close()
+        assert current_media_session_path() is None
+
     async def test_conversation_saved_to_session_store_on_success(self):
         saved: list[dict] = []
 

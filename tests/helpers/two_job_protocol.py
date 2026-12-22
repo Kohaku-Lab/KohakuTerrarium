@@ -16,6 +16,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import live_branch_path
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent
+from tests.helpers.resumed_context import assert_same_history
 
 
 @dataclass(frozen=True)
@@ -502,7 +503,7 @@ async def exercise_mid_turn_fold(
         try:
             await restored.start()
             restored.controller.config.include_job_status = False
-            assert restored.controller.conversation.to_messages() == expected_messages
+            assert_same_history(restored, expected_messages)
             await _wait(restored.inject_input("after folded resume"))
             request = str(provider.last_messages)
             assert "BRANCH_A" not in request and "BRANCH_B" in request
@@ -574,7 +575,7 @@ async def exercise_two_job_trace(tmp_path, monkeypatch, trace, *, resume=False):
         try:
             await restored.start()
             restored.controller.config.include_job_status = False
-            assert restored.controller.conversation.to_messages() == expected
+            assert_same_history(restored, expected)
             await restored.inject_input("after resume")
             request = str(provider.last_messages)
             assert "BRANCH_A" in request

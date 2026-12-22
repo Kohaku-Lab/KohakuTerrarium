@@ -57,6 +57,12 @@ from kohakuterrarium.session.migrations import (
     migration_marker,
     path_for_version,
 )
+from kohakuterrarium.session.pearls.read import (
+    find_version,
+    list_pearls,
+    version_content,
+)
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.resume import async_flow as _resume_async_mod
 from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
@@ -2181,10 +2187,21 @@ class TestSessionIntegration:
         ]
         agent = Agent.from_path(config_path)
         agent.attach_session_store(store)
+
+        async def make_picture(body):
+            rel = f"canvas_images/{body.hex()}/chart.png"
+            store.write_artifact(rel, body)
+            await publish_version(
+                agent,
+                new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
+            )
+
         await agent.start()
         try:
             await agent._process_event(create_user_input_event("turn one"))
+            await make_picture(b"before the fork")
             await agent._process_event(create_user_input_event("turn two"))
+            await make_picture(b"after the fork")
             await agent._process_event(create_user_input_event("turn three"))
             await agent.regenerate_last_response()
             assert agent.controller.conversation.to_messages()[-1]["content"] == (
@@ -2227,6 +2244,13 @@ class TestSessionIntegration:
             # Child is a real, independent file.
             assert fork_path.exists()
             assert child.path == str(fork_path)
+            # The child has the pearl as it was at the fork, content included.
+            (pearl,) = list_pearls(child, "brancher")
+            (version,) = pearl["versions"]
+            found = find_version(child, "brancher", "i_1", version["version_id"])
+            assert version_content(child, found[1]) == b"before the fork"
+            (parents,) = list_pearls(store, "brancher")
+            assert len(parents["versions"]) == 2
             # Child carries exactly the events ≤ fork point — nothing after.
             child_events = child.get_events("brancher")
             assert [e["event_id"] for e in child_events] == [
@@ -2558,8 +2582,8 @@ class TestSessionIntegration:
         finally:
             resumed_store.close()
 
-        # Skill toggles saved with the turn come back on resume; the restored
-        # prompt itself is left as saved.
+        # Skill toggles and prompt additions come back on resume, and the prompt
+        # lists only the skills that are on now.
         patched_llm["script"] = ["Noted."]
         cold_again, cold_store = resume_agent(session_path)
         try:
@@ -2579,7 +2603,13 @@ class TestSessionIntegration:
         patched_llm["script"] = ["Continued on the original lineage."]
         skills_off, skills_store = resume_agent(session_path)
         try:
-            assert skills_off.controller.conversation.to_messages() == toggled
+            kept = skills_off.controller.conversation.to_messages()
+            assert kept[1:] == toggled[1:]
+            assert "`tuned`" in toggled[0]["content"]
+            assert "`muted`" not in kept[0]["content"]
+            assert "`tuned`" not in kept[0]["content"]
+            assert "`steady`" in kept[0]["content"]
+            assert kept[0]["content"].endswith("Text added while running.")
             assert skills_off.skills.get("muted").enabled is False
             assert skills_off.skills.get("steady").enabled is True
             assert skills_off.skills.get("tuned").enabled is False

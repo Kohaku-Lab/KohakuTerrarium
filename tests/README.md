@@ -31,6 +31,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestSerialLock -n 0
 `pytest` is configured in `pyproject.toml` with `asyncio_mode = "auto"`
 (no `@pytest.mark.asyncio` needed) and a per-test timeout.
 
+On Windows a test over its time limit ends its whole process. Under xdist the
+failure then reads `Timed out after 60 s: <test>` with the place where every
+thread waited; `worker 'gwN' crashed` means that the process ended for another
+reason.
+
 ### Parallel runs
 
 Every run is parallel through pytest-xdist (`addopts = "-n auto --dist
@@ -55,6 +60,10 @@ What keeps tests independent across workers:
   the Chromium probe tests in `tests/unit/browser/test_hidden.py`),
   and the whole e2e tier (`e2e`, added automatically). Everything else is
   distributed per test.
+- On Windows every event loop uses two of the machine's 16,000 temporary TCP
+  ports. `tests/helpers/windows_runs.py` closes them so that they are free at
+  once; otherwise several runs together use them all up, and a new loop waits
+  for ever.
 - "The event loop was not blocked" is witnessed by
   `tests/helpers/loop_witness.py` (the loop runs a callback while the
   operation is in flight), never by wall-clock gaps. Ordering and
@@ -183,12 +192,21 @@ same places as the marker above:
    constructing a real provider raises `RealProviderBlocked`: a test
    that drives a provider class against a fake transport marks itself
    `@pytest.mark.real_llm_provider`, or wraps just that construction in
-   `with real_llm_providers():`. Non-loopback sockets are blocked
-   (`@pytest.mark.allow_network` lifts it) and HOME, CODEX_HOME and
-   KT_CONFIG_DIR point at tmp), the filesystem (`tmp_path`), the
-   network. **Never invent a method on a fake that the real class does
-   not have**; that bakes a bug in as the expected behavior. Use the
-   real engine, real `SessionStore`, real `InProcTransport`, real
+   `with real_llm_providers():`. Non-loopback sockets are blocked, and so
+   are ports 8001 and 8100, where the operator's own KT server may listen:
+   a test server binds port 0, a lab host gets `lab_bind="127.0.0.1:0"`
+   (`@pytest.mark.allow_network` lifts both). HOME, CODEX_HOME and
+   KT_CONFIG_DIR point at tmp. A test that starts a KT **process** sets
+   `KT_TEST_LLM_SCRIPT` to a `{"script": ["reply", ...]}` file: every `kt`
+   entry and the server processes it starts then answer from that file and
+   cannot build a real provider, and an unusable file ends the process.
+   The variable is about models only: a paid tool that calls a service
+   itself, such as web search or image generation, is not replaced, so
+   start the process without API keys in its environment),
+   the filesystem (`tmp_path`), the network. **Never invent a method on a
+   fake that the real class does not have**; that bakes a bug in as the
+   expected behavior. Use the real engine, real `SessionStore`, real
+   `InProcTransport`, real
    `TestClient`.
 
 3. **Integration tests must mirror how the codebase actually uses the

@@ -6,12 +6,15 @@ by a fake ``LabRegistrar`` so the test never touches a real socket.
 """
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
     _NotHostedHere,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.waiting import wait_until
 
 
 class _FakeNode:
@@ -26,6 +29,16 @@ class _FakeNode:
     def unregister_app_extension(self, ns):
         self.unregistered.append(ns)
         self.registered.pop(ns, None)
+
+
+class _MirrorLink:
+    """Hands what a worker sends straight to the controller's mirror."""
+
+    def __init__(self, mirror):
+        self.mirror = mirror
+
+    async def notify(self, *, to_node, namespace, type, body):
+        await self.mirror._dispatch(_msg(type, body, sender="w1"))
 
 
 def _msg(type_, body=None, sender="ctrl") -> AppMessage:
@@ -282,6 +295,7 @@ class TestLifecycleOps:
             )
             assert out["graph"]["graph_id"]
             assert calls[0]["session"] is True
+            assert calls[0]["io"] == "none"
 
             rejected = await adapter._dispatch(
                 _msg(
@@ -314,7 +328,13 @@ class TestLifecycleOps:
         engine = adapter._engine
         graph_id = engine.list_graphs()[0].graph_id
         session_path = tmp_path / "recipe.kohakutr"
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        copy = tmp_path / "mirror" / f"{graph_id}.kohakutr"
+        adapter._session_attacher = WorkerSessionAttacher(
+            engine, _MirrorLink(mirror), session_dir=tmp_path / "worker"
+        )
         await engine.attach_session(graph_id, session_path)
+        await wait_until(copy.exists, timeout=5, what="mirror")
         try:
             out = await adapter._dispatch(
                 _msg("discard_recipe", {"graph_id": graph_id})
@@ -329,10 +349,12 @@ class TestLifecycleOps:
             assert not session_path.with_name(session_path.name + "-wal").exists()
             assert not session_path.with_name(session_path.name + "-shm").exists()
             assert not session_path.with_name(session_path.name + ".drives").exists()
+            assert not copy.exists()
             reopened = SessionStore(session_path, writer_lock=True)
             reopened.close(update_status=False)
         finally:
             await engine.shutdown()
+            mirror.close()
 
     async def test_start_stop_creature(self):
         adapter = await _make_adapter()

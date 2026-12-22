@@ -12,6 +12,7 @@ vi.mock("@/components/session-v2/model/status/useUsage", async () => {
 })
 
 import Dock from "./Dock.vue"
+import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { clearDockPanels, registerDockPanel } from "@/ext/dockPanels"
 
@@ -26,6 +27,7 @@ function mountDock() {
           chat: reactive({ runningJobs: {} }),
         }),
       )
+      provideSessionCanvas(ctx, { phone: ref(false) })
       return () => h(Dock)
     },
   })

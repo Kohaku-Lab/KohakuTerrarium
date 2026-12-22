@@ -17,13 +17,16 @@ windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 
 
 class Engine:
-    """The two engine lookups a creature is found by."""
+    """The engine lookups a creature is found by."""
 
     def __init__(self, *creatures):
         self.creatures = {c.creature_id: c for c in creatures}
 
     def get_creature(self, cid):
         return self.creatures[cid]
+
+    def list_creatures(self):
+        return list(self.creatures.values())
 
     def list_graphs(self):
         ids: dict[str, list[str]] = {}
@@ -139,6 +142,23 @@ class TestRefusals:
     async def test_outside(self, world, path):
         assert await code_of(world, path) == "outside"
 
+    async def test_the_callers_check_sees_the_resolved_path_first(self, world):
+        class Refused(Exception):
+            pass
+
+        def check(path):
+            seen.append(path)
+            if path.parent.name == "src":
+                raise Refused
+
+        for read in (scoped.read_file, scoped.read_file_raw):
+            for name in ("報告/../src/a b.py", "src/missing.py"):
+                seen = []
+                with pytest.raises(Refused):
+                    await read(world.engine, "g1", "alice", name, check=check)
+                assert seen == [(world.root / name).resolve()]
+            assert await read(world.engine, "g1", "alice", "page.html", check=check)
+
     async def test_absolute_outside_and_name_prefix_sibling(self, world):
         assert await code_of(world, str(world.other / "key.txt")) == "outside"
         assert await code_of(world, "~/.ssh/id_rsa") == "outside"
@@ -193,6 +213,12 @@ class TestRefusals:
         assert await code_of(world, "key.txt", "bob", "g1") == "not_running"
         assert await code_of(world, "key.txt", "ghost", "g1") == "not_running"
         assert await code_of(world, "key.txt", "nowhere", "g1") == "missing"
+
+    async def test_an_id_of_an_earlier_run_counts_in_its_own_session_only(self, world):
+        world.engine.get_creature("alice_1").former_ids = ("alice_0",)
+        read = await scoped.read_file(world.engine, "g1", "alice_0", "src/a b.py")
+        assert read["content"].strip() == "x = 1"
+        assert await code_of(world, "src/a b.py", "alice_0", "g2") == "not_running"
 
     async def test_remote_creature_never_reads_the_host_disk(self, world):
         cluster = SimpleNamespace(engine=world.engine, connected_nodes=lambda: [])

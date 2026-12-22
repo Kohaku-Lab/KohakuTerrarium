@@ -53,6 +53,7 @@ from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
 )
+from kohakuterrarium.terrarium.session.autosession import sweep_session_dir
 from kohakuterrarium.terrarium.resume.workspace_move import (
     preview_workspace_move,
     settle_saved_move,
@@ -189,6 +190,7 @@ async def resume_into_engine(
         raise ValueError("Resume io must be 'none' or 'headless'")
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
+    await asyncio.to_thread(sweep_session_dir, engine)
     path = _resolve_store_path(store)
     path = await asyncio.to_thread(resolve_resume_path, path)
     active = active_resume_graph(engine, path)
@@ -546,7 +548,7 @@ async def _resume_terrarium_body(
         session=False,
         start=False,
         created_ids=created,
-        **({"io": io} if io == "headless" else {}),
+        io=io,
     )
     sid = graph.graph_id
     if llm is not None:

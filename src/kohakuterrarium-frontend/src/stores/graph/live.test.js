@@ -16,7 +16,8 @@ class FakeSocket {
   constructor(url) {
     this.url = url
     this.closed = false
-    FakeSocket.instances.push(this)
+    // The change feed opens its own socket; these tests follow the graph one.
+    if (url.endsWith("/ws/runtime/graph")) FakeSocket.instances.push(this)
   }
   close() {
     this.closed = true

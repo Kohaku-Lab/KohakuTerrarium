@@ -23,6 +23,10 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.laboratory._internal.client import (
+    RequestTimeoutError,
+    ServiceNotAvailableError,
+)
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
@@ -57,6 +61,7 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
     subscription bookkeeping).
     """
     service._remotes.pop(node_id, None)
+    service._unanswered.pop(node_id, None)
     # Drop home_node entries pointing at this client.
     for cid in [c for c, n in service._home.items() if n == node_id]:
         service._home.pop(cid, None)
@@ -121,8 +126,10 @@ async def list_creatures_fanout(
     results: list[CreatureInfo] = []
     for node_id, resp in zip(node_ids, responses):
         if isinstance(resp, BaseException):
-            logger.exception("list_creatures failed on %s", node_id, exc_info=resp)
+            _note_unanswered(service, node_id, resp)
             continue
+        if service._unanswered.pop(node_id, None) is not None:
+            logger.info("worker %s answers again", node_id)
         # Authoritative refresh for this node: drop any cache rows that
         # point at this node so creature removals propagate.
         for key, entries in list(merged_cache.items()):
@@ -144,6 +151,36 @@ async def list_creatures_fanout(
     service._creature_name_cache.clear()
     service._creature_name_cache.update(merged_cache)
     return tuple(results)
+
+
+def _note_unanswered(
+    service: "MultiNodeTerrariumService", node_id: str, exc: BaseException
+) -> None:
+    """Remember why a worker did not answer; log it once until it answers again."""
+    if node_id not in service._remotes:
+        return
+    if node_id not in service._unanswered:
+        expected = isinstance(exc, RequestTimeoutError)
+        logger.warning(
+            "worker %s did not list its creatures: %s",
+            node_id,
+            exc,
+            exc_info=None if expected else exc,
+        )
+    service._unanswered[node_id] = str(exc) or type(exc).__name__
+
+
+async def ids_elsewhere(service: object, node_id: str) -> set[str]:
+    """Creature ids in use on connected nodes other than ``node_id``.
+
+    A node that does not answer counts with what it reported last.
+    """
+    cache = getattr(service, "_creature_name_cache", None)
+    if cache is None:
+        return set()
+    await service.list_creatures()
+    found = (entry for entries in cache.values() for entry in entries)
+    return {creature_id for _graph, node, creature_id in found if node != node_id}
 
 
 async def resolve_home(
@@ -175,7 +212,11 @@ async def resolve_graph_home(
         nodes = list(service._remotes.items())
         homes: list[str] = []
         for node_id, svc in nodes:
-            g = await svc.get_graph(graph_id)
+            try:
+                g = await svc.get_graph(graph_id)
+            except ServiceNotAvailableError:
+                # A worker without a runtime hosts no graph.
+                continue
             if g is not None:
                 homes.append(node_id)
         if getattr(service, "_membership_epoch", 0) != epoch:

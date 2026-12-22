@@ -53,6 +53,7 @@ import { ElButton, ElDialog } from "element-plus"
 
 import { effectiveSurface, findWidgetRenderer, widgetHidden } from "../../../ext/widgets.js"
 import { ensureBuiltinWidgetRenderers } from "./builtin.js"
+import "./builtinViews.js"
 import { provideWidget, useWidgetSurfaceOpener } from "./useWidget.js"
 import { legacyKindOf } from "./widgetModel.js"
 

@@ -679,9 +679,12 @@ def _separate_merged_keys(engine: "Terrarium", delta: Any) -> KeyChanges:
     :func:`_merge_environment_into` installs the triggers under the new keys.
     """
     renames = _session_coord.separate_merged_keys(engine, delta)
-    for changed in renames.values():
-        for key, creature_id in changed.items():
-            creature = engine._creatures.get(creature_id)
+    for gid, changed in renames.items():
+        ids = delta.old_creature_ids_by_graph.get(gid, ())
+        members = [engine._creatures[cid] for cid in ids if cid in engine._creatures]
+        by_key = {record_key(creature): creature for creature in members}
+        for key, new_key in changed.items():
+            creature = by_key.get(new_key)
             for channel_name in creature.listen_channels if creature else ():
                 remove_channel_trigger(
                     creature.agent, subscriber_id=key, channel_name=channel_name

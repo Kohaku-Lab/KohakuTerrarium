@@ -16,6 +16,13 @@ logger = get_logger(__name__)
 T = TypeVar("T")
 
 
+async def let_loop_run() -> None:
+    """Let the tasks run whose timer or I/O came due while the caller computed."""
+    # One pass collects what is due, one wakes the waiting task, one runs it.
+    for _ in range(3):
+        await asyncio.sleep(0)
+
+
 async def run_with_timeout(
     coro: Awaitable[T],
     timeout: float,

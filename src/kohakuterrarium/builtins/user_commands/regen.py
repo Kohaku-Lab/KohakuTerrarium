@@ -21,5 +21,6 @@ class RegenCommand(BaseUserCommand):
     ) -> UserCommandResult:
         if not context.agent:
             return UserCommandResult(error="No agent context.")
+        await context.wake_for_rerun()
         await context.agent.regenerate_last_response()
         return UserCommandResult(output="Regenerating last response...")

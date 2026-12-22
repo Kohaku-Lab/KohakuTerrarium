@@ -31,6 +31,9 @@ def _make_label(job_id: str, name: str) -> str:
 class RichCLIOutput(BaseOutputModule):
     """Output module that routes agent events into RichCLIApp."""
 
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
+
     def __init__(self, app: Any, *, reply_router: Any = None):
         super().__init__()
         self.app = app

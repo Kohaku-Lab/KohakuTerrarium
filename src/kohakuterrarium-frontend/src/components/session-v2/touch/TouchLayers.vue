@@ -40,7 +40,6 @@ import ModelSheet from "@/components/session-v2/touch/pick/ModelSheet.vue"
 import { TOUCH_PAGES, TOUCH_TABS, TOUCH_WIDGETS } from "@/components/session-v2/touch/registry"
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
-import { useI18n } from "@/utils/i18n"
 
 /**
  * Everything a phone session shows over its chat, in the order it was opened:
@@ -54,12 +53,11 @@ const BASE_Z = 1900
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { t: tGlobal } = useI18n()
 
 const shown = (layer) => layer.trail[layer.trail.length - 1]
 const ownPage = ({ page, kind }) => (page === "tab" ? TOUCH_TABS : TOUCH_PAGES)[kind]
 const widgetOf = (id) => WIDGETS[id] || dockPanelComponent(id)
-const widgetTitle = (id) => (TOUCH_WIDGETS[id] ? tGlobal(`touch.session.${id}`) : dockPanelTitle(id, () => t(`widget.${id}.title`)))
+const widgetTitle = (id) => dockPanelTitle(id, () => t(`widget.${id}.title`))
 
 function pageOf({ page, kind, payload }) {
   if (page === "tab") return TABS[kind]

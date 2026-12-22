@@ -15,12 +15,12 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ## Server 設定
 
-- 預設 host：`0.0.0.0`。
+- 預設 host：`kt web` 與 `kt serve` 為 `127.0.0.1`；`python -m kohakuterrarium.api.main` 為 `0.0.0.0` (所有網路介面)，沒有設定登入時會給出警告。
 - 預設 port：`8001` (`kt web` 底下被佔用會自動遞增)。
 - 覆寫：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆寫預設工作階段目錄。
 - CORS 全開：`allow_origins=["*"]`、所有方法、所有 header。
-- 沒有驗證。把這個 server 當成被信任的本機服務處理。
+- 預設不需要登入：能連到這個 server 的人都可以在它的電腦上執行指令。請看 [身份驗證](../guides/authentication.md)。
 - 版本字串：`0.1.0`。沒有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
@@ -432,7 +432,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 ### 執行中 creature 的模組
 
 模組是執行中 creature 可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其顯示名稱。
+`{creature_id}` 接受 creature id、其顯示名稱，或該生物在工作階段恢復之前用過的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -467,6 +467,26 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
 讀取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。沒有執行時選項的工具，其 `schema` 為空。
+
+---
+
+### 珍珠：creature 做出來的東西，帶版本
+
+珍珠是 creature 做的網頁（`show_app`）或圖片（`canvas_image`）。每次改動都是一個
+版本，保存在工作階段裡。基礎路徑是
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。creature 沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 creature 目前選取的分支。 |
+| `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
+
+版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
+（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
+`replaced`、`updated`、`data` 或 `restored`）。未知版本回傳 `404`。每有新版本，
+已連線的用戶端會收到一個 `pearl_version` 訊框。
 
 ---
 
@@ -921,6 +941,17 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "ready", "root"}`：watcher 已啟動。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隱藏 / 被忽略的資料夾 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 會被過濾。
 - `{"type": "error", "text"}`。
+
+### `WS /ws/changes`
+
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+
+- 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
+- 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
 ### `WS /ws/logs`
 

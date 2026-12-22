@@ -1,90 +1,154 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-canvas">
-    <div v-if="!canvas.artifacts.length" class="flex-1 flex items-center justify-center px-6 text-center text-xs text-warm-400">{{ t("side.canvas.empty") }}</div>
-    <template v-else>
-      <div class="shrink-0 flex items-center gap-0.5 px-2 h-9 border-b kt-v2-line overflow-x-auto">
-        <button v-for="a in canvas.artifacts" :key="a.id" class="group flex items-center gap-1 h-6 px-2 rounded text-[11px] shrink-0 transition-colors" :class="canvas.activeId === a.id ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="a.name" @click="canvas.setActive(a.id)">
-          <span :class="artifactIcon(a.type)" />
-          <span class="truncate max-w-36">{{ a.name }}</span>
-          <span class="i-carbon-close text-[10px] opacity-0 group-hover:opacity-60 hover:!opacity-100" :title="t('side.canvas.remove')" @click.stop="canvas.dismissArtifact(a.id)" />
-        </button>
-      </div>
-      <div class="flex-1 min-h-0">
-        <ArtifactViewer v-if="active" :key="active.id" :artifact="active" :source="showSource" />
-      </div>
-      <div v-if="active" class="shrink-0 flex items-center gap-2 px-3 h-9 border-t kt-v2-line text-[11px] text-warm-500">
-        <span class="font-mono">{{ active.lang || active.type }}</span>
-        <span v-if="active.type !== 'image' && active.type !== 'widget'">· {{ t("side.canvas.lines", { n: lineCount }) }}</span>
-        <span class="flex-1" />
-        <button v-if="active.type === 'html' || active.type === 'markdown'" class="h-6 px-2 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="showSource ? 'text-iolite' : ''" @click="showSource = !showSource"><span class="i-carbon-code" /></button>
-        <button v-if="active.type !== 'widget'" class="h-6 px-2 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-1" @click="copy"><span class="i-carbon-copy" />{{ t("side.canvas.copy") }}</button>
-        <button v-if="active.type !== 'widget'" class="h-6 px-2 rounded hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-1" @click="download"><span class="i-carbon-download" />{{ t("side.canvas.download") }}</button>
-      </div>
-    </template>
+    <header class="canvas-bar kt-v2-line">
+      <button v-if="active" type="button" class="canvas-title" :title="active.name" :aria-expanded="menu === 'entries'" data-test="canvas-title" @click="toggle('entries')">
+        <span :class="active.icon" class="shrink-0 text-warm-500" />
+        <span class="canvas-title-text"
+          ><b>{{ active.name }}</b></span
+        >
+        <span class="i-carbon-chevron-down shrink-0 text-[10px] text-warm-400" />
+      </button>
+      <span v-else class="canvas-title-text px-2">{{ v2t("side.canvas.title") }}</span>
+      <button v-if="version" type="button" class="canvas-version" :class="{ 'canvas-version-old': older }" :aria-expanded="menu === 'versions'" data-test="canvas-versions" @click="toggle('versions')">{{ t("pearl.version", { n: version.number }) }}</button>
+      <span class="flex-1" />
+      <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
+      <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
+      <button type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="ctx.closeSide()"><span class="i-carbon-close" /></button>
+      <template v-if="menu">
+        <div class="fixed inset-0 z-20" data-test="canvas-menu-backdrop" @click="menu = ''" />
+        <div class="kt-v2-float kt-v2-edge canvas-pop" :class="menu === 'more' ? 'right-2' : 'left-2'"><CanvasLists v-bind="lists" v-on="listEvents" /></div>
+      </template>
+    </header>
+    <PearlNotice v-if="older" :version="version" :comparing="comparing" :restorable="canvas.canRestore(active.pearl)" :busy="restoring" @compare="comparing = !comparing" @latest="canvas.select(active.key)" @restore="restore" />
+
+    <div v-if="!active" class="flex-1 flex flex-col items-center justify-center gap-1.5 px-8 text-center" data-test="canvas-empty">
+      <span class="i-carbon-application-web mb-1 text-2xl text-warm-400" />
+      <b class="text-sm font-medium text-warm-700 dark:text-warm-200">{{ t("pearl.empty") }}</b>
+      <span class="text-xs text-warm-500">{{ t("pearl.what") }} {{ t("pearl.emptyHint") }}</span>
+    </div>
+    <div v-else class="flex-1 min-h-0">
+      <PearlViewer v-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" />
+      <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { onBeforeUnmount, onMounted } from "vue"
 
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import { artifactFileName, artifactIcon } from "@/components/session-v2/model/widgets/widgetData"
 import ArtifactViewer from "@/components/session-v2/side/canvas/ArtifactViewer.vue"
-import { useCanvasStore } from "@/stores/canvas"
-import { copyText } from "@/public/chat/clipboard"
+import CanvasLists from "@/components/session-v2/side/canvas/CanvasLists.vue"
+import PearlNotice from "@/components/session-v2/side/canvas/PearlNotice.vue"
+import PearlViewer from "@/components/session-v2/side/canvas/PearlViewer.vue"
+import { useCanvasView } from "@/components/session-v2/side/canvas/useCanvasView"
+import { useI18n } from "@/utils/i18n"
 
-/** The canvas beside the chat: artifact tabs, the active artifact full size, copy and download. `payload.index` picks one. */
-const props = defineProps({ payload: { type: Object, default: () => ({}) } })
-
+/**
+ * The canvas beside the chat: one header line (what is open, its version,
+ * source, more), the notice above an earlier version, and the open entry at
+ * full size.
+ */
 const ctx = useSessionV2()
-const t = useV2T()
-const canvas = useCanvasStore(ctx.instanceId.value)
-const showSource = ref(false)
+const { t } = useI18n()
+const v2t = useV2T()
+const { canvas, viewer, menu, source, comparing, restoring, active, version, older, hasSource, sourceLabel, actions, lists, listEvents, toggle, toggleSource, restore } = useCanvasView()
 
-const active = computed(() => canvas.activeArtifact)
-const lineCount = computed(() => (typeof active.value?.content === "string" ? active.value.content.split("\n").length : 0))
-
-watch(
-  () => props.payload,
-  (payload) => {
-    const index = payload?.index
-    const a = index != null ? canvas.artifacts[index] : null
-    if (a) canvas.setActive(a.id)
-  },
-  { immediate: true },
-)
-watch(
-  () => active.value?.id,
-  () => (showSource.value = false),
-)
-
-function copy() {
-  const a = active.value
-  if (!a?.content) return
-  if (a.type === "image" && navigator.clipboard?.write && typeof window.ClipboardItem === "function") {
-    fetch(a.content)
-      .then((r) => r.blob())
-      .then((blob) => navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]))
-      .catch(() => copyText(a.content).catch(() => {}))
-    return
-  }
-  copyText(a.content).catch(() => {})
+function onKeydown(event) {
+  if (event.key !== "Escape" || !menu.value) return
+  event.stopPropagation()
+  menu.value = ""
 }
-
-function download() {
-  const a = active.value
-  if (!a?.content) return
-  const link = document.createElement("a")
-  link.download = artifactFileName(a)
-  if (a.type === "image") {
-    link.href = a.content
-    link.click()
-    return
-  }
-  const url = URL.createObjectURL(new Blob([a.content], { type: "text/plain" }))
-  link.href = url
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
-}
+onMounted(() => window.addEventListener("keydown", onKeydown, true))
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
 </script>
+
+<style scoped>
+.canvas-bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+  height: 2.5rem;
+  padding: 0 0.5rem;
+  border-bottom-width: 1px;
+  color: var(--color-text, inherit);
+  font-size: 0.8125rem;
+}
+.canvas-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0 0.375rem;
+  border-radius: 0.375rem;
+}
+.canvas-title-text {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.25;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-title-text > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas-title-text > b {
+  font-weight: 500;
+}
+.canvas-title:hover,
+.canvas-version:hover,
+.canvas-btn:hover {
+  background: rgba(140, 130, 120, 0.14);
+}
+.canvas-version {
+  flex: none;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  color: var(--color-text-muted, #7a7570);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.canvas-version-old {
+  background: #fbf0d9;
+  color: #7a5200;
+}
+html.dark .canvas-version-old {
+  background: #3a2e17;
+  color: #f0c878;
+}
+.canvas-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.375rem;
+  color: var(--color-text-muted, #7a7570);
+}
+.canvas-btn-on {
+  background: rgba(90, 79, 207, 0.14);
+  color: #5a4fcf;
+}
+html.dark .canvas-btn-on {
+  color: #b9aef2;
+}
+.canvas-pop {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  z-index: 21;
+  width: min(19rem, calc(100% - 1rem));
+  max-height: min(26rem, 70vh);
+  overflow-y: auto;
+  border-width: 1px;
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+</style>

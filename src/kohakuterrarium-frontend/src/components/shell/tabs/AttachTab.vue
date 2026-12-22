@@ -25,7 +25,6 @@ import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
 import { useArtifactDetector } from "@/composables/useArtifactDetector"
 import { useDensity } from "@/composables/useDensity"
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { provideScope } from "@/composables/useScope"
 import { useTouchBack } from "@/nav/useTouchBack"
 import { provideCodePin } from "@/public/chat/codePin"
@@ -38,6 +37,7 @@ import { DEFAULT_PRESET_ID } from "@/stores/layoutPanels"
 import { useTabsStore } from "@/stores/tabs"
 import { buildAttachPanelProps } from "@/utils/attachPanelProps"
 import { useI18n } from "@/utils/i18n"
+import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
 const SessionShellV2 = defineAsyncComponent(() => import("@/components/session-v2/SessionShellV2.vue"))
 
@@ -143,7 +143,7 @@ async function loadInstance() {
     // ``session:<name>``, or the user opened a fresh tab for a
     // different session). Skip the reset when the bound id is just
     // a different handle for the same graph (creature_id ↔ graph_id
-    // after a solo→multi upgrade) — otherwise every 5 s poll would
+    // after a solo→multi upgrade) — otherwise every refresh would
     // wipe the chat state and yank the user out of their tab.
     const sameInstance = chat._instanceId === id || chat._instanceId === loaded.id || chat._instanceId === loaded.graph_id
     if (chat._instanceId && !sameInstance) {
@@ -151,7 +151,7 @@ async function loadInstance() {
     }
     // ``initialTab`` is only honoured on a *fresh* switch into this
     // chat instance. On remount (e.g. user toggles to the graph
-    // editor tab and back) or on the 5 s poll, ``chat._instanceId``
+    // editor tab and back) or on a refresh, ``chat._instanceId``
     // already matches and we pass null so the user's current sub-tab
     // selection is preserved instead of getting snapped back.
     const isFreshSwitch = !sameInstance
@@ -211,11 +211,15 @@ onMounted(async () => {
   document.addEventListener("visibilitychange", markVisibleConversationRead)
   await loadInstance()
   if (disposed) return
-  refreshTimer = createVisibilityInterval(() => {
-    // Return the promise so the interval skips ticks while a slow
-    // refresh is still in flight instead of stacking requests.
-    return loadInstance().catch((err) => console.error("Instance refresh failed:", err))
-  }, 5000)
+  refreshTimer = createChangePoller(
+    () => sessionKind(target.value),
+    () =>
+      loadInstance().catch((err) => {
+        console.error("Instance refresh failed:", err)
+        return false
+      }),
+    5000,
+  )
   refreshTimer.start()
 })
 

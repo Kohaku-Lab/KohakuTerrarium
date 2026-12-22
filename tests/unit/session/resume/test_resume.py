@@ -1903,6 +1903,9 @@ class _FakeAgentForInject:
         self.compact_manager = _FakeCompactManager()
         self.native_tool_options = None
 
+    def refresh_system_prompt(self):
+        pass
+
 
 class TestInjectSavedState:
     def test_realigns_name(self, tmp_path):

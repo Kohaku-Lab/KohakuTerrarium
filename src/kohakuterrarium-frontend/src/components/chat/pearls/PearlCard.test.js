@@ -1,0 +1,84 @@
+import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { defineComponent, h } from "vue"
+
+import PearlCard from "./PearlCard.vue"
+import { providePearlHost } from "./pearlHost.js"
+import { changeText, pearlFileName } from "./pearlText.js"
+
+const versions = [
+  { version_id: "v1", ids: ["e_1", "v1"], number: 1, title: "Plan", change: { kind: "made" } },
+  {
+    version_id: "v2",
+    ids: ["v2"],
+    number: 2,
+    title: "Plan B",
+    change: { kind: "edited", edits: 3 },
+  },
+]
+const pearl = { pearl_id: "w1", versions, latest: versions[1] }
+
+function card(props, host = {}) {
+  const open = vi.fn()
+  const Host = defineComponent({
+    setup() {
+      if (host)
+        providePearlHost({
+          creatureOf: (tab) => (tab === "root" ? "lead" : tab),
+          store: { find: (creature, id) => (creature === "lead" && id === "w1" ? pearl : null) },
+          open,
+          ...host,
+        })
+      return () => h(PearlCard, { tab: "root", pearlId: "w1", ...props })
+    },
+  })
+  return { wrapper: mount(Host), open }
+}
+
+beforeEach(() => setActivePinia(createPinia()))
+
+describe("PearlCard", () => {
+  it("says what changed and which version it is, and opens that version", async () => {
+    const { wrapper, open } = card({ versionId: "e_1" })
+    expect(wrapper.text()).toContain("Plan")
+    expect(wrapper.text()).toContain("First version · Version 1")
+    expect(wrapper.find(".pearl-card-old").exists()).toBe(true)
+    await wrapper.find("[data-test='pearl-card']").trigger("click")
+    expect(open).toHaveBeenCalledWith("lead", "w1", "v1")
+  })
+
+  it("stands for the latest version without an id, and speaks before the list arrives", () => {
+    const latest = card({}).wrapper
+    expect(latest.text()).toContain("3 changes · Version 2")
+    expect(latest.find(".pearl-card-old").exists()).toBe(false)
+    const early = card({ pearlId: "w7", versionId: "v9", title: "New", change: { kind: "data" } })
+    expect(early.wrapper.text()).toContain("New data")
+    expect(early.wrapper.text()).not.toContain("Version")
+  })
+
+  it("is not drawn for the first version of an app shown in the chat, or without a canvas", () => {
+    const shown = (props, host) => card(props, host).wrapper.find("button").exists()
+    expect(shown({ versionId: "v1", surface: "chat" })).toBe(false)
+    expect(shown({ versionId: "v2", surface: "chat" })).toBe(true)
+    expect(shown({ versionId: "v1" }, null)).toBe(false)
+  })
+})
+
+describe("pearl text", () => {
+  const t = (key, values) => (values ? `${key}:${values.n}` : key)
+
+  it("names each kind of change", () => {
+    expect(changeText({ kind: "edited", edits: 1 }, t)).toBe("pearl.change.editedOne")
+    expect(changeText({ kind: "restored", number: 2 }, t)).toBe("pearl.change.restored:2")
+    expect(changeText({ kind: "restored", number: null }, t)).toBe("pearl.change.restoredOld")
+    expect(changeText({ kind: "something new" }, t)).toBe("pearl.change.made")
+  })
+
+  it("makes a safe download name with one extension", () => {
+    expect(pearlFileName("a/b: c", "text/html")).toBe("a_b_ c.html")
+    expect(pearlFileName("chart.png", "image/png")).toBe("chart.png")
+    expect(pearlFileName("photo.JPEG", "image/jpeg")).toBe("photo.JPEG")
+    expect(pearlFileName("", "image/webp")).toBe("pearl.webp")
+  })
+})

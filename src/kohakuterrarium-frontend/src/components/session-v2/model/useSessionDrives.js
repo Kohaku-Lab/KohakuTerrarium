@@ -4,14 +4,14 @@
  * (fixed for the shell's life), so a graph merge — which changes
  * `ctx.sessionId` — keeps one store; the store (re)loads whenever the
  * session id changes. With `poll`, it reconciles when the owner is shown
- * and every 8 s while it stays shown; `kept` owners (inside KeepAlive)
+ * and whenever the server reports a change while it stays shown; `kept` owners (inside KeepAlive)
  * pause when deactivated.
  */
 
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, watch } from "vue"
 
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useDrivesStore } from "@/stores/drives"
+import { createChangePoller, driveKind } from "@/utils/serverChanges/poller"
 
 export const DRIVE_POLL_MS = 8000
 
@@ -25,7 +25,11 @@ export function useSessionDrives(ctx, { poll = false, kept = false } = {}) {
   watch(() => ctx.sessionId.value, ensureLoaded, { immediate: true })
 
   if (poll) {
-    const poller = createVisibilityInterval(() => store.reconcile(), DRIVE_POLL_MS)
+    const poller = createChangePoller(
+      () => driveKind(store.sessionId),
+      () => store.reconcile(),
+      DRIVE_POLL_MS,
+    )
     const start = () => {
       if (!ensureLoaded() && store.sessionId) store.reconcile()
       poller.start()

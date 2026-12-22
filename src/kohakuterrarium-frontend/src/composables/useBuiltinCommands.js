@@ -61,7 +61,7 @@ export function useBuiltinCommands() {
       palette.register({
         id: `mode:${preset.id}`,
         label: `Mode: ${preset.label || preset.id}`,
-        icon: "i-carbon-layout",
+        icon: "i-carbon-template",
         keywords: `preset ${preset.id}`,
         shortcut: preset.shortcut || "",
         handler: () => activeLayoutStore().switchPreset(preset.id),

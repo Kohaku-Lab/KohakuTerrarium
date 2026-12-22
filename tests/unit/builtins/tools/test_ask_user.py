@@ -13,6 +13,8 @@ from kohakuterrarium.builtins.tools.ask_user import AskUserTool
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.session.output.output import SessionOutput
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
 
 
@@ -80,6 +82,19 @@ class TestAskUserHeadless:
         assert result.success is True
         # No orphaned pending wait was registered.
         assert router._pending_replies == {}
+
+    async def test_a_session_recording_is_nobody_to_ask(self, tmp_path):
+        router = OutputRouter(NoneOutput())
+        store = SessionStore(tmp_path / "run.kohakutr")
+        try:
+            router.add_secondary(SessionOutput("t", store, None))
+            result = await asyncio.wait_for(
+                AskUserTool()._execute({"question": "anyone?"}, _ctx(router)), 5
+            )
+            assert "responder" in result.output
+            assert router.attended is False
+        finally:
+            store.close()
 
 
 class TestAskUserValidation:

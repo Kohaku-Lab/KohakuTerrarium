@@ -193,7 +193,7 @@ const iconClass = computed(
       graph: "i-carbon-network-3",
     })[props.tab.kind] ??
     extensionTabMeta(props.tab.kind)?.icon ??
-    "i-carbon-circle",
+    "i-carbon-circle-outline",
 )
 
 const sessionLabel = computed(() => {

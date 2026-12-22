@@ -166,6 +166,20 @@ APP 携带命名空间（例如 `terrarium.runtime`、`studio.identity`、
 msgpack body。两端按命名空间注册 *扩展处理器*；分发表是它们唯
 一需要达成一致的东西。
 
+如果请求的命名空间或 type 在接收方不存在，接收方会立即答复，调用方得到
+`ServiceNotAvailableError`（HTTP 502）。这个答复不会被记住：稍后才注册的处理器
+可以处理下一个请求。没有 request id 的消息永远不会得到答复。
+
+其他得不到结果的请求也会在超时之前结束，各自抛出 `RequestEndedError` 的子类
+（HTTP 502）：处理器抛出异常时是 `RequestFailedError`，它只说明是哪个操作，
+traceback 留在出错节点的日志里；对方节点没有连接或中途离开时是
+`RequestAbortedError`；工作节点向另一个工作节点请求只有主机才能请求的内容时是
+`RequestRefusedError`。
+
+`GET /api/nodes`
+会在工作节点的 `unreachable` 状态旁给出原因；`GET /api/sessions/active` 的响应头
+`X-KT-Unanswered-Nodes` 会列出没有答复的工作节点，它们的会话按最后已知的状态显示。
+
 ## 透明化目标 1：Studio 只看到一套系统
 
 Studio 永远不知道某个生物是跑在进程内、还是远端机器上。
@@ -238,6 +252,8 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
 3. 把每一个事件作为一条 `terrarium.session.sync` 命名空间下
    的 APP 消息（snapshot 用 type `meta`，每次 append 用 type
    `event`）发送给主机。
+4. 每次图检查点之后，发送有变化的 `meta` 键，这样之后加入的成
+   员和频道在 resume 时也会回来。
 
 主机运行一个 **`SessionMirrorWriter`**，接收这些消息并把它们
 写入它自己 session 目录下的一个 **mirror store**
@@ -253,11 +269,25 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 
 - Tee 使用一个每 session 一份的 outbound asyncio 队列。事件按
   append 顺序投递到主机。如果链接掉了，pump 会有界回退重试，
-  事件被缓冲，不会丢失。
+  事件被缓冲，不会丢失。队列放不下的事件会从工作节点的文件里
+  读出，并先于更新的事件发送。
+- 工作节点上的图合并或拆分时，tee 会先发送新 session 文件里有
+  而镜像里没有的内容，所以每个结果图的镜像都有完整历史。
 - 镜像写入器会先 apply meta 键（这样 `config_path` /
   `config_snapshot` 会先于任何事件落地），再随到达顺序追加事
   件。每个 key 的写入是独立的：单个失败的 key 不会中止其他
   写入。
+- 从镜像目录之外的已保存文件 resume 的 session，会继续镜像到同
+  一个文件。`mirror/continued.json` 记录了这些文件，所以主机重启
+  之后也是如此。
+- 启动失败、工作节点删除了新的 session 文件时，它会请主机也删除
+  对应的镜像。
+- session 结束时，tee 仍会把等待中的内容发完。工作节点关闭时最多
+  为此等三秒，剩下的在下次启动时发送：工作节点 session 目录里的
+  `mirrored-<worker>.json` 列出要检查的 session，主机会回答镜像里
+  已有什么。已被删除、或已在别处继续的镜像不会被改动。
+- 合并吸收了一个 session 时，它的镜像会被关闭，resume 时会转到合
+  并后 session 的镜像，与单机一致。
 - 主机的镜像文件是 best-effort 的。工作节点本地文件始终是
   resume 的真理来源。
 

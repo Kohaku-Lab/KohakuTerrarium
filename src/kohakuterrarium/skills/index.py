@@ -33,16 +33,17 @@ def build_skill_index(
     )
 
     lines: list[str] = [header, preamble]
-    used = len(header) + len(preamble)
+    used = _size(header) + _size(preamble)
     omitted = 0
     for skill in eligible:
         line = _format_entry(skill)
         # A non-empty registry must expose at least one discoverable skill.
-        if used + len(line) > budget_bytes and (len(lines) > 2):
+        size = _size(line)
+        if used + size > budget_bytes and len(lines) > 2:
             omitted += 1
             continue
         lines.append(line)
-        used += len(line)
+        used += size
     if omitted:
         overflow = (
             f"\n*({omitted} more skill(s) omitted to stay within the "
@@ -51,6 +52,10 @@ def build_skill_index(
         )
         lines.append(overflow)
     return "".join(lines).rstrip() + "\n"
+
+
+def _size(text: str) -> int:
+    return len(text.encode("utf-8", "surrogatepass"))
 
 
 def _format_entry(skill: Skill) -> str:

@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
+import { isOpenQuestion, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/widgets"
 
 let storage
@@ -49,6 +50,57 @@ const legacyConfirm = {
     routing: "drop",
   },
 }
+
+describe("chat store: pearl versions", () => {
+  const made = (id, extra = {}) => ({
+    type: "pearl_version",
+    source: "main",
+    pearl_id: "w1",
+    version_id: id,
+    kind: "page",
+    title: "Plan",
+    surface: "canvas",
+    change: { kind: "made" },
+    ...extra,
+  })
+
+  it("adds one card per version and marks the list as changed each time", () => {
+    const { chat } = store()
+    chat._onMessage(made("v1"))
+    chat._onMessage(made("v1"))
+    chat._onMessage(made("v2", { change: { kind: "edited", edits: 2 } }))
+    const cards = chat.messagesByTab.main.filter((m) => m.role === "pearl")
+    expect(cards.map((m) => [m.pearlId, m.versionId, m.change.kind])).toEqual([
+      ["w1", "v1", "made"],
+      ["w1", "v2", "edited"],
+    ])
+    expect(chat.pearlRevisionByTab.main).toBe(3)
+  })
+
+  it("adds no card for a branch that is not on view, but still re-reads the list", () => {
+    const { chat } = store()
+    chat._browsedBranchByTab = { main: true }
+    chat.branchViewByTab = { main: { 2: 1 } }
+    const matches = vi.spyOn(chat, "_frameMatchesViewedBranch").mockReturnValue(false)
+    chat._onMessage(made("v3", { turn_index: 2, branch_id: 2 }))
+    expect(matches).toHaveBeenCalled()
+    expect(chat.messagesByTab.main).toEqual([])
+    expect(chat.pearlRevisionByTab.main).toBe(1)
+  })
+
+  it("replays the cards from history with the same ids", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { ...made("v1"), event_id: 1, turn_index: 1, branch_id: 1, ts: 5 },
+        { ...made(""), event_id: 2, turn_index: 1, branch_id: 1 },
+      ],
+    )
+    const cards = messages.filter((m) => m.role === "pearl")
+    expect(cards.map((m) => m.id)).toEqual(["pearl_v1"])
+    expect(cards[0].timestamp).toBe(new Date(5000).toISOString())
+  })
+})
 
 describe("chat store: legacy kinds as widget frames", () => {
   it("renders a legacy widget as a ui_event message with the spec as payload", () => {
@@ -174,6 +226,22 @@ describe("chat store: legacy kinds as widget frames", () => {
     })
     expect(three.replied).toBe(true)
     expect(three.superseded).toBe(false)
+  })
+
+  it("a question nobody waits for any more is cancelled, not answered elsewhere", () => {
+    const { chat } = store()
+    chat._onMessage(legacyConfirm)
+    const [question] = chat.messagesByTab.main
+    expect(isOpenQuestion(question)).toBe(true)
+    chat._onMessage({
+      type: "widget_close",
+      source: "main",
+      event_id: "w_c1",
+      payload: { reason: "cancelled" },
+    })
+    expect(question).toMatchObject({ cancelled: true, superseded: false, timedOut: false })
+    expect(isOpenQuestion(question)).toBe(false)
+    expect(widgetFromMessage(question)).toMatchObject({ awaiting: false, closed: true })
   })
 
   it("a progress update replaces the spec", () => {
@@ -512,8 +580,10 @@ describe("history replay: old and new widget rows", () => {
   })
 
   it.each([
-    ["timeout", { timedOut: true, superseded: false }],
-    ["superseded", { timedOut: false, superseded: true }],
+    ["timeout", { timedOut: true, superseded: false, cancelled: false }],
+    ["cancelled", { timedOut: false, superseded: false, cancelled: true }],
+    // Sessions recorded before "cancelled" had a name of its own.
+    ["superseded", { timedOut: false, superseded: false, cancelled: true }],
   ])("does not call a prompt closed by %s answered", (reason, flags) => {
     const { messages } = _replayEvents(
       [],

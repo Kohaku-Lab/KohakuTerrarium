@@ -32,6 +32,9 @@ _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
 
+# Raises when the caller may not read a resolved path of the working directory.
+PathCheck = Callable[[Path], None]
+
 
 def resolve_in_root(root: Path, raw: str) -> Path:
     """Resolve ``raw`` against ``root``; anything not inside ``root`` is refused."""
@@ -87,8 +90,8 @@ def _locate(service: "TerrariumService", session_id: str, creature_id: str):
         ) from None
 
 
-def _resolve(creature: Any, raw: str, check: PathCheck | None = None) -> Path:
-    """The regular file ``raw`` names for ``creature``; ``check`` may refuse a workspace file."""
+def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
+    """The regular file ``raw`` names for ``creature``."""
     agent = creature.agent
     artifact = _ARTIFACT_URL_RE.fullmatch(raw.strip())
     if artifact:
@@ -135,9 +138,7 @@ def _load(
     return path, data, modified
 
 
-def _read_text(
-    creature: Any, raw: str, check: PathCheck | None = None
-) -> dict[str, Any]:
+def _read_text(creature: Any, raw: str, check: PathCheck | None) -> dict[str, Any]:
     path, data, modified = _load(creature, raw, MAX_TEXT_BYTES, check)
     try:
         content = data.decode("utf-8-sig")
@@ -154,9 +155,7 @@ def _read_text(
     }
 
 
-def _read_raw(
-    creature: Any, raw: str, check: PathCheck | None = None
-) -> tuple[bytes, str]:
+def _read_raw(creature: Any, raw: str, check: PathCheck | None) -> tuple[bytes, str]:
     path, data, _ = _load(creature, raw, MAX_RAW_BYTES, check)
     mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return data, "text/plain" if mime in _ACTIVE_TYPES else mime

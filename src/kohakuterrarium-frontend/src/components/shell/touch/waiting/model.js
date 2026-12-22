@@ -4,20 +4,14 @@
  * tells who waits and the start of the question. Pure functions.
  */
 
+import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
 
 const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
 
 /** Whether `message` is a question that still waits for its answer. */
 export function isOpenPrompt(message) {
-  return Boolean(
-    message?.role === "ui_event" &&
-    PROMPTS.has(message.uiEventType) &&
-    message.interactive &&
-    !message.replied &&
-    !message.superseded &&
-    !message.timedOut,
-  )
+  return !!message && PROMPTS.has(message.uiEventType) && isOpenQuestion(message)
 }
 
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`

@@ -32,6 +32,7 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -48,6 +49,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.occupancy.gate import try_fast
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -1060,6 +1062,28 @@ class TestTerrariumIntegration:
                 **stamp,
             )
 
+        # Each side keeps the pearls of the creatures it holds.
+        for name in ("alice", "carol"):
+            artifact = f"canvas_images/{name}/a.png"
+            store.write_artifact(artifact, name.encode())
+            pearl = new_version(
+                f"i_{name}",
+                "image",
+                f"{name}.png",
+                artifact,
+                media_type="image/png",
+            )
+            store.append_event(name, "pearl_version", pearl, **stamp)
+
+        async def assert_pearl_kept(name):
+            (pearl,) = (await service.list_pearls(name))["pearls"]
+            assert pearl["pearl_id"] == f"i_{name}"
+            (version,) = pearl["versions"]
+            found = await service.read_pearl_content(
+                name, pearl_id=pearl["pearl_id"], version_id=version["version_id"]
+            )
+            assert found["content"] == name.encode()
+
         def assert_canonical_replay(current_store, name, after=False):
             raw = current_store.get_events(name)
             starts = [
@@ -1094,6 +1118,8 @@ class TestTerrariumIntegration:
         alice_info = await service.get_creature_info("alice")
         carol_info = await service.get_creature_info("carol")
         assert alice_info.graph_id != carol_info.graph_id
+        await assert_pearl_kept("alice")
+        await assert_pearl_kept("carol")
         # Each surviving component got its OWN environment object: one
         # keeps the original graph_id + env, the other is fresh.
         env_alice = engine._environments[alice_info.graph_id]
@@ -1163,6 +1189,7 @@ class TestTerrariumIntegration:
         assert merged_store.meta["format_version"] == FORMAT_VERSION
         for name in ("alice", "carol"):
             assert_canonical_replay(merged_store, name, after=True)
+            await assert_pearl_kept(name)
 
         # --- AUTO-SPLIT via disconnect (the other split trigger) -------
         # The merged graph has exactly one channel (``reunite``) joining
@@ -1979,6 +2006,54 @@ class TestTerrariumIntegration:
         # an unknown module type is rejected.
         with pytest.raises(ValueError):
             await service.get_module_options("scout", "bogus_type", "x")
+
+        # --- a second team, started by a member's declared input ---------
+        # The hook hands in one message; its reply travels the output edge.
+        (tmp_path / "hook.py").write_text(
+            "from kohakuterrarium.core.events import create_user_input_event\n"
+            "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
+            "class Hook(BaseInputModule):\n"
+            "    async def get_input(self):\n"
+            "        self.exit_requested = True\n"
+            "        return create_user_input_event('a webhook call')\n",
+            encoding="utf-8",
+        )
+        hook = {"type": "custom", "module": "./hook.py", "class": "Hook"}
+        patched_llm.set_script("intake", ["filed by intake"])
+        hooked = await engine.apply_recipe(
+            TerrariumConfig(
+                name="hooked-team",
+                creatures=[
+                    CreatureConfig(
+                        name="intake",
+                        config_data={
+                            **_cfg("intake"),
+                            "input": hook,
+                            "output_wiring": ["filer"],
+                        },
+                        base_dir=tmp_path,
+                    ),
+                    CreatureConfig(
+                        name="filer",
+                        config_data={**_cfg("filer"), "input": {"type": "cli"}},
+                        base_dir=tmp_path,
+                    ),
+                ],
+                channels=[],
+            )
+        )
+        filer = engine.get_creature("filer").agent
+        for _ in range(200):
+            if filer.llm.call_log:
+                break
+            await asyncio.sleep(0.02)
+        assert "filed by intake" in str(filer.llm.call_log[0])
+        assert "a webhook call" in str(
+            engine.get_creature("intake").agent.llm.call_log[0]
+        )
+        assert type(filer.input) is NoneInput
+        for member in sorted(hooked.creature_ids):
+            await engine.remove_creature(member)
 
         # --- runtime-graph prompt block ----------------------------------
         # ``RuntimeGraphPrompt.refresh_creature`` splices a live

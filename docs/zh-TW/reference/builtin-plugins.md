@@ -173,7 +173,7 @@ plugins:
 |--------|------|------|------|
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
-| `walltime_budget` | `[soft, hard]` 秒 或 null | null | 牆鐘秒數上限。 |
+| `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
 | `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子 agent 執行的回合數上限。 |
 | `inject_alert` | bool | true | 越過 soft 閾值時把警告注入下一則 system / user 訊息。 |
 

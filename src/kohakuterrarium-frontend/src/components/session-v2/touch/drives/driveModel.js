@@ -2,22 +2,7 @@
 
 import { statusDisplay } from "@/utils/driveStatus"
 
-const KNOWN = new Set([
-  "draft",
-  "active",
-  "waiting",
-  "blocked",
-  "paused",
-  "completed",
-  "failed",
-  "cancelled",
-  "retired",
-])
-
 const ENDED = new Set(["completed", "failed", "cancelled", "retired"])
-
-/** The string key of a status, or "" for one the app has no word for. */
-export const statusKey = (status) => (KNOWN.has(status) ? `touch.drive.${status}` : "")
 
 /** Icon and tone of a status. */
 export const statusLook = (status) => statusDisplay(status)

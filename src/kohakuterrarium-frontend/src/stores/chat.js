@@ -227,6 +227,7 @@ function _legacyWidgetMessage(tab, eventId, kind, payload, { interactive, surfac
     replied: false,
     superseded: false,
     timedOut: false,
+    cancelled: false,
     repliedActionId: "",
     repliedValues: null,
     viaWidget: true,
@@ -256,6 +257,21 @@ function _genericWidgetMessage(tab, eventId, payload) {
   }
 }
 
+/** The chat card of one pearl version; its number comes from the pearl list. */
+function _pearlMessage(evt) {
+  return {
+    id: `pearl_${evt.version_id}`,
+    role: "pearl",
+    pearlId: evt.pearl_id,
+    versionId: evt.version_id,
+    kind: evt.kind || "page",
+    title: evt.title || "",
+    surface: evt.surface || "canvas",
+    change: evt.change || null,
+    timestamp: evt.ts ? new Date(evt.ts * 1000).toISOString() : "",
+  }
+}
+
 /** Apply a widget patch (``spec`` replace, ``state`` merge, ``title``, ``fallback``, ``awaiting``). */
 function _applyWidgetPatch(message, patch) {
   if (!patch || typeof patch !== "object") return
@@ -281,7 +297,8 @@ function _rememberSentInput(store, id) {
 
 /**
  * Close a widget message. Legacy kinds keep the answer given and whether it was
- * answered (from the session's record), answered elsewhere (seen live) or timed out.
+ * answered (from the session's record), answered elsewhere (seen live), timed out or
+ * cancelled. A recorded ``superseded`` is a cancelled one: answers are recorded as such.
  */
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
@@ -289,6 +306,10 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
     if (message.replied) return
     if (reason === "timeout") {
       message.timedOut = true
+      return
+    }
+    if (reason === "cancelled" || (reason === "superseded" && recorded)) {
+      message.cancelled = true
       return
     }
     if (reason === "replied") {
@@ -1516,6 +1537,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         replied: false,
         superseded: false,
         timedOut: false,
+        cancelled: false,
         repliedActionId: "",
         repliedValues: null,
       }
@@ -1525,7 +1547,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "ui_supersede" || t === "timeout") {
       const uiEventId = evt.ui_event_id ?? evt.payload?.event_id
       const target = interactiveMessages.get(uiEventId)
-      if (target && !target.replied) target.superseded = true
+      if (target && !target.replied) target[t === "timeout" ? "timedOut" : "superseded"] = true
     } else if (t === "ui_reply_ack") {
       const uiEventId = evt.ui_event_id ?? evt.payload?.event_id
       const target = interactiveMessages.get(uiEventId)
@@ -1556,6 +1578,12 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     ) {
       const target = widgetMessages.get(evt.widget_id)
       if (target) _applyWidgetRow(target, t, evt)
+    } else if (t === "pearl_version") {
+      if (!evt.version_id) continue
+      const message = _pearlMessage(evt)
+      cur = null
+      addHistoryKey(message, evt)
+      result.push(message)
     } else if (t === "processing_start") {
       cur = {
         id: stableId("h_"),
@@ -2428,6 +2456,8 @@ const _chatStoreOptions = {
      * @type {Object<string, Object<number, number>>}
      */
     branchViewByTab: {},
+    /** Grows whenever a tab's pearls may differ from the list last read. */
+    pearlRevisionByTab: {},
     /** Tabs whose branchViewByTab was set by an explicit user chevron. */
     _browsedBranchByTab: {},
     /** Per-tab branch operation state for regenerate/edit UX. */
@@ -3803,6 +3833,7 @@ const _chatStoreOptions = {
             "widget",
             "widget_close",
             "widget_ack",
+            "pearl_version",
             "processing_start",
             "processing_end",
             "processing_error",
@@ -3919,6 +3950,8 @@ const _chatStoreOptions = {
         this._handleWidgetState(source, data)
       } else if (data.type === "inline_ui_state") {
         this._handleInlineUiState(source, data)
+      } else if (data.type === "pearl_version") {
+        this._handlePearlVersion(source, data)
       } else if (data.type === "widget_ack") {
         this._handleWidgetAck(source, data)
       } else if (data.type === "input_queued") {
@@ -4003,6 +4036,7 @@ const _chatStoreOptions = {
         replied: false,
         superseded: false,
         timedOut: false,
+        cancelled: false,
         repliedActionId: "",
         repliedValues: null,
       }
@@ -6350,6 +6384,21 @@ const _chatStoreOptions = {
       }
       this.messagesByTab[tab] = next
       this._rebuildMessageIndexes(tab)
+      this._touchPearls(tab)
+    },
+
+    _touchPearls(tab) {
+      this.pearlRevisionByTab[tab] = (this.pearlRevisionByTab[tab] || 0) + 1
+    },
+
+    /** A creature made a version: add its card to the branch on view. */
+    _handlePearlVersion(source, data) {
+      if (!source || !data.version_id) return
+      this._touchPearls(source)
+      if (!this._frameMatchesViewedBranch(source, data)) return
+      const message = _pearlMessage(data)
+      if (!(this.messagesByTab[source] || []).some((row) => row.id === message.id))
+        this._addMsg(source, message)
     },
 
     /** Restore a previously captured array (rollback) — identities are

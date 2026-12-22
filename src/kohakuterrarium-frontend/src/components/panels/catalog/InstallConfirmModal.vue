@@ -1,27 +1,27 @@
 <template>
-  <el-dialog v-model="visible" title="Install package" width="520px" align-center :close-on-click-modal="phase !== 'installing'" :show-close="phase !== 'installing'" @close="onClose">
+  <el-dialog v-model="visible" :title="t('library.confirm.title')" width="520px" align-center :close-on-click-modal="phase !== 'installing'" :show-close="phase !== 'installing'" @close="onClose">
     <div v-if="pkg" class="flex flex-col gap-4 text-[13px]">
       <!-- Summary -->
       <section class="flex flex-col gap-2">
-        <p class="text-warm-700 dark:text-warm-300">This package will run code with your user permissions.</p>
+        <p class="text-warm-700 dark:text-warm-300">{{ t("library.confirm.risk") }}</p>
 
         <dl class="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1 text-[12px]">
-          <dt class="text-warm-500 dark:text-warm-400">Package</dt>
+          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.package") }}</dt>
           <dd class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ pkg.name }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">Version</dt>
+          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.version") }}</dt>
           <dd class="font-mono text-warm-700 dark:text-warm-300">{{ versionLabel }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">Author</dt>
+          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.author") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ pkg.author || "—" }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">License</dt>
+          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.license") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ pkg.license || "—" }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">Framework</dt>
-          <dd class="font-mono text-[11px] text-warm-700 dark:text-warm-300">{{ pkg.framework || "any" }}</dd>
+          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.framework") }}</dt>
+          <dd class="font-mono text-[11px] text-warm-700 dark:text-warm-300">{{ pkg.framework || t("library.confirm.any") }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">Source</dt>
+          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.source") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300 break-all">
             <a v-if="pkg.repo" :href="pkg.repo" target="_blank" rel="noopener noreferrer" class="text-iolite dark:text-iolite-light hover:underline inline-flex items-center gap-1">
               {{ pkg.repo }}
@@ -34,7 +34,7 @@
 
       <!-- Version selector (when multiple non-yanked versions exist) -->
       <section v-if="selectableVersions.length > 1">
-        <label class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400 block mb-1">Version</label>
+        <label class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400 block mb-1">{{ t("library.confirm.version") }}</label>
         <select v-model="selectedTag" class="input-field !text-[12px] cursor-pointer">
           <option v-for="v in selectableVersions" :key="v.tag" :value="v.tag">
             {{ v.tag }}<template v-if="v.released"> — {{ v.released }}</template>
@@ -45,12 +45,12 @@
       <!-- Status -->
       <section v-if="phase === 'installing'" class="flex items-center gap-2 py-2 text-warm-500 dark:text-warm-400 text-[12px]">
         <span class="i-carbon-renew text-[14px] kohaku-pulse" />
-        <span>Installing {{ pkg.name }}@{{ selectedTag }} …</span>
+        <span>{{ t("library.installing", { name: `${pkg.name}@${selectedTag}` }) }}</span>
       </section>
 
       <section v-if="phase === 'success'" class="flex items-center gap-2 py-2 text-aquamarine text-[12px] font-medium">
         <span class="i-carbon-checkmark-filled text-[14px]" />
-        <span>Installed {{ installedName || pkg.name }} successfully.</span>
+        <span>{{ t("library.installedOk", { name: installedName || pkg.name }) }}</span>
       </section>
 
       <section v-if="phase === 'error'" class="flex items-start gap-2 py-2 text-coral text-[12px]">
@@ -60,12 +60,12 @@
     </div>
 
     <template #footer>
-      <el-button v-if="phase === 'success'" size="small" @click="onClose">Close</el-button>
+      <el-button v-if="phase === 'success'" size="small" @click="onClose">{{ t("library.close") }}</el-button>
       <template v-else>
-        <el-button size="small" :disabled="phase === 'installing'" @click="onClose">Cancel</el-button>
+        <el-button size="small" :disabled="phase === 'installing'" @click="onClose">{{ t("library.cancel") }}</el-button>
         <el-button size="small" type="primary" :disabled="phase === 'installing' || !pkg" :loading="phase === 'installing'" @click="onInstall">
           <span v-if="phase !== 'installing'" class="i-carbon-download text-[12px] mr-1" />
-          {{ phase === "error" ? "Try again" : "Install" }}
+          {{ phase === "error" ? t("library.again") : t("library.install") }}
         </el-button>
       </template>
     </template>
@@ -76,6 +76,7 @@
 import { computed, ref, watch } from "vue"
 
 import { useMarketplaceStore } from "@/stores/marketplace"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -83,6 +84,7 @@ const props = defineProps({
 })
 const emit = defineEmits(["close", "installed"])
 
+const { t } = useI18n()
 const marketplace = useMarketplaceStore()
 
 const phase = ref("idle") // idle | installing | success | error

@@ -97,6 +97,12 @@ class UserCommandContext:
     output_fn: Callable[[str], None] | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
+    async def wake_for_rerun(self) -> None:
+        """Start the addressed creature if its engine holds it stopped."""
+        engine, creature_id = self.extra.get("engine"), self.extra.get("creature_id")
+        if engine is not None and creature_id is not None:
+            await engine.wake_for_rerun(creature_id)
+
 
 @runtime_checkable
 class UserCommand(Protocol):

@@ -2,7 +2,7 @@
   <AppSheet :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template #title>
       <span class="flex-1 min-w-0 flex items-center gap-2">
-        <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(state).dot" />
+        <CreatureMark :state="row?.state || 'stopped'" />
         <span class="truncate text-[15px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</span>
         <span v-if="row?.privileged" class="i-carbon-security text-iolite shrink-0" />
       </span>
@@ -13,7 +13,7 @@
       <div class="px-4 py-2 text-sm">
         <div class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
           <span class="text-warm-500">{{ t("phone.status") }}</span>
-          <span class="px-2 py-0.5 rounded text-xs" :class="state === 'busy' ? 'bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'" data-test="phone-agent-state">{{ appT(`touch.session.${state}`) }}</span>
+          <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ t(`status.state.${row?.state || "stopped"}`) }}</span>
         </div>
         <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left" data-test="phone-agent-model" @click="ctx.openSheet('model', { agent: name })">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
@@ -49,19 +49,17 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
-import { statusStyle } from "@/components/graph/graphTheme"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { agentRows, formatTokens } from "@/components/session-v2/model/status/statusModel"
+import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { terrariumAPI } from "@/utils/api"
-import { useI18n } from "@/utils/i18n"
 
 /** One agent on a phone: status, model (opens the model sheet), tokens and job; start or stop it, or open its chat. */
 const props = defineProps({ name: { type: String, required: true } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { t: appT } = useI18n()
 const chat = ctx.chat
 const busy = ref(false)
 const error = ref("")
@@ -72,11 +70,10 @@ const row = computed(
       tokenUsage: chat.tokenUsage,
       runningJobs: chat.runningJobs,
       modelByTab: chat.modelByTab,
+      processing: chat.processingByTab,
       rootName: chat._rootSourceName,
     }).find((r) => r.name === props.name) || null,
 )
-
-const state = computed(() => (!row.value || row.value.status === "stopped" ? "stopped" : chat.processingByTab?.[row.value.key] ? "busy" : "idle"))
 
 async function lifecycle(verb) {
   if (busy.value) return

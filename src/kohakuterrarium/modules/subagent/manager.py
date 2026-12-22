@@ -100,7 +100,11 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         return None
 
     def register(self, config: SubAgentConfig) -> None:
-        """Register a config, warning about tools that may be added later."""
+        """Make a sub-agent spawnable here and callable by the parent's model.
+
+        A config of the same name is replaced. Tools the parent lacks are
+        warned about, since they may be added later.
+        """
         missing_tools = [
             t for t in config.tools if self.parent_registry.get_tool(t) is None
         ]
@@ -112,11 +116,17 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
             )
 
         self._configs[config.name] = config
+        self.parent_registry.register_subagent(config.name, config)
         logger.debug(
             "Registered sub-agent",
             subagent_name=config.name,
             tools=config.tools,
         )
+
+    def unregister(self, name: str) -> bool:
+        """Withdraw a sub-agent; running jobs finish. Report whether it was there."""
+        self.parent_registry.unregister_subagent(name)
+        return self._configs.pop(name, None) is not None
 
     def get_config(self, name: str) -> SubAgentConfig | None:
         """Get sub-agent config by name."""
@@ -313,6 +323,28 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         is_background = event.args.pop("run_in_background", True)
         job_id = await self.spawn(event.name, task, background=True)
         return job_id, is_background
+
+    def fail_start(self, name: str, error: str) -> str:
+        """Record a call that could not start as a finished, failed job."""
+        job_id = generate_job_id(f"agent_{name}")
+        result = SubAgentResult(success=False, error=error)
+        result.metadata["subagent"] = name
+        self._results[job_id] = result
+        self.job_store.register(
+            JobStatus(
+                job_id=job_id,
+                job_type=JobType.SUBAGENT,
+                type_name=name,
+                state=JobState.ERROR,
+                error=error,
+            )
+        )
+        self._tasks[job_id] = asyncio.create_task(self._finished(result))
+        return job_id
+
+    @staticmethod
+    async def _finished(result: SubAgentResult) -> SubAgentResult:
+        return result
 
     def _update_persisted_result(self, job_id: str, result: SubAgentResult) -> None:
         """Keep canonical persisted metadata aligned with transformed results."""

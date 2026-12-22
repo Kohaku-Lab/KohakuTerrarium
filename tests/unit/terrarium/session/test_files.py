@@ -100,3 +100,15 @@ async def test_an_engine_clears_its_session_dir_with_the_first_session(tmp_path)
                 later = _leave(partial_path(sessions / "graph_2.kohakutr"))
         # One look per engine: later copies are its own business.
         assert later <= _present(sessions)
+
+
+async def test_a_resume_clears_the_session_dir_too(tmp_path):
+    async with Terrarium(session_dir=str(tmp_path / "home")) as engine:
+        creature = await engine.add_creature(
+            AgentConfig(name="scout"), llm=ScriptedLLM(["ok"]), io="headless"
+        )
+        saved = creature.agent.session_store.path
+    leftover = _leave(partial_path(tmp_path / "home" / "graph_1.kohakutr"))
+    async with Terrarium(session_dir=str(tmp_path / "home")) as engine:
+        await engine.adopt_session(saved, llm=ScriptedLLM(["ok"]))
+        assert not leftover & _present(tmp_path / "home")

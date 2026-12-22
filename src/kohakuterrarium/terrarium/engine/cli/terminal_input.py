@@ -10,6 +10,10 @@ if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
 
 
+# The configured input types that read the terminal.
+TERMINAL_INPUT_TYPES = ("cli", "cli_nonblocking", "tui")
+
+
 def reads_terminal(input_module: InputModule) -> bool:
     """Whether the module takes its input from this process's terminal."""
     if isinstance(input_module, (CLIInput, NonBlockingCLIInput)):
@@ -24,4 +28,4 @@ def replace_input(agent: "Agent", replacement: InputModule | None = None) -> Non
     agent._init_user_commands()
 
 
-__all__ = ["reads_terminal", "replace_input"]
+__all__ = ["TERMINAL_INPUT_TYPES", "reads_terminal", "replace_input"]

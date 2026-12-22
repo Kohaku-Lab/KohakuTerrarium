@@ -3,20 +3,20 @@
     <p v-if="!record" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400">{{ t(store.loading ? "touch.drive.loading" : "touch.drive.missing") }}</p>
     <div v-else class="pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <h2 class="px-4 pt-4 text-[17px] leading-6 font-semibold text-warm-800 dark:text-warm-100 break-words" data-test="drive-title">{{ record.title || record.drive_id }}</h2>
-      <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ statusText }}</p>
+      <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.status(record.status) }}</p>
       <p v-if="record.status_reason" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
       <p v-for="key in troubles" :key="key" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber/12 flex items-center gap-2 text-sm text-warm-800 dark:text-warm-100"><span class="i-carbon-warning-alt text-amber shrink-0" />{{ t(key) }}</p>
       <p v-if="proposal" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-iolite/10 text-sm text-warm-800 dark:text-warm-100" data-test="drive-proposal">{{ t("touch.drive.proposed") }}</p>
 
       <dl class="px-4 pt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         <template v-for="[key, value] in facts" :key="key">
-          <dt class="text-warm-600 dark:text-warm-400">{{ t(`touch.drive.${key}`) }}</dt>
+          <dt class="text-warm-600 dark:text-warm-400">{{ words.t(`field.${key}`) }}</dt>
           <dd class="min-w-0 break-words text-warm-800 dark:text-warm-100">{{ value }}</dd>
         </template>
       </dl>
 
       <template v-if="progress.length">
-        <h3 :class="HEAD">{{ t("touch.drive.progress") }}</h3>
+        <h3 :class="HEAD">{{ words.t("section.progress") }}</h3>
         <p v-for="step in progress" :key="step.progress_id || step.created_at" class="px-4 py-1.5 text-sm leading-5 text-warm-800 dark:text-warm-100 break-words">
           {{ step.summary }} <span class="text-[13px] text-warm-600 dark:text-warm-400">{{ actorLabel(step.actor) }}</span>
         </p>
@@ -52,9 +52,10 @@ import { computed, ref, watch } from "vue"
 import DriveDetail from "@/components/drives/DriveDetail.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
-import { assigneeName, driveSteps, driveTroubles, statusKey, statusLook } from "@/components/session-v2/touch/drives/driveModel"
+import { assigneeName, driveSteps, driveTroubles, statusLook } from "@/components/session-v2/touch/drives/driveModel"
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { useDriveActions } from "@/composables/useDriveActions"
+import { useDriveText } from "@/composables/useDriveText"
 import { actorLabel, TONE_TEXT } from "@/utils/driveStatus"
 import { useI18n } from "@/utils/i18n"
 
@@ -67,6 +68,7 @@ const ROW = "kt-v2-line w-full min-h-[52px] flex items-center gap-3 px-4 py-2 bo
 
 const ctx = useSessionV2()
 const { t } = useI18n()
+const words = useDriveText()
 const { store, ensureLoaded } = useSessionDrives(ctx)
 const actions = useDriveActions(store, { sessionId: ctx.sessionId })
 const note = ref("")
@@ -81,7 +83,6 @@ const detail = computed(() => (store.selectedId === driveId.value ? store.detail
 const proposal = computed(() => store.pendingProposals[driveId.value] || null)
 const creatures = computed(() => ctx.instance.value?.creatures || [])
 const look = computed(() => statusLook(record.value.status))
-const statusText = computed(() => (statusKey(record.value.status) ? t(statusKey(record.value.status)) : record.value.status))
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
 const steps = computed(() => driveSteps(record.value, proposal.value))

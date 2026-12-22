@@ -38,6 +38,8 @@ from kohakuterrarium.api.routes.attach import files as files_routes
 from kohakuterrarium.api.ws.files import _AllowedChanges
 from kohakuterrarium.packages import locations
 
+from tests.helpers.one_loop_client import one_loop_client
+
 ROUNDS = 4
 PASSED = 418
 WINDOWS = os.name == "nt"
@@ -246,7 +248,9 @@ class TestHostPaths:
 
 
 def _app(mode="required", **auth) -> FastAPI:
-    app = create_app(lab_mode="lab-host", lab_token="worker-token")
+    app = create_app(
+        lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="worker-token"
+    )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
 
@@ -322,43 +326,50 @@ def _refused(client, method, path, headers, query=None, body=None) -> bool:
 class TestEveryRoute:
     def test_no_parameter_takes_another_users_folder(self, host):
         app = _app()
-        client = TestClient(app, raise_server_exceptions=False)
-        ann, boss = _bearer(ANN), _bearer(3)
-        ben = str(host.ben)
-        open_, asked = [], set()
-        for method, template, dependant in _routes(app):
-            path = re.sub(r"\{[^}]+\}", "x", template)
-            query, body, raw = _inputs(dependant)
-            assert raw == [], f"{template} takes a form, which nothing checks"
-            tries = [({name: ben}, None) for name in query]
-            tries += [(None, {name: ben}) for name in body - PROSE_KEYS]
-            for values, sent in tries:
-                asked.add((method, template, *(values or sent)))
-                if not _refused(client, method, path, ann, values, sent):
-                    open_.append((method, template, values or sent))
-            if "{" in template:
-                stepping = re.sub(r"\{[^}]+\}", r"..%5Cusers%5C2", template)
-                if not _refused(client, method, stepping, ann):
-                    open_.append((method, stepping))
-        assert open_ == []
-        # The walk must see the routes that are known to take paths.
-        assert {
-            ("GET", "/api/files/read", "path"),
-            ("POST", "/api/files/rename", "new_path"),
-            ("POST", "/api/sessions/active/creature", "pwd"),
-            ("POST", "/api/sessions/active/creature", "config_path"),
-            ("PUT", "/api/sessions/{session_id}/creatures/{creature_id}/working-dir")
-            + ("path",),
-            ("GET", "/api/sessions/{session_id}/creatures/{creature_id}/diff", "root"),
-            ("POST", "/api/projects", "path"),
-            ("POST", "/api/sessions/restore-state/retry", "path"),
-        } <= asked
-        for method, template, name in asked:
-            if _PATH_KEY_RE.search(name) and method != "WS":
+        with one_loop_client(app, raise_server_exceptions=False) as client:
+            ann, boss = _bearer(ANN), _bearer(3)
+            ben = str(host.ben)
+            open_, asked = [], set()
+            for method, template, dependant in _routes(app):
                 path = re.sub(r"\{[^}]+\}", "x", template)
-                assert not _refused(
-                    client, method, path, boss, {name: ben}, {name: ben}
+                query, body, raw = _inputs(dependant)
+                assert raw == [], f"{template} takes a form, which nothing checks"
+                tries = [({name: ben}, None) for name in query]
+                tries += [(None, {name: ben}) for name in body - PROSE_KEYS]
+                for values, sent in tries:
+                    asked.add((method, template, *(values or sent)))
+                    if not _refused(client, method, path, ann, values, sent):
+                        open_.append((method, template, values or sent))
+                if "{" in template:
+                    stepping = re.sub(r"\{[^}]+\}", r"..%5Cusers%5C2", template)
+                    if not _refused(client, method, stepping, ann):
+                        open_.append((method, stepping))
+            assert open_ == []
+            # The walk must see the routes that are known to take paths.
+            assert {
+                ("GET", "/api/files/read", "path"),
+                ("POST", "/api/files/rename", "new_path"),
+                ("POST", "/api/sessions/active/creature", "pwd"),
+                ("POST", "/api/sessions/active/creature", "config_path"),
+                (
+                    "PUT",
+                    "/api/sessions/{session_id}/creatures/{creature_id}/working-dir",
                 )
+                + ("path",),
+                (
+                    "GET",
+                    "/api/sessions/{session_id}/creatures/{creature_id}/diff",
+                    "root",
+                ),
+                ("POST", "/api/projects", "path"),
+                ("POST", "/api/sessions/restore-state/retry", "path"),
+            } <= asked
+            for method, template, name in asked:
+                if _PATH_KEY_RE.search(name) and method != "WS":
+                    path = re.sub(r"\{[^}]+\}", "x", template)
+                    assert not _refused(
+                        client, method, path, boss, {name: ben}, {name: ben}
+                    )
 
     def test_free_text_is_not_named_like_a_path(self):
         assert [key for key in PROSE_KEYS if _PATH_KEY_RE.search(key)] == []

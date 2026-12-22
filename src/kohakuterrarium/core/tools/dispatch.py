@@ -3,7 +3,7 @@
 import asyncio
 
 from kohakuterrarium.core.jobs.backgroundify import backgroundify
-from kohakuterrarium.core.jobs.job import JobResult
+from kohakuterrarium.core.jobs.job import JobResult, generate_job_id
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -119,7 +119,7 @@ async def start_tool_task(executor, tool_call):
     except Exception as e:
         logger.error("Failed to start tool", tool_name=tool_call.name, error=str(e))
         error_msg = str(e)
-        error_job_id = f"error_{tool_call.name}"
+        error_job_id = generate_job_id(tool_call.name)
 
         async def _error_result():
             return JobResult(job_id=error_job_id, error=error_msg)

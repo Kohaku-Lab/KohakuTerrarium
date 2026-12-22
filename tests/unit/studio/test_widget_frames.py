@@ -6,9 +6,11 @@ from types import SimpleNamespace
 
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates, block_ids
 from kohakuterrarium.builtins.tools.view.adjust import AdjustViewTool
+from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetRecord
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.studio.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
@@ -42,6 +44,21 @@ def test_hello_reaches_every_stream_output_and_tolerates_bad_maps():
     assert a.ui_renderers() == b.ui_renderers() == {"kt.app": 1}
     apply_client_hello({"renderers": ["kt.app"]}, [a])
     assert a.ui_renderers() == {}
+
+
+async def test_a_pearl_version_reaches_the_client_without_the_pages_data():
+    queue = asyncio.Queue()
+    stream = StreamOutput("alice", queue, [])
+    version = new_version(
+        "w1", "page", "Plan", "apps/docs/x.html", media_type="text/html", data={"n": 1}
+    )
+    await stream.on_widget(
+        OutputEvent(type="pearl_version", id=version["version_id"], payload=version)
+    )
+    frame = queue.get_nowait()
+    assert frame["type"] == "pearl_version" and frame["source"] == "alice"
+    assert frame["version_id"] == version["version_id"] and frame["title"] == "Plan"
+    assert "data" not in frame
 
 
 async def test_message_routes_to_agent_and_acks():

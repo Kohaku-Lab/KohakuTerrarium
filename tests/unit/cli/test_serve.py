@@ -1,12 +1,17 @@
 """Tests for managed web-daemon CLI lifecycle."""
 
 import argparse
+import os
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import mock_open
 
 import pytest
 
-from kohakuterrarium.cli import serve
+from kohakuterrarium.cli import self_uninstall, serve, serve_on_demand
+from kohakuterrarium.utils.process_identity import Match, identity
 
 
 class TestServeLifecycle:
@@ -131,6 +136,120 @@ class TestServeLifecycle:
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
         serve._save_state({"pid": 7, "url": "http://127.0.0.1:1", "notes": ["WARNING"]})
         serve.pid_path().write_text("7", encoding="utf-8")
-        monkeypatch.setattr(serve, "_is_pid_alive", lambda _pid: True)
+        monkeypatch.setattr(serve, "match", lambda *_args: Match.SAME)
         assert serve.serve_status_cli() == 0
         assert "WARNING" in capsys.readouterr().out
+
+
+def _hours_ago(hours):
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+
+
+@pytest.fixture
+def process(monkeypatch, tmp_path):
+    """A running process; the state file of ``record`` names its id."""
+    monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    child.record = lambda **fields: serve._save_state(
+        {"pid": child.pid, "url": "http://127.0.0.1:1", **fields}
+    )
+    yield child
+    child.kill()
+    child.wait()
+
+
+def _stop(timeout=10.0):
+    return serve.serve_stop_cli(argparse.Namespace(timeout=timeout))
+
+
+class TestRecordedServer:
+    """What a state file's process id may still name after a crash or a reboot."""
+
+    # The server ended without cleaning up, and its id went to ``process``.
+    REUSED = [
+        lambda: {"process": identity(os.getpid()), "started_at": _hours_ago(0)},
+        lambda: {"started_at": _hours_ago(5)},
+    ]
+
+    @pytest.mark.parametrize("state", REUSED, ids=["identity", "previous release"])
+    def test_a_program_that_got_the_servers_id_survives(
+        self, monkeypatch, capsys, process, state
+    ):
+        process.record(**state())
+        assert serve.serve_status_cli() == 1
+        out = capsys.readouterr().out
+        assert "stale state" in out and "belongs to another process" in out
+
+        assert _stop() == 0
+        out = capsys.readouterr().out
+        assert "left alone" in out and "is not running" in out
+        assert not serve.state_path().exists()
+
+        spawned = []
+        monkeypatch.setattr(
+            serve, "_spawn_server_process", lambda *_a, **_k: spawned.append(1) or 7
+        )
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        for command in ("start", "restart"):
+            process.record(**state())
+            assert serve.serve_cli(parser.parse_args(["serve", command])) == 0
+            assert "left alone" in capsys.readouterr().out
+        assert len(spawned) == 2
+
+        process.record(python=sys.executable, **state())
+        monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [])
+        monkeypatch.setattr(self_uninstall, "_server_from", lambda _targets: True)
+        monkeypatch.setattr(self_uninstall, "_our_shims", lambda: [])
+        monkeypatch.setattr(self_uninstall, "_remove_later", lambda _paths: None)
+        monkeypatch.setattr(self_uninstall, "shims_uninstall", lambda: None)
+        uninstall = argparse.Namespace(purge=False, yes=True)
+        assert self_uninstall.self_uninstall_cli(uninstall) == 0
+        assert process.poll() is None
+
+    @pytest.mark.parametrize("known", [True, False], ids=["identity", "old release"])
+    def test_the_server_itself_is_stopped(self, capsys, process, known):
+        state = {"process": identity(process.pid)} if known else {}
+        process.record(started_at=_hours_ago(0), **state)
+        assert serve.serve_status_cli() == 0
+        assert _stop() == 0
+        assert process.wait(10) is not None
+        assert f"Stopped daemon pid {process.pid}" in capsys.readouterr().out
+        assert not serve.state_path().exists()
+
+    def test_an_undecided_process_is_left_alone_and_named(
+        self, monkeypatch, capsys, process
+    ):
+        process.record()
+        assert serve.serve_status_cli() == 1
+        assert "daemon: unknown" in capsys.readouterr().out
+        assert _stop() == 1
+        out = capsys.readouterr().out
+        by_hand = "taskkill /PID" if sys.platform == "win32" else "kill"
+        assert f"{by_hand} {process.pid}" in out and str(serve.state_path()) in out
+
+        monkeypatch.setattr(serve_on_demand, "_spawn_server_process", None)
+        with pytest.raises(RuntimeError, match="Cannot tell whether process"):
+            serve_on_demand.ensure_server()
+        parser = argparse.ArgumentParser()
+        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        assert serve.serve_cli(parser.parse_args(["serve", "start"])) == 1
+
+        monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [])
+        monkeypatch.setattr(self_uninstall, "_server_from", lambda _targets: True)
+        monkeypatch.setattr(self_uninstall, "_our_shims", pytest.fail)
+        monkeypatch.setattr(self_uninstall, "shims_uninstall", pytest.fail)
+        capsys.readouterr()
+        uninstall = argparse.Namespace(purge=False, yes=True)
+        assert self_uninstall.self_uninstall_cli(uninstall) == 1
+        assert "Nothing was removed" in capsys.readouterr().out
+        assert process.poll() is None and serve.state_path().exists()
+
+    def test_the_record_names_the_process(self, process):
+        serve._write_started_state(
+            pid=process.pid, host="127.0.0.1", port=8001, dev=False, log_level="INFO"
+        )
+        assert serve._load_state()["process"] == identity(process.pid)
+        assert serve._current_runtime()["alive"]

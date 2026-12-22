@@ -29,7 +29,8 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     RequestAbortedError,
-    RequestTimeoutError,
+    RequestFailedError,
+    RequestRefusedError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
@@ -58,6 +59,7 @@ from kohakuterrarium.studio.nodes import NodeMap
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.studio.attach.io import attach_io
@@ -229,7 +231,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
     TerrariumOutputWireAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client)
+    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
     StudioCatalogAdapter(client)
     # Node-targeted Drive settings surface (Phase H) — harmless on a
     # Drive-disabled worker (apply/status report disabled).
@@ -481,6 +483,38 @@ class TestLaboratoryMultiNodeService:
             with pytest.raises(ValueError):
                 await service.chat_history_page(
                     alpha_info.creature_id, before="malformed"
+                )
+
+            # The worker's pearls are listed, read and restored over the link.
+            for body in (b"\x89one", b"\x89two"):
+                rel = f"canvas_images/{body.hex()}/a.png"
+                paging_store.write_artifact(rel, body)
+                await publish_version(
+                    alpha.agent,
+                    new_version("i_1", "image", "a.png", rel, media_type="image/png"),
+                )
+            listed = await service.list_pearls(alpha.creature_id)
+            (pearl,) = listed["pearls"]
+            where = {
+                "pearl_id": "i_1",
+                "version_id": pearl["versions"][0]["version_id"],
+            }
+            found = await service.read_pearl_content(alpha.creature_id, **where)
+            assert found == {"content": b"\x89one", "media_type": "image/png"}
+            detail = await service.read_pearl_version(alpha.creature_id, **where)
+            assert detail["title"] == "a.png"
+            restored = await service.restore_pearl(alpha.creature_id, **where)
+            newest = restored["pearls"][0]["versions"][-1]
+            assert newest["change"] == {"kind": "restored", "number": 1}
+            with pytest.raises(ConflictError):
+                await service.restore_pearl(
+                    alpha.creature_id,
+                    pearl_id="i_1",
+                    version_id=newest["version_id"],
+                )
+            with pytest.raises(KeyError):
+                await service.read_pearl_version(
+                    alpha.creature_id, pearl_id="i_1", version_id="v_none"
                 )
 
             # The worker reads its own disk; the host only passes the answer on.
@@ -1088,15 +1122,25 @@ class TestLaboratoryMultiNodeService:
 
             # ── R1-04: the host refuses to forward a control-plane APP envelope
             #    peer-to-peer. w2 tries to reach w1's studio.settings adapter
-            #    directly; the host drops it, so the request times out. ──
-            with pytest.raises((RequestTimeoutError, RequestAbortedError)):
-                await w2_client.request(
-                    to_node="w1",
-                    namespace="studio.settings",
-                    type="drive_status",
-                    body={},
-                    timeout=1.0,
-                )
+            #    directly; the host refuses. Requests that it may make end at
+            #    once too when the peer is gone or fails. ──
+            async def broken(_msg):
+                raise RuntimeError("boom")
+
+            w1_client.register_app_extension("user.app", broken)
+            for error, node, namespace in (
+                (RequestRefusedError, "w1", "studio.settings"),
+                (RequestAbortedError, "w-gone", "user.app"),
+                (RequestFailedError, "w1", "user.app"),
+            ):
+                with pytest.raises(error):
+                    await w2_client.request(
+                        to_node=node,
+                        namespace=namespace,
+                        type="drive_status",
+                        body={},
+                        timeout=5.0,
+                    )
 
             # ── cross-node assignment is refused (design §10.1) ──
             with pytest.raises(CrossNodeDriveNotSupportedError):

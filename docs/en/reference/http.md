@@ -22,12 +22,15 @@ For task-oriented use, see
 
 ## Server configuration
 
-- Default host: `0.0.0.0`.
+- Default host: `127.0.0.1` under `kt web` and `kt serve`; `0.0.0.0` (every
+  network interface) under `python -m kohakuterrarium.api.main`, which warns
+  when no login is set.
 - Default port: `8001` (auto-increments if busy under `kt web`).
 - Override via `python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`.
 - `KT_SESSION_DIR` overrides the default session directory.
 - CORS is wide open: `allow_origins=["*"]`, all methods, all headers.
-- No authentication. Treat the server as trusted-local.
+- No login by default: anyone who can reach the server can run commands on its
+  computer. See [Authentication](../guides/authentication.md).
 - Version string: `0.1.0`. No `/v1/` URL prefix.
 - FastAPI auto-docs: `/docs` (Swagger UI), `/redoc` (ReDoc).
 
@@ -501,7 +504,8 @@ tools such as `image_gen`.
 
 A module is a runtime-configurable part of a live creature: a plugin, a
 provider-native tool (`native_tool`), or an ordinary tool (`tool`).
-`{creature_id}` accepts the creature id or its display name.
+`{creature_id}` accepts the creature id, its display name, or an id the creature
+had before its session was resumed.
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -541,6 +545,26 @@ exists (a provider-native tool must use `native_tool`).
 
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
+
+---
+
+### Pearls: what a creature made, with versions
+
+A pearl is a page (`show_app`) or an image (`canvas_image`) a creature made.
+Every change is a version, kept in the session. The base path is
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`.
+
+| Method + path | Purpose |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
+| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
+
+A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
+(`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
+`replaced`, `updated`, `data` or `restored`). An unknown version is `404`.
+Attached clients get a `pearl_version` frame for each new version.
 
 ---
 
@@ -1059,6 +1083,20 @@ Outbound:
   `node_modules`, `__pycache__`, `.venv`, `.mypy_cache`, …) are
   filtered.
 - `{"type": "error", "text"}`.
+
+### `WS /ws/changes`
+
+Says that one of the lists a page shows changed, so the page asks its normal
+route again instead of polling it. No content is sent.
+
+- Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
+  `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
+  `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  again when a list that was slow to read joins them,
+  `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
+  after 20 seconds without another frame.
+- The lists are read as the connected user, with the same access as the routes.
 
 ### `WS /ws/logs`
 

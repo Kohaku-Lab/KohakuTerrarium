@@ -453,18 +453,12 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
             row["turn"].pop("ask", None)
 
 
-@router.get("/open")
-async def list_open_sessions(
-    session_dir: Path = Depends(resolve_request_session_dir),
-    service: TerrariumService = Depends(get_service),
-    user: User | None = Depends(get_optional_user),
-):
-    """Return conversations that are live or not explicitly ended by the user."""
+async def open_session_rows(
+    service: TerrariumService, session_dir: Path, user_id: int | None
+) -> list[dict]:
+    """The user's conversations that are live or not ended, with their running turns."""
     rows = await run_in_persistence_executor(
-        build_open_rows_with_projects,
-        service,
-        session_dir,
-        user.id if user is not None else None,
+        build_open_rows_with_projects, service, session_dir, user_id
     )
     try:
         await _attach_turns(service, rows)
@@ -474,3 +468,14 @@ async def list_open_sessions(
             if row["is_live"]:
                 row["turn"], row["waiting"], row["asks"] = None, [], []
     return rows
+
+
+@router.get("/open")
+async def list_open_sessions(
+    session_dir: Path = Depends(resolve_request_session_dir),
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
+):
+    """Return conversations that are live or not explicitly ended by the user."""
+    user_id = user.id if user is not None else None
+    return await open_session_rows(service, session_dir, user_id)

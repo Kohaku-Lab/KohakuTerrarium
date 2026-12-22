@@ -165,6 +165,20 @@ APP 帶著 namespace（例如 `terrarium.runtime`、`studio.identity`、
 msgpack body。兩端各自註冊 namespace 的*擴充 handler*；雙方唯一
 要達成共識的就是 dispatch 表。
 
+如果請求的 namespace 或 type 在接收方不存在，接收方會立即回覆，呼叫方得到
+`ServiceNotAvailableError`（HTTP 502）。這個回覆不會被記住：稍後才註冊的 handler
+可以處理下一個請求。沒有 request id 的訊息永遠不會得到回覆。
+
+其他得不到結果的請求也會在逾時之前結束，各自拋出 `RequestEndedError` 的子類別
+（HTTP 502）：handler 拋出例外時是 `RequestFailedError`，它只說明是哪個操作，
+traceback 留在出錯節點的 log 裡；對方節點沒有連線或中途離開時是
+`RequestAbortedError`；worker 向另一個 worker 請求只有主機才能請求的內容時是
+`RequestRefusedError`。
+
+`GET /api/nodes`
+會在 worker 的 `unreachable` 狀態旁給出原因；`GET /api/sessions/active` 的回應標頭
+`X-KT-Unanswered-Nodes` 會列出沒有回覆的 worker，它們的工作階段依最後已知的狀態顯示。
+
 ## 透明化目標 1：Studio 看到單一系統
 
 Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
@@ -235,6 +249,8 @@ worker 在掛上 store 的當下，也會安裝一個
 3. 把每一個事件透過 namespace 為 `terrarium.session.sync`
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
+4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
+   成員和頻道在 resume 時也會回來。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
 自己的 session 目錄下的**鏡像 store**
@@ -250,11 +266,25 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
 
 - Tee 使用每 session 一個的外送 asyncio queue。事件以 append
   順序送達主機。如果連線斷了，pump 會用有界 backoff 重試；
-  事件會被緩衝，不會遺失。
+  事件會被緩衝，不會遺失。佇列放不下的事件會從 worker 的檔案
+  讀出，並先於較新的事件送出。
+- worker 上的圖合併或分割時，Tee 會先送出新 session 檔案裡有、
+  而鏡像裡沒有的內容，所以每個結果圖的鏡像都有完整歷史。
 - 鏡像 writer 先寫 meta key（這樣 `config_path` /
   `config_snapshot` 會在任何事件之前落地），然後依到達順序
   追加事件。每個 key 的寫入是隔離的：單一 key 失敗不會中止
   其他 key。
+- 從鏡像目錄以外的已儲存檔案 resume 的 session，會繼續鏡像到
+  同一個檔案。`mirror/continued.json` 記錄了這些檔案，所以主機
+  重新啟動之後也是如此。
+- 啟動失敗、worker 刪除了新的 session 檔案時，它會請主機也刪除
+  對應的鏡像。
+- session 結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為
+  此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的
+  `mirrored-<worker>.json` 列出要檢查的 session，主機會回答鏡像裡
+  已有什麼。已被刪除、或已在別處繼續的鏡像不會被更動。
+- 合併吸收了一個 session 時，它的鏡像會被關閉，resume 時會轉到合
+  併後 session 的鏡像，與單機相同。
 - 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是 resume
   的真理來源。
 
