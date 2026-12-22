@@ -17,12 +17,31 @@ Concept primer: [what is a creature](../concepts/foundations/what-is-an-agent.md
 
 ## 1. Install
 
-### From PyPI (recommended)
+### With one line (recommended)
+
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
+
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
+
+Builds exist for Linux x64 / arm64 (glibc 2.34 or newer: Debian 12, Ubuntu 22.04, RHEL 9 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
+
+### With pip (to use KT from your own Python code)
+
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
 
 ```bash
 pip install kohakuterrarium
-# or, with optional browser/demo/heavy-embedding deps
-pip install "kohakuterrarium[full]"
+# optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
 ```
 
 This gives you the `kt` command. Verify:

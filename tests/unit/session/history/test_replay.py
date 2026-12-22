@@ -547,6 +547,43 @@ class TestReplayConversation:
         else:
             assert content == f"{expected}\n{output}"
 
+    @pytest.mark.parametrize(
+        ("output", "expected"),
+        [
+            ("", "Error: File not found: a.txt"),
+            ("partial", "Error: File not found: a.txt\npartial"),
+            (
+                [{"type": "text", "text": "partial"}],
+                [
+                    {"type": "text", "text": "Error: File not found: a.txt"},
+                    {"type": "text", "text": "partial"},
+                ],
+            ),
+        ],
+    )
+    def test_failed_tool_result_keeps_its_error(self, output, expected):
+        event = {
+            "type": "tool_result",
+            "call_id": "job1",
+            "name": "read",
+            "output": output,
+            "error": "File not found: a.txt",
+            "final_state": "error",
+        }
+        assert replay_conversation([event])[0]["content"] == expected
+
+    def test_interrupted_tool_result_is_not_also_an_error(self):
+        event = {
+            "type": "tool_result",
+            "call_id": "job1",
+            "name": "work",
+            "output": "",
+            "error": "User manually interrupted this job.",
+            "interrupted": True,
+        }
+        content = replay_conversation([event])[0]["content"]
+        assert content == "[Tool job1 cancelled]"
+
     def test_successful_structured_tool_result_unchanged(self):
         output = [
             {"type": "text", "text": "hello"},

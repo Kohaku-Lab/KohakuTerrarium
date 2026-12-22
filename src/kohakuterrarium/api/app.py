@@ -46,6 +46,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.utils.logging import get_logger
@@ -175,6 +176,8 @@ async def lifespan(app: FastAPI):
     """
     # Subscribe before requests can start turns so the first emitted event is captured.
     get_aggregator()
+    watchdog = LoopWatchdog()
+    watchdog.start()
 
     # The schema must be ready before any auth handler runs. Migration is
     # idempotent and remains required when user auth is enabled after startup.
@@ -364,6 +367,7 @@ async def lifespan(app: FastAPI):
             except Exception:  # pragma: no cover - defensive
                 logger.exception("host_engine.stop failed")
 
+        watchdog.stop()
         # Close the session index last because earlier shutdown work may still read it.
         try:
             close_session_index()

@@ -1,4 +1,4 @@
-"""Validation-only parent policy gates for context-fork tool calls."""
+"""Validation-only parent policy gates for the tool calls of every sub-agent."""
 
 import functools
 import inspect
@@ -10,16 +10,22 @@ from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 
 
 class ForkToolPolicy:
-    """Apply live opted-in parent guards after child argument transformations."""
+    """Apply live opted-in parent guards after child argument transformations.
 
-    def __init__(self, parent: PluginManager | None) -> None:
+    ``subagent`` names the child to the guards, so a question can say who asks.
+    """
+
+    def __init__(self, parent: PluginManager | None, subagent: str = "") -> None:
         self._parent = parent
+        self._subagent = subagent
         self._hooks: dict[int, tuple[BasePlugin, Callable[..., Any]]] = {}
 
     async def check(self, args: dict, *, tool_name: str, **kwargs: Any) -> None:
         """Validate final tool arguments without dispatching parent lifecycle hooks."""
         if self._parent is None:
             return
+        if self._subagent:
+            kwargs["subagent"] = self._subagent
         policies = self._policies()
         before = self._state(policies)
         for plugin in policies:

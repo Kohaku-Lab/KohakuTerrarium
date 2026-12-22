@@ -22,10 +22,17 @@
 ## 跑起來看看 (60 秒)
 
 ```bash
-pip install kohakuterrarium                 # 安裝
+# 安裝（不需要 Python）
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
 kt login codex                              # 認證模型提供者
 kt install @kt-biome                        # 抓官方生物套件包
 kt run @kt-biome/creatures/swe --mode cli   # 跑一個完整的 coding agent
+```
+
+不需要先裝 Python，安裝程式會自己帶一份。Windows（PowerShell）請把第一行換成：
+
+```powershell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
 你會拿到一個互動式 shell，裡面是完整的 coding agent：檔案工具、shell 存取、網頁搜尋、子代理、可恢復的工作階段，全都有。`Ctrl+D` 離開；`kt resume --last` 從你停下的地方原封不動接回來。
@@ -100,19 +107,37 @@ KohakuTerrarium 把那套底層放在一個地方，這樣下一個新形態的 
 
 ## 快速開始
 
-> **建議 Python 版本**：3.12 以上。CI 驗證 3.12+；3.10 與 3.11 仍可安裝執行 (`requires-python = ">=3.10"`)，但屬於 best-effort 支援。
-
 ### 1. 安裝 KohakuTerrarium
 
 > 已安裝桌面應用程式（Windows 安裝包或 macOS `.dmg`）？終端機指令 `kt`、`kt-cli` 和 `kt-tui`
 > 隨應用一起提供，但預設關閉，需要手動打開一個開關——見下文[桌面 app](#桌面-app)。
 
-```bash
-# 從 PyPI
-pip install kohakuterrarium
-# 選用附加：pip install "kohakuterrarium[full]"
+一行指令，只裝給目前的使用者，不需要系統管理員權限，也不需要先裝 Python（下載約 200 MB，占用約 800 MB 磁碟空間）：
 
-# 或從原始碼 (開發用；專案慣例使用 uv)
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](docs/en/guides/terminal-commands.md)。
+
+目前提供 Linux x64 / arm64（需要 glibc 2.34 以上：Debian 12、Ubuntu 22.04、RHEL 9 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
+
+要把 KohakuTerrarium 當 Python 函式庫用，或已經有自己管理的環境？用 pip 安裝（建議 Python 3.12 以上；CI 驗證 3.12+，3.10 與 3.11 屬於 best-effort 支援）：
+
+```bash
+pip install kohakuterrarium
+# 選用附加：pip install "kohakuterrarium[full]"；kt-ui 終端介面："kohakuterrarium[ktui]"
+```
+
+要參與開發，從原始碼安裝（專案慣例使用 uv）：
+
+```bash
 git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
 cd KohakuTerrarium
 uv pip install -e ".[dev]"
@@ -576,7 +601,7 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) 與貢獻者。
 ### 安裝與設定
 
 **需要什麼 Python 版本？**
-Python 3.10 以上；**建議 3.12+** (CI 驗證的就是這個範圍)。用 `pip install kohakuterrarium` 安裝。
+用一行指令安裝時不需要，安裝程式自帶 Python。用 `pip install kohakuterrarium` 安裝時需要 3.10 以上，**建議 3.12+** (CI 驗證的就是這個範圍)。
 
 **支援哪些 LLM 提供者？**
 Codex OAuth、OpenAI/OpenRouter 式提供者、原生 Anthropic、Google Gemini、Kimi Code、GLM Coding Plan、本地 OpenAI 相容伺服器 (Ollama、vLLM)，以及其他 OpenAI 相容的雲端供應商。用 `kt login`、`kt config llm add` 或 API 金鑰設定。`kt doctor` 可以驗證設定。

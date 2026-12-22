@@ -21,8 +21,9 @@ class TerrariumBroadcastAdapter:
     """Per-node channel subscription and message-forwarding extension.
 
     ``_subs`` records peers receiving this node's sends; ``_my_subs`` records
-    this node's remote subscriptions for teardown. Injected messages are marked
-    to prevent forwarding loops.
+    this node's remote subscriptions for teardown. ``_targets`` names the local
+    graphs each remote subscription feeds. Injected messages are marked to prevent
+    forwarding loops.
     """
 
     NAMESPACE = "terrarium.broadcast"
@@ -33,6 +34,9 @@ class TerrariumBroadcastAdapter:
         self._node = lab_node
         self._subs: dict[tuple[str, str], set[str]] = {}
         self._my_subs: dict[tuple[str, str], set[str]] = {}
+        # (peer, peer graph, channel) -> local graph -> its creatures at subscribe time.
+        # A ``None`` graph comes from a host that names no target.
+        self._targets: dict[tuple[str, str, str], dict[str | None, frozenset[str]]] = {}
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         # Engine discovery avoids an import cycle in the persistence hook.
         engine._broadcast_adapter = self
@@ -44,6 +48,7 @@ class TerrariumBroadcastAdapter:
         self._node.unregister_app_extension(self.NAMESPACE)
         self._subs.clear()
         self._my_subs.clear()
+        self._targets.clear()
         logger.info("lab adapter detached", namespace=self.NAMESPACE)
 
     def peers_for(self, graph_id: str, channel: str) -> set[str]:
@@ -82,26 +87,60 @@ class TerrariumBroadcastAdapter:
                     if not sub_set:
                         self._subs.pop((graph_id, channel), None)
 
+    def _members(self, graph_id: str | None) -> frozenset[str]:
+        graph = self._engine._topology.graphs.get(graph_id)
+        return frozenset(graph.creature_ids) if graph is not None else frozenset()
+
+    def _drop_target(self, key: tuple[str, str, str], graph_id: str | None) -> bool:
+        """Stop feeding ``graph_id``; return whether other graphs still are.
+
+        A graph recorded under its id from before a merge is found by its
+        creatures. ``None`` drops every graph.
+        """
+        members = self._members(graph_id)
+        remaining = {
+            target: recorded
+            for target, recorded in self._targets.pop(key, {}).items()
+            if graph_id is not None
+            and target not in (graph_id, None)
+            and (target in self._engine._topology.graphs or not recorded & members)
+        }
+        if remaining:
+            self._targets[key] = remaining
+        return bool(remaining)
+
     async def subscribe_remote(
         self,
         peer_node: str,
         graph_id: str,
         channel: str,
+        target_graph_id: str | None = None,
     ) -> None:
-        """Subscribe this node to a peer's channel sends.
+        """Subscribe one local graph to a peer graph's channel sends.
 
-        A request confirms that the remote subscription state exists before it
-        is recorded locally for teardown.
+        The target is recorded first, because the peer may send as soon as it
+        accepts. A request confirms that the remote subscription state exists
+        before it is recorded locally for teardown.
         """
-        resp = await self._node.request(
-            to_node=peer_node,
-            namespace=self.NAMESPACE,
-            type="subscribe",
-            body={"graph_id": graph_id, "channel": channel},
-            timeout=self.REQUEST_TIMEOUT,
+        key = (peer_node, graph_id, channel)
+        known = target_graph_id in self._targets.get(key, {})
+        self._targets.setdefault(key, {})[target_graph_id] = self._members(
+            target_graph_id
         )
-        if isinstance(resp, dict) and "error" in resp:
-            raise RuntimeError(f"subscribe failed on {peer_node}: {resp['error']}")
+        try:
+            resp = await self._node.request(
+                to_node=peer_node,
+                namespace=self.NAMESPACE,
+                type="subscribe",
+                body={"graph_id": graph_id, "channel": channel},
+                timeout=self.REQUEST_TIMEOUT,
+            )
+            if isinstance(resp, dict) and "error" in resp:
+                raise RuntimeError(f"subscribe failed on {peer_node}: {resp['error']}")
+        except BaseException:
+            if not known:
+                self._drop_target(key, target_graph_id)
+            raise
         self._my_subs.setdefault((graph_id, channel), set()).add(peer_node)
 
     async def unsubscribe_remote(
@@ -109,7 +148,11 @@ class TerrariumBroadcastAdapter:
         peer_node: str,
         graph_id: str,
         channel: str,
+        target_graph_id: str | None = None,
     ) -> None:
+        """Stop feeding one local graph, and the subscription with the last one."""
+        if self._drop_target((peer_node, graph_id, channel), target_graph_id):
+            return
         try:
             await self._node.request(
                 to_node=peer_node,
@@ -138,13 +181,19 @@ class TerrariumBroadcastAdapter:
         peer_node: str,
         graph_id: str,
         channel: str,
+        target_graph_id: str,
     ) -> None:
-        """Ask ``proxy_node`` to subscribe itself to ``peer_node``."""
+        """Ask ``proxy_node`` to feed its ``target_graph_id`` from ``peer_node``."""
         resp = await self._node.request(
             to_node=proxy_node,
             namespace=self.NAMESPACE,
             type="proxy_subscribe",
-            body={"peer": peer_node, "graph_id": graph_id, "channel": channel},
+            body={
+                "peer": peer_node,
+                "graph_id": graph_id,
+                "channel": channel,
+                "target_graph_id": target_graph_id,
+            },
             timeout=self.REQUEST_TIMEOUT,
         )
         if isinstance(resp, dict) and "error" in resp:
@@ -158,13 +207,19 @@ class TerrariumBroadcastAdapter:
         peer_node: str,
         graph_id: str,
         channel: str,
+        target_graph_id: str,
     ) -> None:
         try:
             await self._node.request(
                 to_node=proxy_node,
                 namespace=self.NAMESPACE,
                 type="proxy_unsubscribe",
-                body={"peer": peer_node, "graph_id": graph_id, "channel": channel},
+                body={
+                    "peer": peer_node,
+                    "graph_id": graph_id,
+                    "channel": channel,
+                    "target_graph_id": target_graph_id,
+                },
                 timeout=self.REQUEST_TIMEOUT,
             )
         except Exception:
@@ -207,16 +262,22 @@ class TerrariumBroadcastAdapter:
                 # The proxy must subscribe itself so the peer records the
                 # receiving node, not the controller, as the subscriber.
                 await self.subscribe_remote(
-                    msg.body["peer"], msg.body["graph_id"], msg.body["channel"]
+                    msg.body["peer"],
+                    msg.body["graph_id"],
+                    msg.body["channel"],
+                    msg.body.get("target_graph_id"),
                 )
                 return {"subscribed": True}
             case "proxy_unsubscribe":
                 await self.unsubscribe_remote(
-                    msg.body["peer"], msg.body["graph_id"], msg.body["channel"]
+                    msg.body["peer"],
+                    msg.body["graph_id"],
+                    msg.body["channel"],
+                    msg.body.get("target_graph_id"),
                 )
                 return {"unsubscribed": True}
             case "inject":
-                return await self._op_inject(msg.body)
+                return await self._op_inject(msg.sender_node, msg.body)
             case _:
                 return {
                     "error": {
@@ -225,29 +286,47 @@ class TerrariumBroadcastAdapter:
                     }
                 }
 
-    async def _op_inject(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Replay a peer's send through the matching local channel.
+    def _local_channels(
+        self, sender_node: str, graph_id: str, channel: str
+    ) -> list[Any]:
+        """Return the local channels that subscribed to one peer graph's channel.
+
+        A subscribed graph that merged or split is followed through its creatures.
+        A subscription without a target counts only when one graph has the channel.
+        """
+        local: dict[str, Any] = {}
+        for gid, env in self._engine._environments.items():
+            registry = getattr(env, "shared_channels", None)
+            found = registry.get(channel) if registry is not None else None
+            if found is not None:
+                local[gid] = found
+        chosen: set[str] = set()
+        targets = self._targets.get((sender_node, graph_id, channel), {})
+        for target, members in targets.items():
+            if target in local:
+                chosen.add(target)
+            elif target is not None:
+                chosen.update(g for g in local if members & self._members(g))
+            elif len(local) == 1:
+                chosen.update(local)
+        return [local[gid] for gid in sorted(chosen)]
+
+    async def _op_inject(
+        self, sender_node: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Replay a peer's send through the local channels subscribed to it.
 
         Local listeners run normally; the injected marker prevents the
         persistence callback from forwarding the message again.
         """
         channel_name = body["channel"]
         message = body.get("message") or {}
-        # The transmitted graph ID belongs to the sender and differs from the
-        # receiver's graph ID. Channel names are cluster-unique, so search local
-        # graphs by name and use the first match.
-        channel = None
-        for env in self._engine._environments.values():
-            registry = getattr(env, "shared_channels", None)
-            if registry is None:
-                continue
-            candidate = registry.get(channel_name)
-            if candidate is not None:
-                channel = candidate
-                break
-        if channel is None:
+        channels = self._local_channels(
+            sender_node, body.get("graph_id", ""), channel_name
+        )
+        if not channels:
             raise KeyError(
-                f"channel {channel_name!r} not in any local graph on this node"
+                f"no graph on this node subscribed to channel {channel_name!r}"
             )
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
@@ -260,16 +339,17 @@ class TerrariumBroadcastAdapter:
         else:
             stamped = datetime.now()
         msg_id = message.get("message_id") or ""
-        msg = ChannelMessage(
-            sender=message.get("sender", ""),
-            content=message.get("content", ""),
-            timestamp=stamped,
-            sender_id=message.get("sender_id"),
-        )
-        if msg_id:
-            msg.message_id = msg_id
-        msg._injected = True  # type: ignore[attr-defined]
-        await channel.send(msg)
+        for channel in channels:
+            msg = ChannelMessage(
+                sender=message.get("sender", ""),
+                content=message.get("content", ""),
+                timestamp=stamped,
+                sender_id=message.get("sender_id"),
+            )
+            if msg_id:
+                msg.message_id = msg_id
+            msg._injected = True  # type: ignore[attr-defined]
+            await channel.send(msg)
         return {"injected": True}
 
 

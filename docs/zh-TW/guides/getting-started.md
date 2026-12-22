@@ -17,12 +17,31 @@ KohakuTerrarium 提供核心框架，以及可重用的生物／外掛套件安�
 
 ## 1. 安裝
 
-### 從 PyPI 安裝（建議）
+### 一行指令安裝（建議）
+
+一行指令，只裝給目前的使用者，不需要系統管理員權限，也不需要先裝 Python（下載約 200 MB，占用約 800 MB 磁碟空間）：
+
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](../../en/guides/terminal-commands.md)。
+
+目前提供 Linux x64 / arm64（需要 glibc 2.34 以上：Debian 12、Ubuntu 22.04、RHEL 9 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
+
+### 用 pip 安裝（要在自己的 Python 程式裡使用 KT）
+
+要把 KohakuTerrarium 當 Python 函式庫用，或已經有自己管理的環境？用 pip 安裝（建議 Python 3.12 以上；CI 驗證 3.12+，3.10 與 3.11 屬於 best-effort 支援）：
 
 ```bash
 pip install kohakuterrarium
-# 或安裝選用 browser/demo/heavy-embedding 依賴
-pip install "kohakuterrarium[full]"
+# 選用附加：pip install "kohakuterrarium[full]"；kt-ui 終端介面："kohakuterrarium[ktui]"
 ```
 
 這會提供 `kt` 指令。請確認：

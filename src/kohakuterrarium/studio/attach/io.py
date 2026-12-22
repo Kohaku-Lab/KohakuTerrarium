@@ -30,6 +30,7 @@ from kohakuterrarium.studio.attach.input_ops import (
     addressed_name,
 )
 from kohakuterrarium.studio.attach.io_cluster import attach_io_cluster
+from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
     apply_client_hello,
@@ -294,18 +295,7 @@ async def attach_io(
             except KeyError:
                 # A stale cluster view degrades to a single-worker attachment.
                 pass
-        # Service lookup locates remote creatures when no host-local instance exists.
-        info = await service.get_creature_info(creature_id)
-        if info is None:
-            # Client routes may carry a display name, while direct service lookup is
-            # ID-only; the cluster-wide listing supplies the equivalent name lookup.
-            try:
-                for candidate in await service.list_creatures():
-                    if candidate.name == creature_id:
-                        info = candidate
-                        break
-            except Exception:  # pragma: no cover - remote listing failure is handled
-                info = None
+        info = await find_session_creature(service, session_id, creature_id)
         if info is None:
             raise KeyError(creature_id)
         await _attach_io_remote(websocket, service, info, session_id)

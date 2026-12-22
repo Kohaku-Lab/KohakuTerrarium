@@ -176,6 +176,19 @@ subagents:
 
 新配置优先使用显式的 `plugins: [{name: budget, options: ...}]` 加 `default_plugins: ["auto-compact"]`。只有在你想让父代理和子代理共享同一个全局上限时，才使用 `max_iterations`。
 
+## 父代理的策略
+
+每个子代理都遵循父代理正在运行的授权策略：内置与自定义子代理、上下文 fork 与 `/btw`、交互式子代理，以及由插件或斜杠命令启动的子代理。内置的 `sandbox` 与 `permgate` 就是这类策略。它们在每次工具调用时、在子代理自己的插件处理之后即时检查；子代理自己的插件照常生效，只能再加限制。父代理的预算、上下文 hook 与生命周期 hook 不共享。
+
+父代理启用 `permgate` 时：
+
+- 问题出现在父代理自己的问题出现的地方，并写明是哪个子代理：`Allow tool: write? (sub-agent worker)`。
+- 用户已在父代理上选了「Always allow」的工具不会再问。在子代理的问题上选「Always allow in this run」只对那一次运行有效，不影响父代理或其他子代理。
+- 后台子代理等待回答时，父代理继续工作。没人回答时，它会一直等到 `timeout_s` 到期（该调用被拒绝）、它自己的 `timeout` 结束运行，或任务被停止。没有人能回答的环境请设置 `timeout_s` 或 `allowlist`。
+- `default_plugins` 里的 `permgate` 只留在父代理；子代理遵循父代理的那一个，不会得到自己的副本。
+
+如果提问期间父代理的策略或其选项有变动，该调用会被阻止，可以重试。自定义插件用 `inherit_fork_policy = True` 加入，见[子代理的授权策略](../reference/plugin-hooks.md#子代理的授权策略)。这些是针对已知工具的授权检查，不是能约束任意自定义工具代码的操作系统沙箱。
+
 ## 子代理自动压缩
 
 子代理也可以有自己的压缩配置：
