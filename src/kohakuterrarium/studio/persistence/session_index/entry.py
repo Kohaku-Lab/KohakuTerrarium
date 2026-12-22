@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
@@ -83,6 +84,8 @@ class SessionIndexEntry:
     lifecycle: dict = field(default_factory=dict)
     pwd_change_pending: bool = False
     pwd_change_error: dict | None = None
+    # A row without it reads like a session without owners, so no rebuild is due.
+    owners: list[str] = field(default_factory=list)
 
     _search_rowid: int = 0
 
@@ -165,6 +168,7 @@ class SessionIndexEntry:
             lifecycle=dict(run_state.read_lifecycle(meta)),
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
+            owners=owners_of(meta),
         )
 
     @classmethod
@@ -211,6 +215,7 @@ class SessionIndexEntry:
             "lifecycle",
             "pwd_change_pending",
             "pwd_change_error",
+            "owners",
             "_search_rowid",
         ):
             if f in d:
