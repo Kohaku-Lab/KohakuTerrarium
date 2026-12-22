@@ -37,6 +37,7 @@ end — mirroring the REST+WS call sequences the Vue frontend
 import asyncio
 import base64
 import os
+import shutil
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -2572,11 +2573,19 @@ terrarium:
         # store was minted during the resume rebuild.
         assert sorted(f.name for f in session_dir.glob("*.kohakutr")) == files_before
 
-        # Tear down: stop the resumed instance, delete the saved file.
+        # Tear down: stop the resumed instance, then delete the saved session
+        # as an upgrade leaves it: a bare file plus a used ``.v3`` archive.
         resp = client.delete(f"/api/sessions/active/{live_id}")
         assert resp.status_code == 200
+        bare = session_dir / f"{terra_b}.kohakutr"
+        upgraded = session_dir / f"{terra_b}.kohakutr.v3"
+        shutil.copyfile(bare, upgraded)
+        SessionStore(upgraded, writer_lock=True).close(update_status=False)
+        assert (session_dir / f"{terra_b}.kohakutr.v3.lock").exists()
         resp = client.delete(f"/api/sessions/{terra_b}")
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.text
+        assert not bare.exists() and not upgraded.exists()
+        assert client.delete(f"/api/sessions/{terra_b}").status_code == 404
 
         quarantined_path = session_dir / "quarantined.kohakutr"
         quarantined = SessionStore(quarantined_path)
