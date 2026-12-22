@@ -137,6 +137,7 @@ import { appendDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktop
 import { useI18n } from "@/utils/i18n"
 import { terrariumAPI, agentAPI } from "@/utils/api"
 import { buildMessageParts, formatBytes, MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES } from "@/utils/chatAttachments"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { shouldSendOnEnter } from "@/utils/chatInput"
 import { handleSlashKeydown } from "@kohakuterrarium/chat-ui"
@@ -172,6 +173,7 @@ useDesktopFileDrop(bubbleEl, {
   },
 })
 const attachments = ref([])
+registerUnsaved("attachments", () => attachments.value.length > 0)
 const queueExpanded = ref(false)
 const dragOver = ref(false)
 let fileDragDepth = 0

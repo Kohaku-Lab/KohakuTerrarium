@@ -205,6 +205,7 @@ body {
 
 #app {
   height: 100%;
+  padding-top: var(--kt-top-bar, 0px); /* the update bar, while it shows */
   overflow: hidden;
 }
 

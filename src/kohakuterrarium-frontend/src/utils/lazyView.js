@@ -3,10 +3,13 @@
  *
  * `lazyView` wraps a dynamic import. `prefetchViews` loads every one while the
  * page is idle, so a view opened later draws at once, as if it had been part
- * of the first load. `loadView` loads one now.
+ * of the first load. `loadView` loads one now. A view that cannot load says so.
  */
 
 import { defineAsyncComponent } from "vue"
+
+import MissingPart from "@/components/chrome/update/MissingPart.vue"
+import { partFailed } from "@/utils/pageVersion/pageVersion"
 
 const RETRY_MS = 1000
 const RETRIES = 3
@@ -22,8 +25,9 @@ const views = []
 export function lazyView(loader, { prefetch = true } = {}) {
   const view = defineAsyncComponent({
     loader: async () => (await loader()).default,
-    onError(error, retry, fail, attempts) {
-      if (attempts > RETRIES) fail(error)
+    errorComponent: MissingPart,
+    async onError(error, retry, fail, attempts) {
+      if ((await partFailed()) || attempts > RETRIES) fail(error)
       else setTimeout(retry, RETRY_MS * attempts)
     },
   })
