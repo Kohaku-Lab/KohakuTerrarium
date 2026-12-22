@@ -405,14 +405,17 @@ body {
   .chat-msg-actions {
     gap: 22px;
   }
-  .code-header > button {
-    flex-shrink: 0;
+  .md-content .code-header {
+    flex-wrap: wrap;
+    row-gap: 0.35em;
+    justify-content: flex-end;
     white-space: nowrap;
   }
-  .code-header > .code-lang {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .md-content .code-lang {
+    margin-right: auto;
+  }
+  .md-content .code-pin-btn {
+    margin-left: 0;
   }
 }
 
