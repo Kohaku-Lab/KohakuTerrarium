@@ -44,7 +44,7 @@ export default {
   "common.back": "Back",
   "resumeImages.title": "Historical images unavailable",
   "resumeImages.summary":
-    "{total} unavailable references: {files} original files and {artifacts} session artifacts. {repairable} can be replaced with notes.",
+    "{total} unavailable references: {files} original files and {artifacts} session copies. {repairable} can be replaced with notes.",
   "resumeImages.worker": "Checked on worker: {node}",
   "resumeImages.turn": "Turn {turn_index}",
   "resumeImages.more": "{count} more not shown.",
@@ -228,9 +228,8 @@ export default {
   "sessions.workdirHistory": "View history only",
   "sessions.workdirSet": "Working directory set: {path}",
   "sessions.workdirSetFailed": "Failed to set working directory: {message}",
-  "sessions.deleteConfirm":
-    'Delete session data for "{name}"? Generated artifacts will be retained.',
-  "sessions.deleted": "Session deleted; generated artifacts retained",
+  "sessions.deleteConfirm": 'Delete session data for "{name}"? Generated files will be kept.',
+  "sessions.deleted": "Session deleted; generated files kept",
   "sessions.deleteFailed": "Failed to delete: {message}",
   "sessions.buildEmbeddings": "Build embeddings",
   "sessions.rebuildEmbeddings": "Rebuild embeddings",
@@ -951,7 +950,7 @@ export default {
   "layout.panelDesc.creatureState":
     "Drives, scratchpad, memory search, and compaction for the focused creature.",
   "layout.panelDesc.creatures": "Graph members and channels for a multi-creature session.",
-  "layout.panelDesc.canvas": "Images and artifacts the creature produced.",
+  "layout.panelDesc.canvas": "Pages and images the creature made.",
   "layout.panelDesc.debug": "Runtime logs and diagnostics.",
   "layout.panelDesc.terminal": "A terminal in the creature's working directory.",
   "layout.panelDesc.modules": "Tools, plugins, triggers, and other runtime modules.",
@@ -1769,7 +1768,7 @@ export default {
   "shell.stats.system": "System",
   "shell.stats.uiVersion": "UI version",
   "shell.stats.loading": "Loading…",
-  "chat.tool.savedArtifacts": "Saved artifacts",
+  "chat.tool.savedArtifacts": "Saved files",
   "shell.stats.liveThroughput": "Live throughput",
   "shell.stats.liveThroughputCaveat": "last 5 min · per minute",
   "shell.stats.llmCalls": "LLM calls",

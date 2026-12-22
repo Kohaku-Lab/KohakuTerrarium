@@ -50,6 +50,57 @@ const legacyConfirm = {
   },
 }
 
+describe("chat store: pearl versions", () => {
+  const made = (id, extra = {}) => ({
+    type: "pearl_version",
+    source: "main",
+    pearl_id: "w1",
+    version_id: id,
+    kind: "page",
+    title: "Plan",
+    surface: "canvas",
+    change: { kind: "made" },
+    ...extra,
+  })
+
+  it("adds one card per version and marks the list as changed each time", () => {
+    const { chat } = store()
+    chat._onMessage(made("v1"))
+    chat._onMessage(made("v1"))
+    chat._onMessage(made("v2", { change: { kind: "edited", edits: 2 } }))
+    const cards = chat.messagesByTab.main.filter((m) => m.role === "pearl")
+    expect(cards.map((m) => [m.pearlId, m.versionId, m.change.kind])).toEqual([
+      ["w1", "v1", "made"],
+      ["w1", "v2", "edited"],
+    ])
+    expect(chat.pearlRevisionByTab.main).toBe(3)
+  })
+
+  it("adds no card for a branch that is not on view, but still re-reads the list", () => {
+    const { chat } = store()
+    chat._browsedBranchByTab = { main: true }
+    chat.branchViewByTab = { main: { 2: 1 } }
+    const matches = vi.spyOn(chat, "_frameMatchesViewedBranch").mockReturnValue(false)
+    chat._onMessage(made("v3", { turn_index: 2, branch_id: 2 }))
+    expect(matches).toHaveBeenCalled()
+    expect(chat.messagesByTab.main).toEqual([])
+    expect(chat.pearlRevisionByTab.main).toBe(1)
+  })
+
+  it("replays the cards from history with the same ids", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { ...made("v1"), event_id: 1, turn_index: 1, branch_id: 1, ts: 5 },
+        { ...made(""), event_id: 2, turn_index: 1, branch_id: 1 },
+      ],
+    )
+    const cards = messages.filter((m) => m.role === "pearl")
+    expect(cards.map((m) => m.id)).toEqual(["pearl_v1"])
+    expect(cards[0].timestamp).toBe(new Date(5000).toISOString())
+  })
+})
+
 describe("chat store: legacy kinds as widget frames", () => {
   it("renders a legacy widget as a ui_event message with the spec as payload", () => {
     const { chat } = store()

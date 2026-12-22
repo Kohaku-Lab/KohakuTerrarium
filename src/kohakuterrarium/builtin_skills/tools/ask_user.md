@@ -14,7 +14,10 @@ Puts a question to the user and blocks until they answer.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | question | string | yes | What to ask |
+| placeholder | string | no | Hint text inside the empty input box |
+| multiline | boolean | no | Offer a multi-line box for a longer answer |
 | timeout_s | number | no | Bound the wait; unset waits indefinitely |
+| surface | string | no | `chat` (default) or `modal` |
 
 ## Behavior
 

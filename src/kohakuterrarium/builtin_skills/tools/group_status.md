@@ -14,6 +14,8 @@ Reports the current graph as the engine sees it.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | include_history | boolean | no | Include recent channel traffic |
+| history_limit | integer | no | Recent messages per channel with that history, default 10 |
+| include_spawnable | boolean | no | List the creatures `group_add_node` can spawn, default true |
 
 ## Behavior
 

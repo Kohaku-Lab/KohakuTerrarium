@@ -6,11 +6,14 @@ helpers transform service link state and caller-provided metadata without owning
 session lifecycle state.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.utils.logging import get_logger
@@ -222,7 +225,10 @@ async def refresh_cluster_creatures_live(
 
 
 def persist_cluster_members_to_mirror(
-    service: "TerrariumService", session_id: str, mirror_dir: Path
+    service: "TerrariumService",
+    session_id: str,
+    mirror_dir: Path,
+    saved_paths: Mapping[str, Path] | None = None,
 ) -> None:
     """Persist cluster membership into each host-side mirror store.
 
@@ -236,7 +242,8 @@ def persist_cluster_members_to_mirror(
     Snapshot the cluster's ``(node, sid)`` pairs into each member's
     host-side mirror :class:`SessionStore` meta under the
     ``cluster_members`` key. The persistence resume route reads this
-    on resume to drive a multi-worker push.
+    on resume to drive a multi-worker push. ``saved_paths`` gives the file
+    of each member that was resumed from one; membership names those sessions.
 
     Best-effort: any exception is swallowed (logged at debug) so a
     persistence failure cannot wedge ``stop_session``. The mirror
@@ -261,14 +268,25 @@ def persist_cluster_members_to_mirror(
                     queue.append(gid)
     if len(members) < 2:
         return
-    payload = [{"sid": sid, "on_node": node} for sid, node in sorted(members.items())]
     if not mirror_dir.is_dir():
         return
-    member_paths = [
-        (sid, mirror_dir / f"{sid}.kohakutr")
+    resumed = {
+        sid: path
+        for sid, path in (saved_paths or {}).items()
+        if sid in members and path.exists()
+    }
+    files = {
+        sid: resumed.get(sid) or mirror_dir / f"{sid}.kohakutr"
         for sid in sorted(members)
-        if (mirror_dir / f"{sid}.kohakutr").exists()
+    }
+    payload = [
+        {
+            "sid": _saved_id(resumed[sid]) if sid in resumed else sid,
+            "on_node": members[sid],
+        }
+        for sid in files
     ]
+    member_paths = [(sid, path) for sid, path in files.items() if path.exists()]
     canonical_conversation_id = ""
     for _sid, path in member_paths:
         try:
@@ -307,6 +325,12 @@ def persist_cluster_members_to_mirror(
                 error=str(e),
                 exc_info=True,
             )
+
+
+def _saved_id(path: Path) -> str:
+    """The session id a saved file records, which its file name may not match."""
+    recorded = read_session_meta(path).get("session_id")
+    return str(recorded or normalize_session_stem(path))
 
 
 __all__ = [

@@ -7,6 +7,7 @@
 import { mount } from "@vue/test-utils"
 import { defineComponent, h, reactive, ref } from "vue"
 
+import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 
 export const PHONE_INSTANCE = {
@@ -61,6 +62,7 @@ export function mountInSession(
         }),
       )
       ctx.setTab(tab)
+      provideSessionCanvas(ctx, { phone: ctx.phone || ref(true) })
       return () => h(component, props)
     },
   })

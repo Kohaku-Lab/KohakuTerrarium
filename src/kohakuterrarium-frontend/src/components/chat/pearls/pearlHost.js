@@ -1,0 +1,16 @@
+/**
+ * What a layout with a canvas gives the chat's pearl cards: `{store, creatureOf(tab),
+ * open(creature, pearlId, versionId)}`. Without one, pearl versions draw no card.
+ */
+
+import { inject, provide } from "vue"
+
+const PEARL_HOST_KEY = Symbol("kt-pearls")
+
+export function providePearlHost(host) {
+  provide(PEARL_HOST_KEY, host)
+}
+
+export function usePearlHost() {
+  return inject(PEARL_HOST_KEY, null)
+}

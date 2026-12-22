@@ -814,7 +814,7 @@ export default {
   "layout.panelDesc.settings": "依實例的設定。",
   "layout.panelDesc.creatureState": "聚焦生物的驅動、草稿區、記憶搜尋與壓縮。",
   "layout.panelDesc.creatures": "多生物工作階段的圖成員與頻道。",
-  "layout.panelDesc.canvas": "生物產生的圖片與產物。",
+  "layout.panelDesc.canvas": "生物做的網頁和圖片。",
   "layout.panelDesc.debug": "執行期日誌與診斷。",
   "layout.panelDesc.terminal": "位於生物工作目錄的終端機。",
   "layout.panelDesc.modules": "工具、外掛、觸發器等執行期模組。",

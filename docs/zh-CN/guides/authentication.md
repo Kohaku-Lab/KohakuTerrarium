@@ -143,11 +143,22 @@ kt admin set-admin-token
 
 带隔离会话、UI 偏好和 API 令牌的按用户账户。
 
+> **lab-host 模式不隔离用户。** 如果主机在已连接的 worker 上运行 creature
+> （``kt serve start --mode lab-host``），账户只决定谁可以登录。每个已登录的用户都能查看、
+> 读取、控制和删除主机及其 worker 上的**所有**会话，并在其中打开终端。在这样的主机上，
+> 只把账户给可以互相看到工作内容的人。在此模式下启用账户时，服务器启动时会记录一条警告。
+
 ```toml
 [auth]
 multi_user = "required"           # 每个 /api/* 都需要登录
 registration = "invite_only"
 ```
+
+使用 ``required`` 时，无论服务器以哪种模式运行，每个 ``/api/*`` 请求和每个
+``/ws/*`` 连接都需要登录。未登录时返回 401 和 ``X-Auth-Required: user``。例外是
+``/api/auth/capabilities``、``login``、``logout``、``register``，以及软件包带签名的
+UI 文件。带管理员令牌的请求访问主机级路由时不需要登录，但列出、对话或控制会话仍需登录。worker 用 lab 令牌加入，
+不使用账户。使用 ``optional`` 时，匿名调用者也可以使用主机。
 
 三种注册模式：
 
@@ -240,7 +251,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 |---|---|
 | 局域网邻居扫描端口并调用 API | L2 |
 | 室友使用共享主机改你的 LLM 配置文件 | L3 或 L4 |
-| 两位家庭成员的对话历史互相污染 | L4 |
+| 两位家庭成员的对话历史互相污染 | L4，但 lab-host 模式除外 |
 | URL 中的令牌通过 referer / 代理日志泄漏 | WS 子协议认证 |
 
 身份验证**不**防御：

@@ -466,6 +466,26 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 ---
 
+### 珍珠：creature 做出來的東西，帶版本
+
+珍珠是 creature 做的網頁（`show_app`）或圖片（`canvas_image`）。每次改動都是一個
+版本，保存在工作階段裡。基礎路徑是
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。creature 沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 creature 目前選取的分支。 |
+| `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
+
+版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
+（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
+`replaced`、`updated`、`data` 或 `restored`）。未知版本回傳 `404`。每有新版本，
+已連線的用戶端會收到一個 `pearl_version` 訊框。
+
+---
+
 ## 專案 (Projects)
 
 專案是某個節點上的一個工作資料夾。工作階段屬於最深的那個專案：專案資料夾等於工作

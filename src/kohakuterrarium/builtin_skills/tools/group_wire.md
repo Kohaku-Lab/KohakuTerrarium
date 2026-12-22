@@ -19,6 +19,9 @@ another automatically.
 | to | string | on add | Recipient creature name or id |
 | edge_id | string | on remove | Edge returned by `add` |
 | with_content | boolean | no | Default true; false sends a lifecycle ping only |
+| prompt | string | no | Template the receiver sees around the content |
+| prompt_format | string | no | `simple` (default) or `jinja` |
+| allow_self_trigger | boolean | no | Let a creature wire to itself; default false |
 
 ## Behavior
 

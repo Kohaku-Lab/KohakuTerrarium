@@ -27,7 +27,7 @@ from collections import Counter
 from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable, TYPE_CHECKING
+from typing import Any, Awaitable, Callable, TYPE_CHECKING
 
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import Creature, build_creature
@@ -62,6 +62,7 @@ async def apply_recipe(
     created_ids: list[str] | None = None,
     transaction=None,
     io: str = "config",
+    before_start: Callable[[GraphTopology], Awaitable[None]] | None = None,
 ) -> GraphTopology:
     """Load a terrarium recipe into ``engine`` and return the resulting
     :class:`GraphTopology`.
@@ -74,7 +75,8 @@ async def apply_recipe(
     When ``created_ids`` is provided, each creature's final id is appended
     to it as the add succeeds, so a caller that fails mid-recipe can roll
     back exactly the creatures this call created — never one a concurrent
-    task added meanwhile.
+    task added meanwhile. ``before_start`` runs once the members are wired,
+    also when ``start`` is false.
     """
     if io not in {"config", "none", "headless"}:
         raise ValueError("Recipe io must be 'config', 'none', or 'headless'")
@@ -117,6 +119,7 @@ async def apply_recipe(
                 use_default_builder=use_default_builder,
                 created_ids=created_ids,
                 transaction=transaction,
+                before_start=before_start,
             )
 
 

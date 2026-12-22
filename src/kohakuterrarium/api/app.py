@@ -19,6 +19,7 @@ from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boo
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
+from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -146,6 +147,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     modules as sessions_creatures_modules,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pearls as sessions_creatures_pearls,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -202,6 +206,12 @@ async def lifespan(app: FastAPI):
     mirror_writer = None
 
     if lab_mode == "lab-host":
+        if app.state.auth_config.multi_user_enabled:
+            logger.warning(
+                "User accounts do not separate users in lab-host mode: every "
+                "signed-in user can see and control all sessions on this host",
+                multi_user=app.state.auth_config.multi_user,
+            )
         from kohakuterrarium.laboratory import HostConfig
         from kohakuterrarium.laboratory._internal.host import HostEngine
         from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -586,6 +596,10 @@ def create_app(
         allow_headers=["*"],
     )
 
+    # L4 — login gate (no-op unless accounts are ``required``). It runs after the
+    # host token, which guards the host before anything looks at accounts.
+    app.add_middleware(UserLoginMiddleware)
+
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     # Added AFTER CORS so the preflight short-circuits inside CORS
     # without ever hitting the auth check (preflights don't carry
@@ -895,6 +909,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_pearls.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]

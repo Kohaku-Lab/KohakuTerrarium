@@ -1,10 +1,8 @@
 """Expose a Terrarium engine through the ``terrarium.runtime`` namespace."""
 
-import uuid
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
@@ -25,35 +23,14 @@ from kohakuterrarium.terrarium.creature.changes import (
 )
 from kohakuterrarium.terrarium.creature.ops import (
     agent_command_inventory,
-    agent_env,
     agent_execute_command,
-    agent_get_module_options,
-    agent_get_native_tool_options,
-    agent_list_modules,
-    agent_list_plugins,
-    agent_native_tool_inventory,
-    agent_patch_scratchpad,
-    agent_scratchpad,
-    agent_set_module_options,
-    agent_set_native_tool_options,
-    agent_set_working_dir,
-    agent_system_prompt,
-    agent_toggle_module,
-    agent_toggle_plugin,
-    agent_triggers,
-    agent_working_dir,
-    attach_policies_for,
-    build_runtime_graph_snapshot_for,
-    chat_branches_for,
-    chat_history_for,
-    session_attach_policies_for,
-    wire_creature_on_engine,
 )
+from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
 from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shielded
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.pearls import pack_pearl_content
 from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
-    _completed_branch_result,
     _normalize_command_args,
     creature_to_info,
 )
@@ -71,20 +48,6 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 
 logger = get_logger(__name__)
-
-
-def _channel_message_to_dict(m: Any) -> dict[str, Any]:
-    """Serialize a channel message for the history wire response."""
-    ts = getattr(m, "timestamp", None)
-    ts_str = ts.isoformat() if hasattr(ts, "isoformat") else str(ts or "")
-    return {
-        "message_id": getattr(m, "message_id", ""),
-        "sender": getattr(m, "sender", ""),
-        "sender_id": getattr(m, "sender_id", None),
-        "content": getattr(m, "content", ""),
-        "channel": getattr(m, "channel", None),
-        "timestamp": ts_str,
-    }
 
 
 class _NotHostedHere(KeyError):
@@ -118,8 +81,7 @@ class TerrariumRuntimeAdapter:
         self._session_attacher = session_attacher
         # Workers prewarm remote identity before constructing LLM providers.
         self._identity_cache = identity_cache
-        # Defer Drive service construction until a Drive verb is received.
-        self._drive_service: LocalTerrariumService | None = None
+        self._service: LocalTerrariumService | None = None
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info(
             "lab adapter registered",
@@ -158,7 +120,7 @@ class TerrariumRuntimeAdapter:
                 error["code"] = e.code
                 error["data"] = e.data
             return {"error": error}
-        except ValueError as e:
+        except (ValueError, GraphIdentityError) as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.runtime handler failed: %s", msg.type)
@@ -243,17 +205,16 @@ class TerrariumRuntimeAdapter:
         set_remote_preset(provider, name_part, preset)
 
     def _local_service(self) -> LocalTerrariumService:
-        """Return the adapter's lazily constructed local Drive service."""
-        if self._drive_service is None:
-            self._drive_service = LocalTerrariumService(
-                self._engine, node_id=self._node_id
-            )
-        return self._drive_service
+        """The in-process service over this engine, built on first use."""
+        if self._service is None:
+            self._service = LocalTerrariumService(self._engine, node_id=self._node_id)
+        return self._service
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
+        service = self._local_service()
         # Drive dispatch preserves typed errors before generic mapping applies.
         if is_drive_verb(msg.type):
-            return await handle_drive_request(self._local_service(), msg)
+            return await handle_drive_request(service, msg)
         match msg.type:
             case "node_id":
                 # Client IDs may be assigned after adapter construction.
@@ -434,39 +395,19 @@ class TerrariumRuntimeAdapter:
                 return {"delta": pack_topology_delta(delta)}
 
             case "channel_history":
-                graph_id = msg.body["graph_id"]
-                name = msg.body["name"]
-                limit = msg.body.get("limit")
-                env = self._engine._environments.get(graph_id)
-                if env is None:
-                    raise KeyError(f"graph {graph_id!r} not found")
-                ch = env.shared_channels.get(name)
-                if ch is None:
-                    raise KeyError(f"channel {name!r} not in graph {graph_id!r}")
-                messages = list(getattr(ch, "history", []) or [])
-                if isinstance(limit, int) and limit >= 0:
-                    messages = messages[-limit:]
-                return {"messages": [_channel_message_to_dict(m) for m in messages]}
+                history = await service.channel_history(
+                    msg.body["graph_id"], msg.body["name"], limit=msg.body.get("limit")
+                )
+                return {"messages": history}
 
             case "send_channel_message":
-                graph_id = msg.body["graph_id"]
-                name = msg.body["name"]
-                env = self._engine._environments.get(graph_id)
-                if env is None:
-                    raise KeyError(f"graph {graph_id!r} not found")
-                ch = env.shared_channels.get(name)
-                if ch is None:
-                    available = env.shared_channels.list_channels()
-                    raise ValueError(
-                        f"Channel {name!r} not found. Available: {available}"
-                    )
-                content = unpack_content(msg.body["content"])
-                cm = ChannelMessage(
+                message_id = await service.send_channel_message(
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    unpack_content(msg.body["content"]),
                     sender=msg.body.get("sender", "human"),
-                    content=content,
                 )
-                await ch.send(cm)
-                return {"message_id": cm.message_id}
+                return {"message_id": message_id}
 
             case "connect":
                 result = await self._engine.connect(
@@ -487,9 +428,9 @@ class TerrariumRuntimeAdapter:
             case "inject_input":
                 # Validate routing before injection to prevent retries duplicating input.
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                await self._engine.wake(creature)
-                await creature.inject_input(
+                self._require_hosted(cid)
+                await service.inject_input(
+                    cid,
                     unpack_content(msg.body["message"]),
                     source=msg.body.get("source", "chat"),
                 )
@@ -498,54 +439,50 @@ class TerrariumRuntimeAdapter:
             # Hosted checks let the controller repair stale home-node routing.
             case "interrupt":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                await creature.agent.interrupt_and_wait()
+                self._require_hosted(cid)
+                await service.interrupt(cid)
                 return {}
 
             case "list_jobs":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                agent = creature.agent
-                jobs = [j.to_dict() for j in agent.executor.get_running_jobs()]
-                jobs.extend(
-                    j.to_dict() for j in agent.subagent_manager.get_running_jobs()
-                )
-                return {"jobs": jobs}
+                self._require_hosted(cid)
+                return {"jobs": await service.list_jobs(cid)}
 
             case "stop_job":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                agent = creature.agent
-                job_id = msg.body["job_id"]
-                if agent._interrupt_direct_job(job_id):
-                    return {"cancelled": True}
-                if await agent.executor.cancel(job_id):
-                    return {"cancelled": True}
-                cancelled = await agent.subagent_manager.cancel(job_id)
+                self._require_hosted(cid)
+                cancelled = await service.stop_job(cid, msg.body["job_id"])
                 return {"cancelled": bool(cancelled)}
 
             case "promote_job":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                agent = creature.agent
-                ok = bool(agent._promote_handle(msg.body["job_id"]))
-                return {"promoted": ok}
+                self._require_hosted(cid)
+                return {"promoted": await service.promote_job(cid, msg.body["job_id"])}
 
             case "capture_context":
                 creature = self._require_hosted(msg.body["creature_id"])
                 return creature.capture_context().to_dict()
 
-            case "read_subagent_conversation" | "send_to_subagent":
+            case (
+                "read_subagent_conversation"
+                | "send_to_subagent"
+                | "list_pearls"
+                | "read_pearl_version"
+                | "read_pearl_content"
+                | "restore_pearl"
+            ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")
                 self._require_hosted(cid)
-                service = LocalTerrariumService(self._engine)
-                return await getattr(service, msg.type)(cid, **body)
+                result = await getattr(service, msg.type)(cid, **body)
+                if msg.type == "read_pearl_content":
+                    return pack_pearl_content(result)
+                return result
 
             case "chat_history":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                return {"history": chat_history_for(self._engine, cid)}
+                return {"history": await service.chat_history(cid)}
 
             case (
                 "chat_history_detail"
@@ -554,7 +491,6 @@ class TerrariumRuntimeAdapter:
                 | "channel_history_detail"
             ):
                 body = dict(msg.body)
-                service = LocalTerrariumService(self._engine)
                 if msg.type in ("chat_history_page", "chat_history_detail"):
                     cid = body.pop("creature_id")
                     self._require_hosted(cid)
@@ -568,96 +504,82 @@ class TerrariumRuntimeAdapter:
             case "chat_branches":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                return {"branches": await chat_branches_for(self._engine, cid)}
+                return {"branches": await service.chat_branches(cid)}
 
             case "regenerate":
-                agent = self._require_hosted(msg.body["creature_id"]).agent
-                request_id = msg.body.get("request_id") or uuid.uuid4().hex
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
                 raw_target = msg.body.get("target")
-                target = UserMessageSelector(**raw_target) if raw_target else None
-                kwargs = {
-                    "turn_index": msg.body.get("turn_index"),
-                    "branch_view": msg.body.get("branch_view"),
-                    "request_id": request_id,
-                    "on_busy": msg.body.get("on_busy", "reject"),
-                }
-                if target is not None:
-                    kwargs["target"] = target
-                await agent.regenerate_last_response(**kwargs)
-                return _completed_branch_result(agent, request_id)
+                return await service.regenerate(
+                    cid,
+                    turn_index=msg.body.get("turn_index"),
+                    branch_view=msg.body.get("branch_view"),
+                    request_id=msg.body.get("request_id"),
+                    target=UserMessageSelector(**raw_target) if raw_target else None,
+                    on_busy=msg.body.get("on_busy", "reject"),
+                )
 
             case "edit_message":
-                agent = self._require_hosted(msg.body["creature_id"]).agent
-                request_id = msg.body.get("request_id") or uuid.uuid4().hex
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
                 raw_target = msg.body.get("target")
-                target = UserMessageSelector(**raw_target) if raw_target else None
-                kwargs = {
-                    "turn_index": msg.body.get("turn_index"),
-                    "user_position": msg.body.get("user_position"),
-                    "branch_view": msg.body.get("branch_view"),
-                    "request_id": request_id,
-                    "on_busy": msg.body.get("on_busy", "reject"),
-                }
-                if target is not None:
-                    kwargs["target"] = target
-                ok = await agent.edit_and_rerun(
+                return await service.edit_message(
+                    cid,
                     msg.body["msg_idx"],
                     unpack_content(msg.body["content"]),
-                    **kwargs,
+                    turn_index=msg.body.get("turn_index"),
+                    user_position=msg.body.get("user_position"),
+                    branch_view=msg.body.get("branch_view"),
+                    request_id=msg.body.get("request_id"),
+                    target=UserMessageSelector(**raw_target) if raw_target else None,
+                    on_busy=msg.body.get("on_busy", "reject"),
                 )
-                if not ok:
-                    raise ValueError(f"message {msg.body['msg_idx']} cannot be edited")
-                return _completed_branch_result(agent, request_id)
 
             case "rewind":
-                await self._require_hosted(msg.body["creature_id"]).agent.rewind_to(
-                    msg.body["msg_idx"]
-                )
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                await service.rewind(cid, msg.body["msg_idx"])
                 return {}
 
             case "get_scratchpad":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"scratchpad": agent_scratchpad(creature.agent)}
+                self._require_hosted(cid)
+                return {"scratchpad": await service.get_scratchpad(cid)}
 
             case "patch_scratchpad":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
+                self._require_hosted(cid)
                 return {
-                    "scratchpad": agent_patch_scratchpad(
-                        creature.agent, msg.body["updates"]
+                    "scratchpad": await service.patch_scratchpad(
+                        cid, msg.body["updates"]
                     )
                 }
 
             case "list_triggers":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"triggers": agent_triggers(creature.agent)}
+                self._require_hosted(cid)
+                return {"triggers": await service.list_triggers(cid)}
 
             case "get_env":
-
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"env": agent_env(creature.agent)}
+                self._require_hosted(cid)
+                return {"env": await service.get_env(cid)}
 
             case "get_system_prompt":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return agent_system_prompt(creature.agent)
+                self._require_hosted(cid)
+                return await service.get_system_prompt(cid)
 
             case "get_working_dir":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"working_dir": agent_working_dir(creature.agent)}
+                self._require_hosted(cid)
+                return {"working_dir": await service.get_working_dir(cid)}
 
             case "set_working_dir":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {
-                    "working_dir": agent_set_working_dir(
-                        creature.agent, msg.body["new_path"]
-                    )
-                }
+                self._require_hosted(cid)
+                applied = await service.set_working_dir(cid, msg.body["new_path"])
+                return {"working_dir": applied}
 
             case "workspace_changes":
                 creature = self._require_hosted(msg.body["creature_id"])
@@ -677,82 +599,71 @@ class TerrariumRuntimeAdapter:
 
             case "native_tool_inventory":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"inventory": agent_native_tool_inventory(creature.agent)}
+                self._require_hosted(cid)
+                return {"inventory": await service.native_tool_inventory(cid)}
 
             case "get_native_tool_options":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"options": agent_get_native_tool_options(creature.agent)}
+                self._require_hosted(cid)
+                return {"options": await service.get_native_tool_options(cid)}
 
             case "set_native_tool_options":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {
-                    "options": agent_set_native_tool_options(
-                        creature.agent,
-                        msg.body["tool"],
-                        msg.body.get("values", {}),
-                    )
-                }
+                self._require_hosted(cid)
+                options = await service.set_native_tool_options(
+                    cid, msg.body["tool"], msg.body.get("values", {})
+                )
+                return {"options": options}
 
             case "switch_model":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
+                self._require_hosted(cid)
                 model = msg.body["model"]
                 # Remote profiles must be registered before synchronous model resolution.
                 await self._prewarm_profile_by_selector(model)
-                setter = getattr(creature.agent, "switch_model", None)
-                if callable(setter):
-                    setter(model)
-                else:
-                    creature.agent.config.model = model
-                return {"model": model}
+                return {"model": await service.switch_model(cid, model)}
 
             case "list_plugins":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"plugins": agent_list_plugins(creature.agent)}
+                self._require_hosted(cid)
+                return {"plugins": await service.list_plugins(cid)}
 
             case "toggle_plugin":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                name = msg.body["plugin_name"]
-                enabled = bool(msg.body.get("enabled", True))
-                result = await agent_toggle_plugin(creature.agent, name, enabled)
-                return {"plugin": result["name"], "enabled": result["enabled"]}
+                self._require_hosted(cid)
+                return await service.toggle_plugin(
+                    cid, msg.body["plugin_name"], bool(msg.body.get("enabled", True))
+                )
 
             case "list_output_wiring":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                try:
-                    edges = self._engine.list_output_wiring(cid)
-                except Exception:
-                    edges = []
-                return {"edges": [dict(e) for e in edges]}
+                return {"edges": await service.list_output_wiring(cid)}
 
             case "wire_output":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                edge_id = await self._engine.wire_output(cid, msg.body["target"])
-                return {"edge_id": str(edge_id)}
+                return await service.wire_output(
+                    cid,
+                    msg.body["target"],
+                    cluster_target=bool(msg.body.get("cluster_target", False)),
+                )
 
             case "unwire_output":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                ok = await self._engine.unwire_output(cid, msg.body["edge_id"])
-                return {"unwired": bool(ok)}
+                ok = await service.unwire_output(cid, msg.body["edge_id"])
+                return {"unwired": ok}
 
             case "unwire_output_sink":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                ok = await self._engine.unwire_output_sink(cid, msg.body["sink_id"])
-                return {"unwired": bool(ok)}
+                ok = await service.unwire_output_sink(cid, msg.body["sink_id"])
+                return {"unwired": ok}
 
             case "wire_creature":
                 # Wiring lookup failures are resource errors, not stale home-node signals.
-                wire_creature_on_engine(
-                    self._engine,
+                await service.wire_creature(
                     msg.body["graph_id"],
                     msg.body["creature_id"],
                     msg.body["channel"],
@@ -762,38 +673,36 @@ class TerrariumRuntimeAdapter:
                 return {}
 
             case "attach_policies":
-                cid = msg.body["creature_id"]
-                return {"policies": attach_policies_for(self._engine, cid)}
+                return {
+                    "policies": await service.attach_policies(msg.body["creature_id"])
+                }
 
             case "session_attach_policies":
                 sid = msg.body["session_id"]
-                return {"policies": session_attach_policies_for(self._engine, sid)}
+                return {"policies": await service.session_attach_policies(sid)}
 
             case "runtime_graph_snapshot":
-                snap = build_runtime_graph_snapshot_for(self._engine)
-                for g in snap.get("graphs", []):
-                    g.setdefault("node_id", self._node_id)
-                return {"snapshot": snap}
+                return {"snapshot": await service.runtime_graph_snapshot()}
 
             case "list_modules":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return {"modules": agent_list_modules(creature.agent)}
+                self._require_hosted(cid)
+                return {"modules": await service.list_modules(cid)}
 
             case "get_module_options":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return agent_get_module_options(
-                    creature.agent,
+                self._require_hosted(cid)
+                return await service.get_module_options(
+                    cid,
                     msg.body["module_type"],
                     msg.body["module_name"],
                 )
 
             case "set_module_options":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return agent_set_module_options(
-                    creature.agent,
+                self._require_hosted(cid)
+                return await service.set_module_options(
+                    cid,
                     msg.body["module_type"],
                     msg.body["module_name"],
                     msg.body.get("values", {}),
@@ -801,11 +710,9 @@ class TerrariumRuntimeAdapter:
 
             case "toggle_module":
                 cid = msg.body["creature_id"]
-                creature = self._require_hosted(cid)
-                return await agent_toggle_module(
-                    creature.agent,
-                    msg.body["module_type"],
-                    msg.body["module_name"],
+                self._require_hosted(cid)
+                return await service.toggle_module(
+                    cid, msg.body["module_type"], msg.body["module_name"]
                 )
 
             case "command_inventory":
@@ -843,7 +750,7 @@ class TerrariumRuntimeAdapter:
                     creature.agent,
                     msg.body["command"],
                     args,
-                    service=self._local_service(),
+                    service=service,
                     engine=self._engine,
                     creature_id=cid,
                     principal=msg.body.get("principal", "user:local"),

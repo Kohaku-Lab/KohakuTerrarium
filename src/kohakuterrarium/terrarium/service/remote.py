@@ -58,6 +58,7 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServiceMixin
+from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
 from kohakuterrarium.terrarium.recipe.remote import RemoteRecipeServiceMixin
 from kohakuterrarium.terrarium.service.service import CreatureInfo
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult
@@ -183,6 +184,7 @@ def _branch_mutation_result(body: dict[str, Any]) -> BranchMutationResult:
 
 class RemoteTerrariumService(
     RemoteHistoryServiceMixin,
+    RemotePearlServiceMixin,
     RemoteSubagentServiceMixin,
     RemoteRecipeServiceMixin,
     RemoteDriveServiceMixin,
@@ -722,10 +724,17 @@ class RemoteTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
         body = _maybe_raise(
             await self._req(
-                "wire_output", {"creature_id": creature_id, "target": target}
+                "wire_output",
+                {
+                    "creature_id": creature_id,
+                    "target": target,
+                    "cluster_target": cluster_target,
+                },
             )
         )
         return {"edge_id": str(body.get("edge_id", ""))}

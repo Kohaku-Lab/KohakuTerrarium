@@ -8,11 +8,16 @@ import logging
 import os
 import stat
 import sys
+from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth import config_write
+from kohakuterrarium.api.auth.config import load_auth_config
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
+from kohakuterrarium.api.routes.identity import config_files
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys
@@ -193,3 +198,38 @@ def test_another_programs_codex_file_is_left_alone(config, tmp_path, monkeypatch
     )
     assert CodexTokens.load().access_token == "a"
     assert _mode(other) == 0o644
+
+
+@posix_only
+def test_the_auth_config_is_restricted_when_the_server_reads_it(config):
+    path = config / "config.toml"
+    path.write_text('[auth]\nhost_token = "t"\n', encoding="utf-8")
+    path.chmod(0o644)
+    assert load_auth_config().host_token == "t"
+    assert _mode(path) == 0o600
+
+
+@posix_only
+@pytest.mark.parametrize("existing", [False, True])
+def test_the_config_editor_writes_private_files(config, monkeypatch, existing):
+    path = config / "api_keys.yaml"
+    if existing:
+        path.write_text("openai: old\n", encoding="utf-8")
+        path.chmod(0o644)
+    modes = []
+    replace = Path.replace
+
+    def observed(source, target):
+        modes.append(_mode(source))
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", observed)
+    app = FastAPI()
+    app.include_router(config_files.router)
+    response = TestClient(app).put(
+        "/config-files/api_keys/content", json={"content": "openai: sk-鍵\n"}
+    )
+    assert response.status_code == 200, response.text
+    assert modes == [0o600]
+    assert _mode(path) == 0o600
+    assert path.read_text(encoding="utf-8") == "openai: sk-鍵\n"

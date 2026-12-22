@@ -48,6 +48,7 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
 )
+from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
@@ -178,8 +179,12 @@ async def resume_into_engine(
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    graph_id: str | None = None,
 ) -> str:
-    """Adopt a saved session into ``engine`` and return its graph ID."""
+    """Adopt a saved session into ``engine`` and return its graph ID.
+
+    ``graph_id`` is the ID to use unless another live graph has it.
+    """
     if io not in {"none", "headless"}:
         raise ValueError("Resume io must be 'none' or 'headless'")
     if pwd is not None and workspace_overrides:
@@ -235,6 +240,7 @@ async def resume_into_engine(
             allow_valid_targets=pwd is not None,
             llm=llm,
             io=io,
+            graph_id=graph_id,
             **media_kwargs,
         )
         if resumed is not None:
@@ -245,11 +251,23 @@ async def resume_into_engine(
 
     if session_type == "agent":
         return await _resume_agent_into_engine(
-            engine, path, pwd=pwd, llm=llm, io=io, **media_kwargs
+            engine,
+            path,
+            pwd=pwd,
+            llm=llm,
+            io=io,
+            graph_id=graph_id,
+            **media_kwargs,
         )
     if session_type == "terrarium":
         return await _resume_terrarium_into_engine(
-            engine, path, pwd=pwd, llm=llm, io=io, **media_kwargs
+            engine,
+            path,
+            pwd=pwd,
+            llm=llm,
+            io=io,
+            graph_id=graph_id,
+            **media_kwargs,
         )
     raise SessionNotResumableError(f"Unknown saved-session type: {session_type!r}")
 
@@ -314,6 +332,7 @@ async def _resume_agent_into_engine(
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    graph_id: str | None = None,
 ) -> str:
     """Standalone-agent resume: rebuild Agent, wrap, adopt, attach.
 
@@ -342,6 +361,7 @@ async def _resume_agent_into_engine(
         image_repair_confirmation=image_repair_confirmation,
     )
     created: list[str] = []
+    graph: GraphTopology | None = None
     original_workspace = _legacy_workspace_snapshot(store)
     workspace_publish_started = False
     try:
@@ -386,7 +406,10 @@ async def _resume_agent_into_engine(
         # ``_creatures`` before awaiting startup, so the id must be
         # recorded at insertion — a start failure would else leave the
         # creature adopted but absent from the rollback list.
-        creature = await engine.add_creature(creature_obj, start=False, session=False)
+        graph = _reserve_graph(engine, graph_id)
+        creature = await engine.add_creature(
+            creature_obj, graph=graph, start=False, session=False
+        )
         created.append(creature.creature_id)
 
         # Attach at graph level. ``Agent.attach_session_store`` is
@@ -423,7 +446,7 @@ async def _resume_agent_into_engine(
     except BaseException as exc:
         if workspace_publish_started and original_workspace is not None:
             _restore_legacy_workspace(store, original_workspace, exc)
-        await _rollback_failed_adoption(engine, store, created)
+        await _rollback_failed_adoption(engine, store, created, graph)
         raise
 
 
@@ -436,6 +459,7 @@ async def _resume_terrarium_into_engine(
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    graph_id: str | None = None,
 ) -> str:
     """Multi-creature recipe resume: rebuild graph, inject per-creature."""
     store = await open_owned_store(_open_store_with_migration, path, writer_lock=True)
@@ -443,6 +467,7 @@ async def _resume_terrarium_into_engine(
     # rolls back exactly this adoption's creatures — never one a
     # concurrent task added meanwhile.
     created: list[str] = []
+    graph: GraphTopology | None = None
     try:
         await store.run(
             apply_resume_image_policy,
@@ -450,11 +475,12 @@ async def _resume_terrarium_into_engine(
             missing_images,
             confirmation=image_repair_confirmation,
         )
+        graph = _reserve_graph(engine, graph_id)
         return await _resume_terrarium_body(
-            engine, path, store, created, pwd=pwd, llm=llm, io=io
+            engine, path, store, created, graph=graph, pwd=pwd, llm=llm, io=io
         )
     except BaseException:
-        await _rollback_failed_adoption(engine, store, created)
+        await _rollback_failed_adoption(engine, store, created, graph)
         raise
 
 
@@ -464,6 +490,7 @@ async def _resume_terrarium_body(
     store: SessionStore,
     created: list[str],
     *,
+    graph: GraphTopology | None = None,
     pwd: str | None,
     llm: Any = None,
     io: str = "none",
@@ -512,6 +539,7 @@ async def _resume_terrarium_body(
     # ``session=False`` in ``_resume_agent_into_engine``.
     graph = await engine.apply_recipe(
         config,
+        graph=graph,
         pwd=pwd,
         llm=llm,
         session=False,
@@ -625,10 +653,18 @@ async def _resume_terrarium_body(
     return sid
 
 
+def _reserve_graph(engine: "Terrarium", graph_id: str | None) -> GraphTopology | None:
+    """An empty graph with the requested id; None leaves the id to the engine."""
+    if not graph_id or graph_id in engine._topology.graphs:
+        return None
+    return engine._create_restore_graph(graph_id)
+
+
 async def _rollback_failed_adoption(
     engine: "Terrarium",
     store: SessionStore,
     created_ids: list[str],
+    graph: GraphTopology | None = None,
 ) -> None:
     """Best-effort undo of a partial session adoption.
 
@@ -636,8 +672,8 @@ async def _rollback_failed_adoption(
     removals below don't run split coordination against it, removes only
     the creatures this adoption created (by exact id, so a creature a
     concurrent task added mid-adoption is never touched), then closes the
-    store to release its writer lock.  Pre-existing graphs are left
-    untouched.
+    store to release its writer lock.  A ``graph`` reserved for the
+    adoption goes once it is empty; other graphs are left untouched.
     """
     for gid, s in list(engine._session_stores.items()):
         if s is store:
@@ -654,6 +690,10 @@ async def _rollback_failed_adoption(
                 creature_id=cid,
                 exc_info=True,
             )
+    if graph is not None and not graph.creature_ids:
+        if engine._topology.graphs.get(graph.graph_id) is graph:
+            engine._topology.graphs.pop(graph.graph_id)
+            engine._environments.pop(graph.graph_id, None)
     try:
         store.close(update_status=False)
     except Exception:

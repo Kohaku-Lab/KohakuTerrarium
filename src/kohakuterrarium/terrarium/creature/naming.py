@@ -117,6 +117,19 @@ def claim_record_key(engine: "Terrarium", creature: Any, graph_id: str) -> None:
     """Give a joining creature its own key when its name is another's record key."""
     members = graph_members(engine, graph_id)
     pin_wiring(members, creature.name)
-    taken = {record_key(member) for member in members}
-    if record_key(creature) in taken:
+    together = engine._merging_graphs
+    graphs = together if graph_id in together else (graph_id,)
+    if any(record_key(creature) in _used_keys(engine, gid) for gid in graphs):
         set_record_key(creature, creature.creature_id)
+
+
+def joined_keys(engine: "Terrarium", graph_id: str) -> set[str]:
+    """Names in the graph's store that another name's history is read from."""
+    store = engine._session_stores.get(graph_id)
+    return set(store.joined.hidden_names()) if store is not None else set()
+
+
+def _used_keys(engine: "Terrarium", graph_id: str) -> set[str]:
+    """Record keys a creature joining the graph cannot have."""
+    members = graph_members(engine, graph_id)
+    return {record_key(member) for member in members} | joined_keys(engine, graph_id)

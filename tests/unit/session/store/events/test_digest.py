@@ -194,6 +194,39 @@ def _fill(store, turns=40):
             "a", "tool_call", {"call_id": f"j{turn}"}, turn_index=turn, branch_id=1
         )
         lineage.append((turn, 1))
+    for kind, data in PEARL_EVENTS:
+        store.append_event("a", kind, data, turn_index=turns, branch_id=1)
+
+
+APP = {"widget_id": "w1", "renderer": "kt.app"}
+PEARL_EVENTS = [
+    ("widget", APP),
+    ("widget", {"widget_id": "w2", "renderer": "kt.ui"}),
+    ("widget_update", {"widget_id": "w1", "patch": {}}),
+    ("widget_update", {"widget_id": "w2", "patch": {}}),
+    ("widget_state", {"widget_id": "w1", "state": {"n": 1}}),
+    ("widget_state", {"widget_id": "w1", "state": {"n": 2}}),
+    ("widget_state", {"widget_id": "w2", "state": {}}),
+    ("tool_result", {"call_id": "p1", "canvas_preview": {"kind": "image"}}),
+    ("pearl_version", {"pearl_id": "w1", "version_id": "v1"}),
+]
+
+
+def test_pearl_events_are_found_without_reading_the_log(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _fill(store, turns=3)
+        found = store.get_events_at_seqs("a", store.event_digest("a").pearl_seqs())
+        kinds = [(e["type"], e.get("state")) for _, e in sorted(found.items())]
+        assert kinds == [
+            ("widget", None),
+            ("widget_update", None),
+            ("widget_state", {"n": 2}),
+            ("tool_result", None),
+            ("pearl_version", None),
+        ]
+    finally:
+        store.close()
 
 
 def _state(digest: EventDigest) -> tuple:
@@ -205,6 +238,8 @@ def _state(digest: EventDigest) -> tuple:
         digest.users,
         digest.jobs,
         digest.compacts,
+        digest.pearls,
+        digest.apps,
         digest.calls,
         digest.maxima,
     )
@@ -321,7 +356,7 @@ def test_short_namespaces_are_not_persisted_and_readonly_never_writes(tmp_path):
     store.close()
     reader = SessionStore.open_readonly(path)
     try:
-        assert reader.event_digest("a").count == 25
+        assert reader.event_digest("a").count == 25 + len(PEARL_EVENTS)
         reader.persist_digests()
         assert reader.state.get(digest_key("a")) is None
     finally:

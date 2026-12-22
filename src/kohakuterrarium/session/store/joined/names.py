@@ -49,6 +49,10 @@ class JoinedNames:
             for head, chain in self.chains.items()
         }
 
+    def hidden_names(self) -> set[str]:
+        """The names whose rows are only read under another name."""
+        return set(self._heads)
+
     def manifest(self, raw: Any) -> Any:
         """A live-graph manifest that keeps a later name only as what is displayed."""
         creatures = raw.get("creatures") if isinstance(raw, dict) else None

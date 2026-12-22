@@ -17,6 +17,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.identity.grok import grok_usage
+from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async,
@@ -54,8 +55,10 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.studio.nodes import NodeMap
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.studio.attach.io import attach_io
@@ -481,6 +484,38 @@ class TestLaboratoryMultiNodeService:
                     alpha_info.creature_id, before="malformed"
                 )
 
+            # The worker's pearls are listed, read and restored over the link.
+            for body in (b"\x89one", b"\x89two"):
+                rel = f"canvas_images/{body.hex()}/a.png"
+                paging_store.write_artifact(rel, body)
+                await publish_version(
+                    alpha.agent,
+                    new_version("i_1", "image", "a.png", rel, media_type="image/png"),
+                )
+            listed = await service.list_pearls(alpha.creature_id)
+            (pearl,) = listed["pearls"]
+            where = {
+                "pearl_id": "i_1",
+                "version_id": pearl["versions"][0]["version_id"],
+            }
+            found = await service.read_pearl_content(alpha.creature_id, **where)
+            assert found == {"content": b"\x89one", "media_type": "image/png"}
+            detail = await service.read_pearl_version(alpha.creature_id, **where)
+            assert detail["title"] == "a.png"
+            restored = await service.restore_pearl(alpha.creature_id, **where)
+            newest = restored["pearls"][0]["versions"][-1]
+            assert newest["change"] == {"kind": "restored", "number": 1}
+            with pytest.raises(ConflictError):
+                await service.restore_pearl(
+                    alpha.creature_id,
+                    pearl_id="i_1",
+                    version_id=newest["version_id"],
+                )
+            with pytest.raises(KeyError):
+                await service.read_pearl_version(
+                    alpha.creature_id, pearl_id="i_1", version_id="v_none"
+                )
+
             # The worker reads its own disk; the host only passes the answer on.
             project = Tree(tmp_path / "worker-project")
             project.commit(**{"a.txt": "one\n"})
@@ -898,6 +933,17 @@ class TestLaboratoryMultiNodeService:
 
             # A stopped cluster is gone; the worker's other session does not answer.
             assert carol.creature_id in {c.creature_id for c in creatures_after}
+
+            # A creature renamed twice on its worker answers to every name it had.
+            renamed = w1_engine.get_creature(carol.creature_id)
+            first_name = renamed.name
+            for name in ("carol-middle", "carol-last"):
+                rename_creature(w1_engine, renamed, name)
+            for name in ("carol-last", "carol-middle", first_name):
+                assert (
+                    await resolve_creature_id(service, name, carol.graph_id)
+                    == carol.creature_id
+                ), name
             for ref in (alpha_info.creature_id, "alpha"):
                 with pytest.raises(KeyError):
                     await asyncio.wait_for(
