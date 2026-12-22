@@ -25,13 +25,15 @@ async def push_and_resume_member(
     image_repair_confirmation: str | None = None,
     member_id: str | None = None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
-    """Transfer one saved store and return its adopted worker identity."""
+    """Transfer one saved store and return its adopted worker identity.
+
+    The worker's graph takes the saved session's name, so what it records next
+    is mirrored into the same saved file.
+    """
+    saved_id = normalize_session_stem(path)
     mirror = getattr(request.app.state, "session_mirror", None)
-    if mirror is not None and hasattr(mirror, "checkpoint"):
-        try:
-            mirror.checkpoint(normalize_session_stem(path))
-        except Exception:  # pragma: no cover - defensive
-            pass
+    if mirror is not None:
+        mirror.continue_in(saved_id, path)
 
     resume_token = uuid4().hex
     rel = f"resume/{resume_token}-{path.name}"
@@ -84,6 +86,7 @@ async def push_and_resume_member(
                 "missing_images": "error",
                 "image_repair_confirmation": image_repair_confirmation,
                 "resume_token": resume_token,
+                "graph_id": saved_id,
             },
             timeout=60.0,
         )

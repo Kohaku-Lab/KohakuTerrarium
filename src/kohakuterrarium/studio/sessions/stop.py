@@ -18,10 +18,17 @@ logger = get_logger(__name__)
 
 
 def persist_cluster_members_to_mirror(
-    service, session_id: str, mirror_dir: Path
+    service, session_id: str, mirror_dir: Path, meta: dict[str, dict[str, Any]]
 ) -> None:
     """Persist cluster membership before live service links disappear."""
-    cluster_fold.persist_cluster_members_to_mirror(service, session_id, mirror_dir)
+    saved_paths = {
+        sid: Path(entry["resumed_from"])
+        for sid, entry in meta.items()
+        if entry.get("resumed_from") and entry.get("remote_session_path")
+    }
+    cluster_fold.persist_cluster_members_to_mirror(
+        service, session_id, mirror_dir, saved_paths
+    )
 
 
 def _set_store_lifecycle(store: SessionStore, *, is_open: bool, status: str) -> None:
@@ -265,7 +272,7 @@ async def stop_session(
     Lifecycle is synchronized before runtime teardown. A failed remote marker write
     therefore leaves the runtime intact and lets the caller retry safely.
     """
-    persist_cluster_members_to_mirror(service, session_id, mirror_dir)
+    persist_cluster_members_to_mirror(service, session_id, mirror_dir, meta)
     cluster_session_ids = _cluster_session_ids(service, session_id)
     try:
         engine = host_engine_or_none(service)

@@ -31,11 +31,18 @@ import hashlib
 import os
 from pathlib import Path
 
+import httpx
 import pytest
+from fastapi import FastAPI
 
+from kohakuterrarium.api.deps import get_service_factory, resolve_request_session_dir
+from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
+from kohakuterrarium.studio.sessions import lifecycle
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -62,8 +69,13 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
+from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -552,6 +564,182 @@ class TestTerrariumSessionAdapter:
                 session_attacher.close_all()
         finally:
             await host.stop()
+
+
+class TestWorkerSessionResume:
+    """Worker sessions closed and resumed through the API route, repeatedly."""
+
+    async def test_a_session_resumed_again_continues_its_saved_file(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        sessions = tmp_path / "sessions"
+        monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        host = await _start_host(port=3)
+        coordination = Terrarium(drive_config=DriveRuntimeConfig(enabled=False))
+        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
+        mirror = SessionMirrorWriter(host, sessions / "mirror")
+        app = FastAPI()
+        app.state.lab_mode = "lab-host"
+        app.state.session_mirror = mirror
+        app.dependency_overrides[get_service_factory] = lambda: lambda: service
+        app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
+        app.include_router(persistence_resume.router, prefix="/sessions")
+        workers = {}
+        for name in ("w1", "w2"):
+            client = await _start_client(name, port=3)
+            engine = Terrarium(session_dir=str(tmp_path / name))
+            attacher = WorkerSessionAttacher(
+                engine, client, session_dir=str(tmp_path / name)
+            )
+            TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
+            TerrariumSessionAdapter(engine, client)
+            TerrariumFilesAdapter(engine, client)
+            TerrariumBroadcastAdapter(engine, client)
+            await _wait_joined(host, name)
+            service.add_remote(name)
+            workers[name] = (client, engine, attacher)
+        TerrariumBroadcastAdapter(coordination, host)
+
+        def users(events):
+            return [e["content"] for e in events if e["type"] == "user_message"]
+
+        async def say(node, graph_id, text):
+            """Run one turn on the worker; return every user turn it holds."""
+            engine = workers[node][1]
+            [creature_id] = engine.get_graph(graph_id).creature_ids
+            creature = engine.get_creature(creature_id)
+            assert (await creature.run(text, timeout=5)).ok
+            held = engine._session_stores[graph_id].get_events(record_key(creature))
+            await wait_until(
+                lambda: (
+                    len(mirror.store_for(graph_id).get_events(record_key(creature)))
+                    == len(held)
+                ),
+                timeout=5,
+                what="mirror",
+            )
+            return users(held)
+
+        def saved():
+            """User turns and members of every saved file on the controller."""
+            found = {}
+            for path in sessions.rglob("*.kohakutr"):
+                store = SessionStore.open_readonly(path)
+                members = store.meta.get("cluster_members") or []
+                turns = [
+                    users(store.get_events(n)) for n in store.load_meta()["agents"]
+                ]
+                found[path.stem] = (
+                    [turn for each in turns for turn in each],
+                    sorted(m["sid"] for m in members),
+                )
+                store.close(update_status=False)
+            return found
+
+        try:
+            a = await lifecycle.start_creature(
+                service, config=AgentConfig(name="alpha"), on_node="w1"
+            )
+            b = await lifecycle.start_creature(
+                service, config=AgentConfig(name="bravo"), on_node="w2"
+            )
+            nodes = {a.session_id: "w1", b.session_id: "w2"}
+            pair = sorted(nodes)
+            await service.connect(
+                a.creatures[0]["creature_id"],
+                b.creatures[0]["creature_id"],
+                channel="team",
+            )
+            turns = {sid: ["first"] for sid in pair}
+            for sid in pair:
+                assert await say(nodes[sid], sid, "first") == ["first"]
+            await lifecycle.stop_session(service, a.session_id)
+
+            body = {"on_node": nodes[pair[0]]}
+            listed = [{"sid": sid, "on_node": nodes[sid]} for sid in pair]
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                for text, extra in (
+                    ("second", {"members": listed}),
+                    ("third", {}),
+                    ("fourth", {"members": listed}),
+                ):
+                    resumed = await http.post(
+                        f"/sessions/{pair[0]}/resume", json=body | extra
+                    )
+                    assert resumed.status_code == 200, resumed.text
+                    live = resumed.json()["cluster_members"]
+                    assert sorted(live, key=lambda m: m["sid"]) == listed
+                    assert cluster_groups(service) == {pair[0]: set(pair)}
+                    for sid in pair:
+                        turns[sid].append(text)
+                        assert await say(nodes[sid], sid, text) == turns[sid]
+                    await lifecycle.stop_session(service, pair[0])
+                    assert saved() == {sid: (turns[sid], pair) for sid in pair}
+
+                # A member that cannot be resumed leaves both files as they were.
+                before = {sid: dict(_saved_meta(sessions, sid)) for sid in pair}
+                peer = workers[nodes[pair[1]]][1]
+                with monkeypatch.context() as scoped:
+                    scoped.setattr(peer, "adopt_session", _refuse_adoption)
+                    failed = await http.post(f"/sessions/{pair[0]}/resume", json=body)
+                    assert failed.status_code == 502
+                assert {sid: dict(_saved_meta(sessions, sid)) for sid in pair} == before
+                assert saved() == {sid: (turns[sid], pair) for sid in pair}
+                assert not any(
+                    engine.list_graphs() for _c, engine, _a in workers.values()
+                )
+
+                # A session the controller saved itself moves to a worker and back.
+                async with Terrarium(session_dir=str(sessions)) as local:
+                    own = await local.add_creature(
+                        AgentConfig(name="own"), llm=ScriptedLLM(["ok"]), io="headless"
+                    )
+                    assert (await own.run("at home", timeout=5)).ok
+                    sid = Path(own.agent.session_store.path).stem
+                told = ["at home"]
+                for text in ("on w1", "on w1 again"):
+                    moved = await http.post(
+                        f"/sessions/{sid}/resume", json={"on_node": "w1"}
+                    )
+                    assert moved.status_code == 200, moved.text
+                    told.append(text)
+                    graph_id = moved.json()["session"]["session_id"]
+                    assert await say("w1", graph_id, text) == told
+                    await lifecycle.stop_session(service, graph_id)
+                    assert saved()[sid][0] == told
+                    async with await Terrarium.resume(
+                        sessions / f"{sid}.kohakutr", llm=ScriptedLLM(["ok"])
+                    ) as local:
+                        [own] = local.list_creatures()
+                        told.append(f"home after {text}")
+                        assert (await own.run(told[-1], timeout=5)).ok
+                    assert saved()[sid][0] == told
+                assert set(saved()) == {*pair, sid}
+        finally:
+            for client, engine, attacher in workers.values():
+                await client.stop()
+                await engine.shutdown()
+                attacher.close_all()
+            mirror.close()
+            await coordination.shutdown()
+            await host.stop()
+
+
+async def _refuse_adoption(*_args, **_kwargs):
+    raise RuntimeError("worker is out of space")
+
+
+def _saved_meta(sessions: Path, sid: str) -> dict:
+    [path] = sessions.rglob(f"{sid}.kohakutr")
+    store = SessionStore.open_readonly(path)
+    meta = dict(store.load_meta())
+    store.close(update_status=False)
+    meta.pop("last_active", None)
+    return meta
 
 
 # ─────────────────────────────────────────────────────────────────────
