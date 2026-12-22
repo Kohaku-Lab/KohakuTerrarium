@@ -15,12 +15,12 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ## Server 配置
 
-- 默认 host：`0.0.0.0`。
+- 默认 host：`kt web` 和 `kt serve` 为 `127.0.0.1`；`python -m kohakuterrarium.api.main` 为 `0.0.0.0` (所有网络接口)，没有设置登录时会给出警告。
 - 默认 port：`8001` (`kt web` 下面被占用会自动递增)。
 - 覆盖：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆盖默认会话目录。
 - CORS 全开：`allow_origins=["*"]`、所有方法、所有 header。
-- 没有验证。把这个 server 当成被信任的本机服务处理。
+- 默认不需要登录：能连到这个 server 的人都可以在它的电脑上执行命令。请参见 [身份验证](../guides/authentication.md)。
 - 版本字符串：`0.1.0`。没有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
