@@ -394,16 +394,25 @@ body {
     background-clip: content-box;
     mask-origin: content-box;
   }
-  :is(.msg-action-btn, .kt-tap-around) {
+  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around) {
     position: relative;
   }
-  :is(.msg-action-btn, .kt-tap-around)::after {
+  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around)::after {
     content: "";
     position: absolute;
     inset: min(0px, (100% - 44px) / 2);
   }
   .chat-msg-actions {
     gap: 22px;
+  }
+  .code-header > button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .code-header > .code-lang {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
