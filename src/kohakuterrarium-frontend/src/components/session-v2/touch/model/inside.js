@@ -16,11 +16,10 @@ export function sessionState(rows) {
 }
 
 /**
- * The session's state in one line as `[string key, params]`: who waits, how
- * many work, or that all are idle; one creature alone has just its status.
+ * The session's state in one line as `[string key, params]`: how many work, or
+ * that all are idle; one creature alone has just its status.
  */
-export function stateLine(rows, waiting = []) {
-  if (waiting.length) return ["touch.session.oneWaits", { who: waiting[0] }]
+export function stateLine(rows) {
   const creatures = rows.filter((row) => row.kind === "creature")
   const busy = creatures.filter((row) => row.busy).length
   if (creatures.length === 1) {

@@ -14,7 +14,7 @@
       </div>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
       <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 px-3.5 text-left text-[12.5px] text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
-        <span class="flex-1 min-w-0 truncate">{{ approval.cwd ? t("touch.ask.runsIn", { path: approval.cwd }) : t("touch.ask.details") }}</span>
+        <span class="flex-1 min-w-0 truncate">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd) }) : t("touch.ask.details") }}</span>
         <span class="i-carbon-chevron-right shrink-0" />
       </button>
     </template>
@@ -27,7 +27,7 @@ import { computed } from "vue"
 
 import UIEventBlock from "@/components/chat/UIEventBlock.vue"
 import PromptTitle from "@/components/shell/touch/waiting/PromptTitle.vue"
-import { LONG_LINES, approvalOf } from "@/components/shell/touch/waiting/approval"
+import { LONG_LINES, approvalOf, pathEnd } from "@/components/shell/touch/waiting/approval"
 import { useSettledTap } from "@/components/shell/touch/waiting/useSettledTap"
 import { useI18n } from "@/utils/i18n"
 

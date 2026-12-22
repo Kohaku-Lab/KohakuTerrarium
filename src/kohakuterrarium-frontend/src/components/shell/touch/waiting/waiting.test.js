@@ -13,7 +13,7 @@ import { reduceAttention } from "@/stores/attention"
 import { useChatStore } from "@/stores/chat"
 import { useConversationsStore } from "@/stores/conversations"
 
-import { approvalOf, callText, promptSummary } from "./approval"
+import { approvalOf, askOf, callText, pathEnd, promptSummary, waitLine } from "./approval"
 import { isOpenPrompt, waitingItems } from "./model"
 import { _resetWaitingForTests, useWaiting } from "./useWaiting"
 
@@ -56,6 +56,35 @@ describe("an approval as the phone shows it", () => {
   })
 })
 
+describe("what is asked, in one line", () => {
+  const t = (key, params) => (params ? `${params.who} waits for you` : "waits for you")
+  const asked = { tool: "bash", subagent: "", text: "rm -rf build" }
+
+  it("is the same from the question itself and from the server's list", () => {
+    const loaded = { who: "coder", message: ask("e", [arg("\nrm -rf build\nls")]) }
+    expect(askOf(loaded)).toEqual(asked)
+    expect(askOf({ who: "coder", message: null, asked })).toEqual(asked)
+    expect(askOf({ who: "coder", message: null })).toBeNull()
+  })
+
+  it("names who asks only where the name is not shown already", () => {
+    const item = { who: "coder", message: null, asked }
+    expect(waitLine(item, "Nightly", t)).toBe("coder · bash: rm -rf build")
+    expect(waitLine(item, "coder", t)).toBe("bash: rm -rf build")
+    expect(waitLine({ who: "coder" }, "Nightly", t)).toBe("coder waits for you")
+    expect(waitLine({ who: "coder" }, "coder", t)).toBe("Waits for you")
+  })
+
+  it("shows the end of a long folder", () => {
+    expect(pathEnd("/srv/app")).toBe("/srv/app")
+    expect(pathEnd("C:\\Users\\someone\\work\\projects\\terrarium\\worktrees\\phone")).toBe(
+      "…\\projects\\terrarium\\worktrees\\phone",
+    )
+    expect(pathEnd("/專案/" + "很".repeat(18) + "/前端")).toBe("…/前端")
+    expect(pathEnd("/" + "x".repeat(60))).toBe("…/" + "x".repeat(60))
+  })
+})
+
 describe("what waits", () => {
   const chat = {
     _instanceGraphId: "g1",
@@ -73,9 +102,16 @@ describe("what waits", () => {
   it("adds who waits elsewhere, and nobody twice", () => {
     const items = waitingItems({
       targets: [{ scope: "s", tab: "root" }],
-      rows: [row("g1", ["lead", "coder"]), row("g2", ["solo"])],
+      rows: [
+        {
+          ...row("g1", ["lead", "coder"]),
+          asks: [{ creature: "coder", tool: "", text: "Which?" }],
+        },
+        row("g2", ["solo"]),
+      ],
       chatOf,
     })
+    expect(items.map((i) => i.asked?.text)).toEqual([undefined, "Which?", undefined])
     expect(items.map((i) => [i.sessionId, i.who, !!i.message])).toEqual([
       ["g1", "lead", true],
       ["g1", "coder", false],

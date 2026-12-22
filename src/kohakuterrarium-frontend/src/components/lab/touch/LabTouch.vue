@@ -25,7 +25,7 @@
         <LabCap :title="t('lab.running')" :count="sessions.length">
           <button type="button" :class="LINK" data-test="lab-graph" @click="tabs.openTab({ kind: 'graph', id: 'graph', label: t('touch.lab.graph') })"><span class="i-carbon-network-3" />{{ t("touch.lab.graph") }}</button>
         </LabCap>
-        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :finished="waiting.finished.value[s.id] || 0" @open="actions.openChat(s)" @more="moreId = s.id" />
+        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(items, s.id)" :finished="waiting.finished.value[s.id] || 0" @open="actions.openChat(s)" @more="moreId = s.id" />
       </template>
       <div v-else-if="!bench.loading.value" class="py-10"><LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
 
@@ -76,6 +76,7 @@ import LabEmptyHero from "@/components/lab/shared/LabEmptyHero.vue"
 import LabCap from "@/components/lab/touch/LabCap.vue"
 import SessionRow from "@/components/lab/touch/SessionRow.vue"
 import SessionSheet from "@/components/lab/touch/SessionSheet.vue"
+import { asksOf } from "@/components/session-v2/touch/model/asks"
 import BrandMark from "@/components/shell/BrandMark.vue"
 import { whenLabel } from "@/components/shell/history/historyRows"
 import RailProjects from "@/components/shell/rail/RailProjects.vue"

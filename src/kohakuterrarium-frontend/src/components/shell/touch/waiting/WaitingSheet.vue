@@ -3,7 +3,7 @@
   <AppSheet v-else :title="t('touch.waiting.title', { n: items.length })" test-id="waiting-sheet" @close="close">
     <section v-for="group in groups" :key="group.id" class="pb-2">
       <button type="button" class="w-full min-h-11 flex items-center gap-2 px-4 text-left text-[13px] text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" data-test="waiting-session" @click="waiting.show(group.items[0])">
-        <span class="flex-1 min-w-0 truncate">{{ group.name }}</span>
+        <span class="flex-1 min-w-0 truncate">{{ group.items.every((item) => item.who === group.name) ? "" : group.name }}</span>
         <span class="shrink-0 whitespace-nowrap text-iolite dark:text-iolite-light">{{ t("touch.waiting.goTo") }}</span>
       </button>
       <template v-for="item in group.items" :key="item.key">

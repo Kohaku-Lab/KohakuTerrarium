@@ -8,7 +8,9 @@
           ><span class="min-w-0 truncate shrink">{{ name }}</span
           ><span>·</span></template
         >
-        <span v-if="waits.length" class="min-w-0 truncate shrink-0 max-w-[70%] font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ t("touch.lab.waits", { who: waits[0] }) }}</span>
+        <template v-if="asks.length"
+          ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="min-w-0 truncate shrink-[0.3] font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ waitLine(asks[0], name, t) }}</span></template
+        >
         <template v-else-if="busy"
           ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template
         >
@@ -24,25 +26,27 @@
 import { computed } from "vue"
 
 import SessionJar from "@/components/lab/touch/SessionJar.vue"
+import { waitLine } from "@/components/shell/touch/waiting/approval"
 import { useLongPress } from "@/composables/useLongPress"
 import { useI18n } from "@/utils/i18n"
 
 /**
- * One running session: what it is about, its name, and who waits or what is
- * being done now. `row` is its entry in the open-sessions list. A tap emits
+ * One running session: what it is about, its name, and what is asked of the
+ * user (`asks`) or being done now. `row` is its entry in the open-sessions list. A tap emits
  * `open`, a held finger `more`.
  */
 const props = defineProps({
   session: { type: Object, required: true },
   digest: { type: Object, default: null },
   row: { type: Object, default: null },
+  asks: { type: Array, default: () => [] },
   finished: { type: Number, default: 0 },
 })
 const emit = defineEmits(["open", "more"])
 
 const { t } = useI18n()
 const name = computed(() => props.row?.title || props.digest?.title || props.session.name)
-const waits = computed(() => props.row?.waiting || [])
+const waits = computed(() => props.asks.map((ask) => ask.who))
 const state = computed(() => props.row?.turn?.state || "")
 const busy = computed(() => (state.value ? state.value === "running" : !!props.session.counts.busy))
 const doing = computed(() => {

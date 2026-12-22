@@ -46,10 +46,44 @@ export function approvalOf(message) {
   }
 }
 
+const width = (text) => [...text].reduce((n, ch) => n + (ch > "\u2e7f" ? 2 : 1), 0)
+
+/** `path`, or "…" and as many of its last folders as fit in `max` columns. */
+export function pathEnd(path, max = 40) {
+  if (width(path) <= max) return path
+  const parts = path.split(/(?=[\\/])/)
+  let end = parts.pop()
+  while (parts.length && width(parts.at(-1) + end) < max) end = parts.pop() + end
+  return `…${end}`
+}
+
 /** The first words of a question, for a row. */
 export function promptSummary(message) {
   const approval = approvalOf(message)
   if (approval) return approval.lines.find((line) => line.trim()) || ""
   const payload = message?.payload || {}
   return String(payload.prompt || payload.title || "").split("\n")[0]
+}
+
+/**
+ * What `item` asks in short, `{ tool, subagent, text }` with no tool when it
+ * is no approval; null when only who waits is known.
+ */
+export function askOf(item) {
+  if (!item.message) return item.asked || null
+  const { tool = "", subagent = "" } = approvalOf(item.message) || {}
+  return { tool, subagent, text: promptSummary(item.message) }
+}
+
+/**
+ * One line for a place that already shows `name`: what is asked, after who
+ * asks unless that is `name` too, or just that someone waits.
+ */
+export function waitLine(item, name, t) {
+  const { tool = "", text = "" } = askOf(item) || {}
+  const what = [tool && text ? `${tool}:` : tool, text].filter(Boolean).join(" ")
+  if (what) return item.who === name ? what : `${item.who} · ${what}`
+  if (item.who !== name) return t("touch.lab.waits", { who: item.who })
+  const waits = t("touch.ask.waits")
+  return waits[0].toUpperCase() + waits.slice(1)
 }

@@ -1,7 +1,7 @@
 /**
  * What waits for a decision of the user, over every running session. A session
  * this window follows gives the question itself; of the others the server only
- * tells who waits. Pure functions.
+ * tells who waits and the start of the question. Pure functions.
  */
 
 import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
@@ -53,7 +53,16 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
     for (const who of row.waiting || []) {
       const key = waiterKey(row.runtime_id, who)
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
-      items.push({ key, sessionId: row.runtime_id, scope: null, tab: null, who, message: null })
+      const asked = (row.asks || []).find((ask) => ask.creature === who) || null
+      items.push({
+        key,
+        sessionId: row.runtime_id,
+        scope: null,
+        tab: null,
+        who,
+        message: null,
+        asked,
+      })
     }
   }
   return items

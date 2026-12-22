@@ -42,6 +42,7 @@ import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
 import { sessionState, stateLine } from "@/components/session-v2/touch/model/inside"
 import { useSessionRoom } from "@/components/session-v2/touch/useSessionRoom"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
+import { waitLine } from "@/components/shell/touch/waiting/approval"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useTouchBack } from "@/nav/useTouchBack"
@@ -69,7 +70,7 @@ const waiters = computed(() => waitersOf(asks.value))
 const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
 const state = computed(() => sessionState(rows.value))
 const name = computed(() => title.label.value || ctx.instance.value?.config_name || ctx.instance.value?.creatures?.[0]?.name || ctx.instanceId.value)
-const line = computed(() => t(...stateLine(rows.value, waiters.value)))
+const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : t(...stateLine(rows.value))))
 
 // The sheet of what waits leads to a conversation, not to a page over it.
 watch(waiting.led, () => ctx.setTab("chat"))

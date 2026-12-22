@@ -46,6 +46,7 @@ vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
 
 import LabPage from "./LabPage.vue"
 import { TILE } from "@/components/lab/model/labSessions"
+import { _resetWaitingForTests } from "@/components/shell/touch/waiting/useWaiting"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { useConversationsStore } from "@/stores/conversations"
@@ -435,7 +436,10 @@ describe("LabPage on a desktop", () => {
 })
 
 describe("LabPage on a phone", () => {
-  beforeEach(() => useDensity().setOverride("compact"))
+  beforeEach(() => {
+    _resetWaitingForTests()
+    useDensity().setOverride("compact")
+  })
 
   it("lists running and recent sessions as rows with one New session bar", async () => {
     const { w } = await mountLab()
@@ -466,6 +470,13 @@ describe("LabPage on a phone", () => {
     conversations.rows = [{ ...conversations.rows[0], waiting: ["g1-boss"] }]
     await flushPromises()
     expect(row().find("[data-test='lab-waits']").text()).toContain("g1-boss")
+    const asks = [{ creature: "g1-boss", tool: "bash", subagent: "", text: "rm -rf build" }]
+    conversations.rows = [{ ...conversations.rows[0], asks }]
+    await flushPromises()
+    expect(row().find("[data-test='lab-waits']").text()).toBe("g1-boss · bash: rm -rf build")
+    conversations.rows = [{ ...conversations.rows[0], title: "g1-boss" }]
+    await flushPromises()
+    expect(row().find("[data-test='lab-waits']").text()).toBe("bash: rm -rf build")
     expect(row().find("[data-test='lab-doing']").exists()).toBe(false)
   })
 

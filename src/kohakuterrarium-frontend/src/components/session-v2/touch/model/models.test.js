@@ -77,8 +77,7 @@ describe("strip", () => {
 describe("inside", () => {
   const row = (busy, status = "running") => ({ kind: "creature", busy, status })
 
-  it("says who waits before how many work", () => {
-    expect(stateLine([row(true)], ["coder"])).toEqual(["touch.session.oneWaits", { who: "coder" }])
+  it("says how many work, or what one creature alone does", () => {
     expect(stateLine([row(true), row(false)])[0]).toBe("touch.session.someBusy")
     expect(stateLine([row(false), row(false)])[0]).toBe("touch.session.allIdle")
     expect(stateLine([row(false, "stopped")])[0]).toBe("touch.session.stopped")
