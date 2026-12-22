@@ -23,13 +23,12 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
  **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr，并在达到上限时截断。直接执行。
 
-- 参数：`command`（str）、`working_dir`（str，可选）、
-  `timeout`（float，可选）。
+- 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）、
+  `allow_concurrent`（不等一次一个的锁）。
 
- **`python`**：执行 Python 子进程。遵守 `working_dir` 与
-`timeout`。直接执行。
+ **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
 
-- 参数：`code`（str）、`working_dir`、`timeout`。
+- 参数：`code`（必填）、`timeout`（秒）。
 
 ### 文件操作
 
@@ -38,48 +37,46 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`path`（str）、`offset`（int，可选）、`limit`（int，可选）。
 
- **`write`**：创建或覆盖文件。会创建父目录。除非先读取过文件（或指定 `new`），否则会阻止覆盖。直接执行。
+ **`write`**：创建或覆盖文件。会创建父目录。除非先读取过文件，否则会阻止覆盖。直接执行。
 
-- 参数：`path`、`content`、`new`（bool，可选）。
+- 参数：`path`（必填）、`content`（必填）。
 
  **`edit`**：自动检测 unified diff（`@@`）或搜索／替换形式。不接受二进制文件。直接执行。
 
-- 参数：`path`、`old_text`/`new_text` 或 `diff`、`replace_all`（bool）。
+- 参数：`path`（必填）、`old`、`new`、`replace_all`（默认 false），
+  或改用 `diff`（unified diff）。
 
- **`multi_edit`**：对单一文件依序应用一串编辑。以文件为单位保持原子性。模式有：`strict`（每个编辑都必须成功应用）、`best_effort`（跳过失败项目）、默认（部分应用并附报告）。直接执行。
+ **`multi_edit`**：对单一文件依序应用一串编辑。以文件为单位保持原子性。`strict`（默认）要每个编辑都成功才写入；`strict=false` 写入第一个失败之前的编辑；`best_effort` 跳过失败项目。直接执行。
 
-- 参数：`path`、`edits: list[{old, new}]`、`mode`。
+- 参数：`path`（必填）、`edits`（必填，`{old, new, replace_all}` 列表）、
+  `strict`（默认 true）、`best_effort`（需要 `strict=false`）。
 
  **`glob`**：依修改时间排序的 glob。遵守 `.gitignore`。会提前终止。直接执行。
 
-- 参数：`pattern`、`root`（可选）、`limit`（可选）。
+- 参数：`pattern`（必填）、`path`、`limit`（默认 100）、
+  `gitignore`（默认 true）。
 
  **`grep`**：跨文件进行正则表达式搜索。支持 `ignore_case`。会跳过二进制文件。直接执行。
 
-- 参数：`pattern`、`path`（可选）、`ignore_case`（bool）、
-  `max_matches`。
+- 参数：`pattern`（必填）、`path`、`glob`（限定文件）、`limit`（默认 50）、
+  `ignore_case`、`gitignore`（默认 true）。
 
  **`tree`**：目录列表，并为 Markdown 文件附上 YAML frontmatter 摘要。直接执行。
 
-- 参数：`path`、`depth`。
+- 参数：`path`、`depth`（默认 3）、`limit`（默认 100）、`hidden`、
+  `gitignore`（默认 true）。
 
  **`notebook_read`**：将 Jupyter notebook (`.ipynb`) 读取为紧凑 Markdown 摘要、指定 cell 或原始 JSON。直接执行。
 
-- 参数：`path`、`cell`、`include_outputs`、`mode`。
+- 参数：`path`（必填）、`cell_id`、`offset`、`limit`、
+  `include_outputs`（`none`、`summary` 或 `all`）、`include_metadata`、
+  `max_source_chars`、`max_output_chars`。
 
  **`notebook_edit`**：替换、插入、删除或追加 Jupyter notebook cell，并保留 notebook metadata。直接执行。
 
-- 参数：`path`、`cell`、`source`、`cell_type`、`action`。
-
-### 结构化数据
-
- **`json_read`**：以 dot-path 读取 JSON 文件。直接执行。
-
-- 参数：`path`、`query`（dot-path）。
-
- **`json_write`**：在 dot-path 指派值。必要时会创建嵌套对象。直接执行。
-
-- 参数：`path`、`query`、`value`。
+- 参数：`path`（必填）、`cell_id`、`new_source`、`cell_type`、
+  `edit_mode`（`replace`、`insert` 或 `delete`）、`insert_location`、
+  `clear_outputs`、`edits`（一次多个编辑）、`strict`、`best_effort`。
 
 ### Web
 
@@ -94,9 +91,9 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 配置。`fallback: duckduckgo` 仅处理临时故障。后端独立于 Creature 主模型。
 直连结果保留来源 URL，不标记为模型验证过的引用。
 
-- 参数：`query`、`max_results`（兼容 `limit`）；直连另支持 `need_content`、
-  `ori_question`。直连 query 为 1–128 字符，结果数为 1–50；
-  `localization` 运行时配置填写 IP。
+- 参数：`query`（必填）、`max_results`（兼容 `limit`）；直连另支持
+  `need_content`、`ori_question`。
+- 直连 query 为 1–128 字符，结果数为 1–50；`localization` 运行时配置填写 IP。
 
 ### Browser
 
@@ -156,7 +153,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
  **`ask_user`**：通过 stdin 向用户提问（仅限 CLI 或 TUI）。
 有状态。
 
-- 参数：`question`。
+- 参数：`question`（必填）、`placeholder`、`multiline`、
+  `timeout_s`（默认不限）、`surface`（`chat` 或 `modal`）。
 
  **`scratchpad`**：以 session 为范围的 KV 存储。由同一个 session 中的各 agent 共享。
 
@@ -164,29 +162,30 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`search_memory`**：对 session 已索引事件进行 FTS／semantic／auto 搜索。可依 agent 过滤。
 
-- 参数：`query`、`mode`（`auto`/`fts`/`semantic`/`hybrid`）、`k`、
-  `agent`。
+- 参数：`query`（或 `anchor`）、`anchor`、`before`、`after`、`offset`、
+  `scope`（`selected` 或 `raw`）、
+  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（默认 5）、`agent`。
 
 ### 通信
 
  **`send_message`**：向某个 channel 发送消息。会先解析 creature 本地 channel，再解析环境中的共享 channel。直接执行。
 
-- 参数：`channel`、`content`、`sender`（可选）。
+- 参数：`channel`（必填）、`message`（必填）、`reply_to`。
 
 ### 内省
 
  **`info`**：按需加载任一工具或子代理的文件。会委派到
 `src/kohakuterrarium/builtin_skills/` 下面的 skill manifest，以及各 agent 的覆盖配置。直接执行。
 
-- 参数：`target`（工具或子代理名称）。
+- 参数：`name`（必填，工具或子代理名称）。
 
  **`skill`**：浏览、搜索或载入过程式 skill。省略 `name` 时浏览，传入 `query` 时按名称与描述搜索模型可发现的 skill（不加载正文）；传入 `name` 与可选 `arguments` 时调用。直接执行。
 
 - 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
 
- **`stop_task`**：依 id 取消正在执行的后台任务或 trigger。直接执行。
+ **`stop_task`**：依 id 取消正在执行的后台作业。移除 trigger 用 `delete_trigger`。直接执行。
 
-- 参数：`job_id`（任一工具调用返回的 job id；或 `add_timer`/`watch_channel`/`add_schedule` 返回的 trigger ID）。
+- 参数：`job_id`（必填，由启动它的调用返回）。
 
 ### 可安装的 trigger（以 `type: trigger` 形式暴露为工具）
 
@@ -218,11 +217,11 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 （例如 `group_send` 会对非特权呼叫者强制「目标必须是特权 Creature」
 规则）：
 
-- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。参数：
-  `channel`、`content`。
+- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
+  参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：直接点对点送给图中另一只 Creature（绕过频道）。
   非特权呼叫者只能指定特权目标（工人向主管回报，不能向同侪工人送）。
-  参数：`target_creature_id`、`content`。
+  参数：`to`（必填）、`message`（必填）。
 
 **特权**：仅注册在
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)上：
@@ -234,15 +233,19 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   桥，可能触发[自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。参数：`creature_id`。
 - **`group_start_node`** / **`group_stop_node`**：在不移除的前提下启
   动 / 停止 Creature。参数：`creature_id`。
-- **`group_channel`**：频道与 per-creature 接线的 CRUD。参数：
-  `action` ∈ `create` | `delete` | `wire` | `unwire`、`channel`、可选
-  `creature_id` 与 `direction`。跨图的 wire 会路由到
+- **`group_channel`**：频道与 per-creature 接线的 CRUD。
+  参数：`action`（`create`、`delete`、`wire` 或 `unwire`）、
+  `channel`（必填）、`description`、`creature_id`、`creature_ids`、
+  `direction`（`send`、`listen` 或 `both`）。跨图的 wire 会路由到
   `Terrarium.connect` 并可能自动合并。
-- **`group_wire`**：输出接线边的 CRUD。参数：`action` ∈ `add` |
-  `remove`，加边规格（`from`、`to`、可选 `with_content`、`prompt`）。
+- **`group_wire`**：输出接线边的 CRUD。
+  参数：`action`（`add` 或 `remove`）、`from`（默认为呼叫者）、`to`、
+  `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
+  `allow_self_trigger`。
 - **`group_status`**：呼叫者图的快照：Creature（连同 status、特权、
   父）、频道（连同 history pointer、连接的 Creature）、输出接线、可
-  生成的 catalog。无参数。
+  生成的 catalog。
+  参数：`include_history`、`history_limit`、`include_spawnable`。
 
 ---
 

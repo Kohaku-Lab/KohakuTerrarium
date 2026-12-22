@@ -26,13 +26,12 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 **`bash`**：執行 shell 命令。所有平台預設使用 `bash`（Windows 上使用 Git Bash）。可透過 `type="..."` 選擇其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。會擷取 stdout 與 stderr，並在達到上限時截斷。直接執行。
 
-- 參數：`command`（str）、`working_dir`（str，可選）、
-  `timeout`（float，可選）。
+- 參數：`command`（必填）、`type`（shell，預設 `bash`）、`timeout`（秒）、
+  `allow_concurrent`（不等一次一個的鎖）。
 
-**`python`**：執行 Python 子程序。遵守 `working_dir` 與
-`timeout`。直接執行。
+**`python`**：執行 Python 子程序。在生物的工作目錄執行。直接執行。
 
-- 參數：`code`（str）、`working_dir`、`timeout`。
+- 參數：`code`（必填）、`timeout`（秒）。
 
 ### 檔案操作
 
@@ -41,48 +40,46 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 
 - 參數：`path`（str）、`offset`（int，可選）、`limit`（int，可選）。
 
-**`write`**：建立或覆寫檔案。會建立父目錄。除非先讀取過檔案（或指定 `new`），否則會阻止覆寫。直接執行。
+**`write`**：建立或覆寫檔案。會建立父目錄。除非先讀取過檔案，否則會阻止覆寫。直接執行。
 
-- 參數：`path`、`content`、`new`（bool，可選）。
+- 參數：`path`（必填）、`content`（必填）。
 
 **`edit`**：自動偵測 unified diff（`@@`）或搜尋／取代形式。不接受二進位檔案。直接執行。
 
-- 參數：`path`、`old_text`/`new_text` 或 `diff`、`replace_all`（bool）。
+- 參數：`path`（必填）、`old`、`new`、`replace_all`（預設 false），
+  或改用 `diff`（unified diff）。
 
-**`multi_edit`**：對單一檔案依序套用一串編輯。以檔案為單位保持原子性。模式有：`strict`（每個編輯都必須成功套用）、`best_effort`（略過失敗項目）、預設（部分套用並附回報）。直接執行。
+**`multi_edit`**：對單一檔案依序套用一串編輯。以檔案為單位保持原子性。`strict`（預設）要每個編輯都成功才寫入；`strict=false` 寫入第一個失敗之前的編輯；`best_effort` 略過失敗項目。直接執行。
 
-- 參數：`path`、`edits: list[{old, new}]`、`mode`。
+- 參數：`path`（必填）、`edits`（必填，`{old, new, replace_all}` 清單）、
+  `strict`（預設 true）、`best_effort`（需要 `strict=false`）。
 
 **`glob`**：依修改時間排序的 glob。遵守 `.gitignore`。會提早終止。直接執行。
 
-- 參數：`pattern`、`root`（可選）、`limit`（可選）。
+- 參數：`pattern`（必填）、`path`、`limit`（預設 100）、
+  `gitignore`（預設 true）。
 
 **`grep`**：跨檔案進行正規表示式搜尋。支援 `ignore_case`。會略過二進位檔案。直接執行。
 
-- 參數：`pattern`、`path`（可選）、`ignore_case`（bool）、
-  `max_matches`。
+- 參數：`pattern`（必填）、`path`、`glob`（限定檔案）、`limit`（預設 50）、
+  `ignore_case`、`gitignore`（預設 true）。
 
 **`tree`**：目錄列表，並為 markdown 檔案附上 YAML frontmatter 摘要。直接執行。
 
-- 參數：`path`、`depth`。
+- 參數：`path`、`depth`（預設 3）、`limit`（預設 100）、`hidden`、
+  `gitignore`（預設 true）。
 
 **`notebook_read`**：將 Jupyter notebook (`.ipynb`) 讀成精簡 Markdown 摘要、指定 cell 或原始 JSON。直接執行。
 
-- 參數：`path`、`cell`、`include_outputs`、`mode`。
+- 參數：`path`（必填）、`cell_id`、`offset`、`limit`、
+  `include_outputs`（`none`、`summary` 或 `all`）、`include_metadata`、
+  `max_source_chars`、`max_output_chars`。
 
 **`notebook_edit`**：替換、插入、刪除或追加 Jupyter notebook cell，並保留 notebook metadata。直接執行。
 
-- 參數：`path`、`cell`、`source`、`cell_type`、`action`。
-
-### 結構化資料
-
-**`json_read`**：以 dot-path 讀取 JSON 文件。直接執行。
-
-- 參數：`path`、`query`（dot-path）。
-
-**`json_write`**：在 dot-path 指派值。必要時會建立巢狀物件。直接執行。
-
-- 參數：`path`、`query`、`value`。
+- 參數：`path`（必填）、`cell_id`、`new_source`、`cell_type`、
+  `edit_mode`（`replace`、`insert` 或 `delete`）、`insert_location`、
+  `clear_outputs`、`edits`（一次多個編輯）、`strict`、`best_effort`。
 
 ### Web
 
@@ -97,9 +94,9 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
 設定。`fallback: duckduckgo` 僅處理暫時故障。後端獨立於 Creature 主模型。
 直連結果保留來源 URL，不標記為模型驗證過的引用。
 
-- 參數：`query`、`max_results`（相容 `limit`）；直連另支援 `need_content`、
-  `ori_question`。直連 query 為 1–128 字元，結果數為 1–50；
-  `localization` 執行時設定填寫 IP。
+- 參數：`query`（必填）、`max_results`（相容 `limit`）；直連另支援
+  `need_content`、`ori_question`。
+- 直連 query 為 1–128 字元，結果數為 1–50；`localization` 執行時設定填寫 IP。
 
 ### Browser
 
@@ -159,7 +156,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 **`ask_user`**：透過 stdin 向使用者提問（僅限 CLI 或 TUI）。
 具狀態性。
 
-- 參數：`question`。
+- 參數：`question`（必填）、`placeholder`、`multiline`、
+  `timeout_s`（預設不限）、`surface`（`chat` 或 `modal`）。
 
 **`scratchpad`**：以 session 為範圍的 KV 儲存。由同一個 session 中的各 agent 共用。
 
@@ -167,29 +165,30 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 **`search_memory`**：對 session 已索引事件進行 FTS／semantic／auto 搜尋。可依 agent 過濾。
 
-- 參數：`query`、`mode`（`auto`/`fts`/`semantic`/`hybrid`）、`k`、
-  `agent`。
+- 參數：`query`（或 `anchor`）、`anchor`、`before`、`after`、`offset`、
+  `scope`（`selected` 或 `raw`）、
+  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（預設 5）、`agent`。
 
 ### 通訊
 
 **`send_message`**：向某個 channel 發出訊息。會先解析 creature 本地 channel，再解析環境中的共用 channel。直接執行。
 
-- 參數：`channel`、`content`、`sender`（可選）。
+- 參數：`channel`（必填）、`message`（必填）、`reply_to`。
 
 ### 內省
 
 **`info`**：按需載入任一工具或子代理的文件。會委派到
 `src/kohakuterrarium/builtin_skills/` 底下的 skill manifest，以及各 agent 的覆寫設定。直接執行。
 
-- 參數：`target`（工具或子代理名稱）。
+- 參數：`name`（必填，工具或子代理名稱）。
 
 **`skill`**：瀏覽、搜尋或載入程序式 skill。省略 `name` 時瀏覽，傳入 `query` 時依名稱與描述搜尋模型可發現的 skill（不載入正文）；傳入 `name` 與可選 `arguments` 時呼叫。直接執行。
 
 - 參數：`name`、`arguments`、`query`、`offset`（預設 0）、`limit`（預設 10，最大 50）。
 
-**`stop_task`**：依 id 取消正在執行的背景任務或 trigger。直接執行。
+**`stop_task`**：依 id 取消正在執行的背景工作。移除 trigger 用 `delete_trigger`。直接執行。
 
-- 參數：`job_id`（任一工具呼叫返回的 job id；或 `add_timer`/`watch_channel`/`add_schedule` 回傳的 trigger id）。
+- 參數：`job_id`（必填，由啟動它的呼叫回傳）。
 
 ### 可安裝的 trigger（以 `type: trigger` 形式暴露為工具）
 
@@ -220,11 +219,11 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 **基本**：註冊在圖中每隻生物上。工具內部按呼叫情境閘門（例如
 `group_send` 會對非特權呼叫者強制「目標必須是特權生物」規則）：
 
-- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。參數：
-  `channel`、`content`。
+- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
+  參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：直接點對點送給圖中另一隻生物（繞過頻道）。
   非特權呼叫者只能指定特權目標（工人向主管回報，不能向同儕工人送）。
-  參數：`target_creature_id`、`content`。
+  參數：`to`（必填）、`message`（必填）。
 
 **特權**：僅註冊在
 [特權節點](../concepts/glossary.md#privileged-node--特權節點)上：
@@ -236,15 +235,19 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
   觸發[自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。參數：`creature_id`。
 - **`group_start_node`** / **`group_stop_node`**：在不移除的前提下啟
   動 / 停止生物。參數：`creature_id`。
-- **`group_channel`**：頻道與 per-creature 接線的 CRUD。參數：
-  `action` ∈ `create` | `delete` | `wire` | `unwire`、`channel`、可選
-  `creature_id` 與 `direction`。跨圖的 wire 會路由到
+- **`group_channel`**：頻道與 per-creature 接線的 CRUD。
+  參數：`action`（`create`、`delete`、`wire` 或 `unwire`）、
+  `channel`（必填）、`description`、`creature_id`、`creature_ids`、
+  `direction`（`send`、`listen` 或 `both`）。跨圖的 wire 會路由到
   `Terrarium.connect` 並可能自動合併。
-- **`group_wire`**：輸出接線邊的 CRUD。參數：`action` ∈ `add` |
-  `remove`，加邊規格（`from`、`to`、可選 `with_content`、`prompt`）。
+- **`group_wire`**：輸出接線邊的 CRUD。
+  參數：`action`（`add` 或 `remove`）、`from`（預設為呼叫者）、`to`、
+  `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
+  `allow_self_trigger`。
 - **`group_status`**：呼叫者圖的快照：生物（連同 status、特權、
   父）、頻道（連同 history pointer、連接的生物）、輸出接線、可生成
-  的 catalog。無參數。
+  的 catalog。
+  參數：`include_history`、`history_limit`、`include_spawnable`。
 
 ---
 
