@@ -4,6 +4,7 @@ import time
 from typing import Any
 
 from kohakuterrarium.errors import ChannelRenameError
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import rename_channel
 
@@ -68,8 +69,8 @@ def rename_live_channel(
             if getattr(trigger, "channel_name", None) != old:
                 continue
             new_id = (
-                f"channel_{creature.name}_{new}"
-                if trigger_id == f"channel_{creature.name}_{old}"
+                f"channel_{record_key(creature)}_{new}"
+                if trigger_id == f"channel_{record_key(creature)}_{old}"
                 else trigger_id
             )
             for attr in ("_triggers", "_created_at", "_tasks"):
@@ -83,8 +84,8 @@ def rename_live_channel(
             attributes.append((trigger, "channel_name", old, new))
             sub_id = trigger.subscriber_id
             new_sub_id = (
-                f"{creature.name}_{new}"
-                if sub_id == f"{creature.name}_{old}"
+                f"{record_key(creature)}_{new}"
+                if sub_id == f"{record_key(creature)}_{old}"
                 else sub_id
             )
             if new_sub_id != sub_id and new_sub_id in subscribers:

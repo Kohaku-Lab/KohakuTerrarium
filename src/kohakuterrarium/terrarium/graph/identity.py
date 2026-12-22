@@ -146,7 +146,7 @@ def ensure_graph_name_available(
     name: str,
     exclude_id: str | None = None,
 ) -> None:
-    """Reject duplicate display or config names inside one logical graph."""
+    """Reject a name another creature of the graph goes by."""
     graph = topology.graphs.get(graph_id)
     member_ids = sorted(graph.creature_ids) if graph is not None else ()
     conflicts = tuple(
@@ -154,7 +154,7 @@ def ensure_graph_name_available(
         for creature_id in member_ids
         if creature_id != exclude_id
         and (creature := _registered_creature(creatures, creature_id)) is not None
-        and name in creature_name_aliases(creature)
+        and name in claimed_names(creature)
     )
     if conflicts:
         raise GraphNameConflictError(
@@ -175,7 +175,8 @@ def resolve_local_graph_target(
 
     ``caller_id`` is never interpreted as a display or configuration name. Once
     its graph is known, an exact target runtime ID wins; otherwise ``target``
-    must uniquely match a display/configuration name among that graph's members.
+    must uniquely match a name among that graph's members, where a current name
+    wins over the record key or former name of a renamed creature.
     The result deliberately reports self-targeting instead of applying a policy.
     """
     caller = _registered_creature(creatures, caller_id)
@@ -200,11 +201,17 @@ def resolve_local_graph_target(
             matched_by="runtime_id",
         )
 
-    candidate_ids = tuple(
-        creature_id
+    members = {
+        creature_id: creature
         for creature_id in sorted(graph.creature_ids)
         if (creature := _registered_creature(creatures, creature_id)) is not None
-        and target in creature_name_aliases(creature)
+    }
+    candidate_ids = tuple(
+        cid for cid, creature in members.items() if target in claimed_names(creature)
+    ) or tuple(
+        cid
+        for cid, creature in members.items()
+        if target in creature_name_aliases(creature)
     )
     if not candidate_ids:
         raise TargetNotFoundError(caller_id, target, graph_id)
@@ -227,9 +234,20 @@ def _registered_creature(
     return creature
 
 
+def claimed_names(creature: CreatureIdentity) -> set[str]:
+    """The names no other creature of the graph may have.
+
+    A renamed creature gives up its earlier names, its record key included.
+    """
+    if getattr(creature, "former_names", None):
+        return {creature.name}
+    return creature_name_aliases(creature)
+
+
 def creature_name_aliases(creature: CreatureIdentity) -> set[str]:
-    """Return every display/config name accepted by graph-local resolution."""
+    """Return every current, record or former name that can mean ``creature``."""
     aliases = {creature.name} if creature.name else set()
+    aliases.update(getattr(creature, "former_names", None) or ())
     config = getattr(creature, "config", None)
     _add_name(aliases, config)
     agent = getattr(creature, "agent", None)
@@ -256,6 +274,7 @@ __all__ = [
     "ResolvedGraphTarget",
     "TargetNotFoundError",
     "UnknownCallerError",
+    "claimed_names",
     "creature_name_aliases",
     "ensure_graph_name_available",
     "resolve_local_graph_target",

@@ -147,6 +147,15 @@ class StreamOutput(OutputModule):
         self._agent = agent
         self._client_renderers: dict[str, int] = {}
 
+    @property
+    def source(self) -> str:
+        """The name this client's frames carry for the creature."""
+        return self._src
+
+    @source.setter
+    def source(self, name: str) -> None:
+        self._src = name
+
     def ui_renderers(self) -> dict[str, int]:
         """Renderers the attached client announced in its ``client_hello``."""
         return dict(self._client_renderers)

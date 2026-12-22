@@ -36,6 +36,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.channel import ChannelMessage as _ChannelMessage
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
 from kohakuterrarium.terrarium.drive.service.protocol import DriveServiceProtocol
 from kohakuterrarium.terrarium.service.local_command import LocalCommandServiceMixin
@@ -752,7 +753,7 @@ class LocalTerrariumService(
             store = self._engine._session_stores.get(creature.graph_id)
         if store is None:
             raise KeyError(creature_id)
-        evt = await store.run(store.get_event_by_id, creature.name, event_id)
+        evt = await store.run(store.get_event_by_id, record_key(creature), event_id)
         if evt is None:
             raise KeyError(f"event {event_id} not found")
         return {"event": evt, "creature_id": creature_id}

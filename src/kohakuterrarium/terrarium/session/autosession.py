@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -172,7 +173,7 @@ async def attach_for_new_creature(
     if session is False:
         return existing
     if isinstance(session, SessionStore):
-        register_agents_in_meta(session, [creature.name])
+        register_agents_in_meta(session, [record_key(creature)])
         await engine.attach_session(gid, session)
         return session
 
@@ -187,7 +188,7 @@ async def attach_for_new_creature(
             )
             existing = None
         else:
-            register_agents_in_meta(existing, [creature.name])
+            register_agents_in_meta(existing, [record_key(creature)])
             if hasattr(creature.agent, "attach_session_store"):
                 creature.agent.attach_session_store(existing)
             return existing
@@ -198,7 +199,7 @@ async def attach_for_new_creature(
         and isinstance(session, (str, Path))
         and recipe_session_reuses_store(existing, session)
     ):
-        register_agents_in_meta(existing, [creature.name])
+        register_agents_in_meta(existing, [record_key(creature)])
         await engine.attach_session(gid, existing)
         return existing
 
@@ -233,7 +234,7 @@ async def attach_for_new_creature(
         config_type="agent",
         config_path=config_path,
         config_snapshot=snapshot,
-        agents=[creature.name],
+        agents=[record_key(creature)],
         session_id=creature.creature_id,
         pwd=creature.build_pwd,
     )

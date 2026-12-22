@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.graph.identity import (
     GraphNameConflictError,
-    creature_name_aliases,
+    claimed_names,
     ensure_graph_name_available,
 )
 
@@ -29,7 +29,7 @@ def guard_add_name(
     """Reject a duplicate role name when adding into an existing graph."""
     if graph_id is None:
         return
-    for name in sorted(creature_name_aliases(creature)):
+    for name in sorted(claimed_names(creature)):
         ensure_graph_name_available(
             engine._topology,
             engine._creatures,
@@ -47,7 +47,7 @@ def _graph_aliases(engine: "Terrarium", graph_id: str) -> dict[str, set[str]]:
         creature = engine._creatures.get(creature_id)
         if creature is None:
             continue
-        for alias in creature_name_aliases(creature):
+        for alias in claimed_names(creature):
             aliases.setdefault(alias, set()).add(creature_id)
     return aliases
 

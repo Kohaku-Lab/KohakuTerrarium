@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.creature.host import apply_creature_name
 
 # ── _normalize_pwd ────────────────────────────────────────────
 
@@ -72,7 +73,7 @@ class TestSessionDir:
 # ``studio/sessions/registry.py`` — covered by test_session_registry.py.
 
 
-# ── _apply_creature_name ──────────────────────────────────────
+# ── apply_creature_name ───────────────────────────────────────
 
 
 class _FakeExecutor:
@@ -100,6 +101,7 @@ class _FakeAgent:
 
 class _FakeCreature:
     def __init__(self, *, with_agent=True, with_managers=True):
+        self.creature_id = "c1"
         self.name = "old"
         self.config = SimpleNamespace(name="old")
         self.agent = _FakeAgent(with_managers=with_managers) if with_agent else None
@@ -108,13 +110,13 @@ class _FakeCreature:
 class TestApplyCreatureName:
     def test_no_agent(self):
         c = _FakeCreature(with_agent=False)
-        lifecycle._apply_creature_name(c, "new")
+        apply_creature_name(c, "new")
         assert c.name == "new"
         assert c.config.name == "new"
 
     def test_full_chain(self):
         c = _FakeCreature()
-        lifecycle._apply_creature_name(c, "new")
+        apply_creature_name(c, "new")
         assert c.name == "new"
         assert c.config.name == "new"
         assert c.agent.config.name == "new"
@@ -125,14 +127,14 @@ class TestApplyCreatureName:
     def test_missing_managers(self):
         c = _FakeCreature(with_managers=False)
         # Doesn't raise on None managers.
-        lifecycle._apply_creature_name(c, "new")
+        apply_creature_name(c, "new")
         assert c.name == "new"
 
     def test_no_config_skips_config_assignment(self):
         c = _FakeCreature(with_agent=False)
         c.config = None
         # Doesn't raise even with no creature config.
-        lifecycle._apply_creature_name(c, "new")
+        apply_creature_name(c, "new")
         assert c.name == "new"
 
 
@@ -149,6 +151,14 @@ class _FakeEngine:
     def __init__(self, graphs=None, creatures=None):
         self._graphs = graphs or []
         self._creatures = creatures or {}
+        self._topology = SimpleNamespace(
+            graphs={graph.graph_id: graph for graph in self._graphs},
+            creature_to_graph={
+                cid: graph.graph_id
+                for graph in self._graphs
+                for cid in graph.creature_ids
+            },
+        )
 
     def list_graphs(self):
         return list(self._graphs)
@@ -205,8 +215,10 @@ class TestRenameSession:
             lambda eng, sid, meta_registry=None: Session(session_id=sid, name="new"),
         )
         out = lifecycle.rename_session(_LocalService(eng), "g1", "new")
-        # Creature was renamed.
+        # Creature was renamed; its records stay where they are.
         assert c.name == "new"
+        assert c.agent.config.name == "old"
+        assert c.agent.trigger_manager._agent_name == "old"
         assert out.name == "new"
 
 

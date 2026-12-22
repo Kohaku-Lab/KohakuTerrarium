@@ -738,7 +738,7 @@ class TestSessionCreatureCrud:
             removed.append((sid, cid))
             return True
 
-        async def resolve(svc, name_or_id, session_id=None):
+        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
             return {"alice": "cid-1"}.get(name_or_id, name_or_id)
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
@@ -755,7 +755,7 @@ class TestSessionCreatureCrud:
         async def fake_remove(svc, sid, cid):
             return False
 
-        async def resolve(svc, name_or_id, session_id=None):
+        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
             return name_or_id
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
@@ -768,7 +768,7 @@ class TestSessionCreatureCrud:
         async def boom(svc, sid, cid):
             raise KeyError("no")
 
-        async def resolve(svc, name_or_id, session_id=None):
+        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
             return name_or_id
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", boom)

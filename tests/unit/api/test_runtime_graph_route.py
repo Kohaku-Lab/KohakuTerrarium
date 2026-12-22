@@ -62,6 +62,9 @@ class _FakeEngine:
         self, graphs=None, creatures=None, envs=None, wiring=None, stores=None
     ):
         self._graphs_list = graphs or []
+        self._topology = SimpleNamespace(
+            graphs={graph.graph_id: graph for graph in self._graphs_list}
+        )
         self._creatures = creatures or {}
         self._environments = envs or {}
         self._wiring = wiring or {}

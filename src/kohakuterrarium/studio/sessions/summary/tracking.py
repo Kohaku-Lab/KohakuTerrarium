@@ -13,6 +13,7 @@ from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
 
@@ -36,7 +37,7 @@ def creature_agent(engine: Any, store: Any, name: str) -> Any:
                 creature = engine.get_creature(creature_id)
             except KeyError:
                 continue
-            if creature.name == name:
+            if record_key(creature) == name:
                 return creature.agent
     return None
 

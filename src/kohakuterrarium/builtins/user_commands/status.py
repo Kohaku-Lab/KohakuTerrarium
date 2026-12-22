@@ -1,6 +1,7 @@
 """Show the agent's model, conversation, tools, jobs, and compaction status."""
 
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -33,7 +34,10 @@ class StatusCommand(BaseUserCommand):
         )
 
         fields = [
-            {"key": "Agent", "value": agent.config.name},
+            {
+                "key": "Agent",
+                "value": shown_name(agent),
+            },
             {"key": "Model", "value": model},
             {"key": "Messages", "value": str(msgs)},
             {"key": "Tools", "value": str(tools)},

@@ -65,6 +65,76 @@ async def test_names_persist_on_create_and_rename_and_drive_resume(
         await engine.shutdown()
 
 
+def _dialogue(engine, creature_id):
+    conversation = engine.get_creature(creature_id).agent.controller.conversation
+    return [m["content"] for m in conversation.to_messages() if m["role"] == "user"]
+
+
+async def test_a_renamed_creature_resumes_with_its_whole_history(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    session = await lifecycle.start_creature(service, config_path=str(creature_dir))
+    cid = session.creatures[0]["creature_id"]
+    key = engine.get_creature(cid).name
+    path = engine._session_stores[session.session_id].path
+    await engine.get_creature(cid).agent.run("before the rename")
+    lifecycle.rename_creature(service, cid, "gamma")
+    await engine.get_creature(cid).agent.run("after the rename")
+    await engine.shutdown()
+
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    try:
+        resumed = await resume_session(LocalTerrariumService(engine), path)
+        assert resumed.creatures[0]["name"] == "gamma"
+        assert _dialogue(engine, cid) == ["before the rename", "after the rename"]
+        assert engine._session_stores[resumed.session_id].load_meta()["agents"] == [key]
+    finally:
+        await engine.shutdown()
+
+
+async def test_sessions_recorded_under_one_name_merge_without_mixing(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    ids = []
+    for text in ("said by the first", "said by the second"):
+        session = await lifecycle.start_creature(service, config_path=str(creature_dir))
+        ids.append(session.creatures[0]["creature_id"])
+        await engine.get_creature(ids[-1]).agent.run(text)
+    first, second = ids
+    lifecycle.rename_creature(service, first, "renamed")
+    await engine.connect(first, second, channel="link")
+    for cid in ids:
+        await engine.get_creature(cid).agent.run(f"merged {cid}")
+    said = {
+        first: ["said by the first", f"merged {first}"],
+        second: ["said by the second", f"merged {second}"],
+    }
+    keys = {cid: engine.get_creature(cid).agent.config.name for cid in ids}
+    assert len(set(keys.values())) == 2
+    store = engine._session_stores[engine.get_creature(first).graph_id]
+    for cid, key in keys.items():
+        events = store.get_events(key)
+        texts = [e["content"] for e in events if e["type"] == "user_message"]
+        assert texts == said[cid]
+    names = {cid: engine.get_creature(cid).name for cid in ids}
+    path = store.path
+    await engine.shutdown()
+
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    try:
+        await resume_session(LocalTerrariumService(engine), path)
+        assert {cid: _dialogue(engine, cid) for cid in ids} == said
+        assert {cid: engine.get_creature(cid).name for cid in ids} == names
+    finally:
+        await engine.shutdown()
+
+
 def test_persist_session_name_tolerates_missing_and_read_only_stores():
     service = SimpleNamespace(engine=SimpleNamespace(_session_stores={}))
     lifecycle.persist_session_name(service, "nope", "x")

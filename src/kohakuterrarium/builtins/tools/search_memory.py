@@ -25,6 +25,12 @@ from kohakuterrarium.session.memory.async_search import (
 SEARCH_RESULT_DISPLAY_CHARS = 2000
 
 
+def _record_name(context: ToolContext) -> str:
+    """The name the calling creature's events are kept under."""
+    config = getattr(context.agent, "config", None)
+    return getattr(config, "name", "") or context.agent_name or "agent"
+
+
 @register_builtin("search_memory")
 class SearchMemoryTool(BaseTool):
     """Search indexed session events by keyword or semantic similarity."""
@@ -102,7 +108,7 @@ class SearchMemoryTool(BaseTool):
                 )
                 results, warning = await memory.search(
                     query,
-                    names=[context.agent_name or "agent"],
+                    names=[_record_name(context)],
                     config=config,
                     create_embedder=create_embedder,
                     mode=mode,
