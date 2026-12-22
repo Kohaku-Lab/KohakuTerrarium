@@ -401,6 +401,7 @@ class TestPauseResumeMixin:
         a.config = types.SimpleNamespace(name="alice")
         a._paused = False
         a._running = True
+        a._restore_hold = None
         a._suspended = []
         a._resumed = []
         a._gate_calls = []
@@ -415,6 +416,28 @@ class TestPauseResumeMixin:
         )
         a._event_inbox = types.SimpleNamespace(wake=lambda: a._woke.append(True))
         return a
+
+    def test_a_held_agent_stays_gated_through_pause_and_resume(self):
+        a = self._agent()
+        store = types.SimpleNamespace(state={"saved": 1})
+        a.hold_turns(store)
+        a.pause()
+        a.resume()
+        assert a._gate_calls == ["clear", "clear"]
+        a._restore_hold["new"] = 2
+        assert (a._restore_hold.get("saved"), store.state) == (1, {"saved": 1})
+        a.release_turns()
+        assert a._gate_calls[-1] == "set"
+        assert store.state == {"saved": 1, "new": 2}
+
+    def test_releasing_a_paused_agent_keeps_it_paused(self):
+        a = self._agent()
+        a.hold_turns(types.SimpleNamespace(state={}))
+        a.pause()
+        a.release_turns()
+        assert "set" not in a._gate_calls
+        a.resume()
+        assert a._gate_calls[-1] == "set"
 
     def test_pause_sets_flag_and_suspends_triggers(self):
         a = self._agent()

@@ -10,6 +10,7 @@ from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.errors import GraphManifestError, SessionNotResumableError
+from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.resume import resume as resume_mod
 from kohakuterrarium.terrarium.resume import manifest as manifest_resume_mod
@@ -438,3 +439,158 @@ class TestManifestResume:
         engine = await TestTerrariumBuilder().build()
         with pytest.raises(GraphManifestError):
             await resume_mod.resume_into_engine(engine, path)
+
+
+_STATE_PLUGIN = """
+from kohakuterrarium.modules.plugin.base import BasePlugin
+
+class Remembering(BasePlugin):
+    name = "remembering"
+
+    async def on_load(self, context):
+        self.loaded = []
+        self.loaded.append((context.agent_name, context.get_state("count")))
+        context.set_state("count", (context.get_state("count") or 0) + 1)
+        self.loaded.append((context.agent_name, context.get_state("count")))
+"""
+
+
+class TestTurnsWhileTheGraphIsStarting:
+    """Creatures of one graph start one after another before the store attaches."""
+
+    @pytest.fixture
+    def saved(self, tmp_path, monkeypatch):
+        """A two-creature session whose first member has a startup trigger."""
+        for module in ("bootstrap.llm", "bootstrap.agent_init"):
+            monkeypatch.setattr(
+                f"kohakuterrarium.{module}.create_llm_provider",
+                lambda *_args, **_kwargs: ScriptedLLM(["one", "two", "three"]),
+            )
+        (tmp_path / "remembering.py").write_text(_STATE_PLUGIN, encoding="utf-8")
+        manifest = _manifest(str(tmp_path))
+        template = manifest["creatures"][0]
+        manifest["channels"], manifest["listen"], manifest["send"] = [], [], []
+        manifest["creatures"] = []
+        for name in ("early", "late"):
+            definition = {
+                "name": name,
+                "tools": [],
+                "input": {"type": "none"},
+                "output": {"type": "none"},
+                "compact": {"enabled": False},
+                "plugins": [
+                    {
+                        "name": "remembering",
+                        "type": "custom",
+                        "module": str(tmp_path / "remembering.py"),
+                        "class": "Remembering",
+                    }
+                ],
+            }
+            if name == "early":
+                definition["startup_trigger"] = {"prompt": "wake up"}
+            config = build_agent_config(definition, tmp_path)
+            manifest["creatures"].append(
+                {
+                    **template,
+                    "creature_id": f"{name}_id",
+                    "name": name,
+                    "config_name": name,
+                    "config_snapshot": pack_agent_config(config),
+                }
+            )
+        path = tmp_path / "saved.kohakutr"
+        store = SessionStore(path)
+        store.init_meta("saved", "terrarium", "", str(tmp_path), ["early", "late"])
+        store.meta[MANIFEST_KEY] = manifest
+        for name in ("early", "late"):
+            context = PluginContext(
+                agent_name=name,
+                _host_agent=SimpleNamespace(session_store=store),
+                _plugin_name="remembering",
+            )
+            context.set_state("count", 7)
+        store.close(update_status=False)
+        return path
+
+    @staticmethod
+    def _hold_late_start(monkeypatch, *, fail=False):
+        """Pause the second member's start; returns (reached, release)."""
+        reached, release = asyncio.Event(), asyncio.Event()
+        start = Creature.start
+
+        async def slow_start(self, **kwargs):
+            if self.name == "late":
+                reached.set()
+                await release.wait()
+                if fail:
+                    raise RuntimeError("start failed")
+            await start(self, **kwargs)
+
+        monkeypatch.setattr(Creature, "start", slow_start)
+        return reached, release
+
+    @staticmethod
+    def _count(store, name):
+        return PluginContext(
+            agent_name=name,
+            _host_agent=SimpleNamespace(session_store=store),
+            _plugin_name="remembering",
+        ).get_state("count")
+
+    async def test_a_turn_asked_for_during_the_start_is_recorded(
+        self, saved, monkeypatch
+    ):
+        reached, release = self._hold_late_start(monkeypatch)
+        async with Terrarium() as engine:
+            resuming = asyncio.create_task(engine.adopt_session(str(saved)))
+            await asyncio.wait_for(reached.wait(), 10)
+            early = engine.get_creature("early_id")
+            asked = asyncio.create_task(early.run("hello", timeout=10))
+            await asyncio.sleep(0.2)
+            assert not asked.done()
+            release.set()
+            await asyncio.wait_for(resuming, 10)
+            assert (await asked).status == "ok"
+            await asyncio.wait_for(early.wait_restoration_ready(), 10)
+
+            events = early.agent.session_store.get_events("early")
+            assert [e["content"] for e in events if e["type"] == "user_message"] == [
+                "hello"
+            ]
+            starts = [e for e in events if e["type"] == "processing_start"]
+            ends = [e for e in events if e["type"] == "processing_end"]
+            # The startup turn and the one asked for.
+            assert len(starts) == len(ends) == 2
+
+    async def test_plugins_read_and_change_saved_state_while_loading(
+        self, saved, monkeypatch
+    ):
+        async with Terrarium() as engine:
+            await asyncio.wait_for(engine.adopt_session(str(saved)), 10)
+            agent = engine.get_creature("early_id").agent
+            plugin = agent.plugins.get_plugin("remembering")
+            assert plugin.loaded == [("early", 7), ("early", 8)]
+            assert self._count(agent.session_store, "early") == 8
+            assert self._count(agent.session_store, "late") == 8
+
+    async def test_a_failed_start_writes_neither_turns_nor_plugin_state(
+        self, saved, monkeypatch
+    ):
+        reached, release = self._hold_late_start(monkeypatch, fail=True)
+        async with Terrarium() as engine:
+            resuming = asyncio.create_task(engine.adopt_session(str(saved)))
+            await asyncio.wait_for(reached.wait(), 10)
+            early = engine.get_creature("early_id")
+            asked = asyncio.create_task(early.run("hello", raise_on_error=False))
+            await asyncio.sleep(0.05)
+            release.set()
+            with pytest.raises(RuntimeError, match="start failed"):
+                await asyncio.wait_for(resuming, 10)
+            assert (await asyncio.wait_for(asked, 10)).status == "rejected"
+        verify = SessionStore.open_readonly(saved)
+        try:
+            assert verify.get_events("early") == []
+            assert self._count(verify, "early") == 7
+        finally:
+            verify.close(update_status=False)

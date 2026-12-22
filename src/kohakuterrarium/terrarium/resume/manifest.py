@@ -224,6 +224,9 @@ async def _resume_reserved_manifest(
         for creature in created:
             await inject_saved_state_async(creature.agent, store, creature.name)
             apply_creature_name(creature, creature.name)
+            hold_turns = getattr(creature.agent, "hold_turns", None)
+            if hold_turns is not None:
+                hold_turns(store)
             await creature.start()
 
         # Keep the authoritative store detached until every synchronous start
@@ -244,6 +247,10 @@ async def _resume_reserved_manifest(
             setter(True)
         store.update_status("running")
         store.checkpoint()
+        for creature in created:
+            release_turns = getattr(creature.agent, "release_turns", None)
+            if release_turns is not None:
+                release_turns()
         return manifest.graph_id
     except BaseException as exc:
         if workspace_persisted:
