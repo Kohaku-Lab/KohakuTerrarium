@@ -2073,7 +2073,11 @@ class TestModulesIntegration:
             assert acks[-1]["status"] == "accepted"
             closed = await asyncio.wait_for(web_q.get(), 1)
             assert closed["type"] == "widget_close"
-            assert closed["payload"] == {"reason": "replied", "action_id": "yes"}
+            assert closed["payload"] == {
+                "reason": "replied",
+                "action_id": "yes",
+                "values": {"why": "ready"},
+            }
             ibus.remove_secondary(web)
         finally:
             await ibus.stop()

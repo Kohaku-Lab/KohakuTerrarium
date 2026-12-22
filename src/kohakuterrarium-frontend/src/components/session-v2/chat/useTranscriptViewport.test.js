@@ -105,6 +105,77 @@ describe("useTranscriptViewport in a cached column", () => {
   })
 })
 
+describe("useTranscriptViewport and the way back to the latest message", () => {
+  it("reports a reader above the tail, and follows again once asked for the latest", async () => {
+    const s = setup()
+    const el = fakeViewport()
+    s.viewport.handlers.onViewportReady(el)
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    el.scrollTop = 300
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(false)
+
+    s.chat.messagesByTab.lead.push({ id: 2, role: "assistant", content: "more" })
+    el.scrollHeight = 2400
+    await settle()
+    expect(el.scrollTop).toBe(300)
+
+    s.viewport.followAfterSend()
+    await settle()
+    expect(el.scrollTop).toBe(2400)
+    s.chat.messagesByTab.lead.push({ id: 3, role: "assistant", content: "and more" })
+    el.scrollHeight = 2800
+    await settle()
+    expect(el.scrollTop).toBe(2800)
+    s.wrapper.unmount()
+  })
+})
+
+describe("useTranscriptViewport and rows that grow once in view", () => {
+  // A row off screen has a guessed height and takes its real one a frame after it is reached.
+  function growingViewport(growth) {
+    const el = fakeViewport()
+    let top = 0
+    let grown = false
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set(value) {
+        top = Math.min(value, el.scrollHeight - el.clientHeight)
+        if (!grown && value >= el.scrollHeight) {
+          grown = true
+          requestAnimationFrame(() => (el.scrollHeight += growth))
+        }
+      },
+    })
+    return el
+  }
+
+  it("ends at the real end, so a tall prompt's buttons are in view", async () => {
+    const s = setup()
+    const el = growingViewport(300)
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollHeight).toBe(2300)
+    expect(el.scrollTop).toBe(1900)
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    s.wrapper.unmount()
+  })
+
+  it("lets a reader who scrolls up in the meantime go", async () => {
+    const s = setup()
+    const el = growingViewport(300)
+    s.viewport.handlers.onViewportReady(el)
+    await nextTick()
+    el.scrollTop = 900
+    s.viewport.handlers.onScroll()
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(900)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport across a session switch", () => {
   const message = (i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m ${i}` })
 

@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import RailPane from "./RailPane.vue"
+import { setAppMode } from "./rail/useAppMode"
 import { _resetRailViewForTests } from "./rail/useRailView"
 import source from "./RailPane.vue?raw"
 
@@ -205,5 +206,24 @@ describe("RailPane in the phone drawer", () => {
     expect(wrapper.find(".cursor-col-resize").exists()).toBe(false)
     expect(wrapper.classes()).toContain("w-full")
     expect(wrapper.attributes("style") || "").not.toContain("width")
+  })
+})
+
+describe("RailPane in the phone drawer", () => {
+  afterEach(() => setAppMode("terrarium"))
+
+  it("offers no Studio, which the compact shell cannot show", () => {
+    setActivePinia(createPinia())
+    const drawer = shallowMount(RailPane, { props: { collapsible: false } })
+    expect(drawer.findComponent({ name: "RailAppSwitch" }).exists()).toBe(false)
+    const desktop = shallowMount(RailPane)
+    expect(desktop.findComponent({ name: "RailAppSwitch" }).exists()).toBe(true)
+  })
+
+  it("shows the Terrarium navigation when Studio was last open in this browser", () => {
+    setActivePinia(createPinia())
+    setAppMode("studio")
+    const drawer = shallowMount(RailPane, { props: { collapsible: false } })
+    expect(drawer.findComponent({ name: "RailNav" }).exists()).toBe(true)
   })
 })

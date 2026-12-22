@@ -6,19 +6,23 @@
       <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
     <div v-if="spec.prompt" class="text-sm py-2 px-1 font-medium">{{ spec.prompt }}</div>
-    <div v-if="spec.detail" class="text-xs text-warm-500 px-1 mb-2 whitespace-pre-wrap">{{ spec.detail }}</div>
+    <div v-if="spec.detail" class="mb-2">
+      <pre ref="detailEl" class="ui-event-detail" tabindex="0" data-test="confirm-detail" @scroll.passive="measure">{{ spec.detail }}</pre>
+      <div v-if="moreBelow" class="mt-1 px-1 flex items-center gap-1 text-[11px] text-amber-shadow dark:text-amber-light" data-test="confirm-detail-more"><span class="i-carbon-arrow-down" />{{ t("interaction.scrollAll") }}</div>
+    </div>
     <div v-if="!isResolved" class="flex gap-2 flex-wrap">
       <el-button v-for="opt in spec.options || []" :key="opt.id" :type="confirmButtonType(opt.style)" :plain="opt.id !== (spec.default || '')" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
     </div>
-    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1">→ {{ repliedActionId }}</div>
+    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ optionLabel(spec.options, repliedActionId) }}</div>
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { ElButton } from "element-plus"
 
-import { confirmButtonType, useResolution } from "./legacyShared.js"
+import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
+import { useI18n } from "../../../../utils/i18n"
 
 const props = defineProps({
   widget: { type: Object, required: true },
@@ -27,4 +31,21 @@ const props = defineProps({
 
 const spec = computed(() => props.widget.spec || {})
 const { isResolved, resolvedLabel, repliedActionId } = useResolution(props)
+const { t } = useI18n()
+
+// Whether part of the detail lies below the visible box.
+const detailEl = ref(null)
+const moreBelow = ref(false)
+let observer = null
+function measure() {
+  const el = detailEl.value
+  moreBelow.value = !!el && el.scrollHeight - el.scrollTop - el.clientHeight > 4
+}
+onMounted(() => {
+  measure()
+  if (!detailEl.value || typeof ResizeObserver === "undefined") return
+  observer = new ResizeObserver(measure)
+  observer.observe(detailEl.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 </script>

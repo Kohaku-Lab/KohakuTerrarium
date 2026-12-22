@@ -44,22 +44,22 @@
         <span v-if="!filtered && !project" class="text-xs text-warm-500">{{ t("sessions.noSavedHint") }}</span>
       </div>
 
-      <ul v-else class="kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
+      <ul v-else class="history-list kt-v2-card !p-0 overflow-hidden" :class="loading ? 'opacity-60' : ''">
         <template v-for="{ key: entryKey, head, row: r } in entries" :key="entryKey">
           <li v-if="head" class="kt-v2-line border-b flex items-center gap-2 px-4 py-1.5 bg-warm-100/60 dark:bg-warm-800/40 text-[11px] uppercase tracking-wider text-warm-600 dark:text-warm-300" :data-test="`history-group-${head.id || NO_PROJECT}`">
             <span :class="head.id ? 'i-carbon-folder' : 'i-carbon-document-blank'" class="shrink-0" />
             <span class="truncate font-medium">{{ head.id ? head.name || head.id : t("lab.history.noProject") }}</span>
             <span class="font-mono text-warm-500">{{ head.rows.length }}</span>
           </li>
-          <li v-else class="kt-v2-line border-b last:border-b-0 grid grid-cols-[20px_minmax(0,1fr)_auto] sm:grid-cols-[20px_minmax(0,1fr)_88px_auto] items-center gap-x-3 px-4 py-2.5 hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
+          <li v-else class="kt-v2-line border-b last:border-b-0 history-row grid items-center gap-x-3 px-4 py-2.5 hover:bg-warm-100/60 dark:hover:bg-warm-800/40" :data-test="`history-row-${r.key}`">
             <button type="button" class="w-5 h-5 flex items-center justify-center rounded text-warm-500 hover:text-iolite hover:bg-iolite/10" :aria-expanded="expanded.has(r.key)" :title="expanded.has(r.key) ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="history-expand" @click="toggle(r.key)">
               <span :class="expanded.has(r.key) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" />
             </button>
             <div class="min-w-0">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate" :title="r.label" data-test="history-label">{{ r.label }}</span>
+              <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
+                <span class="history-label text-[13px] font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
                 <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${r.status}`) }}</span>
-                <span v-if="r.labelFrom !== 'recipe' && r.recipe" class="kt-v2-edge shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.recipe">{{ r.recipe }}</span>
+                <span v-if="r.labelFrom !== 'recipe' && r.recipe" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.recipe">{{ r.recipe }}</span>
                 <span v-if="r.forkedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
                 <span v-if="r.forks" class="shrink-0 text-[10px] px-1.5 rounded bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light">{{ t("lab.history.forks", { n: r.forks }) }}</span>
                 <span v-if="r.migratedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-amber/10 text-amber-shadow dark:text-amber-light">{{ t("lab.history.migrated", { v: r.migratedFrom }) }}</span>
@@ -77,17 +77,17 @@
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ r.config || r.agents || r.turns ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
             </div>
-            <span class="hidden sm:block text-right text-[11px] text-warm-500 tabular-nums" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
-            <div class="flex items-center gap-1.5">
+            <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
+            <div class="history-actions flex items-center gap-1.5">
               <button type="button" :class="GHOST" data-test="history-view" @click="view(r)">
                 <span class="i-carbon-view" /><span class="max-sm:hidden">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t("common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(cmd) => onMore(cmd, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item command="resumeInspector" :disabled="!!resuming"><span class="i-carbon-radar mr-1" />{{ t("lab.history.resumeInspector") }}</el-dropdown-item>
+                    <el-dropdown-item command="resumeInspector" :disabled="!!resuming"><span class="i-carbon-radar mr-1" />{{ t(r.live ? "lab.history.openInspector" : "lab.history.resumeInspector") }}</el-dropdown-item>
                     <el-dropdown-item divided command="rename"><span class="i-carbon-edit mr-1" />{{ t("lab.history.rename") }}</el-dropdown-item>
                     <el-dropdown-item command="editSummary"><span class="i-carbon-text-short-paragraph mr-1" />{{ t("lab.history.editSummary") }}</el-dropdown-item>
                     <el-dropdown-item command="regenerate"><span class="i-carbon-magic-wand mr-1" />{{ t("lab.history.regenerate") }}</el-dropdown-item>
@@ -98,7 +98,7 @@
                 </template>
               </el-dropdown>
             </div>
-            <div v-if="expanded.has(r.key)" class="col-start-2 col-span-2 sm:col-span-3 mt-2 mb-1 flex flex-col gap-2" data-test="history-detail">
+            <div v-if="expanded.has(r.key)" class="history-detail mt-2 mb-1 flex flex-col gap-2" data-test="history-detail">
               <HistoryQuote :session-key="r.key" :reload-key="r.lastActive" />
             </div>
           </li>
@@ -125,6 +125,7 @@ import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
 import { groupByProject, historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { editSummary, regenerateSummary, renameSession } from "@/components/shell/history/sessionLabelActions"
 import { useClusterStore } from "@/stores/cluster"
+import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
 import { NO_PROJECT, useProjectsStore } from "@/stores/projects"
 import { useTabsStore } from "@/stores/tabs"
@@ -134,7 +135,7 @@ import { useI18n } from "@/utils/i18n"
 /**
  * Every saved session: search, sort, then view its
  * history or resume it (on the machine it last ran on unless another is
- * picked). Each row shows the name, status, one-line summary and shape; its
+ * picked), or open it when it runs already. Each row shows the name, status, one-line summary and shape; its
  * chevron quotes the latest exchanges. Also renames, edits or regenerates the
  * summary, builds memory embeddings and deletes. A project filter and a
  * grouping by project live on the tab, so the sidebar's "Show all" lands
@@ -156,6 +157,7 @@ const SORTS = [
 const { t } = useI18n()
 const tabs = useTabsStore()
 const instances = useInstancesStore()
+const conversations = useConversationsStore()
 const cluster = useClusterStore()
 const projects = useProjectsStore()
 
@@ -177,7 +179,7 @@ const expanded = ref(new Set())
 let generation = 0
 let searchTimer = null
 
-const rows = computed(() => sessions.value.map(historyRow))
+const rows = computed(() => sessions.value.map((s) => ({ ...historyRow(s), live: conversations.liveBySavedName.get(s.name) || null })))
 const filtered = computed(() => !!search.value.trim())
 const entries = computed(() => {
   if (!grouped.value) return rows.value.map((row) => ({ key: row.key, row }))
@@ -252,6 +254,11 @@ async function resume(r, attachMode = "chat") {
   if (resuming.value) return
   resuming.value = r.key
   try {
+    if (r.live) {
+      await conversations.openSurface(r.live, "chat")
+      if (attachMode === "both") await conversations.openSurface(r.live, "inspector")
+      return
+    }
     const id = await tabs.createSession({ kind: "resume", sessionName: r.key, attachMode, onNode: resumeNode(byKey.value.get(r.key), resumeOn.value) })
     if (id) {
       await instances.fetchAll()
@@ -312,3 +319,71 @@ onBeforeUnmount(() => {
   clearTimeout(searchTimer)
 })
 </script>
+
+<style scoped>
+/* A row follows the list's own width, not the window's: the rail beside it takes a share on a tablet. */
+.history-list {
+  container-type: inline-size;
+}
+.history-row {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+}
+.history-row > :first-child {
+  align-self: start;
+}
+.history-head {
+  flex-wrap: wrap;
+}
+.history-label {
+  flex: 1 0 100%;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.history-row > :nth-child(2),
+.history-detail {
+  grid-column: 2 / -1;
+}
+.history-when {
+  grid-column: 2;
+}
+.history-when,
+.history-actions {
+  margin-top: 0.375rem;
+}
+@container (min-width: 46rem) {
+  .history-row {
+    grid-template-columns: 20px minmax(0, 1fr) 88px auto;
+  }
+  .history-row > :first-child {
+    align-self: center;
+  }
+  .history-row > :nth-child(2) {
+    grid-column: 2;
+  }
+  .history-head {
+    flex-wrap: nowrap;
+  }
+  .history-label {
+    flex: 0 1 auto;
+    display: block;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-recipe {
+    min-width: 0;
+    flex-shrink: 4;
+  }
+  .history-when {
+    grid-column: 3;
+    text-align: right;
+  }
+  .history-when,
+  .history-actions {
+    margin-top: 0;
+  }
+}
+</style>

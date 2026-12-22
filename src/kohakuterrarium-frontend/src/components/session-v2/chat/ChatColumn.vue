@@ -6,6 +6,7 @@
       <ChatEmptyHero :tab-key="tabKey" />
     </div>
     <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting'" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : it('sessionViewer.trace.turn.loadMore')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <JumpToLatest :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     <div ref="composerAreaEl" class="shrink-0 px-4" :class="empty ? '' : 'pb-4 pt-2'" data-test="v2-composer-area">
       <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
         <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
@@ -31,6 +32,7 @@ import { toolArgsProgressLabel } from "@/components/chat/toolArgsProgress"
 import ChatComposerBar from "@/components/session-v2/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/components/session-v2/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/components/session-v2/chat/ConversationStrip.vue"
+import JumpToLatest from "@/components/session-v2/chat/JumpToLatest.vue"
 import { useBottomFootprint } from "@/components/session-v2/chat/useBottomFootprint"
 import { useComposerSend } from "@/components/session-v2/chat/useComposerSend"
 import { useFileDropHint } from "@/components/session-v2/chat/useFileDropHint"
@@ -94,6 +96,17 @@ async function reloadHistory() {
   } catch (err) {
     historyError.value = t("transcript.historyFailed", { error: errorText(err) })
   }
+}
+
+/** Go to the newest message, fetching it first when the loaded page of history ends before it. */
+async function jumpToLatest() {
+  historyError.value = ""
+  try {
+    if (pageState.value?.hasNewer) await chat.refreshHistoryHead(tabKey.value)
+  } catch (err) {
+    historyError.value = t("transcript.historyFailed", { error: errorText(err) })
+  }
+  viewport.followAfterSend()
 }
 
 const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))

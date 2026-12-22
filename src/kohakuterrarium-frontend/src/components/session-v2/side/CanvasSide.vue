@@ -32,6 +32,7 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { artifactFileName, artifactIcon } from "@/components/session-v2/model/widgets/widgetData"
 import ArtifactViewer from "@/components/session-v2/side/canvas/ArtifactViewer.vue"
 import { useCanvasStore } from "@/stores/canvas"
+import { copyText } from "@/public/chat/clipboard"
 
 /** The canvas beside the chat: artifact tabs, the active artifact full size, copy and download. `payload.index` picks one. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
@@ -65,10 +66,10 @@ function copy() {
     fetch(a.content)
       .then((r) => r.blob())
       .then((blob) => navigator.clipboard.write([new ClipboardItem({ [blob.type || "image/png"]: blob })]))
-      .catch(() => navigator.clipboard?.writeText(a.content).catch(() => {}))
+      .catch(() => copyText(a.content).catch(() => {}))
     return
   }
-  navigator.clipboard?.writeText(a.content).catch(() => {})
+  copyText(a.content).catch(() => {})
 }
 
 function download() {

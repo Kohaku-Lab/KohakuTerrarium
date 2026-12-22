@@ -48,6 +48,7 @@ import GraphSurface from "@/components/graph/GraphSurface.vue"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
 import PhonePage from "@/components/session-v2/phone/PhonePage.vue"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
+import { useBackClose } from "@/composables/useBackClose"
 import { useI18n } from "@/utils/i18n"
 
 /**
@@ -65,6 +66,7 @@ defineEmits(["back", "open"])
 
 const { t } = useI18n()
 const graphOpen = ref(false)
+useBackClose(() => (graphOpen.value = false), graphOpen)
 const quoteOpen = ref(false)
 </script>
 

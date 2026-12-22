@@ -129,6 +129,7 @@ import { errorText, runAddPlan } from "@/components/session-v2/model/add/runAddP
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { visibleChannels } from "@/components/session-v2/model/sessionChannels"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { useBackClose } from "@/composables/useBackClose"
 
 /**
  * "Add to session": one dialog for every way to grow a running session —
@@ -282,6 +283,7 @@ async function submit() {
 function close() {
   if (!busy.value) ctx.closeAdd()
 }
+useBackClose(close)
 
 // An open select dropdown or message box takes Esc first; hidden overlays left in the page do not count.
 const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"

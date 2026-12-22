@@ -40,6 +40,7 @@ import { computed, ref, watch } from "vue"
 
 import { lineDiff, rowPayload, safeJson } from "@/components/session-v2/model/debug/debugModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { copyText } from "@/public/chat/clipboard"
 
 /** Detail pane of the Debug tab: the selected row as pretty JSON, or the system prompt with a diff against the previous fetch. */
 const props = defineProps({
@@ -71,6 +72,6 @@ watch(
 )
 
 function copy(text) {
-  if (text && typeof navigator !== "undefined" && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {})
+  if (text) copyText(text).catch(() => {})
 }
 </script>

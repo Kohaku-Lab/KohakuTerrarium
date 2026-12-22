@@ -278,16 +278,28 @@ function _rememberSentInput(store, id) {
   if (ids.size > SENT_INPUT_IDS_MAX) ids.delete(ids.values().next().value)
 }
 
-/** Close a widget message; legacy kinds keep their answered / elsewhere / timed-out flags. */
-function _closeWidgetMessage(message, reason = "") {
+/**
+ * Close a widget message. Legacy kinds keep the answer given and whether it was
+ * answered (from the session's record), answered elsewhere (seen live) or timed out.
+ */
+function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
+  const reason = close.reason || ""
   if (message.role === "ui_event") {
     if (message.replied) return
-    if (reason === "timeout") message.timedOut = true
+    if (reason === "timeout") {
+      message.timedOut = true
+      return
+    }
+    if (reason === "replied") {
+      message.repliedActionId = close.action_id || ""
+      message.repliedValues = close.values || null
+    }
+    if (reason === "replied" && recorded) message.replied = true
     else message.superseded = true
     return
   }
   message.closed = true
-  message.closeReason = reason || ""
+  message.closeReason = reason
   message.awaiting = false
 }
 
@@ -310,7 +322,7 @@ function _applyWidgetRow(message, type, evt) {
       }
       break
     case "widget_close":
-      _closeWidgetMessage(message, evt.reason || "")
+      _closeWidgetMessage(message, evt, { recorded: true })
       break
   }
 }
@@ -1470,7 +1482,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "ui_reply_ack") {
       const uiEventId = evt.ui_event_id ?? evt.payload?.event_id
       const target = interactiveMessages.get(uiEventId)
-      if (target && ["accepted", "superseded"].includes(evt.status)) {
+      if (target && evt.status === "accepted") {
+        target.replied = true
+        target.superseded = false
+      } else if (target && evt.status === "superseded" && !target.replied) {
         target.superseded = true
       }
     } else if (t === "widget") {
@@ -3994,7 +4009,7 @@ const _chatStoreOptions = {
 
     _handleWidgetClose(source, data) {
       const target = this._findWidgetMessage(source || "", data.event_id)
-      if (target) _closeWidgetMessage(target, data.payload?.reason || data.reason || "")
+      if (target) _closeWidgetMessage(target, data.payload || data)
       closeLiveWidget(this, data)
     },
 

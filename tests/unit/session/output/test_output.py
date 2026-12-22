@@ -1523,7 +1523,9 @@ class TestEmitMatch:
                 )
             )
             await asyncio.sleep(0)
-            router.submit_reply(UIReply(event_id="confirm-1", action_id="yes"))
+            router.submit_reply(
+                UIReply(event_id="confirm-1", action_id="yes", values={"why": "ready"})
+            )
             await task
             await router.emit(OutputEvent(type="progress", id="p1", payload={"v": 1}))
             await router.emit(
@@ -1543,6 +1545,7 @@ class TestEmitMatch:
             assert prompt["spec"] == {"prompt": "Continue?"}
             assert terminal["widget_id"] == "confirm-1"
             assert terminal["reason"] == "replied" and terminal["action_id"] == "yes"
+            assert terminal["values"] == {"why": "ready"}
             assert not [e for e in events if e["type"] == "widget_update"]
         finally:
             store.close()

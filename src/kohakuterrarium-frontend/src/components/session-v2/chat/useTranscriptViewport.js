@@ -42,6 +42,9 @@ import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler
 import { captureReadingAnchor, restoreReadingAnchor } from "@/components/chat/readingAnchor"
 
 const NEAR_BOTTOM_PX = 80
+// Frames the end must hold still before the view counts as having reached it.
+const TAIL_STILL_FRAMES = 3
+const TAIL_MAX_FRAMES = 20
 
 export function useTranscriptViewport({ chat, tabKey, instanceId, positions = new Map() }) {
   const viewportEl = ref(null)
@@ -158,6 +161,45 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
+  let tailFrame = null
+  function cancelTailFrame() {
+    if (tailFrame !== null) cancelAnimationFrame(tailFrame)
+    tailFrame = null
+  }
+
+  /**
+   * Scroll to the end and stay there while it moves: rows off screen are laid
+   * out at a guessed height (`content-visibility`) and take their real one once
+   * in view. Stops as soon as the reader scrolls up.
+   */
+  function goToTail(el) {
+    cancelTailFrame()
+    let still = 0
+    let frames = 0
+    let at = 0
+    let height = 0
+    const go = () => {
+      el.scrollTop = el.scrollHeight
+      at = el.scrollTop
+      height = el.scrollHeight
+      updateNearBottom()
+    }
+    const check = () => {
+      tailFrame = null
+      if (!shown || viewportEl.value !== el || el.scrollTop < at - 1) return
+      if (el.scrollHeight === height) still += 1
+      else {
+        still = 0
+        go()
+      }
+      frames += 1
+      if (still < TAIL_STILL_FRAMES && frames < TAIL_MAX_FRAMES)
+        tailFrame = requestAnimationFrame(check)
+    }
+    go()
+    tailFrame = requestAnimationFrame(check)
+  }
+
   // A width change reflows the text: stay on the tail, or keep the same line at the top.
   let widthObserver = null
   let viewportWidth = 0
@@ -192,10 +234,10 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     if (!el || !key) return false
     const saved = scrollPositions.get(key)
     if (saved == null) {
-      el.scrollTop = el.scrollHeight
-      updateNearBottom()
+      goToTail(el)
       return false
     }
+    cancelTailFrame()
     el.scrollTop = Math.max(0, Math.min(saved, el.scrollHeight - el.clientHeight))
     updateNearBottom()
     return true
@@ -206,8 +248,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     const el = viewportEl.value
     if (!el || !shown) return
     scrollScheduler.resume()
-    el.scrollTop = el.scrollHeight
-    updateNearBottom()
+    goToTail(el)
     savePosition()
   }
 
@@ -293,6 +334,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   function detach() {
     if (!viewportEl.value) return
     savePosition()
+    cancelTailFrame()
     viewportEl.value = null
     widthObserver?.disconnect()
     widthObserver = null
@@ -384,7 +426,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     { flush: "post" },
   )
 
-  // After the user sends: return to the tail and follow the reply.
+  // After the user sends or asks for the latest: return to the tail and follow the reply.
   function followAfterSend() {
     isNearBottom.value = true
     leaveHistory()
@@ -397,6 +439,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
     scrollScheduler.suppress()
+    cancelTailFrame()
     isNearBottom.value = false
     if (index < windowStart.value) {
       enterHistoryAt(index)
@@ -437,11 +480,13 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     scrollScheduler.dispose()
     historyExpander.dispose()
     widthObserver?.disconnect()
+    cancelTailFrame()
     if (scrollFrame !== null) cancelAnimationFrame(scrollFrame)
   })
 
   return {
     viewportEl,
+    isNearBottom,
     messages,
     processing,
     windowMessages,

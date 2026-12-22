@@ -25,6 +25,7 @@ import { computed, ref, watch } from "vue"
 
 import { wiringSnippet } from "@/components/studio/app/studioKinds"
 import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
+import { copyText } from "@/public/chat/clipboard"
 import { moduleAPI } from "@/utils/studio/api"
 import { useI18n } from "@/utils/i18n"
 
@@ -80,7 +81,7 @@ async function toggle(creature, plugged) {
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText(snippet.value)
+    await copyText(snippet.value)
     copied.value = true
     setTimeout(() => (copied.value = false), 1500)
   } catch {

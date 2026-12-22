@@ -38,7 +38,7 @@
           <span class="text-sm leading-5 text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-phone-recent-headline">{{ recentHeadline(r) }}</span>
           <span class="block truncate text-xs text-warm-500">{{ [recentTitle(r), whenLabel(r.lastActive, t)].filter(Boolean).join(" · ") }}</span>
         </button>
-        <button type="button" class="shrink-0 h-9 px-3 rounded-lg border border-iolite/40 bg-iolite/10 text-xs text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-phone-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
+        <button type="button" class="shrink-0 h-9 px-3 rounded-lg border border-iolite/40 bg-iolite/10 text-xs text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-phone-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t(r.live ? "common.open" : "common.resume") }}</button>
       </div>
     </div>
     <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -66,7 +66,7 @@ import { useI18n } from "@/utils/i18n"
  * groups of rows, each led by what the session is about (its summary)
  * rather than its name, New session as the footer action. A running row opens the
  * session page and its chat button the chat tab; a recent row opens its
- * history, its button resumes it.
+ * history, its button resumes it, or opens it when it runs.
  */
 const props = defineProps({
   bench: { type: Object, required: true },

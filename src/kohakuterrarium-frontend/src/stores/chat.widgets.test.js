@@ -152,7 +152,12 @@ describe("chat store: legacy kinds as widget frames", () => {
       event_id: "w_c1",
       payload: { reason: "timeout" },
     })
-    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_c2" })
+    chat._onMessage({
+      type: "widget_close",
+      source: "main",
+      event_id: "w_c2",
+      payload: { reason: "replied", action_id: "deny", values: { why: "no" } },
+    })
     chat.submitUIReply("main", "w_c3", "allow", {})
     chat._onMessage({
       type: "widget_close",
@@ -161,7 +166,12 @@ describe("chat store: legacy kinds as widget frames", () => {
       payload: { reason: "replied" },
     })
     expect(one.timedOut).toBe(true)
-    expect(two.superseded).toBe(true)
+    expect(two).toMatchObject({
+      superseded: true,
+      replied: false,
+      repliedActionId: "deny",
+      repliedValues: { why: "no" },
+    })
     expect(three.replied).toBe(true)
     expect(three.superseded).toBe(false)
   })
@@ -465,6 +475,56 @@ describe("history replay: old and new widget rows", () => {
       repliedActionId: "yes",
       viaWidget: true,
     })
+  })
+
+  const promptRow = (renderer, spec) => ({
+    type: "widget",
+    widget_id: "w_p",
+    renderer,
+    interactive: true,
+    spec,
+  })
+
+  it.each([
+    ["kt.confirm", { action_id: "allow_once" }, "allow_once", null],
+    [
+      "kt.ask_text",
+      { action_id: "submit", values: { text: "eu-west" } },
+      "submit",
+      { text: "eu-west" },
+    ],
+  ])("keeps the answer the user gave to %s", (renderer, answer, actionId, values) => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        promptRow(renderer, { prompt: "?" }),
+        { type: "widget_close", widget_id: "w_p", reason: "replied", ...answer },
+      ],
+      null,
+      "main",
+    )
+    expect(messages[0]).toMatchObject({
+      replied: true,
+      superseded: false,
+      repliedActionId: actionId,
+      repliedValues: values,
+    })
+  })
+
+  it.each([
+    ["timeout", { timedOut: true, superseded: false }],
+    ["superseded", { timedOut: false, superseded: true }],
+  ])("does not call a prompt closed by %s answered", (reason, flags) => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        promptRow("kt.confirm", { prompt: "?" }),
+        { type: "widget_close", widget_id: "w_p", reason },
+      ],
+      null,
+      "main",
+    )
+    expect(messages[0]).toMatchObject({ replied: false, repliedActionId: "", ...flags })
   })
 
   it("ignores rows for widgets it never saw opened", () => {

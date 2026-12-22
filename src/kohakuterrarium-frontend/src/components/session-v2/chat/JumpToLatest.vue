@@ -1,0 +1,41 @@
+<template>
+  <div class="relative h-0 shrink-0 z-[5]">
+    <Transition name="jump-latest">
+      <button v-if="show" type="button" class="jump-latest kt-v2-float kt-v2-edge absolute bottom-2 left-1/2 flex items-center justify-center rounded-full border shadow-md text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/50" :title="t('chat.jumpToLatest')" :aria-label="t('chat.jumpToLatest')" data-test="jump-to-latest" @click="$emit('jump')"><span class="i-carbon-arrow-down text-lg" /></button>
+    </Transition>
+  </div>
+</template>
+
+<script setup>
+import { useI18n } from "@/utils/i18n"
+
+/** The round button over the composer that takes a reader who scrolled up back to the newest message. */
+defineProps({ show: { type: Boolean, default: false } })
+defineEmits(["jump"])
+const { t } = useI18n()
+</script>
+
+<style scoped>
+.jump-latest {
+  width: 36px;
+  height: 36px;
+  transform: translateX(-50%);
+}
+@media (pointer: coarse) {
+  .jump-latest {
+    width: 44px;
+    height: 44px;
+  }
+}
+.jump-latest-enter-active,
+.jump-latest-leave-active {
+  transition: opacity 0.15s ease 0.1s;
+}
+.jump-latest-leave-active {
+  transition-delay: 0s;
+}
+.jump-latest-enter-from,
+.jump-latest-leave-to {
+  opacity: 0;
+}
+</style>

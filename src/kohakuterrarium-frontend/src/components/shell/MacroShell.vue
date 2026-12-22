@@ -1,9 +1,12 @@
 <template>
   <CompactShell v-if="isCompact" />
-  <div v-else class="kt-macro-shell h-full flex overflow-hidden bg-[var(--color-bg)] dark:bg-warm-950">
-    <RailPane />
-    <StudioApp v-if="appMode === 'studio'" />
-    <TabGroupContainer v-else />
+  <div v-else class="kt-macro-shell h-full flex flex-col overflow-hidden bg-[var(--color-bg)] dark:bg-warm-950">
+    <PhoneLayoutReturn />
+    <div class="flex-1 min-h-0 flex overflow-hidden">
+      <RailPane />
+      <StudioApp v-if="appMode === 'studio'" />
+      <TabGroupContainer v-else />
+    </div>
   </div>
 </template>
 
@@ -11,6 +14,7 @@
 import { onMounted, onBeforeUnmount } from "vue"
 
 import CompactShell from "@/components/shell/CompactShell.vue"
+import PhoneLayoutReturn from "@/components/shell/PhoneLayoutReturn.vue"
 import RailPane from "@/components/shell/RailPane.vue"
 import TabGroupContainer from "@/components/shell/TabGroupContainer.vue"
 import { useAppMode } from "@/components/shell/rail/useAppMode"

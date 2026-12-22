@@ -10,6 +10,7 @@ import markdownItKatex from "@vscode/markdown-it-katex"
 import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 import hljs from "highlight.js"
 
+import { copyText } from "./clipboard.js"
 import { useCodePin } from "./codePin.js"
 import { applyExternalLinkRule, resolvePlatformLink, shouldOpenThroughHost } from "./externalLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
@@ -191,15 +192,19 @@ function onClick(e) {
   const btn = e.target.closest(".code-copy-btn")
   if (btn) {
     const code = btn.closest(".code-block")?.querySelector("pre code")
-    navigator.clipboard.writeText(code?.textContent || "").then(() => {
+    const flash = (label, done) => {
       const orig = btn.textContent
-      btn.textContent = "Copied!"
-      btn.classList.add("copied")
+      btn.textContent = label
+      if (done) btn.classList.add("copied")
       setTimeout(() => {
         btn.textContent = orig
         btn.classList.remove("copied")
       }, 1500)
-    })
+    }
+    copyText(code?.textContent || "").then(
+      () => flash("Copied!", true),
+      () => flash("✕", false),
+    )
     return
   }
   // Shared Markdown link guard. When the host installed a platform opener, a

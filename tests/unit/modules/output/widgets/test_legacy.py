@@ -73,7 +73,11 @@ class TestWebWidgetPath:
             **closed,
             "type": "widget_close",
             "event_id": event_id,
-            "payload": {"reason": "replied", "action_id": "yes"},
+            "payload": {
+                "reason": "replied",
+                "action_id": "yes",
+                "values": {"n": 1},
+            },
         }
         handle_widget_msg(frame, agent, "web", acks.append)
         assert acks[-1]["status"] == "unknown"

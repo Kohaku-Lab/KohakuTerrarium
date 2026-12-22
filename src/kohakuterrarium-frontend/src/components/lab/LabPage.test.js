@@ -48,6 +48,7 @@ import LabPage from "./LabPage.vue"
 import { TILE } from "@/components/lab/model/labSessions"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useGraphLiveStore } from "@/stores/graph/live"
+import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
 
 beforeAll(() => {
@@ -498,5 +499,23 @@ describe("LabPage on a phone", () => {
     )
     await row.find("button").trigger("click")
     expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:saved_ab12" }))
+  })
+
+  it("opens a recent session that runs instead of resuming it", async () => {
+    useConversationsStore().rows = [
+      { id: "c", saved_name: "saved_ab12", runtime_id: "g_live", is_live: true },
+    ]
+    const tabs = useTabsStore()
+    const createSession = vi.spyOn(tabs, "createSession")
+    const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
+    const { w } = await mountLab()
+    const button = w.find(
+      "[data-test='lab-phone-recent-saved_ab12'] [data-test='lab-phone-resume']",
+    )
+    expect(button.text()).toBe("common.open")
+    await button.trigger("click")
+    await flushPromises()
+    expect(openSurface).toHaveBeenCalledWith("g_live", "chat", expect.anything())
+    expect(createSession).not.toHaveBeenCalled()
   })
 })

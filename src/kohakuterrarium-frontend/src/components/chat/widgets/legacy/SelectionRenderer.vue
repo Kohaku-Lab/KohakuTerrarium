@@ -30,7 +30,7 @@
         <el-button @click="host.send('cancel', {})">Cancel</el-button>
       </div>
     </div>
-    <div v-else-if="repliedSelectionLabel" class="text-sm text-warm-500 italic px-1">→ {{ repliedSelectionLabel }}</div>
+    <div v-else-if="repliedSelectionLabel" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ repliedSelectionLabel }}</div>
   </div>
 </template>
 
@@ -38,7 +38,7 @@
 import { computed, ref } from "vue"
 import { ElButton, ElCheckbox, ElCheckboxGroup, ElRadio, ElRadioGroup } from "element-plus"
 
-import { useResolution } from "./legacyShared.js"
+import { optionLabel, useResolution } from "./legacyShared.js"
 
 const props = defineProps({
   widget: { type: Object, required: true },
@@ -54,8 +54,11 @@ const hasSelection = computed(() => (spec.value.multi ? multiSelectedValues.valu
 
 const repliedSelectionLabel = computed(() => {
   const sel = repliedValues.value?.selected
-  if (Array.isArray(sel)) return sel.join(", ")
-  return sel || ""
+  if (!sel) return ""
+  return [sel]
+    .flat()
+    .map((id) => optionLabel(spec.value.options, id))
+    .join(", ")
 })
 
 function onSubmit() {
