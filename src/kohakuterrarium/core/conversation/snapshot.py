@@ -415,6 +415,37 @@ def _call_ids(message: dict) -> list[str]:
     return [str(call.get("id") or "") for call in message.get("tool_calls") or []]
 
 
+def _before_missing_input(record: dict, events: list[dict]) -> int:
+    """The watermark, moved below the last turn's user message if it is missing.
+
+    A turn's input is recorded before it joins the conversation, so a
+    checkpoint saved in between covers an input its messages do not hold.
+    """
+    watermark, pair = record["watermark"], tuple(record["path"][-1])
+    covered = [
+        event
+        for event in events
+        if (event.get("turn_index"), event.get("branch_id")) == pair
+        and event.get("event_id", 0) <= watermark
+        and event.get("type") in _CONTENT_EVENTS | {"assistant_round_start"}
+    ]
+    if [event["type"] for event in covered] != ["user_message"]:
+        return watermark
+    opening = covered[0]["event_id"]
+    if record.get("context_cutoff_event_id", 0) >= opening:
+        return watermark
+    for message in record["messages"]:
+        metadata = message.get("metadata") or {}
+        if _is_summary(message):
+            if pair in (compact_source_path_from_event(metadata) or ()):
+                return watermark
+        elif message["role"] == "user" and metadata.get("kind") != "tool_results":
+            origin = (metadata.get("turn_index"), metadata.get("branch_id"))
+            if None in origin or origin == pair:
+                return watermark
+    return opening - 1
+
+
 class _Round(NamedTuple):
     """One model round of a turn as the log shows it."""
 
@@ -472,10 +503,23 @@ def _covered_watermark(
     return watermark
 
 
-def _holds_unfinished_round(messages: list[dict], rounds: list[_Round]) -> bool:
-    """Whether ``messages`` end with the reply of the last, unfinished round."""
-    reply = messages[-1]
-    if reply.get("role") != "assistant" or _is_summary(reply):
+def _ends_with_reply(messages: list[dict], index: int) -> bool:
+    """Whether only its own calls' placeholders follow the reply at ``index``."""
+    calls = _call_ids(messages[index])
+    return all(
+        message.get("role") == "tool"
+        and message.get("tool_call_id") in calls
+        and (message.get("metadata") or {}).get("tool_result_phase") == "pending"
+        for message in messages[index + 1 :]
+    )
+
+
+def _holds_unfinished_round(
+    messages: list[dict], last: int, rounds: list[_Round]
+) -> bool:
+    """Whether the reply at ``last`` is that of the last, unfinished round."""
+    reply = messages[last]
+    if _is_summary(reply) or not _ends_with_reply(messages, last):
         return False
     calls = _call_ids(reply)
     if not set(rounds[-1].calls) <= set(calls):
@@ -508,20 +552,25 @@ def _reopen_round(
         return [event for event in events if event["event_id"] > watermark]
     current = rounds[-1]
     start = current.start["event_id"]
+    last = _last_reply(messages)
     held_reply = None
     if current.reply is None:
-        if _holds_unfinished_round(messages, rounds):
-            held_reply = messages.pop()
+        if last and _holds_unfinished_round(messages, last, rounds):
+            held_reply = messages[last]
+            del messages[last:]
     else:
         finished = current.reply["event_id"] <= watermark
         reply = current.reply.get("message") or {}
-        last = _last_reply(messages)
-        held = _call_ids(messages[last]) == current.calls and (
-            bool(current.calls)
-            or (messages[last].get("content") or "") == (reply.get("content") or "")
+        held = (
+            last
+            and _call_ids(messages[last]) == current.calls
+            and (
+                bool(current.calls)
+                or (messages[last].get("content") or "") == (reply.get("content") or "")
+            )
         )
         # Only a round's own reply can end a checkpoint taken before the round did.
-        if last and held and (finished or last == len(messages) - 1):
+        if held and (finished or _ends_with_reply(messages, last)):
             del messages[last:]
         elif finished:
             # The summary already stands for the round.
@@ -619,6 +668,9 @@ def prepare_snapshot(
             store, namespace, events, record["watermark"]
         ):
             continue
+        if before_turn is None and record["path"]:
+            watermark = _before_missing_input(record, events)
+            record = {**record, "watermark": watermark}
         cutoff = record.get("context_cutoff_event_id", 0)
         boundary_turn = _boundary_turn(record, events, path_view, before_turn)
         if cutoff:
