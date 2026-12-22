@@ -4,10 +4,18 @@ import asyncio
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.budget_recovery import apply_context_repair
+from kohakuterrarium.core.agent.turn.budget_recovery import (
+    apply_context_repair,
+    apply_emergency_drop,
+)
 from kohakuterrarium.core.budget import (
     BudgetExhausted,
     IterationBudget,
+)
+from kohakuterrarium.core.compact.window import (
+    context_head,
+    record_prompt_usage,
+    rescue_overflow,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
@@ -109,6 +117,9 @@ class SubAgent:
                 lambda repair: apply_context_repair(self.conversation, repair)
             )
 
+        self._measured_prompt: Any = None
+        self._wire_overflow_recovery()
+
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
 
@@ -137,6 +148,18 @@ class SubAgent:
             tools=config.tools,
             tool_format=tool_format or "bracket",
         )
+
+    def _wire_overflow_recovery(self) -> None:
+        """Keep the conversation in step when the provider shortens a refused request."""
+        # A provider shared with another host already reports to that host.
+        if getattr(self.llm, "_emergency_drop_callbacks", None) != []:
+            return
+        self.llm.on_emergency_drop(
+            lambda messages: apply_emergency_drop(self.conversation, messages)
+        )
+        manager = self.compact_manager
+        if manager is not None:
+            self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
 
     @staticmethod
     def _resolve_parser_format(tool_format: str | None) -> ToolCallFormat:
@@ -382,6 +405,9 @@ class SubAgent:
         self, native_tool_schemas: Any
     ) -> tuple[list[ToolCallEvent], list[str]]:
         """Run one model turn and return tool calls with emitted text parts."""
+        if self.compact_manager is not None:
+            await self.compact_manager.ensure_fits()
+        prompt_head = context_head(self.conversation)
         messages = self.conversation.to_messages()
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
@@ -397,6 +423,12 @@ class SubAgent:
             )
         else:
             tool_calls, output = await self._run_text_turn(messages)
+        record_prompt_usage(
+            self,
+            prompt_head,
+            self.conversation.get_last_message(),
+            getattr(self.llm, "last_usage", None),
+        )
         output = await self._run_post_llm_plugins(messages, output)
         return tool_calls, output
 

@@ -73,6 +73,12 @@ agent 框架裡，這等於「控制器卡住，等待 50k token 被濃縮成 2k
 每回合結束時，如果 `prompt_tokens >= threshold * max_tokens`，
 compact manager 就會啟動一個背景 task。
 
+每次請求之前，compact manager 還會檢查上下文是否放得進 `max_tokens`。
+編輯、重跑、切換分支、resume 或換用視窗更小的模型之後，重建的歷史可能比
+上次測得的 prompt 更大；這時會先壓縮，請求等摘要完成後再送出。如果系統
+提示詞、釘選內容和最新的使用者訊息本身就超過視窗，請求會原樣送出，由
+provider 的溢位復原處理。`enabled: false` 也會關閉這項檢查。
+
 ## 我們怎麼實作它
 
 - `session/store.py`：以 KohakuVault 為後端的持久化儲存。

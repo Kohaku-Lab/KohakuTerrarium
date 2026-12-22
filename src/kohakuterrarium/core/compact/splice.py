@@ -129,6 +129,14 @@ def is_real_user_message(msg: Any) -> bool:
     return not isinstance(metadata, dict) or metadata.get("kind") != "tool_results"
 
 
+def latest_user_index(messages: list) -> int | None:
+    """Index of the newest explicit user message, or None without one."""
+    for index in range(len(messages) - 1, 0, -1):
+        if is_real_user_message(messages[index]):
+            return index
+    return None
+
+
 def select_compact_boundary(
     messages: list,
     keep_recent_turns: int,
@@ -143,7 +151,7 @@ def select_compact_boundary(
     while boundary > 1 and boundary < n and messages[boundary].role == "tool":
         boundary -= 1
 
-    if target_tokens is None or prompt_tokens <= 0:
+    if target_tokens is None:
         return boundary
 
     estimated_history = estimate_messages_tokens(messages)
@@ -151,20 +159,27 @@ def select_compact_boundary(
     if fixed_tokens + summary_tokens >= target_tokens:
         return boundary
     live_budget = max(1, target_tokens - fixed_tokens - summary_tokens)
+    # The splice re-attaches the newest user message that a cut leaves behind.
+    reattached = [0, 0]
+    for msg in messages[1:]:
+        user = is_real_user_message(msg)
+        reattached.append(estimate_message_tokens(msg) if user else reattached[-1])
     live_tokens = estimate_message_tokens(messages[0]) + sum(
         estimate_message_tokens(msg) for msg in messages[boundary:]
     )
+    if (latest_user_index(messages) or boundary) < boundary:
+        live_tokens += reattached[boundary]
     if live_tokens <= live_budget:
         return boundary
 
     suffix_tokens = estimate_message_tokens(messages[0])
     token_boundary = n
     for index in range(n - 1, 0, -1):
-        message_tokens = estimate_message_tokens(messages[index])
-        if suffix_tokens + message_tokens > live_budget:
+        suffix_tokens += estimate_message_tokens(messages[index])
+        if suffix_tokens > live_budget:
             break
-        suffix_tokens += message_tokens
-        token_boundary = index
+        if suffix_tokens + reattached[index] <= live_budget:
+            token_boundary = index
 
     while token_boundary < n and messages[token_boundary].role == "tool":
         token_boundary += 1

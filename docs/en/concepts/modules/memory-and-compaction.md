@@ -80,6 +80,14 @@ never summarised), optional `compact_model` (cheaper summariser).
 At the end of every turn, if `prompt_tokens >= threshold * max_tokens`,
 the compact manager kicks off a background task.
 
+Before each request the manager also checks that the context fits
+`max_tokens`. A history rebuilt by an edit, a rerun, a branch switch, a
+resume or a switch to a smaller model can be larger than the last measured
+prompt; it is then compacted first, and the request waits for the summary.
+If the system prompt, the pins and the newest user message alone exceed the
+window, the request is sent as it is and the provider's overflow recovery
+applies. `enabled: false` turns this check off too.
+
 With an output router configured, each dispatched attempt has one terminal
 event, including cancellation before its task starts. `compact_complete`
 reports the in-memory splice; checkpoint persistence follows it and may
