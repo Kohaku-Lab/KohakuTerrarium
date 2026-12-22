@@ -9,6 +9,7 @@ from kohakuterrarium.studio.sessions import recipe_merge
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.ordered_set import OrderedSet
 
 _RECIPE = """\
 terrarium:
@@ -43,7 +44,9 @@ class _FakeEngine:
 
     def __init__(self, privileged=False, fail_start=False):
         self.graph = SimpleNamespace(
-            graph_id="g1", creature_ids={"c-old"}, channels={"team": object()}
+            graph_id="g1",
+            creature_ids=OrderedSet(["c-old"]),
+            channels={"team": object()},
         )
         self.creatures = {
             "c-old": SimpleNamespace(creature_id="c-old", is_privileged=privileged)
