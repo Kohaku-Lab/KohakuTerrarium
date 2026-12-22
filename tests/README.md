@@ -192,8 +192,10 @@ same places as the marker above:
    constructing a real provider raises `RealProviderBlocked`: a test
    that drives a provider class against a fake transport marks itself
    `@pytest.mark.real_llm_provider`, or wraps just that construction in
-   `with real_llm_providers():`. Non-loopback sockets are blocked
-   (`@pytest.mark.allow_network` lifts it) and HOME, CODEX_HOME and
+   `with real_llm_providers():`. Non-loopback sockets are blocked, and so
+   are ports 8001 and 8100, where the operator's own KT server may listen:
+   a test server binds port 0, a lab host gets `lab_bind="127.0.0.1:0"`
+   (`@pytest.mark.allow_network` lifts both). HOME, CODEX_HOME and
    KT_CONFIG_DIR point at tmp), the filesystem (`tmp_path`), the
    network. **Never invent a method on a fake that the real class does
    not have**; that bakes a bug in as the expected behavior. Use the
