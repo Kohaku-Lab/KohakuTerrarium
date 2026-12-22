@@ -3,9 +3,9 @@
 import shutil
 from pathlib import Path
 
-# Session listings do not match this suffix, so an unfinished copy left by a
-# crash is never offered as a session.
-PARTIAL_SUFFIX = ".partial"
+# Session listings do not match this suffix, and the artifact folder it gives
+# (``<name>.kohakutr.copy.artifacts``) belongs to no session file.
+PARTIAL_SUFFIX = ".copy.partial"
 
 
 def partial_path(path: Path) -> Path:

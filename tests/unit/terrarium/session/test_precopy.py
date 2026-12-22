@@ -5,6 +5,7 @@ import os
 import shutil
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from kohakuvault.errors import IoError
@@ -19,7 +20,7 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph import topology
 from kohakuterrarium.terrarium.session import coord, precopy
 from kohakuterrarium.terrarium.session.event_copy import EventCopy
-from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX
+from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX, artifacts_path
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
 
@@ -436,3 +437,16 @@ def test_a_copy_that_cannot_be_marked_is_not_left_locked(tmp_path, monkeypatch):
     with pytest.raises(IoError, match="disk is full"):
         precopy.new_store(path)
     assert not _refused(path)
+
+
+async def test_a_copy_leaves_the_artifacts_of_an_upgraded_session_alone(tmp_path):
+    async with _engine(tmp_path, "alice", "bob") as engine:
+        graph_id = engine.get_creature("alice").graph_id
+        # ``<graph>.kohakutr.v2`` keeps its artifacts under this folder name.
+        upgraded = tmp_path / "sessions" / f"{graph_id}.kohakutr.v2"
+        artifact = artifacts_path(upgraded) / "image.png"
+        artifact.parent.mkdir()
+        artifact.write_bytes(b"png")
+        await engine.connect("alice", "bob", channel="ab")
+        assert Path(_store(engine, "alice").path).stem == graph_id
+        assert artifact.read_bytes() == b"png"

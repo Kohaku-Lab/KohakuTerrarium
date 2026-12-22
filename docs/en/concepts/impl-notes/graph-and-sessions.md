@@ -150,7 +150,7 @@ destination store's own thread before the graph changes:
    and only one at a time per engine; the next one plans again after it.
 2. `SessionCopy.warm` copies in pieces of at most 256 rows. Creatures keep
    recording into the source meanwhile, and later passes pick that up. A new
-   file is built as `<graph_id>.kohakutr.partial`, which no session listing
+   file is built as `<graph_id>.kohakutr.copy.partial`, which no session listing
    matches, and gets its name once the copy is complete.
 3. The merge or split steps above then run in one event-loop step.
    `SessionCopy.finish` adds the last rows and the agents move to the new
@@ -161,7 +161,7 @@ destination store's own thread before the graph changes:
 
 Until step 3 the sources stay the only authority. A cancelled or failed copy
 and a shutdown leave the graph as it was. A crash during step 2 leaves the
-sources plus a `.partial` file; a crash after the rename leaves the sources
+sources plus a `.copy.partial` file; a crash after the rename leaves the sources
 plus a full copy without a session identity. A merge into the kept graph's
 own file adds the other session's rows to it early; a repeated merge
 recognises them instead of adding them again.
