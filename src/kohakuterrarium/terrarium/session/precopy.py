@@ -66,6 +66,20 @@ def store_path_for(engine: "Terrarium", graph_id: str) -> Path | None:
     return None if base is None else Path(base) / f"{graph_id}.kohakutr"
 
 
+def split_paths_for(
+    engine: "Terrarium", parent: SessionStore, graph_ids: list[str]
+) -> list[Path | None]:
+    """The session file of each graph that ``parent``'s graph splits into.
+
+    An engine with only a split directory keeps ``parent`` on the first one.
+    """
+    base = getattr(engine, "_split_dir", None)
+    if base is None or getattr(engine, "_session_dir", None) is not None:
+        return [store_path_for(engine, gid) for gid in graph_ids]
+    others = [Path(base) / f"{gid}.kohakutr" for gid in graph_ids[1:]]
+    return [Path(parent.path), *others]
+
+
 def same_file(store: SessionStore | None, path: str | Path) -> bool:
     """Whether ``store`` is the file at ``path``."""
     if store is None:
@@ -257,7 +271,11 @@ async def _prepare(
     if not sources:
         return
     # A merge has one target; a split gives each child its own.
-    targets = [(gid, store_path_for(engine, gid)) for gid in delta.new_graph_ids]
+    if delta.kind == "merge":
+        targets = [(gid, store_path_for(engine, gid)) for gid in delta.new_graph_ids]
+    else:
+        paths = split_paths_for(engine, next(iter(sources)), delta.new_graph_ids)
+        targets = list(zip(delta.new_graph_ids, paths))
     for gid, path in targets:
         if path is None:
             # Without a session dir a merge keeps the first store, a split copies nothing.

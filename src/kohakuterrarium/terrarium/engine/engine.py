@@ -34,6 +34,7 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.external.access import supports_history_edit
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
@@ -140,6 +141,8 @@ class Terrarium:
         self._retired_stores: list[Callable[[], None]] = []
         # Unfinished copies of an earlier run are removed from the session dir once.
         self._session_dir_swept = False
+        # Where splits put new session files when there is no session dir.
+        self._split_dir: Path | None = None
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
@@ -821,6 +824,16 @@ class Terrarium:
             return False
         await self.start(c)
         return True
+
+    async def wake_for_rerun(self, creature: CreatureRef) -> None:
+        """Start a stopped ``creature`` so its history can be edited and run again.
+
+        Returns once its startup turn is over, which would refuse the edit. A
+        creature whose history belongs to an external harness is left stopped.
+        """
+        c = self._creature(creature)
+        if supports_history_edit(c.agent) and await self.wake(c):
+            await c.wait_restoration_ready()
 
     async def stop(self, creature: CreatureRef) -> None:
         """Stop a running creature without removing it from the graph."""

@@ -6,9 +6,11 @@ import pytest
 
 import kohakuterrarium.session.store.events.digest as digest_mod
 import kohakuterrarium.session.store.events.digest_store as digest_store
+from kohakuterrarium.core.agent.history.message_history import indexed_live_path
 from kohakuterrarium.core.compact.branch import compute_replaced_range
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
+    resolve_live_path,
     resolve_selected_branches,
     select_live_event_ids,
 )
@@ -78,6 +80,35 @@ def test_select_matches_replay_selection_on_branched_logs(tmp_path, seed):
                 for e in events
                 if e["type"] == "user_message" and e["event_id"] in live
             )
+    finally:
+        store.close()
+
+
+def _outcome(resolve, *args):
+    try:
+        return resolve(*args)
+    except ValueError as exc:
+        return str(exc)
+
+
+@pytest.mark.parametrize("seed", range(25))
+def test_a_requested_path_resolves_as_the_whole_log_does(tmp_path, seed):
+    rng = random.Random(seed)
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _branched(store, rng)
+        events = store.get_events("a")
+        pairs = sorted(store.event_digest("a").pairs)
+        live = resolve_live_path(events, None)
+        views = [live, {1: 99}, *({t: b} for t, b in pairs)]
+        for pool in [sorted(live.items()), pairs] * 12:
+            size = min(len(pool), rng.randint(1, 4))
+            views.append(dict(rng.sample(pool, k=size)))
+        found = [_outcome(indexed_live_path, store, "a", view) for view in views]
+        assert found == [_outcome(resolve_live_path, events, view) for view in views]
+        assert found[0] == live
+        assert any(isinstance(path, dict) and path != live for path in found)
+        assert "does not exist" in found[1]
     finally:
         store.close()
 

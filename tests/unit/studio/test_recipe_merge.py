@@ -44,7 +44,9 @@ class _FakeEngine:
 
     def __init__(self, privileged=False, fail_start=False):
         self.graph = SimpleNamespace(
-            graph_id="g1", creature_ids=OrderedSet(["c-old"]), channels={"team": object()}
+            graph_id="g1",
+            creature_ids=OrderedSet(["c-old"]),
+            channels={"team": object()},
         )
         self.creatures = {
             "c-old": SimpleNamespace(creature_id="c-old", is_privileged=privileged)

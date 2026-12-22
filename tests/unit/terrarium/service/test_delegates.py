@@ -97,6 +97,7 @@ class _MockCreature:
 
 def _build_service():
     engine = MagicMock()
+    engine.wake_for_rerun = AsyncMock()
     engine.list_output_wiring = MagicMock(return_value=[])
     engine.wire_output = AsyncMock(return_value="edge-1")
     engine.unwire_output = AsyncMock(return_value=True)

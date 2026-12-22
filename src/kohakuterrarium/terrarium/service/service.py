@@ -807,6 +807,7 @@ class LocalTerrariumService(
         on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
+        await self._engine.wake_for_rerun(creature_id)
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -833,6 +834,7 @@ class LocalTerrariumService(
         on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
+        await self._engine.wake_for_rerun(creature_id)
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,

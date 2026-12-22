@@ -2582,8 +2582,8 @@ class TestSessionIntegration:
         finally:
             resumed_store.close()
 
-        # Skill toggles saved with the turn come back on resume; the restored
-        # prompt itself is left as saved.
+        # Skill toggles and prompt additions come back on resume, and the prompt
+        # lists only the skills that are on now.
         patched_llm["script"] = ["Noted."]
         cold_again, cold_store = resume_agent(session_path)
         try:
@@ -2603,7 +2603,13 @@ class TestSessionIntegration:
         patched_llm["script"] = ["Continued on the original lineage."]
         skills_off, skills_store = resume_agent(session_path)
         try:
-            assert skills_off.controller.conversation.to_messages() == toggled
+            kept = skills_off.controller.conversation.to_messages()
+            assert kept[1:] == toggled[1:]
+            assert "`tuned`" in toggled[0]["content"]
+            assert "`muted`" not in kept[0]["content"]
+            assert "`tuned`" not in kept[0]["content"]
+            assert "`steady`" in kept[0]["content"]
+            assert kept[0]["content"].endswith("Text added while running.")
             assert skills_off.skills.get("muted").enabled is False
             assert skills_off.skills.get("steady").enabled is True
             assert skills_off.skills.get("tuned").enabled is False

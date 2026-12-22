@@ -1,6 +1,7 @@
 """Run nested agents with isolated conversations and limited tool access."""
 
 import asyncio
+from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any
 
@@ -19,7 +20,7 @@ from kohakuterrarium.core.compact.window import (
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
-from kohakuterrarium.llm.media.reference import session_media_scope
+from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
@@ -335,11 +336,7 @@ class SubAgent:
                 turn=self._turns,
             )
 
-            with session_media_scope(
-                self._snapshot.provenance.get("session_path")
-                if self._snapshot
-                else None
-            ):
+            with self._media_scope():
                 tool_calls, turn_output = await self._run_single_turn(
                     native_tool_schemas
                 )
@@ -431,6 +428,12 @@ class SubAgent:
         )
         output = await self._run_post_llm_plugins(messages, output)
         return tool_calls, output
+
+    def _media_scope(self) -> AbstractContextManager[None]:
+        """Bind images to the session they were copied from, else the parent's own."""
+        if self._snapshot and (path := self._snapshot.provenance.get("session_path")):
+            return session_media_scope(path)
+        return store_media_scope(self._session_store)
 
     async def _run_native_turn(
         self, messages: list[dict], tool_schemas: Any

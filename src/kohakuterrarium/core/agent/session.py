@@ -6,7 +6,10 @@ from typing import Any, Callable
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
-from kohakuterrarium.core.agent.history.selection import persist_tool_selection
+from kohakuterrarium.core.agent.history.selection import (
+    persist_prompt_edits,
+    persist_tool_selection,
+)
 from kohakuterrarium.core.agent.observability import (
     build_session_info as _build_session_info,
     shown_name,
@@ -207,6 +210,10 @@ class AgentSessionMixin:
         )
         if isinstance(disabled_tools, frozenset) and disabled_tools:
             persist_tool_selection(self, sorted(disabled_tools))
+        if getattr(self, "_system_prompt_override", None) is not None or getattr(
+            self, "_system_prompt_appends", None
+        ):
+            persist_prompt_edits(self)
         # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
@@ -261,6 +268,7 @@ class AgentSessionMixin:
         else:
             return
         self._controller_config.system_prompt = sys_msg.content
+        persist_prompt_edits(self)
 
         logger.info("System prompt updated", replace=replace, added_length=len(content))
 

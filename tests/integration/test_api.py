@@ -1117,11 +1117,13 @@ class TestApiIntegration:
         assert bad_view.status_code == 400
 
         # Edit the first user message in place and re-run from there.
+        # A stopped creature is started by the edit, as by a message.
+        assert client.post(f"{base}/stop").status_code == 200
         resp = client.post(
             f"{base}/messages/0/edit",
             json={"content": "edited first turn", "user_position": 0},
         )
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.text
         assert resp.json()["status"] == "completed"
         # The new branch of turn one never saw the picture; the old one still has it.
         assert client.get(f"{base}/pearls").json()["pearls"] == []
