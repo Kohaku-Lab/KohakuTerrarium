@@ -78,7 +78,7 @@ async def apply_recipe_to_session(
     before = set(graph.creature_ids)
 
     async def bind_and_start(topo) -> None:
-        added = sorted(set(topo.creature_ids) - before)
+        added = [cid for cid in topo.creature_ids if cid not in before]
         for creature_id in added:
             await attach_session_store_for_creature(
                 service, engine.get_creature(creature_id), config_type="agent"

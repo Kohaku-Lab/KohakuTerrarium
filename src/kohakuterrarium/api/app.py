@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
@@ -561,6 +562,10 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    # Refuses paths of the host's own data (no-op without accounts). Innermost, so
+    # the login gate decides first whether the caller may ask at all.
+    app.add_middleware(HostPathMiddleware)
+
     # User-authenticated requests receive isolated Terrarium instances; other
     # modes bypass this pool. Each engine resolves a fresh immutable snapshot of
     # the operator's shared Drive policy.
@@ -570,16 +575,16 @@ def create_app(
         admin_resolver=user_is_admin,
     )
 
+    # L4 — login gate (no-op unless accounts are ``required``). It sits inside CORS,
+    # which answers preflights and lets pages of other origins read the refusal.
+    app.add_middleware(UserLoginMiddleware)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    # L4 — login gate (no-op unless accounts are ``required``). It runs after the
-    # host token, which guards the host before anything looks at accounts.
-    app.add_middleware(UserLoginMiddleware)
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     # Added AFTER CORS so the preflight short-circuits inside CORS

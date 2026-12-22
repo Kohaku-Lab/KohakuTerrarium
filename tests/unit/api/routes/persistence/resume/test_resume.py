@@ -36,6 +36,8 @@ from kohakuterrarium.terrarium.resume.workspace import (
     WorkspaceResumeFailure,
 )
 
+from tests.unit.api.routes.persistence.resume.lookup import patch_session_lookup
+
 
 class _LocalService:
     pass
@@ -120,9 +122,8 @@ class TestHostResume:
         def unexpected_resolution(*args, **kwargs):
             raise AssertionError("host-target rejection must happen before path lookup")
 
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             unexpected_resolution,
         )
         client = TestClient(
@@ -178,9 +179,8 @@ class TestHostResume:
             return _session()
 
         monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: alias if name == "alias" else path,
         )
         transport = ASGITransport(app=_app(session_dir=tmp_path))
@@ -219,9 +219,7 @@ class TestHostResume:
             return {"instance_id": "sid-big"}
 
         monkeypatch.setattr(resume_mod, "_resume_session", slow_impl)
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: path)
         transport = ASGITransport(app=_app(session_dir=tmp_path))
         url = "/sessions/big/resume"
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -269,9 +267,7 @@ class TestHostResume:
             raise HTTPException(status_code=409, detail="workspace is gone")
 
         monkeypatch.setattr(resume_mod, "_resume_session", failing_impl)
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: path)
         transport = ASGITransport(app=_app(session_dir=tmp_path))
         url = "/sessions/bad/resume"
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -295,9 +291,7 @@ class TestHostResume:
             return {"instance_id": "sid-quick"}
 
         monkeypatch.setattr(resume_mod, "_resume_session", quick_impl)
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: path)
         transport = ASGITransport(app=_app(session_dir=tmp_path))
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             response = await client.post(
@@ -319,9 +313,8 @@ class TestHostResume:
             return {"instance_id": "sid-conflict"}
 
         monkeypatch.setattr(resume_mod, "_resume_session", fake_impl)
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: path,
         )
         transport = ASGITransport(app=_app(session_dir=tmp_path))
@@ -417,7 +410,7 @@ class TestHostResume:
         def forbidden_factory():
             pytest.fail("local preflight must not construct a runtime service")
 
-        monkeypatch.setattr(resume_mod, "resolve_session_path_in", resolve)
+        patch_session_lookup(monkeypatch, resolve)
         client = TestClient(
             _app(
                 service_factory=forbidden_factory,
@@ -456,7 +449,7 @@ class TestHostResume:
         store = SessionStore(path)
         store.meta["workspace_resume_state"] = {"status": "partial_dirty"}
         store.close(update_status=False)
-        monkeypatch.setattr(resume_mod, "resolve_session_path_in", lambda *_args: path)
+        patch_session_lookup(monkeypatch, lambda *_args: path)
 
         response = TestClient(_app(service_factory=lambda: None)).post(
             "/sessions/dirty/resume/preflight"
@@ -484,7 +477,7 @@ class TestHostResume:
         )
         store.close(update_status=False)
 
-        monkeypatch.setattr(resume_mod, "resolve_session_path_in", lambda *_args: path)
+        patch_session_lookup(monkeypatch, lambda *_args: path)
         monkeypatch.setattr(
             resume_mod,
             "prepare_resume_workspace",
@@ -581,7 +574,7 @@ class TestHostResume:
             )
             return _session()
 
-        monkeypatch.setattr(resume_mod, "resolve_session_path_in", resolve)
+        patch_session_lookup(monkeypatch, resolve)
         monkeypatch.setattr(resume_mod, "prepare_resume_workspace", prepare)
         monkeypatch.setattr(resume_mod, "studio_resume", fake_resume)
         session_dir = tmp_path / "request-sessions"
@@ -616,7 +609,7 @@ class TestHostResume:
     ):
         path = tmp_path / "saved.kohakutr"
         calls = []
-        monkeypatch.setattr(resume_mod, "resolve_session_path_in", lambda *_args: path)
+        patch_session_lookup(monkeypatch, lambda *_args: path)
 
         def unresolved(*_args, **_kwargs):
             calls.append("preflight")
@@ -655,7 +648,7 @@ class TestHostResume:
             calls.append("service")
             return _LocalService()
 
-        monkeypatch.setattr(resume_mod, "resolve_session_path_in", forbidden_resolve)
+        patch_session_lookup(monkeypatch, forbidden_resolve)
         app = _app(service_factory=forbidden_factory)
         app.state.lab_mode = "lab-host"
 
@@ -665,17 +658,14 @@ class TestHostResume:
         assert calls == []
 
     def test_session_missing(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda n, _session_dir: None
-        )
+        patch_session_lookup(monkeypatch, lambda n, _session_dir: None)
         client = TestClient(_app())
         resp = client.post("/sessions/ghost/resume")
         assert resp.status_code == 404
 
     def test_host_success_agent(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 
@@ -693,9 +683,8 @@ class TestHostResume:
         assert body["instance_id"] == "sess-1"
 
     def test_host_success_terrarium(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 
@@ -716,9 +705,8 @@ class TestHostResume:
         assert body["type"] == "terrarium"
 
     def test_file_not_found_404(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 
@@ -733,9 +721,8 @@ class TestHostResume:
         assert resp.status_code == 404
 
     def test_value_error_400(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 
@@ -750,9 +737,8 @@ class TestHostResume:
         assert resp.status_code == 400
 
     def test_default_on_node_is_host(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 
@@ -776,9 +762,8 @@ class TestHostResume:
     def test_host_resume_threads_pwd_override(self, monkeypatch):
         # The replacement dir must reach adopt_session BEFORE creatures
         # start — not be patched on afterwards.
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 
@@ -802,9 +787,8 @@ class TestHostResume:
 
 class TestRemoteResume:
     def test_no_lab_host(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
         # Service has no `.host` attribute → 404.
@@ -813,9 +797,8 @@ class TestRemoteResume:
         assert resp.status_code == 404
 
     def test_unknown_node(self, monkeypatch):
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: Path("/x/s.kohakutr"),
         )
 

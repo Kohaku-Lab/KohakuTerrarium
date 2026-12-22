@@ -86,3 +86,14 @@ class TestSecretKeyPrompts:
 
         assert identity_keys.login_with_api_key("openai", "OPENAI_API_KEY") == 0
         assert "Cancelled" in capsys.readouterr().out
+
+
+def test_an_unknown_provider_is_answered_with_the_known_ones(monkeypatch, capsys):
+    assert identity_keys.set_cli("ghost", "sk-x") == 1
+    out = capsys.readouterr().out
+    assert "Unknown provider: ghost" in out and "openrouter" in out
+    # Those are signed in to and take no key.
+    assert "codex" not in out and "grok-subscription" not in out
+    monkeypatch.setattr(identity_keys, "_confirm", lambda *_args, **_kwargs: True)
+    assert identity_keys.delete_cli("ghost") == 1
+    assert "openrouter" in capsys.readouterr().out

@@ -340,6 +340,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # ``KT_CONFIG_DIR`` could itself point at the real config and
     # bypass the autouse intent.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
+    monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield
@@ -381,17 +382,12 @@ def _isolated_home(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_real_provider_login(monkeypatch):
-    """Make a test fail loudly instead of opening a real provider login.
-
-    A provider built without credentials falls back to the browser OAuth flow.
-    A test that exercises that path replaces ``oauth_login`` itself.
-    """
+    """Make a test fail loudly instead of opening a real provider login."""
 
     async def _refuse(*args, **kwargs):
         raise AssertionError("a test tried to start a real provider login")
 
     monkeypatch.setattr("kohakuterrarium.llm.codex.auth.oauth_login", _refuse)
-    monkeypatch.setattr("kohakuterrarium.llm.codex.provider.oauth_login", _refuse)
 
 
 @pytest.fixture(autouse=True)

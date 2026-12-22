@@ -127,9 +127,10 @@ kt run @kt-biome/terrariums/swe_team --mode tui
 `kt run` takes a recipe wherever it takes a creature: a folder with a
 `terrarium.yaml`, the recipe file itself, or a package reference.
 
-- `--mode tui|cli|ktui`: the interface. Give one to talk to the team:
-  creatures in a recipe have no input of their own, so without `--mode` only
-  triggers and plugins (a Discord bot, a timer) can wake them
+- `--mode tui|cli|ktui`: the interface. Give one to see and
+  talk to the whole team. Without `--mode`, typed lines go to the root, and only
+  in a terminal when no member has a trigger or a startup prompt; a team woken by
+  a Discord bot or a timer can run without a terminal
 - `--llm <profile>`: override for every creature
 - `--session <path>` / `--no-session`: persistence
 - `--add <creature>` / `--channel <name>`: add members and channels to the

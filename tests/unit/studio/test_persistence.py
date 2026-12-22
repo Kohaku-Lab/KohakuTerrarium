@@ -29,6 +29,13 @@ class TestResolveArtifactsDir:
         out = artifacts_mod.resolve_artifacts_dir("sess", tmp_path)
         assert out == tmp_path / "sess.artifacts"
 
+    def test_a_name_with_a_folder_part_is_refused(self, tmp_path):
+        (tmp_path / "theirs" / "s.artifacts").mkdir(parents=True)
+        (tmp_path / "mine").mkdir()
+        for name in ("../theirs/s", str(tmp_path / "theirs" / "s")):
+            with pytest.raises(NotFoundError):
+                artifacts_mod.resolve_artifacts_dir(name, tmp_path / "mine")
+
     def test_sibling_via_session_path(self, monkeypatch, tmp_path):
         sess = tmp_path / "sess.kohakutr"
         sess.touch()

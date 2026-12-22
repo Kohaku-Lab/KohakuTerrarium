@@ -4,7 +4,7 @@ Thanks for your interest in the project. This document is short on purpose; plea
 
 **English only.** All issues, PRs, commit messages, and code comments in this repository must be in English. PRs in other languages will be asked to translate before review. Discussion in other languages belongs in the community channels below.
 
-The only exception: **multi-locale documentation files** (e.g. `README.zh.md`, `docs/zh/`, other translated `*.md` under `docs/`). Translations and locale-specific doc content are welcome and expected to be in their target language. Everything else (code, comments, commits, PR titles/descriptions, issue text) stays English.
+The only exception: **multi-locale documentation files** (e.g. `README.zh.md`, `docs/zh-TW/`, `docs/zh-CN/`, other translated `*.md` under `docs/`). Translations and locale-specific doc content are welcome and expected to be in their target language. Everything else (code, comments, commits, PR titles/descriptions, issue text) stays English.
 
 ## Community
 
@@ -94,16 +94,23 @@ For feature PRs, the issue/discussion link is not optional.
 We do not review PRs with red CI. Before opening a PR:
 
 1. **Enable GitHub Actions on your fork** (Settings → Actions → Allow all actions). Forks have Actions disabled by default.
-2. Push your branch to your fork.
-3. Wait for the full CI matrix to finish on the fork. Open the PR only after it is green.
+2. Push your branch to your fork. This starts nothing by itself: CI runs on pushes to `main` and on pull requests to `main`, not on pushes to other branches.
+3. Start CI on the fork in one of two ways:
+   - **By hand:** on your fork, Actions → CI → Run workflow, and choose your branch; or `gh workflow run ci.yml --repo <you>/KohakuTerrarium --ref <your-branch>`. This runs every job, all macOS versions included. Start it again after each push.
+   - **With a pull request inside your fork:** from your branch to your fork's own `main`. GitHub proposes this repository as the base, so change the base repository to your fork. Each new push runs CI again. Close it when you are done.
+4. Wait for CI to finish on the fork. Open the PR here only after it is green.
 
 The CI matrix that must pass is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 - **Lint**: `ruff check` + `black --check` (Python 3.13)
-- **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. CI runs the unit + integration tiers only, on Python 3.12, 3.13, 3.14 × Linux / Windows / macOS (3.14 on Windows is excluded because pythonnet has no wheel yet). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, a pull request runs the macOS `desktop-shell` job only when it changes `packaging/desktop/`, and the daily scheduled run covers every macOS version. **The e2e tier is intentionally NOT run in CI**: those tests spin up real WebSocket-backed lab clusters, subprocess workers, and Vue-frontend journey simulations whose timing depends on hosted-runner network + scheduler behavior that's too volatile to gate every PR on. Run e2e locally before shipping anything that touches the multi-node / Studio / serving stack (`pytest tests/e2e/ -q`). Bug anchoring + regression protection on `main` come from unit + integration. Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. CI runs the unit + integration tiers only: Linux on Python 3.12, 3.13 and 3.14, Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, and the daily scheduled run and runs started by hand cover all three versions ([`scripts/ci_matrix.py`](scripts/ci_matrix.py)). **The e2e tier is intentionally NOT run in CI**: those tests spin up real WebSocket-backed lab clusters, subprocess workers, and Vue-frontend journey simulations whose timing depends on hosted-runner network + scheduler behavior that's too volatile to gate every PR on. Run e2e locally before shipping anything that touches the multi-node / Studio / serving stack (`pytest tests/e2e/ -q`). Bug anchoring + regression protection on `main` come from unit + integration. Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **Browser**: `pytest tests/unit/browser/ tests/integration/test_browser.py` with Chromium installed (Linux, Python 3.13)
 - **File-size guards**: `pytest tests/unit/test_file_sizes.py`
-- **Frontend**: `npm ci` + `npm run format:check` + `npm run build` in `src/kohakuterrarium-frontend/`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`
-- **Wheel build**: builds the wheel, installs it into a clean venv, runs `kt --help` and `kt app --help`
+- **Dependency-graph guard**: `pytest tests/unit/test_dep_graph_lint.py`
+- **Frontend**: `npm ci`, `npm run format:check`, `npm run test:desktop-dev`, a selection of the vitest suites (desktop, extensions, history and branches, tool and plugin settings) and `npm run build` in `src/kohakuterrarium-frontend/`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`. The other vitest suites do not run in CI (`npm test` runs them all)
+- **Desktop shell**: `cargo fmt --check`, `cargo clippy` and `cargo test` in `packaging/desktop/src-tauri/` on Windows and Linux (x64 and arm64). A pull request adds macOS only when it changes `packaging/desktop/`, `ci.yml` or `scripts/ci_matrix.py`; every other run includes it
+- **VS Code extension**: format check, tests, build and package check in `extensions/vscode/`
+- **Wheel build**: builds the wheel, installs it into a clean venv, runs `kt --help`, `kt app --help`, `kt-cli --help`, `kt-tui --help` and `kt shims status`
 
 A new push to a pull request cancels the run of the previous one. A macOS job can end as cancelled because GitHub had no runner for it; [`rerun-lost-jobs.yml`](.github/workflows/rerun-lost-jobs.yml) re-runs such jobs, up to three times, when nothing else in the run failed.
 
@@ -129,7 +136,7 @@ npm run format:check
 npm run build
 ```
 
-If you cannot run a piece locally (e.g. no Windows machine for the matrix), that is what your fork's CI is for. Push and watch it.
+If you cannot run a piece locally (e.g. no Windows machine for the matrix), that is what your fork's CI is for. Push, start it as described above, and watch it.
 
 ---
 

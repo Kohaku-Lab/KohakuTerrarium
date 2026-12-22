@@ -3,6 +3,7 @@
 from kohakuterrarium.cli.identity.codex import login_cli as _codex_login
 from kohakuterrarium.cli.identity.keys import login_with_api_key
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
+from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.studio.identity.llm.backends import get_backend
 
 
@@ -11,6 +12,7 @@ def login_cli(provider: str) -> int:
     backend = get_backend(provider)
     if backend is None:
         print(f"Unknown provider: {provider}")
+        print(f"Known providers: {', '.join(sorted(load_backends()))}")
         return 1
     # Codex uses OAuth only for the default endpoint; a custom base URL selects
     # API-key authentication consistently across bootstrap and UI availability.

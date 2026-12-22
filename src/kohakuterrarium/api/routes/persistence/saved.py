@@ -34,6 +34,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     session_scope,
@@ -47,10 +48,10 @@ from kohakuterrarium.studio.persistence.session_index.refresh import (
 )
 from kohakuterrarium.studio.persistence.store import (
     _session_dir,
-    all_versions_for_session_default,
+    all_versions_for_session,
     delete_session_files,
     disk_usage,
-    resolve_session_path_default,
+    resolve_session_path_in,
 )
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.lifecycle import end_session
@@ -65,35 +66,29 @@ MAX_LIST_LIMIT = 500
 
 
 @router.get("/disk-usage")
-async def get_disk_usage():
+async def get_disk_usage(folders: SessionFolders = Depends(get_session_folders)):
     """Return separate session, retained-artifact, and total disk usage.
 
     The filesystem-only directory walk runs on the dedicated persistence
     executor so it cannot occupy the default thread pool shared by unrelated
     event-loop work.
     """
-    return await run_in_persistence_executor(disk_usage)
+    return await run_in_persistence_executor(disk_usage, folders.widest)
 
 
 @router.get("/stats")
-async def get_session_stats():
+async def get_session_stats(folders: SessionFolders = Depends(get_session_folders)):
     """Return aggregations from the cached session-index sidecar.
 
     No session store is opened. The synchronous KVault scan runs on the
     persistence executor to keep it off the event loop.
     """
-    return await run_in_persistence_executor(_stats_via_index)
+    return await run_in_persistence_executor(_stats_via_index, folders.widest)
 
 
-def _stats_via_index() -> dict:
-    """Read aggregate statistics through the configured session index.
-
-    Passing ``_session_dir()`` explicitly keeps the index singleton aligned
-    with runtime or test overrides of the session directory.
-    """
-    session_dir = _session_dir()
-    index = get_session_index_default(session_dir)
-    return aggregate_stats(index)
+def _stats_via_index(session_dir: Path) -> dict:
+    """Read aggregate statistics through the session index of one folder."""
+    return aggregate_stats(get_session_index_default(session_dir))
 
 
 def _list_via_index(
@@ -191,16 +186,18 @@ async def list_sessions(
     )
 
 
-async def _stop_live_session_holders(session_name: str, service: Any) -> None:
+async def _stop_live_session_holders(
+    session_name: str, session_dir: Path, service: Any
+) -> None:
     """Stop live sessions that still hold one of the target files open.
 
     A running session keeps its writer lock; deleting underneath it would fail
     with a lock error naming this same process. Ending the session first
     releases the store, the lock and the live-registry row.
     """
-    targets = all_versions_for_session_default(session_name)
+    targets = all_versions_for_session(session_name, session_dir)
     if not targets:
-        resolved = resolve_session_path_default(session_name)
+        resolved = resolve_session_path_in(session_name, session_dir)
         if resolved is not None:
             targets = [resolved]
     for path in targets:
@@ -225,6 +222,7 @@ async def _stop_live_session_holders(session_name: str, service: Any) -> None:
 async def delete_session(
     session_name: str,
     service: Any = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ):
     """Delete every file belonging to one logical saved session.
 
@@ -233,10 +231,11 @@ async def delete_session(
     A session that is still running is stopped first so its writer lock is
     released before the file family is detached.
     """
-    await _stop_live_session_holders(session_name, service)
+    session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
+    await _stop_live_session_holders(session_name, session_dir, service)
     try:
         deleted_paths = await run_in_persistence_executor(
-            delete_session_files, session_name
+            delete_session_files, session_name, session_dir
         )
     except HTTPException:
         raise

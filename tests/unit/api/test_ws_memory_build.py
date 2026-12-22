@@ -4,11 +4,15 @@ import asyncio
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.api.ws import memory_build as mod
+
+FOLDERS = SessionFolders(Path("sessions"))
 
 
 def socket(frames, send_hook=None):
@@ -47,14 +51,14 @@ async def test_disconnected_sender_with_full_queue_releases_guard(monkeypatch):
 
     monkeypatch.setattr(mod, "run_build_sync", build)
     task = asyncio.create_task(
-        mod.ws_memory_build(socket([], disconnect), "full-queue")
+        mod.ws_memory_build(socket([], disconnect), "full-queue", FOLDERS)
     )
     try:
         assert await asyncio.to_thread(finished.wait, 3)
         done, _ = await asyncio.wait({task}, timeout=1)
         assert task in done, "finished worker must not strand the handler"
         await task
-        assert "full-queue" not in mod._INFLIGHT_BUILDS
+        assert (FOLDERS.own, "full-queue") not in mod._INFLIGHT_BUILDS
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
@@ -77,14 +81,16 @@ async def test_cancellation_keeps_guard_until_worker_really_finishes(monkeypatch
             finished.set()
 
     monkeypatch.setattr(mod, "run_build_sync", build)
-    task = asyncio.create_task(mod.ws_memory_build(socket([]), "cancelled-build"))
+    task = asyncio.create_task(
+        mod.ws_memory_build(socket([]), "cancelled-build", FOLDERS)
+    )
     try:
         assert await asyncio.to_thread(started.wait, 3)
         task.cancel()
         await asyncio.wait_for(task, 1)
-        assert "cancelled-build" in mod._INFLIGHT_BUILDS
+        assert (FOLDERS.own, "cancelled-build") in mod._INFLIGHT_BUILDS
         frames = []
-        await mod.ws_memory_build(socket(frames), "cancelled-build")
+        await mod.ws_memory_build(socket(frames), "cancelled-build", FOLDERS)
         assert "already running" in frames[-1]["error"]
         assert len(calls) == 1
     finally:
@@ -93,12 +99,12 @@ async def test_cancellation_keeps_guard_until_worker_really_finishes(monkeypatch
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
     for _ in range(100):
-        if "cancelled-build" not in mod._INFLIGHT_BUILDS:
+        if (FOLDERS.own, "cancelled-build") not in mod._INFLIGHT_BUILDS:
             break
         await asyncio.sleep(0.01)
-    assert "cancelled-build" not in mod._INFLIGHT_BUILDS
+    assert (FOLDERS.own, "cancelled-build") not in mod._INFLIGHT_BUILDS
     frames = []
-    await mod.ws_memory_build(socket(frames), "cancelled-build")
+    await mod.ws_memory_build(socket(frames), "cancelled-build", FOLDERS)
     assert frames[-1]["status"] == "ok"
     assert len(calls) == 2
 
@@ -118,10 +124,10 @@ async def test_progress_precedes_terminal_and_failure_releases_guard(
 
     monkeypatch.setattr(mod, "run_build_sync", build)
     frames = []
-    await mod.ws_memory_build(socket(frames), "terminal-build")
+    await mod.ws_memory_build(socket(frames), "terminal-build", FOLDERS)
     assert [frame["percent"] for frame in frames[:-1]] == [0, 100]
     assert frames[-1]["status"] == ("failed" if error else "ok")
-    assert "terminal-build" not in mod._INFLIGHT_BUILDS
+    assert (FOLDERS.own, "terminal-build") not in mod._INFLIGHT_BUILDS
 
 
 @pytest.mark.parametrize("error_type", [LookupError, RuntimeError])
@@ -149,7 +155,25 @@ async def test_completed_worker_failure_drains_scheduled_progress(
     monkeypatch.setattr(mod, "run_build_sync", build)
     monkeypatch.setattr(loop, "run_in_executor", completed_worker)
     frames = []
-    await mod.ws_memory_build(socket(frames), "completed-worker")
+    await mod.ws_memory_build(socket(frames), "completed-worker", FOLDERS)
     assert [frame["percent"] for frame in frames[:-1]] == [0, 100]
     assert frames[-1]["status"] == "failed"
-    assert "completed-worker" not in mod._INFLIGHT_BUILDS
+    assert (FOLDERS.own, "completed-worker") not in mod._INFLIGHT_BUILDS
+
+
+async def test_a_build_blocks_the_name_only_in_its_own_folder(monkeypatch):
+    seen = []
+
+    def build(name, folders, **_options):
+        seen.append((name, folders.own))
+        return {"stats": {}}
+
+    monkeypatch.setattr(mod, "run_build_sync", build)
+    monkeypatch.setattr(mod, "_INFLIGHT_BUILDS", {(FOLDERS.own, "same")})
+    other = SessionFolders(Path("other"))
+    for folders, status in ((FOLDERS, "failed"), (other, "ok")):
+        frames = []
+        await mod.ws_memory_build(socket(frames), "same", folders)
+        assert frames[-1]["status"] == status
+    await mod.ws_memory_build(socket([]), "..\\same", other)
+    assert seen == [("same", other.own), ("..\\same", other.own)]
