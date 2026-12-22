@@ -1,13 +1,24 @@
 """Unit tests for :mod:`kohakuterrarium.laboratory.adapters._worker_session`."""
 
+import asyncio
+import threading
 from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.laboratory.adapters._worker_session import (
     DEFAULT_WORKER_SESSION_DIR,
     WorkerSessionAttacher,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.host import Creature
+from tests.helpers.loop_witness import LoopWitness
 
 
 class _FakeAgent:
@@ -71,13 +82,13 @@ class TestConstructor:
 class TestAttach:
     async def test_unknown_creature_silent(self, _attacher):
         # No creatures registered → attach is a no-op.
-        _attacher.attach("ghost")
+        await _attacher.attach("ghost")
         assert _attacher._graph_tees == {}
 
     async def test_attaches_new_store(self, _attacher, tmp_path):
         c = _FakeCreature(cid="c1", gid="g1")
         _attacher._engine._creatures["c1"] = c
-        _attacher.attach("c1")
+        await _attacher.attach("c1")
         # Agent got a store attached.
         assert c.agent.attached
         # Tee was created.
@@ -97,7 +108,7 @@ class TestAttach:
             c = _FakeCreature(cid="c1", gid="g1")
             _attacher._engine._creatures["c1"] = c
             _attacher._engine._session_stores["g1"] = existing
-            _attacher.attach("c1")
+            await _attacher.attach("c1")
             # Reused — no new store, same instance attached to agent.
             assert c.agent.attached[0] is existing
         finally:
@@ -109,13 +120,152 @@ class TestAttach:
         c2 = _FakeCreature(cid="c2", gid="g1")
         _attacher._engine._creatures["c1"] = c1
         _attacher._engine._creatures["c2"] = c2
-        _attacher.attach("c1")
-        _attacher.attach("c2")
+        await _attacher.attach("c1")
+        await _attacher.attach("c2")
         # Same Tee shared.
         assert len(_attacher._graph_tees) == 1
         assert _attacher._graph_refs["g1"] == {"c1", "c2"}
         _attacher.close_all()
         _attacher._engine._session_stores["g1"].close()
+
+
+class _SlowOpen:
+    """Hold the worker's store opening until released."""
+
+    def __init__(self, monkeypatch):
+        self.reached, self.release = threading.Event(), threading.Event()
+        monkeypatch.setattr(_worker_session, "SessionStore", self._open)
+
+    def _open(self, *args, **kwargs):
+        self.reached.set()
+        assert self.release.wait(20)
+        return SessionStore(*args, **kwargs)
+
+    async def during(self, attach, change):
+        """Run ``attach`` and make ``change`` while the file opens."""
+        task = asyncio.create_task(attach)
+        assert await asyncio.to_thread(self.reached.wait, 20)
+        change()
+        self.release.set()
+        return await task
+
+
+class TestOpeningOffTheLoop:
+    async def test_the_loop_runs_while_a_store_opens(self, _attacher, monkeypatch):
+        witness = LoopWitness(asyncio.get_running_loop())
+
+        def observed(*args, **kwargs):
+            witness.observe()
+            return SessionStore(*args, **kwargs)
+
+        monkeypatch.setattr(_worker_session, "SessionStore", observed)
+        creature = _attacher._engine._creatures["c1"] = _FakeCreature()
+        await _attacher.attach("c1")
+        assert witness.never_blocked
+        [store] = creature.agent.attached
+        assert store.load_meta()["agents"] == ["c1"]
+        _attacher.close_all()
+        store.close()
+
+    async def test_a_store_that_arrives_meanwhile_is_joined(
+        self, _attacher, monkeypatch, tmp_path
+    ):
+        creature = _attacher._engine._creatures["c1"] = _FakeCreature()
+        other = SessionStore(tmp_path / "other.kohakutr")
+        other.init_meta("other", "agent", "", "", ["c0"])
+
+        def merged():
+            creature.graph_id = "g2"
+            _attacher._engine._session_stores["g2"] = other
+
+        await _SlowOpen(monkeypatch).during(_attacher.attach("c1"), merged)
+        try:
+            assert creature.agent.attached == [other]
+            assert other.load_meta()["agents"] == ["c0", "c1"]
+            assert set(_attacher._graph_tees) == {"g2"}
+            assert [p.name for p in tmp_path.glob("*.kohakutr")] == ["other.kohakutr"]
+        finally:
+            _attacher.close_all()
+            other.close()
+
+    async def test_a_graph_id_that_changes_names_the_file(
+        self, _attacher, monkeypatch, tmp_path
+    ):
+        creature = _attacher._engine._creatures["c1"] = _FakeCreature()
+        await _SlowOpen(monkeypatch).during(
+            _attacher.attach("c1"), lambda: setattr(creature, "graph_id", "g2")
+        )
+        [store] = creature.agent.attached
+        assert _attacher._engine._session_stores == {"g2": store}
+        assert store.load_meta()["session_id"] == "g2"
+        assert [p.name for p in tmp_path.glob("*.kohakutr")] == ["g2.kohakutr"]
+        _attacher.close_all()
+        store.close()
+
+    async def test_a_creature_removed_meanwhile_leaves_nothing(
+        self, _attacher, monkeypatch, tmp_path
+    ):
+        creature = _attacher._engine._creatures["c1"] = _FakeCreature()
+        with pytest.raises(KeyError, match="was removed"):
+            await _SlowOpen(monkeypatch).during(
+                _attacher.attach("c1"), _attacher._engine._creatures.clear
+            )
+        assert creature.agent.attached == []
+        assert not _attacher._engine._session_stores and not _attacher._graph_tees
+        assert not list(tmp_path.glob("*.kohakutr*"))
+
+
+def _left_in(directory):
+    """Session files in ``directory``; Drive keeps its migration locks for good."""
+    found = {p.name for p in directory.glob("*.kohakutr*")}
+    return {name for name in found if not name.endswith(".migrate-lock")}
+
+
+class TestStartAfterAttach:
+    """``add_creature`` over the wire records a creature from its first turn."""
+
+    @pytest.mark.parametrize("autosession", [True, False])
+    @pytest.mark.parametrize("fails", [True, False])
+    async def test_the_store_is_attached_before_the_start(
+        self, tmp_path, monkeypatch, autosession, fails
+    ):
+        options = {"session_dir": str(tmp_path)} if autosession else {}
+        async with Terrarium(**options) as engine:
+            attacher = WorkerSessionAttacher(
+                engine, _FakeNotifier(), session_dir=tmp_path
+            )
+            start, stores = Creature.start, []
+
+            async def observed(creature):
+                stores.append(creature.agent.session_store)
+                if fails:
+                    raise RuntimeError("no start")
+                await start(creature)
+
+            monkeypatch.setattr(Creature, "start", observed)
+            adapter = TerrariumRuntimeAdapter(
+                engine, _Registrar(), session_attacher=attacher
+            )
+            creature = await engine.add_creature(
+                AgentConfig(name="scout"), start=False, session=False, io="none"
+            )
+            added = adapter._attach_then_start(creature, True)
+            if fails:
+                with pytest.raises(RuntimeError, match="no start"):
+                    await added
+                assert not engine.list_creatures() and not engine._session_stores
+                assert not attacher._graph_tees
+                assert _left_in(tmp_path) == set()
+            else:
+                await added
+                assert creature.is_running
+            assert len(stores) == 1 and isinstance(stores[0], SessionStore)
+            attacher.close_all()
+
+
+class _Registrar(_FakeNotifier):
+    def register_app_extension(self, *_args):
+        pass
 
 
 class TestDetach:
@@ -128,8 +278,8 @@ class TestDetach:
         c2 = _FakeCreature(cid="c2", gid="g1")
         _attacher._engine._creatures["c1"] = c1
         _attacher._engine._creatures["c2"] = c2
-        _attacher.attach("c1")
-        _attacher.attach("c2")
+        await _attacher.attach("c1")
+        await _attacher.attach("c2")
         _attacher.detach("c1")
         # Tee still alive — c2 is still attached.
         assert "g1" in _attacher._graph_tees
@@ -140,7 +290,7 @@ class TestDetach:
     async def test_detach_last_creature_tears_down_tee(self, _attacher):
         c1 = _FakeCreature(cid="c1", gid="g1")
         _attacher._engine._creatures["c1"] = c1
-        _attacher.attach("c1")
+        await _attacher.attach("c1")
         _attacher.detach("c1")
         assert "g1" not in _attacher._graph_tees
         assert "g1" not in _attacher._graph_refs
@@ -154,8 +304,8 @@ class TestDetach:
         c2 = _FakeCreature(cid="c2", gid="g2")
         _attacher._engine._creatures["c1"] = c1
         _attacher._engine._creatures["c2"] = c2
-        _attacher.attach("c1")
-        _attacher.attach("c2")
+        await _attacher.attach("c1")
+        await _attacher.attach("c2")
         _attacher.detach("c2")
         # g1 untouched; g2 torn down.
         assert "g1" in _attacher._graph_tees
@@ -171,7 +321,7 @@ class TestCloseAll:
     async def test_close_all_idempotent(self, _attacher):
         c1 = _FakeCreature(cid="c1", gid="g1")
         _attacher._engine._creatures["c1"] = c1
-        _attacher.attach("c1")
+        await _attacher.attach("c1")
         _attacher.close_all()
         _attacher.close_all()
         assert _attacher._graph_tees == {}

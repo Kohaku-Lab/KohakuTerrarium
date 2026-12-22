@@ -795,7 +795,16 @@ class Terrarium:
         """Start a (previously-added) creature whose lifecycle was
         deferred via ``add_creature(..., start=False)``."""
         c = self._creature(creature)
+        was_running = c.is_running
         await c.start()
+        if not was_running:
+            self._emit(
+                EngineEvent(
+                    kind=EventKind.CREATURE_STARTED,
+                    creature_id=c.creature_id,
+                    graph_id=c.graph_id,
+                )
+            )
         # Re-arm Drive reconciliation behind the restoration barrier.
         if self._drive_runtime is not None:
             self._drive_runtime.schedule_reconcile(c)

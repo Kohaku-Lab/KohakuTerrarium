@@ -313,6 +313,14 @@ class TestStopSessionSwallow:
 # ── add_creature returns id (549-550) ─────────────────────────
 
 
+def _host_new(engine, graph_id):
+    """Insert a creature the way ``engine.add_creature(start=False)`` does."""
+    creature = Creature(creature_id="cid-new", name="new", agent=_FakeAgent(name="new"))
+    creature.graph_id = graph_id
+    engine._creatures[creature.creature_id] = creature
+    return creature
+
+
 class TestAddCreatureSuccess:
     async def test_returns_creature_id(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
@@ -323,11 +331,7 @@ class TestAddCreatureSuccess:
 
             async def _add(cfg, graph=None, **kw):
                 calls.append(("add", kw["start"], kw["is_privileged"], kw["pwd"]))
-                return Creature(
-                    creature_id="cid-new",
-                    name="new",
-                    agent=_FakeAgent(name="new"),
-                )
+                return _host_new(t, gid)
 
             async def _start(cid):
                 calls.append(("start", cid))
@@ -353,9 +357,7 @@ class TestAddCreatureSuccess:
             gid = t.get_creature("alice").graph_id
 
             async def _add(cfg, graph=None, **kw):
-                return Creature(
-                    creature_id="cid-new", name="new", agent=_FakeAgent(name="new")
-                )
+                return _host_new(t, gid)
 
             async def _start(cid):
                 raise RuntimeError("boom")
@@ -399,9 +401,7 @@ class TestAddCreatureSuccess:
             gid = t.get_creature("alice").graph_id
 
             async def _add(cfg, graph=None, **kw):
-                return Creature(
-                    creature_id="cid-new", name="new", agent=_FakeAgent(name="new")
-                )
+                return _host_new(t, gid)
 
             async def _start(cid):
                 calls.append(("start", cid))

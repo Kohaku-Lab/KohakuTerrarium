@@ -5,12 +5,14 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
+import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium, stop as _stop
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
@@ -50,6 +52,7 @@ from kohakuterrarium.studio._runtime import as_engine, host_engine_or_none
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.session.autosession import discard_failed_session
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 
@@ -136,7 +139,7 @@ async def start_creature(
                 strict=False,
                 name=name,
                 io="none",
-                start=not defaults,
+                start=False,
             )
         elif config is not None:
             creature = await engine.add_creature(
@@ -147,22 +150,21 @@ async def start_creature(
                 strict=False,
                 name=name,
                 io="none",
-                start=not defaults,
+                start=False,
             )
         else:
             raise ValueError("Must provide config_path or config")
-        sid = creature.graph_id
         cid = creature.creature_id
         try:
             await attach_session_store_for_creature(
                 engine, creature, config_path=config_path or ""
             )
             await initialize_modules(service, cid, defaults)
-            if defaults:
-                await engine.start(cid)
+            await engine.start(cid)
         except BaseException:
-            await engine.remove_creature(cid)
+            await _undo_start(service, engine, creature.graph_id, [cid])
             raise
+        sid = creature.graph_id
         meta_for(service)[sid] = {
             "name": creature.name,
             "config_path": config_path or "",
@@ -353,7 +355,7 @@ async def start_terrarium(
         llm=llm,
         strict=False,
         session=False,
-        start=not defaults,
+        start=False,
     )
     sid = graph.graph_id
 
@@ -361,8 +363,9 @@ async def start_terrarium(
     try:
         sess_dir = _session_dir()
         Path(sess_dir).mkdir(parents=True, exist_ok=True)
-        store = SessionStore(Path(sess_dir) / f"{sid}.kohakutr", writer_lock=True)
-        store.init_meta(
+        store = await open_owned_store(
+            _open_recipe_store,
+            Path(sess_dir) / f"{sid}.kohakutr",
             session_id=sid,
             config_type="terrarium",
             config_path=config_path or "",
@@ -386,23 +389,29 @@ async def start_terrarium(
                 for c in cfg.creatures
             ],
         )
-        await engine.attach_session(sid, store)
+        try:
+            await engine.attach_session(sid, store)
+        except BaseException:
+            store.close(update_status=False)
+            raise
         stores_for(service)[sid] = store
         _index_hooks.attach(sid, store, sess_dir)
         for cid in graph.creature_ids:
             await initialize_modules(service, cid, defaults)
-        if defaults:
-            for cid in graph.creature_ids:
-                await engine.start(cid)
     except Exception as exc:
         if defaults:
-            for cid in list(graph.creature_ids):
-                await engine.remove_creature(cid, split=False)
+            await _undo_start(service, engine, sid, list(graph.creature_ids))
             raise
         logger.warning("Session store creation failed", error=str(exc))
     except BaseException:
-        for cid in list(graph.creature_ids):
-            await engine.remove_creature(cid, split=False)
+        await _undo_start(service, engine, sid, list(graph.creature_ids))
+        raise
+    try:
+        # In the order the recipe added them: a root starts last.
+        for cid in [c for c in engine._creatures if c in graph.creature_ids]:
+            await engine.start(cid)
+    except BaseException:
+        await _undo_start(service, engine, sid, list(graph.creature_ids))
         raise
 
     meta_for(service)[sid] = {
@@ -420,6 +429,32 @@ async def start_terrarium(
     _summary.track(engine)
     logger.info("Terrarium session started", session_id=sid)
     return _build_session_handle(engine, sid, meta_for(service))
+
+
+def _open_recipe_store(path: Path, **meta: Any) -> SessionStore:
+    """Open a recipe's session file and write its metadata (blocking)."""
+    store = SessionStore(path, writer_lock=True)
+    try:
+        store.init_meta(**meta)
+    except BaseException:
+        store.close(update_status=False)
+        raise
+    return store
+
+
+async def _undo_start(
+    service: "TerrariumService", engine: Terrarium, sid: str, creature_ids: list[str]
+) -> None:
+    """Remove what a session that failed to start added, its file included."""
+    for cid in creature_ids:
+        if cid in engine:
+            await engine.remove_creature(cid, split=False)
+    if sid not in engine._topology.graphs:
+        stores_for(service).pop(sid, None)
+        hook = _index_hooks.registry().pop(sid, None)
+        if hook is not None:
+            await asyncio.to_thread(hook.detach)
+        await discard_failed_session(engine, sid)
 
 
 async def _start_remote_terrarium(

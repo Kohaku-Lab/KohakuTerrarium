@@ -29,6 +29,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
     open_owned_store,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
 from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
     sweep_partials,
@@ -189,7 +190,41 @@ class MintedSession:
             delete_store_files(Path(self.store.path))
 
 
-async def _mint_off_loop(
+async def mint_off_loop(
+    engine: "Terrarium", graph_id: str, path: Path, **meta: Any
+) -> MintedSession:
+    """:func:`mint_store` on a thread; the caller attaches or discards the result."""
+    replaces = engine._session_stores.get(graph_id)
+    created = not path.exists()
+    store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
+    return MintedSession(store, created, replaces)
+
+
+async def discard_failed_session(engine: "Terrarium", graph_id: str) -> None:
+    """Close and delete the session of a new graph whose creation failed.
+
+    Called once the added creatures are removed. A graph that still has
+    members keeps its session.
+    """
+    if graph_id in engine._topology.graphs:
+        return
+    engine._owned_sessions.discard(graph_id)
+    store = engine._session_stores.pop(graph_id, None)
+    if store is None:
+        return
+    try:
+        await MintedSession(store, created=True, replaces=None).discard()
+        for sidecar in drive_sidecar_family(store.path):
+            Path(sidecar).unlink(missing_ok=True)
+    except Exception:
+        logger.warning(
+            "Session of a failed start was not removed",
+            path=str(store.path),
+            exc_info=True,
+        )
+
+
+async def _mint_requested(
     engine: "Terrarium", graph_id: str, stem: str, session: SessionArg, **meta: Any
 ) -> MintedSession | None:
     """Open the file ``session`` names, or the default one; None to not persist."""
@@ -204,10 +239,7 @@ async def _mint_off_loop(
         path = default_session_dir(engine) / f"{stem}.kohakutr"
     else:
         return None
-    replaces = engine._session_stores.get(graph_id)
-    created = not path.exists()
-    store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
-    return MintedSession(store, created, replaces)
+    return await mint_off_loop(engine, graph_id, path, **meta)
 
 
 async def mint_for_new_creature(
@@ -235,7 +267,7 @@ async def mint_for_new_creature(
     config_path, snapshot = describe_build_input(config)
     # The default file name carries the creature id (``alice_3f2a...``): the
     # saved-session list shows the stem. Graph ids name merge/split children.
-    return await _mint_off_loop(
+    return await _mint_requested(
         engine,
         creature.graph_id,
         creature.creature_id,
@@ -307,7 +339,7 @@ async def mint_for_recipe(
     existing = engine._session_stores.get(graph_id)
     if existing is not None and recipe_session_reuses_store(existing, session):
         return None
-    return await _mint_off_loop(
+    return await _mint_requested(
         engine,
         graph_id,
         graph_id,

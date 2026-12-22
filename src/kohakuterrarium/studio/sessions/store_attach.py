@@ -42,24 +42,16 @@ async def attach_session_store_for_creature(
     store when present, else mints ``<cid>.kohakutr``."""
     engine = as_engine(service)
     session_stores = stores_for(service)
+    minted: _autosession.MintedSession | None = None
     try:
+        # A merge while the file opens can bring the graph a store.
+        while (
+            existing := _live_store(engine, session_stores, creature.graph_id)
+        ) is None and minted is None:
+            minted = await _mint(engine, creature, config_path, config_type)
         sid = creature.graph_id
-        existing = session_stores.get(sid) or getattr(
-            engine, "_session_stores", {}
-        ).get(sid)
-        # A stale closed handle can survive in the studio registry after a
-        # graph merge/split replaces the store (session_coord closes
-        # superseded stores but never refreshes stores_for). Prefer the
-        # engine's live store; rebuild when even that is closed.
-        if existing is not None and getattr(existing, "_closed", False):
-            logger.warning(
-                "stale closed session store; refreshing",
-                sid=sid,
-            )
-            session_stores.pop(sid, None)
-            existing = getattr(engine, "_session_stores", {}).get(sid)
-            if existing is not None and getattr(existing, "_closed", False):
-                existing = None
+        if minted is not None and engine._creatures.get(creature.creature_id) is None:
+            raise KeyError(f"creature {creature.creature_id!r} was removed")
         if existing is not None:
             creature.agent.attach_session_store(existing)
             session_stores[sid] = existing
@@ -80,35 +72,58 @@ async def attach_session_store_for_creature(
                 await engine._drive_runtime.bind_graph_store(sid, existing)
             return
 
-        # Engine minting preserves validated metadata and write-before-publish;
-        # Studio supplies its own path and metadata overrides.
-        sess_dir = session_dir()
-        cid = creature.creature_id
-        store = _autosession.mint_store(
-            engine,
-            sid,
-            path=Path(sess_dir) / f"{cid}.kohakutr",
-            config_type=config_type,
-            config_path=config_path,
-            agents=[creature.agent.config.name],
-            session_id=cid,
-            pwd=str(
-                getattr(getattr(creature.agent, "executor", None), "_working_dir", "")
-            ),
-        )
+        store = minted.store
         creature.agent.attach_session_store(store)
         session_stores[sid] = store
         # Channel persistence resolves stores through the engine-owned map.
         engine._session_stores[sid] = store
+        minted = None
         if getattr(engine, "_drive_runtime", None) is not None:
             await engine._drive_runtime.bind_graph_store(sid, store)
-        _index_hooks.attach(sid, store, sess_dir)
+        _index_hooks.attach(sid, store, session_dir())
         _retro_install_channel_persistence(engine, sid)
         if sid in getattr(engine, "_topology", SimpleNamespace(graphs={})).graphs:
             _manifest.checkpoint_graph(engine, sid)
     except Exception as e:
         logger.warning("Session store creation failed", error=str(e))
         raise
+    finally:
+        if minted is not None:
+            await minted.discard()
+
+
+async def _mint(
+    engine: Terrarium, creature, config_path: str, config_type: str
+) -> _autosession.MintedSession:
+    """Open ``<cid>.kohakutr`` on a thread with Studio's metadata."""
+    cid = creature.creature_id
+    executor = getattr(creature.agent, "executor", None)
+    return await _autosession.mint_off_loop(
+        engine,
+        creature.graph_id,
+        Path(session_dir()) / f"{cid}.kohakutr",
+        config_type=config_type,
+        config_path=config_path,
+        agents=[creature.agent.config.name],
+        session_id=cid,
+        pwd=str(getattr(executor, "_working_dir", "")),
+    )
+
+
+def _live_store(engine: Terrarium, session_stores: dict, sid: str):
+    """The open store of the graph; a closed one is dropped from the registry.
+
+    A merge or split replaces and closes stores without telling the registry.
+    """
+    engine_stores = getattr(engine, "_session_stores", {})
+    existing = session_stores.get(sid) or engine_stores.get(sid)
+    if existing is not None and getattr(existing, "_closed", False):
+        logger.warning("stale closed session store; refreshing", sid=sid)
+        session_stores.pop(sid, None)
+        existing = engine_stores.get(sid)
+        if existing is not None and getattr(existing, "_closed", False):
+            existing = None
+    return existing
 
 
 def _retro_install_channel_persistence(engine: Terrarium, sid: str) -> None:
