@@ -144,7 +144,7 @@ describe("useTranscriptViewport across a session switch", () => {
     await settle()
     const start = shell.viewport.windowStart.value
     const el = shell.viewport.viewportEl.value
-    el.scrollTop = 300
+    el.scrollTop = 900
     shell.viewport.handlers.onScroll()
     await settle()
     shell.wrapper.unmount()
@@ -156,7 +156,7 @@ describe("useTranscriptViewport across a session switch", () => {
     shell.viewport.handlers.onViewportReady(back)
     await settle()
     expect(shell.viewport.windowStart.value).toBe(start)
-    expect(back.scrollTop).toBe(300)
+    expect(back.scrollTop).toBe(900)
     shell.wrapper.unmount()
   })
 
@@ -251,5 +251,163 @@ describe("useTranscriptViewport width changes", () => {
     resize(800)
     expect(el.scrollTop).toBe(1500)
     s.wrapper.unmount()
+  })
+})
+
+describe("useTranscriptViewport loading earlier messages", () => {
+  const ROW = 100
+  let shell
+  afterEach(() => {
+    shell?.wrapper.unmount()
+    shell = null
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  // Every mounted message is ROW px high; older pages hold `perPage` messages each.
+  function start({ pages = 6, perPage = 5, loaded = 5, turnPages = 0, processing = false } = {}) {
+    const idle = []
+    vi.stubGlobal("requestIdleCallback", (callback) => idle.push(callback))
+    vi.stubGlobal("cancelIdleCallback", (id) => (idle[id - 1] = null))
+    let left = pages
+    let first = 1000
+    const rows = (n) =>
+      Array.from({ length: n }, () => {
+        first -= 1
+        return { id: `m${first}`, role: "user", content: `m ${first}` }
+      }).reverse()
+    const chat = reactive({
+      messagesByTab: { lead: rows(loaded) },
+      processingByTab: { lead: processing },
+      historyPageByTab: { lead: { historyId: "h", initialized: true, hasOlder: pages > 0 } },
+      _historyLoaded: true,
+      _instanceGeneration: 1,
+      wsStatus: "open",
+      _controllerForTab: () => ({ isCurrent: () => false }),
+      historyHoldsNewestTurn: () => pages - left >= turnPages,
+      prefetchOlderHistory: vi.fn(async () => ({ cached: true })),
+      materializeOlderHistory: vi.fn((tab, beforeApply) => {
+        beforeApply?.()
+        left -= 1
+        chat.messagesByTab.lead = [...rows(perPage), ...chat.messagesByTab.lead]
+        chat.historyPageByTab.lead = { ...chat.historyPageByTab.lead, hasOlder: left > 0 }
+        return { applied: true }
+      }),
+      ensureVisibleHistory: vi.fn(async () => true),
+    })
+    let viewport = null
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          viewport = useTranscriptViewport({
+            chat,
+            tabKey: computed(() => "lead"),
+            instanceId: computed(() => "i1"),
+          })
+          return () => h("div")
+        },
+      }),
+    )
+    const el = {
+      scrollTop: 0,
+      clientHeight: 400,
+      get scrollHeight() {
+        return Math.max(400, viewport.windowMessages.value.length * ROW)
+      },
+      classList: { add() {} },
+      querySelector: () => null,
+    }
+    viewport.handlers.onViewportReady(el)
+    shell = { chat, viewport, wrapper, el }
+    shell.idle = async () => {
+      for (let quiet = 0; quiet < 3; ) {
+        await settle()
+        const at = idle.findIndex(Boolean)
+        if (at < 0) quiet += 1
+        else {
+          const callback = idle[at]
+          idle[at] = null
+          callback()
+        }
+      }
+    }
+    shell.scrollTo = (top) => {
+      el.scrollTop = top
+      viewport.handlers.onScroll()
+    }
+    return shell
+  }
+
+  it("fills a short conversation until there is something to scroll", async () => {
+    const s = start({ loaded: 1, perPage: 1, pages: 30 })
+    await s.idle()
+    expect(s.el.scrollHeight).toBeGreaterThanOrEqual(3 * s.el.clientHeight)
+    // The reader stays on the tail, and the rest waits for them to scroll.
+    expect(s.el.scrollTop).toBe(s.el.scrollHeight)
+    expect(s.viewport.earlierState.value).toBe("more")
+  })
+
+  it("loads a running turn from its start while its text keeps changing the history", async () => {
+    const s = start({ loaded: 40, perPage: 1, pages: 9, turnPages: 7, processing: true })
+    await s.idle()
+    expect(s.chat.historyHoldsNewestTurn("lead")).toBe(true)
+    expect(s.chat.materializeOlderHistory).toHaveBeenCalledTimes(7)
+  })
+
+  it("loads ahead of the reader and keeps the view where it was", async () => {
+    const s = start({ loaded: 40, pages: 3 })
+    await s.idle()
+    s.chat.materializeOlderHistory.mockClear()
+    s.scrollTo(1500)
+    await settle()
+    expect(s.chat.materializeOlderHistory).not.toHaveBeenCalled()
+    s.scrollTo(700)
+    await settle()
+    await settle()
+    // One page puts the reader at 1200 px, past the 800 px that start a load.
+    expect(s.chat.materializeOlderHistory).toHaveBeenCalledTimes(1)
+    expect(s.el.scrollTop).toBe(1200)
+  })
+
+  it("goes on by itself until the beginning when the pages add little", async () => {
+    const s = start({ loaded: 40, perPage: 1, pages: 12 })
+    await s.idle()
+    s.scrollTo(0)
+    await s.idle()
+    for (let i = 0; i < 12; i++) {
+      s.scrollTo(Math.max(0, s.el.scrollTop - 900))
+      await s.idle()
+    }
+    expect(s.chat.historyPageByTab.lead.hasOlder).toBe(false)
+    expect(s.viewport.earlierState.value).toBe("start")
+  })
+
+  it("stops at a failure until the reader retries", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const s = start({ loaded: 40, pages: 3 })
+    await s.idle()
+    s.chat.prefetchOlderHistory.mockClear()
+    s.chat.prefetchOlderHistory.mockRejectedValue(new Error("offline"))
+    s.scrollTo(300)
+    await settle()
+    expect(s.viewport.earlierState.value).toBe("failed")
+    s.scrollTo(200)
+    await settle()
+    expect(s.chat.prefetchOlderHistory).toHaveBeenCalledTimes(1)
+    s.chat.prefetchOlderHistory.mockResolvedValue({ cached: true })
+    const before = s.chat.messagesByTab.lead.length
+    await s.viewport.loadEarlier()
+    expect(s.viewport.earlierState.value).not.toBe("failed")
+    expect(s.chat.messagesByTab.lead.length).toBeGreaterThan(before)
+  })
+
+  it("reports a conversation whose first load failed and loads it again on retry", async () => {
+    const s = start({ loaded: 0, pages: 0 })
+    s.chat.historyPageByTab.lead = { pending: true }
+    expect(s.viewport.earlierState.value).toBe("loading")
+    s.chat.historyPageByTab.lead = { pending: false, loadFailed: true }
+    expect(s.viewport.earlierState.value).toBe("failed")
+    await s.viewport.loadEarlier()
+    expect(s.chat.ensureVisibleHistory).toHaveBeenCalledWith("lead")
   })
 })

@@ -449,6 +449,8 @@ class TestLaboratoryMultiNodeService:
             tail = await service.chat_history_page(alpha_info.creature_id, limit=2)
             assert [row["content"] for row in tail["events"]] == ["page-2", "page-3"]
             assert tail["messages"] == []
+            assert tail["live"]["text"] == ""
+            assert isinstance(tail["live"]["position"], int)
             older = await service.chat_history_page(
                 alpha_info.creature_id,
                 limit=2,
@@ -457,6 +459,7 @@ class TestLaboratoryMultiNodeService:
                 stream="events",
             )
             assert [row["content"] for row in older["events"]] == ["page-0", "page-1"]
+            assert "live" not in older
             newer = await service.chat_history_page(
                 alpha_info.creature_id,
                 limit=2,
@@ -729,6 +732,15 @@ class TestLaboratoryMultiNodeService:
                     f.get("content", "") for f in after_error if f.get("type") == "text"
                 )
                 assert "attach-recovered-reply" in reply
+                # A read after the turn covers every frame the viewer was sent.
+                read = await service.chat_history_page(alpha_info.creature_id)
+                positions = [f["log_position"] for f in after_error if "error" in f]
+                positions += [
+                    f["log_position"] for f in after_error if f.get("type") == "text"
+                ]
+                assert positions == sorted(positions)
+                assert tail["live"]["position"] < positions[0]
+                assert positions[-1] <= read["live"]["position"]
                 attach_ws.disconnect()
                 with pytest.raises(WebSocketDisconnect):
                     await asyncio.wait_for(attach_task, timeout=5.0)
