@@ -1368,6 +1368,55 @@ class TestApiIntegration:
         assert resp.status_code == 200
         assert Path(resp.json()["pwd"]) == creature_dir.resolve()
 
+        # Files named in chat: read inside the working directory, refused
+        # outside it, and never run as a page of this origin.
+        (creature_dir / "notes").mkdir()
+        (creature_dir / "notes/a b.html").write_text("<script>1</script>", "utf-8")
+        (creature_dir / "notes/logo.svg").write_text("<svg/>", "utf-8")
+        (tmp_path / "outside.txt").write_text("OUTSIDE", "utf-8")
+        scope = {"session": session_id, "creature": creature_id}
+
+        def read_scoped(path, route="read", **params):
+            return client.get(
+                f"/api/files/{route}", params={"path": path, **scope, **params}
+            )
+
+        resp = read_scoped("notes/a b.html")
+        assert resp.status_code == 200
+        assert resp.json()["content"] == "<script>1</script>"
+        assert resp.json()["language"] == "html"
+        resp = read_scoped("notes/a b.html", "raw")
+        assert resp.headers["content-type"].startswith("text/plain")
+        assert resp.headers["x-content-type-options"] == "nosniff"
+        resp = read_scoped("notes/logo.svg", "raw")
+        assert resp.headers["content-type"].startswith("image/svg+xml")
+        assert "sandbox" in resp.headers["content-security-policy"]
+        for route in ("read", "raw"):
+            for bad, status, code in (
+                ("../outside.txt", 403, "outside"),
+                (str(tmp_path / "outside.txt"), 403, "outside"),
+                ("//evil.example/share/x", 403, "outside"),
+                ("file:///etc/passwd", 400, "invalid"),
+                ("notes/none.md", 404, "missing"),
+            ):
+                resp = read_scoped(bad, route)
+                assert (resp.status_code, resp.json()["code"]) == (status, code), bad
+                assert "OUTSIDE" not in resp.text
+            resp = read_scoped("notes/a b.html", route, creature="ghost")
+            assert (resp.status_code, resp.json()["code"]) == (404, "not_running")
+            # Half a scope is an error, not an unscoped read.
+            for half in ({"session": session_id}, {"creature": creature_id}):
+                resp = client.get(
+                    f"/api/files/{route}",
+                    params={"path": str(tmp_path / "outside.txt"), **half},
+                )
+                assert resp.status_code == 400
+        # The unscoped raw route sandboxes documents too.
+        resp = client.get(
+            "/api/files/raw", params={"path": str(creature_dir / "notes/a b.html")}
+        )
+        assert "sandbox" in resp.headers["content-security-policy"]
+
         # Setting the working dir to a path that does not exist is a
         # documented 400; an unknown creature 404s on both verbs.
         resp = client.put(

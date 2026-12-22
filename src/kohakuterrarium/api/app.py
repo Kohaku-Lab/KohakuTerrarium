@@ -29,6 +29,7 @@ from kohakuterrarium.errors import (
     ConflictError,
     KTError,
     NotFoundError,
+    WorkspaceFileError,
     WorkspaceMoveError,
 )
 from kohakuterrarium.terrarium.drive.errors import (
@@ -371,6 +372,17 @@ async def lifespan(app: FastAPI):
             logger.exception("close_session_index failed")
 
 
+_FILE_ERROR_STATUS = {
+    "outside": 403,
+    "denied": 403,
+    "missing": 404,
+    "not_running": 404,
+    "remote": 409,
+    "too_large": 413,
+    "binary": 415,
+}
+
+
 def kt_error_status(exc: KTError) -> int:
     """Map framework errors to HTTP while keeping Studio transport-agnostic.
 
@@ -379,6 +391,8 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, WorkspaceFileError):
+        return _FILE_ERROR_STATUS.get(exc.code, 400)
     if isinstance(exc, ConflictError):
         return 409
     if isinstance(exc, ValueError):
@@ -390,7 +404,9 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     _ = request
     content = (
-        exc.payload() if isinstance(exc, WorkspaceMoveError) else {"detail": str(exc)}
+        exc.payload()
+        if isinstance(exc, (WorkspaceFileError, WorkspaceMoveError))
+        else {"detail": str(exc)}
     )
     return JSONResponse(status_code=kt_error_status(exc), content=content)
 

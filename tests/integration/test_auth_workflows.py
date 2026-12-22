@@ -344,6 +344,43 @@ class TestAuthIntegration:
                     uninstall_package_op(installed)
                 _packages_scan.invalidate_scan_caches()
 
+            # ── 13c. A file read is confined to the user's own creature ─
+            config = tmp_path / "alice-creature"
+            config.mkdir()
+            (config / "config.yaml").write_text(
+                "name: helper\nsystem_prompt: probe\ninput: {type: none}\n"
+                "output: {type: stdout}\n",
+                encoding="utf-8",
+            )
+            (config / "note.txt").write_text("alice only", encoding="utf-8")
+            made = client2.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(config), "pwd": str(config)},
+                headers=new_bearer,
+            )
+            assert made.status_code == 200, made.text
+            session_id = made.json()["session_id"]
+            scope = {
+                "path": "note.txt",
+                "session": session_id,
+                "creature": made.json()["creatures"][0]["creature_id"],
+            }
+            r = client2.get("/api/files/read", params=scope, headers=new_bearer)
+            assert r.json()["content"] == "alice only"
+            for route in ("read", "raw"):
+                r = client2.get(
+                    f"/api/files/{route}", params=scope, headers=operator_headers
+                )
+                assert (r.status_code, r.json()["code"]) == (404, "not_running")
+                r = client2.get(
+                    f"/api/files/{route}",
+                    params=scope,
+                    headers={**new_bearer, "Cookie": "kt_session=none"},
+                )
+                assert r.status_code == 401
+            r = client2.delete(f"/api/sessions/active/{session_id}", headers=new_bearer)
+            assert r.status_code == 200
+
             # ── 14. Logout drops the session ─────────────────────────
             client2.post("/api/auth/logout", headers=new_bearer)
             r = client2.get("/api/auth/me", headers=new_bearer)

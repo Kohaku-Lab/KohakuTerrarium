@@ -115,22 +115,22 @@ class TestBuildTree:
 
 class TestDetectLanguage:
     def test_python(self):
-        assert wf._detect_language(Path("x.py")) == "python"
+        assert wf.detect_language(Path("x.py")) == "python"
 
     def test_yaml(self):
-        assert wf._detect_language(Path("x.yaml")) == "yaml"
+        assert wf.detect_language(Path("x.yaml")) == "yaml"
 
     def test_dockerfile(self):
-        assert wf._detect_language(Path("Dockerfile")) == "dockerfile"
+        assert wf.detect_language(Path("Dockerfile")) == "dockerfile"
 
     def test_makefile(self):
-        assert wf._detect_language(Path("makefile")) == "makefile"
+        assert wf.detect_language(Path("makefile")) == "makefile"
 
     def test_cmake(self):
-        assert wf._detect_language(Path("CMakeLists.txt")) == "cmake"
+        assert wf.detect_language(Path("CMakeLists.txt")) == "cmake"
 
     def test_unknown(self):
-        assert wf._detect_language(Path("x.foobar")) == "plaintext"
+        assert wf.detect_language(Path("x.foobar")) == "plaintext"
 
 
 # ── async handlers ──────────────────────────────────────────
