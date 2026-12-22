@@ -67,6 +67,12 @@
   background-color: var(--color-bg);
 }
 
+/* A pull at the top or a swipe from the edge must not reload or leave the page. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
 /*
  * Window material (set by the desktop shell when the window has a Mica or Acrylic backdrop):
  * the page behind the shell is transparent and only the rail is translucent, so the material

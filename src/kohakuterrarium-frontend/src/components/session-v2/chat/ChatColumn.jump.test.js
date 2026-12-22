@@ -19,7 +19,10 @@ vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 import ChatColumn from "./ChatColumn.vue"
 
 let wrapper
-const button = () => wrapper.find('[data-test="jump-to-latest"]')
+const button = () => {
+  const el = state.viewport.viewportEl.value.querySelector('[data-test="jump-to-latest"]')
+  return { exists: () => !!el, trigger: (name) => el.dispatchEvent(new Event(name)) }
+}
 
 function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) {
   state.composer = { inputText: ref(""), composerEl: ref(null), sideConversation: {} }
@@ -39,6 +42,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
     column: { actions: shallowRef(null), attachments: ref([]), scrollPositions: new Map() },
   }
   state.viewport = {
+    viewportEl: ref(document.createElement("div")),
     messages: ref(messages),
     windowMessages: ref(messages),
     windowStart: ref(0),
@@ -51,7 +55,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
     followAfterSend: vi.fn(),
   }
   wrapper = shallowMount(ChatColumn, {
-    global: { stubs: { JumpToLatest: false, Transition: true } },
+    global: { stubs: { JumpToLatest: false, Teleport: false, Transition: true } },
   })
 }
 
@@ -65,6 +69,12 @@ describe("ChatColumn jump to latest", () => {
     state.viewport.isNearBottom.value = false
     await wrapper.vm.$nextTick()
     expect(button().exists()).toBe(true)
+  })
+
+  it("lies in the scrolling element, so a swipe that starts on it scrolls", () => {
+    show()
+    expect(button().exists()).toBe(true)
+    expect(wrapper.element.querySelector('[data-test="jump-to-latest"]')).toBeNull()
   })
 
   it("is absent in an empty conversation", () => {

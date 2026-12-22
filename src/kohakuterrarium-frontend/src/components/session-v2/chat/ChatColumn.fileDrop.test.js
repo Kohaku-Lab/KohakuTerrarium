@@ -47,6 +47,7 @@ beforeEach(() => {
     column: { actions: shallowRef(null), attachments: ref([]), scrollPositions: new Map() },
   }
   state.viewport = {
+    viewportEl: ref(null),
     messages: ref([]),
     processing: ref(false),
     detach: vi.fn(),

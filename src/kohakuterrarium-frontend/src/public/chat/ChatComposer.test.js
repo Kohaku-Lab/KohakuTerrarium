@@ -24,6 +24,14 @@ function file(name, type, content = "x") {
 }
 
 describe("ChatComposer", () => {
+  it("leaves the focus in the text field when Send is pressed, so a phone keyboard stays", () => {
+    const wrapper = mountComposer({ modelValue: "hello" })
+    const send = wrapper.find(".kt-chat-composer__primary").element
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+    send.dispatchEvent(press)
+    expect(press.defaultPrevented).toBe(true)
+  })
+
   it("stacks the input above a control row only when a toolbar is given", () => {
     const plain = mountComposer()
     expect(plain.find(".kt-chat-composer__shell").classes()).not.toContain("is-stacked")
