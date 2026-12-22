@@ -5,7 +5,10 @@ import json
 from kohakuterrarium.api.app import lab_transport_error_handler
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
+    RequestFailedError,
+    RequestRefusedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 
 
@@ -23,6 +26,16 @@ class TestLabTransportErrorHandler:
         )
         assert resp.status_code == 502
         assert json.loads(resp.body)["detail"] == "client disconnected"
+
+    async def test_an_answer_without_a_result_maps_to_502(self):
+        for error in (
+            ServiceNotAvailableError,
+            RequestFailedError,
+            RequestRefusedError,
+        ):
+            resp = await lab_transport_error_handler(None, error("says why"))
+            assert resp.status_code == 502, error
+            assert json.loads(resp.body)["detail"] == "says why"
 
     async def test_empty_message_falls_back_to_type_name(self):
         resp = await lab_transport_error_handler(None, RequestTimeoutError())

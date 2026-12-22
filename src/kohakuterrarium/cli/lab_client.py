@@ -175,15 +175,6 @@ def lab_client_cli(args: argparse.Namespace) -> int:
 
 async def _run_worker(args: argparse.Namespace) -> None:
     """Worker process body — start client, attach adapters, wait."""
-    # Keep deterministic test dependencies outside production startup unless
-    # the subprocess test seam is explicitly enabled.
-    if os.environ.get("KT_TEST_LLM_SCRIPT"):
-        from kohakuterrarium.testing.subprocess_seam import (
-            maybe_install_test_llm_seam,
-        )
-
-        maybe_install_test_llm_seam()
-
     logger.info(
         "lab-client boot",
         client_name=args.name,
@@ -212,6 +203,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
         engine,
         client,
         session_dir=args.session_dir or None,
+        worker_name=args.name,
     )
     # Pre-warmed synchronous resolvers let LLM construction use controller-held
     # credentials without performing network I/O from the synchronous lookup.
@@ -240,7 +232,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client)
+    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
@@ -272,6 +264,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     watchdog = LoopWatchdog()
     watchdog.start()
     await client.start()
+    session_attacher.catch_up()
     # ``name`` is reserved by LogRecord, so structured context uses client_name.
     logger.info("lab-client connected", client_name=args.name, host=args.host)
     print(f"lab-client {args.name!r} connected to {args.host}")
@@ -281,9 +274,9 @@ async def _run_worker(args: argparse.Namespace) -> None:
         # Some platforms still surface Ctrl+C directly; defer it so cleanup can await.
         pass
     finally:
-        # Close session tees before the client so queued events can finish publishing.
+        # Session tees finish before the client, which sends their last events.
         try:
-            session_attacher.close_all()
+            await session_attacher.finish()
         except Exception:  # pragma: no cover - defensive
             pass
         # Resolver registration is process-global and must not leak into later runs.

@@ -7,7 +7,6 @@ from typing import Any
 from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
-from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.subagent import SubAgentManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.utils.logging import get_logger
@@ -100,24 +99,20 @@ def create_subagent_config(
 def init_subagents(
     config: AgentConfig,
     subagent_manager: SubAgentManager,
-    registry: Registry,
     loader: ModuleLoader | None,
 ) -> None:
-    """Register sub-agents with both execution and parsing registries."""
+    """Register every sub-agent the config enables."""
     if config.fork_enabled and not any(
         item.name == "fork" for item in config.subagents
     ):
         fork = get_builtin_subagent_config("fork")
         subagent_manager.register(fork)
-        registry.register_subagent(fork.name, fork)
     for subagent_item in config.subagents:
         if subagent_item.name == "fork" and not config.fork_enabled:
             continue
         sa_config = create_subagent_config(subagent_item, loader)
         if sa_config:
             subagent_manager.register(sa_config)
-            # The parser registry must recognize sub-agent call names.
-            registry.register_subagent(sa_config.name, sa_config)
 
     if subagent_manager.list_subagents():
         logger.info(

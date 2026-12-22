@@ -94,6 +94,7 @@ async def apply_recipe_to_session(
         strict=False,
         start=False,
         session=False,
+        io="none",
         created_ids=created,
         on_applied=bind_and_start,
     )

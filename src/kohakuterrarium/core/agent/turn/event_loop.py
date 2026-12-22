@@ -26,6 +26,7 @@ from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import WaitGroup, counting
 
 logger = get_logger(__name__)
 
@@ -96,6 +97,8 @@ class AgentEventLoopMixin:
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()
         self._consumer_task: asyncio.Task | None = None
+        # Paused while the running turn waits for a person.
+        self._turn_waits = WaitGroup()
         # Warm-pause gate for the consumer: set = draining, cleared = paused.
         self._consumer_resume = asyncio.Event()
         self._consumer_resume.set()
@@ -257,7 +260,8 @@ class AgentEventLoopMixin:
                         batch = remaining
                         break
                     try:
-                        await self._run_turn_for_batch(run)
+                        with counting(self._turn_waits):
+                            await self._run_turn_for_batch(run)
                     except asyncio.CancelledError:
                         self._reject_run(run, status="interrupted")
                         raise

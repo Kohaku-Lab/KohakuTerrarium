@@ -1,5 +1,6 @@
 """Exercise sub-agent turns, tool results, budgets, and failure handling."""
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 
 class _EchoTool(BaseTool):
@@ -273,8 +275,6 @@ class TestErrorHandling:
     async def test_timeout_returns_failed_result(self):
         # A sub-agent with a tiny timeout against a slow LLM times out
         # cleanly instead of hanging or raising.
-        import asyncio
-
         class _SlowLLM:
             model = "slow"
 
@@ -290,6 +290,29 @@ class TestErrorHandling:
         result = await sa.run("task")
         assert result.success is False
         assert "Timed out" in result.error
+
+    @pytest.mark.parametrize("attended", [True, False])
+    async def test_timeout_leaves_out_a_tools_question_somebody_can_answer(
+        self, attended
+    ):
+        class _AskingTool(_EchoTool):
+            async def _execute(self, args, **kwargs):
+                with waiting_for_person(attended):
+                    await asyncio.sleep(1.5)
+                return ToolResult(output="allowed")
+
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo"], max_turns=3, timeout=1),
+            _registry(_AskingTool()),
+            ScriptedLLM([_bracket_call("echo", text="hi"), "finished"]),
+            tool_format="bracket",
+        )
+        result = await sa.run("task")
+        assert result.success is attended
+        if attended:
+            assert result.output == "finished"
+        else:
+            assert "Timed out" in result.error
 
 
 class _NativeToolCall:

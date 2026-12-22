@@ -28,6 +28,7 @@ from kohakuterrarium.parsing.events import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
+from kohakuterrarium.utils.work_clock import WaitGroup, WorkClock, counting, within
 
 logger = get_logger(__name__)
 
@@ -59,6 +60,8 @@ class Executor(ExecutorContextMixin):
         # Unsafe tools share one lock to protect mutable resources while safe
         # tools remain parallel. Lazy creation permits construction off-loop.
         self._serial_lock: asyncio.Lock | None = None
+        # Paused while the tool that holds the lock waits for a person.
+        self._lock_waits = WaitGroup()
 
         self._agent_name: str = ""
         self._creature_id: str = ""
@@ -156,22 +159,26 @@ class Executor(ExecutorContextMixin):
             return ToolResult(error=timeout_error)
 
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + timeout if timeout > 0 else None
+        clock = WorkClock()
         execute_args = dict(args)
         lock_acquired = False
+
+        async def take_lock() -> None:
+            nonlocal lock_acquired
+            await self._serial_lock.acquire()
+            lock_acquired = True
+
         wait_start = loop.time()
         try:
             if needs_lock and not allow_concurrent:
                 if self._serial_lock is None:
                     self._serial_lock = asyncio.Lock()
-                remaining = deadline - loop.time() if deadline is not None else None
                 try:
-                    if remaining is None:
-                        await self._serial_lock.acquire()
-                    else:
-                        await asyncio.wait_for(
-                            self._serial_lock.acquire(), timeout=max(0, remaining)
-                        )
+                    with self._lock_waits.followed(clock):
+                        if timeout > 0:
+                            await within(take_lock(), timeout, clock=clock)
+                        else:
+                            await take_lock()
                 except asyncio.TimeoutError:
                     wait_ms = (loop.time() - wait_start) * 1000.0
                     self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
@@ -184,13 +191,12 @@ class Executor(ExecutorContextMixin):
                             "command_started": False,
                         },
                     )
-                lock_acquired = True
                 wait_ms = (loop.time() - wait_start) * 1000.0
                 if wait_ms >= 1.0:
                     self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
 
-            remaining = deadline - loop.time() if deadline is not None else None
-            if remaining is not None:
+            if timeout > 0:
+                remaining = timeout - clock.spent
                 if remaining <= 0:
                     return ToolResult(
                         error="Command timed out before it started.",
@@ -201,7 +207,10 @@ class Executor(ExecutorContextMixin):
                 budget = math.ceil(remaining * 10) / 10
                 if budget < timeout:
                     execute_args["timeout"] = budget
-            return await exec_fn(execute_args, context=context)
+            if not lock_acquired:
+                return await exec_fn(execute_args, context=context)
+            with counting(self._lock_waits):
+                return await exec_fn(execute_args, context=context)
         finally:
             if lock_acquired:
                 self._serial_lock.release()
@@ -282,14 +291,19 @@ class Executor(ExecutorContextMixin):
                     if self._serial_lock is None:
                         self._serial_lock = asyncio.Lock()
                     wait_start = asyncio.get_event_loop().time()
-                    async with self._serial_lock:
+                    with self._lock_waits.followed():
+                        await self._serial_lock.acquire()
+                    try:
                         # Ignore sub-millisecond contention to avoid noisy telemetry.
                         wait_ms = (
                             asyncio.get_event_loop().time() - wait_start
                         ) * 1000.0
                         if wait_ms >= 1.0:
                             self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
-                        result = await exec_fn(args, context=context)
+                        with counting(self._lock_waits):
+                            result = await exec_fn(args, context=context)
+                    finally:
+                        self._serial_lock.release()
                 else:
                     result = await exec_fn(args, context=context)
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0

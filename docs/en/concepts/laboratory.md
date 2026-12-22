@@ -171,6 +171,23 @@ the namespace), and a msgpack body. Both ends register *extension
 handlers* per namespace; the dispatch table is the only thing they
 need to agree on.
 
+A request for a namespace or type the receiver does not have is answered at
+once, and the caller gets `ServiceNotAvailableError` (HTTP 502). The answer is
+not remembered: a handler registered a moment later serves the next request.
+Messages without a request id are never answered.
+
+Other requests that get no result also end before their timeout, each with a
+subclass of `RequestEndedError` (HTTP 502): `RequestFailedError` when the handler
+raised, which names the operation and leaves the traceback in the log of the
+node where it happened; `RequestAbortedError` when the other node is not
+connected or leaves; `RequestRefusedError` when a worker asks another worker for
+something only the host may ask for.
+
+`GET /api/nodes` gives the
+reason next to a worker's `unreachable` status, and the response header
+`X-KT-Unanswered-Nodes` of `GET /api/sessions/active` names the workers whose
+sessions are listed as last known.
+
 ## Transparency goal 1: Studio sees one system
 
 Studio never knows whether a creature lives in-process or on a remote
@@ -278,6 +295,14 @@ through ten thousand events doesn't round-trip per page.
   files, so this also holds after the host restarts.
 - When a start fails and the worker deletes the new session file, it
   asks the host to delete the mirror too.
+- When a session ends, the tee still sends what is waiting. A worker
+  that shuts down waits up to three seconds for this. What is left is
+  sent at its next start: `mirrored-<worker>.json` in the worker's
+  session folder lists the sessions to check, and the host answers
+  what its mirror holds. A mirror that was deleted, or continued
+  elsewhere, is left alone.
+- When a merge absorbs a session, its mirror is closed and leads to
+  the mirror of the merged session on resume, as on a single host.
 - The host's mirror file is best-effort. The worker's local file is
   always the source of truth for resume.
 

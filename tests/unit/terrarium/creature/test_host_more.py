@@ -129,6 +129,7 @@ class TestBuildCreatureDispatch:
         ):
             a = _FakeAgent(name=cfg.name)
             a.config = SimpleNamespace(name=cfg.name)
+            a.input = input_module
             return a
 
         from kohakuterrarium.core.config.types import AgentConfig

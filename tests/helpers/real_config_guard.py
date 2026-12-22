@@ -1,7 +1,6 @@
-"""Bounded snapshots for the suite-level real-config pollution guard."""
+"""Snapshots for the suite-level real-config pollution guard; no file is opened."""
 
 import ctypes
-import hashlib
 import os
 from pathlib import Path
 
@@ -9,12 +8,14 @@ REAL_CONFIG_DIR = (
     Path(os.environ.get("KT_TEST_REAL_HOME", Path.home())) / ".kohakuterrarium"
 )
 SIDECAR_SUFFIXES: tuple[str, ...] = ("-wal", "-shm", "-journal", ".migrate-lock")
-HASH_CHUNK_SIZE = 1024 * 1024
 RUNTIME_STATE_SUBDIRS: tuple[str, ...] = (
     "run",
     "logs",
     "sessions/mirror",
 )
+
+# A file's size and modification time; None for a session, which KT may write.
+Stamp = tuple[int, int] | None
 
 
 def is_runtime_state(path: Path) -> bool:
@@ -41,44 +42,35 @@ def is_session_file(path: Path) -> bool:
     return True
 
 
-def file_digest(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(HASH_CHUNK_SIZE):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def snapshot() -> dict[str, str | None]:
-    """Capture bounded content metadata for the real configuration directory."""
-    if not REAL_CONFIG_DIR.exists():
-        return {}
-    result: dict[str, str | None] = {}
-    for path in REAL_CONFIG_DIR.rglob("*"):
-        if not path.is_file() or is_runtime_state(path):
-            continue
-        try:
-            result[str(path)] = None if is_session_file(path) else file_digest(path)
-        except OSError:
-            continue
+def snapshot() -> dict[str, Stamp]:
+    """Stamp every file of the real configuration directory, unread."""
+    result: dict[str, Stamp] = {}
+    for folder, subfolders, names in os.walk(REAL_CONFIG_DIR):
+        subfolders[:] = [
+            name for name in subfolders if not is_runtime_state(Path(folder, name))
+        ]
+        for name in names:
+            path = Path(folder, name)
+            if is_runtime_state(path):
+                continue
+            try:
+                found = path.stat()
+            except OSError:
+                continue
+            stamp = (found.st_size, found.st_mtime_ns)
+            result[str(path)] = None if is_session_file(path) else stamp
     return result
 
 
-def find_leaks(
-    before: dict[str, str | None], after: dict[str, str | None]
-) -> list[str]:
-    """Return new or changed non-session files since the baseline snapshot."""
-    leaks: list[str] = []
-    for path, digest in after.items():
-        if path not in before:
-            leaks.append(f"NEW: {path}")
-        elif before[path] != digest:
-            file_path = Path(path)
-            if is_session_file(file_path) or file_path.name.endswith(
-                ("-wal", "-shm", "-journal")
-            ):
-                continue
-            leaks.append(f"CONTENT-CHANGED: {path}")
+def find_leaks(before: dict[str, Stamp], after: dict[str, Stamp]) -> list[str]:
+    """Files that are new, gone or written again since the baseline snapshot."""
+    leaks = [f"NEW: {path}" for path in after if path not in before]
+    leaks += [f"DELETED: {path}" for path in before if path not in after]
+    leaks += [
+        f"WRITTEN: {path}"
+        for path, stamp in after.items()
+        if path in before and before[path] != stamp
+    ]
     return leaks
 
 

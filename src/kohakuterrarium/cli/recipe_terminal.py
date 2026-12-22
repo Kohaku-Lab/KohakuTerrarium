@@ -5,6 +5,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.bootstrap.io import create_input
+from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
 
@@ -30,7 +31,7 @@ def person_at_terminal() -> bool:
 
 def _wakes_by_itself(agent: "Agent") -> bool:
     """Whether the agent gets a turn that no other member of its team started."""
-    if agent.config.startup_trigger:
+    if agent.config.startup_trigger or not isinstance(agent.input, NoneInput):
         return True
     triggers = agent.trigger_manager.iter_triggers()
     return any(not isinstance(trigger, ChannelTrigger) for trigger in triggers)

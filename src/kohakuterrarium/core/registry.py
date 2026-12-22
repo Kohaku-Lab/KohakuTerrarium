@@ -110,6 +110,10 @@ class Registry:
         self._subagents[subagent_name] = subagent
         logger.debug("Registered subagent", subagent_name=subagent_name)
 
+    def unregister_subagent(self, subagent_name: str) -> bool:
+        """Remove a sub-agent and report whether it was registered."""
+        return self._subagents.pop(subagent_name, None) is not None
+
     def get_subagent(self, subagent_name: str) -> Any | None:
         """Get sub-agent by name."""
         return self._subagents.get(subagent_name)

@@ -31,6 +31,7 @@ from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.memory import build as build_mod
 
@@ -82,7 +83,7 @@ INCOMPLETE = {"/history/{target}/detail", "/subagents/conversation", "/project"}
 LIVE_ONLY = {("WS", "/events")}
 
 
-def _session(folder: Path, name: str, owner: str) -> Path:
+def _session(folder: Path, name: str, owner: str, started_by=()) -> Path:
     path = folder / f"{name}.kohakutr"
     folder.mkdir(parents=True, exist_ok=True)
     store = SessionStore(str(path))
@@ -91,6 +92,7 @@ def _session(folder: Path, name: str, owner: str) -> Path:
         text = {"content": f"marker of-{owner}", "round": 1}
         store.append_event("alice", "user_input", text, turn_index=1)
         store.meta["title"] = f"title of-{owner}"
+        add_owners(store, started_by)
     finally:
         store.close()
     art = folder / f"{name}.artifacts"
@@ -145,7 +147,7 @@ def host(tmp_path, monkeypatch):
 
 
 def _app(mode="required", lab_mode="standalone", **auth):
-    app = create_app(lab_mode="standalone")
+    app = create_app(lab_mode="standalone", lab_bind="127.0.0.1:0")
     app.state.lab_mode = lab_mode
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
@@ -292,7 +294,8 @@ class TestWhoSeesTheSharedFolder:
                 return answer.json()
 
             listed = client.get("/api/sessions?refresh=true", headers=boss).json()
-            assert {row["name"] for row in listed["sessions"]} == {"same", "only-boss"}
+            names = sorted(row["name"] for row in listed["sessions"])
+            assert names == ["only-boss", "only-shared", "same"]
             resumed = do("POST", "only-shared", "/resume")
             assert Path(resumed["session_dir"]) == host.shared
             do("POST", "only-shared", "/fork", json={"at_event_id": 1, "name": "f"})
@@ -301,12 +304,64 @@ class TestWhoSeesTheSharedFolder:
             assert not (host.boss / "same.kohakutr").exists()
             assert (host.shared / "same.kohakutr").exists()
             listed = client.get("/api/sessions", headers=boss).json()
-            assert [row["name"] for row in listed["sessions"]] == ["only-boss"]
+            rows = {row["name"]: row["preview"] for row in listed["sessions"]}
+            rows.pop("only-shared-f", None)
+            assert rows == {
+                "only-boss": "marker of-boss",
+                "only-shared": "marker of-shared",
+                "same": "marker of-shared",
+            }
             do("DELETE", "only-shared")
             assert not (host.shared / "only-shared.kohakutr").exists()
 
 
 class TestLists:
+    def test_shared_sessions_are_listed_for_operators_and_who_started_them(self, host):
+        _session(host.shared, "by-ann", "ann", [str(ANN)])
+        _session(host.shared, "by-ben", "ben", [str(BEN)])
+        _session(host.shared, "by-two", "two", [str(ANN), str(BEN)])
+
+        def listed(client, headers, query="refresh=true"):
+            answer = client.get(f"/api/sessions?{query}", headers=headers)
+            assert answer.status_code == 200, answer.text
+            body = answer.json()
+            rows = {row["name"]: row["preview"] for row in body["sessions"]}
+            assert len(rows) == len(body["sessions"])
+            opened = _owners(client, headers, *rows)
+            assert list(rows.values()) == [f"marker of-{who}" for who in opened]
+            assert "owners" not in answer.text
+            return sorted(rows), body["total"]
+
+        with TestClient(_app(lab_mode="lab-host")) as client:
+            ann = _bearer(ANN)
+            mine = ["mine-too", "only-ann", "same"]
+            names, total = listed(client, ann)
+            assert (names, total) == (sorted(["by-ann", "by-two", *mine]), 5)
+            pages = [listed(client, ann, f"limit=3&offset={at}") for at in (0, 3)]
+            assert sorted(pages[0][0] + pages[1][0]) == names
+            assert [total for _, total in pages] == [5, 5]
+            assert listed(client, ann, "search=marker") == (names, 5)
+            assert listed(client, ann, "search=only") == (["only-ann"], 1)
+            # A name that is not listed still opens the session.
+            assert _owners(client, ann, "by-ben", "only-shared") == ["ben", "shared"]
+            everything = ["by-ann", "by-ben", "by-two", "only-shared"]
+            assert listed(client, _bearer(BOSS)) == (
+                sorted([*everything, "only-boss", "same"]),
+                6,
+            )
+        # A guest of a lab host starts sessions in nobody's name.
+        with TestClient(_app("optional", lab_mode="lab-host")) as client:
+            assert listed(client, {}) == ([], 0)
+        with TestClient(_app("optional")) as client:
+            assert listed(client, {}) == (sorted([*everything, "same"]), 5)
+        with TestClient(_app(admin_token="secret")) as client:
+            ann = _bearer(ANN)
+            assert listed(client, ann) == (mine, 3)
+            assert listed(client, ann | {"X-Admin-Token": "secret"}) == (
+                sorted([*everything, *mine]),
+                7,
+            )
+
     def test_no_row_count_or_snippet_of_another_user(self, host):
         lists = (
             "/api/sessions?refresh=true",

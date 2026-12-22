@@ -29,6 +29,8 @@ from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import get_service, set_service
 
+from tests.helpers.one_loop_client import one_loop_client
+
 ROUNDS = 4
 # The answer of a request that got past every check in front of its handler.
 PASSED = 418
@@ -153,9 +155,9 @@ def _named_bearer(name, role) -> dict[str, str]:
     return _bearer(user.id)
 
 
-def _behind_the_gate(app) -> TestClient:
+def _behind_the_gate(app, client=TestClient):
     app.user_middleware.append(Middleware(_Reached))
-    return TestClient(app)
+    return client(app)
 
 
 def _served(app) -> list[tuple[str, str]]:
@@ -204,26 +206,27 @@ class TestEveryRoute:
             ("WS", "/ws/runtime/graph"),
             ("WS", "/api/ext/package/anything"),
         } <= set(served)
-        client = _behind_the_gate(app)
-        open_paths = {
-            path
-            for method, path in served
-            if _ask(client, method, path) != (401, REFUSAL, "user")
-        }
+        with _behind_the_gate(app, one_loop_client) as client:
+            open_paths = {
+                path
+                for method, path in served
+                if _ask(client, method, path) != (401, REFUSAL, "user")
+            }
         assert open_paths == PUBLIC | OUTSIDE
 
     def test_a_signed_in_user_passes_everywhere(self, accounts, lab_mode):
         app = _app(lab_mode)
         served = _served(app)
-        client = _behind_the_gate(app)
-        assert [r for r in served if _ask(client, *r, _bearer())[0] != 299] == []
+        user = _bearer()
+        with _behind_the_gate(app, one_loop_client) as client:
+            assert [r for r in served if _ask(client, *r, user)[0] != 299] == []
 
     @pytest.mark.parametrize("mode", ["optional", "off"])
     def test_other_modes_refuse_nobody(self, accounts, lab_mode, mode):
         app = _app(lab_mode, mode)
         served = _served(app)
-        client = _behind_the_gate(app)
-        assert [r for r in served if _ask(client, *r)[0] != 299] == []
+        with _behind_the_gate(app, one_loop_client) as client:
+            assert [r for r in served if _ask(client, *r)[0] != 299] == []
 
 
 def _for_users(path) -> str | None:
@@ -281,59 +284,70 @@ class TestHostWideRoutes:
     def test_a_changing_route_is_refused_to_users_or_declared(self, accounts, mode):
         app = _app("lab-host", mode)
         routes = _changing(app)
-        client = TestClient(app, raise_server_exceptions=False)
-        user, admin = _bearer(), _named_bearer("boss", "admin")
-        refused = {r for r in routes if _refusal(client, *r, user) is not None}
-        # The walk must see the lab, deploy, update and settings routes.
-        assert {
-            self.LAB,
-            ("POST", "/api/nodes/x/deploy/creature"),
-            ("WS", "/ws/app/update"),
-            ("POST", "/api/settings/keys"),
-            ("POST", "/api/catalog/packages/install"),
-        } <= refused
-        undeclared = [r for r in routes if r not in refused and not _for_users(r[1])]
-        assert undeclared == [], "refuse these to users, or declare them in FOR_USERS"
-        assert [r for r in refused if _for_users(r[1])] == []
-        used = {_for_users(path) for _method, path in routes}
-        assert set(FOR_USERS) - used == set()
+        with one_loop_client(app, raise_server_exceptions=False) as client:
+            user, admin = _bearer(), _named_bearer("boss", "admin")
+            refused = {r for r in routes if _refusal(client, *r, user) is not None}
+            # The walk must see the lab, deploy, update and settings routes.
+            assert {
+                self.LAB,
+                ("POST", "/api/nodes/x/deploy/creature"),
+                ("WS", "/ws/app/update"),
+                ("POST", "/api/settings/keys"),
+                ("POST", "/api/catalog/packages/install"),
+            } <= refused
+            undeclared = [
+                r for r in routes if r not in refused and not _for_users(r[1])
+            ]
+            assert (
+                undeclared == []
+            ), "refuse these to users, or declare them in FOR_USERS"
+            assert [r for r in refused if _for_users(r[1])] == []
+            used = {_for_users(path) for _method, path in routes}
+            assert set(FOR_USERS) - used == set()
 
-        assert {_refusal(client, *r, user) for r in refused} == {(403, "admin_only")}
-        assert {_refusal(client, *r, {}) for r in refused} == {(401, "auth_required")}
-        assert [r for r in routes if _refusal(client, *r, admin)] == []
+            assert {_refusal(client, *r, user) for r in refused} == {
+                (403, "admin_only")
+            }
+            assert {_refusal(client, *r, {}) for r in refused} == {
+                (401, "auth_required")
+            }
+            assert [r for r in routes if _refusal(client, *r, admin)] == []
 
     def test_an_admin_token_stands_in_for_the_role(self, accounts):
         app = _app("lab-host", admin_token="secret")
         routes = _changing(app)
-        client = TestClient(app, raise_server_exceptions=False)
-        user = _bearer()
-        refused = {r for r in routes if _refusal(client, *r, user) is not None}
-        assert {_refusal(client, *r, user) for r in refused} == {
-            (401, "admin_required")
-        }
-        token = {"X-Admin-Token": "secret"}
-        left = {r: _refusal(client, *r, user | token) for r in refused}
-        # Package UI asks for the role as well.
-        assert {r for r, refusal in left.items() if refusal} == {
-            ("PUT", "/api/extensions/ui/x")
-        }
-        # Without a login the token opens what needs no user's engine.
-        alone = {r: _refusal(client, *r, token) for r in refused}
-        assert alone[self.LAB] is None and alone[("WS", "/ws/app/update")] is None
-        assert alone[("POST", "/api/catalog/packages/install")] is None
-        assert alone[("POST", "/api/nodes/x/deploy/creature")] == (401, "auth_required")
+        with one_loop_client(app, raise_server_exceptions=False) as client:
+            user = _bearer()
+            refused = {r for r in routes if _refusal(client, *r, user) is not None}
+            assert {_refusal(client, *r, user) for r in refused} == {
+                (401, "admin_required")
+            }
+            token = {"X-Admin-Token": "secret"}
+            left = {r: _refusal(client, *r, user | token) for r in refused}
+            # Package UI asks for the role as well.
+            assert {r for r, refusal in left.items() if refusal} == {
+                ("PUT", "/api/extensions/ui/x")
+            }
+            # Without a login the token opens what needs no user's engine.
+            alone = {r: _refusal(client, *r, token) for r in refused}
+            assert alone[self.LAB] is None and alone[("WS", "/ws/app/update")] is None
+            assert alone[("POST", "/api/catalog/packages/install")] is None
+            assert alone[("POST", "/api/nodes/x/deploy/creature")] == (
+                401,
+                "auth_required",
+            )
 
     @pytest.mark.parametrize("admin_token", ["", "secret"])
     def test_without_accounts_only_the_token_routes_ask(self, accounts, admin_token):
         app = _app("lab-host", "off", admin_token=admin_token)
         routes = _changing(app)
-        client = TestClient(app, raise_server_exceptions=False)
-        asked = {
-            r for r in routes if _refusal(client, *r, {}) == (401, "admin_required")
-        }
-        assert self.LAB not in asked and ("WS", "/ws/app/update") not in asked
-        assert (("POST", "/api/settings/keys") in asked) == bool(admin_token)
-        assert bool(asked) == bool(admin_token)
+        with one_loop_client(app, raise_server_exceptions=False) as client:
+            asked = {
+                r for r in routes if _refusal(client, *r, {}) == (401, "admin_required")
+            }
+            assert self.LAB not in asked and ("WS", "/ws/app/update") not in asked
+            assert (("POST", "/api/settings/keys") in asked) == bool(admin_token)
+            assert bool(asked) == bool(admin_token)
 
 
 class TestCredentials:

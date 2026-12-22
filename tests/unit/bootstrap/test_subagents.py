@@ -248,14 +248,14 @@ class TestInitSubAgents:
             ],
         )
         ex = Executor()
+        registry = Registry()
         manager = SubAgentManager(
-            parent_registry=Registry(),
+            parent_registry=registry,
             llm=None,
             agent_path=tmp_path,
             job_store=ex.job_store,
         )
-        registry = Registry()
-        init_subagents(cfg, manager, registry, loader=None)
+        init_subagents(cfg, manager, loader=None)
         assert "inline_sa" in manager.list_subagents()
         assert "inline_sa" in registry.list_subagents()
 
@@ -274,14 +274,14 @@ class TestInitSubAgents:
             ],
         )
         ex = Executor()
+        registry = Registry()
         manager = SubAgentManager(
-            parent_registry=Registry(),
+            parent_registry=registry,
             llm=None,
             agent_path=tmp_path,
             job_store=ex.job_store,
         )
-        registry = Registry()
-        init_subagents(cfg, manager, registry, loader=None)
+        init_subagents(cfg, manager, loader=None)
         # ghost skipped; inline_sa registered.
         assert "ghost" not in manager.list_subagents()
         assert "inline_sa" in manager.list_subagents()

@@ -30,6 +30,8 @@ Workflow exercised in one function:
         only receive their own library pushes.
     16. The same accounts on a lab host: anonymous requests and sockets get the
         single host's 401, a worker joins without an account, a user gets in.
+    17. Each user's saved list has the worker sessions they started, also after a
+        fork and a merge; the operator's has all.
 
 This is one regression-protection workflow against the four-layer
 composition; unit tier covers each cell independently.
@@ -38,6 +40,7 @@ composition; unit tier covers each cell independently.
 import asyncio
 import base64
 import time
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -58,6 +61,16 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+    TerrariumBroadcastAdapter,
+)
+from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.laboratory.adapters.terrarium.session import (
+    TerrariumSessionAdapter,
+)
 from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -68,6 +81,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     uninstall_package_op,
 )
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
@@ -664,6 +678,9 @@ class TestAuthIntegration:
                 WebSocketTransport(),
             )
             anonymous.portal.call(worker.start)
+            engine, attacher = anonymous.portal.call(
+                _run_creatures_on, worker, tmp_path / "w1"
+            )
             try:
                 assert "w1" in lab_host.alive_clients()
                 assert single_host_refusal.status_code == 401
@@ -700,13 +717,99 @@ class TestAuthIntegration:
                 r = anonymous.get("/api/lab/status", headers=host)
                 assert [c["node_id"] for c in r.json()["clients"]] == ["w1"]
                 assert anonymous.get("/api/sessions/active", headers=host).json() == []
+
+                # ── 17. Who started a session decides who has it listed ──
+                cookies = dict(anonymous.cookies)
+                anonymous.cookies.clear()
+                _lists_name_who_started(anonymous, host, engine, tmp_path)
+                anonymous.cookies.update(cookies)
             finally:
+                anonymous.portal.call(engine.shutdown)
+                attacher.close_all()
                 anonymous.portal.call(worker.stop)
-            # A bare connector answers no graph queries, so this waits for it to go.
             with anonymous.websocket_connect(
                 f"/ws/runtime/graph?token={new_token}"
             ) as graph:
                 assert graph.receive_json()["type"] == "subscribed"
+
+
+async def _run_creatures_on(worker, session_dir):
+    """Give a connected worker an engine, as ``kt lab-client`` does."""
+    engine = Terrarium()
+    attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
+    TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
+    TerrariumSessionAdapter(engine, worker)
+    TerrariumBroadcastAdapter(engine, worker)
+    return engine, attacher
+
+
+def _lists_name_who_started(client, host, engine, config):
+    """Start, fork and merge sessions on the worker of ``engine`` as two users."""
+    recipe = config.parent / f"{config.name}-creature"
+    recipe.mkdir()
+    (recipe / "config.yaml").write_text("name: solo\n", encoding="utf-8")
+
+    def login(name, password):
+        body = {"username": name, "password": password}
+        r = client.post("/api/auth/login", json=body, headers=host)
+        assert r.status_code == 200, r.text
+        cookie = client.cookies["kt_session"]
+        client.cookies.clear()
+        return {**host, "Cookie": f"kt_session={cookie}"}
+
+    def listed(headers):
+        r = client.get("/api/sessions?refresh=true&limit=100", headers=headers)
+        assert r.status_code == 200, r.text
+        # The shared folder has other sessions from the steps before.
+        return {row["name"] for row in r.json()["sessions"]}
+
+    def eventually(headers, names, absent=()):
+        """The controller's copy of a worker session follows a moment later."""
+        deadline = time.monotonic() + 10
+        while not set(names) <= listed(headers) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        found = listed(headers)
+        assert set(names) <= found and not set(absent) & found, found
+
+    people = {
+        "alice": login("alice", "x"),
+        "carol": login("carol", "x"),
+        "operator": login("operator", "ops-pw"),
+    }
+    before = {name: listed(headers) for name, headers in people.items()}
+    started = {}
+    for name in ("alice", "carol"):
+        r = client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(recipe), "on_node": "w1", "name": name},
+            headers=people[name],
+        )
+        assert r.status_code == 200, r.text
+        sid = started[name] = r.json()["session_id"]
+        [creature] = [c for c in engine.list_creatures() if c.graph_id == sid]
+        client.portal.call(creature.run, "hello")
+    hers, theirs = started["alice"], started["carol"]
+    eventually(people["alice"], [hers], [theirs])
+    eventually(people["carol"], [theirs], [hers])
+    eventually(people["operator"], [hers, theirs])
+    opened = client.get(f"/api/sessions/{hers}/history", headers=people["carol"])
+    assert opened.status_code == 200, opened.text
+
+    forked = client.post(
+        f"/api/sessions/{hers}/fork",
+        json={"at_event_id": 1, "name": "copy"},
+        headers=people["carol"],
+    )
+    assert forked.status_code == 201, forked.text
+    eventually(people["alice"], [hers, f"{hers}-copy"])
+    assert listed(people["carol"]) - before["carol"] == {theirs}
+
+    pair = [c.creature_id for c in engine.list_creatures()]
+    client.portal.call(partial(engine.connect, *pair, channel="team"))
+    [graph] = engine.list_graphs()
+    eventually(people["alice"], [graph.graph_id])
+    eventually(people["carol"], [graph.graph_id])
+    eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
 
 
 class _FastSleepAsyncio:

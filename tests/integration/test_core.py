@@ -29,6 +29,7 @@ import copy
 import json
 import re
 import time
+from collections import deque
 from contextlib import closing
 from pathlib import Path
 from typing import Callable
@@ -93,6 +94,7 @@ from kohakuterrarium.session.resume.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.studio.attach.input_ops import _process_input
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -2063,6 +2065,12 @@ class TestCoreIntegration:
                 # Turn 5: the scribe writes a file while the parent runs permgate.
                 ScriptEntry("[/scribe]write it[scribe/]", match="have it written"),
                 ScriptEntry("summary: scribe finished", match="scribe:done"),
+                # Turns 6 and 7: a sub-agent whose question outlives its limit, and
+                # one that is stopped while it asks.
+                ScriptEntry("[/patient]write it[patient/]", match="patient one"),
+                ScriptEntry("summary: patient finished", match="patient:done"),
+                ScriptEntry("[/patient]again[patient/]", match="patient twice"),
+                ScriptEntry("summary: patient stopped", match="interrupted"),
             ]
         )
         agent = creature.agent
@@ -2203,6 +2211,7 @@ class TestCoreIntegration:
                 asked.append(event)
                 return UIReply(event.id, "deny")
 
+            real_ask = agent.output_router.emit_and_wait
             monkeypatch.setattr(agent.output_router, "emit_and_wait", answer_no)
             agent.plugins.enable("permgate")
             await agent.plugins.load_pending()
@@ -2213,6 +2222,56 @@ class TestCoreIntegration:
                 "Allow tool: write? (sub-agent scribe)"
             ]
             assert not target.exists()
+
+            # --- Turn 6: the answer comes after the sub-agent's time limit ---
+            # Somebody watches in the web UI, so the limit waits for them; the
+            # budget's walltime counts model time only.
+            monkeypatch.setattr(agent.output_router, "emit_and_wait", real_ask)
+            frames: asyncio.Queue = asyncio.Queue()
+            web = StreamOutput("solo", frames, deque(maxlen=200), agent=agent)
+            agent.output_router.add_secondary(web)
+            patient_cfg = SubAgentConfig(
+                name="patient",
+                description="Write files after approval.",
+                tools=["write"],
+                system_prompt="You are a scribe.",
+                max_turns=2,
+                timeout=2,
+                plugins=[{"name": "budget", "options": {"walltime_budget": [1, 2]}}],
+            )
+            agent.subagent_manager.register(patient_cfg)
+            agent.registry.register_subagent("patient", patient_cfg)
+            agent.subagent_manager.llm = ScriptedLLM(
+                [f"[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
+            )
+            pending = agent.output_router._pending_replies
+            turn = asyncio.create_task(_drain_chat(creature, "ask the patient one"))
+            await _settle(lambda: bool(pending))
+            await asyncio.sleep(2.5)
+            assert not target.exists()
+            agent.output_router.submit_reply(UIReply(next(iter(pending)), "allow_once"))
+            await turn
+            await _settle(lambda: "patient finished" in _assistant_text(agent))
+            assert target.read_text().strip() == "hello"
+
+            # --- Turn 7: a sub-agent stopped during its question ---
+            agent.subagent_manager.llm = ScriptedLLM(
+                [f"[/write]\n@@path={target}\nagain\n[write/]", "patient:never"]
+            )
+            turn = asyncio.create_task(_drain_chat(creature, "ask the patient twice"))
+            await _settle(lambda: bool(pending))
+            question = next(iter(pending))
+            await agent.subagent_manager.cancel_all()
+            await turn
+            await _settle(lambda: not pending)
+            assert target.read_text().strip() == "hello"
+            closed = {}
+            while not frames.empty():
+                frame = frames.get_nowait()
+                if frame["type"] == "widget_close":
+                    closed[frame["event_id"]] = frame["payload"]["reason"]
+            assert closed.pop(question) == "cancelled"
+            assert set(closed.values()) == {"replied"}
 
     async def test_compaction_and_termination(self, make_creature, monkeypatch):
         """One workflow exercising context compaction AND a termination

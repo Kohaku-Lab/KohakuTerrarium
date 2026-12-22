@@ -261,6 +261,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._remotes = {}
     svc._home = {}
     svc._creature_name_cache = {}
+    svc._unanswered = {}
     svc._cross_subs = {}
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None

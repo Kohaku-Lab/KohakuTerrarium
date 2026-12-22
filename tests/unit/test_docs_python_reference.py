@@ -104,6 +104,7 @@ DOCUMENTED_SYMBOLS: list[tuple[str, str]] = [
     ("kohakuterrarium", "Agent.add_tool"),
     ("kohakuterrarium", "Agent.add_plugin"),
     ("kohakuterrarium", "Agent.add_subagent"),
+    ("kohakuterrarium", "Agent.remove_subagent"),
     ("kohakuterrarium", "Agent.refresh_system_prompt"),
     ("kohakuterrarium", "Agent.switch_model"),
     ("kohakuterrarium", "Agent.llm_identifier"),

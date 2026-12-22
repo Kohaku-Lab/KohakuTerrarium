@@ -287,7 +287,7 @@ class AgentInitMixin:
         self.subagent_manager._parent_plugins = self.plugins
         self.subagent_manager._capture_context = self.capture_context
 
-        init_subagents(self.config, self.subagent_manager, self.registry, self._loader)
+        init_subagents(self.config, self.subagent_manager, self._loader)
 
     def _resolve_tool_format(self) -> ToolCallFormat | None:
         """Resolve configured call syntax; native mode bypasses stream parsing."""
