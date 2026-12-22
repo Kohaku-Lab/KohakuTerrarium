@@ -19,13 +19,14 @@ const views = []
 
 /**
  * @param {() => Promise<{default: object}>} loader  dynamic import of the component
- * @param {{prefetch?: boolean | (() => boolean)}} [opts]  whether `prefetchViews` loads it,
- *   asked at that time; `false` for a large library few pages open
+ * @param {{prefetch?: boolean | (() => boolean), missing?: object}} [opts]  whether `prefetchViews`
+ *   loads it, asked at that time; `false` for a large library few pages open. `missing` shows when
+ *   it cannot load
  */
-export function lazyView(loader, { prefetch = true } = {}) {
+export function lazyView(loader, { prefetch = true, missing = MissingPart } = {}) {
   const view = defineAsyncComponent({
     loader: async () => (await loader()).default,
-    errorComponent: MissingPart,
+    errorComponent: missing,
     async onError(error, retry, fail, attempts) {
       if ((await partFailed()) || attempts > RETRIES) fail(error)
       else setTimeout(retry, RETRY_MS * attempts)
