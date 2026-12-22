@@ -2,6 +2,7 @@
 
 import traceback
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -59,6 +60,8 @@ class ToolContext:
     path_guard: Any = None
     runtime_services: dict[str, Any] = field(default_factory=dict)
     creature_id: str = ""
+    # a tool whose command writes to a file tells which one, so its output can be read live
+    report_output_file: Callable[[Path], None] | None = None
 
     @property
     def channels(self) -> Any:

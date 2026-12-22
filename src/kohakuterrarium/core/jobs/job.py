@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.tools.output import render_content_text
@@ -46,6 +47,8 @@ class JobStatus:
     preview: str = ""
     error: str | None = None
     context: dict[str, Any] = field(default_factory=dict)
+    # where the job's command writes its output while it runs
+    output_file: Path | None = None
 
     @property
     def duration(self) -> float:

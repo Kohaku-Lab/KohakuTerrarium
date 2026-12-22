@@ -39,6 +39,7 @@ from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
+from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
@@ -656,6 +657,17 @@ def _resumable_events(
         return store.get_resumable_events(name, live_job_ids=live_jobs)
     except Exception:
         return []
+
+
+async def agent_job_output(
+    agent: Any, job_id: str, after: int | None = None
+) -> dict[str, Any] | None:
+    """:func:`job_output` of a tool or sub-agent job; None when the agent knows no such job."""
+    for owner in (agent.executor, agent.subagent_manager):
+        found = await asyncio.to_thread(job_output, owner.job_store, job_id, after)
+        if found is not None:
+            return found
+    return None
 
 
 def agent_live_job_ids(agent: Any) -> set[str]:

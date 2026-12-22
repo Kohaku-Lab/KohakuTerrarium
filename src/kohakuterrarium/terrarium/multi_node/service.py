@@ -588,6 +588,13 @@ class MultiNodeTerrariumService(
             creature_id, lambda svc: svc.promote_job(creature_id, job_id)
         )
 
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        return await self._route_per_creature(
+            creature_id, lambda svc: svc.job_output(creature_id, job_id, after)
+        )
+
     # ------------------------------------------------------------------
     # Per-creature chat / state / mutation / wiring — all route by home.
     # ------------------------------------------------------------------

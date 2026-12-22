@@ -12,6 +12,13 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.jobs.job import (
+    JobResult,
+    JobState,
+    JobStatus,
+    JobStore,
+    JobType,
+)
 from kohakuterrarium.errors import ConflictError
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
@@ -225,6 +232,23 @@ class TestControlOps:
                 _msg("promote_job", {"creature_id": "alice", "job_id": "no"})
             )
             assert miss == {"promoted": False}
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_job_output_reads_from_the_cursor(self):
+        adapter = await _make_adapter()
+        try:
+            agent, store = adapter._engine.get_creature("alice").agent, JobStore()
+            agent.executor = agent.subagent_manager = SimpleNamespace(job_store=store)
+            store.register(JobStatus("j", JobType.TOOL, "x", state=JobState.DONE))
+            store.store_result(JobResult("j", output="0123"))
+            body = {"creature_id": "alice", "job_id": "j", "after": 2}
+            out = await adapter._dispatch(_msg("job_output", body))
+            assert (out["output"]["text"], out["output"]["cursor"]) == ("23", 4)
+            miss = await adapter._dispatch(
+                _msg("job_output", {"creature_id": "alice", "job_id": "no"})
+            )
+            assert miss == {"output": None}
         finally:
             await adapter._engine.shutdown()
 

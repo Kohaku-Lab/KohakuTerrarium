@@ -374,6 +374,12 @@ class TestPerCreatureControl:
         svc = _make_service({"promote_job": {"promoted": True}})
         assert await svc.promote_job("cid", "j1") is True
 
+    async def test_job_output(self):
+        svc = _make_service({"job_output": {"output": {"text": "hi", "cursor": 2}}})
+        assert (await svc.job_output("cid", "j1", 0))["text"] == "hi"
+        unknown = _make_service({"job_output": {"output": None}})
+        assert await unknown.job_output("cid", "j1") is None
+
 
 # ── Chat ops ────────────────────────────────────────────────────
 

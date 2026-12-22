@@ -25,6 +25,7 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_execute_command,
     agent_get_module_options,
     agent_get_native_tool_options,
+    agent_job_output,
     agent_list_modules,
     agent_list_plugins,
     agent_native_tool_inventory,
@@ -526,6 +527,13 @@ class TerrariumRuntimeAdapter:
                 agent = creature.agent
                 ok = bool(agent._promote_handle(msg.body["job_id"]))
                 return {"promoted": ok}
+
+            case "job_output":
+                agent = self._require_hosted(msg.body["creature_id"]).agent
+                output = await agent_job_output(
+                    agent, msg.body["job_id"], msg.body.get("after")
+                )
+                return {"output": output}
 
             case "capture_context":
                 creature = self._require_hosted(msg.body["creature_id"])
