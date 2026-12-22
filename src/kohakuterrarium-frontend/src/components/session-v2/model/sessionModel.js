@@ -143,3 +143,10 @@ export const MORE_ITEMS = [
   { id: "terminal", icon: "i-carbon-terminal", target: "side" },
   { id: "graph", icon: "i-carbon-network-3", target: "side" },
 ]
+
+const DRIVES_ITEM = { id: "drives", icon: "i-carbon-task", target: "widget" }
+
+/** The "More" menu now: with no drive yet the dock shows no Drives item, so the menu is the way to the first one. */
+export function moreItems(facts = {}) {
+  return facts.drives ? MORE_ITEMS : [DRIVES_ITEM, ...MORE_ITEMS]
+}
