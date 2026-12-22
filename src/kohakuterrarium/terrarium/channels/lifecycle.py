@@ -37,6 +37,7 @@ from kohakuterrarium.terrarium.channels.channels import (
     register_engine_handle,
     remove_channel_trigger,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     DisconnectionResult,
     EngineEvent,
@@ -81,7 +82,7 @@ async def disconnect_creatures(
     for ch in targets:
         remove_channel_trigger(
             receiver_creature.agent,
-            subscriber_id=receiver_creature.name,
+            subscriber_id=record_key(receiver_creature),
             channel_name=ch,
         )
         if ch in receiver_creature.listen_channels:
@@ -184,10 +185,12 @@ def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> 
             # ``remove_channel_trigger`` is idempotent; skipping the
             # remove step would leak a stale trigger pointing at the
             # old env's channel object.
-            remove_channel_trigger(c.agent, subscriber_id=c.name, channel_name=ch_name)
+            remove_channel_trigger(
+                c.agent, subscriber_id=record_key(c), channel_name=ch_name
+            )
             inject_channel_trigger(
                 c.agent,
-                subscriber_id=c.name,
+                subscriber_id=record_key(c),
                 channel_name=ch_name,
                 registry=new_env.shared_channels,
                 ignore_sender=c.name,
@@ -233,7 +236,7 @@ async def remove_channel_from_graph(
         if creature is not None:
             remove_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=name,
             )
             if name in creature.listen_channels:

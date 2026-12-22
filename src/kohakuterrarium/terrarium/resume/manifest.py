@@ -25,6 +25,7 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key, show_name
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -143,6 +144,7 @@ async def _resume_reserved_manifest(
         raise
 
     created: list[Creature] = []
+    saved = {item.creature_id: item for item in manifest.creatures}
     workspace_persisted = False
     original_manifest = _manifest.parse_manifest(store.meta[_manifest.MANIFEST_KEY])
     original_meta = {}
@@ -215,15 +217,18 @@ async def _resume_reserved_manifest(
             for channel_name in creature.listen_channels:
                 _channels.inject_channel_trigger(
                     creature.agent,
-                    subscriber_id=creature.name,
+                    subscriber_id=saved[creature.creature_id].name,
                     channel_name=channel_name,
                     registry=environment.shared_channels,
                     ignore_sender_id=creature.creature_id,
                 )
 
         for creature in created:
-            await inject_saved_state_async(creature.agent, store, creature.name)
-            apply_creature_name(creature, creature.name)
+            item = saved[creature.creature_id]
+            await inject_saved_state_async(creature.agent, store, item.name)
+            apply_creature_name(creature, item.name)
+            if item.display_name is not None:
+                show_name(creature, item.display_name)
             await creature.start()
 
         # Keep the authoritative store detached until every synchronous start
@@ -279,7 +284,7 @@ async def _resume_reserved_manifest(
                         registry.get(channel_name) if registry is not None else None
                     )
                     if channel is not None:
-                        channel.unsubscribe(creature.name)
+                        channel.unsubscribe(record_key(creature))
             except BaseException:
                 pass
             engine._creatures.pop(creature.creature_id, None)

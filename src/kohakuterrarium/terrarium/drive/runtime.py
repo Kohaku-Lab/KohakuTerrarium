@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.creature.ids import (
     _clean_creature_name,
     _decode_creature_name,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
@@ -396,7 +397,9 @@ class DriveRuntime:
             creature = self._engine._creatures.get(cid)
             if creature is None:
                 continue
-            by_name.setdefault(_clean_creature_name(creature.name), []).append(cid)
+            by_name.setdefault(_clean_creature_name(record_key(creature)), []).append(
+                cid
+            )
         # Filtering by the current graph ID would omit persisted rows that still
         # carry the pre-resume graph identity.
         for record in await manager.list_drives(DriveQuery(include_terminal=False)):

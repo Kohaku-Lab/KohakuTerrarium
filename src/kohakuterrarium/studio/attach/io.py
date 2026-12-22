@@ -27,6 +27,7 @@ from kohakuterrarium.studio.attach.input_ops import (
     _normalize_input_content,
     _process_input,
     _resolve_target,
+    addressed_name,
 )
 from kohakuterrarium.studio.attach.io_cluster import attach_io_cluster
 from kohakuterrarium.studio.attach.widget_frames import (
@@ -35,7 +36,7 @@ from kohakuterrarium.studio.attach.widget_frames import (
     handle_widget_frame,
 )
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.sessions.find import find_addressed
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -57,8 +58,8 @@ def _handle_ui_reply(
 
     Interactive prompts may originate from a sibling rather than the creature bound
     to this connection, so replies follow the frame's ``target``. Misrouting leaves
-    the sibling's pending reply unresolved. The acknowledgement uses the resolved
-    creature name and is emitted even when the event is unknown or superseded.
+    the sibling's pending reply unresolved. The acknowledgement uses the name
+    the client addressed and is emitted even when the event is unknown or superseded.
     """
     event_id = data.get("event_id")
     if not isinstance(event_id, str) or not event_id:
@@ -93,7 +94,7 @@ def _handle_ui_reply(
         "type": "ui_reply_ack",
         "event_id": event_id,
         "status": ack_status,
-        "source": target.name,
+        "source": addressed_name(target, data.get("target")),
         "ts": time.time(),
     }
     try:
@@ -124,7 +125,7 @@ def _handle_widget_frame(
         data,
         target.agent,
         outputs.get(id(target.agent)),
-        target.name,
+        addressed_name(target, data.get("target")),
         queue.put_nowait,
     )
 
@@ -274,7 +275,7 @@ async def attach_io(
     creature = None
     if engine is not None:
         try:
-            creature = find_creature(engine, session_id, creature_id)
+            creature = find_addressed(engine, session_id, creature_id)
         except KeyError:
             creature = None
     if creature is None:
@@ -314,8 +315,9 @@ async def attach_io(
     queue: asyncio.Queue = asyncio.Queue()
     log = get_event_log(f"{session_id}:{creature.creature_id}")
     own_inputs: set[str] = set()
+    bound_name = addressed_name(creature, creature_id)
     out_module = StreamOutput(
-        creature.name, queue, log, agent=agent, own_inputs=own_inputs
+        bound_name, queue, log, agent=agent, own_inputs=own_inputs
     )
     agent.output_router.add_secondary(out_module)
     out_module.put_open_text()
@@ -407,7 +409,9 @@ async def attach_io(
 
         # Initialization events predate attachment, so each tab needs a fresh model-state
         # frame before live forwarding begins.
-        await websocket.send_json(_session_info_frame(creature))
+        await websocket.send_json(
+            {**_session_info_frame(creature), "source": bound_name}
+        )
         for sibling in siblings:
             # One sibling's failed frame must not block attachment.
             try:
@@ -460,7 +464,7 @@ async def attach_io(
             target_agent = agent
             if target_name and target_name != creature.name:
                 try:
-                    target_creature = find_creature(
+                    target_creature = find_addressed(
                         engine, creature.graph_id or session_id, target_name
                     )
                     target_agent = target_creature.agent
@@ -477,6 +481,16 @@ async def attach_io(
                         }
                     )
                     continue
+            module = (
+                out_module
+                if target_creature is creature
+                else sibling_modules.get(target_creature.creature_id, (None, None))[1]
+            )
+            source_name = addressed_name(
+                target_creature, target_name, module.source if module else ""
+            )
+            if module is not None:
+                module.source = source_name
             workspace = getattr(target_agent, "workspace", None)
             if workspace is not None and not (
                 isinstance(content, str) and content.strip() == "/status"
@@ -487,7 +501,7 @@ async def attach_io(
                     queue.put_nowait(
                         {
                             "type": "error",
-                            "source": target_creature.name,
+                            "source": source_name,
                             "content": str(exc),
                             "code": exc.code,
                             "status": 409,
@@ -499,7 +513,7 @@ async def attach_io(
             pending_id = (data.get("event_id") or "").strip() or new_pending_id()
             user_evt = {
                 "type": "user_input",
-                "source": target_creature.name,
+                "source": source_name,
                 "content": content,
                 "event_id": pending_id,
                 "pending_id": pending_id,
@@ -516,7 +530,7 @@ async def attach_io(
                     target_agent,
                     content,
                     queue,
-                    target_creature.name,
+                    source_name,
                     pending_id,
                     branch_view=data.get("branch_view"),
                     wake=partial(engine.wake, target_creature),

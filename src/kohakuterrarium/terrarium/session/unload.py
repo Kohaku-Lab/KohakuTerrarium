@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import kohakuterrarium.terrarium.graph.checkpoint as checkpoint
 import kohakuterrarium.terrarium.wiring.wiring as wiring
 from kohakuterrarium.terrarium.channels.channels import remove_channel_trigger
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.utils.logging import get_logger
@@ -99,7 +100,9 @@ async def unload_session_graph(engine: "Terrarium", graph_id: str) -> tuple[str,
         creature = engine._creatures[creature_id]
         for channel_name in list(creature.listen_channels):
             remove_channel_trigger(
-                creature.agent, subscriber_id=creature.name, channel_name=channel_name
+                creature.agent,
+                subscriber_id=record_key(creature),
+                channel_name=channel_name,
             )
         engine._creatures.pop(creature_id, None)
         engine._topology.creature_to_graph.pop(creature_id, None)

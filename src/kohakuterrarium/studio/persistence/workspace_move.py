@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.resume.workspace_move import (
 )
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.hooks import _snapshot_entry
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import (
     MANIFEST_KEY,
     capture_manifest,
@@ -128,10 +129,12 @@ def _commit_live(engine, graph_id, store, index, creatures, move):
     notice_messages = {}
     for creature in creatures:
         _, runtime, _ = move.ready[creature.creature_id]
-        note = notes[creature.name] = workspace_notice(str(runtime[0] or ""), pwd)
+        note = notes[record_key(creature)] = workspace_notice(
+            str(runtime[0] or ""), pwd
+        )
         conversation = creature.agent.controller.conversation
         move.history.append((conversation, copy_conversation(conversation)))
-        notice_messages[creature.name] = conversation.append(
+        notice_messages[record_key(creature)] = conversation.append(
             "user", note, metadata={"kind": "workspace_moved", "origin_known": False}
         )
         creature.build_pwd = pwd
@@ -146,7 +149,7 @@ def _commit_live(engine, graph_id, store, index, creatures, move):
 
 async def _emit_move_notices(creatures, events) -> None:
     for creature in creatures:
-        event = events[creature.name]
+        event = events[record_key(creature)]
         try:
             await creature.agent.output_router.emit(
                 OutputEvent(type="workspace_moved", payload=event)

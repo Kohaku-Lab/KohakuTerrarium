@@ -5,6 +5,7 @@ from typing import Any
 from kohakuvault import KVault, TextVault, VectorKVault
 
 from kohakuterrarium.session.vault.coded import CodedTable
+from kohakuterrarium.session.vault.joined import JoinedTable
 
 
 def dispose(handle: Any) -> bool:
@@ -14,7 +15,7 @@ def dispose(handle: Any) -> bool:
     still alive, so the caller cannot prove the file was released.
     """
     match handle:
-        case CodedTable():
+        case CodedTable() | JoinedTable():
             return dispose(handle.raw)
         case TextVault():
             # TextVault has no close(); its native object owns the connection.
@@ -38,7 +39,7 @@ def dispose(handle: Any) -> bool:
 def is_disposed(handle: Any) -> bool:
     """Whether ``handle`` no longer holds a native connection."""
     match handle:
-        case CodedTable():
+        case CodedTable() | JoinedTable():
             return is_disposed(handle.raw)
         case TextVault():
             return not hasattr(handle, "_vault")

@@ -1,7 +1,7 @@
 """Versioned reconstruction manifests for live Terrarium graphs."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
@@ -12,6 +12,7 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
+from kohakuterrarium.terrarium.creature.naming import is_renamed, record_key
 from kohakuterrarium.terrarium.graph.topology import is_legacy_direct_channel
 
 if TYPE_CHECKING:
@@ -28,6 +29,7 @@ class ManifestCreature:
     """Declarative reconstruction data for one graph member."""
 
     creature_id: str
+    # The record key; ``display_name`` is set when the creature is shown as another.
     name: str
     config_snapshot: dict[str, Any]
     source_ref: str | None
@@ -37,6 +39,7 @@ class ManifestCreature:
     config_name: str = ""
     config_ref: str | None = None
     member_group: str | None = None
+    display_name: str | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -135,6 +138,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         member_group=_optional_string(
             data.get("member_group"), f"{prefix}.member_group"
         ),
+        display_name=_optional_string(
+            data.get("display_name"), f"{prefix}.display_name"
+        ),
     )
 
 
@@ -177,6 +183,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
     }
     if creature.member_group is not None:
         out["member_group"] = creature.member_group
+    if creature.display_name is not None:
+        out["display_name"] = creature.display_name
     return out
 
 
@@ -399,7 +407,8 @@ def capture_manifest(
         creatures.append(
             {
                 "creature_id": creature_id,
-                "name": creature.name,
+                "name": record_key(creature),
+                "display_name": creature.name if is_renamed(creature) else None,
                 "config_snapshot": snapshot,
                 "source_ref": getattr(creature, "source_ref", None),
                 "config_name": getattr(creature, "config_name", "")
@@ -463,6 +472,22 @@ def load_manifest(store: "SessionStore") -> GraphManifest | None:
     if not present:
         return None
     return parse_manifest(raw)
+
+
+def save_display_name(store: "SessionStore", creature_id: str, name: str) -> None:
+    """Record what one saved creature is shown as, leaving the rest as it is."""
+    manifest = load_manifest(store)
+    if manifest is None:
+        return
+    creatures = tuple(
+        (
+            replace(item, display_name=None if name == item.name else name)
+            if item.creature_id == creature_id
+            else item
+        )
+        for item in manifest.creatures
+    )
+    save_manifest(store, replace(manifest, creatures=creatures))
 
 
 def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:

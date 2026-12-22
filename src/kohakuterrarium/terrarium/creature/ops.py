@@ -42,6 +42,7 @@ from kohakuterrarium.core.conversation.continuation import (
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -531,7 +532,7 @@ def wire_creature_on_engine(
             )
             _channels.inject_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=channel,
                 registry=registry,
                 ignore_sender=creature.name,
@@ -542,7 +543,7 @@ def wire_creature_on_engine(
         else:
             _channels.remove_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=channel,
             )
             if channel in creature.listen_channels:
@@ -703,11 +704,11 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
     # store (``_session_stores[graph_id]``) is the fallback for agents
     # that never got an agent-level attach (older terrarium recipes).
     events = _resumable_events(
-        getattr(agent, "session_store", None), creature.name, live_jobs
+        getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
         fallback = engine._session_stores.get(creature.graph_id)
-        events = _resumable_events(fallback, creature.name, live_jobs)
+        events = _resumable_events(fallback, record_key(creature), live_jobs)
     return {
         "creature_id": creature_id,
         "session_id": creature.graph_id,
@@ -746,11 +747,13 @@ async def chat_branches_for(
     agent = creature.agent
     live_jobs = agent_live_job_ids(agent)
     events = await _resumable_events_off_loop(
-        getattr(agent, "session_store", None), creature.name, live_jobs
+        getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
         fallback = engine._session_stores.get(creature.graph_id)
-        events = await _resumable_events_off_loop(fallback, creature.name, live_jobs)
+        events = await _resumable_events_off_loop(
+            fallback, record_key(creature), live_jobs
+        )
     return await asyncio.to_thread(_branch_rows, events)
 
 

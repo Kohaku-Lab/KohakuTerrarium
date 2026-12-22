@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.channels.channels import remove_channel_trigger
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -146,7 +147,7 @@ class RecipeApplyTransaction:
                     try:
                         remove_channel_trigger(
                             creature.agent,
-                            subscriber_id=creature.name,
+                            subscriber_id=record_key(creature),
                             channel_name=channel_name,
                         )
                     except BaseException:

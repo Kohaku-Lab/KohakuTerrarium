@@ -9,6 +9,7 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.recipe.transaction import (
     RecipeApplyTransaction,
     rollback_shielded,
@@ -266,7 +267,7 @@ async def _wire_members(
                 continue
             _channels.inject_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=channel_name,
                 registry=environment.shared_channels,
                 ignore_sender_id=creature.creature_id,

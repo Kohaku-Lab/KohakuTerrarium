@@ -83,6 +83,17 @@ class TestResolveCreatureId:
         out = await resolve_creature_id(svc, "second-id")
         assert out == "second-id"
 
+    async def test_name_given_up_by_a_renamed_creature(self):
+        svc = _FakeService(
+            [
+                _info("sam", "max", config_name="sam"),
+                _info("rex", "sam", config_name="rex"),
+            ]
+        )
+        assert await resolve_creature_id(svc, "sam") == "rex"
+        assert await resolve_creature_id(svc, "sam", by_id=True) == "sam"
+        assert await resolve_creature_id(svc, "rex") == "rex"
+
     async def test_not_found_404(self):
         svc = _FakeService([_info("cid-1", "alice")])
         with pytest.raises(HTTPException) as exc:

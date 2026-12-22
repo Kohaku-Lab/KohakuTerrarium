@@ -40,6 +40,7 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
@@ -907,7 +908,9 @@ class Terrarium:
                 store = previous
             else:
                 # Prepare the candidate before disturbing the live writer.
-                names = [c.name for c in self._creatures.values() if c.graph_id == gid]
+                names = [
+                    record_key(c) for c in self._creatures.values() if c.graph_id == gid
+                ]
                 store = _autosession.mint_store(self, gid, path=store, agents=names)
                 minted = True
         transaction = _recipe_transaction.RecipeApplyTransaction(self)

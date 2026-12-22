@@ -9,6 +9,7 @@ from kohakuterrarium.core.agent.history.compact import (
 from kohakuterrarium.core.agent.history.selection import persist_tool_selection
 from kohakuterrarium.core.agent.observability import (
     build_session_info as _build_session_info,
+    shown_name,
     wire_plugin_hook_timing,
     wire_scratchpad_observer,
 )
@@ -107,7 +108,7 @@ class AgentSessionMixin:
                 "session_id": session_id,
                 "model": model,
                 "llm_name": llm_identifier,
-                "agent_name": self.config.name,
+                "agent_name": shown_name(self),
                 "max_context": max_context,
                 "context_window": model_context_window(self),
                 "compact_threshold": compact_at,
