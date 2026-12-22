@@ -54,6 +54,28 @@ class TestAgentState:
         said = {n: dst.load_conversation(n)[0]["content"] for n in pads}
         assert said == {"alice": "src", "bob": "dst", "carol": "src"}
 
+    def test_a_checkpoint_the_copy_replaced_is_saved_again(self, stores):
+        src, dst = stores
+        branch = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
+
+        def save(store, text):
+            store.save_branch_snapshot(
+                "a",
+                [{"role": "user", "content": text}],
+                branch=branch,
+                watermark=0,
+                compact_state={"compact_count": 0, "last_compact_time": 0.0},
+                sequence=store.content_sequence("a"),
+            )
+            return store.load_conversation("a")
+
+        own = save(dst, "own")
+        theirs = save(src, "theirs")
+        _copy(src, dst, ["a"])
+        assert dst.load_conversation("a") == theirs
+        assert save(dst, "own") == own
+        assert dst.load_branch_snapshot("a", {1: 1})["messages"] == own
+
     def test_plugin_state_of_a_departed_creature_fills_gaps(self, stores):
         src, dst = stores
         key = plugin_state_prefix("carol") + '"todo","open"]'
