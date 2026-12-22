@@ -36,6 +36,7 @@ export default {
   "workspaceResume.remotePathPlaceholder": "工作節點上的絕對目錄路徑",
   "common.channel": "頻道",
   "common.channels": "頻道",
+  "common.back": "返回",
   "common.close": "關閉",
   "common.completion": "回應",
   "common.context": "上下文",

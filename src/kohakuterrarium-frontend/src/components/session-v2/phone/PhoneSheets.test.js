@@ -14,7 +14,6 @@ import ConversationSheet from "./ConversationSheet.vue"
 import PhoneAgentSheet from "./PhoneAgentSheet.vue"
 import PhoneHeader from "./PhoneHeader.vue"
 import PhoneMenuSheet from "./PhoneMenuSheet.vue"
-import PhoneSheet from "./PhoneSheet.vue"
 import { mountInSession, phoneChat } from "./phoneHost"
 import { terrariumAPI } from "@/utils/api"
 
@@ -22,25 +21,6 @@ beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
   vi.clearAllMocks()
-})
-
-describe("PhoneSheet", () => {
-  it("closes from the backdrop, the close button and Esc", async () => {
-    const w = mount(PhoneSheet, {
-      props: { title: "T" },
-      slots: { default: "<p>body</p>" },
-      global: { stubs: { teleport: true } },
-    })
-    expect(w.text()).toContain("body")
-    await w.find("[data-test='phone-sheet-backdrop']").trigger("click")
-    await w.find("[data-test='phone-sheet-close']").trigger("click")
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
-    const closes = w.emitted("close")
-    expect(closes).toHaveLength(3)
-    w.unmount()
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
-    expect(closes).toHaveLength(3)
-  })
 })
 
 describe("PhoneHeader", () => {

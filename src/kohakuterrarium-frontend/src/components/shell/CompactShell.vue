@@ -19,6 +19,8 @@ import { ref } from "vue"
 import CompactHeader from "@/components/shell/CompactHeader.vue"
 import CompactRailDrawer from "@/components/shell/CompactRailDrawer.vue"
 import TabContent from "@/components/shell/TabContent.vue"
+import { useTouchNav } from "@/nav/useTouchNav"
 
 const railOpen = ref(false)
+useTouchNav()
 </script>

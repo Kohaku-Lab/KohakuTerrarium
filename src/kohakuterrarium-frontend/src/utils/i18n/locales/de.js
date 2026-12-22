@@ -8,6 +8,7 @@ export default {
   "common.cancel": "Abbrechen",
   "common.channel": "Kanal",
   "common.channels": "Kanaele",
+  "common.back": "Zurück",
   "common.close": "Schliessen",
   "common.completion": "Ausgabe",
   "common.context": "Kontext",

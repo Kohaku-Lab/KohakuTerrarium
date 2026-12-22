@@ -4,10 +4,10 @@
   <PhoneModelSheet v-else-if="sheet?.kind === 'model'" :key="`model:${sheet.payload.agent || ''}`" :initial-agent="sheet.payload.agent || ''" />
   <PhoneAgentSheet v-else-if="sheet?.kind === 'agent'" :key="`agent:${sheet.payload.name}`" :name="sheet.payload.name" />
 
-  <PhoneSheet v-if="ctx.widget.value && (WIDGETS[ctx.widget.value] || dockPanelComponent(ctx.widget.value))" full :title="dockPanelTitle(ctx.widget.value, () => t(`widget.${ctx.widget.value}.title`))" :close-label="t('close')" body-class="flex flex-col" :test-id="`phone-widget-${ctx.widget.value}`" @close="ctx.closeWidget()">
+  <AppSheet v-if="ctx.widget.value && (WIDGETS[ctx.widget.value] || dockPanelComponent(ctx.widget.value))" full :title="dockPanelTitle(ctx.widget.value, () => t(`widget.${ctx.widget.value}.title`))" :close-label="t('close')" body-class="flex flex-col" :test-id="`phone-widget-${ctx.widget.value}`" :depth="ctx.sheetDepth.value" @close="ctx.closeWidget()" @back="ctx.backSheet()">
     <component :is="WIDGETS[ctx.widget.value]" v-if="WIDGETS[ctx.widget.value]" :key="ctx.widget.value" mode="side" class="flex-1 min-h-0" />
     <component :is="dockPanelComponent(ctx.widget.value)" v-else :key="ctx.widget.value" class="flex-1 min-h-0" />
-  </PhoneSheet>
+  </AppSheet>
 
   <Teleport v-if="side" to="body">
     <div class="kt-v2 fixed inset-0 z-[1900]" data-test="phone-side">
@@ -29,6 +29,7 @@
 <script setup>
 import { computed } from "vue"
 
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import AddDialog from "@/components/session-v2/add/AddDialog.vue"
 import { SIDES, WIDGETS } from "@/components/session-v2/model/registry"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
@@ -39,7 +40,6 @@ import PhoneAgentSheet from "@/components/session-v2/phone/PhoneAgentSheet.vue"
 import PhoneMenuSheet from "@/components/session-v2/phone/PhoneMenuSheet.vue"
 import PhoneModelSheet from "@/components/session-v2/phone/PhoneModelSheet.vue"
 import PhonePage from "@/components/session-v2/phone/PhonePage.vue"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 
 /**
  * Everything a phone session shows over its tabs: the one open sheet

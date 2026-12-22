@@ -8,6 +8,7 @@ export default {
   "common.cancel": "キャンセル",
   "common.channel": "チャンネル",
   "common.channels": "チャンネル",
+  "common.back": "戻る",
   "common.close": "閉じる",
   "common.completion": "応答",
   "common.context": "コンテキスト",

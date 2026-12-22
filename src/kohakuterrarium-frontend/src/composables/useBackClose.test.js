@@ -2,10 +2,11 @@ import { mount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { defineComponent, h, nextTick, reactive } from "vue"
 
-import { _resetBackCloseForTests, useBackClose } from "./useBackClose"
+import { useBackClose } from "./useBackClose"
+import { _resetTouchHistoryForTests } from "@/nav/touchHistory"
 
 const wait = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms))
-const depth = () => window.history.state?.ktOverlay || 0
+const depth = () => window.history.state?.ktDepth || 0
 
 const Sheet = defineComponent({
   props: { name: String },
@@ -50,7 +51,7 @@ beforeEach(async () => {
 afterEach(async () => {
   wrapper.unmount()
   await wait()
-  _resetBackCloseForTests()
+  _resetTouchHistoryForTests()
 })
 
 describe("useBackClose", () => {
@@ -127,6 +128,6 @@ describe("useBackClose", () => {
     window.history.replaceState({ position: 7 }, "")
     page.open = ["sheet"]
     await wait()
-    expect(window.history.state).toEqual({ position: 7, ktOverlay: 1 })
+    expect(window.history.state).toEqual({ position: 7, ktDepth: 1 })
   })
 })

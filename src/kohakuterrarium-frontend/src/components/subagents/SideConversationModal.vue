@@ -1,5 +1,5 @@
 <template>
-  <component :is="isCompact ? PhoneSheet : ModalShell" class="kt-v2" :title="thread.title || 'By the way'" :full="true" body-class="p-3" role="dialog" aria-modal="true" :aria-label="thread.title || 'By the way'" data-test="side-conversation-modal" @close="$emit('close')">
+  <component :is="isCompact ? AppSheet : ModalShell" class="kt-v2" :title="thread.title || 'By the way'" :full="true" body-class="p-3" role="dialog" aria-modal="true" :aria-label="thread.title || 'By the way'" data-test="side-conversation-modal" @close="$emit('close')">
     <template #title
       ><span class="flex items-center gap-2 text-iolite dark:text-iolite-light"><span class="i-carbon-chat" />{{ thread.title || "By the way" }}</span></template
     >
@@ -20,7 +20,7 @@
 import { nextTick, onMounted, onUnmounted, ref } from "vue"
 
 import ModalShell from "@/components/common/ModalShell.vue"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import SubagentConversationPanel from "@/components/subagents/SubagentConversationPanel.vue"
 import { useDensity } from "@/composables/useDensity"
 import "@/components/session-v2/surfaces.css"

@@ -1,5 +1,5 @@
 <template>
-  <PhoneSheet :title="sessionName" :close-label="t('close')" test-id="phone-menu" @close="ctx.closeSheet()">
+  <AppSheet :depth="ctx.sheetDepth.value" :title="sessionName" :close-label="t('close')" test-id="phone-menu" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template v-if="conversationKey">
       <div :class="HEAD">{{ t("phone.thisConversation") }}</div>
       <button v-if="agentName" type="button" :class="ROW" data-test="phone-menu-model" @click="ctx.openSheet('model', { agent: agentName })">
@@ -43,17 +43,17 @@
       <span class="i-carbon-stop-filled-alt text-lg text-coral shrink-0" /><span class="flex-1 text-[15px] text-coral">{{ t("phone.stop") }}</span>
     </button>
     <div class="h-2" />
-  </PhoneSheet>
+  </AppSheet>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import { creatureOfTab, modelOfCreature, phoneTools } from "@/components/session-v2/model/phone/phoneModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 import { dockPanelList } from "@/ext/dockPanels"
 import { useCanvasStore } from "@/stores/canvas"
 

@@ -1,5 +1,5 @@
 <template>
-  <PhoneSheet :title="t('phone.conversations')" :close-label="t('close')" test-id="phone-conversations" @close="ctx.closeSheet()">
+  <AppSheet :depth="ctx.sheetDepth.value" :title="t('phone.conversations')" :close-label="t('close')" test-id="phone-conversations" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <section v-for="group in groups" :key="group.kind" class="pb-2">
       <div class="sticky top-0 z-[1] kt-v2-float flex items-center gap-2 pl-4 pr-1 h-10 text-[11px] font-semibold uppercase tracking-wider text-warm-500">
         <span class="flex-1">{{ t(group.kind === "creature" ? "phone.agents" : "phone.channels") }} · {{ group.rows.length }}</span>
@@ -22,17 +22,17 @@
         <span v-else-if="row.active" class="i-carbon-checkmark text-iolite shrink-0" />
       </button>
     </section>
-  </PhoneSheet>
+  </AppSheet>
 </template>
 
 <script setup>
 import { computed } from "vue"
 
 import StatusDot from "@/components/common/StatusDot.vue"
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import { conversationRows } from "@/components/session-v2/model/phone/phoneModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 
 /** The phone's agent list: every agent (privileged first) then every channel, one scrolling column; a row opens that conversation. */
 const ctx = useSessionV2()

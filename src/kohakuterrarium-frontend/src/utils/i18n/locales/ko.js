@@ -8,6 +8,7 @@ export default {
   "common.cancel": "취소",
   "common.channel": "채널",
   "common.channels": "채널",
+  "common.back": "뒤로",
   "common.close": "닫기",
   "common.completion": "응답",
   "common.context": "컨텍스트",

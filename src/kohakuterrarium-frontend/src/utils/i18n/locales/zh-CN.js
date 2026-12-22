@@ -72,6 +72,7 @@ export default {
   "workspaceResume.remotePathPlaceholder": "工作节点上的绝对目录路径",
   "common.channel": "频道",
   "common.channels": "频道",
+  "common.back": "返回",
   "common.close": "关闭",
   "common.completion": "回应",
   "common.context": "上下文",

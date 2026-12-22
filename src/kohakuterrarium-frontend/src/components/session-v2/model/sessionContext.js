@@ -15,6 +15,8 @@
  *   one of its kinds (creature, inline, terrarium, channel).
  * - `openSheet(kind, payload)` / `closeSheet()`: the one phone bottom sheet
  *   (conversations, menu, model, agent), `sheet` holding {kind, payload}.
+ *   One opened from another, or a widget opened from one, takes its place;
+ *   `backSheet()` returns to it and `sheetDepth` counts them.
  * - `refresh()`: reloads the shown instance after a mutation.
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
  * - `column`: chat-column state that outlives one mounted column (Chat and
@@ -55,6 +57,7 @@ export function createSessionV2({
   const side = shallowRef(null)
   const addKind = ref(null)
   const sheet = shallowRef(null)
+  const trail = shallowRef([])
   const column = {
     attachments: shallowRef([]),
     scrollPositions: chatViewState(chat).scrollPositions,
@@ -169,15 +172,19 @@ export function createSessionV2({
     column,
     setTab,
     openWidget(id) {
+      if (sheet.value) trail.value = [...trail.value, sheet.value]
       sheet.value = null
       widget.value = widget.value === id ? null : id
+      if (!widget.value) trail.value = []
     },
     closeWidget() {
       widget.value = null
+      trail.value = []
     },
     openSide(kind, payload = {}) {
       widget.value = null
       sheet.value = null
+      trail.value = []
       side.value = { kind, payload }
       if (!phone.value && tab.value !== "chat") setTab("chat")
     },
@@ -186,18 +193,30 @@ export function createSessionV2({
     },
     pinWidget(id) {
       widget.value = null
+      trail.value = []
       side.value = { kind: "widget", payload: { id } }
     },
     sheet,
+    sheetDepth: computed(() => trail.value.length + 1),
     openSheet(kind, payload = {}) {
+      const open = sheet.value ? [...trail.value, sheet.value] : []
+      const at = open.findIndex((s) => s.kind === kind)
+      trail.value = at < 0 ? open : open.slice(0, at)
       sheet.value = { kind, payload }
     },
     closeSheet() {
       sheet.value = null
+      trail.value = []
+    },
+    backSheet() {
+      widget.value = null
+      sheet.value = trail.value[trail.value.length - 1] || null
+      trail.value = trail.value.slice(0, -1)
     },
     addKind,
     openAdd(kind = "creature") {
       sheet.value = null
+      trail.value = []
       addKind.value = kind
     },
     closeAdd() {

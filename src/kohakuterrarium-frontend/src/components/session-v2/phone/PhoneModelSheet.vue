@@ -1,5 +1,5 @@
 <template>
-  <PhoneSheet full :title="agent ? t('phone.modelFor', { name: agent }) : t('phone.modelTitle')" :close-label="t('close')" test-id="phone-model-sheet" @close="ctx.closeSheet()">
+  <AppSheet :depth="ctx.sheetDepth.value" full :title="agent ? t('phone.modelFor', { name: agent }) : t('phone.modelTitle')" :close-label="t('close')" test-id="phone-model-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <div class="px-4 pt-3 flex flex-col gap-3">
       <label class="flex items-center gap-3">
         <span class="w-14 shrink-0 text-xs font-medium text-warm-500">{{ t("phone.agent") }}</span>
@@ -73,19 +73,19 @@
         <button type="button" class="h-11 px-6 shrink-0 rounded-xl bg-iolite text-white text-[15px] font-medium disabled:opacity-40" :disabled="!canSwitch" data-test="phone-model-switch" @click="apply">{{ applying ? t("phone.switching") : t("phone.switch") }}</button>
       </div>
     </template>
-  </PhoneSheet>
+  </AppSheet>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import { buildSelector, findEntry, keepOffered, parseSelector, presetsFor, providerList, providerOf, variationGroups } from "@/components/session-v2/model/phone/modelPick"
 import { contextOfCreature, modelOfCreature } from "@/components/session-v2/model/phone/phoneModel"
 import { creatureNames } from "@/components/session-v2/model/settings/settingsModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 import { switchCreatureModel } from "@/components/session-v2/phone/switchCreatureModel"
 import { useContextDraft } from "@/composables/useContextDraft"
 import { useModelInventory } from "@/composables/useModelInventory"

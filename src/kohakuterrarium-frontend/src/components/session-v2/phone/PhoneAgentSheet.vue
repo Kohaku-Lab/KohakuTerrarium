@@ -1,5 +1,5 @@
 <template>
-  <PhoneSheet :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()">
+  <AppSheet :depth="ctx.sheetDepth.value" :close-label="t('close')" test-id="phone-agent-sheet" @close="ctx.closeSheet()" @back="ctx.backSheet()">
     <template #title>
       <span class="flex-1 min-w-0 flex items-center gap-2">
         <StatusDot :status="row?.status || 'stopped'" />
@@ -42,17 +42,17 @@
         <button type="button" class="flex-1 h-11 rounded-xl bg-iolite text-white text-[15px]" data-test="phone-agent-chat" @click="openChat">{{ t("status.openChat") }}</button>
       </div>
     </template>
-  </PhoneSheet>
+  </AppSheet>
 </template>
 
 <script setup>
 import { computed, ref } from "vue"
 
 import StatusDot from "@/components/common/StatusDot.vue"
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { agentRows, formatTokens } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 import { terrariumAPI } from "@/utils/api"
 
 /** One agent on a phone: status, model (opens the model sheet), tokens and job; start or stop it, or open its chat. */

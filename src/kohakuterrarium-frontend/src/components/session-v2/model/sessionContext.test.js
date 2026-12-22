@@ -113,6 +113,45 @@ describe("session v2 context", () => {
     expect(ctx.sheet.value).toBe(null)
   })
 
+  it("returns from a sheet to the one it was opened from", () => {
+    const ctx = make()
+    expect(ctx.sheetDepth.value).toBe(1)
+    ctx.openSheet("menu")
+    ctx.openSheet("agent", { name: "lead" })
+    ctx.openSheet("model", { agent: "lead" })
+    expect(ctx.sheetDepth.value).toBe(3)
+    ctx.backSheet()
+    expect(ctx.sheet.value).toEqual({ kind: "agent", payload: { name: "lead" } })
+    ctx.backSheet()
+    ctx.openWidget("jobs")
+    expect([ctx.sheet.value, ctx.widget.value, ctx.sheetDepth.value]).toEqual([null, "jobs", 2])
+    ctx.backSheet()
+    expect([ctx.sheet.value?.kind, ctx.widget.value, ctx.sheetDepth.value]).toEqual([
+      "menu",
+      null,
+      1,
+    ])
+    ctx.openSheet("model")
+    ctx.closeSheet()
+    expect([ctx.sheet.value, ctx.sheetDepth.value]).toEqual([null, 1])
+  })
+
+  it("starts over after a view that is not a sheet, and never stacks one sheet twice", () => {
+    const ctx = make()
+    ctx.openSheet("menu")
+    ctx.openSheet("model")
+    ctx.openSheet("menu")
+    expect(ctx.sheetDepth.value).toBe(1)
+    for (const leave of [() => ctx.openSide("terminal"), () => ctx.openAdd("creature")]) {
+      ctx.openSheet("menu")
+      ctx.openSheet("model")
+      leave()
+      ctx.openSheet("menu")
+      expect(ctx.sheetDepth.value).toBe(1)
+      ctx.closeSheet()
+    }
+  })
+
   it("on a phone shows a side view over the current tab", () => {
     const ctx = createSessionV2({
       instance: computed(() => ({ id: "p" })),
