@@ -1,0 +1,41 @@
+/**
+ * Lets the text of one conversation open files: provides the file-link opener
+ * for everything rendered below, reading as the creature that wrote the text.
+ */
+
+import { defineComponent } from "vue"
+
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { provideFileLinks } from "@/public/chat/fileLinks"
+
+/** `{session, creature}` for text under tab key or creature name `who`; a channel or an outside sender falls back to the root. */
+export function fileScope(ctx, who) {
+  const creatures = ctx.instance.value?.creatures || []
+  const name = creatureNameFor(who || "", ctx.chat._rootSourceName)
+  const known = creatures.some((c) => c.name === name || c.creature_id === name)
+  const isCreature = name && !name.startsWith("ch:") && (known || !creatures.length)
+  const fallback = ctx.chat._rootSourceName || creatures[0]?.name || "root"
+  return { session: ctx.sessionId.value, creature: isCreature ? name : fallback }
+}
+
+/**
+ * Provide file opening below the calling component; `who()` names the creature
+ * the text belongs to. `inSide` marks a side view, which the file can go back to.
+ */
+export function provideConversationFiles(ctx, who, { inSide = false } = {}) {
+  provideFileLinks((target) => {
+    const back = inSide ? ctx.side.value : null
+    ctx.openSide("file", { ...target, scope: fileScope(ctx, who()), back })
+  })
+}
+
+/** Wraps one channel message, so its paths resolve for the creature that sent it. */
+export const SenderFiles = defineComponent({
+  name: "SenderFiles",
+  props: { sender: { type: String, default: "" } },
+  setup(props, { slots }) {
+    provideConversationFiles(useSessionV2(), () => props.sender)
+    return () => slots.default?.()
+  },
+})

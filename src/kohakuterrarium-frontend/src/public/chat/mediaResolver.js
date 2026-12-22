@@ -14,6 +14,16 @@ export { fileReferencePath, mediaSourceUrl, safeArtifactUrl, safeMediaParts }
 
 export const MEDIA_RESOLVER_KEY = "ktMediaResolver"
 
+/** Whether an image reference would call the file routes, however its URL is spelled. */
+function namesFileRoute(value) {
+  try {
+    const { pathname } = new URL(value, "http://kt.local/")
+    return /^\/+api\/+files(?:\/|$)/i.test(decodeURIComponent(pathname))
+  } catch {
+    return false
+  }
+}
+
 /** The pass-through rules the shared renderer applies to inline image
  * references: data/blob (and other relative) paths stay as-is, http(s) is
  * allowed, ``file://`` references map to the same-origin raw file route, and a
@@ -21,6 +31,7 @@ export const MEDIA_RESOLVER_KEY = "ktMediaResolver"
 export function safeImageUrl(value) {
   if (typeof value !== "string") return ""
   if (value.startsWith("data:image/") || value.startsWith("blob:")) return value
+  if (namesFileRoute(value)) return mediaSourceUrl(value)
   if (value.startsWith("/") && !value.startsWith("//")) return value
   if (!/^[a-z][a-z\d+.-]*:/i.test(value) && !value.startsWith("//")) return value
   const raw = mediaSourceUrl(value)

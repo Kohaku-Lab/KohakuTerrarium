@@ -1,0 +1,210 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { defineComponent, h, nextTick, reactive, ref } from "vue"
+
+import { fileScope } from "@/components/session-v2/model/files/conversationFiles"
+import { besideFile, fileKind } from "@/components/session-v2/model/files/fileKind"
+import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
+import api from "@/utils/api"
+
+import FileSide from "./FileSide.vue"
+
+const SCOPE = { session: "g1", creature: "alice" }
+const files = {}
+const fail = (code, detail = code) =>
+  Object.assign(new Error(code), { response: { data: { code, detail } } })
+
+let session
+let wrapper
+let revoked
+beforeEach(() => {
+  setActivePinia(createPinia())
+  localStorage.clear()
+  for (const key of Object.keys(files)) delete files[key]
+  revoked = []
+  let n = 0
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, {
+      createObjectURL: (blob) => `blob:${blob.type}:${++n}`,
+      revokeObjectURL: (u) => revoked.push(u),
+    }),
+  )
+  vi.spyOn(api, "get").mockImplementation(async (route, { params }) => {
+    const hit = files[params.path]
+    if (!hit) {
+      const error = fail("missing")
+      if (route.endsWith("raw"))
+        error.response.data = new Blob([JSON.stringify(error.response.data)])
+      throw error
+    }
+    if (hit instanceof Error) throw hit
+    return {
+      data: route.endsWith("raw")
+        ? new Blob(["x"], { type: hit })
+        : { path: `/w/${params.path}`, content: hit, language: "python", modified: "1" },
+    }
+  })
+})
+afterEach(() => {
+  wrapper?.unmount()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+async function open(payload) {
+  const Host = defineComponent({
+    setup() {
+      session = provideSessionV2(
+        createSessionV2({
+          instance: ref({
+            id: "g1",
+            creatures: [{ name: "alice", creature_id: "a1" }, { name: "bob" }],
+            channels: [],
+          }),
+          instanceId: ref("g1"),
+          chat: reactive({ activeTab: "alice", _rootSourceName: "alice" }),
+        }),
+      )
+      session.openSide("file", { scope: SCOPE, line: null, endLine: null, ...payload })
+      return () => h(FileSide, { payload: session.side.value.payload })
+    },
+  })
+  wrapper = mount(Host, {
+    attachTo: document.body,
+    global: {
+      stubs: { AppFrame: { props: ["html"], template: "<div data-test='frame'>{{ html }}</div>" } },
+    },
+  })
+  await flushPromises()
+}
+
+describe("FileSide", () => {
+  it("reads as the creature and marks the line range", async () => {
+    files["src/a.py"] = "a = 1\nb = '<b>'\nc = 3\n"
+    await open({ path: "src/a.py", line: 2, endLine: 9 })
+    expect(api.get).toHaveBeenCalledWith(
+      "/files/read",
+      expect.objectContaining({ params: { path: "src/a.py", ...SCOPE } }),
+    )
+    expect(wrapper.get("[data-test=file-code] code").text()).toContain("b = '<b>'")
+    expect(wrapper.find("[data-test=file-code] b").exists()).toBe(false)
+    expect(wrapper.get(".kt-file-code__gutter").text()).toBe("1\n2\n3")
+    expect(wrapper.get("[data-test=file-code-range]").attributes("style")).toContain(
+      "calc(2 * var(--row))",
+    )
+  })
+
+  it("shows Markdown rendered, and its source when a line is asked for", async () => {
+    files["docs/a.md"] = "# Title\n\n[b](b.md) and [top](README.md)"
+    files["README.md"] = "root"
+    await open({ path: "docs/a.md" })
+    expect(wrapper.get("[data-test=file-markdown] h1").text()).toBe("Title")
+    await wrapper.findAll(".kt-file-link")[1].trigger("click")
+    await flushPromises()
+    const asked = api.get.mock.calls.map(([, o]) => o.params.path)
+    expect(asked).toEqual(["docs/a.md", "docs/README.md", "README.md"])
+    expect(wrapper.text()).toContain("root")
+    await wrapper.get("[data-test=file-back]").trigger("click")
+    await flushPromises()
+    expect(wrapper.get("h1").text()).toBe("Title")
+    session.openSide("file", { path: "docs/a.md", scope: SCOPE, line: 3 })
+    await flushPromises()
+    expect(wrapper.find("[data-test=file-code]").exists()).toBe(true)
+  })
+
+  it("runs an HTML page only in the sandboxed frame, with its source one click away", async () => {
+    files["p.html"] = "<script>1</script>"
+    await open({ path: "p.html" })
+    expect(wrapper.find("iframe").exists()).toBe(false)
+    expect(wrapper.get("[data-test=frame]").text()).toBe("<script>1</script>")
+    await wrapper.get("[data-test=file-source]").trigger("click")
+    expect(wrapper.find("[data-test=frame]").exists()).toBe(false)
+    expect(wrapper.get("[data-test=file-code]").text()).toContain("<script>1</script>")
+    expect(api.get).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows images and PDFs from typed blobs and releases them", async () => {
+    files["x.png"] = "image/png"
+    files["x.pdf"] = "text/html"
+    await open({ path: "x.png" })
+    const first = wrapper.get("[data-test=file-image]").attributes("src")
+    expect(first).toMatch(/^blob:image\/png/)
+    session.openSide("file", { path: "x.pdf", scope: SCOPE })
+    await flushPromises()
+    expect(revoked).toContain(first)
+    expect(wrapper.get("[data-test=file-pdf]").attributes("src")).toMatch(/^blob:application\/pdf/)
+    wrapper.unmount()
+    expect(revoked).toHaveLength(2)
+    wrapper = null
+  })
+
+  it.each([
+    ["outside", "outside the creature's working directory"],
+    ["remote", "another machine"],
+    ["not_running", "Start this session"],
+    ["too_large", "too large"],
+    ["binary", "not a text file"],
+  ])("explains %s", async (code, words) => {
+    files["../k.txt"] = fail(code)
+    await open({ path: "../k.txt" })
+    expect(wrapper.get("[data-test=file-error]").text()).toContain(words)
+  })
+
+  it("explains a missing image, whose error body is a blob", async () => {
+    await open({ path: "none.png" })
+    expect(wrapper.get("[data-test=file-error]").text()).toContain("does not exist")
+    files["none.png"] = "image/png"
+    await wrapper.get("[data-test=file-reload]").trigger("click")
+    await flushPromises()
+    expect(wrapper.find("[data-test=file-image]").exists()).toBe(true)
+  })
+
+  it("keeps the newest file when an older read answers last", async () => {
+    let answer
+    files["b.py"] = "new"
+    await open({ path: "none.py" })
+    api.get.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    session.openSide("file", { path: "slow.py", scope: SCOPE })
+    await nextTick()
+    session.openSide("file", { path: "b.py", scope: SCOPE })
+    await flushPromises()
+    answer({ data: { path: "/w/slow.py", content: "old", language: "python" } })
+    await flushPromises()
+    expect(wrapper.get("code").text()).toBe("new")
+  })
+})
+
+describe("file helpers", () => {
+  it("names the creature a text belongs to", () => {
+    const ctx = createSessionV2({
+      instance: ref({ id: "g1", graph_id: "g9", creatures: [{ name: "alice" }, { name: "bob" }] }),
+      instanceId: ref("g1"),
+      chat: reactive({ _rootSourceName: "alice" }),
+    })
+    expect(fileScope(ctx, "root")).toEqual({ session: "g9", creature: "alice" })
+    expect(fileScope(ctx, "bob").creature).toBe("bob")
+    expect(fileScope(ctx, "ch:tasks").creature).toBe("alice")
+    expect(fileScope(ctx, "human").creature).toBe("alice")
+  })
+
+  it("sorts files into views and joins names to their folder", () => {
+    expect(["a.PNG", "a.pdf", "a.md", "a.htm", "a.zip", "a.weird"].map(fileKind)).toEqual([
+      "image",
+      "pdf",
+      "markdown",
+      "html",
+      "binary",
+      "text",
+    ])
+    expect(besideFile("docs/a.md", "b.md")).toBe("docs/b.md")
+    expect(besideFile("docs/a.md", "C:\\x.md")).toBe("C:\\x.md")
+    expect(besideFile("", "b.md")).toBe("b.md")
+    expect(besideFile("docs/a.md", "../src/b.py")).toBe("src/b.py")
+    expect(besideFile("docs/x/a.md", "./../../b.py")).toBe("b.py")
+    expect(besideFile("C:\\p\\docs\\a.md", "..\\b.py")).toBe("C:\\p\\b.py")
+    expect(besideFile("docs/a.md", "../../b.py")).toBe("../b.py")
+    expect(besideFile("~/a.md", "../b.py")).toBe("~/../b.py")
+  })
+})

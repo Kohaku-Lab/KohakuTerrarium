@@ -1,6 +1,6 @@
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div ref="rootEl" class="md-content" @click="onClick" v-html="rendered" />
+  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" v-html="rendered" />
 </template>
 
 <script setup>
@@ -12,6 +12,7 @@ import hljs from "highlight.js"
 
 import { useCodePin } from "./codePin.js"
 import { applyExternalLinkRule, resolvePlatformLink, shouldOpenThroughHost } from "./externalLinks.js"
+import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
@@ -31,6 +32,7 @@ const props = defineProps({
 
 const rootEl = ref(null)
 const pinHandler = props.canPin ? useCodePin() : null
+const openFile = useFileLinks()
 
 // A host that owns a backend URL installs a platform link opener (see
 // ``platformLink.js``); a Markdown link click is then handed to it instead of
@@ -178,8 +180,20 @@ if (typeof katexPlugin === "function") {
 
 // Model-authored links must not navigate the shell away from the app.
 applyExternalLinkRule(md, props.origin)
+if (openFile) applyFileLinkRule(md)
+
+function onEnter(e) {
+  const file = openFile && fileLinkTarget(e.target)
+  if (file) openFile(file)
+}
 
 function onClick(e) {
+  const file = openFile && fileLinkTarget(e.target)
+  if (file) {
+    e.preventDefault()
+    openFile(file)
+    return
+  }
   const pin = e.target.closest(".code-pin-btn")
   if (pin && pinHandler) {
     const block = pin.closest(".code-block")
@@ -584,6 +598,16 @@ html.dark .md-content > pre.hljs {
   color: #5a4fcf;
   text-decoration: none;
 }
+.md-content .kt-file-link {
+  cursor: pointer;
+}
+
+.md-content .kt-file-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .md-content a:hover {
   text-decoration: underline;
 }

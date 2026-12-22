@@ -34,6 +34,7 @@ import { SIDES, WIDGETS } from "@/components/session-v2/model/registry"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { baseName } from "@/components/session-v2/model/workspace/languageOf"
 import ConversationSheet from "@/components/session-v2/phone/ConversationSheet.vue"
 import PhoneAgentSheet from "@/components/session-v2/phone/PhoneAgentSheet.vue"
 import PhoneMenuSheet from "@/components/session-v2/phone/PhoneMenuSheet.vue"
@@ -50,6 +51,7 @@ defineEmits(["stop"])
 
 const SIDE_ICONS = {
   canvas: "i-carbon-image",
+  file: "i-carbon-document",
   subagent: "i-carbon-bot",
   peek: "i-carbon-chat",
   drive: "i-carbon-task",
@@ -62,5 +64,9 @@ const ctx = useSessionV2()
 const t = useV2T()
 const sheet = computed(() => ctx.sheet.value)
 const side = computed(() => ctx.side.value)
-const sideTitle = computed(() => (side.value?.kind === "widget" ? dockPanelTitle(side.value.payload.id, () => t(`widget.${side.value.payload.id}.title`)) : t(`side.${side.value?.kind}.title`)))
+const sideTitle = computed(() => {
+  const { kind, payload } = side.value || {}
+  if (kind === "widget") return dockPanelTitle(payload.id, () => t(`widget.${payload.id}.title`))
+  return (kind === "file" && baseName(payload.path)) || t(`side.${kind}.title`)
+})
 </script>
