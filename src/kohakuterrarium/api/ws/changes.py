@@ -15,6 +15,7 @@ Wire format:
 import asyncio
 import hashlib
 import json
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -154,7 +155,11 @@ def _digest(value: Any) -> str:
 
 
 async def _fingerprint(caller: Caller, name: str) -> str:
-    """A short stand-in for what the kind's route answers now, errors included."""
+    """A short stand-in for what the kind's route answers now, refusals included.
+
+    A list that cannot be read never equals its last reading, so the page goes
+    back to asking the route on every beat.
+    """
     kind, session_id = _split(name)
     try:
         return await run_in_io_executor(_digest, await kind.read(caller, session_id))
@@ -162,7 +167,7 @@ async def _fingerprint(caller: Caller, name: str) -> str:
         return f"status:{exc.status_code}"
     except Exception as exc:
         logger.debug("Change check failed", kind=name, error=str(exc))
-        return f"error:{type(exc).__name__}"
+        return f"unread:{uuid.uuid4().hex}"
 
 
 @router.websocket("/ws/changes")

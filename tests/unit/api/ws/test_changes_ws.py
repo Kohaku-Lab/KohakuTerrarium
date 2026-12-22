@@ -134,8 +134,13 @@ class TestChanges:
             lists.values["one:g1"] = HTTPException(404, "gone")
             assert ws.receive_json() == {"type": "changed", "kinds": ["one:g1"]}
             assert ws.receive_json() == {"type": "alive"}
-            lists.values["one:g1"] = RuntimeError("worker gone")
-            assert ws.receive_json() == {"type": "changed", "kinds": ["one:g1"]}
+
+    def test_a_list_that_cannot_be_read_is_reported_until_it_can(self, client, lists):
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "fast")
+            lists.values["fast"] = RuntimeError("worker gone")
+            for _ in range(3):
+                assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
 
     def test_a_change_made_before_a_kind_is_added_again_is_not_lost(
         self, client, lists, monkeypatch
