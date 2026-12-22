@@ -159,7 +159,7 @@ def run_server_child(
             time.sleep(0.2)
         _join_server(server)
         return 0
-    except Exception as exc:
+    except (Exception, SystemExit) as exc:
         logger.exception("Desktop server startup failed")
         try:
             _publish_state(state_path, status="error", error=str(exc))

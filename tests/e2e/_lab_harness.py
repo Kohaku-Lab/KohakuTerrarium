@@ -23,7 +23,7 @@ This boots the **actual** ``kt serve --mode lab-host`` stack and **actual**
 The **only** seam is the LLM provider — in-process via
 :func:`install_scripted_llm` for :class:`RealLabWorker`; cross-process
 via the ``KT_TEST_LLM_SCRIPT`` env hook (read by
-:func:`kohakuterrarium.testing.subprocess_seam.maybe_install_test_llm_seam`)
+:mod:`kohakuterrarium.llm.scripted_model`)
 for :class:`RealLabSubprocessWorker`.  Everything else — transport,
 engine, session stores, the FastAPI app — is real.
 

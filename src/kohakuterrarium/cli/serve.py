@@ -13,6 +13,7 @@ from kohakuterrarium.cli._config_layers import (
     load_layered_config,
 )
 from kohakuterrarium.cli.version import get_git_info, get_package_version
+from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.serving.web import run_web_server
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.interpreter import python_command
@@ -39,6 +40,11 @@ def state_path() -> Path:
 def log_path() -> Path:
     """The background server's output."""
     return server_run_dir() / "web.log"
+
+
+def loopback_url(url: str) -> str:
+    """A server bound to every interface is reached on this machine's loopback."""
+    return url.replace("://0.0.0.0", "://127.0.0.1").replace("://:::", "://[::1]:")
 
 
 def _utc_now_iso() -> str:
@@ -313,6 +319,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
     runtime = _current_runtime()
     if runtime["alive"]:
         state = runtime["state"]
+        require_scripted_server(loopback_url(str(state.get("url", ""))))
         print("KohakuTerrarium web daemon is already running")
         if state.get("idle_exit"):
             print(
