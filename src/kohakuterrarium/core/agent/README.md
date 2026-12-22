@@ -46,6 +46,7 @@ agent/
 └── history/               conversation history
     ├── messages.py        AgentMessagesMixin    edit / regenerate / rewind
     ├── message_history.py replay and branch history
+    ├── beside.py          prepares a history change away from the event loop
     ├── raw_history.py     raw history protocol
     ├── selection.py       model / plugin selection tracking
     └── compact.py         AgentCompactMixin     compaction + resume state
