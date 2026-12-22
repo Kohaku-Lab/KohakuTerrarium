@@ -3,7 +3,7 @@
     <form class="shrink-0 flex flex-col gap-1.5 px-3 py-2" @submit.prevent="run">
       <div class="flex items-center gap-1.5 rounded-md border kt-v2-line px-2 focus-within:border-iolite">
         <span class="i-carbon-search text-warm-400 text-xs" />
-        <input ref="inputEl" v-model="query" :placeholder="t('widget.search.placeholder')" class="flex-1 min-w-0 bg-transparent py-1 text-[12px] text-warm-800 dark:text-warm-100 focus:outline-none" />
+        <input ref="inputEl" v-model="query" :placeholder="t('widget.search.placeholder')" class="flex-1 min-w-0 border-0 bg-transparent py-1 text-[12px] text-warm-800 dark:text-warm-100 focus:outline-none" />
         <span v-if="loading" class="i-carbon-circle-dash animate-spin text-warm-400 text-xs" />
       </div>
       <div class="flex items-center gap-1">
