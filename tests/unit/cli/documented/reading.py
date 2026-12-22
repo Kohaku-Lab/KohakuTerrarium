@@ -27,7 +27,6 @@ _END = re.compile(
 _REMARK = re.compile(r"""((?:"[^"]*"|'[^']*'|.)*?)(?=\s\#(?:\s|$)|$)""", re.DOTALL)
 _SPAN = re.compile(r"(?<!`)`([^`]+)`(?!`)")
 _COMMENT = re.compile(r"\s*(?:#+|//|\*)\s*")
-_MARKER_ALONE = re.compile(rf"\s*(?:<!--|#|//)\s*{MARKER}[^\n]*")
 
 
 @dataclass(frozen=True)
@@ -127,15 +126,16 @@ def commands(path: Path, text: str) -> Iterator[Command]:
             yield Command(path, start + 1, end + 1, program, words, True)
 
 
-def exempted(path: Path, text: str) -> list[tuple[int, range]]:
+def exempted(path: Path, text: str, marker: str = MARKER) -> list[tuple[int, range]]:
     """Each marker's line and the lines it exempts."""
+    alone = re.compile(rf"\s*(?:<!--|#|//)\s*{marker}[^\n]*")
     lines = text.splitlines()
     blocks = dict(_blocks(lines)) if path.suffix == ".md" else {}
     found = []
     for index, line in enumerate(lines):
-        if MARKER not in line:
+        if marker not in line:
             continue
-        first = index + 1 if _MARKER_ALONE.fullmatch(line) else index
+        first = index + 1 if alone.fullmatch(line) else index
         last = blocks.get(first, first)
         found.append((index + 1, range(first + 1, last + 2)))
     return found
