@@ -105,6 +105,7 @@ class TestRunTask:
         [
             (TurnResult(status="error", text="partial", error="boom"), 1, "boom"),
             (TurnResult(status="error"), 1, "error"),
+            (TurnResult(status="stopped", error="Stopped: again"), 1, "Stopped: again"),
             (TurnResult(status="timeout", text="partial"), 124, "timeout"),
         ],
     )

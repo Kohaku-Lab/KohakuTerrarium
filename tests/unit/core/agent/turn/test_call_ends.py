@@ -10,6 +10,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.modules.output.router.turn import TurnObserver
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -135,6 +136,8 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
         tmp_path, _always(name), *([plugin()] if plugin else []), native=native
     )
     agent.attach_session_store(store)
+    observer = TurnObserver()
+    agent.output_router.add_secondary(observer)
     if kind == "failed start":
 
         def refuse(config):
@@ -156,6 +159,7 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
                     break
                 await asyncio.sleep(0.01)
             assert [e["error"] for e in stops] == [line]
+            assert observer.outcome == "stopped"
             assert len(agent.llm.call_log) == LIMIT
             assert agent.is_running
             assert not agent.controller.has_pending_events()
@@ -165,6 +169,7 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
             agent.llm.plan = lambda number: []
             again = await agent.run("and now?", timeout=20)
             assert again.ok and again.text == "answered"
+            assert observer.outcome == "completed"
             assert agent.llm.call_log[-1][-1]["content"].endswith("and now?")
             assert reason in str(agent.llm.call_log[-1])
     finally:
