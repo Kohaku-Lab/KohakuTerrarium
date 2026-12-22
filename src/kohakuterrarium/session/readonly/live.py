@@ -8,6 +8,7 @@ from functools import cached_property
 from typing import Any, TypeVar
 
 from kohakuterrarium.session.errors import EventRowsRemovedError, SessionViewClosedError
+from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.read import EventReadMixin
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
@@ -62,8 +63,9 @@ class LiveReadView(EventReadMixin):
     def _names(self) -> list[str]:
         return [key_text(key) for key in self._keys]
 
-    def _event_key_names(self) -> list[str]:
-        return self._names
+    def event_namespaces(self) -> list[str]:
+        """Every namespace that had recorded events at that moment, in key order."""
+        return discover_namespaces(self._names)
 
     @cached_property
     def _sorted_keys(self) -> list[bytes]:
