@@ -11,8 +11,10 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.protocols import LabNotifier
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import SessionEventTee
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.session.autosession import MintedSession
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -78,8 +80,12 @@ class WorkerSessionAttacher:
         self._graph_tees[graph_id] = tee
         self._graph_refs.setdefault(graph_id, set())
 
-    def attach(self, creature_id: str) -> None:
-        """Attach a creature to its graph's shared store and event tee."""
+    async def attach(self, creature_id: str) -> None:
+        """Attach a creature to its graph's shared store and event tee.
+
+        A new store opens on a thread. Raises ``KeyError`` when the creature
+        is removed meanwhile.
+        """
         try:
             creature = self._engine.get_creature(creature_id)
         except KeyError:
@@ -89,21 +95,53 @@ class WorkerSessionAttacher:
             )
             return
 
-        graph_id = creature.graph_id
-        # Workers lack Studio's session lifecycle, so reproduce its graph-store
-        # bookkeeping while reusing any store already attached by the engine.
-        store = self._engine._session_stores.get(graph_id)
-        # Populate metadata before publishing a new store: publication installs
-        # the tee, which immediately snapshots metadata for the controller mirror.
-        if store is None:
-            path = self._session_dir / f"{graph_id}.kohakutr"
-            store = SessionStore(str(path), writer_lock=True)
-            # Initialize metadata here because no Studio lifecycle runs on workers.
-            self._ensure_store_meta(store, graph_id, creature)
-            self._engine._session_stores[graph_id] = store
-        else:
+        minted: MintedSession | None = None
+        opened_for = ""
+        try:
+            # A merge while the file opens can bring a store or another graph id.
+            while (
+                graph_id := creature.graph_id
+            ) not in self._engine._session_stores and opened_for != graph_id:
+                if minted is not None:
+                    stale, minted = minted, None
+                    await stale.discard()
+                opened_for = graph_id
+                minted = await self._open_store(graph_id, creature)
+            if self._engine._creatures.get(creature_id) is not creature:
+                raise KeyError(f"creature {creature_id!r} was removed")
+            store = self._engine._session_stores.get(graph_id)
+            if store is None:
+                if minted.created:
+                    creature.created_session = str(minted.store.path)
+                store, minted = minted.store, None
+                # Publication installs the tee, which snapshots the metadata.
+                self._engine._session_stores[graph_id] = store
+            else:
+                self._ensure_store_meta(store, graph_id, creature)
+            self._bind(creature, graph_id, store)
+        finally:
+            if minted is not None:
+                await minted.discard()
 
-            self._ensure_store_meta(store, graph_id, creature)
+    async def _open_store(self, graph_id: str, creature) -> MintedSession:
+        """Open the graph's store with its metadata written, on a thread."""
+        path = self._session_dir / f"{graph_id}.kohakutr"
+        created = not path.exists()
+
+        def opener() -> SessionStore:
+            store = SessionStore(str(path), writer_lock=True)
+            try:
+                self._ensure_store_meta(store, graph_id, creature)
+            except BaseException:
+                store.close(update_status=False)
+                raise
+            return store
+
+        return MintedSession(await open_owned_store(opener), created, None)
+
+    def _bind(self, creature, graph_id: str, store: SessionStore) -> None:
+        """Point the creature at ``store`` and count it for the graph's tee."""
+        creature_id = creature.creature_id
         try:
             creature.agent.attach_session_store(store)
         except Exception:  # pragma: no cover - defensive

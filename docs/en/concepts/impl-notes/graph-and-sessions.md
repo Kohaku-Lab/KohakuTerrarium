@@ -162,7 +162,8 @@ destination store's own thread before the graph changes:
 Until step 3 the sources stay the only authority. A cancelled or failed copy
 and a shutdown leave the graph as it was. A crash during step 2 leaves the
 sources plus a `.copy.partial` file; a crash after the rename leaves the sources
-plus a full copy without a session identity. A merge into the kept graph's
+plus a full copy without a session identity. The first session an engine opens
+clears its session directory of `.copy.partial` files whose writer lock is free. A merge into the kept graph's
 own file adds the other session's rows to it early; a repeated merge
 recognises them instead of adding them again.
 

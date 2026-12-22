@@ -596,3 +596,19 @@ class TestStoresOpenAndCloseOffTheLoop:
             assert bob.agent.session_store is store
             assert sorted(store.meta["agents"]) == ["alice", "bob"]
             assert not (tmp_path / "bob.kohakutr").exists()
+
+
+async def test_a_failed_start_keeps_a_file_it_cannot_read(tmp_path, monkeypatch):
+    path = tmp_path / "new.kohakutr"
+    engine = Terrarium()
+    store = SessionStore(path, writer_lock=True)
+    engine._session_stores["gone"] = store
+
+    def unreadable(_store):
+        raise OSError("disk error")
+
+    monkeypatch.setattr(SessionStore, "discover_agents_from_events", unreadable)
+    await autosession.end_failed_session(engine, "gone", [str(path)], ["new"])
+    assert path.exists() and not engine._session_stores
+    # The lock is free again.
+    SessionStore(path, writer_lock=True).close()

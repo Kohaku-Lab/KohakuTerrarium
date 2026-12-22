@@ -127,6 +127,8 @@ class Creature:
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
+    # The session file that was created when this creature was added, if any.
+    created_session: str | None = None
 
     # Internal queue for chat() output streaming.  Created lazily so
     # the dataclass stays trivially constructible.

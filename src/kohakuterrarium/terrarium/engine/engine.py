@@ -138,6 +138,8 @@ class Terrarium:
         self._prepared_copies: PreparedCopies | None = None
         # Closers of the stores a merge or split replaced.
         self._retired_stores: list[Callable[[], None]] = []
+        # Unfinished copies of an earlier run are removed from the session dir once.
+        self._session_dir_swept = False
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
@@ -793,7 +795,16 @@ class Terrarium:
         """Start a (previously-added) creature whose lifecycle was
         deferred via ``add_creature(..., start=False)``."""
         c = self._creature(creature)
+        was_running = c.is_running
         await c.start()
+        if not was_running:
+            self._emit(
+                EngineEvent(
+                    kind=EventKind.CREATURE_STARTED,
+                    creature_id=c.creature_id,
+                    graph_id=c.graph_id,
+                )
+            )
         # Re-arm Drive reconciliation behind the restoration barrier.
         if self._drive_runtime is not None:
             self._drive_runtime.schedule_reconcile(c)
