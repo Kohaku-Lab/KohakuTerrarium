@@ -22,6 +22,7 @@ import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
 import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
+import { installElementLocale } from "@/utils/elementLocale"
 import { loadView, prefetchViews } from "@/utils/lazyView"
 import { watchPageVersion } from "@/utils/pageVersion/pageVersion"
 import { watchTyping } from "@/utils/pageVersion/unsavedWork"
@@ -110,6 +111,7 @@ async function bootstrap() {
   )
 
   app.use(pinia)
+  installElementLocale(app)
   installChatLabels(app, (key) => useI18n().t(key))
   app.use(router)
 
