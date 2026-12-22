@@ -264,6 +264,67 @@ describe("useTranscriptViewport across a session switch", () => {
   })
 })
 
+describe("useTranscriptViewport and content that loads late", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function open() {
+    const observed = new Map()
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback) {
+          this.callback = callback
+        }
+        observe(el) {
+          observed.set(el, this.callback)
+        }
+        disconnect() {}
+      },
+    )
+    const el = document.createElement("div")
+    const content = el.appendChild(document.createElement("div"))
+    let height = 2000
+    Object.defineProperty(el, "scrollHeight", { get: () => height })
+    Object.defineProperty(el, "clientHeight", { value: 400 })
+    const s = setup()
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 6; i += 1) await settle()
+    const grow = async (px) => {
+      height += px
+      observed.get(content)()
+      await settle()
+    }
+    return { s, el, content, grow }
+  }
+
+  it("keeps a reader at the end there when a chart gets its data", async () => {
+    const { s, el, grow } = await open()
+    await grow(900)
+    expect(el.scrollTop).toBe(2900)
+    s.wrapper.unmount()
+  })
+
+  it("leaves the view alone for a reader above, and for what a click opened", async () => {
+    const { s, el, content, grow } = await open()
+    content.click()
+    await grow(300)
+    expect(el.scrollTop).toBe(2000)
+    s.viewport.followAfterSend()
+    await settle()
+    expect(el.scrollTop).toBe(2300)
+    for (let i = 0; i < 6; i += 1) await settle()
+    await grow(100)
+    expect(el.scrollTop).toBe(2400)
+
+    el.scrollTop = 700
+    s.viewport.handlers.onScroll()
+    await settle()
+    await grow(900)
+    expect(el.scrollTop).toBe(700)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport width changes", () => {
   function watchedViewport(rect) {
     const callbacks = []

@@ -490,6 +490,27 @@ describe("continuous expansion", () => {
     expander.dispose()
   })
 
+  it("loads for a reader who reached the top while a page was being read ahead", async () => {
+    let runIdle
+    let readAhead
+    const expand = vi.fn((step, { idle }) => {
+      if (idle) return new Promise((resolve) => (readAhead = () => resolve(false)))
+      viewport.scrollTop = 900
+      return true
+    })
+    const expander = create({ expand, scheduleIdle: (callback) => ((runIdle = callback), 1) })
+    viewport.scrollTop = 900
+    expander.scheduleIdleExpand()
+    runIdle()
+    viewport.scrollTop = 0
+    // The last scroll event of the gesture; at the very top no other follows.
+    expect(expander.maybeExpandAtTop(0)).toBe(false)
+    readAhead()
+    await flushPromises()
+    expect(expand.mock.calls.map(([, { idle }]) => idle)).toEqual([true, false])
+    expander.dispose()
+  })
+
   it("asks again a few times, with a pause, for a batch the history refused", async () => {
     vi.useFakeTimers()
     const expand = vi.fn(() => false)
@@ -514,6 +535,7 @@ describe("continuous expansion", () => {
       onError: (error) => seen.push(error.message),
       scheduleIdle: (callback) => ((runIdle = callback), 1),
     })
+    viewport.scrollTop = 900
     expander.scheduleIdleExpand()
     runIdle()
     await flushPromises()

@@ -307,7 +307,11 @@ export function createChatHistoryExpander({
     idleHandle = scheduleIdle(() => {
       idleHandle = null
       if (disposed || !canExpand()) return
-      runExpand(autoStep, { idle: true })
+      runExpand(autoStep, { idle: true }).then(() => {
+        // A scroll during the read was refused, and at the very top no other event follows it.
+        const top = continuous ? getViewportEl()?.scrollTop : null
+        if (typeof top === "number") maybeExpandAtTop(top)
+      })
     })
   }
 

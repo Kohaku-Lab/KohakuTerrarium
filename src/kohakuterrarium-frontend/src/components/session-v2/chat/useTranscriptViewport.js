@@ -220,6 +220,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
    */
   function goToTail(el) {
     cancelTailFrame()
+    followGrowth = true
     let still = 0
     let frames = 0
     let at = 0
@@ -244,6 +245,33 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     }
     go()
     tailFrame = requestAnimationFrame(check)
+  }
+
+  // A picture or data file that loads late makes the rows taller with no new message: a reader at
+  // the end stays there. What the reader opens with a click or key does not move the view.
+  let growthObserver = null
+  let growthViewport = null
+  let followGrowth = true
+  const pauseGrowthFollow = () => (followGrowth = false)
+  function observeGrowth(viewport) {
+    stopGrowthObserver()
+    const content = viewport.firstElementChild
+    if (typeof ResizeObserver === "undefined" || !content) return
+    growthObserver = new ResizeObserver(() => {
+      if (!shown || !followGrowth || tailFrame !== null) return
+      if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
+    })
+    growthObserver.observe(content)
+    growthViewport = viewport
+    viewport.addEventListener("click", pauseGrowthFollow, true)
+    viewport.addEventListener("keydown", pauseGrowthFollow, true)
+  }
+  function stopGrowthObserver() {
+    growthObserver?.disconnect()
+    growthObserver = null
+    growthViewport?.removeEventListener("click", pauseGrowthFollow, true)
+    growthViewport?.removeEventListener("keydown", pauseGrowthFollow, true)
+    growthViewport = null
   }
 
   // A width change reflows the text: stay on the tail, or keep the same line at the top.
@@ -354,6 +382,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         if (isNearBottom.value) {
           leaveHistory()
           scrollScheduler.resume()
+          followGrowth = true
         } else if (el && scrolledUp) {
           historyExpander.maybeExpandAtTop(el.scrollTop)
         }
@@ -379,6 +408,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       viewportEl.value = viewport
       viewport.classList.add("chat-messages-viewport")
       observeWidth(viewport)
+      observeGrowth(viewport)
       nextTick(() => {
         if (viewportEl.value !== viewport) return
         forceScrollOnNextUpdate.value = !restorePosition()
@@ -394,6 +424,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     viewportEl.value = null
     widthObserver?.disconnect()
     widthObserver = null
+    stopGrowthObserver()
     readingAnchor = null
     if (scrollFrame !== null) {
       cancelAnimationFrame(scrollFrame)
@@ -541,6 +572,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     scrollScheduler.dispose()
     historyExpander.dispose()
     widthObserver?.disconnect()
+    stopGrowthObserver()
     cancelTailFrame()
     if (scrollFrame !== null) cancelAnimationFrame(scrollFrame)
   })
