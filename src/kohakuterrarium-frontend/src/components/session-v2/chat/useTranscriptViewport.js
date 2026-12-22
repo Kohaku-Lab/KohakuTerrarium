@@ -384,7 +384,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     { flush: "post" },
   )
 
-  // After the user sends: return to the tail and follow the reply.
+  // After the user sends or asks for the latest: return to the tail and follow the reply.
   function followAfterSend() {
     isNearBottom.value = true
     leaveHistory()
@@ -442,6 +442,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
 
   return {
     viewportEl,
+    isNearBottom,
     messages,
     processing,
     windowMessages,

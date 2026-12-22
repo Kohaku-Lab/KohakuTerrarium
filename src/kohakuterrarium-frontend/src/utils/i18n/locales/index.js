@@ -1,4 +1,5 @@
 import overlays from "./overlays"
+import chatView from "./chatView"
 import density from "./density"
 import interactions from "./interactions"
 import en from "./en"
@@ -28,6 +29,7 @@ export const messages = {
   en: {
     ...en,
     ...overlays.en,
+    ...chatView.en,
     ...density.en,
     ...interactions.en,
     ...media.en,
@@ -46,6 +48,7 @@ export const messages = {
   "zh-TW": {
     ...zhTW,
     ...overlays["zh-TW"],
+    ...chatView["zh-TW"],
     ...density["zh-TW"],
     ...interactions["zh-TW"],
     ...media["zh-TW"],
@@ -64,6 +67,7 @@ export const messages = {
   "zh-CN": {
     ...zhCN,
     ...overlays["zh-CN"],
+    ...chatView["zh-CN"],
     ...density["zh-CN"],
     ...interactions["zh-CN"],
     ...media["zh-CN"],
@@ -82,6 +86,7 @@ export const messages = {
   ja: {
     ...ja,
     ...overlays.ja,
+    ...chatView.ja,
     ...density.ja,
     ...interactions.ja,
     ...settingsModules.ja,
@@ -92,6 +97,7 @@ export const messages = {
   de: {
     ...de,
     ...overlays.de,
+    ...chatView.de,
     ...density.de,
     ...interactions.de,
     ...settingsModules.de,
@@ -102,6 +108,7 @@ export const messages = {
   ko: {
     ...ko,
     ...overlays.ko,
+    ...chatView.ko,
     ...density.ko,
     ...interactions.ko,
     ...settingsModules.ko,

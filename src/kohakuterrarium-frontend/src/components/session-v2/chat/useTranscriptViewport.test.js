@@ -105,6 +105,34 @@ describe("useTranscriptViewport in a cached column", () => {
   })
 })
 
+describe("useTranscriptViewport and the way back to the latest message", () => {
+  it("reports a reader above the tail, and follows again once asked for the latest", async () => {
+    const s = setup()
+    const el = fakeViewport()
+    s.viewport.handlers.onViewportReady(el)
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    el.scrollTop = 300
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(false)
+
+    s.chat.messagesByTab.lead.push({ id: 2, role: "assistant", content: "more" })
+    el.scrollHeight = 2400
+    await settle()
+    expect(el.scrollTop).toBe(300)
+
+    s.viewport.followAfterSend()
+    await settle()
+    expect(el.scrollTop).toBe(2400)
+    s.chat.messagesByTab.lead.push({ id: 3, role: "assistant", content: "and more" })
+    el.scrollHeight = 2800
+    await settle()
+    expect(el.scrollTop).toBe(2800)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport across a session switch", () => {
   const message = (i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m ${i}` })
 

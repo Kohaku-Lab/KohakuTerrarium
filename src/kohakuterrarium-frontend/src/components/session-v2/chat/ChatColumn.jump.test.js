@@ -1,0 +1,91 @@
+import { flushPromises, shallowMount } from "@vue/test-utils"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { reactive, ref, shallowRef } from "vue"
+
+const state = vi.hoisted(() => ({ ctx: null, composer: null, viewport: null }))
+vi.mock("@/components/session-v2/model/sessionContext", () => ({ useSessionV2: () => state.ctx }))
+vi.mock("@/components/session-v2/chat/useComposerSend", () => ({
+  useComposerSend: () => state.composer,
+}))
+vi.mock("@/components/session-v2/chat/useTranscriptViewport", () => ({
+  useTranscriptViewport: () => state.viewport,
+}))
+vi.mock("@/components/session-v2/chat/useBottomFootprint", () => ({
+  useBottomFootprint: () => ({}),
+}))
+vi.mock("@/components/session-v2/model/v2Strings", () => ({ useV2T: () => (key) => key }))
+vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+
+import ChatColumn from "./ChatColumn.vue"
+
+let wrapper
+const button = () => wrapper.find('[data-test="jump-to-latest"]')
+
+function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) {
+  state.composer = { inputText: ref(""), composerEl: ref(null), sideConversation: {} }
+  state.ctx = {
+    chat: reactive({
+      activeTab: "alice",
+      _instanceId: "session",
+      _historyLoaded: true,
+      tokenUsage: {},
+      historyPageByTab: { alice: page },
+      ensureVisibleHistory: vi.fn(),
+      refreshHistoryHead: vi.fn(async () => ({ applied: true })),
+      runningJobCountForTab: () => 0,
+    }),
+    instance: ref({ id: "session" }),
+    focused: ref(true),
+    column: { actions: shallowRef(null), attachments: ref([]), scrollPositions: new Map() },
+  }
+  state.viewport = {
+    messages: ref(messages),
+    windowMessages: ref(messages),
+    windowStart: ref(0),
+    hasOlderHistory: ref(false),
+    processing: ref(false),
+    isNearBottom: ref(nearBottom),
+    handlers: {},
+    detach: vi.fn(),
+    followAfterSend: vi.fn(),
+  }
+  wrapper = shallowMount(ChatColumn, {
+    global: { stubs: { JumpToLatest: false, Transition: true } },
+  })
+}
+
+beforeEach(() => (wrapper = null))
+afterEach(() => wrapper?.unmount())
+
+describe("ChatColumn jump to latest", () => {
+  it("shows only while the reader is above the newest message", async () => {
+    show({ nearBottom: true })
+    expect(button().exists()).toBe(false)
+    state.viewport.isNearBottom.value = false
+    await wrapper.vm.$nextTick()
+    expect(button().exists()).toBe(true)
+  })
+
+  it("is absent in an empty conversation", () => {
+    show({ messages: [] })
+    expect(button().exists()).toBe(false)
+  })
+
+  it("goes to the tail and follows it", async () => {
+    show()
+    await button().trigger("click")
+    await flushPromises()
+    expect(state.viewport.followAfterSend).toHaveBeenCalledOnce()
+    expect(state.ctx.chat.refreshHistoryHead).not.toHaveBeenCalled()
+  })
+
+  it("loads the newest page first when the shown history ends before it", async () => {
+    show({ page: { hasNewer: true } })
+    const order = []
+    state.ctx.chat.refreshHistoryHead.mockImplementation(async () => order.push("load"))
+    state.viewport.followAfterSend.mockImplementation(() => order.push("scroll"))
+    await button().trigger("click")
+    await flushPromises()
+    expect(order).toEqual(["load", "scroll"])
+  })
+})
