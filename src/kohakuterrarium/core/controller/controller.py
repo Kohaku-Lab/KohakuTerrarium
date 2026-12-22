@@ -51,7 +51,11 @@ from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.errors import InvalidRequestError, ResponseStreamError
+from kohakuterrarium.errors import (
+    InvalidRequestError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -448,7 +452,7 @@ class Controller:
                         assistant_content += chunk
                         if chunk:
                             yield TextEvent(text=chunk)
-            except ResponseStreamError as exc:
+            except (ResponseStreamError, UnusableResponseError) as exc:
                 await record_incomplete_assistant(self, assistant_content, exc)
                 raise
         self._log_token_usage()
@@ -601,7 +605,7 @@ class Controller:
                                 yield result_event
                             else:
                                 yield event
-            except ResponseStreamError as exc:
+            except (ResponseStreamError, UnusableResponseError) as exc:
                 for event in self._parser.flush():
                     if isinstance(event, TextEvent):
                         yield event

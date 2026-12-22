@@ -466,7 +466,8 @@ async def test_terminal_response_preserves_structured_reason(provider, kind):
             else {"incomplete_details": {"reason": "max_output_tokens"}}
         ),
     )
-    connection.scripts = [[Ev(type="response.created"), event]]
+    text = Ev(type="response.output_text.delta", delta="half")
+    connection.scripts = [[Ev(type="response.created"), text, event]]
     with pytest.raises(ResponsesWSError) as caught:
         _ = [chunk async for chunk in provider.chat(MESSAGES)]
     assert caught.value.raw_event is event

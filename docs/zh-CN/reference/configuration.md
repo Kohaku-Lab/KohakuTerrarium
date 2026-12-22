@@ -155,7 +155,9 @@ Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂就带有 `extra_body.cach
 - Opus 4.7、Sonnet 5、Haiku 5.5 及之后的版本，以及 Fable 和 Mythos，不会收到 `temperature`、`top_p`、`top_k`。
 - 模型不接受的 `thinking.type` 会改以 `adaptive` 发送。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 无法关闭 thinking（`disabled`、`between_tools`）；没有设置 `output_config.effort` 时，effort 会改为 `low`。Preset 本身会设置它，所以请同时选择 `@reasoning=low`。
 
-以下情况会让该轮以 `UnusableResponseError` 结束：Claude 的安全机制拒绝请求、输出始终不符合通过 `extra_body` 设置的 schema，或整个输出上限都用在 thinking 上。这类响应里的工具调用一律不会执行。被拒绝的请求再发一次通常还是会被拒绝，请编辑消息或改用其他模型。
+无论使用哪个 provider，只要模型或内容过滤器拒绝请求，或整个输出上限都用在 thinking 上，该轮就会以 `UnusableResponseError` 结束。使用 Claude 时，输出始终不符合通过 `extra_body` 设置的 schema 也是如此。这类响应里的原生工具调用一律不会执行，请求也不会重发。被拒绝的请求再发一次通常还是会被拒绝，请编辑消息或改用其他模型。除了原生 Anthropic provider，在拒绝之前已收到的文字会保留在对话中。使用文本 `tool_format` 时，在那之前已完整输出的调用已经开始执行。
+
+只有文档中列明的值才算拒绝：`finish_reason: content_filter`、`refusal` 消息或内容部分、Responses 的 `incomplete` 状态且原因为 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策类错误码。`finish_reason` 未知的回答会照常使用。
 
 ### Input
 

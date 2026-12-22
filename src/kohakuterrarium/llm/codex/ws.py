@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
 
@@ -51,6 +52,7 @@ class CodexWSMixin:
         self._ws_session = None
         self._ws_headers = {}
         self._reasoning = ResponsesReasoningCollector()
+        self._outcome = ResponsesOutcome()
 
     async def close(self) -> None:
         """Close the WebSocket session and the SDK client unless a fork borrows it."""
