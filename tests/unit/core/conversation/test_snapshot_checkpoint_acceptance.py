@@ -713,3 +713,126 @@ def test_mid_turn_batch_delivery_is_recognised() -> None:
     assert delivered_jobs([batch, mixed]) == {"bg", "other", "late"}
     # A message the user typed is never read as a tool delivery.
     assert result_identities(typed) == set()
+
+
+def _round(eid: int, call: str, *, result: bool = True, parent=None) -> list[dict]:
+    """Events of one native round: start, text, call, reply, and maybe the result."""
+    message = _reply(call)
+    events = [
+        _event(eid, "assistant_round_start", 1),
+        _event(eid + 1, "text_chunk", 1, content=f"step {call}"),
+        _event(eid + 2, "tool_call", 1, call_id=call, tool_call_id=call, name="t"),
+        _event(
+            eid + 3, "assistant_message", 1, round_start_event_id=eid, message=message
+        ),
+    ]
+    if result:
+        output = {"call_id": call, "tool_call_id": call, "name": "t"}
+        events.append(_event(eid + 4, "tool_result", 1, output=f"out {call}", **output))
+    return events
+
+
+def _reply(call: str) -> dict:
+    function = {"name": "t", "arguments": "{}"}
+    calls = [{"id": call, "type": "function", "function": function}]
+    return {"role": "assistant", "content": f"step {call}", "tool_calls": calls}
+
+
+def _result(call: str) -> dict:
+    return {
+        "role": "tool",
+        "content": f"out {call}",
+        "tool_call_id": call,
+        "name": "t",
+        "metadata": {"tool_result_phase": "final", "job_id": call},
+    }
+
+
+@pytest.mark.parametrize(
+    ("watermark", "saved"),
+    [
+        # The compaction ran between two rounds.
+        (15, ["b"]),
+        # It landed while round "c" streamed: the reply is not in it yet.
+        (17, ["b"]),
+        # The reply is in the checkpoint, its event was still queued.
+        (18, ["b", "c"]),
+        # The summary covers every finished round.
+        (15, []),
+    ],
+)
+def test_checkpoint_saved_mid_turn_keeps_its_summary(store, watermark, saved):
+    events = [_event(1, "user_message", 1, content="go")]
+    for eid, call in ((6, "a"), (11, "b"), (16, "c"), (21, "d")):
+        events += _round(eid, call)
+    messages = [_SUMMARY, _user("go", 1)]
+    for call in saved:
+        messages += [_reply(call), _result(call)]
+    if watermark == 18:
+        messages.pop()
+    store.save_branch_snapshot(
+        "alice",
+        copy.deepcopy(messages),
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=watermark,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    assert prepared is not None
+    calls = [
+        call["id"] for m in prepared["messages"] for call in m.get("tool_calls") or []
+    ]
+    results = [m["tool_call_id"] for m in prepared["messages"] if m["role"] == "tool"]
+    assert calls == results == (["b", "c", "d"] if saved else ["c", "d"])
+    assert prepared["messages"][:2] == messages[:2]
+
+
+def test_mid_turn_checkpoint_without_round_starts_is_replayed(store):
+    events = [
+        _event(1, "user_message", 1, content="go"),
+        _event(2, "text", 1, content="first"),
+        _event(3, "text", 1, content="second"),
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        [_SUMMARY, _user("go", 1)],
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=2,
+    )
+    assert _prepare(store, events, {1: 1}) is None
+
+
+@pytest.mark.parametrize("finished", [True, False])
+def test_repeated_replies_do_not_move_the_cut(store, finished):
+    """Text-format rounds carry no call ids, so equal replies look alike."""
+    reply = {"role": "assistant", "content": "again"}
+    feedback = {"kind": "tool_results", "turn_index": 1, "branch_id": 1}
+    events = [_event(1, "user_message", 1, content="go")]
+    for eid in (2, 5, 8):
+        events += [
+            _event(eid, "assistant_round_start", 1),
+            _event(eid + 1, "text_chunk", 1, content="again"),
+            _event(
+                eid + 2, "assistant_message", 1, round_start_event_id=eid, message=reply
+            ),
+        ]
+    results = [
+        {"role": "user", "content": f"result {n}", "metadata": dict(feedback)}
+        for n in (1, 2)
+    ]
+    messages = [_SUMMARY, _user("go", 1), reply, results[0]]
+    if finished:
+        messages += [reply, results[1]]
+    store.save_branch_snapshot(
+        "alice",
+        copy.deepcopy(messages),
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=7 if finished else 6,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    contents = [m["content"] for m in prepared["messages"]]
+    assert contents[:4] == [_SUMMARY["content"], "go", "again", "result 1"]
+    assert contents.count("again") == 3
