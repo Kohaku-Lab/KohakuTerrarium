@@ -96,7 +96,7 @@ def mint_store(
         path = coerce_fs_path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    _sweep_session_dir(engine)
+    sweep_session_dir(engine)
     store = SessionStore(path, writer_lock=True)
     try:
         existing = store.load_meta()
@@ -123,9 +123,14 @@ def mint_store(
     return store
 
 
-def _sweep_session_dir(engine: "Terrarium") -> None:
-    """Remove unfinished copies from the engine's session dir, once per engine."""
-    directory = getattr(engine, "_session_dir", None)
+def sweep_session_dir(engine: "Terrarium") -> None:
+    """Remove unfinished copies from the engine's session dir, once per engine.
+
+    That is the split directory for an engine that has only one.
+    """
+    directory = getattr(engine, "_session_dir", None) or getattr(
+        engine, "_split_dir", None
+    )
     if directory is None or getattr(engine, "_session_dir_swept", False):
         return
     engine._session_dir_swept = True

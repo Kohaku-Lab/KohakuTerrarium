@@ -14,7 +14,10 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import SessionEventTee
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.session.autosession import MintedSession
+from kohakuterrarium.terrarium.session.autosession import (
+    MintedSession,
+    sweep_session_dir,
+)
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -49,6 +52,8 @@ class WorkerSessionAttacher:
         # duplicate subscriptions and identify when the shared tee can close.
         self._graph_tees: dict[str, SessionEventTee] = {}
         self._graph_refs: dict[str, set[str]] = {}
+        # Where a split puts new files when the engine has no session dir.
+        engine._split_dir = self._session_dir
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()
@@ -129,6 +134,7 @@ class WorkerSessionAttacher:
         created = not path.exists()
 
         def opener() -> SessionStore:
+            sweep_session_dir(self._engine)
             store = SessionStore(str(path), writer_lock=True)
             try:
                 self._ensure_store_meta(store, graph_id, creature)
