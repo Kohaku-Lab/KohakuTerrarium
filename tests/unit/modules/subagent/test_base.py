@@ -105,6 +105,22 @@ class TestBasicRun:
         assert result.metadata["tools_used"] == ["echo"]
         assert result.turns == 2
 
+    async def test_list_argument_of_a_text_call_arrives_as_a_list(self):
+        class _RowsTool(_EchoTool):
+            def get_parameters_schema(self):
+                return {"type": "object", "properties": {"rows": {"type": "array"}}}
+
+        echo = _RowsTool()
+        llm = ScriptedLLM([_bracket_call("echo", rows="[1, 2]"), "Done."])
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
+            _registry(echo),
+            llm,
+            tool_format="bracket",
+        )
+        await sa.run("add the rows")
+        assert echo.calls == [{"rows": [1, 2]}]
+
     async def test_failing_tool_still_completes_run(self):
         # A tool returning an error result does NOT crash the run — the
         # error is fed back to the model as a tool result.

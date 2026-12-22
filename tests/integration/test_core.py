@@ -253,11 +253,21 @@ class _EchoTool(BaseTool):
     def execution_mode(self) -> ExecutionMode:
         return ExecutionMode.DIRECT
 
+    def get_parameters_schema(self):
+        return {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string"},
+                "rows": {"type": "array", "items": {"type": "integer"}},
+            },
+        }
+
     async def _execute(self, args, **kwargs):
         self.calls += 1
         if self.agent is not None:
             self.turn_input_ids.append(self.agent.turn_input_ids)
-        return ToolResult(output=f"echoed:{args.get('content', '')}")
+        total = f" sum:{sum(args['rows'])}" if "rows" in args else ""
+        return ToolResult(output=f"echoed:{args.get('content', '')}{total}")
 
 
 class _SlowBackgroundTool(BaseTool):
@@ -1659,7 +1669,7 @@ class TestCoreIntegration:
                     ScriptEntry("noticed the block", match="is not allowed here"),
                     # Turn 5: TWO direct tools in one round — parallel exec.
                     ScriptEntry(
-                        "[/echo]left[echo/] and [/echo]right[echo/]",
+                        "[/echo]left[echo/] and " "[/echo]@@rows=[1, 2]\nright[echo/]",
                         match="run two echoes",
                     ),
                     ScriptEntry("both echoes done", match="echoed:left"),
@@ -1777,7 +1787,7 @@ class TestCoreIntegration:
             # Both parallel echoes executed — the rewrite plugin still
             # appended its marker to each.
             assert "echoed:left-rewritten" in convo5
-            assert "echoed:right-rewritten" in convo5
+            assert "echoed:right-rewritten sum:3" in convo5
             # Two echo jobs ran this turn; turn 1's was the only prior one.
             echo_jobs_after = [
                 j
