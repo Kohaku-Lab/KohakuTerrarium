@@ -70,6 +70,18 @@ def cluster_groups(service: "TerrariumService") -> dict[str, set[str]]:
     return groups
 
 
+def session_scope(service: "TerrariumService", session_id: str) -> set[str]:
+    """Return every graph id that belongs to one session.
+
+    Members on other workers keep their own graph ids, so a cluster's scope holds
+    all of them. A session outside any cluster is only itself.
+    """
+    for members in cluster_groups(service).values():
+        if session_id in members:
+            return set(members)
+    return {session_id}
+
+
 def fold_clusters(
     engine_graphs: list[dict[str, Any]],
     cluster_links: set[frozenset[tuple[str, str]]],
@@ -224,4 +236,4 @@ def _build_cluster_entry(
     return cluster_entry
 
 
-__all__ = ["cluster_groups", "fold_clusters"]
+__all__ = ["cluster_groups", "fold_clusters", "session_scope"]

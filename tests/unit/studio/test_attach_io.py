@@ -934,7 +934,7 @@ class TestAttachIoRemoteFallback:
     async def test_remote_creature_dispatched(self, monkeypatch):
         t = await TestTerrariumBuilder().build()
         svc = LocalTerrariumService(t)
-        # Override service to make get_creature_info return a fake info.
+        # The service lists a creature that its own engine does not hold.
         from kohakuterrarium.terrarium.service.service import CreatureInfo
 
         info = CreatureInfo(
@@ -948,10 +948,10 @@ class TestAttachIoRemoteFallback:
             send_channels=(),
         )
 
-        async def _info(cid):
-            return info
+        async def _roster():
+            return [info]
 
-        svc.get_creature_info = _info
+        svc.list_creatures = _roster
         called = []
 
         async def _attach_remote(ws, svc, info, sid):
