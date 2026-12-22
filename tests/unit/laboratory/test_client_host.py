@@ -13,7 +13,9 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     AuthFailedError,
     ClientConnector,
+    RequestAbortedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import (
@@ -151,6 +153,67 @@ class TestAppMessaging:
                     type="ping",
                     timeout=0.2,
                 )
+        finally:
+            await client.stop()
+            await host.stop()
+
+    @pytest.mark.parametrize("asker", ["client", "host"])
+    async def test_a_missing_service_is_answered_at_once(self, _reset_inproc, asker):
+        host = await _start_host(port=15)
+        client = await _start_client(name="w", port=15)
+        a, b, b_id = (
+            (client, host, "_host") if asker == "client" else (host, client, "w")
+        )
+        seen = []
+
+        async def demo(msg):
+            seen.append(msg.type)
+            if msg.type == "ping":
+                return {"pong": True}
+            return {"error": {"kind": "unknown_type", "message": msg.type}}
+
+        def ask(type_):
+            return a.request(to_node=b_id, namespace="demo", type=type_, timeout=5.0)
+
+        try:
+            for _ in range(3):
+                with pytest.raises(ServiceNotAvailableError) as refused:
+                    await asyncio.wait_for(ask("ping"), timeout=1.0)
+                assert str(refused.value) == f"node {b_id!r} does not offer 'demo'"
+                assert not isinstance(refused.value, RequestAbortedError)
+            # The answer is about that moment: a service registered later is used.
+            b.register_app_extension("demo", demo)
+            assert await ask("ping") == {"pong": True}
+            with pytest.raises(ServiceNotAvailableError, match="offer demo/other"):
+                await ask("other")
+            assert seen == ["ping", "other"]
+        finally:
+            await client.stop()
+            await host.stop()
+
+    async def test_a_notification_is_never_answered(self, _reset_inproc):
+        host = await _start_host(port=16)
+        client = await _start_client(name="w", port=16)
+        got = {"client": [], "host": []}
+
+        async def on_client(env):
+            got["client"].append(env)
+
+        client.on_envelope(on_client)
+        handle = host._handle_app
+
+        async def on_host(sender, env):
+            got["host"].append(env)
+            await handle(sender, env)
+
+        host._handle_app = on_host
+        try:
+            await client.notify(to_node="_host", namespace="gone", type="x")
+            await host.notify(to_node="w", namespace="gone", type="x")
+            await asyncio.sleep(0.1)
+            # Each side has the one message sent to it and no reply.
+            for envs in got.values():
+                assert [(e.request_id, e.in_reply_to) for e in envs] == [(None, None)]
         finally:
             await client.stop()
             await host.stop()

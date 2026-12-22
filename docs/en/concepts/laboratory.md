@@ -171,6 +171,14 @@ the namespace), and a msgpack body. Both ends register *extension
 handlers* per namespace; the dispatch table is the only thing they
 need to agree on.
 
+A request for a namespace or type the receiver does not have is answered at
+once, and the caller gets `ServiceNotAvailableError` (HTTP 502). The answer is
+not remembered: a handler registered a moment later serves the next request.
+Messages without a request id are never answered. `GET /api/nodes` gives the
+reason next to a worker's `unreachable` status, and the response header
+`X-KT-Unanswered-Nodes` of `GET /api/sessions/active` names the workers whose
+sessions are listed as last known.
+
 ## Transparency goal 1: Studio sees one system
 
 Studio never knows whether a creature lives in-process or on a remote

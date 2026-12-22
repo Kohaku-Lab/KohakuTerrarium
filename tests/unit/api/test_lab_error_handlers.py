@@ -6,6 +6,7 @@ from kohakuterrarium.api.app import lab_transport_error_handler
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 
 
@@ -23,6 +24,13 @@ class TestLabTransportErrorHandler:
         )
         assert resp.status_code == 502
         assert json.loads(resp.body)["detail"] == "client disconnected"
+
+    async def test_a_missing_service_maps_to_502(self):
+        resp = await lab_transport_error_handler(
+            None, ServiceNotAvailableError("node 'w1' does not offer 'demo'")
+        )
+        assert resp.status_code == 502
+        assert json.loads(resp.body)["detail"] == "node 'w1' does not offer 'demo'"
 
     async def test_empty_message_falls_back_to_type_name(self):
         resp = await lab_transport_error_handler(None, RequestTimeoutError())

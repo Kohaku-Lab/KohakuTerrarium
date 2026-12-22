@@ -4,6 +4,7 @@ Exercises every RPC method against a fake LabSender that captures
 ``(namespace, type, body)`` calls and returns scripted responses.
 """
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,6 +14,11 @@ from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,
     InvalidRequestError,
+)
+from kohakuterrarium.laboratory._internal.client import (
+    RequestAbortedError,
+    RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
@@ -420,6 +426,25 @@ class TestChatOps:
     async def test_rewind(self):
         svc = _make_service({"rewind": {}})
         await svc.rewind("cid", 0)
+
+    async def test_a_worker_without_the_operation_is_not_interrupted(self):
+        """Only a turn that may still be running needs the interrupt."""
+        for error, asked in (
+            (ServiceNotAvailableError("no"), ["regenerate"]),
+            (RequestAbortedError("gone"), ["regenerate"]),
+            (RequestTimeoutError("late"), ["regenerate", "interrupt"]),
+        ):
+            seen = []
+
+            async def request(*, type, **_):
+                seen.append(type)
+                raise error
+
+            svc = _make_service({})
+            svc._sender = SimpleNamespace(request=request)
+            with pytest.raises(type(error)):
+                await svc.regenerate("cid", turn_index=2)
+            assert seen == asked
 
     async def test_turn_blocking_requests_use_long_timeout(self):
         svc = _make_service(

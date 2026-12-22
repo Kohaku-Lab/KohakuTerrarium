@@ -198,7 +198,7 @@ class TestSessionMirrorWriter:
                 in_reply_to=None,
             )
             out = await writer._dispatch(msg)
-            assert out is None
+            assert out["error"]["kind"] == "unknown_type"
             # No store opened.
             assert "s" not in writer._stores
         finally:
@@ -655,7 +655,7 @@ class TestMirrorCatchesUp:
             what="mirror",
         )
         assert self._said(mirror.store_for("s")) == list(range(600))
-        assert tee.held == {"a": 600}
+        await wait_until(lambda: tee.held == {"a": 600}, timeout=5, what="held")
         tee.detach()
 
     async def test_events_recorded_before_are_not_sent_again(self, pair):

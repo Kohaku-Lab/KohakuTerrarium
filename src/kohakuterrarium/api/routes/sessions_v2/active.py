@@ -7,9 +7,10 @@ adapt the same session model for older clients.
 
 import asyncio
 from pathlib import Path
+from urllib.parse import quote
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
@@ -34,9 +35,13 @@ from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.recipe_merge import apply_recipe_to_session
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
+
+# Workers that did not answer the list: percent-encoded names, comma-separated.
+UNANSWERED_NODES_HEADER = "X-KT-Unanswered-Nodes"
 
 
 class CreaturePayload(BaseModel):
@@ -348,16 +353,22 @@ async def get_terrarium_session(
 
 
 @router.get("")
-async def list_active_sessions(service: TerrariumService = Depends(get_service)):
+async def list_active_sessions(
+    response: Response, service: TerrariumService = Depends(get_service)
+):
     """Return every active session in the unified shape.
 
     Refresh remote metadata first so model changes made directly on workers are
-    visible on the next read.
+    visible on the next read. Sessions of a worker that did not answer are listed
+    as last known, and ``X-KT-Unanswered-Nodes`` names the worker.
     """
     await remote_meta.refresh_all_remote_creature_meta(
         lifecycle.meta_for(service), service
     )
     sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
+    if isinstance(service, MultiNodeTerrariumService):
+        if silent := sorted(service.unanswered_nodes()):
+            response.headers[UNANSWERED_NODES_HEADER] = ",".join(map(quote, silent))
     return [s.to_dict() for s in sessions]
 
 

@@ -41,7 +41,7 @@ async def list_nodes(service: TerrariumService = Depends(get_service)):
 
 
 async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:
-    """One node's list row; a failed service call marks it unreachable."""
+    """One node's list row; a failed service call marks it unreachable and says why."""
     entry: dict[str, Any] = {
         "node_id": node_id,
         "is_host": node_id == "_host",
@@ -52,9 +52,10 @@ async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:
     try:
         svc = multi.service_for(node_id)
         entry["creatures"] = len(await svc.list_creatures())
-    except Exception:
+    except Exception as exc:
         entry["creatures"] = None
         entry["status"] = "unreachable"
+        entry["error"] = str(exc) or type(exc).__name__
     return entry
 
 

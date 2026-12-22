@@ -16,8 +16,10 @@ from kohakuterrarium.laboratory.config import (
 from kohakuterrarium.laboratory._internal.app.app import (
     AppMessageError,
     ExtensionHandler,
+    answer_not_available,
     build_app_envelope,
     new_request_id,
+    not_available_kind,
     parse_app_envelope,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
@@ -74,6 +76,23 @@ class RequestAbortedError(RequestTimeoutError):
     This remains a :class:`RequestTimeoutError` subtype for compatibility with
     callers that handle all incomplete requests as timeouts.
     """
+
+
+class ServiceNotAvailableError(RequestTimeoutError):
+    """The other node answered that it has no such service or operation now.
+
+    A :class:`RequestTimeoutError`, because callers that handle a request nobody
+    answers must handle this one too. The next request asks again.
+    """
+
+
+def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any:
+    """Return ``reply``, or raise when the node does not have what was asked for."""
+    kind = not_available_kind(reply)
+    if not kind:
+        return reply
+    asked = repr(namespace) if kind == "not_available" else f"{namespace}/{type}"
+    raise ServiceNotAvailableError(f"node {to_node!r} does not offer {asked}")
 
 
 InboundHandler = Callable[[Envelope], Awaitable[None]]
@@ -240,7 +259,8 @@ class ClientConnector:
         """Send an APP message and await the response.
 
         Raises :class:`RequestTimeoutError` if no response arrives within
-        ``timeout`` seconds.
+        ``timeout`` seconds, and :class:`ServiceNotAvailableError` at once if the
+        node has no such service or operation.
         """
         request_id = new_request_id()
         loop = asyncio.get_event_loop()
@@ -271,7 +291,9 @@ class ClientConnector:
                 msg_type=type,
                 request_id=request_id,
             )
-            return result
+            return checked_reply(
+                result, to_node=to_node, namespace=namespace, type=type
+            )
         except asyncio.TimeoutError as exc:
             # wait_for routes RequestAbortedError here because it subclasses
             # TimeoutError; preserve the more specific teardown failure.
@@ -601,7 +623,9 @@ class ClientConnector:
                 msg.namespace,
                 msg.type,
             )
-            return
+            if msg.request_id is None:
+                return
+            handler = answer_not_available
         _log.debug(
             "APP request received for handler",
             from_node=msg.sender_node,
@@ -657,4 +681,6 @@ __all__ = [
     "ProtocolMismatchError",
     "RequestAbortedError",
     "RequestTimeoutError",
+    "ServiceNotAvailableError",
+    "checked_reply",
 ]
