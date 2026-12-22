@@ -230,7 +230,12 @@
   <ConversationMessage v-else-if="message.role === 'ui_event'" :message="message" :render-ui-event="renderSharedUIEvent" @reply="onUIEventReply" />
 
   <!-- Widgets (renderer looked up in the widget registry) -->
-  <WidgetBlock v-else-if="message.role === 'widget'" :widget="widgetView" :host="widgetHost" />
+  <template v-else-if="message.role === 'widget'">
+    <WidgetBlock v-if="!canvasPearl" :widget="widgetView" :host="widgetHost" />
+    <PearlCard v-else-if="!canvasPearl.versions[0].recorded" :tab="messageTab" :pearl-id="canvasPearl.pearl_id" />
+  </template>
+
+  <PearlCard v-else-if="message.role === 'pearl'" :tab="messageTab" :pearl-id="message.pearlId" :version-id="message.versionId" :kind="message.kind" :title="message.title" :surface="message.surface" :change="message.change" />
 </template>
 
 <script setup>
@@ -243,6 +248,8 @@ import ToolCallBatch from "../ToolCallBatch.vue"
 import ToolCallBlock from "../ToolCallBlock.vue"
 import VideoFilePreview from "../VideoFilePreview.vue"
 import UIEventBlock from "../UIEventBlock.vue"
+import PearlCard from "../pearls/PearlCard.vue"
+import { usePearlHost } from "../pearls/pearlHost.js"
 import WidgetBlock from "../widgets/WidgetBlock.vue"
 import { sayToChat } from "../widgets/ktui/sayMessage.js"
 import { makeWidgetHost } from "../widgets/widgetHost.js"
@@ -397,6 +404,12 @@ function onUIEventReply({ actionId, values }) {
 // Widget transport: a renderer's messages and state go to the creature that
 // opened the widget, through the chat store.
 const widgetView = computed(() => (props.message.role === "widget" ? widgetFromMessage(props.message) : null))
+// An app on the canvas is shown by the cards of its versions; an older session has one card, for the app itself.
+const pearlHost = usePearlHost()
+const canvasPearl = computed(() => {
+  if (!pearlHost || props.message.role !== "widget" || widgetView.value.surface !== "canvas") return null
+  return pearlHost.store.find(pearlHost.creatureOf(messageTab.value), props.message.eventId)
+})
 const widgetHost = makeWidgetHost({
   store: chat,
   tab: () => messageTab.value,

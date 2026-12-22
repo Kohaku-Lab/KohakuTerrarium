@@ -30,6 +30,16 @@ describe("toolArgPieces", () => {
     ).toBe("src/b.ts")
   })
 
+  it("names only what a tool with its own card made", () => {
+    const html = "<h1>x</h1>"
+    expect(text({ name: "show_app", args: { title: "Plan", html } })).toBe("title=Plan")
+    expect(text({ name: "show_app", args: JSON.stringify({ title: "Plan", html }) })).toBe(
+      "title=Plan",
+    )
+    expect(text({ name: "show_app", args: '{"title": "Pl' })).toBe("")
+    expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("path=a.png")
+  })
+
   it("links no folder, pattern, share or partial JSON", () => {
     expect(file({ name: "tree", args: { path: "src" } })).toBe(null)
     expect(file({ name: "grep", args: { pattern: "a.py", path: "." } })).toBe(null)

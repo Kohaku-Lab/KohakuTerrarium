@@ -49,13 +49,13 @@
 <script setup>
 import { computed } from "vue"
 
+import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { creatureOfTab, modelOfCreature, phoneTools } from "@/components/session-v2/model/phone/phoneModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import PhoneSheet from "@/components/session-v2/phone/PhoneSheet.vue"
 import { dockPanelList } from "@/ext/dockPanels"
-import { useCanvasStore } from "@/stores/canvas"
 
 /**
  * The phone session menu (the desktop dock and bar, as one list): the open
@@ -69,7 +69,7 @@ const ROW = "w-full min-h-12 flex items-center gap-3 px-4 py-2 text-left active:
 
 const ctx = useSessionV2()
 const t = useV2T()
-const canvas = useCanvasStore()
+const canvas = useSessionCanvas()
 const { store: drives } = useSessionDrives(ctx, { poll: false, kept: true })
 
 const sessionName = computed(() => ctx.instance.value?.config_name || ctx.instanceId.value)
@@ -77,7 +77,7 @@ const conversationKey = computed(() => (ctx.tab.value === "chat" ? ctx.chat.acti
 const agentName = computed(() => creatureOfTab(ctx.instance.value, conversationKey.value, ctx.chat._rootSourceName))
 const model = computed(() => modelOfCreature(ctx.instance.value, ctx.chat, agentName.value))
 const actions = computed(() => ctx.column.actions.value)
-const tools = computed(() => phoneTools({ drives: drives.order.length, jobs: Object.keys(ctx.chat.runningJobs || {}).length, artifacts: canvas.artifacts.length }))
+const tools = computed(() => phoneTools({ drives: drives.order.length, jobs: Object.keys(ctx.chat.runningJobs || {}).length, artifacts: canvas.entries.value.length }))
 
 const extensionPanels = computed(() => dockPanelList())
 

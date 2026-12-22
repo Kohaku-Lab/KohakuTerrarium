@@ -2,7 +2,9 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { defineComponent, h } from "vue"
 
+import { providePearlHost } from "../pearls/pearlHost.js"
 import ChatMessage from "../ChatMessage.vue"
 import { useChatStore } from "@/stores/chat"
 
@@ -43,6 +45,52 @@ function mountEditing(pinia) {
     },
   })
 }
+
+describe("MessageRow app on the canvas", () => {
+  const message = {
+    role: "widget",
+    eventId: "w1",
+    renderer: "kt.app",
+    surface: "canvas",
+    title: "Plan",
+    spec: {},
+    state: {},
+  }
+
+  function mountRow(pearl) {
+    setActivePinia(createPinia())
+    const Host = defineComponent({
+      setup() {
+        if (pearl !== undefined)
+          providePearlHost({
+            creatureOf: () => "alice",
+            store: { find: () => pearl },
+            open: vi.fn(),
+          })
+        return () => h(ChatMessage, { message, messageIdx: 0, tabId: "main" })
+      },
+    })
+    const wrapper = mount(Host, { global: { stubs: { WidgetBlock: true } } })
+    return [
+      wrapper.find("widget-block-stub").exists(),
+      wrapper.find("[data-test='pearl-card']").exists(),
+    ]
+  }
+  const pearl = (recorded) => {
+    const version = { version_id: "v1", ids: ["v1"], number: 1, title: "Plan", recorded }
+    return { pearl_id: "w1", versions: [version], latest: version }
+  }
+
+  it("leaves it to the version cards, or draws one card for an older session", () => {
+    expect(mountRow(pearl(true))).toEqual([false, false])
+    expect(mountRow(pearl(false))).toEqual([false, true])
+  })
+
+  it("keeps the widget where nothing lists pearls", () => {
+    expect(mountRow(null)).toEqual([true, false])
+    expect(mountRow(undefined)).toEqual([true, false])
+  })
+})
 
 describe("MessageRow inline editor narrow-layout contract", () => {
   let pinia

@@ -879,7 +879,7 @@ export default {
   "layout.panelDesc.settings": "按实例的设置。",
   "layout.panelDesc.creatureState": "聚焦 Creature 的驱动、草稿区、记忆搜索与压缩。",
   "layout.panelDesc.creatures": "多 Creature 会话的图成员与频道。",
-  "layout.panelDesc.canvas": "Creature 生成的图片与产物。",
+  "layout.panelDesc.canvas": "智能体做的网页和图片。",
   "layout.panelDesc.debug": "运行时日志与诊断。",
   "layout.panelDesc.terminal": "位于 Creature 工作目录的终端。",
   "layout.panelDesc.modules": "工具、插件、触发器等运行时模块。",

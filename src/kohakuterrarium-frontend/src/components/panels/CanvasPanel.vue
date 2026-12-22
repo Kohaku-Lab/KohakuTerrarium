@@ -2,7 +2,7 @@
   <div class="h-full flex flex-col bg-white dark:bg-warm-900 overflow-hidden">
     <!-- Tab strip + actions -->
     <div class="flex items-center gap-0.5 px-2 h-8 border-b border-warm-200 dark:border-warm-700 overflow-x-auto shrink-0 text-[11px]">
-      <div v-if="canvas.artifacts.length === 0" class="text-warm-400 italic">No artifacts yet</div>
+      <div v-if="canvas.artifacts.length === 0" class="text-warm-400 italic">Nothing here yet</div>
       <button v-for="a in canvas.artifacts" :key="a.id" class="flex items-center gap-1 px-2 py-0.5 rounded transition-colors shrink-0" :class="canvas.activeId === a.id ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:text-warm-700 dark:hover:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="`${a.name} · ${a.type}`" @click="canvas.setActive(a.id)">
         <span :class="typeIcon(a.type)" class="text-[11px]" />
         <span class="truncate max-w-32">{{ a.name }}</span>

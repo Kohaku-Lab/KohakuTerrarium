@@ -135,8 +135,8 @@ export default {
   "sessions.workdirSet": "Arbeitsverzeichnis gesetzt: {path}",
   "sessions.workdirSetFailed": "Arbeitsverzeichnis konnte nicht gesetzt werden: {message}",
   "sessions.deleteConfirm":
-    'Sitzungsdaten fuer "{name}" loeschen? Generierte Artefakte bleiben erhalten.',
-  "sessions.deleted": "Sitzung geloescht; generierte Artefakte bleiben erhalten",
+    'Sitzungsdaten fuer "{name}" loeschen? Erzeugte Dateien bleiben erhalten.',
+  "sessions.deleted": "Sitzung geloescht; erzeugte Dateien bleiben erhalten",
   "sessions.deleteFailed": "Loeschen fehlgeschlagen: {message}",
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",

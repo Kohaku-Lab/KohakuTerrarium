@@ -24,6 +24,7 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue"
 
+import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { MORE_ITEMS, dockItems } from "@/components/session-v2/model/sessionModel"
 import { formatTokens } from "@/components/session-v2/model/status/statusModel"
@@ -31,7 +32,6 @@ import { useUsage } from "@/components/session-v2/model/status/useUsage"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { dockPanelList } from "@/ext/dockPanels"
-import { useCanvasStore } from "@/stores/canvas"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
@@ -43,7 +43,7 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 const EXPANDED_KEY = "kt.v2.dock.expanded"
 const ctx = useSessionV2()
 const t = useV2T()
-const canvas = useCanvasStore()
+const canvas = useSessionCanvas()
 const { store: drives } = useSessionDrives(ctx, { poll: true, kept: true })
 const usage = useUsage(ctx)
 const rootEl = ref(null)
@@ -57,7 +57,7 @@ const builtinItems = computed(() =>
   dockItems({
     drives: drives.order.length,
     jobs: Object.keys(ctx.chat.runningJobs || {}).length,
-    artifacts: canvas.artifacts.length,
+    artifacts: canvas.entries.value.length,
     usage: {
       tokens: usage.totalTokens.value,
       label: usage.activeContext.value?.maxContext ? `${usage.activeContext.value.pct}%` : formatTokens(usage.totalTokens.value),
