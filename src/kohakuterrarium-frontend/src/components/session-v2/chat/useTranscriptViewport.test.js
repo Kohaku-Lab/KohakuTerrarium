@@ -133,6 +133,49 @@ describe("useTranscriptViewport and the way back to the latest message", () => {
   })
 })
 
+describe("useTranscriptViewport and rows that grow once in view", () => {
+  // A row off screen has a guessed height and takes its real one a frame after it is reached.
+  function growingViewport(growth) {
+    const el = fakeViewport()
+    let top = 0
+    let grown = false
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set(value) {
+        top = Math.min(value, el.scrollHeight - el.clientHeight)
+        if (!grown && value >= el.scrollHeight) {
+          grown = true
+          requestAnimationFrame(() => (el.scrollHeight += growth))
+        }
+      },
+    })
+    return el
+  }
+
+  it("ends at the real end, so a tall prompt's buttons are in view", async () => {
+    const s = setup()
+    const el = growingViewport(300)
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollHeight).toBe(2300)
+    expect(el.scrollTop).toBe(1900)
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    s.wrapper.unmount()
+  })
+
+  it("lets a reader who scrolls up in the meantime go", async () => {
+    const s = setup()
+    const el = growingViewport(300)
+    s.viewport.handlers.onViewportReady(el)
+    await nextTick()
+    el.scrollTop = 900
+    s.viewport.handlers.onScroll()
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(900)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport across a session switch", () => {
   const message = (i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: `m ${i}` })
 
