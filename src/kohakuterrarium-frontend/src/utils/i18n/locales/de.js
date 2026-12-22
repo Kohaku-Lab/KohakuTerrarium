@@ -224,6 +224,7 @@ export default {
   "extensions.none":
     "Keine Erweiterungen gefunden. Installiere ein Paket, um welche hinzuzufuegen.",
   "extensions.editable": "bearbeitbar",
+  "extensions.panelAbsent": "Die Kreatur der offenen Unterhaltung nutzt dieses Plugin nicht.",
 
   "settings.languageHint": "Waehle die Anzeigesprache fuer die Weboberflaeche.",
   "settings.tabs.advanced": "Erweitert",

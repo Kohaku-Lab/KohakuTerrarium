@@ -46,6 +46,7 @@ describe("Dock extension panels", () => {
       label: "Board",
       icon: "i-x",
       order: 1,
+      button: true,
       component: { template: "<div />" },
     })
     const { wrapper, ctx } = mountDock()
@@ -59,6 +60,24 @@ describe("Dock extension panels", () => {
     clearDockPanels()
     await wrapper.vm.$nextTick()
     expect(wrapper.find("[data-test='v2-dock-ext:alpha/board']").exists()).toBe(false)
+  })
+})
+
+describe("Dock panels without a button", () => {
+  it("lists them in the More menu, by name, and opens one as the widget", async () => {
+    registerDockPanel({
+      key: "ext:@builtin/budget",
+      label: "Budget",
+      component: { template: "<div />" },
+    })
+    const { wrapper, ctx } = mountDock()
+    expect(wrapper.find("[data-test='v2-dock-ext:@builtin/budget']").exists()).toBe(false)
+    await wrapper.find("[data-test='v2-dock-more']").trigger("click")
+    const row = wrapper.find("[data-test='v2-more-ext:@builtin/budget']")
+    expect(row.text()).toBe("Budget")
+    await row.trigger("click")
+    expect(ctx().widget.value).toBe("ext:@builtin/budget")
+    clearDockPanels()
   })
 })
 

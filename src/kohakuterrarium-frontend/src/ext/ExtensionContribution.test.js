@@ -39,14 +39,16 @@ describe("ExtensionContribution", () => {
     ]
   })
 
-  it("hides a plugin panel while the focused creature lacks the plugin", async () => {
+  it("says that the focused creature lacks the plugin instead of showing its panel", async () => {
     const err = new Error("404")
     err.response = { status: 404, data: { detail: { error: "owner_not_loaded", message: "no" } } }
     api.post.mockRejectedValue(err)
     contributionComponents.set("ext:alpha/p", { template: "<div class='real'>panel</div>" })
     const wrapper = mountIn({ kind: "panel", id: "p", label: "P", owner: "plugin:counter" })
     await flushPromises()
-    expect(wrapper.find("[data-test=ext-owner-absent]").exists()).toBe(true)
+    expect(wrapper.find("[data-test=ext-owner-absent]").text()).toContain(
+      "does not run this plugin",
+    )
     expect(wrapper.find(".real").exists()).toBe(false)
     expect(api.post.mock.calls[0][1]).toEqual({
       owner: "plugin:counter",

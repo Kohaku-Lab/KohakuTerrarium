@@ -1617,6 +1617,7 @@ export default {
   "extensions.foundN": ({ n }) => `${n} extension${n === 1 ? "" : "s"}`,
   "extensions.none": "No extensions found. Install a package to add some.",
   "extensions.editable": "editable",
+  "extensions.panelAbsent": "The creature of the open conversation does not run this plugin.",
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "Settings",
   "shell.quick.admin": "Admin",

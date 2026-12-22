@@ -1,7 +1,7 @@
 <template>
   <div ref="rootEl" class="relative flex flex-col items-end gap-2" data-test="v2-dock">
     <div v-if="moreOpen" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52" data-test="v2-dock-more-menu">
-      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ t(item.target === "side" ? `side.${item.id}.title` : `widget.${item.id}.title`) }}</button>
+      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || t(item.target === "side" ? `side.${item.id}.title` : `widget.${item.id}.title`) }}</button>
     </div>
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-md p-1">
@@ -37,7 +37,8 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 /**
  * The dock: one small pill for everything optional in a session. Items
  * appear only while they have content; clicking one opens its floating
- * widget; "More" reaches the always-available tools. It also keeps the
+ * widget; "More" reaches the always-available tools and the extension
+ * panels without a button of their own. It also keeps the
  * session's drives store live while the Chat tab is shown.
  */
 const EXPANDED_KEY = "kt.v2.dock.expanded"
@@ -51,7 +52,8 @@ const rootEl = ref(null)
 const expanded = ref(readLocalPref(EXPANDED_KEY) !== "0")
 const moreOpen = ref(false)
 
-const extensionItems = computed(() => dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: "", title: panel.label })))
+const panels = computed(() => dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: "", title: panel.label, target: "widget", button: panel.button })))
+const extensionItems = computed(() => panels.value.filter((panel) => panel.button))
 const items = computed(() => [...builtinItems.value, ...extensionItems.value])
 const builtinItems = computed(() =>
   dockItems({
@@ -65,7 +67,7 @@ const builtinItems = computed(() =>
     },
   }),
 )
-const more = computed(() => moreItems({ drives: drives.order.length }))
+const more = computed(() => [...moreItems({ drives: drives.order.length }), ...panels.value.filter((panel) => !panel.button)])
 const total = computed(() => builtinItems.value.reduce((sum, i) => sum + (i.count || 0), 0))
 
 function isActive(id) {

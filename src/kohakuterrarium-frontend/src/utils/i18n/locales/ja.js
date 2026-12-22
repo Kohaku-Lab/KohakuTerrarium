@@ -220,6 +220,7 @@ export default {
   "extensions.foundN": ({ n }) => `${n} 個の拡張機能`,
   "extensions.none": "拡張機能が見つかりません。パッケージをインストールしてください。",
   "extensions.editable": "編集可能",
+  "extensions.panelAbsent": "開いている会話のクリーチャーは、このプラグインを使っていません。",
 
   "settings.languageHint": "Web UI の表示言語を選択します。",
   "settings.tabs.advanced": "詳細設定",
