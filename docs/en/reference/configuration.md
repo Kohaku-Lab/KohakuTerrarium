@@ -1321,6 +1321,12 @@ anthropic: sk-ant-...
 
 Resolution order: stored file → env var (`api_key_env`) → empty.
 
+On Linux and macOS the files that hold secrets (`api_keys.yaml`,
+`codex-auth.json`, `mcp_servers.yaml`, `config.toml` and `auth.db`) are written
+readable by their owner only (mode `0600`), and an existing file with wider
+access is narrowed when KT next reads it. On Windows they keep the access rules
+of the user's profile folder.
+
 ---
 
 ## See also
