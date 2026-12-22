@@ -150,7 +150,8 @@ async def attach_io_cluster(
 
     opened = {route[1]: route for route in upstreams}
     for info in roster:
-        for label in {info.creature_id, info.name, *earlier_names(info)} - {"", None}:
+        names = {info.creature_id, info.name, *earlier_names(info)}
+        for label in {*names, *getattr(info, "former_ids", ())} - {"", None}:
             target = pick_creature(roster, label)
             if target is not None and target.graph_id in opened:
                 target_routes[label] = opened[target.graph_id]

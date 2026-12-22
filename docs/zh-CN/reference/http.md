@@ -430,7 +430,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 ### 运行中 creature 的模块
 
 模块是运行中 creature 可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其显示名称。
+`{creature_id}` 接受 creature id、其显示名称，或该生物在会话恢复之前用过的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 

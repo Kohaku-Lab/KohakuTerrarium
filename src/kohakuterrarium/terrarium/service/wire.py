@@ -104,6 +104,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "llm_name": c.llm_name,
         "config_name": c.config_name,
         "former_names": list(c.former_names),
+        "former_ids": list(c.former_ids),
         "token_usage": dict(c.token_usage),
         "context_tokens": c.context_tokens,
         "turn": c.turn,
@@ -129,8 +130,9 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         llm_name=str(d.get("llm_name", "") or ""),
         # Graph-local name resolution accepts the original config alias too.
         config_name=str(d.get("config_name", "") or ""),
-        # Older workers omit earlier names.
+        # Older workers omit earlier names and ids.
         former_names=tuple(str(name) for name in d.get("former_names") or ()),
+        former_ids=tuple(str(item) for item in d.get("former_ids") or ()),
         # Older workers omit running usage; they decode as zero.
         token_usage={
             str(k): int(v or 0) for k, v in (d.get("token_usage") or {}).items()

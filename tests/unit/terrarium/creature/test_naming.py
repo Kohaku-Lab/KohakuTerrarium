@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     is_renamed,
     record_key,
     rename_creature,
+    set_record_key,
 )
 from kohakuterrarium.terrarium.graph.identity import (
     TargetNotFoundError,
@@ -127,6 +128,12 @@ async def test_a_newcomer_named_like_a_record_key_gets_its_own():
     assert (newcomer.name, record_key(newcomer)) == ("alpha", "alpha_1234")
     assert record_key(alpha) == "alpha"
     assert _targets(beta) == [alpha.creature_id]
+    # An id that another member's records are kept under is no free key.
+    set_record_key(beta, "alpha_5678")
+    newcomer.creature_id = "alpha_5678"
+    set_record_key(newcomer, "alpha")
+    claim_record_key(engine, newcomer, alpha.graph_id)
+    assert record_key(newcomer) == "alpha_5678_2"
     free = SimpleNamespace(
         name="omega",
         creature_id="omega_1",
