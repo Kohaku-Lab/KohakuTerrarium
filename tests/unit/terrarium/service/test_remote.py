@@ -17,6 +17,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
+    RequestFailedError,
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
@@ -427,11 +428,12 @@ class TestChatOps:
         svc = _make_service({"rewind": {}})
         await svc.rewind("cid", 0)
 
-    async def test_a_worker_without_the_operation_is_not_interrupted(self):
+    async def test_a_turn_that_ended_is_not_interrupted(self):
         """Only a turn that may still be running needs the interrupt."""
         for error, asked in (
             (ServiceNotAvailableError("no"), ["regenerate"]),
             (RequestAbortedError("gone"), ["regenerate"]),
+            (RequestFailedError("crashed"), ["regenerate"]),
             (RequestTimeoutError("late"), ["regenerate", "interrupt"]),
         ):
             seen = []

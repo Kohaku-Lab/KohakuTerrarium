@@ -44,9 +44,8 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
+    RequestEndedError,
     RequestTimeoutError,
-    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
@@ -447,11 +446,10 @@ async def lab_transport_error_handler(
     request: Request, exc: TimeoutError
 ) -> JSONResponse:
     """Map Laboratory transport failures onto gateway statuses: a
-    worker that vanished mid-request or lacks the service is 502, a
-    deadline expiry 504 — neither is an internal server error."""
+    request known to get no result is 502, a deadline expiry 504 —
+    neither is an internal server error."""
     _ = request
-    answered = isinstance(exc, (RequestAbortedError, ServiceNotAvailableError))
-    status = 502 if answered else 504
+    status = 502 if isinstance(exc, RequestEndedError) else 504
     return JSONResponse(
         status_code=status,
         content={"detail": str(exc) or type(exc).__name__},
@@ -549,7 +547,7 @@ def create_app(
     # Drive errors need 403/422/429 beyond the generic table; Starlette picks
     # the most specific handler by MRO, so this wins for every ``DriveError``.
     app.add_exception_handler(DriveError, drive_error_handler)
-    # RequestAbortedError subclasses RequestTimeoutError, so this one
+    # RequestEndedError subclasses RequestTimeoutError, so this one
     # registration covers both (Starlette dispatches by MRO).
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 

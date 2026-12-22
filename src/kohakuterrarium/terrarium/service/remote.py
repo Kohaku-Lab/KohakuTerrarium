@@ -39,9 +39,8 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
+    RequestEndedError,
     RequestTimeoutError,
-    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
 from kohakuterrarium.session.history.raw import UserMessageSelector
@@ -1017,13 +1016,13 @@ class RemoteTerrariumService(
         On deadline expiry the worker-side handler task keeps running
         and would commit the branch long after the caller saw the
         failure (and possibly retried) — best-effort interrupt the
-        creature so the orphaned mutation cannot land. A dead link
-        (``RequestAbortedError``) skips the interrupt: nothing to send
-        it over. So does a worker without the operation: nothing runs there.
+        creature so the orphaned mutation cannot land. A request that
+        ended (``RequestEndedError``) skips the interrupt: nothing of it
+        runs there, or there is no link to send the interrupt over.
         """
         try:
             return await self._req(type_, body, timeout=TURN_REQUEST_TIMEOUT)
-        except (RequestAbortedError, ServiceNotAvailableError):
+        except RequestEndedError:
             raise
         except RequestTimeoutError:
             creature_id = body.get("creature_id")

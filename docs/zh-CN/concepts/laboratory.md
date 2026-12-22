@@ -168,7 +168,15 @@ msgpack body。两端按命名空间注册 *扩展处理器*；分发表是它�
 
 如果请求的命名空间或 type 在接收方不存在，接收方会立即答复，调用方得到
 `ServiceNotAvailableError`（HTTP 502）。这个答复不会被记住：稍后才注册的处理器
-可以处理下一个请求。没有 request id 的消息永远不会得到答复。`GET /api/nodes`
+可以处理下一个请求。没有 request id 的消息永远不会得到答复。
+
+其他得不到结果的请求也会在超时之前结束，各自抛出 `RequestEndedError` 的子类
+（HTTP 502）：处理器抛出异常时是 `RequestFailedError`，它只说明是哪个操作，
+traceback 留在出错节点的日志里；对方节点没有连接或中途离开时是
+`RequestAbortedError`；工作节点向另一个工作节点请求只有主机才能请求的内容时是
+`RequestRefusedError`。
+
+`GET /api/nodes`
 会在工作节点的 `unreachable` 状态旁给出原因；`GET /api/sessions/active` 的响应头
 `X-KT-Unanswered-Nodes` 会列出没有答复的工作节点，它们的会话按最后已知的状态显示。
 
