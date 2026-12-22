@@ -76,6 +76,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
     assert_empty,
@@ -476,6 +477,22 @@ class TestLaboratoryMultiNodeService:
                 await service.chat_history_page(
                     alpha_info.creature_id, before="malformed"
                 )
+
+            # The worker reads its own disk; the host only passes the answer on.
+            project = Tree(tmp_path / "worker-project")
+            project.commit(**{"a.txt": "one\n"})
+            project.write("a.txt", "two\n")
+            await service.set_working_dir(alpha.creature_id, str(project.root))
+            changes = await service.workspace_changes(alpha.creature_id)
+            assert [r["path"] for r in changes["files"]] == ["a.txt"]
+            diff = await service.workspace_diff(
+                alpha.creature_id, "a.txt", root=changes["root"]
+            )
+            assert [x["text"] for x in diff["hunks"][0]["lines"]] == ["one", "two"]
+            with pytest.raises(ValueError):
+                await service.workspace_diff(alpha.creature_id, "../a.txt")
+            with pytest.raises(ValueError):
+                await service.workspace_changes(alpha.creature_id, str(tmp_path))
 
             snapshot = await service.capture_context(alpha.creature_id)
             assert snapshot.messages == alpha.capture_context().messages
