@@ -6,7 +6,10 @@ vi.mock("@/composables/useDensity", async () => {
   const { ref } = await import("vue")
   return { useDensity: () => ({ isCompact: ref(false) }) }
 })
-vi.mock("@/stores/locale", () => ({ useLocaleStore: () => ({ locale: "en" }) }))
+vi.mock("@/stores/locale", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useLocaleStore: () => ({ locale: "en" }),
+}))
 
 import ChatComposerBar from "./ChatComposerBar.vue"
 
