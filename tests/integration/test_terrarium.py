@@ -1063,11 +1063,13 @@ class TestTerrariumIntegration:
 
         # Each side keeps the pearls of the creatures it holds.
         for name in ("alice", "carol"):
+            artifact = f"canvas_images/{name}/a.png"
+            store.write_artifact(artifact, name.encode())
             pearl = new_version(
                 f"i_{name}",
                 "image",
                 f"{name}.png",
-                f"canvas_images/{name}/a.png",
+                artifact,
                 media_type="image/png",
             )
             store.append_event(name, "pearl_version", pearl, **stamp)
@@ -1075,7 +1077,11 @@ class TestTerrariumIntegration:
         async def assert_pearl_kept(name):
             (pearl,) = (await service.list_pearls(name))["pearls"]
             assert pearl["pearl_id"] == f"i_{name}"
-            assert [v["number"] for v in pearl["versions"]] == [1]
+            (version,) = pearl["versions"]
+            found = await service.read_pearl_content(
+                name, pearl_id=pearl["pearl_id"], version_id=version["version_id"]
+            )
+            assert found["content"] == name.encode()
 
         def assert_canonical_replay(current_store, name, after=False):
             raw = current_store.get_events(name)
