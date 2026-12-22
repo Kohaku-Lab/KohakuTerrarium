@@ -9,6 +9,7 @@ import socket
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -23,6 +24,19 @@ from kohakuterrarium.mcp_server.service import is_running, status
 from kohakuterrarium.mcp_server.workspaces import WorkspaceRegistry
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from tests.helpers.waiting import wait_until_sync
+
+
+def _held_code(release: str, then: str) -> str:
+    """Python code that runs ``then`` once the file ``release`` exists."""
+    return (
+        "import time\n"
+        "from pathlib import Path\n"
+        "deadline = time.monotonic() + 60\n"
+        f"while not Path({release!r}).exists():\n"
+        "    assert time.monotonic() < deadline, 'the test never released this job'\n"
+        "    time.sleep(0.01)\n"
+        f"{then}"
+    )
 
 
 @pytest.mark.xdist_group("mcp-subprocess")
@@ -666,6 +680,22 @@ class TestMCPServer:
                             )
                             return result, json.loads(result.content[0].text)
 
+                        async def running_job():
+                            """Id of the only running job, once there is one."""
+                            deadline = time.monotonic() + 30
+                            while True:
+                                _, snapshot = await call("job_status", {})
+                                active = [
+                                    j["job_id"]
+                                    for j in snapshot["jobs"]
+                                    if j["state"] == "running"
+                                ]
+                                if active:
+                                    (job_id,) = active
+                                    return job_id
+                                assert time.monotonic() < deadline, snapshot
+                                await asyncio.sleep(0.01)
+
                         _, targets = await call("delegation_targets", {})
                         assert {t["name"] for t in targets["targets"]} == {
                             "worker",
@@ -961,24 +991,20 @@ class TestMCPServer:
                             call(
                                 "python",
                                 {
-                                    "code": "import time; time.sleep(.5); print('promoted once')"
+                                    "code": _held_code(
+                                        "promoted.release", "print('promoted once')"
+                                    )
                                 },
                             )
                         )
-                        for _ in range(100):
-                            _, snapshot = await call("job_status", {})
-                            active = [
-                                j for j in snapshot["jobs"] if j["state"] == "running"
-                            ]
-                            if active:
-                                break
-                            await asyncio.sleep(0.01)
-                        assert active
-                        job_id = active[0]["job_id"]
+                        job_id = await running_job()
                         assert (await call("job_promote", {"job_id": job_id}))[1][
                             "promoted"
                         ]
-                        assert (await direct)[1]["job_id"] == job_id
+                        returned = (await direct)[1]
+                        assert returned["job_id"] == job_id
+                        assert "promoted once" not in json.dumps(returned)
+                        (tmp_path / "promoted.release").touch()
                         assert (await call("job_wait", {"job_id": job_id}))[1][
                             "output"
                         ].count("promoted once") == 1
@@ -1001,25 +1027,20 @@ class TestMCPServer:
                                         "name": "python",
                                         "arguments": {
                                             "workspace_id": "main",
-                                            "code": "import time; from pathlib import Path; time.sleep(.5); Path('disconnected.txt').write_text('once')",
+                                            "code": _held_code(
+                                                "disconnected.release",
+                                                "Path('disconnected.txt').write_text('once')",
+                                            ),
                                         },
                                     },
                                 },
                             )
                         )
-                        for _ in range(100):
-                            _, snapshot = await call("job_status", {})
-                            active = [
-                                j for j in snapshot["jobs"] if j["state"] == "running"
-                            ]
-                            if active:
-                                break
-                            await asyncio.sleep(0.01)
-                        assert active
-                        job_id = active[0]["job_id"]
+                        job_id = await running_job()
                         disconnected.cancel()
                         with pytest.raises(asyncio.CancelledError):
                             await disconnected
+                        (tmp_path / "disconnected.release").touch()
                         assert (await call("job_wait", {"job_id": job_id}))[1][
                             "state"
                         ] == "done"
