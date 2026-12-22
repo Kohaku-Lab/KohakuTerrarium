@@ -23,9 +23,11 @@
  *   scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch) and the shown column's `actions`
  *   ({compact, clear}) for the phone session menu.
+ * - `secondColumn`: the same for the conversation beside the active one;
+ *   `secondFocused` says whether that one was used last (Esc stops its turn).
  */
 
-import { computed, inject, provide, ref, shallowRef } from "vue"
+import { computed, inject, provide, ref, shallowRef, watch } from "vue"
 
 import { agentAPI, terrariumAPI } from "@/utils/api"
 import { getRuntimeScope } from "@/stores/runtimeScope"
@@ -63,7 +65,26 @@ export function createSessionV2({
     scrollPositions: chatViewState(chat).scrollPositions,
     actions: shallowRef(null),
   }
-  registerUnsaved("attachments", () => column.attachments.value.length > 0)
+  const secondColumn = {
+    attachments: shallowRef([]),
+    scrollPositions: column.scrollPositions,
+    actions: shallowRef(null),
+  }
+  const secondFocused = ref(false)
+  registerUnsaved(
+    "attachments",
+    () => column.attachments.value.length + secondColumn.attachments.value.length > 0,
+  )
+  // Attachments go along when the two conversations change places.
+  watch(
+    () => [chat.activeTab, chat.secondTab],
+    ([active, second], [wasActive, wasSecond]) => {
+      if (!active || !second || active !== wasSecond || second !== wasActive) return
+      const kept = column.attachments.value
+      column.attachments.value = secondColumn.attachments.value
+      secondColumn.attachments.value = kept
+    },
+  )
 
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
@@ -170,6 +191,8 @@ export function createSessionV2({
     widget,
     side,
     column,
+    secondColumn,
+    secondFocused,
     debugView,
     setTab,
     openWidget(id) {

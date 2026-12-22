@@ -28,9 +28,10 @@ const TONE = {
   bad: "text-coral",
 }
 
+const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
 const session = useSessionV2()
-const { activeContext: row } = useUsage(session)
+const { activeContext: row } = useUsage(session, () => props.tabKey)
 
 const title = computed(() => {
   const r = row.value

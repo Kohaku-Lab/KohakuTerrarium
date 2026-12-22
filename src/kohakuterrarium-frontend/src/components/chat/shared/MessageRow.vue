@@ -246,7 +246,7 @@
 </template>
 
 <script setup>
-import { computed, h, inject, reactive, ref } from "vue"
+import { computed, h, inject, provide, reactive, ref } from "vue"
 
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "../CommandResultMessage.vue"
@@ -393,6 +393,7 @@ function renderSharedContentPart(part) {
 const chat = inject("chatStore", null) || useChatStore()
 const canvasStore = inject("canvasStore", null) || useCanvasStore()
 const messageTab = computed(() => props.tabId || chat.activeTab)
+provide("messageTab", messageTab)
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
