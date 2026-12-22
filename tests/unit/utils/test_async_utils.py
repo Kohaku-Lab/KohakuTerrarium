@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 
 import pytest
 
@@ -11,11 +12,31 @@ from kohakuterrarium.utils.async_utils import (
     collect_async_iterator,
     first_result,
     gather_with_concurrency,
+    let_loop_run,
     retry_async,
     run_with_timeout,
     start_in_daemon_thread,
     to_thread,
 )
+
+# ── let_loop_run ─────────────────────────────────────────────────────
+
+
+async def test_let_loop_run_lets_a_task_with_a_due_timer_run():
+    ran = []
+
+    async def waiting():
+        await asyncio.sleep(0.001)
+        ran.append("timer")
+
+    task = asyncio.create_task(waiting())
+    await asyncio.sleep(0)
+    time.sleep(0.03)
+    assert ran == []
+    await let_loop_run()
+    assert ran == ["timer"]
+    await task
+
 
 # ── run_with_timeout ─────────────────────────────────────────────────
 
