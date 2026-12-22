@@ -14,6 +14,7 @@ import shutil
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 from kohakutui import App, Event
 from kohakutui.ui import Button, Component, Composer, Node
@@ -167,7 +168,17 @@ class KtuiShell(ShellInput):
             turn=turn,
             states=getattr(agent.output_router, "inline_ui", None),
             copy=self.app.copy,
+            open=self.app.open_url,
+            web=self._web_page,
         )
+
+    def _web_page(self) -> str | None:
+        """This session in the browser, when it runs in a KT server."""
+        if not getattr(self.engine, "keeps_running", False):
+            return None
+        session = self.engine.session
+        tab = quote(f"attach:{session.session_id}", safe="")
+        return f"{session.base_url}/?tabs={tab}&active=0"
 
     def sync_creatures(self) -> None:
         """Follows the focus creature's graph: creatures that joined it are attached, creatures

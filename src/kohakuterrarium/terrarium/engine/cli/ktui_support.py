@@ -7,14 +7,24 @@ older version passes, and kohakutui 0.2.0 from PyPI does not.
 """
 
 import importlib
+from operator import attrgetter
 from pathlib import Path
+from types import ModuleType
 
-# what ktui needs beyond kohakutui 0.2.0: who is on which channel, frames and heat maps
-REQUIRED = ("Matrix", "Frame", "Heatmap")
+# what ktui needs beyond kohakutui 0.2.0; ``App.open_url`` came with the parts of the forms
+REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url")
 INSTALL = (
     'ktui needs a kohakutui newer than 0.2.0: pip install -U "kohakuterrarium[ktui]", or '
     "KohakuTUI from source: pip install -e <path to KohakuTUI>."
 )
+
+
+def _has(module: ModuleType, name: str) -> bool:
+    try:
+        attrgetter(name)(module)
+    except AttributeError:
+        return False
+    return True
 
 
 def ktui_unavailable() -> str | None:
@@ -23,7 +33,7 @@ def ktui_unavailable() -> str | None:
         module = importlib.import_module("kohakutui")
     except ImportError:
         return f"--mode ktui: kohakutui is not installed. {INSTALL}"
-    missing = [name for name in REQUIRED if not hasattr(module, name)]
+    missing = [name for name in REQUIRED if not _has(module, name)]
     if missing:
         version = getattr(module, "__version__", "?")
         return (

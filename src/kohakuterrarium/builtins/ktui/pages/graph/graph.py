@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Cell, Divider, Field, Matrix, Node, Pane, Stack, Text
 
-from kohakuterrarium.builtins.ktui.frame.look import FIELD, FRAME
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import about_columns, is_narrow
 from kohakuterrarium.builtins.ktui.keys.stack import MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.graph import facts, picture
@@ -277,7 +277,6 @@ class GraphPage:
         if naming:
             self._new = self._doc.add(Cell(role="output"), index=1)
             field = Field(label="#", placeholder="the channel's name")
-            field.background = FIELD
             self._field = self._new.add(field)
         else:
             self._new.remove()

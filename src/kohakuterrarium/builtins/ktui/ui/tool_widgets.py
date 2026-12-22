@@ -76,14 +76,12 @@ class ToolWidgets:
     ) -> None:
         widget_id = event.id or ""
         spec = payload.get("spec")
-        # one title: the tool's (it can change it), else the spec's own
-        fallback = spec.get("title") if isinstance(spec, dict) else None
-        title = str(payload.get("title") or fallback or "") or None
-        holder = self.app.live.add(Stack(title=title))
+        title = str(payload.get("title") or "") or None
+        holder = self.app.live.add(Stack())
         service = getattr(router, "widgets", None)
         interactive = bool(event.interactive) and service is not None
         link = WidgetLink(widget_id, service, interactive, source)
-        block = BlockView(holder, ctx, None, link)
+        block = BlockView(holder, ctx, None, link, title)
         try:
             block.show(validate_spec(spec), dict(payload.get("state") or {}))
         except SpecError as error:
@@ -93,7 +91,8 @@ class ToolWidgets:
     def _update(self, widget_id: str, patch: dict) -> None:
         shown = self.open[widget_id]
         if "title" in patch:
-            shown.holder.update(title=str(patch.get("title") or "") or None)
+            shown.block.title = str(patch.get("title") or "") or None
+            shown.block.draw()
         if "spec" in patch:
             try:
                 validated = validate_spec(patch["spec"])

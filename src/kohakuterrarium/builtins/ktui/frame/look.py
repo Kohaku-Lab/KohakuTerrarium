@@ -6,8 +6,6 @@ from kohakutui import App
 
 # the head row, the columns beside a page and the key line
 FRAME = "surface"
-# a text field that waits
-FIELD = "raised"
 # the user's messages, and the current row of a list without the keys
 ROLES = {"user_bg": "raised", "current_bg": "raised"}
 

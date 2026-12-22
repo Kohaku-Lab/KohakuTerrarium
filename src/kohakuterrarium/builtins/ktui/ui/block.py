@@ -1,12 +1,13 @@
 """One inline ``<ui>`` block: validated, drawn, interactive while live, then frozen (D26).
 
-A block is drawn through a ``slot.Slot``, so every redraw updates its nodes in place. It
-takes input once it is closed and until it freezes: controls write its state (re-evaluating
-``let`` values and redrawing), buttons send a message or set state. State is restored from and
-saved to the agent's ``InlineUiStates`` (``inline_ui_state`` events), keyed by the reply's
-turn and branch and the block id (source hash + occurrence), as the web client does.
+A block is drawn in a light frame through a ``slot.Slot``, so every redraw updates its nodes
+in place; the frame's colour and note say whether it takes keys. It takes input once it is
+closed and until it freezes: controls write its state (re-evaluating ``let`` values and
+redrawing), buttons send a message or set state. State is restored from and saved to the
+agent's ``InlineUiStates`` (``inline_ui_state`` events), keyed by the reply's turn and branch
+and the block id (source hash + occurrence), as the web client does.
 
-Inline, the newest interactive block stays live at the bottom with a hint; it freezes (drawn
+Inline, the newest interactive block stays live at the bottom; it freezes (drawn
 with its final values, static) when more of its reply or the next transcript entry comes, and
 every block freezes when the view switches to inline. In full screen nothing freezes on a new
 turn.
@@ -18,13 +19,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakutui import Event
-from kohakutui.ui import Node, Stack, Text
+from kohakutui.ui import Frame, Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
 from kohakuterrarium.builtins.kt_ui.markup import MarkupError, convert_block
 from kohakuterrarium.builtins.kt_ui.salvage import salvage_spec
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, ValidatedSpec, build_scope
-from kohakuterrarium.builtins.ktui.ui.draw import mount
+from kohakuterrarium.builtins.ktui.ui.components import mount
+from kohakuterrarium.builtins.ktui.ui.mount import REPEATED
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.utils.logging import get_logger
@@ -34,6 +36,32 @@ logger = get_logger(__name__)
 SAVE_DELAY = 0.4
 HINT_INLINE = "tab to use · ctrl+t full screen"
 HINT_FULL = "tab or a click to use"
+# a block of only these, without a title, stands in the text as it is, without a frame
+BARE = frozenset(
+    {
+        "badge",
+        "callout",
+        "chart",
+        "compare",
+        "gallery",
+        "kv",
+        "progress",
+        "stat",
+        "steps",
+        "timeline",
+    }
+)
+
+
+def _places(node: Any, place: str = "0") -> dict[int, str]:
+    """id → where each node of a spec stands in it, the same for the next version of it."""
+    if not isinstance(node, dict):
+        return {}
+    places = {id(node): place}
+    children = [*(node.get("children") or []), node.get("child")]
+    for index, child in enumerate(children):
+        places.update(_places(child, f"{place}.{index}"))
+    return places
 
 
 class UiHost:
@@ -67,32 +95,76 @@ class UiContext:
     turn: Callable[[], tuple[int, int] | None]
     states: Any = None  # the agent's InlineUiStates, when it has one
     copy: Callable[[str], None] | None = None
+    # opens a URL in the browser
+    open: Callable[[str], Any] | None = None
+    # this session's page in a browser, None when no server runs it
+    web: Callable[[], str | None] | None = None
 
 
 class BlockUi:
-    """What ``controls`` handlers use to read and write one block."""
+    """What the handlers of ``components`` use to read and write one block."""
 
     def __init__(self, block: "BlockView"):
         self.block = block
         self.live = block.live
+        # complete, and it takes no input any more
+        self.over = block.closed and not block.live
         # a tool's widget: buttons send named widget messages, not user messages
         self.widget = block.link is not None
+        ctx = block.ctx
+        # where a browser shows this session, when a server runs it
+        self.web = ctx.web() if ctx is not None and ctx.web is not None else None
+
+    # -- the block's state --------------------------------------------------------------
 
     def value(self, name: Any) -> Any:
         return self.block.state.get(name) if isinstance(name, str) else None
 
     def bind(self, node: Node, name: str) -> None:
-        self.block.listen(node, lambda ev: self.block.change(name, ev))
-
-    def on_select(self, node: Node, press: Callable[[], None]) -> None:
-        def handler(ev: Event) -> None:
-            if ev.kind == "select":
-                press()
-
-        self.block.listen(node, handler)
+        self.on_change(node, lambda value: self.block.set_state({name: value}))
 
     def set_state(self, changes: dict[str, Any]) -> None:
         self.block.set_state(changes)
+
+    # -- what the reader did, which is not state: the open tab, a sorted column -----------
+
+    def key(self, node: dict, scope: dict[str, Any]) -> str:
+        """Names ``node`` in ``remember``, each time it is repeated apart."""
+        place = self.block.places.get(id(node), "")
+        return f"{node.get('type')}:{place}:{scope.get(REPEATED, ())}"
+
+    def remembered(self, key: str, default: Any) -> Any:
+        return self.block.view_state.get(key, default)
+
+    def remember(self, key: str, value: Any, draw: bool = False) -> None:
+        self.block.view_state[key] = value
+        if draw:
+            self.block.draw()
+
+    def settle(self, note: str) -> None:
+        """Says in the block's title line how it ended, once nothing in it takes keys."""
+        self.block.settled = note
+
+    # -- events -------------------------------------------------------------------------
+
+    def _on(self, kind: str, node: Node, act: Callable[[Any], None]) -> None:
+        def handler(ev: Event) -> None:
+            if ev.kind == kind:
+                act(ev.value)
+
+        self.block.listen(node, handler)
+
+    def on_change(self, node: Node, act: Callable[[Any], None]) -> None:
+        self._on("change", node, act)
+
+    def on_select(self, node: Node, act: Callable[[Any], None]) -> None:
+        self._on("select", node, act)
+
+    def takes_keys(self, node: Node) -> None:
+        """``node`` is used with the keys, with nothing to be told about it."""
+        self.block.listen(node, lambda ev: None)
+
+    # -- the world outside --------------------------------------------------------------
 
     def send(self, text: str) -> None:
         self.block.send(text)
@@ -101,32 +173,22 @@ class BlockUi:
         self.block.message(name, data)
 
     def copy(self, text: str) -> None:
-        if self.block.ctx is not None and self.block.ctx.copy is not None:
-            self.block.ctx.copy(text)
+        ctx = self.block.ctx
+        if ctx is not None and ctx.copy is not None:
+            ctx.copy(text)
 
-    def remembered(self, key: str, default: Any) -> Any:
-        """View state that is not the block's own (the open tab), kept across redraws."""
-        return self.block.view_state.get(key, default)
+    def opens(self, url: str) -> bool:
+        """Whether ``open`` can open ``url``."""
+        ctx = self.block.ctx
+        return (
+            ctx is not None
+            and ctx.open is not None
+            and url.lower().startswith(("http://", "https://"))
+        )
 
-    def remember_on_change(self, node: Node, key: str) -> None:
-        def handler(ev: Event) -> None:
-            if ev.kind == "change":
-                self.block.view_state[key] = ev.value
-
-        self.block.listen(node, handler)
-
-    def remember_on_select(self, node: Node, key: str) -> None:
-        """The choice made with enter, space or a click; the block is drawn with it."""
-
-        def handler(ev: Event) -> None:
-            if ev.kind == "select":
-                self.block.view_state[key] = ev.value
-                self.block.draw()
-
-        self.block.listen(node, handler)
-
-    def mount(self, slot: Slot, node: Any, scope: dict[str, Any]) -> None:
-        mount(slot, node, scope)
+    def open(self, url: str) -> None:
+        if self.opens(url):
+            self.block.ctx.open(url)
 
 
 @dataclass
@@ -148,6 +210,7 @@ class BlockView:
         ctx: UiContext | None,
         turn: tuple[int, int] | None,
         link: WidgetLink | None = None,
+        title: str | None = None,
     ):
         self.holder = holder
         self.ctx = ctx
@@ -155,15 +218,20 @@ class BlockView:
         self.quiet = False
         self.turn = turn
         self.link = link
-        self.content = holder.add(Stack())
-        self.hint: Node | None = None
         self.slot: Slot | None = None
+        # the line above and beside the block
+        self.frame: Slot | None = None
+        # a tool's title for its widget, in place of the spec's own
+        self.title = title
         self.source = ""
         self.closed = False
         self.lines = -1
         self.validated: ValidatedSpec | None = None
         self.state: dict[str, Any] = {}
         self.view_state: dict[str, Any] = {}
+        self.places: dict[int, str] = {}
+        self.settled = ""
+        self._shown: dict[str, Any] = {"tone": "border"}
         self.block_id: str | None = None
         self.frozen = False
         self.live = False
@@ -193,6 +261,7 @@ class BlockView:
                 "danger" if closed else "muted",
             )
             return
+        self.places = _places(self.validated.spec.get("root"))
         self.state = dict(self.validated.spec.get("state") or {})
         if closed:
             self.block_id = f"{block_hash(source)}.{occurrence}"
@@ -202,6 +271,7 @@ class BlockView:
     def show(self, validated: ValidatedSpec, state: dict[str, Any]) -> None:
         """A widget's spec (already validated) with its state."""
         self.validated, self.closed = validated, True
+        self.places = _places(validated.spec.get("root"))
         self.state = {**(validated.spec.get("state") or {}), **state}
         self.draw()
 
@@ -216,47 +286,59 @@ class BlockView:
         if self.validated is None:
             return
         self._drop_listeners()
+        self.settled = ""
         self.live = self.closed and not self.frozen and self.ctx is not None
         if self.link is not None and not self.link.interactive:
             self.live = False
-        ui = BlockUi(self)
-        previous = self.slot.drawn if self.slot is not None else None
-        self.slot = Slot(self.content, ui, previous)
-        title = self.validated.spec.get("title")
-        if self.link is not None:  # a tool's widget: its holder carries the one title
-            title = None
-        inner = self.slot.add(Stack(title=str(title)) if title else Stack())
+        self._begin()
+        root = self.validated.spec.get("root")
         scope = build_scope(self.validated, self.state)
-        mount(inner, self.validated.spec.get("root"), scope)
+        if self._bare(root):
+            self.frame, inner = None, self.slot.add(Stack())
+        else:
+            title = self.title or self.validated.spec.get("title")
+            frame = Frame(
+                title=str(title) if title else None, align_labels=True, **self._shown
+            )
+            self.frame = inner = self.slot.add(frame)
+        mount(inner, root, scope)
         if not self.closed:
-            self.slot.add(Text("… building UI …", tone="muted", italic=True))
+            inner.add(Text("… building UI …", tone="muted", italic=True))
         self.slot.finish()
-        self._hint()
+        self.refresh_hint()
+
+    def _bare(self, root: dict) -> bool:
+        if self.link is not None or self.validated.spec.get("title"):
+            return False
+        parts = root.get("children") if root.get("type") == "stack" else [root]
+        return bool(parts) and all(part.get("type") in BARE for part in parts)
+
+    def _begin(self) -> None:
+        previous = self.slot.drawn if self.slot is not None else None
+        self.slot = Slot(self.holder, BlockUi(self), previous)
 
     def _draw_text(self, text: str, tone: str) -> None:
         self._drop_listeners()
-        previous = self.slot.drawn if self.slot is not None else None
-        self.slot = Slot(self.content, BlockUi(self), previous)
+        self._begin()
+        self.frame = None
         self.slot.add(Text(text, tone=tone, italic=tone == "muted"))
         self.slot.finish()
 
-    def _hint(self) -> None:
+    def _look(self) -> dict[str, Any]:
+        """The frame says whether something in it takes keys, and how they get there."""
+        if not self.interactive:
+            note = self.settled or None
+            return {"tone": "border", "note": note, "note_tone": "muted"}
         # full screen keeps older blocks usable (as the web does) but hints only the newest
-        quiet = self.quiet and not self.ctx.inline()
-        wanted = self.live and bool(self._listening) and not quiet
-        if not wanted:
-            if self.hint is not None:
-                self.hint.remove()
-                self.hint = None
-            return
-        text = HINT_INLINE if self.ctx.inline() else HINT_FULL
-        if self.hint is None:
-            self.hint = self.holder.add(Text(text, tone="faint"))
-        else:
-            self.hint.update(value=text)
+        inline = self.ctx.inline()
+        hint = HINT_INLINE if inline else HINT_FULL
+        note = None if self.quiet and not inline else hint
+        return {"tone": "accent", "note": note, "note_tone": "accent"}
 
     def refresh_hint(self) -> None:
-        self._hint()
+        self._shown = self._look()
+        if self.frame is not None:
+            self.frame.update(**self._shown)
 
     @property
     def interactive(self) -> bool:
@@ -281,10 +363,6 @@ class BlockView:
         if self.ctx is not None:
             self.ctx.host.drop(self._listening)
         self._listening = []
-
-    def change(self, name: str, ev: Event) -> None:
-        if ev.kind == "change":
-            self.set_state({name: ev.value})
 
     def set_state(self, changes: dict[str, Any]) -> None:
         if not self.live:

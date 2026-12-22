@@ -1,5 +1,5 @@
-"""Inline ``<ui>`` blocks in a streamed reply: split, held back, drawn, and every component
-either mapped to a widget or explicitly drawn as its text fallback."""
+"""Inline ``<ui>`` blocks in a streamed reply: split, held back, drawn, used and frozen, and
+every component has a form of its own."""
 
 import json
 import threading
@@ -16,7 +16,7 @@ from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
-from kohakuterrarium.builtins.ktui.ui.draw import FALLBACK_TYPES, HANDLERS
+from kohakuterrarium.builtins.ktui.ui.components import HANDLERS
 
 REPLY = """Here is the plan.
 
@@ -68,25 +68,30 @@ class TestReplyStream:
     def test_a_reply_draws_the_same_however_it_is_chunked(self):
         whole = _played(REPLY, len(REPLY))
         assert whole == _played(REPLY, 1) == _played(REPLY, 3)
-        assert whole[:16] == [
+        rule = "─" * (70 - len("  ╭─ Plan cost "))
+        assert whole == [
             "● Here is the plan.",
             "",
-            "  Plan cost",
-            "  Monthly  $232",
-            "  billed monthly",
+            f"  ╭─ Plan cost {rule}",
+            "  │  Monthly  $232",
+            "  │  billed monthly",
+            "  │",
+            "  │  ✓ Pick a plan",
+            "  │  ● Invite",
+            "  │  ○ Ship",
+            "  │",
+            "  │  plan        Price",
+            "  │  ─────────────────",
+            "  │  team       $29.00",
+            "  │  business   $49.00",
+            "  ╰─",
             "",
-            "  ✓ Pick a plan",
-            "  ● Invite",
-            "  ○ Ship",
+            # a component on its own stands in the text, without a frame
+            "  ▌ Note",
+            "  ▌ Prices exclude tax.",
             "",
-            "  plan     │  Price",
-            "  ─────────┼───────",
-            "  team     │ $29.00",
-            "  business │ $49.00",
-            "",
-            "  ⚠ Note",
+            "  That's all.",
         ], whole
-        assert whole[16:19] == ["    Prices exclude tax.", "", "  That's all."], whole
 
     def test_a_line_that_may_open_a_block_is_held_until_decided(self, app):
         reply = _reply(app)
@@ -142,10 +147,9 @@ class TestReplyStream:
         assert '<stat label="x">1</stat>' in _live(app)
 
 
-def test_every_component_is_mapped_or_explicitly_a_text_fallback():
-    unknown = set(COMPONENTS) - set(HANDLERS) - FALLBACK_TYPES
+def test_every_component_has_a_terminal_form():
+    unknown = set(COMPONENTS) - set(HANDLERS)
     assert not unknown, f"decide how ktui draws: {sorted(unknown)}"
-    assert not set(HANDLERS) & FALLBACK_TYPES
 
 
 FORM = """Pick a size.
@@ -258,15 +262,16 @@ class TestInteractiveBlocks:
     def test_arrows_move_in_a_quiz_and_enter_answers(self, app):
         reply = _used(app, QUIZ)
         app.inject({"key": "tab"}, {"key": "right"}, {"key": "right"}, {"key": "left"})
-        _until(lambda: "enter" in _live(app), "the quiz has the keys")
         time.sleep(0.2)
         screen = _live(app)
         assert "correct" not in screen and "the answer is" not in screen, screen
         app.inject({"key": "enter"})
         _until(lambda: "✓ correct" in _live(app), "enter answers with the one moved to")
-        assert "◉ Paris" in _live(app) and "○ Lyon" in _live(app)
+        assert "● Paris" in _live(app) and "○ Lyon" in _live(app)
+        # answered: nothing in it takes keys, and the frame says so
+        assert "answered" in _live(app) and "tab to use" not in _live(app)
         reply.freeze()
-        assert "◉ Paris" in _live(app)
+        assert "● Paris" in _live(app)
 
     def test_inline_a_block_with_more_after_it_no_longer_offers_input(self, app):
         ctx = UiContext(UiHost(), print, lambda: True, lambda: (1, 1), _States())
@@ -292,7 +297,7 @@ class TestInteractiveBlocks:
         app.inject({"key": "tab"})
         for at in range(11, 15):
             app.inject({"key": "right"})
-            _until(lambda: f"{at}/100" in _live(app), f"the bar at {at}")
+            _until(lambda: f" {at}%" in _live(app), f"the bar at {at}")
             time.sleep(0.06)
         screen = _live(app)
         assert "/s" not in screen and "eta" not in screen, screen

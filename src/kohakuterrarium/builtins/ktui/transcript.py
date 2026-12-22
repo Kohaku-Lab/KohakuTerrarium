@@ -30,6 +30,8 @@ class Transcript(Node):
     @classmethod
     def create(cls, app: App) -> "Transcript":
         node = app.add_document()
+        # tab goes from the input to the newest block, the one that says so
+        node.update(tab_order="newest")
         return cls(app, node.id, node.kind)
 
     def add(self, spec: Component, **where) -> Node:

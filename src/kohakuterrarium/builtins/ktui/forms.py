@@ -15,8 +15,6 @@ from kohakutui import Event
 from kohakutui.ui import Button, Cell, Field, Node, Picker, Prompt, Text
 from rich.cells import cell_len, set_cell_size
 
-from kohakuterrarium.builtins.ktui.frame.look import FIELD
-
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
@@ -148,7 +146,6 @@ class _Page:
             options=f.get("options") if select else None,
             placeholder=None if select else _placeholder(f.get("hint") or ""),
         )
-        spec.background = None if select else FIELD
         # in a cell a document draws which control has the keys
         cell = self._cells[f["name"]] = self.doc.add(Cell(role="output"))
         node = cell.add(spec)

@@ -1,6 +1,33 @@
-"""What is said about a saved session on leaving."""
+"""Which kohakutui can run ktui, and what is said about a saved session on leaving."""
 
-from kohakuterrarium.terrarium.engine.cli.ktui_support import resume_note
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.terrarium.engine.cli.ktui_support import (
+    ktui_unavailable,
+    resume_note,
+)
+
+
+class TestKtuiUnavailable:
+    def test_the_library_ktui_is_written_for_can_run_it(self):
+        pytest.importorskip("kohakutui")
+        assert ktui_unavailable() is None
+
+    def test_an_older_one_is_named_with_what_it_lacks(self, monkeypatch):
+        old = SimpleNamespace(
+            __version__="0.2.0", Matrix=1, Heatmap=1, App=SimpleNamespace(open=1)
+        )
+        monkeypatch.setitem(sys.modules, "kohakutui", old)
+        why = ktui_unavailable()
+        assert "0.2.0 is too old (no Frame, App.open_url)" in why
+        assert "pip install" in why
+
+    def test_none_at_all_says_how_to_get_it(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "kohakutui", None)
+        assert "kohakutui is not installed" in ktui_unavailable()
 
 
 class TestResumeNote:

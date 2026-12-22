@@ -59,9 +59,16 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
 | `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
-| `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change |
-| `ui/draw.py` | kt.ui spec nodes → kohakutui widgets (`mount`); layout, text, status, lists, tabs, compare, quiz, copy, images; html uses the `kt_ui.fallback` text |
-| `ui/controls.py` | Inputs (`Field`), buttons, forms and the timer: `message` is said as the user, a tool widget's `send` posts a widget message |
+| `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change; only props and data that changed are sent |
+| `ui/components.py` | The terminal form of every kt.ui component, put together from the modules below |
+| `ui/mount.py` | `mount` draws a spec node with its handler, `mount_children` a container's; inputs, badges and the like stand together without blank rows |
+| `ui/layout.py` | Stacks, grids, cards, sections, tabs, accordions, `each` |
+| `ui/content.py` | Text, figures, steps, lists, callouts, code, pictures, comparisons |
+| `ui/table.py` | Tables the reader sorts and filters, and trees |
+| `ui/controls.py` | Inputs (`Field`), buttons and forms: `message` is said as the user, a tool widget's `send` posts a widget message |
+| `ui/quiz.py`, `ui/timer.py` | One question answered once; a countdown or a stopwatch |
+| `ui/links.py` | Links, copy, icons, and `open in browser` for what only a browser draws (offered when a KT server runs the session) |
+| `ui/notation/` | Mermaid flowcharts as lines and LaTeX as one line of Unicode; what they do not fully understand is shown as its source |
 | `ui/charts.py` | Charts: line kinds as `Chart`, bar / stacked / radar / pie / gauge as `Bars`, heatmap as a shaded grid |
 | `ui/values.py` | Prop values evaluated in a block's scope (templates, lists, numbers) |
 | `ui/tool_widgets.py` | `ToolWidgets`: kt.ui widgets tools open (`widget` / `widget_state` / `widget_close`), drawn in the live region, frozen into the transcript on close |
@@ -149,8 +156,11 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   answer every ticked id (one id for single choice, as the web does).
 - **Inline UI**: ktui reports the `kt.ui` renderer, so the `ui.declarative` plugin teaches
   the model `<ui>` blocks. A block streams in place ("building UI…" until it closes) and is
-  drawn with kohakutui widgets; a block that fails to validate shows the reason. The newest
-  block is live (`tab to use`): ↓↑ move between its controls, ←/→ change values, enter
+  drawn with kohakutui widgets in a light frame: violet with a key hint while something in it
+  takes keys, plain otherwise, "answered" after a quiz. A block without a title that is only
+  figures (a callout, a chart, steps) stands in the text without a frame. A component that is
+  wrong is left out with the reason; the rest is drawn. The newest
+  block is live (`tab to use`), and tab reaches it before older ones: ↓↑ move between its controls, ←/→ change values, enter
   presses (in a quiz ←/→ only move, enter or space answers); its state is saved for the
   reply's turn and branch. More text after it, the next turn or esc freezes it with its final
   values; full screen freezes nothing until you go back inline.
