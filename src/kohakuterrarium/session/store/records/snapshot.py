@@ -156,10 +156,14 @@ def save_branch_snapshot(
                 "context_cutoff_event_id": branch.get("context_cutoff_event_id", 0),
             }
         )
-        store.state[f"{agent}:branch_snapshots"] = records
-        store.state[f"{agent}:snapshot_branch"] = deepcopy(branch)
-        store.state[f"{agent}:compact_count"] = state["compact_count"]
-        store.state[f"{agent}:last_compact_time"] = state["last_compact_time"]
+        store.state.update(
+            {
+                f"{agent}:branch_snapshots": records,
+                f"{agent}:snapshot_branch": deepcopy(branch),
+                f"{agent}:compact_count": state["compact_count"],
+                f"{agent}:last_compact_time": state["last_compact_time"],
+            }
+        )
     else:
         store.state[f"{agent}:branch_snapshots"] = []
         store.state.pop(f"{agent}:snapshot_branch", None)

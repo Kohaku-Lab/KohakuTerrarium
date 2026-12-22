@@ -46,6 +46,14 @@ def _lineage(event: dict[str, Any]) -> tuple[Any, Any, tuple[tuple[int, int], ..
     return (event.get("turn_index"), event.get("branch_id"), tuple(path))
 
 
+def _same_lineage(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Whether two events sit on the same turn, branch, and ancestry."""
+    keys = ("turn_index", "branch_id")
+    if one.get("parent_branch_path") is other.get("parent_branch_path"):
+        return all(one.get(key) == other.get(key) for key in keys)
+    return _lineage(one) == _lineage(other)
+
+
 def _eligible(event_id: int, eligible_ids: set[int] | None) -> bool:
     return eligible_ids is None or event_id in eligible_ids
 
@@ -140,7 +148,7 @@ def _find_pairs(
         ):
             continue
         anchor = events[anchor_index]
-        if _lineage(anchor) != _lineage(end):
+        if not _same_lineage(anchor, end):
             continue
         if not (_eligible(start_id, eligible_ids) and _eligible(end_id, eligible_ids)):
             continue

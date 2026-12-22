@@ -55,15 +55,23 @@ def read_values(
     what: str = "session value",
     strict: bool = False,
     on_unreadable: OnUnreadable | None = None,
+    unreadable: list[Any] | None = None,
 ) -> Iterator[tuple[Any, Any]]:
     """Yield ``(key, value)`` for every present key, in input order.
 
     Keys are read in ``get_many`` chunks that double from ``FIRST_READ_CHUNK``
     up to ``READ_CHUNK``. A chunk that fails as a whole is re-read key by key,
     so only the unreadable rows are reported (logged by default) and skipped;
-    with ``strict`` the failure propagates instead.
+    with ``strict`` the failure propagates instead. Skipped keys are added to
+    ``unreadable``; a key with no row is not among them.
     """
-    report = on_unreadable or _log_unreadable(what)
+    handle = on_unreadable or _log_unreadable(what)
+
+    def report(key: Any, error: Exception) -> None:
+        if unreadable is not None:
+            unreadable.append(key)
+        handle(key, error)
+
     start, size = 0, min(FIRST_READ_CHUNK, READ_CHUNK)
     while start < len(keys):
         chunk = list(keys[start : start + size])

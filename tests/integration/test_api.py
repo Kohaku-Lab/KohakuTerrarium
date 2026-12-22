@@ -3415,10 +3415,66 @@ terrarium:
         assert [s["session_id"] for s in client.get("/api/sessions/active").json()] == [
             cd_sid
         ]
+        # Another session merges into this one. Its old id then names nothing:
+        # stopping it is a 404 and leaves the merged session running.
+        resp = client.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(creature_dir), "name": "dave"},
+        )
+        assert resp.status_code == 200
+        dave_sid = resp.json()["session_id"]
+        resp = client.post(f"/api/sessions/topology/{cd_sid}/merge/{dave_sid}")
+        assert resp.status_code == 200
+        merged_sid = resp.json()["session_id"]
+        gone = ({cd_sid, dave_sid} - {merged_sid}).pop()
+        resp = client.delete(f"/api/sessions/active/{gone}")
+        assert resp.status_code == 404, resp.text
+        resp = client.get(f"/api/sessions/active/{merged_sid}/creatures")
+        assert {c["name"] for c in resp.json()} == {"alice", "carol", "dave"}
+
+        # Whole-log reads of the running session answer what its file answers
+        # once it has stopped.
+        resp = client.post(
+            f"/api/sessions/{merged_sid}/creatures/{cd_alice}/chat",
+            json={"message": "after the merge"},
+        )
+        assert resp.status_code == 200
+        whole_log = {
+            "turns": {"agent": "alice"},
+            "timeline": {"agent": "alice"},
+            "events": {"agent": "alice", "limit": 200},
+            "export": {"format": "jsonl", "agent": "alice"},
+        }
+        live_reads = {
+            route: client.get(f"/api/sessions/{merged_sid}/{route}", params=params)
+            for route, params in whole_log.items()
+        }
+        assert "after the merge" in live_reads["export"].text
+        resp = client.get(f"/api/sessions/{merged_sid}/summary")
+        assert resp.status_code == 200
+        assert set(resp.json()["agents"]) == {"alice", "carol", "dave"}
+        resp = client.get(f"/api/sessions/{merged_sid}/creatures/{cd_alice}/branches")
+        assert resp.status_code == 200
+        assert resp.json()[-1]["branches"] != []
+
         # Tear the isolated session(s) down.
         for s in client.get("/api/sessions/active").json():
             client.delete(f"/api/sessions/active/{s['session_id']}")
         assert client.get("/api/sessions/active").json() == []
+        for route, params in whole_log.items():
+            saved = client.get(f"/api/sessions/{merged_sid}/{route}", params=params)
+            assert saved.status_code == live_reads[route].status_code == 200
+            if route == "export":
+                assert saved.text.startswith(live_reads[route].text)
+            elif route == "events":
+                seen = live_reads[route].json()["events"]
+                assert seen and saved.json()["events"][: len(seen)] == seen
+            elif route == "turns":
+                # Stopping adds events after the turn, which moves its end time.
+                rows, seen = saved.json()["turns"], live_reads[route].json()["turns"]
+                assert seen and [r["turn_index"] for r in rows] == [
+                    r["turn_index"] for r in seen
+                ]
 
 
 def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:

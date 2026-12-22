@@ -45,7 +45,11 @@ def _canonical_json(record: Any) -> bytes:
 
 
 def _record_fingerprint(record: Any) -> str:
-    return hashlib.sha256(_canonical_json(record)).hexdigest()[:16]
+    return _text_fingerprint(_canonical_json(record))
+
+
+def _text_fingerprint(text: bytes) -> str:
+    return hashlib.sha256(text).hexdigest()[:16]
 
 
 def _unavailable_fingerprint(ref: str) -> str:
@@ -128,14 +132,27 @@ def _history_key(stream: str, target: str, ref: str) -> str:
     return f"{stream}:{target}:{ref}"
 
 
-def _try_get(get_record: Callable, ref: str) -> tuple[Any, str]:
+def _try_get(get_record: Callable, ref: str) -> tuple[Any, str, int]:
+    """A record, its fingerprint, and the length of its canonical JSON."""
     try:
         record = get_record(ref)
         if isinstance(record, dict):
-            return record, _record_fingerprint(record)
+            text = _canonical_json(record)
+            return record, _text_fingerprint(text), len(text)
     except Exception:
         pass
-    return None, _unavailable_fingerprint(ref)
+    return None, _unavailable_fingerprint(ref), 0
+
+
+def _keyed_size(record: dict, size: int, key: str) -> int:
+    """Canonical length of ``record`` once ``_history_key`` names it ``key``.
+
+    ``size`` is the canonical length of ``record`` itself.
+    """
+    if "_history_key" in record or any(type(name) is not str for name in record):
+        return len(_canonical_json({**record, "_history_key": key}))
+    added = len(_canonical_json({"_history_key": key})) - 2
+    return size + added + (1 if record else 0)
 
 
 def _preview_value(value: Any, depth: int = 0) -> Any:
@@ -224,7 +241,7 @@ def _page(
         except ValueError:
             reset = True
         else:
-            _, fingerprint = _try_get(get_record, cursor.ref)
+            _, fingerprint, _ = _try_get(get_record, cursor.ref)
             reset |= fingerprint != cursor.fingerprint
     meta = dict(
         version=1,
@@ -268,7 +285,7 @@ def _page(
         if len(consumed) == most:
             break
         ref = refs[idx]
-        record, fingerprint = _try_get(get_record, ref)
+        record, fingerprint, size = _try_get(get_record, ref)
         if len(consumed) >= limit and not _same_turn(record, edge):
             break
         edge = record
@@ -278,11 +295,13 @@ def _page(
             item = dict(
                 _history_key=key, _history_unavailable=True, _history_detail=token
             )
+            size = len(_canonical_json(item))
         else:
             item = {**record, "_history_key": key}
-            if len(_canonical_json(item)) > budget:
+            size = _keyed_size(record, size, key)
+            if size > budget:
                 item = _bounded_preview(item, token, budget)
-        size = len(_canonical_json(item))
+                size = len(_canonical_json(item))
         if total + size > budget:
             if not consumed:
                 raise HistoryPagingError("record identity exceeds page byte budget")

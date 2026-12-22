@@ -284,6 +284,10 @@ async def stop_session(
         store = engine_stores.get(session_id) or store
     entry = meta.get(session_id)
     if graph is None and entry is not None:
+        if "on_node" not in entry and cluster_session_ids == [session_id]:
+            # A session of this process whose graph was merged into another.
+            meta.pop(session_id, None)
+            raise KeyError(f"session {session_id!r} not found")
         _remote_unload_targets(cluster_session_ids, meta)
         await _remote_creature_ids(
             service,
