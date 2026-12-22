@@ -3,8 +3,8 @@
     <div v-if="error" class="px-4 py-2 text-xs text-coral">{{ error }}</div>
     <div v-if="isCompact" data-test="status-agents-phone">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-agent-${row.name}`" @click="ctx.openSheet('agent', { name: row.name })">
-        <span v-if="row.job" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
-        <StatusDot v-else :status="row.status" />
+        <span v-if="row.job || chat.processingByTab[row.key]" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
+        <StatusDot v-else :status="row.status === 'running' ? 'idle' : row.status" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 min-w-0">
             <span class="truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
