@@ -4,8 +4,7 @@
 #   + team_chat broadcast for shared awareness
 #
 # Usage:
-#   kt terrarium run agents/novel_terrarium/ --seed "A story about a lighthouse keeper"
-#   kt terrarium run agents/novel_terrarium/   (interactive prompt)
+#   kt run examples/terrariums/novel_terrarium/
 
 terrarium:
   name: novel_writer
