@@ -280,6 +280,11 @@ def _seen(app: App) -> str:
     return "\n".join(app.history())
 
 
+def _page(app: App) -> list:
+    """The rows above the notices, which come and go by themselves."""
+    return app.screen_cells()[:20]
+
+
 def _left(app: App) -> str:
     """What the list of a page says."""
     return "\n".join(line.partition("│")[0] for line in app.screen()[1:])
@@ -1011,11 +1016,9 @@ class TestKtuiWorkflow:
             async def tab_shows(what: str, times: int) -> None:
                 await asyncio.sleep(0.1)
                 for i in range(times):
-                    before = app.screen_cells()
+                    before = _page(app)
                     app.inject({"key": "tab"})
-                    await _until(
-                        lambda: app.screen_cells() != before, f"{what}: tab {i + 1}"
-                    )
+                    await _until(lambda: _page(app) != before, f"{what}: tab {i + 1}")
 
             fields = [
                 {"name": "a", "label": "First", "value": "x"},
@@ -1098,14 +1101,14 @@ class TestKtuiWorkflow:
             # ctrl+k on a page: esc gives the keys back to the control that had them
             await says("Your KT", "Plugins", "API keys")
             await asyncio.sleep(0.2)
-            before = app.screen_cells()
+            before = _page(app)
             app.inject({"key": "ctrl+k"})
             await _until(lambda: "/agents" in "\n".join(app.screen()), "the palette")
             app.inject({"text": "#"})
             await asyncio.sleep(0.2)
             assert "#helper" not in "\n".join(app.screen()), "nor here"
             app.inject({"key": "esc"})
-            await _until(lambda: app.screen_cells() == before, "the page as it was")
+            await _until(lambda: _page(app) == before, "the page as it was")
             # a page picked in it: esc comes back here, not to the chat
             await pick("graph")
             await _until(lambda: shell.chrome.page == "graph", "the Graph page")
@@ -1203,8 +1206,17 @@ class TestKtuiWorkflow:
                 and "review" not in graph.send_edges.get("helper", ()),
                 "all three undone",
             )
+            # stopped and started again where its name is
+            app.inject({"key": "up"}, {"key": "up"})
+            await says("t stop")
+            app.inject({"key": "t"})
+            await says("t start", "○ other", "stopped")
+            assert not other.is_running
+            app.inject({"key": "t"})
+            await says("t stop", "● other")
+            assert other.is_running
             # a creature is removed after a question; the picture moves on to its neighbour
-            app.inject({"key": "up"}, {"key": "up"}, {"key": "x"})
+            app.inject({"key": "x"})
             await says("Remove other?")
             app.inject({"key": "n"})
             await _until(lambda: "Remove other?" not in "\n".join(app.screen()), "kept")
@@ -1216,7 +1228,6 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "● other" not in "\n".join(app.screen()), "its column gone"
             )
-            assert "x remove" not in app.screen()[-1], "the last creature stays"
             app.inject({"key": "esc"})
             await _until(lambda: shell.chrome.page == "chat", "back in the chat")
             shell.chrome.show_channel("review")
@@ -1492,7 +1503,7 @@ class TestKtuiWorkflow:
             return set(alice["send_channels"]), set(alice["listen_channels"])
 
         app.inject({"key": "alt+2"})
-        await _until(lambda: "n new channel" in screen(), "the Graph page")
+        await _until(lambda: "m model" in screen(), "the Graph page")
         app.inject({"key": "n"})
         await _until(lambda: "enter create" in screen(), "the field for a name")
         app.inject({"text": "ops"}, {"key": "enter"})

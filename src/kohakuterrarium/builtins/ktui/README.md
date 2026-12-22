@@ -240,6 +240,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `s` | the creature sends to the channel, or no longer |
 | `l` | the creature listens to the channel, or no longer |
 | `m` | the creature's model |
+| `t` | stop the creature, or start it again |
 | `x` | remove the creature or the channel whose name it is on |
 | `n` | a new channel |
 | `u` | undo the last change to who sends or listens, or the new channel |

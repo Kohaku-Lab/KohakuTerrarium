@@ -8,6 +8,7 @@ from kohakutui.ui import Node, Pane, TabStrip, Tree
 
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
+from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.work.items import running
 from kohakuterrarium.builtins.ktui.palette.entry import Entry, row
 
@@ -58,14 +59,9 @@ class Rail:
 
     def creatures(self) -> list[Entry]:
         shell = self.shell
-        asked = {id(p.view) for p in shell.interactions.items}
         out = []
         for cid, entry in shell.entries.items():
-            icon, tone = "●", "attention"
-            if id(entry.view) in asked:
-                icon = "!"
-            elif shell.is_busy(entry):
-                icon, tone = "⚙", "running"
+            icon, tone, _ = state(shell, entry)
             unread = str(entry.view.unread or "")
             action = f"creature:{cid}"
             out.append(Entry(entry.view.name, "", unread, action, icon, tone))

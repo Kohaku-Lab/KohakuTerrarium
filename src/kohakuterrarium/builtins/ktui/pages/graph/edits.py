@@ -175,6 +175,21 @@ class GraphEdit:
         typed = Prompt(question="Creature config path", placeholder="./creatures/x")
         return str(await shell.panel(typed) or "").strip()
 
+    async def stop_creature(self, cid: str) -> None:
+        """Asks first while it works."""
+        shell, entry = self.shell, self.shell.entries[cid]
+        name = entry.view.name
+        question = f"{name} is working. Stop it and what it runs?"
+        if shell.is_busy(entry) and not await shell.panel(Confirm(question=question)):
+            return
+        await shell.engine.stop(cid)
+        shell.app.notify(f"{name} is stopped", "success")
+
+    async def start_creature(self, cid: str) -> None:
+        await self.shell.engine.start(cid)
+        name = self.shell.entries[cid].view.name
+        self.shell.app.notify(f"{name} runs again", "success")
+
     async def remove_creature(self, cid: str) -> None:
         shell = self.shell
         if len(shell.entries) < 2:

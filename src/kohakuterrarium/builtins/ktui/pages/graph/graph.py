@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.frame.widths import about_columns, is_narrow
 from kohakuterrarium.builtins.ktui.keys.stack import MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.graph import facts, picture
 from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
+from kohakuterrarium.builtins.ktui.pages.graph.picture import runs
 from kohakuterrarium.builtins.ktui.pages.graph.team import (
     CHANNEL,
     LISTEN,
@@ -186,12 +187,13 @@ class GraphPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do where it is: ``send`` ``listen`` ``name`` ``add`` ``remove``
-        ``model`` ``undo`` ``scroll``."""
+        ``model`` ``halt`` ``wake`` ``undo`` ``scroll``."""
         at, can = self.at, {"name", "add", "scroll"}
         if at.channel is not None and at.column is not None:
             can |= {"send", "listen"}
         if at.row is None and at.column is not None:
             can.add("model")
+            can.add("halt" if runs(self.shell.entries[at.column]) else "wake")
             if len(self.shell.entries) > 1:
                 can.add("remove")
         if at.channel is not None and at.column is None:
@@ -207,6 +209,8 @@ class GraphPage:
             # what it is on comes into view
             self._matrix.focus()
             self.shell.refresh()
+        if name == "switch":
+            name = "halt" if "halt" in self.can() else "wake"
         if name not in self.can() or self.naming:
             return
         at, edits, shell = self.at, self.edits, self.shell
@@ -225,6 +229,10 @@ class GraphPage:
                 edits.start(edits.remove_creature(at.column))
             case "model":
                 shell.spawn(shell.settings.pick_model(shell.entries[at.column]))
+            case "halt":
+                edits.start(edits.stop_creature(at.column))
+            case "wake":
+                edits.start(edits.start_creature(at.column))
             case "undo":
                 edits.start(edits.undo())
 

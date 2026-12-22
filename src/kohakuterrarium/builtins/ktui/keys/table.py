@@ -164,6 +164,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "t",
+        "stop the creature, or start it again",
+        GRAPH,
+        (("t", "graph_switch"),),
+        lambda s: _can("halt", "stop")(s) or _can("wake", "start")(s),
+        page="graph",
+    ),
+    Key(
         "x",
         "remove the creature or the channel whose name it is on",
         GRAPH,

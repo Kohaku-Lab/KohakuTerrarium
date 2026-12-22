@@ -78,6 +78,11 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     }
 
 
+def runs(entry: "Entry") -> bool:
+    """It takes messages; False for one that was stopped."""
+    return bool(getattr(entry.agent, "_running", True))
+
+
 def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
     """A creature's mark, its tone, and what the creature is doing in a word or two."""
     if any(p.view is entry.view for p in shell.interactions.items):
@@ -88,6 +93,6 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
             return "⚙", "running", "working"
         ran = clock(time.monotonic() - jobs[-1].started)
         return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
-    if not getattr(entry.agent, "_running", True):
+    if not runs(entry):
         return "○", "muted", "stopped"
     return "●", "attention", "idle"

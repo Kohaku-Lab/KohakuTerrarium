@@ -55,6 +55,9 @@ def test_the_work_page_names_what_its_entry_can():
     assert goal.startswith("↑↓ pick   enter actions   p pause   e edit")
     assert "enter read" in _line(can=frozenset({"read"}), **work)
     assert "stop" not in _line(can=frozenset({"stop"}), dialog=True, **work)
+    graph = {"page": "graph", "opened": True}
+    assert _line(can=frozenset({"halt"}), **graph).startswith("t stop   ↑↓ pick")
+    assert _line(can=frozenset({"wake"}), **graph).startswith("t start   ↑↓ pick")
 
 
 def test_the_palette_names_its_keys_and_hides_the_others():

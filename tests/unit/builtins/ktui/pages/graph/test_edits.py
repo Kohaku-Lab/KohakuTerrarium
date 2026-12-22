@@ -74,6 +74,31 @@ async def test_a_change_of_a_creature_that_left_is_not_reversed(edits):
     assert edits.shell.said[-1] == "that creature is gone" and not edits.changes
 
 
+async def test_stopping_asks_only_while_the_creature_works(edits):
+    shell, answers, asked, calls = edits.shell, [False, True], [], []
+
+    async def panel(spec):
+        asked.append(spec.question)
+        return answers.pop(0)
+
+    async def stop(cid):
+        calls.append(("stop", cid))
+
+    async def start(cid):
+        calls.append(("start", cid))
+
+    shell.panel, shell.engine.stop, shell.engine.start = panel, stop, start
+    await edits._run(edits.stop_creature("b"))
+    await edits._run(edits.start_creature("b"))
+    assert calls == [("stop", "b"), ("start", "b")] and not asked
+    shell.entries["a"].agent.busy = True
+    await edits._run(edits.stop_creature("a"))
+    assert len(calls) == 2 and asked == ["a is working. Stop it and what it runs?"]
+    await edits._run(edits.stop_creature("a"))
+    assert calls[2:] == [("stop", "a")]
+    assert not edits.changes, "the same key starts it again; undo is for the wiring"
+
+
 async def test_the_last_creature_stays(edits):
     del edits.shell.entries["b"]
     await edits._run(edits.remove_creature("a"))
