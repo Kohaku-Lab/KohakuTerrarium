@@ -58,4 +58,4 @@ tags:
 - [為什麼是 KohakuTerrarium](foundations/why-kohakuterrarium.md)：這個框架背後的出發點。
 - [什麼是 agent](foundations/what-is-an-agent.md)：這一頁允許你偏離的那條標準推導路徑。
 - [模式](patterns.md)：一些刻意打破「一個模組 = 一個用途」直覺的模組組合方式。
-- [ROADMAP](../../ROADMAP.md)：那些還很粗糙的部分，之後要往哪裡去。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：那些還很粗糙的部分，之後要往哪裡去。

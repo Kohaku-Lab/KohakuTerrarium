@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.compact.manager`."""
 
 import asyncio
+import threading
 import types
 from typing import Any
 
@@ -2160,6 +2161,39 @@ class TestCurrentPathResilience:
 
 
 class TestTagSnapshotBranch:
+    async def test_checkpoint_covers_events_still_waiting_to_be_written(self, tmp_path):
+        """The conversation is ahead of the log while the store is busy."""
+        store = SessionStore(tmp_path / "busy.kohakutr")
+        writes_go_on = threading.Event()
+        agent = types.SimpleNamespace(
+            _turn_index=1, _branch_id=1, _parent_branch_path=[]
+        )
+
+        def record(event_type):
+            return store.submit(
+                store.append_event, "alice", event_type, {}, turn_index=1, branch_id=1
+            )
+
+        try:
+            record("user_message").result()
+            store.submit(writes_go_on.wait)
+            covered = record("assistant_round_start")
+            saved = asyncio.create_task(
+                persist_compacted_async(
+                    store, "alice", agent, _build_conversation(n_user=1), 1, 10.0
+                )
+            )
+            await asyncio.sleep(0)
+            later = record("text_chunk")
+            assert not saved.done()
+            writes_go_on.set()
+            await saved
+            checkpoint = store.load_branch_snapshot("alice", {1: 1})
+            assert checkpoint["watermark"] == covered.result()[1] < later.result()[1]
+        finally:
+            writes_go_on.set()
+            store.close()
+
     async def test_compact_checkpoint_captures_messages_path_and_watermark_before_store_wait(
         self, tmp_path, monkeypatch
     ):

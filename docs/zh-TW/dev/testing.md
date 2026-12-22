@@ -17,7 +17,7 @@ tags:
 
 ## 三層級紀律
 
-層級劃分由 [CLAUDE.md](../../../CLAUDE.md) 的測試慣例強制。
+層級劃分由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的測試慣例強制。
 完整規格見 `tests/README.md`；摘要：
 
 ### `tests/unit/`：一個原始檔 → 一個測試（或 test-class）
@@ -57,7 +57,7 @@ studio}` 加上多節點。e2e 回答一個問題：*系統從頭到尾能跑嗎
 - **要提升 integration / e2e 的覆蓋率，請把現有的 workflow
   函式加厚，不要新增測試函式。** 這是給新貢獻者最常見的
   review 評語。新場景透過
-  [`_BugLog`](../../../tests/e2e/test_multinode_journey.py)
+  [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
   fail-accumulator pattern 加進現有 journey 裡，不要做成新的
   最上層測試。
 - **三個層級都會在 CI 上完整的 OS × Python 矩陣裡執行。**
@@ -413,13 +413,13 @@ python -m isort src/ tests/
 ```
 
 Ruff 設定在 `pyproject.toml`。`[dev]` extra 會一起裝這三個工具。
-Import 順序遵循 [CLAUDE.md](../../CLAUDE.md)：內建 → 第三方 →
+Import 順序遵循 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)：內建 → 第三方 →
 `kohakuterrarium.*`，每組內按字母排序，`import` 在 `from`
 前面，點數少的路徑排在前面。
 
 ## 實作後檢查清單
 
-對照 [CLAUDE.md](../../CLAUDE.md) §Post-impl tasks：
+對照 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) §Post-impl tasks：
 
 1. 沒有 in-function import（除非是選用相依，或為了處理
    init-order 故意延後）。

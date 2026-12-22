@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](../../en/guides/terminal-commands.md)。
+裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.34 以上：Debian 12、Ubuntu 22.04、RHEL 9 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 

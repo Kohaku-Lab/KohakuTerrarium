@@ -17,7 +17,7 @@ tags:
 
 ## 三层纪律
 
-这种分层由 [CLAUDE.md](../../../CLAUDE.md) 的测试约定强制
+这种分层由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的测试约定强制
 执行。完整规格请见 `tests/README.md`，这里是要点：
 
 ### `tests/unit/`：一个源文件 → 一个测试（或测试类）
@@ -57,7 +57,7 @@ studio}` 加上多节点。e2e 回答一个问题：*系统端到端能跑起来
 - **要提高 integration / e2e 覆盖，把现有工作流函数加厚，
   不要新增更多测试函数。** 这是新贡献者最常收到的 review 评
   论。新场景应该通过
-  [`_BugLog`](../../../tests/e2e/test_multinode_journey.py)
+  [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
   累积失败的 pattern 加进现有 journey 里，而不是新的顶层测
   试。
 - **三层都在 CI 中运行**，覆盖整个 OS × Python 矩阵。
@@ -418,13 +418,13 @@ python -m isort src/ tests/
 ```
 
 Ruff 配置在 `pyproject.toml`。`[dev]` extra 会安装这三个工
-具。import 排序与 [CLAUDE.md](../../CLAUDE.md) 一致：先内
+具。import 排序与 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 一致：先内
 建，再第三方，再 `kohakuterrarium.*`；组内按字母序；先
 `import` 后 `from`；点路径短的排前面。
 
 ## 实现后检查清单
 
-对照 [CLAUDE.md](../../CLAUDE.md) 中的 §Post-impl tasks：
+对照 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 中的 §Post-impl tasks：
 
 1. 不要在函数里 import（可选依赖，或者为了处理初始化顺序而
    故意做的 lazy loading 除外）。

@@ -65,7 +65,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [Python-native](concepts/python-native/README.md)：將代理視為 Python 值，以及組合代數。
 - [Patterns](concepts/patterns.md)：agent-inside-plugin、agent-inside-tool 與相關用法。
 - [Boundaries](concepts/boundaries.md)：何時該忽略這層抽象、何時這個框架不適合。
-- [Implementation notes](concepts/impl-notes/)：串流解析、提示詞聚合與其他內部細節。
+- [Implementation notes](concepts/impl-notes/README.md)：串流解析、提示詞聚合與其他內部細節。
 
 ### Reference
 

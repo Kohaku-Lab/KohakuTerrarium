@@ -66,6 +66,20 @@ def test_capture_and_adoption_detach_nested_contents(preserve_identity):
     assert source.conversation.to_messages(include_metadata=True) == frozen
 
 
+def test_a_source_that_is_given_up_hands_over_its_messages():
+    agent = make_agent()
+    live = agent.controller.conversation
+    before = live.get_messages()
+    source = PreparedHistorySource.capture(agent)
+    expected = source.conversation.to_messages(include_metadata=True)
+    own = source.conversation.get_messages()
+    assert source.adopt(agent, copy=False) is live
+    assert live.to_messages(include_metadata=True) == expected
+    assert live.get_messages()[0] is own[0]
+    assert live.get_messages()[0] is not before[0]
+    assert agent._parent_branch_path == [(1, 1)]
+
+
 @pytest.mark.parametrize("elide", [False, True])
 @pytest.mark.parametrize("selected", [{}, {1: 1, 2: 2}])
 def test_prepared_branch_matches_existing_adoption_without_mutating_live(

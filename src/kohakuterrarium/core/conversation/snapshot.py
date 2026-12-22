@@ -2,7 +2,7 @@
 
 import re
 from copy import deepcopy
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
@@ -403,6 +403,7 @@ _CONTENT_EVENTS = frozenset(
         "tool_call",
     }
 )
+_STREAMED_EVENTS = _CONTENT_EVENTS - {"user_message", "assistant_message", "tool_call"}
 _REWRITE_EVENTS = frozenset({"compact_complete", "compact_replace", "context_cleared"})
 
 
@@ -414,6 +415,124 @@ def _call_ids(message: dict) -> list[str]:
     return [str(call.get("id") or "") for call in message.get("tool_calls") or []]
 
 
+def _before_missing_input(record: dict, events: list[dict]) -> int:
+    """The watermark, moved below the last turn's user message if it is missing.
+
+    A turn's input is recorded before it joins the conversation, so a
+    checkpoint saved in between covers an input its messages do not hold.
+    """
+    watermark, pair = record["watermark"], tuple(record["path"][-1])
+    covered = [
+        event
+        for event in events
+        if (event.get("turn_index"), event.get("branch_id")) == pair
+        and event.get("event_id", 0) <= watermark
+        and event.get("type") in _CONTENT_EVENTS | {"assistant_round_start"}
+    ]
+    if [event["type"] for event in covered] != ["user_message"]:
+        return watermark
+    opening = covered[0]["event_id"]
+    if record.get("context_cutoff_event_id", 0) >= opening:
+        return watermark
+    for message in record["messages"]:
+        metadata = message.get("metadata") or {}
+        if _is_summary(message):
+            if pair in (compact_source_path_from_event(metadata) or ()):
+                return watermark
+        elif message["role"] == "user" and metadata.get("kind") != "tool_results":
+            origin = (metadata.get("turn_index"), metadata.get("branch_id"))
+            if None in origin or origin == pair:
+                return watermark
+    return opening - 1
+
+
+class _Round(NamedTuple):
+    """One model round of a turn as the log shows it."""
+
+    start: dict
+    reply: dict | None
+    calls: list[str]
+
+
+def _rounds(events: list[dict]) -> list[_Round]:
+    rounds: list[_Round] = []
+    for event in events:
+        etype = event.get("type")
+        if etype == "assistant_round_start":
+            rounds.append(_Round(event, None, []))
+        elif not rounds:
+            continue
+        elif etype == "tool_call":
+            call = event.get("tool_call_id") or event.get("call_id")
+            rounds[-1].calls.append(str(call or ""))
+        elif (
+            etype == "assistant_message"
+            and event.get("round_start_event_id") == rounds[-1].start["event_id"]
+        ):
+            calls = _call_ids(event.get("message") or {})
+            rounds[-1] = rounds[-1]._replace(reply=event, calls=calls)
+    return rounds
+
+
+def _last_reply(messages: list[dict]) -> int:
+    """Index of the last assistant message after the first message, or 0."""
+    return next(
+        (
+            index
+            for index in range(len(messages) - 1, 0, -1)
+            if messages[index].get("role") == "assistant"
+        ),
+        0,
+    )
+
+
+def _covered_watermark(
+    messages: list[dict], rounds: list[_Round], watermark: int
+) -> int:
+    """The watermark, moved up to the last round ``messages`` already hold.
+
+    Only call ids identify a round begun after the watermark.
+    """
+    calls = _call_ids(messages[_last_reply(messages)]) if messages else []
+    before = [r for r in rounds if r.start["event_id"] <= watermark]
+    if not calls or before and set(before[-1].calls) & set(calls):
+        return watermark
+    for held in rounds[len(before) :]:
+        if held.calls and set(held.calls) <= set(calls):
+            return (held.reply or held.start)["event_id"]
+    return watermark
+
+
+def _ends_with_reply(messages: list[dict], index: int) -> bool:
+    """Whether only its own calls' placeholders follow the reply at ``index``."""
+    calls = _call_ids(messages[index])
+    return all(
+        message.get("role") == "tool"
+        and message.get("tool_call_id") in calls
+        and (message.get("metadata") or {}).get("tool_result_phase") == "pending"
+        for message in messages[index + 1 :]
+    )
+
+
+def _holds_unfinished_round(
+    messages: list[dict], last: int, rounds: list[_Round]
+) -> bool:
+    """Whether the reply at ``last`` is that of the last, unfinished round."""
+    reply = messages[last]
+    if _is_summary(reply) or not _ends_with_reply(messages, last):
+        return False
+    calls = _call_ids(reply)
+    if not set(rounds[-1].calls) <= set(calls):
+        return False
+    previous = rounds[-2].reply if len(rounds) > 1 else None
+    if previous is None:
+        return True
+    earlier = previous.get("message") or {}
+    return calls != _call_ids(earlier) or (reply.get("content") or "") != (
+        earlier.get("content") or ""
+    )
+
+
 def _reopen_round(
     messages: list[dict], events: list[dict], watermark: int
 ) -> list[dict] | None:
@@ -422,57 +541,41 @@ def _reopen_round(
     ``events`` are the live events of that turn. Returns those to replay after
     the cut, or None when the log does not show where the round begins.
     """
-    starts = [
-        event["event_id"]
-        for event in events
-        if event.get("type") == "assistant_round_start"
-        and event["event_id"] <= watermark
-    ]
-    if not starts:
+    rounds = _rounds(events)
+    watermark = _covered_watermark(messages, rounds, watermark)
+    rounds = [r for r in rounds if r.start["event_id"] <= watermark]
+    if not rounds:
         opening = _CONTENT_EVENTS - {"user_message"} | {"assistant_round_start"}
         first = next((e for e in events if e.get("type") in opening), None)
         if first is not None and first["type"] != "assistant_round_start":
             return None
         return [event for event in events if event["event_id"] > watermark]
-    start = starts[-1]
-    ended = next(
-        (
-            event
-            for event in events
-            if event.get("type") == "assistant_message"
-            and event.get("round_start_event_id") == start
-        ),
-        None,
-    )
-    if ended is not None:
-        reply = ended.get("message") or {}
-        calls, content = _call_ids(reply), reply.get("content")
+    current = rounds[-1]
+    start = current.start["event_id"]
+    last = _last_reply(messages)
+    held_reply = None
+    if current.reply is None:
+        if last and _holds_unfinished_round(messages, last, rounds):
+            held_reply = messages[last]
+            del messages[last:]
     else:
-        content = None
-        calls = [
-            str(event.get("tool_call_id") or event.get("call_id") or "")
-            for event in events
-            if event.get("type") == "tool_call" and event["event_id"] > start
-        ]
-    finished = ended is not None and ended["event_id"] <= watermark
-    last = next(
-        (
-            index
-            for index in range(len(messages) - 1, 0, -1)
-            if messages[index].get("role") == "assistant"
-        ),
-        0,
-    )
-    held = _call_ids(messages[last]) == calls and (
-        bool(calls) or (messages[last].get("content") or "") == (content or "")
-    )
-    # Only a round's own reply can end a checkpoint taken before the round did.
-    if last and held and (finished or last == len(messages) - 1):
-        del messages[last:]
-    elif finished:
-        # The summary already stands for the round.
-        start = watermark + 1
-    return [
+        finished = current.reply["event_id"] <= watermark
+        reply = current.reply.get("message") or {}
+        held = (
+            last
+            and _call_ids(messages[last]) == current.calls
+            and (
+                bool(current.calls)
+                or (messages[last].get("content") or "") == (reply.get("content") or "")
+            )
+        )
+        # Only a round's own reply can end a checkpoint taken before the round did.
+        if held and (finished or _ends_with_reply(messages, last)):
+            del messages[last:]
+        elif finished:
+            # The summary already stands for the round.
+            start = watermark + 1
+    reopened = [
         event
         for event in events
         if event["event_id"] > watermark
@@ -480,6 +583,30 @@ def _reopen_round(
         and not str(event.get("type")).startswith("compact_")
         and event.get("type") not in _REWRITE_EVENTS | {"system_prompt_set"}
     ]
+    if held_reply is None:
+        return reopened
+    return _with_reply(reopened, start, held_reply)
+
+
+def _with_reply(events: list[dict], start: int, reply: dict) -> list[dict]:
+    """Stand ``reply`` in for the pieces the log has of the round at ``start``."""
+    result = []
+    inside = False
+    for event in events:
+        if event["event_id"] == start:
+            inside = True
+            event = {
+                **event,
+                "type": "assistant_message",
+                "message": reply,
+                "_assistant_projected": True,
+            }
+        elif event.get("type") in {"assistant_round_start", "user_message"}:
+            inside = False
+        elif inside and event.get("type") in _STREAMED_EVENTS:
+            continue
+        result.append(event)
+    return result
 
 
 def prepare_snapshot(
@@ -552,6 +679,9 @@ def prepare_snapshot(
             and not _fresh(store, namespace, events, record["watermark"])
         ):
             continue
+        if before_turn is None and record["path"]:
+            watermark = _before_missing_input(record, events)
+            record = {**record, "watermark": watermark}
         cutoff = record.get("context_cutoff_event_id", 0)
         boundary_turn = _boundary_turn(record, openers, path_view, before_turn)
         if cutoff:
@@ -615,8 +745,17 @@ def prepare_snapshot(
             )
             if reopened is None:
                 continue
-            replayed = {event["event_id"] for event in [*tail, *reopened]}
-            tail = [event for event in events if event.get("event_id") in replayed]
+            replayed = {
+                event["event_id"]: event
+                for event in tail
+                if event.get("turn_index") != last_turn
+            }
+            replayed.update((event["event_id"], event) for event in reopened)
+            tail = [
+                replayed[event["event_id"]]
+                for event in events
+                if event.get("event_id") in replayed
+            ]
             jobs = {_job(e) for e in reopened if e.get("type") == "tool_call"}
             if any(
                 event.get("type") == "tool_result"

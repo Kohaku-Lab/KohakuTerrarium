@@ -51,8 +51,17 @@ def raw_target_content(
     """Read canonical target content without changing agent state."""
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
+    store, name = agent.session_store, agent.config.name
+    found = [
+        event
+        for event in store.user_message_events(
+            name, target.turn_index, target.branch_id
+        )
+        if event.get("event_id") == target.event_id
+    ]
+    # Without the message itself, the whole log says why it cannot be used.
     prefix = select_raw_history_prefix(
-        agent.session_store.get_events(agent.config.name),
+        found if len(found) == 1 else store.get_events(name),
         selector=target,
         branch_view=branch_view,
         copy=False,
@@ -140,13 +149,23 @@ def prepare_raw_prefix_for_target(
     *,
     branch_view: dict[int, int] | None = None,
     source: PreparedHistorySource | None = None,
+    events: list[dict] | None = None,
+    records: list[dict] | None = None,
 ) -> PreparedHistorySource:
-    """Prepare a detached canonical prefix without adopting history state."""
+    """Prepare a detached canonical prefix without adopting history state.
+
+    ``events`` and ``records`` are the agent's log and checkpoints, for a caller
+    that has read them.
+    """
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
     source = source or PreparedHistorySource.capture(agent)
     current_conversation = source.conversation
-    all_events = list(agent.session_store.get_events(agent.config.name))
+    all_events = (
+        list(agent.session_store.get_events(agent.config.name))
+        if events is None
+        else events
+    )
     prefix = select_raw_history_prefix(
         all_events,
         selector=target,
@@ -204,6 +223,7 @@ def prepare_raw_prefix_for_target(
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
         before_turn=target.turn_index,
+        records=records,
     )
     messages = (
         prepared["messages"]

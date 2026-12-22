@@ -155,11 +155,27 @@ change LLM profiles or install packages.
 
 Per-user accounts with isolated sessions, UI prefs, and API tokens.
 
+> **Lab-host mode does not isolate users.** On a host that runs creatures on
+> connected workers (``kt serve start --mode lab-host``), accounts only decide who may
+> log in. Every signed-in user can see, read, control and delete **all** sessions
+> on the host and its workers, and open terminals in them. Give accounts on such a
+> host only to people who may see each other's work. The server logs a warning at
+> start when accounts are on in this mode.
+
 ```toml
 [auth]
 multi_user = "required"           # require login on every /api/*
 registration = "invite_only"
 ```
+
+With ``required``, every ``/api/*`` request and every ``/ws/*`` connection needs a
+login, in every mode of the server. Without one the answer is 401 with
+``X-Auth-Required: user``. The exceptions are ``/api/auth/capabilities``,
+``login``, ``logout`` and ``register``, and a package's signed UI files. A request
+with the admin token needs no login for host-wide routes, but still needs one to
+list, chat with or control sessions. Workers
+join with the lab token, not with an account. With ``optional``, anonymous callers
+may use the host too.
 
 Three registration modes:
 
@@ -256,7 +272,7 @@ so a DB leak cannot be replayed.
 |---|---|
 | LAN neighbour scanning a port and calling the API | L2 |
 | Roommate using the shared host to swap your LLM profile | L3 or L4 |
-| Two family members' chat histories cross-contaminating | L4 |
+| Two family members' chat histories cross-contaminating | L4, but not in lab-host mode |
 | Token in URL leaking via referer / proxy logs | WS sub-protocol auth |
 
 What auth does **not** defend against:

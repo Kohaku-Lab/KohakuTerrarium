@@ -22,6 +22,9 @@ from kohakuterrarium.api.auth.tokens import get_token_user
 # Login and dependency code must use the same cookie name.
 SESSION_COOKIE_NAME = "kt_session"
 
+# ASGI scope entry holding the user the login gate resolved for this connection.
+USER_SCOPE_KEY = "kohakuterrarium.user"
+
 
 def get_auth_config(conn_info: HTTPConnection) -> AuthConfig:
     """Return the app snapshot or load policy when no app snapshot exists.
@@ -46,7 +49,7 @@ def verify_admin_token(
     cfg = get_auth_config(request)
     if not cfg.admin_token_enabled:
         return  # An empty configured token explicitly disables this gate.
-    if not x_admin_token or not _constant_time_match(x_admin_token, cfg.admin_token):
+    if not admin_token_matches(cfg, x_admin_token):
         raise HTTPException(
             status_code=401,
             detail={
@@ -58,6 +61,15 @@ def verify_admin_token(
                 "X-Auth-Required": "admin",
             },
         )
+
+
+def admin_token_matches(cfg: AuthConfig, supplied: str) -> bool:
+    """Whether ``supplied`` is the configured admin token; never without one."""
+    return bool(
+        cfg.admin_token_enabled
+        and supplied
+        and _constant_time_match(supplied, cfg.admin_token)
+    )
 
 
 def _constant_time_match(supplied: str, expected: str) -> bool:
@@ -97,6 +109,9 @@ def get_optional_user(
     if not cfg.multi_user_enabled:
         return None  # Disabled user auth has no user identity to resolve.
 
+    if USER_SCOPE_KEY in conn_info.scope:
+        return conn_info.scope[USER_SCOPE_KEY]
+
     session_id = conn_info.cookies.get(SESSION_COOKIE_NAME, "")
 
     with connection() as conn:
@@ -119,6 +134,24 @@ def get_optional_user(
     return None
 
 
+def login_required_error() -> HTTPException:
+    """The 401 every anonymous caller of a host with required accounts gets."""
+    return HTTPException(
+        status_code=401,
+        detail={
+            "error": "auth_required",
+            "message": "user authentication required",
+        },
+        headers={"X-Auth-Required": "user"},
+    )
+
+
+def refuse_anonymous(conn_info: HTTPConnection, user: User | None) -> None:
+    """Raise :func:`login_required_error` when accounts are required."""
+    if user is None and get_auth_config(conn_info).multi_user == "required":
+        raise login_required_error()
+
+
 def get_current_user(
     conn_info: HTTPConnection,
     authorization: str | None = Header(default=None),
@@ -128,14 +161,7 @@ def get_current_user(
     if user is None:
         cfg = get_auth_config(conn_info)
         if cfg.multi_user_enabled:
-            raise HTTPException(
-                status_code=401,
-                detail={
-                    "error": "auth_required",
-                    "message": "user authentication required",
-                },
-                headers={"X-Auth-Required": "user"},
-            )
+            raise login_required_error()
         # User-specific endpoints remain unavailable when accounts are disabled.
         raise HTTPException(
             status_code=401,
@@ -149,8 +175,12 @@ def get_current_user(
 
 __all__ = [
     "SESSION_COOKIE_NAME",
+    "USER_SCOPE_KEY",
+    "admin_token_matches",
     "get_auth_config",
     "get_current_user",
     "get_optional_user",
+    "login_required_error",
+    "refuse_anonymous",
     "verify_admin_token",
 ]

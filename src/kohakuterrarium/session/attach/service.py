@@ -2,6 +2,7 @@
 
 import time
 from typing import TYPE_CHECKING, Any
+from weakref import WeakSet
 
 from kohakuterrarium.session.errors import AlreadyAttachedError, NotAttachedError
 from kohakuterrarium.session.output.output import SessionOutput
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 _ATTACHED_STATE_ATTR = "_wave_f_attach_state"
+_attached_agents: WeakSet = WeakSet()
 
 
 def _host_agent_name(session: "Session") -> str:
@@ -159,6 +161,7 @@ def attach_agent_to_session(
         "output": output,
     }
     setattr(agent, _ATTACHED_STATE_ATTR, state)
+    _attached_agents.add(agent)
 
     session_id = ""
     try:
@@ -197,6 +200,35 @@ def attach_agent_to_session(
         attach_seq=attach_seq,
         session_id=session_id,
     )
+
+
+def rebind_attached_agents(
+    previous: "SessionStore",
+    store: "SessionStore",
+    old_host: str,
+    host: str,
+    event_ids: dict[str, Any],
+) -> None:
+    """Continue every agent attached under ``old_host`` in the copy of its session.
+
+    The copy keeps their events under ``host``.
+    """
+    for agent in list(_attached_agents):
+        state = getattr(agent, _ATTACHED_STATE_ATTR, None)
+        if state is None or state["store"] is not previous or state["host"] != old_host:
+            continue
+        ids = event_ids.get(state["prefix"])
+        prefix = _build_event_key_prefix(host, state["role"], state["attach_seq"])
+        state["output"].rebind(
+            store, ids.exact if ids is not None else None, prefix=prefix
+        )
+        state.update(store=store, host=host, prefix=prefix)
+
+
+def attached_outputs(store: "SessionStore") -> list[SessionOutput]:
+    """Output sinks of the agents attached to ``store``."""
+    states = [getattr(a, _ATTACHED_STATE_ATTR, None) for a in list(_attached_agents)]
+    return [s["output"] for s in states if s is not None and s["store"] is store]
 
 
 def detach_agent_from_session(agent: "Agent") -> None:
@@ -238,6 +270,7 @@ def detach_agent_from_session(agent: "Agent") -> None:
         session_id=session_id,
     )
 
+    _attached_agents.discard(agent)
     try:
         delattr(agent, _ATTACHED_STATE_ATTR)
     except AttributeError:

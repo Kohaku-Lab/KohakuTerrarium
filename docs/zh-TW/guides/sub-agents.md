@@ -1,6 +1,6 @@
 ---
 title: 子代理
-summary: 設定內建與內聯子代理、執行期預算外掛和自動壓縮。
+summary: 設定範圍明確的檢查型子代理、服務型 preset、自訂子代理與預算。
 tags:
   - guides
   - sub-agent
@@ -9,92 +9,112 @@ tags:
 
 # 子代理
 
-子代理是在同一個生物內部進行縱向委派的方式：父控制器像呼叫工具一樣呼叫一個專家，而這個專家擁有自己的對話、提示詞、允許使用的工具、外掛與預算。
+子代理是生物內部私有的縱向委派。`explore` 與 `critic` 從自己的提示詞和收到的任務開始，看不到父代理的對話。預設啟用的 `fork` 則繼承父代理有效上下文的一份獨立快照。輕量的子代理負責檢查；大量的委派工作由圖中的生物負責。規劃與決策留在父代理。
 
-當你希望父控制器保持輕量、專注於編排，而由專家負責探索、規劃、修改、審查、研究、摘要或產生最終使用者回應時，就使用子代理。
-
-## 內建子代理
-
-框架內建以下設定：
-
-- `explore`
-- `plan`
-- `worker`
-- `critic`
-- `research`
-- `coordinator`
-- `memory_read`
-- `memory_write`
-- `summarize`
-- `response`
-
-按名稱引用：
+## 內建任務型子代理
 
 ```yaml
 subagents:
-  - explore
-  - plan
-  - worker
+  - {name: explore, type: builtin}
+  - {name: critic, type: builtin}
 ```
 
-上面的字串簡寫等價於：
+- **explore：** 回答一個範圍明確的工作區問題。請提供問題、搜尋範圍與已有的發現。它會回傳答案、檔案證據與覆蓋範圍的限制。不適合實作或規劃；已知是哪個檔案時，也不必多這一層。
+- **critic：** 獨立審查指定的變更、產物或提案。請提供對象、要求、範圍；審查變更時附上 diff。它會回傳有證據的發現與覆蓋範圍。不做修復、大範圍稽核或測試套件。
+
+兩者都只有 `read`、`glob`、`grep` 與 `tree`，沒有 shell：需要指令輸出或 diff 時由父代理提供。對自訂工具來說，只設 `can_modify: false` 並不是沙箱；內建的工具選擇本身就排除了寫入工具與 shell。其他能力的策略應放在外掛。
+
+### 預設值
+
+| 設定 | 兩者相同 |
+| --- | --- |
+| 預算外掛的模型呼叫，軟/硬 | 8 / 12 |
+| 預算外掛的工具呼叫，軟/硬 | 24 / 40 |
+| 絕對上限 `max_turns` | 14 |
+| 整次執行的 `timeout` | 600 秒 |
+| 自動壓縮 | preset 不啟用 |
+| 互動式 | 否 |
+
+`explore` 依照各子代理的模型對應，沒有設定時使用父代理的模型。`critic` 明確繼承父代理的模型，除非在它的條目裡覆寫。可以替探索挑一個快速、能用工具的 profile，而不必讓獨立審查也用較弱的模型。
+
+到達軟限制時，應停止擴大範圍並準備報告。到達硬限制時，外掛會阻擋工具，但仍允許用文字報告。絕對迴圈上限約束不斷要求工具的模型；到達它會回報失敗並保留已收集的文字，而不是宣稱完成。在最後一次允許的呼叫中自然以文字結束，仍算正常完成。緊急用的 timeout 不是從容報告的期限，可能在產出最終報告之前就結束執行。
+
+這些限制是上限，不是目標。部分完成或受阻的報告必須寫明缺少的上下文、未檢查的範圍與下一個有用的檢查。執行成功表示代理正常返回，不代表它的發現已完整覆蓋。
+
+### 覆寫限制或模型
 
 ```yaml
 subagents:
   - name: explore
     type: builtin
+    max_turns: 18
+    timeout: 900
+    model: my-fast-profile
+    plugins:
+      - name: budget
+        options:
+          turn_budget: [10, 16]
+          tool_call_budget: [30, 50]
 ```
 
-內建子代理已經啟用自動壓縮和統一執行期預算外掛：
+`plugins` 清單會取代 preset 的清單。請在硬性的模型呼叫預算與絕對迴圈上限之間留下報告的餘裕。`timeout` 是整次執行的期限。預算外掛目前的 `walltime_budget` 量的是 LLM 呼叫前後的時間，不是包含工具的總經過時間；不要把它當成整次執行的計時器。
+
+## 上下文 fork 與 `/btw`
+
+每隻生物預設都會註冊內建的 `fork`，即使沒有 `subagents:` 清單。它用父代理目前有效分支的快照回答一個範圍明確的側邊任務。這**不會**改變 `explore` 或 `critic`：對這些從新上下文開始的子代理，仍要提供自成一體的問題與證據。
+
+`fork` 只有 `read`、`glob`、`grep` 與 `tree`：不能寫入、沒有 shell、不能協調圖，也不能遞迴委派。它繼承父代理的模型，但必須使用獨立的 provider 實例。provider 若沒有能回傳不同實例的 `fork()`，會被拒絕；KT 絕不會默默重用父代理的 provider。這個 preset 的模型呼叫預算是軟 8 / 硬 12，工具呼叫預算是 24/40，絕對上限 14 次呼叫，timeout 600 秒，不自動壓縮，也不共享父代理的迭代預算。繼承到的工具清單只是背景資訊，不是授予子代理的能力。
+
+與所有子代理相同，上下文 fork 會[遵循父代理的策略](#父代理的策略)。
+
+在生物層級停用這個內建子代理與使用者側邊對話：
 
 ```yaml
-default_plugins: ["auto-compact"]
-plugins:
-  - name: budget
-    options:
-      turn_budget: [40, 60]
-      tool_call_budget: [75, 100]
-      # 無 walltime_budget
+fork_enabled: false
 ```
 
-每個預算軸的列表/元組形狀是 `[soft, hard]`。軟限制會在子代理下一輪 LLM 呼叫前注入提醒；硬限制會阻止繼續派發工具/子代理，讓專家用文字收尾，而不是繼續消耗執行預算。
-
-## 覆蓋內建預算
-
-對內建子代理，透過條目的 `options` 覆蓋 `plugins`：
+啟用 fork 時，`subagents:` 裡名為 `fork` 的明確條目會覆寫隱含的 preset。例如覆寫它的 timeout：
 
 ```yaml
+fork_enabled: true                 # 預設；可省略
 subagents:
-  - name: worker
+  - name: fork
     type: builtin
-    options:
-      plugins:
-        - name: budget
-          options:
-            turn_budget: [60, 90]
-            tool_call_budget: [120, 180]
+    timeout: 300
 ```
 
-只有在確實需要依牆鐘時間截斷時才設定 `walltime_budget`：
+### 不打斷主要任務地提問
 
-```yaml
-subagents:
-  - name: research
-    type: builtin
-    options:
-      plugins:
-        - name: budget
-          options:
-            turn_budget: [80, 120]
-            tool_call_budget: [150, 220]
-            walltime_budget: [300, 600]
+```text
+/btw What does the error we just saw mean?
+/btw --continue JOB_ID Which file should I inspect next?
+/btw --open JOB_ID
+/btw --stop JOB_ID
 ```
 
-多數長任務更適合使用 turn/tool 預算，而不是 walltime，因為模型和服務商延遲差異很大。
+`/btw` 是面向使用者的側邊對話，不是父代理的新回合。問題與答案都不會成為父代理的 LLM 輸入，完成時也不會喚醒父控制器。父代理忙碌時也能執行。後續提問會接續側邊對話的紀錄，不是重新取得父代理最新對話的快照；請先等它完成或停止它，再接續。
 
-## 純 YAML 內聯子代理
+啟用工作階段持久化時，對話紀錄會存在同一個子代理 run 與 job ID 底下，並記錄來源與繼承訊息的數量。還原工作階段後可以重新開啟並接續。可見的側邊紀錄會隱藏繼承自父代理的前綴；隱藏只是呈現上的界線，並未從儲存的上下文刪去。`/btw --stop` 停止的是側邊工作，不是父代理。設定 `fork_enabled: false` 時，`/btw` 會回傳已停用的錯誤。
 
-很多子代理不需要 Python 模組。使用不帶 `module`/`config` 的 `type: custom`，並把 `SubAgentConfig` 欄位直接寫在 YAML 中：
+側邊執行進行中（包括後續提問）時，web 的側邊對話面板會顯示與主聊天相同的「KohakUwUing…」指示。顯示名稱先取自側邊問題的簡短標籤，而不是內部 job ID。對持久化的 Studio 工作階段，既有的工作階段摘要設定也會在背景改善側邊標題，只使用側邊的往來，絕不使用繼承的父代理歷史。停用摘要時保留最初的標籤；重新開啟與後續提問都會保留標題。指令仍可用 job ID 指定對象。
+
+控制器也能把 `fork` 當成一般子代理呼叫；結果依一般的控制器結果路由。這與面向使用者的 `/btw` 不同。既有的 **`/fork` 指令沒有改變**：它把工作階段複製成另一個 `.kohakutr` 檔，而不是啟動了解上下文的側邊任務。
+
+以程式取得快照，見 [`Agent.capture_context()`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/python.md#context-snapshots)（英文）。
+
+## 服務型 preset
+
+`response`、`summarize`、`memory_read` 與 `memory_write` 仍可使用，保有各自的服務行為。它們不會自動加入 kt-biome 的 general 生物。它們的預設預算是 40/60 次模型呼叫與 75/100 次工具呼叫，並選用 `auto-compact` 外掛包。
+
+## 從舊設定遷移
+
+`worker`、`plan`、`research` 與 `coordinator` 不是內建子代理。未知或已移除的內建條目會產生一則寫明條目名稱的警告並被略過，嚴格啟動時也一樣。有效的條目仍會註冊，生物也仍可執行。因此先更新 KT 再更新 kt-biome，不會讓舊的生物設定壞掉。
+
+請更新 kt-biome 或移除過時的條目。規劃留給父代理，大量工作交給圖中的生物；應用確實需要時，再宣告自訂子代理。從已移除的內建 preset 模組 import 的 Python 程式碼必須遷移；這項相容行為只涵蓋設定載入。
+
+## 自訂子代理
+
+自訂設定仍受支援；內建清單雖小，並不限制執行期的通用能力。
 
 ```yaml
 subagents:
@@ -102,79 +122,19 @@ subagents:
     type: custom
     description: Map dependency edges without editing files
     system_prompt: |
-      You map imports and runtime dependencies. Return a compact graph and
-      cite files as path:line when possible.
+      Map the requested import relationships. Return file evidence and gaps.
     tools: [glob, grep, read, tree]
     can_modify: false
-    default_plugins: ["auto-compact"]
+    max_turns: 14
+    timeout: 600
     plugins:
       - name: budget
         options:
-          turn_budget: [40, 60]
-          tool_call_budget: [75, 100]
+          turn_budget: [8, 12]
+          tool_call_budget: [24, 40]
 ```
 
-內聯設定支援與 `SubAgentConfig` 相同的欄位，包括：
-
-- `system_prompt`, `prompt_file`, `extra_prompt`, `extra_prompt_file`
-- `tools`, `can_modify`, `interactive`, `output_to`, `output_module`
-- `default_plugins`, `plugins`
-- `compact`
-- `model`, `temperature`
-- `budget_inherit`, `budget_allocation`
-
-執行期預算軸（`turn_budget`、`tool_call_budget`，以及可選的 `walltime_budget`）寫在 `budget` 外掛的 `options` 中；它們不是核心 `SubAgentConfig` 欄位。
-
-只有當你想在套件之間共享設定物件、以程式方式建構提示詞，或替換執行期行為時，才需要 Python 模組。
-
-## 執行期外掛與外掛包
-
-預算執行是基於外掛的。內建執行期表面如下：
-
-| 名稱 | 類型 | 何時使用 |
-|---|---|---|
-| `budget` | 外掛 | 需要 turn/tool/walltime 預算計數與執行；預算軸寫在 `options` 下。 |
-| `compact.auto` | 外掛 | 已設定 `compact`，並希望在 LLM 輪次後自動檢查壓縮。 |
-| `auto-compact` | 外掛包 | 想透過 `default_plugins` 啟用 `compact.auto`。 |
-
-自訂或內聯子代理需要明確加入預算與自動壓縮：
-
-```yaml
-subagents:
-  - name: reviewer
-    type: custom
-    system_prompt: "Review the proposed change."
-    tools: [read, grep]
-    default_plugins: ["auto-compact"]
-    plugins:
-      - name: budget
-        options:
-          turn_budget: [40, 60]
-          tool_call_budget: [75, 100]
-```
-
-同名的使用者宣告外掛會覆蓋預設外掛，因此子代理可以替換成更大或更小的預算設定。
-
-## 父代理預算與子代理預算
-
-`budget` 外掛中的 `turn_budget` 和 `tool_call_budget` 選項是該子代理執行的獨立多軸預算。
-
-舊的父級共享迭代預算仍然存在：
-
-```yaml
-max_iterations: 100
-subagents:
-  - name: explore
-    type: builtin
-    options:
-      budget_inherit: true      # 預設：存在父級迭代預算時共享
-  - name: critic
-    type: builtin
-    options:
-      budget_allocation: 10     # 單獨的舊式 10-turn 切片
-```
-
-新設定優先使用明確的 `plugins: [{name: budget, options: ...}]` 加 `default_plugins: ["auto-compact"]`。只有在你想讓父代理和子代理共享同一個全域上限時，才使用 `max_iterations`。
+內聯條目支援 `SubAgentConfig` 的欄位，例如提示詞、工具、輸出路由、模型、外掛、壓縮、`max_turns` 與 `timeout`。執行期預算軸寫在 budget 外掛的 `options` 底下，不是直接寫在 `SubAgentConfig` 上。應用需要共用 Python 定義時，使用以模組提供的設定。
 
 ## 父代理的策略
 
@@ -189,37 +149,30 @@ subagents:
 
 如果提問期間父代理的策略或其選項有變動，該呼叫會被阻擋，可以重試。自訂外掛用 `inherit_fork_policy = True` 加入，見[子代理的授權策略](../reference/plugin-hooks.md#子代理的授權策略)。這些是針對已知工具的授權檢查，不是能約束任意自訂工具程式碼的作業系統沙箱。
 
-## 子代理自動壓縮
+## 父代理預算與壓縮
 
-子代理也可以有自己的壓縮設定：
+預算外掛每次執行都會建立新實例。它的模型/工具計數與可選的舊式父代理迭代池分開。執行時，`budget_allocation` 選用一份獨立的舊式配額；否則 `budget_inherit: true` 可以重用父代理的迭代池。共享的池可能讓子代理比自己的限制更早停止。覆寫內建子代理時，請使用受支援的 `plugins`、`max_turns` 與 `timeout`，不要假設每個設定欄位都會疊加。
+
+需要較長上下文的自訂子代理，請明確啟用壓縮：
 
 ```yaml
 subagents:
-  - name: long_research
+  - name: document_reader
     type: custom
-    system_prompt: "Research deeply, then summarize."
-    tools: [web_search, web_fetch, read]
-    default_plugins: ["auto-compact"]
-    plugins:
-      - name: budget
-        options:
-          turn_budget: [80, 120]
-          tool_call_budget: [150, 220]
+    system_prompt: "Read the supplied documents and report evidence and uncertainty."
+    tools: [read, grep]
+    default_plugins: [auto-compact]
     compact:
       max_tokens: 120000
       threshold: 0.75
-      target: 0.40
       keep_recent_turns: 4
+    max_turns: 30
+    timeout: 900
+    plugins:
+      - name: budget
+        options:
+          turn_budget: [20, 28]
+          tool_call_budget: [40, 60]
 ```
 
-`compact.auto` 外掛會在 LLM 輪次後檢查用量，並在達到閾值時觸發壓縮。沒有 `compact.auto`（或 `auto-compact` 外掛包）時，單獨的 `compact:` 只會設定管理器，不會自動觸發。這一點與主 Agent 不同：即使關閉提前觸發的 `compact.auto` hook，主 Agent 的 host loop 仍會保留延後的閾值檢查。
-
-## 快速檢查表
-
-對於每個需要實際工作的非內建子代理：
-
-1. 只給它必要工具。
-2. 如果它有 `compact:` 設定，加上 `default_plugins: ["auto-compact"]`。
-3. 加上 `budget` 外掛，並至少設定 `turn_budget: [40, 60]` 和 `tool_call_budget: [75, 100]`。
-4. 除非確實需要牆鐘截斷，否則避免 `walltime_budget`。
-5. 提示詞保持專家化，並要求返回緊湊的結構化結果。
+`auto-compact` 外掛包會選用 `compact.auto`；`compact` 區塊則設定 manager。三個檢查型 preset 預設兩者都不選用。與其默默延長輕量的執行，不如縮小問題，或改用圖中的生物。

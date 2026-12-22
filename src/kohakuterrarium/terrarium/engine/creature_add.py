@@ -131,25 +131,36 @@ async def add_creature(
             graph_id=gid,
         )
     )
+    minted = None
     try:
+        minted = await _autosession.mint_for_new_creature(
+            engine, creature, config=config, session=session
+        )
+        if engine._creatures.get(creature.creature_id) is not creature:
+            raise KeyError(f"creature {creature.creature_id!r} was removed")
         if start:
             await creature.start()
+        minted, opened = None, minted
         await _autosession.attach_for_new_creature(
-            engine, creature, config=config, session=session
+            engine, creature, session=session, minted=opened
         )
         if start:
             engine._emit(
                 EngineEvent(
                     kind=EventKind.CREATURE_STARTED,
                     creature_id=creature.creature_id,
-                    graph_id=gid,
+                    graph_id=creature.graph_id,
                 )
             )
             if engine._drive_runtime is not None:
                 engine._drive_runtime.schedule_reconcile(creature)
-        await _checkpoint.checkpoint(engine, gid)
+        await _checkpoint.checkpoint(engine, creature.graph_id)
         return creature
     except BaseException:
+        if minted is not None:
+            await minted.discard()
+        if engine._creatures.get(creature.creature_id) is not creature:
+            raise
         cleanup = asyncio.create_task(engine.remove_creature(creature.creature_id))
         try:
             await asyncio.shield(cleanup)

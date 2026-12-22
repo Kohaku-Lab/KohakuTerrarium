@@ -1012,14 +1012,14 @@ kt serve
 
 ## Example: session-aware virtual pet overlay
 
-The [`examples/packages/virtual_pet/`](../../../examples/packages/virtual_pet/README.md)
+The [`examples/packages/virtual_pet/`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md)
 package provides a complete reference implementation combining custom settings with an
 application overlay:
 - **Settings tab:** Uses `SettingsGroup`, `SettingsRow`, and `ActionButton` to import, preview, and manage Codex V1/V2 sprite sheets independently of any running session.
 - **Companion overlay:** Uses `useWorkContext()` to mirror the active session's work state (busy, waiting for input, ready, failed) with animated sprite feedback.
 - **Deep links:** Demonstrates opening extension settings programmatically from within the overlay.
 
-For API contracts and design details, see [Observed session work](#observed-session-work) and [Settings UI and localization](#settings-ui-and-localization). For full setup, interaction gestures, and sprite format requirements, see the [package README](../../../examples/packages/virtual_pet/README.md).
+For API contracts and design details, see [Observed session work](#observed-session-work) and [Settings UI and localization](#settings-ui-and-localization). For full setup, interaction gestures, and sprite format requirements, see the [package README](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md).
 
 ## Built-in contributions
 

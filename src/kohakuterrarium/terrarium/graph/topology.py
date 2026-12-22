@@ -80,6 +80,8 @@ class TopologyState:
     graphs: dict[str, GraphTopology] = field(default_factory=dict)
     # creature_id -> graph_id
     creature_to_graph: dict[str, str] = field(default_factory=dict)
+    # Ids the next split gives its new graphs, before minting any.
+    reserved_graph_ids: list[str] = field(default_factory=list)
 
     def graph_of(self, creature_id: str) -> GraphTopology:
         gid = self.creature_to_graph.get(creature_id)
@@ -569,7 +571,8 @@ def _normalize_components(
 
     # spawn new graphs for the other components
     for comp in components[1:]:
-        new_id = new_graph_id()
+        reserved = state.reserved_graph_ids
+        new_id = reserved.pop(0) if reserved else new_graph_id()
         comp_listen = {cid: set(old_listen.get(cid, ())) for cid in comp}
         comp_send = {cid: set(old_send.get(cid, ())) for cid in comp}
         comp_used = _channels_used_by(comp, comp_listen, comp_send)

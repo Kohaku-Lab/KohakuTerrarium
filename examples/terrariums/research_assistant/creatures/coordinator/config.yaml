@@ -4,6 +4,5 @@ name: coordinator
 system_prompt_file: prompts/system.md
 
 tools:
-  - { name: think, type: builtin }
   - { name: scratchpad, type: builtin }
   - { name: send_message, type: builtin }

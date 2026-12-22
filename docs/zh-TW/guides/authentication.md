@@ -144,11 +144,23 @@ kt admin set-admin-token
 
 帶隔離工作階段、UI 偏好和 API 權杖的按使用者帳戶。
 
+> **lab-host 模式不隔離使用者。** 如果主機在已連線的 worker 上執行 creature
+> （``kt serve start --mode lab-host``），帳戶只決定誰可以登入。每個已登入的使用者都能檢視、
+> 讀取、控制和刪除主機及其 worker 上的**所有**工作階段，並在其中開啟終端機。在這樣的
+> 主機上，只把帳戶給可以互相看到工作內容的人。在此模式下啟用帳戶時，伺服器啟動時會記錄
+> 一條警告。
+
 ```toml
 [auth]
 multi_user = "required"           # 每個 /api/* 都需要登入
 registration = "invite_only"
 ```
+
+使用 ``required`` 時，無論伺服器以哪種模式執行，每個 ``/api/*`` 請求和每個
+``/ws/*`` 連線都需要登入。未登入時回傳 401 和 ``X-Auth-Required: user``。例外是
+``/api/auth/capabilities``、``login``、``logout``、``register``，以及套件帶簽章的
+UI 檔案。帶管理員權杖的請求存取主機層級路由時不需要登入，但列出、對話或控制工作階段仍需登入。worker 用 lab 權杖加入，
+不使用帳戶。使用 ``optional`` 時，匿名呼叫者也可以使用主機。
 
 三種註冊模式：
 
@@ -241,7 +253,7 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
 |---|---|
 | 區網鄰居掃描連接埠並呼叫 API | L2 |
 | 室友使用共用主機改你的 LLM 設定檔 | L3 或 L4 |
-| 兩位家庭成員的對話歷史互相污染 | L4 |
+| 兩位家庭成員的對話歷史互相污染 | L4，但 lab-host 模式除外 |
 | URL 中的權杖透過 referer / 代理日誌洩漏 | WS 子協定認證 |
 
 身份驗證**不**防禦：

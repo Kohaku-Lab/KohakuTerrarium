@@ -72,6 +72,12 @@ def test_select_matches_replay_selection_on_branched_logs(tmp_path, seed):
             views.append(dict(rng.sample(pairs, k=min(len(pairs), rng.randint(1, 3)))))
         for view in views:
             assert digest.select(view) == resolve_selected_branches(events, paths, view)
+            live = select_live_event_ids(events, branch_view=view)
+            assert digest.live_user_turns(view) == sorted(
+                e["turn_index"]
+                for e in events
+                if e["type"] == "user_message" and e["event_id"] in live
+            )
     finally:
         store.close()
 
@@ -117,6 +123,31 @@ def test_legacy_events_without_lineage_inherit_the_latest_branches(tmp_path):
             assert digest.select(view) == resolve_selected_branches(
                 events, index_parent_paths(events), view
             )
+            live = select_live_event_ids(events, branch_view=view)
+            assert digest.live_user_turns(view) == sorted(
+                e["turn_index"] for e in events if e["event_id"] in live
+            )
+    finally:
+        store.close()
+
+
+def test_selection_events_carry_the_recorded_lineage(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _branched(store, random.Random(3))
+        recorded = {
+            e["event_id"]: [list(pair) for pair in e.get("parent_branch_path") or []]
+            for e in store.get_events("a")
+            if e["type"] == "user_message"
+        }
+        outline = store.event_digest("a").selection_events()
+        carried = {
+            e["event_id"]: e["parent_branch_path"]
+            for e in outline
+            if e["type"] == "user_message"
+        }
+        assert carried == recorded
+        assert any(len(path) > 3 for path in carried.values())
     finally:
         store.close()
 

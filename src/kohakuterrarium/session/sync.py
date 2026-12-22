@@ -176,6 +176,8 @@ class SessionMirrorWriter:
         self._mirror_dir = Path(mirror_dir)
         self._mirror_dir.mkdir(parents=True, exist_ok=True)
         self._stores: dict[str, SessionStore] = {}
+        # Saved files outside ``mirror_dir`` that a worker continues.
+        self._saved_paths: dict[str, Path] = {}
         self._max_open_stores = max(1, max_open_stores)
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
@@ -205,6 +207,22 @@ class SessionMirrorWriter:
                 "session-sync mirror: checkpoint failed for %s", session_id
             )
 
+    def continue_in(self, session_id: str, path: str | Path) -> None:
+        """Mirror ``session_id`` into the saved file at ``path`` from now on.
+
+        Everything mirrored so far is flushed, and the file is opened again for
+        the next event, so records another writer added meanwhile are kept.
+        """
+        store = self._stores.pop(session_id, None)
+        if store is not None:
+            try:
+                store.close(update_status=False)
+            except Exception:  # pragma: no cover - mirroring must not affect the source
+                logger.exception(
+                    "session-sync: failed to close mirror store %r", session_id
+                )
+        self._saved_paths[session_id] = Path(path)
+
     def store_for(self, session_id: str) -> SessionStore:
         """Return the mirror store for ``session_id``, opening it lazily.
 
@@ -224,7 +242,9 @@ class SessionMirrorWriter:
                     "session-sync: failed to close evicted mirror store %r",
                     oldest_id,
                 )
-        path = self._mirror_dir / f"{session_id}.kohakutr"
+        path = self._saved_paths.get(session_id)
+        if path is None or not path.exists():
+            path = self._mirror_dir / f"{session_id}.kohakutr"
         store = SessionStore(str(path))
         self._stores[session_id] = store
         return store

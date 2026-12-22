@@ -7,13 +7,14 @@
 #   coordinator manages the flow and decides when enough research is done
 #
 # Usage:
-#   kt terrarium run examples/terrariums/research_assistant/
+#   kt run examples/terrariums/research_assistant/ --mode tui
 
 terrarium:
   name: research_assistant
 
   root:
-    base_config: "@kt-biome/creatures/root"
+    base_config: "@kt-biome/creatures/general"
+    system_prompt_file: prompts/root.md
 
   creatures:
     - name: coordinator

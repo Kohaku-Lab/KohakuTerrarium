@@ -45,7 +45,7 @@ tags:
 - **`serving/`**：Web/desktop launch helper 加舊版相容 wrapper。新的管理程式碼應放在 `studio/`。
 - **`cli/`、`api/`**：最上層。一個是 argparse 進入點，另一個是 FastAPI 應用。它們把管理工作交給 `studio/`，把執行期機制交給 `terrarium/`。
 
-請參閱 [`src/kohakuterrarium/README.md`](../../src/kohakuterrarium/README.md)，其中的 ASCII 相依流程圖是唯一可信來源。
+請參閱 [`src/kohakuterrarium/README.md`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/src/kohakuterrarium/README.md)，其中的 ASCII 相依流程圖是唯一可信來源。
 
 ## 為什麼要有這些規則
 

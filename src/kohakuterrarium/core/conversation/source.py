@@ -40,9 +40,28 @@ class PreparedHistorySource:
 
     @classmethod
     def capture(cls, agent: Any) -> "PreparedHistorySource":
-        manager = getattr(agent, "compact_manager", None)
         return cls(
-            copy_conversation(agent.controller.conversation),
+            copy_conversation(agent.controller.conversation), *cls._coordinates(agent)
+        )
+
+    def is_current(self, agent: Any) -> bool:
+        """Whether the agent still holds the history this source was captured from."""
+        captured = (
+            self.turn_index,
+            self.branch_id,
+            self.parent_path,
+            self.cutoff,
+            self.compact_state,
+        )
+        if captured != self._coordinates(agent):
+            return False
+        live = agent.controller.conversation.get_messages()
+        return live == self.conversation.get_messages()
+
+    @staticmethod
+    def _coordinates(agent: Any) -> tuple:
+        manager = getattr(agent, "compact_manager", None)
+        return (
             getattr(agent, "_turn_index", 0),
             getattr(agent, "_branch_id", 0),
             tuple(tuple(pair) for pair in getattr(agent, "_parent_branch_path", ())),
@@ -57,9 +76,14 @@ class PreparedHistorySource:
             ),
         )
 
-    def adopt(self, agent: Any, *, preserve_identity: bool = True) -> Conversation:
-        """Install a separate destination copy and the prepared history coordinates."""
-        candidate = copy_conversation(self.conversation)
+    def adopt(
+        self, agent: Any, *, preserve_identity: bool = True, copy: bool = True
+    ) -> Conversation:
+        """Install the prepared history and its coordinates on ``agent``.
+
+        ``copy=False`` hands over this source's own messages: the source is used up.
+        """
+        candidate = copy_conversation(self.conversation) if copy else self.conversation
         if preserve_identity:
             agent.controller.conversation.adopt_contents(candidate)
         else:

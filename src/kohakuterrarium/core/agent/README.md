@@ -15,7 +15,8 @@ agent/
 ├── extensions.py          AgentExtensionsMixin  add_tool / add_plugin at runtime
 ├── startup.py             AgentStartupMixin     start(), module wiring, MCP, compaction, plugins
 ├── session.py             AgentSessionMixin     attach_session_store, session_info, prompt, state
-├── lifecycle.py           AgentLifecycleMixin   stop / pause / resume
+├── lifecycle.py           AgentLifecycleMixin   stop / pause / resume / hold_turns
+├── restore_hold.py        plugin state while the saved session is not attached yet
 ├── model.py               AgentModelMixin       switch_model, llm_identifier
 ├── observability.py       session-info + observer wiring helpers
 ├── workspace.py           WorkspaceController   per-agent working directory
@@ -45,6 +46,7 @@ agent/
 └── history/               conversation history
     ├── messages.py        AgentMessagesMixin    edit / regenerate / rewind
     ├── message_history.py replay and branch history
+    ├── beside.py          prepares a history change away from the event loop
     ├── raw_history.py     raw history protocol
     ├── selection.py       model / plugin selection tracking
     └── compact.py         AgentCompactMixin     compaction + resume state

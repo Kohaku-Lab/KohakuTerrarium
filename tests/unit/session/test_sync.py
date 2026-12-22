@@ -131,6 +131,45 @@ class TestSessionMirrorWriter:
         finally:
             writer.close()
 
+    async def test_continue_in_mirrors_into_a_saved_file(self, tmp_path):
+        node = _FakeNode()
+        writer = SessionMirrorWriter(node, tmp_path / "mirror")
+        saved = tmp_path / "saved.kohakutr"
+
+        async def mirrored(text):
+            await writer._dispatch(
+                AppMessage(
+                    namespace=NAMESPACE,
+                    type="event",
+                    body={
+                        "session_id": "s1",
+                        "key": "alice:e000001",
+                        "data": {"type": "note", "content": text},
+                    },
+                    sender_node="w1",
+                    request_id=None,
+                    in_reply_to=None,
+                )
+            )
+
+        def add(text):
+            """Another writer of the same file, such as a local resume."""
+            store = SessionStore(saved)
+            store.append_event("alice", "note", {"content": text})
+            store.close(update_status=False)
+
+        for turn in ("one", "two"):
+            add(f"local {turn}")
+            writer.continue_in("s1", saved)
+            await mirrored(f"worker {turn}")
+            writer.checkpoint("s1")
+        writer.close()
+        store = SessionStore.open_readonly(saved)
+        contents = [e["content"] for e in store.get_events("alice")]
+        store.close(update_status=False)
+        assert contents == ["local one", "worker one", "local two", "worker two"]
+        assert not list((tmp_path / "mirror").iterdir())
+
     def test_max_open_stores_at_least_one(self, tmp_path):
         node = _FakeNode()
         # Passing 0 should be clamped to 1.
