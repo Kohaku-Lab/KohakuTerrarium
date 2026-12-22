@@ -21,6 +21,7 @@ from kohakuterrarium.core.jobs.job import (
 )
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.output import normalize_tool_result
+from kohakuterrarium.llm.media.reference import store_media_scope
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -263,27 +264,32 @@ class Executor(ExecutorContextMixin):
             allow_concurrent = (
                 str(args.get("allow_concurrent", "")).strip().lower() == "true"
             )
-            if tool.tool_name == "bash":
-                result = await self._run_bash(
-                    tool,
-                    args,
-                    exec_fn,
-                    context,
-                    needs_lock,
-                    allow_concurrent,
-                )
-            elif needs_lock and not allow_concurrent:
-                if self._serial_lock is None:
-                    self._serial_lock = asyncio.Lock()
-                wait_start = asyncio.get_event_loop().time()
-                async with self._serial_lock:
-                    # Ignore sub-millisecond contention to avoid noisy telemetry.
-                    wait_ms = (asyncio.get_event_loop().time() - wait_start) * 1000.0
-                    if wait_ms >= 1.0:
-                        self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
+            # Session images a tool reads are in the folder of the agent's own session.
+            store = getattr(context.agent, "session_store", None)
+            with store_media_scope(store):
+                if tool.tool_name == "bash":
+                    result = await self._run_bash(
+                        tool,
+                        args,
+                        exec_fn,
+                        context,
+                        needs_lock,
+                        allow_concurrent,
+                    )
+                elif needs_lock and not allow_concurrent:
+                    if self._serial_lock is None:
+                        self._serial_lock = asyncio.Lock()
+                    wait_start = asyncio.get_event_loop().time()
+                    async with self._serial_lock:
+                        # Ignore sub-millisecond contention to avoid noisy telemetry.
+                        wait_ms = (
+                            asyncio.get_event_loop().time() - wait_start
+                        ) * 1000.0
+                        if wait_ms >= 1.0:
+                            self._emit_tool_wait(tool.tool_name, wait_ms, "serial_lock")
+                        result = await exec_fn(args, context=context)
+                else:
                     result = await exec_fn(args, context=context)
-            else:
-                result = await exec_fn(args, context=context)
             max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
             normalized, metadata = normalize_tool_result(
                 tool,
