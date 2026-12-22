@@ -339,8 +339,9 @@ class TestRerunRunsFirst:
         [None, 0],
         ids=["coalesce-window", "no-coalesce-window"],
     )
+    @pytest.mark.parametrize("after_check", [1, 2], ids=["first", "last"])
     async def test_input_arriving_right_after_the_idle_check(
-        self, probe, monkeypatch, coalesce_hops
+        self, probe, monkeypatch, coalesce_hops, after_check
     ):
         """The consumer cannot claim input between the check and its hold, with or without the coalesce window."""
         agent = probe.agent
@@ -351,13 +352,18 @@ class TestRerunRunsFirst:
                 coalesce_hops,
             )
 
+        checks = []
+
         def check_then_receive(**kwargs):
             check(**kwargs)
-            agent._event_inbox.put(EventEnvelope(create_user_input_event("NEW")))
+            checks.append(kwargs)
+            if len(checks) == after_check:
+                agent._event_inbox.put(EventEnvelope(create_user_input_event("NEW")))
 
         monkeypatch.setattr(agent, "_ensure_rerun_available", check_then_receive)
         result = await _done(asyncio.create_task(OPERATIONS["tail"](probe)))
         await _answered(probe, "NEW")
+        assert len(checks) == 2
         assert probe.asked()[2:] == ["SECOND", "NEW"]
         assert (result["turn_index"], result["branch_id"]) == (2, 2)
 
