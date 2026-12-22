@@ -72,6 +72,14 @@ class Chrome:
         width = saved.get("width") or DEFAULT_WIDTH[name]
         return {"width": width, "collapsed": bool(saved.get("collapsed", False))}
 
+    def beside_chat(self) -> int:
+        """The columns the panels beside the chat take, as they were last sized."""
+        rail, side = self._saved("rail"), self._saved("side")
+        taken = 2 if rail["collapsed"] else rail["width"] + 1
+        if not self.side.empty:
+            taken += 2 if side["collapsed"] else side["width"] + 1
+        return taken
+
     def capture(self) -> None:
         """Stray prints, warnings and log records go to the Debug page (every mode)."""
         self.logs.capture()

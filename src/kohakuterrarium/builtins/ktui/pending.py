@@ -120,7 +120,7 @@ class Pending:
         return Picker(
             dock="input",
             items=_answers(self.options(), clipped),
-            title=f"{self.title}  ({source}{self.event.type})",
+            title=self.title + (f"  ({self.view.name})" if self.view.name else ""),
             placeholder=CHOOSE_HINT,
         )
 

@@ -178,7 +178,8 @@ class Interactions:
         beside the side panels, the question and the hints."""
         columns, lines = shutil.get_terminal_size((100, 30))
         if self.shell.mode == "fullscreen":
-            width, rows = columns - 66, lines // 3 - 4
+            width, rows = columns - self.shell.chrome.beside_chat(), lines // 3 - 4
+            width -= 4
         else:
             width, rows = columns - 6, lines // 2 - 4
         rows = max(2, rows)

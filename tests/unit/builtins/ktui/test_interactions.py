@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.interactions`, on a real test app."""
 
 import asyncio
+import os
 import time
 
 import pytest
@@ -207,3 +208,35 @@ async def test_close_leaves_nothing_behind(shell):
     shell.interactions.close()
     await _until(lambda: "Allow a?" not in _screen(shell), "the notice gone")
     assert router.replies == [] and not shell.interactions._timers
+
+
+async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkeypatch):
+    monkeypatch.setattr(
+        mod.shutil, "get_terminal_size", lambda _: os.terminal_size((80, 24))
+    )
+    monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
+    # as wide as the chat is there, beside the rail
+    app = App(backend="test", size=(57, 24), interrupt="event")
+    app.start()
+    try:
+        shell = _Shell(app)
+        shell.mode, shell.beside_chat = "fullscreen", lambda: 23
+        prompt = "Allow tool: write? (sub-agent worker)"
+        path = "path: C:/work/service/src/limiter/window.py"
+        options = [
+            {"id": "allow_session", "label": "Always allow in this run"},
+            {"id": "deny", "label": "Deny"},
+        ]
+        payload = {"prompt": prompt, "detail": path, "options": options}
+        event = OutputEvent(type="confirm", interactive=True, id="q", payload=payload)
+        shell.interactions.add(event, _Router(), shell.view)
+        await asyncio.sleep(0.1)
+        screen = "\n".join(app.screen())
+        assert prompt in screen and path in screen and "more line" not in screen
+        shell.interactions.open_current()
+        await asyncio.sleep(0.1)
+        screen = "\n".join(app.screen())
+        assert screen.count(prompt) == 2 and "Always allow in this run" in screen
+    finally:
+        shell.interactions.close()
+        app.stop()
