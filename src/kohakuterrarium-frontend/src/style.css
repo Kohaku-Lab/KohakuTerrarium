@@ -384,7 +384,7 @@ body {
   .kt-tap .el-input {
     --el-input-height: 44px;
   }
-  .kt-tap input:is([type="text"], :not([type])):not(.el-input__inner) {
+  .kt-tap input:is([type="text"], [type="search"], :not([type])):not(.el-input__inner) {
     min-height: 44px;
   }
   .kt-tap button[class*="i-carbon-"] {

@@ -35,8 +35,8 @@
 
     <!-- Tag chips (browse-tab only) -->
     <div v-if="activeTab === 'browse' && allTags.length" class="flex flex-wrap gap-1 shrink-0 px-3 pt-2 [@media(pointer:coarse)]:flex-nowrap [@media(pointer:coarse)]:overflow-x-auto scrollbar-none">
-      <button type="button" class="chip shrink-0" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
-      <button v-for="tag in allTags" :key="tag" type="button" class="chip shrink-0" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
+      <button type="button" class="chip shrink-0 justify-center" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
+      <button v-for="tag in allTags" :key="tag" type="button" class="chip shrink-0 justify-center" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
         {{ tag }}
       </button>
     </div>
