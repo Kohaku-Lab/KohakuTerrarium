@@ -390,7 +390,9 @@ class KtuiShell(ShellInput):
                 pass
             case "escape":
                 view = self.focused.view
-                if self.is_busy(self.focused):
+                if self.chrome.close_opened():
+                    self.refresh()
+                elif self.is_busy(self.focused):
                     self.focused.agent.interrupt()
                 elif view.has_live_blocks and self.mode == "inline":
                     # idle: esc lets the live <ui> blocks go to scrollback (D26)

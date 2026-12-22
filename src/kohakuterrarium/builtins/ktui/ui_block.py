@@ -7,8 +7,9 @@ saved to the agent's ``InlineUiStates`` (``inline_ui_state`` events), keyed by t
 turn and branch and the block id (source hash + occurrence), as the web client does.
 
 Inline, the newest interactive block stays live at the bottom with a hint; it freezes (drawn
-with its final values, static) when the next transcript entry comes, and every block freezes
-when the view switches to inline. In full screen nothing freezes on a new turn.
+with its final values, static) when more of its reply or the next transcript entry comes, and
+every block freezes when the view switches to inline. In full screen nothing freezes on a new
+turn.
 """
 
 import asyncio
@@ -111,12 +112,20 @@ class BlockUi:
         """View state that is not the block's own (the open tab), kept across redraws."""
         return self.block.view_state.get(key, default)
 
-    def remember_on_change(self, node: Node, key: str, redraw: bool = False) -> None:
+    def remember_on_change(self, node: Node, key: str) -> None:
         def handler(ev: Event) -> None:
             if ev.kind == "change":
                 self.block.view_state[key] = ev.value
-                if redraw:
-                    self.block.draw()
+
+        self.block.listen(node, handler)
+
+    def remember_on_select(self, node: Node, key: str) -> None:
+        """The choice made with enter, space or a click; the block is drawn with it."""
+
+        def handler(ev: Event) -> None:
+            if ev.kind == "select":
+                self.block.view_state[key] = ev.value
+                self.block.draw()
 
         self.block.listen(node, handler)
 

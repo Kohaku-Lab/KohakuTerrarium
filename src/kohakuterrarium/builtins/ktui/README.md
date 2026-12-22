@@ -100,8 +100,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   the model `<ui>` blocks. A block streams in place ("building UI…" until it closes) and is
   drawn with kohakutui widgets; a block that fails to validate shows the reason. The newest
   block is live (`tab to use`): ↓↑ move between its controls, ←/→ change values, enter
-  presses; its state is saved for the reply's turn and branch. The next turn (or esc)
-  freezes it with its final values; full screen freezes nothing until you go back inline.
+  presses (in a quiz ←/→ only move, enter or space answers); its state is saved for the
+  reply's turn and branch. More text after it, the next turn or esc freezes it with its final
+  values; full screen freezes nothing until you go back inline.
   A frozen block stays frozen (scrollback is append-only), see the KohakuTUI plan, D26.
 - **Tool widgets**: a kt.ui widget a tool opens is drawn the same way in the live region;
   its state goes to the widget service and a `send` button posts a named widget message,
@@ -113,11 +114,11 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   Opened output is a scroll box: the last 12 lines, the wheel scrolls it in full screen.
 - **Sub-agents**: the board lists running and the last 20 finished; enter opens the trace,
   which follows a running one (`s` stops it, `e` lists or groups its calls).
-- **Keys**: esc interrupts, ctrl+c interrupts or (twice when idle) exits, ctrl+b jobs,
-  ctrl+t full screen, ctrl+o expanded view (ctrl+o again goes back); in full screen ctrl+↑
-  walks foldable headers (↑↓, enter toggles), clicks toggle, the pointer highlights what a
-  click would open, and a drag selects text and copies it (OSC 52; shift+drag uses the
-  terminal's own selection).
+- **Keys**: esc leaves a page or the side panel's detail, else interrupts; ctrl+c interrupts
+  or (twice when idle) exits, ctrl+b jobs, ctrl+t full screen, ctrl+o expanded view (ctrl+o
+  again goes back); in full screen ctrl+↑ walks foldable headers (↑↓, enter toggles), clicks
+  toggle, the pointer highlights what a click would open, and a drag selects text and copies
+  it (OSC 52; shift+drag uses the terminal's own selection).
 
 ## Dependencies
 

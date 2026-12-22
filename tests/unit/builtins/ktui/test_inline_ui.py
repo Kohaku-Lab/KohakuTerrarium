@@ -154,6 +154,30 @@ def _until(predicate, what, budget=5.0):
         time.sleep(0.02)
 
 
+QUIZ = """<ui>
+<quiz question="Capital of France?" options={["Lyon", "Paris", "Nice"]} answer="Paris"/>
+</ui>"""
+BAR = """<ui>
+<state n={10}/>
+<progress label="Load" value={n} max={100}/>
+<slider label="N" bind="n" min={0} max={100}/>
+</ui>"""
+
+
+def _used(app: App, source: str) -> ReplyStream:
+    """A finished inline reply whose controls get the app's events."""
+    host = UiHost()
+    ctx = UiContext(host, lambda text: None, lambda: True, lambda: (1, 1), _States())
+    threading.Thread(
+        target=lambda: [host.handle(ev) for ev in app.events()], daemon=True
+    ).start()
+    app.bottom.add(Composer()).focus()
+    reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
+    reply.feed(source)
+    reply.close()
+    return reply
+
+
 class TestInteractiveBlocks:
     def test_slots_update_nodes_in_place_and_drop_what_is_gone(self, app):
         box = app.transcript.add(Stack())
@@ -203,6 +227,48 @@ class TestInteractiveBlocks:
         time.sleep(0.2)
         assert "Monthly  $290" in _live(app), "frozen: input no longer changes it"
         assert not reply.interactive
+
+    def test_arrows_move_in_a_quiz_and_enter_answers(self, app):
+        reply = _used(app, QUIZ)
+        app.inject({"key": "tab"}, {"key": "right"}, {"key": "right"}, {"key": "left"})
+        _until(lambda: "enter" in _live(app), "the quiz has the keys")
+        time.sleep(0.2)
+        screen = _live(app)
+        assert "correct" not in screen and "the answer is" not in screen, screen
+        app.inject({"key": "enter"})
+        _until(lambda: "✓ correct" in _live(app), "enter answers with the one moved to")
+        assert "◉ Paris" in _live(app) and "○ Lyon" in _live(app)
+        reply.freeze()
+        assert "◉ Paris" in _live(app)
+
+    def test_inline_a_block_with_more_after_it_no_longer_offers_input(self, app):
+        ctx = UiContext(UiHost(), print, lambda: True, lambda: (1, 1), _States())
+        reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
+        reply.feed(FORM)
+        reply.feed("\n\n")
+        assert reply.interactive and "tab to use" in _live(app)
+        reply.feed("That is the plan.\n")
+        assert not reply.interactive
+        assert "tab to use" not in _live(app) and "Seats" in _live(app)
+        reply.close()
+        assert not reply.interactive
+
+        # full screen keeps it usable
+        ctx = UiContext(UiHost(), print, lambda: False, lambda: (2, 1), _States())
+        reply = ReplyStream(app, app.transcript.add(Cell(role="assistant")), ctx)
+        reply.feed(FORM + "\n\nThat is the plan.\n")
+        reply.close()
+        assert reply.interactive and "tab or a click to use" in _live(app)
+
+    def test_a_progress_a_control_moves_has_no_speed(self, app):
+        _used(app, BAR)
+        app.inject({"key": "tab"})
+        for at in range(11, 15):
+            app.inject({"key": "right"})
+            _until(lambda: f"{at}/100" in _live(app), f"the bar at {at}")
+            time.sleep(0.06)
+        screen = _live(app)
+        assert "/s" not in screen and "eta" not in screen, screen
 
     def test_saved_state_is_restored_for_the_replys_own_turn(self, app):
         ((block_id, _),) = block_ids(FORM)

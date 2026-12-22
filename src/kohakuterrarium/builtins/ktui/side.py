@@ -10,7 +10,7 @@ panel is hidden, and comes back when something starts.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import KV, Bars, Field, Node, Stack, Table, Text, Tree
+from kohakutui.ui import KV, Bars, Cell, Field, Node, Stack, Table, Text, Tree
 
 import kohakuterrarium.builtins.ktui.chrome_data as data
 from kohakuterrarium.builtins.ktui.side_detail import SideDetail
@@ -62,12 +62,14 @@ class Sections:
     their nodes are updated in place, so a list keeps its cursor while its entries tick.
     """
 
-    def __init__(self, parent: Node, spaced: bool = True):
+    def __init__(self, parent: Node, spaced: bool = True, celled: bool = False):
         """``spaced``: a blank line above every title but the first (a document already
-        puts one between its nodes)."""
+        puts one between its nodes). ``celled``: lists and fields sit in a cell each, where a
+        document draws which one has the keys."""
         self.parent = parent
+        self.celled = celled
         self.spaced = spaced
-        # [key, kind, title node or None, body node, last (title, payload)]
+        # [key, kind, title node or None, body node, last (title, payload), body's cell or None]
         self._shown: list[list[Any]] = []
         # field node id → its name, for the change events of "fields" sections
         self.fields: dict[int, str] = {}
@@ -114,7 +116,7 @@ class Sections:
         for shown in self._shown:
             if shown[2] is not None:
                 shown[2].remove()
-            shown[3].remove()
+            (shown[5] or shown[3]).remove()
         self._shown = []
         self.fields.clear()
         self._field_nodes.clear()
@@ -122,8 +124,12 @@ class Sections:
             header = None
             if title is not None:
                 header = self.parent.add(Text(self._title(title, i), bold=True))
+            cell = None
+            if self.celled and kind in ("tree", "fields"):
+                cell = self.parent.add(Cell(role="output"))
+            parent = cell or self.parent
             if kind == "fields":
-                body = self.parent.add(Stack())
+                body = parent.add(Stack())
                 for f in payload:
                     spec = Field(
                         control="select",
@@ -135,8 +141,8 @@ class Sections:
                     self.fields[node.id] = f["name"]
                     self._field_nodes[f["name"]] = node
             else:
-                body = self.parent.add(_spec(kind, payload))
-            self._shown.append([key, kind, header, body, (title, payload)])
+                body = parent.add(_spec(kind, payload))
+            self._shown.append([key, kind, header, body, (title, payload), cell])
 
 
 class Side:

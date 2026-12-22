@@ -645,6 +645,55 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "please look" in "\n".join(app.screen()), "it in the chat"
             )
+
+            # every tab on a page or a form shows the control that has the keys now
+            async def tab_shows(what: str, times: int) -> None:
+                await asyncio.sleep(0.1)
+                for i in range(times):
+                    before = app.screen_cells()
+                    app.inject({"key": "tab"})
+                    await _until(
+                        lambda: app.screen_cells() != before, f"{what}: tab {i + 1}"
+                    )
+
+            fields = [
+                {"name": "a", "label": "First", "value": "x"},
+                {"name": "b", "label": "Second", "control": "select", "options": ["y"]},
+            ]
+            form = asyncio.create_task(shell.forms.ask("A form", fields))
+            await _until(lambda: "A form" in "\n".join(app.screen()), "the form")
+            await tab_shows("form", 3)
+            app.inject({"key": "esc"}, {"key": "esc"})
+            assert await asyncio.wait_for(form, 10) is None
+            app.inject({"key": "alt+5"})
+            await _until(
+                lambda: "Modules" in "\n".join(app.screen()), "the Settings page"
+            )
+            await tab_shows("settings", 3)
+
+            # esc leaves the page, then the side panel's detail, and only then interrupts
+            stops = []
+            with monkeypatch.context() as busy:
+                busy.setattr(shell, "is_busy", lambda entry: True)
+                busy.setattr(helper.agent, "interrupt", lambda: stops.append(1))
+                app.inject({"key": "esc"}, {"key": "esc"})
+                await _until(lambda: shell.chrome.page == "chat", "esc leaves the page")
+                shell.focused.output.on_activity_with_metadata(
+                    "subagent_start",
+                    "[explore] look",
+                    {"job_id": "sa-9", "task": "look", "background": True},
+                )
+                shell.chrome.choose("trace:helper:sa-9")
+                await _until(lambda: "‹ back" in "\n".join(app.screen()), "the detail")
+                app.inject({"key": "esc"})
+                await _until(
+                    lambda: "‹ back" not in "\n".join(app.screen()), "the detail closed"
+                )
+                assert not stops
+                app.inject({"key": "esc"})
+                await _until(lambda: stops, "the interrupt")
+            shell.chrome.show_channel("review")
+
             # a page replaces the chat, its panels and its input; alt+1 is the chat again
             app.inject({"key": "alt+3"})
             await _until(

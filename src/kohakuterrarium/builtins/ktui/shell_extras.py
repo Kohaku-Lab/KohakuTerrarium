@@ -19,7 +19,8 @@ KEYS_COMMON = """\
 - enter · shift+enter / alt+enter / `\\` enter — send · new line
 - ctrl+s (or ctrl+enter) — interrupt the turn and send now
 - ↑ ↓ · ctrl+r — history · search the history
-- esc · ctrl+c — interrupt · twice on an idle prompt: exit
+- esc — leave a page or an open detail, else interrupt
+- ctrl+c — interrupt · twice on an idle prompt: exit
 - `@` — complete files and agents; a file named with `@path` is attached
 - `!command` — run a shell command in the creature's folder
 - ctrl+g — edit the message in `$EDITOR`

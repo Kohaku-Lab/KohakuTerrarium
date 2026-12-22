@@ -46,7 +46,7 @@ class Pages:
         """The page's document, made and filled the first time it is asked for."""
         if page not in self.docs:
             self.docs[page] = self.shell.app.add_document()
-            self.sections[page] = Sections(self.docs[page], spaced=False)
+            self.sections[page] = Sections(self.docs[page], spaced=False, celled=True)
         self.shown = page
         self.refresh(force=True)
         return self.docs[page]

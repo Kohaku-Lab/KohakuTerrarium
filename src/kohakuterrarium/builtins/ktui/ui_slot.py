@@ -4,7 +4,8 @@
 A :class:`Slot` keeps the nodes it added last time, in order. On the next pass a node at the
 same position with the same kind is updated with the new props (so a focused control keeps
 its focus and caret while the numbers around it change); from the first child that differs,
-the rest of that container is drawn anew. Kinds fed by ``append`` (charts) are always new.
+the rest of that container is drawn anew. ``FRESH_KINDS`` are always new: put one in a
+container of its own when what follows it must stay.
 """
 
 import dataclasses
@@ -12,8 +13,9 @@ from typing import Any
 
 from kohakutui.ui import Node
 
-# kinds whose content arrives through append: an update could not reset it
-FRESH_KINDS = frozenset({"chart"})
+# chart: its content arrives through append, an update could not reset it; progress: updates
+# are samples of its speed, and a value that follows a control has none
+FRESH_KINDS = frozenset({"chart", "progress"})
 
 
 @dataclasses.dataclass

@@ -11,7 +11,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import Event
-from kohakutui.ui import Button, Field, Node, Picker, Prompt, Text
+from kohakutui.ui import Button, Cell, Field, Node, Picker, Prompt, Text
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -75,10 +75,11 @@ class Forms:
                 options=f.get("options") if control == "select" else None,
                 placeholder=f.get("hint") if control == "text" else None,
             )
-            node = doc.add(spec)
+            # in a cell a document draws which control has the keys
+            node = doc.add(Cell(role="output")).add(spec)
             nodes[node.id] = f["name"]
             first = first or node
-        buttons = doc.add(
+        buttons = doc.add(Cell(role="output")).add(
             Button(
                 segments=[
                     {"label": "Save", "value": "save"},

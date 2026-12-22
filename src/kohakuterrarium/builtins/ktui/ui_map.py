@@ -16,7 +16,6 @@ from kohakutui.ui import (
     Code,
     Columns,
     Divider,
-    Field,
     KV,
     Markdown,
     Progress,
@@ -240,7 +239,8 @@ def _progress(parent: Node, node: dict, scope: dict) -> None:
     if not isinstance(total, (int, float)) or not isinstance(done, (int, float)):
         parent.add(Text(node_text(node, scope)))
         return
-    parent.add(Progress(value=done, total=total, label=text(node.get("label"), scope)))
+    holder = parent.add(Stack(gap=0))
+    holder.add(Progress(value=done, total=total, label=text(node.get("label"), scope)))
 
 
 def _tree_lines(items: list, prefix: str, out: list[str]) -> None:
@@ -380,8 +380,16 @@ def _quiz(parent: Node, node: dict, scope: dict) -> None:
             mark = "◉" if o.get("value") == picked else "○"
             box.add(Text(f"{mark} {to_display(o.get('label'))}", tone="muted"))
     else:
-        field = box.add(Field(control="radio", value=picked, options=options))
-        ui.remember_on_change(field.node, key, redraw=True)
+        segments = [
+            {
+                "label": f"{'◉' if o.get('value') == picked else '○'} "
+                f"{to_display(o.get('label'))}",
+                "value": o.get("value"),
+            }
+            for o in options
+        ]
+        row = box.add(Button(segments=segments, focused_hint="←→ move · enter"))
+        ui.remember_on_select(row.node, key)
     if picked is None:
         return
     right = str(picked) == str(answer)
