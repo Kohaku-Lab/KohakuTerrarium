@@ -102,12 +102,12 @@ async with Terrarium(
 
 每隻生物的每個 `listen:` 項目，執行期會註冊一個 `ChannelTrigger`，訊息到的時候叫醒控制器。System prompt 會收到一小段拓樸描述，告訴生物自己 listen 哪些頻道、可以送到哪些。
 
-`send_message` 工具會自動加上去；生物用 `channel` 與 `content` 參數呼叫它。預設 bracket 格式長這樣：
+`send_message` 工具會自動加上去；生物用 `channel` 與 `message` 參數呼叫它。預設 bracket 格式長這樣：
 
 ```
 [/send_message]
 @@channel=review
-@@content=...
+@@message=...
 [send_message/]
 ```
 
@@ -116,25 +116,17 @@ async with Terrarium(
 ## 跑生態瓶
 
 ```bash
-kt terrarium run @kt-biome/terrariums/swe_team
+kt run @kt-biome/terrariums/swe_team --mode tui
 ```
 
-旗標：
+`kt run` 能接生物的地方也能接 recipe：含 `terrarium.yaml` 的資料夾、recipe 檔案本身，或套件參照。
 
-- `--mode tui|cli|plain` (預設 `tui`)
-- `--seed "Fix the auth bug."`：往 seed 頻道注入一則啟動訊息
-- `--seed-channel tasks`：指定哪條頻道收 seed
-- `--observe tasks review status` / `--no-observe`：頻道觀察
+- `--mode tui|cli|ktui`：介面。請指定一個：不給 `--mode` 時不掛任何介面，生物用各自設定的輸入執行，適合無頭團隊
 - `--llm <profile>`：覆寫每隻生物的 LLM
 - `--session <path>` / `--no-session`：持久化
+- `--add <creature>` / `--channel <name>`：這次執行時替 recipe 的圖多加成員與頻道
 
-TUI 模式會有多 tab 介面：root (有的話)、每隻生物、被觀察的頻道。CLI 模式會把第一隻生物 (或 root) 掛到 RichCLI 上。
-
-只看生態瓶資訊不執行：
-
-```bash
-kt terrarium info @kt-biome/terrariums/swe_team
-```
+`--mode tui` 會為每隻生物開一個分頁（先開 root，沒有 root 就是第一隻生物），也為每條頻道開一個 `#channel` 分頁。頻道分頁即時顯示流量；你在那裡輸入的內容會以 `human` 的身分送到該頻道，沒有 root 的團隊就是這樣拿到第一個任務。`/channels` 會列出目前生物 listen 與可送往的頻道。`--mode cli` 把 root（或第一隻生物）掛到行內 CLI。
 
 ## 特權節點（`root:`）模式
 
@@ -187,15 +179,16 @@ async with Terrarium() as engine:
 
 ## 觀察模式 (debug 用)
 
-`ChannelObserver` 是任何頻道上的非破壞性觀察點。跟一般消費者不一樣，observer 讀訊息不會跟 queue 消費者競爭。Dashboard 底下用這個；寫程式的話：
+頻道觀察是對頻道流量的非破壞性旁聽：observer 讀訊息，但不會跟 queue 消費者競爭。寫程式時可以訂閱引擎的事件流，只留頻道訊息：
 
 ```python
-sub = runtime.observer.observe("tasks")
-async for msg in sub:
-    print(f"[tasks] {msg.sender}: {msg.content}")
+from kohakuterrarium import EventFilter, EventKind
+
+async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-`kt terrarium run` 的 `--observe` 會對清單上的頻道掛 observer，在 TUI 裡串流出來。
+Dashboard 以 attach policy 的形式提供同樣的觀察，不會消費底下的頻道訊息。
 
 ## 程式化生態瓶
 
@@ -277,8 +270,8 @@ asyncio.run(main())
 - **團隊卡住、沒人傳訊息。** 最常見原因：寄件方靠 `send_message`，但 LLM 忘記呼叫。兩種解：
   - 對確定性 pipeline 邊加 `output_wiring:`，框架不會忘。
   - 條件式邊必須留在頻道的話，就加強寄件方 prompt 對該頻道的提醒。
-  用 `--observe` 即時看頻道流量。
-- **生物沒對頻道訊息做反應。** 確認 `listen` 有這個頻道名字、`ChannelTrigger` 有註冊 (`kt terrarium info` 會印出接線)。
+  打開 `#channel` 分頁（`--mode tui`）或 web UI 的頻道檢視，即時看頻道流量。
+- **生物沒對頻道訊息做反應。** 確認 `listen` 有這個頻道名字、`ChannelTrigger` 有註冊 (在它的分頁輸入 `/channels` 會印出接線)。
 - **Root 看不到生物在幹嘛。** 兩條路：把 `report_to_root` 加進該生物的 `can_send` (走頻道)；或把 `{to: root, with_content: false}` 加進它的 `output_wiring` (走框架層 lifecycle ping；就算生物不呼叫 `send_message` 也會觸發)。
 - **接線目標沒收到東西。** 確認目標生物在同一個生態瓶、且正在跑。接線以生物名字 (或魔術字串 `root`) 解析；不存在或停掉的目標會被 log 下來然後跳過。
 - **生物很多的時候啟動很慢。** 每隻生物各自起自己的 LLM provider 與 trigger manager；啟動時間大致隨生物數線性增加。

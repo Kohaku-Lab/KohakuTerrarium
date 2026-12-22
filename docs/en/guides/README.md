@@ -54,7 +54,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Run it somewhere
 
 - [Serving](serving.md): `kt web`, `kt app`, the `kt serve` daemon.
-- [Laboratory](laboratory.md): multi-node deployments: `kt serve --mode lab-host` + `kt lab-client`, per-worker credentials, multi-node terrariums, cluster resume.
+- [Laboratory](laboratory.md): multi-node deployments: `kt serve start --mode lab-host` + `kt lab-client`, per-worker credentials, multi-node terrariums, cluster resume.
 - [Docker deployment](deployment-docker.md): three compose recipes (AIO, host + workers, distributed) using the official GHCR images.
 - [systemd deployment](deployment-systemd.md): install as a hardened systemd service via `kt service install`.
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.

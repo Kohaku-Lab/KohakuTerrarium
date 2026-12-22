@@ -64,7 +64,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面应用是同一个引擎的两种界�
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
 | `kt self-update` | 设置 → **Updates** | ✅ |
-| `kt self-update --source/--spec` | 设置 → Updates → 源选择 | ✅ |
+| `kt self-update --channel/--feed-url/--pin` | 设置 → Updates → 源选择 | ✅ |
 | `kt self-update --check-only / --dry-run` | 设置 → Updates → **立即检查** | ⚠️（无 dry-run UI；罕见到保持 CLI-only） |
 
 ## 关于 / 诊断
@@ -72,7 +72,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面应用是同一个引擎的两种界�
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
 | `kt --version --verbose` | 设置 → **关于** → 诊断信息面板 | ✅ |
-| `kt serve logs --follow --lines --level` | 设置 → 关于 → **查看服务器日志** | ✅ |
+| `kt serve logs --follow --lines` | 设置 → 关于 → **查看服务器日志** | ✅ |
 | `kt serve status` | 设置 → 关于 → 守护进程区段 | ✅ |
 | `kt serve start/stop/restart` | 应用 **本身就是** 守护进程；隐式运行 | ✅ |
 

@@ -16,7 +16,7 @@ tags:
 网络的存在。
 
 本文从端到端介绍其设计。如果你想了解日常的运维任务（运行
-`kt serve --mode lab-host`、加入工作节点、选择面向节点的凭据），
+`kt serve start --mode lab-host`、加入工作节点、选择面向节点的凭据），
 请参见 [Laboratory 使用指南](../guides/laboratory.md)。
 
 ## 两套层级，一个心智模型
@@ -520,7 +520,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 | 术语 | 含义 |
 |------|------|
 | **Lab / Laboratory** | `kohakuterrarium.laboratory` 包；网络层。 |
-| **Host / 主机** | 运行 `kt serve --mode lab-host` 的进程。拥有 Studio + `HostEngine`。也可能通过 coordination engine 托管 Agent。 |
+| **Host / 主机** | 运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + `HostEngine`。也可能通过 coordination engine 托管 Agent。 |
 | **Worker / 工作节点** | 运行 `kt lab-client` 的进程。托管生物，通过 Lab 适配器把它们暴露出来。 |
 | **Node / 节点** | 主机或工作节点，即任何说 Lab 协议的进程。通过 `node_id`（`_host` 或 client 的 `--name`）寻址。 |
 | **Adapter / 适配器** | 实现一个或多个 APP 命名空间的类（例如 `TerrariumRuntimeAdapter` 服务 `terrarium.runtime` 命名空间）。 |

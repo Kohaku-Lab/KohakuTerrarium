@@ -107,12 +107,12 @@ You do not need to declare these.
 
 For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to.
 
-The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `content` args. In the default bracket format that looks like:
+The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `message` args. In the default bracket format that looks like:
 
 ```
 [/send_message]
 @@channel=review
-@@content=...
+@@message=...
 [send_message/]
 ```
 
@@ -121,25 +121,26 @@ If your creature uses `tool_format: xml` or `native`, the call looks different; 
 ## Running a terrarium
 
 ```bash
-kt terrarium run @kt-biome/terrariums/swe_team
+kt run @kt-biome/terrariums/swe_team --mode tui
 ```
 
-Flags:
+`kt run` takes a recipe wherever it takes a creature: a folder with a
+`terrarium.yaml`, the recipe file itself, or a package reference.
 
-- `--mode tui|cli|plain` (default `tui`)
-- `--seed "Fix the auth bug."`: inject a starter message on the seed channel
-- `--seed-channel tasks`: override which channel receives the seed
-- `--observe tasks review status` / `--no-observe`: channel observation
+- `--mode tui|cli|ktui`: the interface. Give one: without `--mode` nothing is
+  mounted and the creatures run on their own configured inputs, which suits a
+  headless team
 - `--llm <profile>`: override for every creature
 - `--session <path>` / `--no-session`: persistence
+- `--add <creature>` / `--channel <name>`: add members and channels to the
+  recipe's graph for this run
 
-In TUI mode you get a multi-tab view: root (if any), each creature, and observed channels. In CLI mode the first creature (or the root) mounts with RichCLI.
-
-Terrarium info without running:
-
-```bash
-kt terrarium info @kt-biome/terrariums/swe_team
-```
+With `--mode tui` you get one tab per creature (the root, or else the first
+creature, opens first) and one `#channel` tab per channel. A channel tab shows
+the traffic live, and what you type there is sent on that channel as `human`:
+that is how you hand a team without a root its first task. `/channels` lists
+what the focused creature listens to and can send to. `--mode cli` mounts the
+root, or the first creature, in the inline CLI.
 
 ## Privileged node (`root:`) pattern
 
@@ -283,8 +284,8 @@ Prefer **sub-agents** (vertical delegation inside one creature) when a single pa
 - **Team stalls, no messages moving.** Most common cause: the sender relied on `send_message` and the LLM forgot. Two fixes:
   - Add `output_wiring:` for the deterministic pipeline edge; the framework can't forget.
   - Strengthen the sender's prompt about the channel obligation (for conditional edges that must remain channel-based).
-  Use `--observe` to see channel traffic live.
-- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`kt terrarium info` prints the wiring).
+  Open the `#channel` tab (`--mode tui`) or the web UI's channel view to see the traffic live.
+- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its tab prints the wiring).
 - **Root can't see what creatures are doing.** The `report_to_root` channel is auto-wired when `root:` is declared, so every creature can already report into it. If you've spawned creatures imperatively, ensure they're in root's graph (cross-graph creates leave them invisible until you `connect()`). For lifecycle pings independent of `send_message`, add `{to: root, with_content: false}` to `output_wiring`.
 - **Wiring target doesn't receive anything.** Check that the target creature exists in the same terrarium and is running. Wiring resolves by creature name (or the magic `root` token); unknown / stopped targets are logged and skipped.
 - **Slow startup with many creatures.** Each creature starts its own LLM provider and trigger manager; expect roughly linear startup time.

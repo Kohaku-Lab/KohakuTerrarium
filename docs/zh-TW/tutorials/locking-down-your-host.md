@@ -49,7 +49,7 @@ curl http://你的區網IP:8001/api/auth/capabilities
 # → connection refused（桌面從未綁到區網）
 ```
 
-如果以後你要開始跑 `kt serve --host 0.0.0.0`,跳到 Level 1。
+如果以後你要開始跑 `kt serve start --host 0.0.0.0`,跳到 Level 1。
 
 ---
 
@@ -330,18 +330,17 @@ kt admin users list
 目前沒有「重設」動詞，管理員透過 API 重新發:
 
 ```bash
-# kt admin 暫時沒有 password-reset；管理員先用自己的工作階段
-# 直接用 auth API:
+# 管理員用自己的工作階段直接呼叫 auth API：
 curl -X PATCH http://localhost:8001/api/auth/users/2 \
   -H "Authorization: Bearer $HOST" \
   -H "X-Admin-Token: $ADMIN" \
   -c admin-cookies.txt \
   -b admin-cookies.txt \
   -d '{"is_active": false}'
-# 然後刪除 + 重建,或等未來的 kt admin users reset-password。
+# 然後刪除並重建該使用者（kt admin users delete / add）。
 ```
 
-`kt admin users reset-password` 在路線圖上。
+`kt admin users reset-password` 在路線圖上。 <!-- kt-docs: skip: not implemented yet -->
 
 ---
 
