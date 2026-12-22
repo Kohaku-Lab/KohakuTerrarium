@@ -119,7 +119,7 @@ def _network_audit(event, args):
 
 sys.addaudithook(_network_audit)
 
-_REAL_CONFIG_SNAPSHOT: dict[str, str | None] | None = None
+_REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 
 
 @pytest.hookimpl(tryfirst=True)
