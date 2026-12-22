@@ -77,6 +77,14 @@ tags:
 
 ---
 
+### 子代理的授权策略
+
+父代理的插件不会自动成为子代理的插件。插件设 `inherit_fork_policy = True`（默认 `False`），就会为每个子代理提供一个工具调用前的授权检查。`fork_tool_policy() -> Callable[..., Any]` 返回某一次子代理运行所用的检查，默认返回 `self.pre_tool_execute`；有状态的策略应覆盖它，为该次运行分配私有状态。检查会收到 `args`、`tool_name`、`subagent`（子代理名称）与执行参数；返回 `None` 或未改动的参数表示放行，抛出 `PluginBlockError` 表示拒绝，改动参数会使调用被阻止。
+
+`copied_to_subagents = False`（默认 `True`）让父代理 `default_plugins` 里的插件不在每个子代理中再建一份。`permgate` 设了它，因为只有父代理有可以提问的输出。
+
+---
+
 ## 回调 Hook
 
 所有回调都采用 fire-and-forget 模式。返回值会被忽略。它们由插件调度器并行执行；慢速回调不会阻塞 agent。

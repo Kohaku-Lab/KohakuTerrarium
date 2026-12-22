@@ -43,9 +43,10 @@ providers unable to do so are rejected, never silently reused.
 
 ### Parent authorization policies
 
-Only opted-in pre-tool authorization guards are inherited live, not parent
-budget accounting, context hooks, or lifecycle hooks. Builtin `sandbox` and
-`permgate` opt in. New approvals granted in a fork stay child-private. Custom
+As for every sub-agent, only opted-in pre-tool authorization guards are
+inherited live, not parent budget accounting, context hooks, or lifecycle
+hooks. Builtin `sandbox` and
+`permgate` opt in. New approvals granted in a run stay private to it. Custom
 plugins use `inherit_fork_policy` and `fork_tool_policy()` for validation-only
 guards; inherited guards cannot rewrite arguments. Parent policy identity or
 option changes during async approval block the invocation for retry. This is a
