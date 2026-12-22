@@ -47,8 +47,8 @@ async def run_pre_tool_dispatch(
             agent.registry.list_tools() if agent.registry else [],
         )
     except ToolDispatchBlocked as block:
-        _synthesize_blocked_tool_result(
-            block.event, controller, str(block), block.plugin_name
+        _synthesize_blocked_result(
+            block.event, controller, f"[{block.plugin_name}] {block}", "blocked"
         )
         return None
 
@@ -75,7 +75,9 @@ async def run_pre_subagent_dispatch(
             subagent_name=parse_event.name,
             error=str(block),
         )
-        _synthesize_blocked_subagent_result(parse_event, controller, str(block))
+        _synthesize_blocked_result(
+            parse_event, controller, f"[{parse_event.name}] {block}", "blocked_agent"
+        )
         return None
     if updated_task is not None and updated_task != task:
         args = dict(parse_event.args)
@@ -87,45 +89,27 @@ async def run_pre_subagent_dispatch(
     return parse_event
 
 
-def _synthesize_blocked_subagent_result(
-    original_event: SubAgentCallEvent,
+def _synthesize_blocked_result(
+    event: ToolCallEvent | SubAgentCallEvent,
     controller: "Controller",
-    message: str,
+    error_text: str,
+    job_prefix: str,
 ) -> None:
-    """Inject synthetic feedback when a sub-agent dispatch is vetoed."""
-    error_text = f"[{original_event.name}] {message}"
-    controller.push_event_sync(
-        create_tool_complete_event(
-            job_id=f"blocked_agent_{original_event.name}",
-            content=error_text,
-            exit_code=1,
-            error=error_text,
-        )
-    )
-
-
-def _synthesize_blocked_tool_result(
-    original_event: ToolCallEvent,
-    controller: "Controller",
-    message: str,
-    plugin_name: str,
-) -> None:
-    """Inject a synthetic tool result when pre_tool_dispatch vetoes."""
-    tool_call_id = original_event.args.get("_tool_call_id") or ""
+    """Give a vetoed call its reason as the result the model reads."""
+    tool_call_id = event.args.get("_tool_call_id") or ""
     native_mode = getattr(controller.config, "tool_format", None) == "native"
-    error_text = f"[{plugin_name}] {message}"
     if native_mode and tool_call_id:
         controller.conversation.append(
             "tool",
             error_text,
             tool_call_id=tool_call_id,
-            name=original_event.name,
+            name=event.name,
         )
         controller.push_event_sync(TriggerEvent(type="tool_complete", content=""))
     else:
         controller.push_event_sync(
             create_tool_complete_event(
-                job_id=f"blocked_{original_event.name}",
+                job_id=f"{job_prefix}_{event.name}",
                 content=error_text,
                 exit_code=1,
                 error=error_text,
