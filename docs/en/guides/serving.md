@@ -106,6 +106,25 @@ All three surfaces expose the same FastAPI app:
 
 Full endpoint list: [Reference / HTTP API](../reference/http.md).
 
+## When the server stops responding
+
+Every session in a server shares one event loop, so code that never yields holds up all of them. Server processes (`kt web`, `kt serve`, `kt app`, lab workers) watch their own loop. If it has not responded for 500 ms, they write a warning to `~/.kohakuterrarium/logs/kt.log` and to the server's stderr (`kt serve logs`):
+
+```
+Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
+```
+
+- `loop_stack` is where the loop is stuck; the last entry is the running code.
+- `busy_threads` lists other threads that are running. They slow the loop down when they use a lot of CPU.
+- `gc_pause_ms` is the longest garbage collection during the stall.
+- `stalls_not_logged` counts stalls left out since the previous record.
+
+A stall that goes on is logged again every 10 seconds, and `Event loop responds again` gives its full length. `Event loop did not respond for a while` means the watching thread was stopped too: a garbage collection, a call into C code that keeps the interpreter lock, or a machine that was asleep. The code responsible may have moved on by then.
+
+Records contain file names, line numbers, function names, thread names and durations. They never contain messages, arguments or keys. Include them when you report a frozen server.
+
+`KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
+
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.

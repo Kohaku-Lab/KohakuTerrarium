@@ -577,6 +577,16 @@ export function _parseSlashCommand(content) {
   return { command: match[1].toLowerCase(), args: match[2] || "" }
 }
 
+/** What a finished call shows: its output, led by its error when the output does not say it. */
+function resultWithError(output, data) {
+  const error = data.error ? String(data.error) : ""
+  if (!output?.length) return error
+  const interrupted = data.interrupted || data.final_state === "interrupted"
+  if (!error || interrupted || extractTextContent(output).includes(error)) return output
+  const line = `Error: ${error}`
+  return Array.isArray(output) ? [{ type: "text", text: line }, ...output] : `${line}\n${output}`
+}
+
 function toolResultPayload(result, data = {}) {
   // Backend flattens whitelisted metadata fields onto the top level
   // of the WS frame (see ``_STREAM_METADATA_KEYS`` in
@@ -1692,7 +1702,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         keyOwningRow(
           updateTool(
             evt.name,
-            evt.result || evt.error || evt.detail,
+            resultWithError(evt.result, evt) || evt.detail,
             {
               error: true,
               interrupted: !!evt.interrupted,
@@ -1733,7 +1743,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         keyOwningRow(
           updateTool(
             evt.name,
-            evt.result || evt.error || evt.detail,
+            resultWithError(evt.result, evt) || evt.detail,
             {
               error: true,
               interrupted: !!evt.interrupted,
@@ -1815,7 +1825,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
       updateTool(
         evt.name,
-        evt.output || evt.error || "",
+        resultWithError(evt.output, evt),
         {
           error: evt.error ? true : false,
           interrupted: !!evt.interrupted,
@@ -1855,7 +1865,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       keyOwningRow(
         updateTool(
           evt.name,
-          evt.output || evt.error || "",
+          resultWithError(evt.output, evt),
           {
             error: evt.error ? true : false,
             interrupted: !!evt.interrupted,
@@ -4805,7 +4815,10 @@ const _chatStoreOptions = {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""
         }
-        const payload = toolResultPayload(data.result || data.error || data.detail || "", data)
+        const payload = toolResultPayload(
+          resultWithError(data.result, data) || data.detail || "",
+          data,
+        )
         tc.result = payload.result
         tc.resultParts = payload.resultParts
         tc.resultMeta = payload.resultMeta

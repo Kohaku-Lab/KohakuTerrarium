@@ -73,6 +73,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
 from tests.helpers.fake_drives import FakeDrives
+from tests.helpers.git_tree import Tree
 from tests.helpers.kt_biome import find_kt_biome_source
 from tests.helpers.pet_archive import pet_archive
 from tests.helpers.resume_metadata_contention import resume_with_metadata_contention
@@ -1447,6 +1448,36 @@ class TestApiIntegration:
             json={"path": str(creature_dir)},
         )
         assert resp.status_code == 404
+        # --- what changed where the creature works, read-only ------------
+        project = Tree(tmp_path / "project")
+        project.commit(**{"src/a.py": "one\ntwo\n"})
+        resp = client.put(f"{base}/working-dir", json={"path": str(project.root)})
+        assert resp.status_code == 200
+        assert client.get(f"{base}/changes").json()["files"] == []
+        project.write("src/a.py", "one\n2\n")
+        project.write("src/new.py", "x\n")
+        changes = client.get(f"{base}/changes").json()
+        assert changes["base"]["branch"] == "main"
+        assert {(r["path"], r["status"]) for r in changes["files"]} == {
+            ("src/a.py", "modified"),
+            ("src/new.py", "added"),
+        }
+        diff = client.get(f"{base}/diff", params={"path": "src/a.py"}).json()
+        assert [
+            (x["kind"], x["old"], x["new"], x["text"])
+            for x in diff["hunks"][0]["lines"]
+        ] == [
+            ("context", 1, 1, "one"),
+            ("removed", 2, None, "two"),
+            ("added", None, 2, "2"),
+        ]
+        for query in ({"path": "../x"}, {"path": "a", "root": str(tmp_path)}):
+            assert client.get(f"{base}/diff", params=query).status_code == 400
+        ghost = f"/api/sessions/{session_id}/creatures/ghost"
+        assert client.get(f"{ghost}/changes").status_code == 404
+        resp = client.put(f"{base}/working-dir", json={"path": str(creature_dir)})
+        assert resp.status_code == 200
+        # env / triggers / system-prompt on an unknown creature → 404.
         # env / triggers / system-prompt on an unknown creature → 404.
         assert (
             client.get(f"/api/sessions/{session_id}/creatures/ghost/env").status_code
@@ -3433,10 +3464,66 @@ terrarium:
         assert [s["session_id"] for s in client.get("/api/sessions/active").json()] == [
             cd_sid
         ]
+        # Another session merges into this one. Its old id then names nothing:
+        # stopping it is a 404 and leaves the merged session running.
+        resp = client.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(creature_dir), "name": "dave"},
+        )
+        assert resp.status_code == 200
+        dave_sid = resp.json()["session_id"]
+        resp = client.post(f"/api/sessions/topology/{cd_sid}/merge/{dave_sid}")
+        assert resp.status_code == 200
+        merged_sid = resp.json()["session_id"]
+        gone = ({cd_sid, dave_sid} - {merged_sid}).pop()
+        resp = client.delete(f"/api/sessions/active/{gone}")
+        assert resp.status_code == 404, resp.text
+        resp = client.get(f"/api/sessions/active/{merged_sid}/creatures")
+        assert {c["name"] for c in resp.json()} == {"alice", "carol", "dave"}
+
+        # Whole-log reads of the running session answer what its file answers
+        # once it has stopped.
+        resp = client.post(
+            f"/api/sessions/{merged_sid}/creatures/{cd_alice}/chat",
+            json={"message": "after the merge"},
+        )
+        assert resp.status_code == 200
+        whole_log = {
+            "turns": {"agent": "alice"},
+            "timeline": {"agent": "alice"},
+            "events": {"agent": "alice", "limit": 200},
+            "export": {"format": "jsonl", "agent": "alice"},
+        }
+        live_reads = {
+            route: client.get(f"/api/sessions/{merged_sid}/{route}", params=params)
+            for route, params in whole_log.items()
+        }
+        assert "after the merge" in live_reads["export"].text
+        resp = client.get(f"/api/sessions/{merged_sid}/summary")
+        assert resp.status_code == 200
+        assert set(resp.json()["agents"]) == {"alice", "carol", "dave"}
+        resp = client.get(f"/api/sessions/{merged_sid}/creatures/{cd_alice}/branches")
+        assert resp.status_code == 200
+        assert resp.json()[-1]["branches"] != []
+
         # Tear the isolated session(s) down.
         for s in client.get("/api/sessions/active").json():
             client.delete(f"/api/sessions/active/{s['session_id']}")
         assert client.get("/api/sessions/active").json() == []
+        for route, params in whole_log.items():
+            saved = client.get(f"/api/sessions/{merged_sid}/{route}", params=params)
+            assert saved.status_code == live_reads[route].status_code == 200
+            if route == "export":
+                assert saved.text.startswith(live_reads[route].text)
+            elif route == "events":
+                seen = live_reads[route].json()["events"]
+                assert seen and saved.json()["events"][: len(seen)] == seen
+            elif route == "turns":
+                # Stopping adds events after the turn, which moves its end time.
+                rows, seen = saved.json()["turns"], live_reads[route].json()["turns"]
+                assert seen and [r["turn_index"] for r in rows] == [
+                    r["turn_index"] for r in seen
+                ]
 
 
 def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:

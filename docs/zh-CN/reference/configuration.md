@@ -819,6 +819,8 @@ anthropic: sk-ant-...
 
 解析顺序：存储的文件 → 环境变数 (`api_key_env`) → 空。
 
+在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有所有者能读写（权限 `0600`）；已有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户资料夹的访问规则。
+
 ---
 
 ## 延伸阅读

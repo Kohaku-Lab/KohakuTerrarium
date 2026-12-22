@@ -1,6 +1,8 @@
 """Pin persisted module defaults, field isolation, and validation."""
 
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -13,6 +15,35 @@ from kohakuterrarium.studio.identity.module_defaults import (
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 pytestmark = pytest.mark.usefixtures("native_image_gen")
+
+
+_FRESH_PROCESS_LISTING = """
+import json
+from kohakuterrarium.builtins import tool_catalog
+from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
+from kohakuterrarium.studio.identity.module_defaults import list_defaults
+
+def names():
+    return sorted([m["type"], m["name"]] for m in list_defaults())
+
+first = names()
+for name in TOOL_MODULES:
+    tool_catalog.get_builtin_tool(name)
+print(json.dumps([first, names()]))
+"""
+
+
+def test_a_fresh_process_lists_tools_nothing_has_loaded_yet():
+    done = subprocess.run(
+        [sys.executable, "-c", _FRESH_PROCESS_LISTING],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    first, loaded = json.loads(done.stdout.splitlines()[-1])
+    assert first == loaded
+    assert ["tool", "image_gen"] in first
+    assert ["plugin", "budget"] in first
 
 
 def test_catalog_and_partial_saves_preserve_other_defaults():

@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.cli.shims import refresh_installed_shims
+from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import (
     WEB_DIST_DIR,
     _resolve_config_dirs,
@@ -83,6 +84,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     enable_file_logging()
     set_level(log_level)
     enable_stderr_logging(log_level)
+    tune_server_interpreter()
     if not source and not WEB_DIST_DIR.is_dir():
         raise RuntimeError(
             "web_dist not found — run 'npm run build --prefix "

@@ -1505,10 +1505,41 @@ class TestAttachSessionStore:
             agent.attach_session_store(store)
             await agent._session_attach_notice
             assert plugin.stores == [store]
-            # Detaching announces nothing.
+            # Attaching the same store again, or detaching, announces nothing.
             agent._session_attach_notice = None
+            agent.attach_session_store(store)
             agent.attach_session_store(None)
             assert agent._session_attach_notice is None
+            # Another store is announced, and so is the first one when it returns.
+            with closing(SessionStore(str(tmp_path / "b.kohakutr"))) as other:
+                for attached in (other, store):
+                    agent.attach_session_store(attached)
+                    await agent._session_attach_notice
+            assert plugin.stores == [store, other, store]
+
+    def test_attach_without_a_loop_leaves_the_notice_for_the_next_attach(
+        self, make_agent, tmp_path
+    ):
+        class _Attached(BasePlugin):
+            name = "attached"
+            calls = 0
+
+            async def on_session_attach(self):
+                self.calls += 1
+
+        agent = make_agent()
+        plugin = _Attached()
+        agent.plugins.register(plugin)
+
+        async def attach_again():
+            agent.attach_session_store(store)
+            await agent._session_attach_notice
+
+        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
+            agent.attach_session_store(store)
+            assert agent._session_attach_notice is None
+            asyncio.run(attach_again())
+            assert plugin.calls == 1
 
     async def test_skill_toggle_without_session_store_is_safe(self, make_agent):
         agent = make_agent()

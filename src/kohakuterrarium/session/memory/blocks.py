@@ -1,10 +1,10 @@
 """Incremental extraction of searchable session event blocks."""
 
 import hashlib
-import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import (
     _coerce_path,
     index_parent_paths,
@@ -19,10 +19,10 @@ class RebuildRequired(Exception):
     """An indexed prefix no longer describes the current live history."""
 
 
-def _anchor(event: dict) -> str:
-    return hashlib.sha256(
-        json.dumps(event, sort_keys=True, default=str).encode()
-    ).hexdigest()
+def _anchor(event: dict, encoder: RecordEncoder | None = None) -> str:
+    """The fingerprint of an event; one ``encoder`` serves a run of events."""
+    encoder = encoder or RecordEncoder(sort_keys=True, default=str)
+    return hashlib.sha256(encoder.encode(event).encode()).hexdigest()
 
 
 def view_matches_checkpoint(checkpoint: dict, view: dict[int, int] | None) -> bool:
@@ -68,6 +68,7 @@ def extract_batch(
     legacy_conflicts = state.get("legacy_conflicts", [])
     max_turn = max((int(t) for t in branches), default=0)
     if checkpoint:
+        checked: Any = None
         for event in events[count:]:
             turn, branch = event.get("turn_index"), event.get("branch_id")
             if not isinstance(turn, int) or not isinstance(branch, int):
@@ -79,15 +80,19 @@ def extract_batch(
                 raise RebuildRequired
             if key in branches and branches[key] != branch:
                 raise RebuildRequired
-            path = _coerce_path(event.get("parent_branch_path"))
-            if not path and any(t < turn for t in legacy_conflicts):
-                raise RebuildRequired
-            for parent_turn, parent_branch in path:
-                if (
-                    str(parent_turn) in branches
-                    and branches[str(parent_turn)] != parent_branch
-                ):
+            given = event.get("parent_branch_path")
+            if given is None or given is not checked:
+                path = _coerce_path(given)
+                if not path and any(t < turn for t in legacy_conflicts):
                     raise RebuildRequired
+                for parent_turn, parent_branch in path:
+                    if (
+                        str(parent_turn) in branches
+                        and branches[str(parent_turn)] != parent_branch
+                    ):
+                        raise RebuildRequired
+            # A turn seen for the first time can contradict a path checked before.
+            checked = given if path and key in branches else None
             branches[key] = branch
             max_turn = max(max_turn, turn)
         live_ids = None
@@ -208,6 +213,7 @@ def _extract_blocks(
     round_num = state.get("round", 0)
     block_num = state.get("block", 0)
     previous = state.pop("previous", None)
+    encoder = RecordEncoder(sort_keys=True, default=str)
 
     for i, evt in enumerate(events):
         signature = {k: v for k, v in evt.items() if k not in {"event_id", "ts"}}
@@ -319,7 +325,7 @@ def _extract_blocks(
                 block_num += 1
 
         source_ref = getattr(evt, "source_ref", "")
-        source_fingerprint = _anchor(evt) if source_ref else ""
+        source_fingerprint = _anchor(evt, encoder) if source_ref else ""
         for part, block in enumerate(blocks[first_block:]):
             block.block_id = f"{agent}:e{event_offset + i}:p{part}"
             block.source_ref = source_ref

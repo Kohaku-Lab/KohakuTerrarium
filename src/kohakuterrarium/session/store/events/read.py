@@ -45,6 +45,8 @@ class EventReadMixin:
         recorded payloads or the repeated branch paths.
         """
         shared: dict[tuple, tuple] = {}
+        # Per field, the list of the previous event and its shared tuple.
+        latest: dict[str, tuple[list, Any]] = {}
         rows = []
         for evt in self._iter_events(agent):
             if not isinstance(evt, dict):
@@ -55,11 +57,15 @@ class EventReadMixin:
                     continue
                 value = evt[name]
                 if isinstance(value, list):
-                    try:
-                        frozen = freeze_path(value)
-                        value = shared.setdefault(frozen, frozen)
-                    except TypeError:
-                        pass
+                    given, stand_in = latest.get(name, (None, None))
+                    if given is not value:
+                        try:
+                            frozen = freeze_path(value)
+                            stand_in = shared.setdefault(frozen, frozen)
+                        except TypeError:
+                            stand_in = value
+                        latest[name] = (value, stand_in)
+                    value = stand_in
                 row[name] = value
             rows.append(row)
         return rows

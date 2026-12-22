@@ -682,9 +682,13 @@ auto-attached but can be referenced by name.
 | `EDITOR`, `VISUAL` | Editor for `kt edit` / `kt config edit`. |
 | `VIRTUAL_ENV` | Reported by `kt --version --verbose`. |
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
+| `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
+| `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |
 | `KT_SESSION_DIR` | Override the session directory for CLI, Studio, and the web API (default `<KT_CONFIG_DIR>/sessions`). Generated artifacts follow their session into sibling `*.artifacts/` directories. |
+| `KT_SWITCH_INTERVAL_MS` | Server processes (`kt web`, `kt serve`, `kt app`, lab workers): how long a busy Python thread keeps the interpreter before others get a turn. Default `0.1`; `python` keeps Python's own 5 ms. A higher value makes requests slower while a long session is being read. |
+| `KT_GC_THRESHOLDS` | Server processes: garbage-collection thresholds as `gen0,gen1,gen2`. Default `50000,20,10`; `python` keeps Python's own. A full collection stops every thread, about 0.1 s per million objects. Higher values collect less often, and objects that refer to each other in a cycle stay in memory longer. |
 
 ## Exit codes
 

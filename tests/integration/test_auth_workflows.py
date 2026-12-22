@@ -35,6 +35,7 @@ import asyncio
 import base64
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -57,6 +58,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.pet_archive import pet_archive
 
 _TEST_ROUNDS = 4
@@ -240,6 +242,31 @@ class TestAuthIntegration:
             alice_id = r.json()["id"]
             client2.get("/api/nodes", headers=new_bearer)
             assert app.state.engine_pool.peek(alice_id).host_resources is False
+
+            # ── 13c. One user cannot read what another's creature changed ─
+            project = Tree(tmp_path / "operator-project")
+            project.commit(**{"a.txt": "one\n"})
+            project.write("a.txt", "private\n")
+            owner_engine = app.state.engine_pool.get_or_create(operator.id)
+            agent = _FakeAgent("worker")
+            agent.executor = SimpleNamespace(_working_dir=str(project.root))
+            worker = Creature(creature_id="worker", name="worker", agent=agent)
+            client2.portal.call(owner_engine.add_creature, worker)
+            asked = f"/api/sessions/{worker.graph_id}/creatures/worker"
+            operator_login = {**new_bearer, "Cookie": f"kt_session={operator_cookie}"}
+            for path in ("changes", "diff?path=a.txt"):
+                assert (
+                    client2.get(f"{asked}/{path}", headers=new_bearer).status_code
+                    == 404
+                )
+            alice_cookies = dict(client2.cookies)
+            client2.cookies.clear()
+            assert (
+                client2.get(f"{asked}/changes", headers=new_bearer).status_code == 401
+            )
+            seen = client2.get(f"{asked}/changes", headers=operator_login)
+            assert [r["path"] for r in seen.json()["files"]] == ["a.txt"]
+            client2.cookies.update(alice_cookies)
 
             # ── 15. Two libraries, one package, no foreign push ─────
             # The operator cookie was saved before the first client

@@ -539,6 +539,24 @@ class TestStateOps:
         out = await svc.set_working_dir("cid", "/new")
         assert out == "/new"
 
+    async def test_workspace_changes_and_diff(self):
+        svc = _make_service(
+            {"workspace_changes": {"files": [1]}, "workspace_diff": {"hunks": [2]}}
+        )
+        assert await svc.workspace_changes("cid", "/r") == {"files": [1]}
+        diff = await svc.workspace_diff("cid", "a", old_path="b", root="/r", context=9)
+        assert diff == {"hunks": [2]}
+        assert [body for _, _, body in svc._sender.calls] == [
+            {"creature_id": "cid", "root": "/r"},
+            {
+                "creature_id": "cid",
+                "path": "a",
+                "old_path": "b",
+                "root": "/r",
+                "context": 9,
+            },
+        ]
+
     async def test_native_tool_inventory(self):
         svc = _make_service({"native_tool_inventory": {"inventory": [{"x": 1}]}})
         out = await svc.native_tool_inventory("cid")

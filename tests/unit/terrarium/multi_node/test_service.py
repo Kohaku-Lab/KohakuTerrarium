@@ -210,6 +210,12 @@ class _FakeService:
     async def set_working_dir(self, cid, new_path):
         return new_path
 
+    async def workspace_changes(self, cid, root=None):
+        return {"root": root}
+
+    async def workspace_diff(self, cid, path, **options):
+        return {"path": path, **options}
+
     async def native_tool_inventory(self, cid):
         return []
 
@@ -593,6 +599,13 @@ class TestPerCreatureRoutes:
         assert (await svc.get_system_prompt("c1"))["text"] == "sys"
         assert await svc.get_working_dir("c1") == "/cwd"
         assert await svc.set_working_dir("c1", "/new") == "/new"
+        assert await svc.workspace_changes("c1", "/r") == {"root": "/r"}
+        assert await svc.workspace_diff("c1", "a", old_path="b", context=1) == {
+            "path": "a",
+            "old_path": "b",
+            "root": None,
+            "context": 1,
+        }
         assert await svc.native_tool_inventory("c1") == []
         assert await svc.get_native_tool_options("c1") == {}
         assert await svc.set_native_tool_options("c1", "t", {}) == {}

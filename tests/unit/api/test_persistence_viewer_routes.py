@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+import time
 import types
 from pathlib import Path
 
@@ -12,8 +13,11 @@ from httpx import ASGITransport, AsyncClient
 from kohakuvault import KVault
 from fastapi.testclient import TestClient
 
+import kohakuterrarium.session.readonly.live as live_reads
 import kohakuterrarium.session.vault.io as vault_io
+from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import subagents as subagents_mod
 from kohakuterrarium.api.routes.persistence import viewer as viewer_mod
 from tests.helpers.loop_witness import LoopWitness
@@ -287,7 +291,6 @@ class TestLiveSessionResolution:
         # it. The routes must resolve it from the engine's attached store.
         import types
 
-        from kohakuterrarium.api.deps import get_service
         from kohakuterrarium.api.routes.persistence import history as history_mod
         from kohakuterrarium.session.store import SessionStore
 
@@ -341,7 +344,6 @@ class TestLiveSessionResolution:
         # bombed.
         import types
 
-        from kohakuterrarium.api.deps import get_service
         from kohakuterrarium.session.store import SessionStore
         from kohakuterrarium.studio.persistence.viewer import diff as diff_mod
 
@@ -379,7 +381,6 @@ class TestLiveSessionResolution:
     async def test_live_viewer_builder_does_not_block_event_loop(
         self, monkeypatch, tmp_path
     ):
-        from kohakuterrarium.api.deps import get_service
         from kohakuterrarium.session.store import SessionStore
 
         store_path = tmp_path / "alice_live_view.kohakutr"
@@ -411,6 +412,80 @@ class TestLiveSessionResolution:
             assert witness.never_blocked, "live viewer builder blocked the loop"
         finally:
             store.close()
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+@pytest.mark.parametrize(
+    "route", ["summary", "turns", "timeline", "events", "export?format=jsonl"]
+)
+async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
+    tmp_path, monkeypatch, route, stopped
+):
+    """A write queued during the read runs before the read ends.
+
+    A session that stops during the read is answered from its saved file.
+    """
+    path = tmp_path / "graph_live.kohakutr"
+    store = SessionStore(path)
+    store.init_meta("graph_live", "agent", "/p", "/w", ["alice"])
+    for turn in range(1, 30):
+        store.append_event(
+            "alice", "user_message", {"content": f"q{turn}"}, turn_index=turn
+        )
+    order = []
+    read_slice = LiveReadView._read_slice
+
+    def observed(view, at, end):
+        order.append("slice")
+        if len(order) == 1:
+            if stopped:
+                threading.Thread(target=store.close).start()
+                assert _closing(store).wait(5)
+            else:
+                store.submit(order.append, "write")
+        return read_slice(view, at, end)
+
+    monkeypatch.setattr(LiveReadView, "_read_slice", observed)
+    monkeypatch.setattr(live_reads, "SLICE_SECONDS", 0)
+    monkeypatch.setattr(live_reads, "READ_CHUNK", 4)
+    monkeypatch.setattr(viewer_mod, "resolve_session_path_default", lambda n: path)
+    app = _app()
+    engine = types.SimpleNamespace(_session_stores={"graph_live": store})
+    app.dependency_overrides[get_service] = lambda: engine
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get(f"/sessions/graph_live/{route}")
+        assert resp.status_code == 200, resp.text
+        if stopped:
+            assert order == ["slice"]
+        else:
+            assert order[:3] == ["slice", "write", "slice"]
+        if route.startswith("export"):
+            assert "q29" in resp.text
+        elif route == "events":
+            assert resp.json()["count"] == 29
+        elif route == "turns":
+            assert len(resp.json()["turns"]) == 29
+    finally:
+        await asyncio.to_thread(store.close)
+
+
+def _closing(store):
+    """An event set once ``store`` has begun to close and takes no more work."""
+    refused = threading.Event()
+
+    def poll():
+        while True:
+            try:
+                store.submit(int)
+            except RuntimeError:
+                refused.set()
+                return
+            time.sleep(0.005)
+
+    threading.Thread(target=poll, daemon=True).start()
+    return refused
 
 
 @pytest.mark.parametrize("live", [False, True])
@@ -677,7 +752,6 @@ class TestDiff:
         assert captured["b"] == Path("/x/b.kohakutr")
 
     async def test_live_diff_does_not_block_event_loop(self, monkeypatch, tmp_path):
-        from kohakuterrarium.api.deps import get_service
         from kohakuterrarium.session.store import SessionStore
 
         store_path = tmp_path / "alice_live_diff.kohakutr"

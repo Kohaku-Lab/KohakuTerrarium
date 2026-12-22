@@ -650,6 +650,46 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 - Body：`FileMkdir` (`path`)。
 - Response：`{"success": true}`。
 
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
+
+列出 creature 工作目錄中與最近一次提交不同的檔案，不論是否已暫存，也包含新檔案。
+在執行該 creature 的機器上讀取；不會改動儲存庫，也不會執行儲存庫設定裡指定的任何程式。
+
+Query 參數：`root` (選用)：`repos` 中的另一個儲存庫。
+
+```json
+{
+  "working_dir": "/work", "root": "/work",
+  "base": {"commit": "1a2b…", "branch": "main"}, "reason": null,
+  "files": [{"path": "src/a.py", "status": "modified", "kind": "file",
+             "added": 3, "removed": 1, "binary": false}],
+  "truncated": false,
+  "repos": [{"root": "/work", "kind": "main", "branch": "main"}]
+}
+```
+
+- `status`：`added`、`deleted`、`modified`、`renamed` (附 `old_path`) 或 `conflicted`。
+  `kind`：`file`、`symlink` 或 `submodule`。
+- 二進位檔與超過 5 MB 的檔案，`added` / `removed` 為 `null`。
+- `mode_changed: true`：檔案模式有變。`readable: false`：檔名不是有效文字，無法用 `diff` 查詢。
+- `repos` 也列出連結的 worktree、submodule 與巢狀儲存庫 (`kind`：`main`、`worktree`、`submodule`、`nested`)。
+- 沒有可比較的對象時，`base` 為 `null`，`reason` 為 `not_a_repository`、`no_git`、
+  `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
+- 錯誤：`root` 在工作區之外 → `400`；未知 creature → `404`。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
+
+逐行列出單一檔案的改動。
+
+Query 參數：`path` (必填，相對於 `root`)、`old_path` (重新命名前的名稱)、`root`、
+`context` (預設 `3`：改動前後保留的未改動行數)。
+
+Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "binary", "truncated", "hunks"}`。
+每個 hunk 為 `{"old_start", "old_lines", "new_start", "new_lines", "header", "lines"}`，每行為
+`{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行號。
+行上還可能有 `cr` (以 CRLF 結尾)、`no_newline` (檔案結尾沒有換行) 或 `cut` (超過 2000 個字元)。
+最多回傳 5000 行，`truncated` 表示有省略。沒有改動的檔案 `status` 為 `null`。`reason` 還可能是 `too_large`。
+
 ---
 
 ## 設定

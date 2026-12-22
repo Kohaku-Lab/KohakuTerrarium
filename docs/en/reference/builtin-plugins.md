@@ -466,8 +466,11 @@ raises `PluginBlockError`, so the agent sees the rejection as a tool failure.
 One exception lets a gated call through without asking: when the plugin has
 no host agent to show the prompt on. That is the case before its `on_load`
 has run, and in a host that loads plugins without an agent, such as the MCP
-tool server. A fork's tool policy is stricter: with no output router on the
-parent it denies the call.
+tool server.
+
+Sub-agents follow the parent's gate: the question goes out on the parent's
+output and names the sub-agent. With no output router on the parent the call is
+denied. See [the parent's policies](../guides/sub-agents.md#the-parents-policies).
 
 The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies

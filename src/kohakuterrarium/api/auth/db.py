@@ -14,6 +14,7 @@ from typing import Iterator
 
 from kohakuterrarium.api.auth.migrations import run_migrations
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import ensure_private_file, restrict_to_owner
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -31,6 +32,9 @@ def open_connection(path: Path | None = None) -> sqlite3.Connection:
     """Open a caller-owned connection with foreign keys, WAL, and named rows."""
     target = path or auth_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
+    ensure_private_file(target)
+    for suffix in ("-wal", "-shm"):
+        restrict_to_owner(target.with_name(target.name + suffix))
     conn = sqlite3.connect(
         target,
         # Thread handoff is permitted, but each request retains its own connection

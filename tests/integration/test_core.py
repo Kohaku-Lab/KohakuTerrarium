@@ -42,6 +42,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.app.show import ShowAppTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
@@ -94,6 +95,7 @@ from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.studio.attach.input_ops import _process_input
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import (
@@ -1369,8 +1371,12 @@ async def _exercise_settled_media_history(tmp_path):
             ] == [("bg_media", "slowbg", "{}")]
             assert len(stored) == len(prepared) == 1
             assert stored[0]["name"] == prepared[0]["name"] == "slowbg"
-            assert stored[0]["content"] == expected
-            parts = prepared[0]["content"]
+            stored_parts, parts = stored[0]["content"], prepared[0]["content"]
+            if error:
+                failure = {"type": "text", "text": f"Error: {error}"}
+                assert stored_parts[0] == parts[0] == failure
+                stored_parts, parts = stored_parts[1:], parts[1:]
+            assert stored_parts == expected
             assert [part["type"] for part in parts] == [
                 "text",
                 "image_url",
@@ -2022,7 +2028,9 @@ class TestCoreIntegration:
             assert roles_after_2 == ["system"]
         assert eph_creature.is_running is False
 
-    async def test_subagent_dispatch_and_result_routing(self, make_creature):
+    async def test_subagent_dispatch_and_result_routing(
+        self, make_creature, monkeypatch
+    ):
         """Controller dispatches a registered sub-agent; the sub-agent
         runs its own LLM loop; its result routes back into the parent
         conversation and drives a follow-up turn.
@@ -2052,6 +2060,9 @@ class TestCoreIntegration:
                 # queued and rides the next input.
                 ScriptEntry("[/planner]nope[planner/]", match="forbidden delegate"),
                 ScriptEntry("noticed the veto", match="is forbidden"),
+                # Turn 5: the scribe writes a file while the parent runs permgate.
+                ScriptEntry("[/scribe]write it[scribe/]", match="have it written"),
+                ScriptEntry("summary: scribe finished", match="scribe:done"),
             ]
         )
         agent = creature.agent
@@ -2168,6 +2179,40 @@ class TestCoreIntegration:
             assert "planner is forbidden" in convo_text4
             # Turn 4 round (1) + turn 4b round (1) = 2 more parent calls.
             assert agent.llm.call_count == calls_before_veto + 2
+
+            # --- Turn 5: the parent's permgate asks for the sub-agent ---
+            # The question goes out on the parent's output, names the
+            # sub-agent, and nothing is written when the answer is no.
+            agent.registry.register_tool(WriteTool())
+            scribe_cfg = SubAgentConfig(
+                name="scribe",
+                description="Write files.",
+                tools=["write"],
+                system_prompt="You are a scribe.",
+                max_turns=2,
+            )
+            agent.subagent_manager.register(scribe_cfg)
+            agent.registry.register_subagent("scribe", scribe_cfg)
+            target = Path(agent.executor._working_dir) / "scribe.txt"
+            agent.subagent_manager.llm = ScriptedLLM(
+                [f"[/write]\n@@path={target}\nhello\n[write/]", "scribe:done"]
+            )
+            asked: list[OutputEvent] = []
+
+            async def answer_no(event, timeout_s=None):
+                asked.append(event)
+                return UIReply(event.id, "deny")
+
+            monkeypatch.setattr(agent.output_router, "emit_and_wait", answer_no)
+            agent.plugins.enable("permgate")
+            await agent.plugins.load_pending()
+            agent.plugins.get_plugin("permgate").set_options({"gated_tools": ["write"]})
+            await _drain_chat(creature, "please have it written")
+            await _settle(lambda: "scribe finished" in _assistant_text(agent))
+            assert [e.payload["prompt"] for e in asked] == [
+                "Allow tool: write? (sub-agent scribe)"
+            ]
+            assert not target.exists()
 
     async def test_compaction_and_termination(self, make_creature, monkeypatch):
         """One workflow exercising context compaction AND a termination

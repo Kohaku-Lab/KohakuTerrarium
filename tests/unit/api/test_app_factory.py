@@ -1,8 +1,13 @@
 """Unit tests for :mod:`kohakuterrarium.api.app` factory."""
 
+import logging
+import threading
+
 import pytest
+from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import app as app_mod
+from kohakuterrarium.serving import loop_watchdog
 
 # ── _parse_bind ───────────────────────────────────────────────
 
@@ -96,7 +101,6 @@ class TestCreateApp:
         assert mounts
 
     def test_spa_fallback_serves_real_files_and_index(self, tmp_path):
-        from fastapi.testclient import TestClient
 
         # The SPA catch-all serves real on-disk files verbatim, and
         # routes everything else to index.html for client-side routing.
@@ -134,7 +138,6 @@ class TestCreateApp:
 
 class TestLifespan:
     def test_standalone_lifespan_boots_and_tears_down(self):
-        from fastapi.testclient import TestClient
 
         # Entering the TestClient context runs the lifespan startup;
         # exiting runs teardown. A standalone app must survive both.
@@ -147,8 +150,39 @@ class TestLifespan:
             # WS upgrade on a GET. We only assert it didn't 500.
             assert r.status_code != 500
 
+    def test_a_request_that_blocks_the_loop_is_named_in_the_log(self, monkeypatch):
+        """A running app watches its own loop, and stops when it shuts down."""
+        monkeypatch.setenv("KT_LOOP_STALL_MS", "30")
+        monkeypatch.setenv("KT_LOOP_STALL_LOG_SECONDS", "0")
+        stacks = []
+        named = threading.Event()
+
+        class Handler(logging.Handler):
+            def emit(self, record):
+                stacks.append(getattr(record, "loop_stack", ""))
+                if "block_the_loop" in stacks[-1]:
+                    named.set()
+
+        app = app_mod.create_app(static_dir=None)
+
+        @app.get("/api/block")
+        async def block_the_loop():
+            return {"named": named.wait(20)}
+
+        handler = Handler()
+        loop_watchdog.logger.addHandler(handler)
+        try:
+            with TestClient(app) as client:
+                assert client.get("/api/block").json() == {"named": True}, stacks
+                assert "kt-watchdog" in {t.name for t in threading.enumerate()}
+        finally:
+            loop_watchdog.logger.removeHandler(handler)
+        for thread in threading.enumerate():
+            if thread.name == "kt-watchdog":
+                thread.join(20)
+        assert "kt-watchdog" not in {t.name for t in threading.enumerate()}
+
     def test_lab_host_lifespan_starts_host_engine(self):
-        from fastapi.testclient import TestClient
 
         # lab-host mode boots a real HostEngine on an ephemeral port,
         # wires the multi-node service + adapters, and stashes them on

@@ -219,6 +219,22 @@ def replace_missing_images(
     return repaired
 
 
+def _repair_token(
+    path: str,
+    agent_name: str,
+    tag: dict,
+    messages: list[dict],
+    found: list[MissingHistoryImage],
+) -> str:
+    """The confirmation that names one scanned history and its missing images."""
+    encoded = json.dumps(
+        [path, agent_name, tag, messages, [vars(item) for item in found]],
+        sort_keys=True,
+        ensure_ascii=True,
+    ).encode()
+    return hashlib.sha256(encoded).hexdigest()[:24]
+
+
 async def repair_history_images(
     agent: Any, confirmation: str | None = None
 ) -> tuple[list[MissingHistoryImage], str]:
@@ -242,37 +258,29 @@ async def repair_history_images(
         messages = conversation.snapshot_messages(preserve_pending_tail=True)
         branch = live_branch_path(agent)
         turn = agent._turn_index
-        found = await asyncio.to_thread(
-            missing_history_images,
-            messages,
-            events,
-            branch,
-            turn,
-            session_path=store.path,
-        )
+        tag = snapshot_tag(agent)
+
+        def scan() -> tuple[list[MissingHistoryImage], str]:
+            missing = missing_history_images(
+                messages, events, branch, turn, session_path=store.path
+            )
+            return missing, _repair_token(
+                str(store.path), agent.config.name, tag, messages, missing
+            )
+
+        found, token = await asyncio.to_thread(scan)
         agent._ensure_history_mutation_idle()
         require_no_running_jobs(agent)
         if (
             agent.controller.conversation is not conversation
             or agent._turn_index != turn
             or live_branch_path(agent) != branch
+            or snapshot_tag(agent) != tag
             or conversation.snapshot_messages(preserve_pending_tail=True) != messages
         ):
             raise ConflictError(
                 "History changed during the scan. Run /repair-images again."
             )
-        encoded = json.dumps(
-            [
-                str(store.path),
-                agent.config.name,
-                snapshot_tag(agent),
-                messages,
-                [vars(item) for item in found],
-            ],
-            sort_keys=True,
-            ensure_ascii=True,
-        ).encode()
-        token = hashlib.sha256(encoded).hexdigest()[:24]
         if confirmation is None:
             return found, token
         if confirmation != token:
