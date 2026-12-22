@@ -1,12 +1,13 @@
 <template>
-  <el-dialog v-model="open" :show-close="false" :close-on-click-modal="true" width="520px" class="command-palette-dialog" align-center @close="onClose">
+  <el-dialog v-model="open" :show-close="false" :close-on-click-modal="true" width="520px" class="command-palette-dialog" align-center @open-auto-focus="focusAfterTrap" @opened="focusInput" @close="onClose">
     <template #header>
       <div class="flex items-center gap-2">
         <div class="i-carbon-search text-warm-400" />
-        <input ref="inputEl" v-model="query" class="flex-1 bg-transparent outline-none text-sm text-warm-700 dark:text-warm-300" placeholder="Type a command…  (> @ # /)" @keydown="onKey" />
+        <input ref="inputEl" v-model="query" class="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-700 dark:text-warm-300" placeholder="Type a command…  (> @ # /)" data-test="palette-input" @keydown="onKey" />
         <span class="text-[10px] text-warm-400 uppercase tracking-wider font-mono">
           {{ palette.parsed.prefix }}
         </span>
+        <button type="button" class="palette-close shrink-0 w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800" :title="t('common.close')" :aria-label="t('common.close')" data-test="palette-close" @click="onClose"><span class="i-carbon-close text-base" /></button>
       </div>
     </template>
 
@@ -27,12 +28,14 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import { usePaletteStore } from "@/stores/palette"
+import { useI18n } from "@/utils/i18n"
 import { LAYOUT_EVENTS, onLayoutEvent } from "@/utils/layoutEvents"
 
 const palette = usePaletteStore()
+const { t } = useI18n()
 
 const open = computed({
   get: () => palette.open,
@@ -84,16 +87,14 @@ function onClose() {
   palette.closePalette()
 }
 
-// Focus the input when the palette opens.
-watch(
-  () => palette.open,
-  async (v) => {
-    if (v) {
-      await nextTick()
-      inputEl.value?.focus()
-    }
-  },
-)
+function focusInput() {
+  inputEl.value?.focus()
+}
+
+// Runs once the dialog's focus trap has focused the dialog itself.
+function focusAfterTrap() {
+  setTimeout(focusInput, 0)
+}
 
 // Listen for Ctrl+K / palette:open events from the keyboard composable.
 let unsub = () => {}
@@ -112,6 +113,13 @@ onUnmounted(() => {
   padding: 12px 16px 8px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   margin: 0;
+}
+@media (pointer: coarse) {
+  .command-palette-dialog .palette-close {
+    width: 44px;
+    height: 44px;
+    margin: -6px -10px -6px 0;
+  }
 }
 .command-palette-dialog .el-dialog__body {
   padding: 8px;
