@@ -10,6 +10,8 @@
       <pre ref="detailEl" class="ui-event-detail" tabindex="0" data-test="confirm-detail" @scroll.passive="measure">{{ spec.detail }}</pre>
       <div v-if="moreBelow" class="mt-1 px-1 flex items-center gap-1 text-[11px] text-amber-shadow dark:text-amber-light" data-test="confirm-detail-more"><span class="i-carbon-arrow-down" />{{ t("interaction.scrollAll") }}</div>
     </div>
+    <div v-if="spec.truncated" class="mb-2 px-1 text-xs text-coral" data-test="confirm-cut">{{ t("interaction.cut") }}</div>
+    <div v-if="spec.cwd && !isResolved" class="mb-2 px-1 text-xs text-warm-500 break-words" data-test="confirm-cwd">{{ t("interaction.runsIn", { path: spec.cwd }) }}</div>
     <div v-if="!isResolved" class="flex gap-2 flex-wrap">
       <el-button v-for="opt in spec.options || []" :key="opt.id" :type="confirmButtonType(opt.style)" :plain="opt.id !== (spec.default || '')" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
     </div>

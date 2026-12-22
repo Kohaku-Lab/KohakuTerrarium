@@ -53,6 +53,20 @@ describe("ConfirmRenderer detail", () => {
   })
 })
 
+describe("ConfirmRenderer folder and cut", () => {
+  it("names the folder, and says so when the detail is only the start", () => {
+    const w = show({ detail: "x", cwd: "/work/app", truncated: true })
+    expect(w.get('[data-test="confirm-cwd"]').text()).toContain("/work/app")
+    expect(w.find('[data-test="confirm-cut"]').exists()).toBe(true)
+  })
+
+  it("adds neither to a prompt without them", () => {
+    const w = show({ detail: "x", cwd: "", truncated: false })
+    expect(w.find('[data-test="confirm-cwd"]').exists()).toBe(false)
+    expect(w.find('[data-test="confirm-cut"]').exists()).toBe(false)
+  })
+})
+
 describe("an answered prompt", () => {
   const PICKS = [
     { id: "a", label: "Postgres" },

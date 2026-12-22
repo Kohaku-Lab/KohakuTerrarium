@@ -4,25 +4,21 @@ The plugin is implemented entirely through standard plugin hooks and the
 output-event bus. Empty ``gated_tools`` means every non-allowlisted tool.
 """
 
-import json
-import unicodedata
 from copy import deepcopy
-from textwrap import indent
 from types import SimpleNamespace
 from typing import Any, Callable
 from uuid import uuid4
 
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
     PluginContext,
 )
-
-# Call bookkeeping the framework adds beside the tool's own arguments.
-_FRAMEWORK_KEYS = frozenset({"_tool_call_id"})
-# Control, format, surrogate, line- and paragraph-separator characters.
-_HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
 class PermGatePlugin(BasePlugin):
@@ -159,6 +155,7 @@ class PermGatePlugin(BasePlugin):
 
         subagent = kwargs.get("subagent")
         asker = f" (sub-agent {subagent})" if subagent else ""
+        shown = shown_args(args)
         event_id = f"permgate_{uuid4().hex[:12]}"
         event = OutputEvent(
             type="confirm",
@@ -168,7 +165,11 @@ class PermGatePlugin(BasePlugin):
             timeout_s=self._timeout_s,
             payload={
                 "prompt": f"Allow tool: {tool_name}?{asker}",
-                "detail": describe_args(args),
+                "detail": describe_args(shown),
+                "tool": tool_name,
+                "args": shown,
+                "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
+                "truncated": any("size" in arg for arg in shown),
                 "options": [
                     {
                         "id": "allow_once",
@@ -217,40 +218,3 @@ class PermGatePlugin(BasePlugin):
         raise PluginBlockError(
             f"permgate: tool {tool_name} blocked by user ({action})."
         )
-
-
-def describe_args(args: dict[str, Any]) -> str:
-    """Every argument of the call in full, one ``name: value`` entry per line.
-
-    Values of several lines are indented under their name, and characters that
-    a display would hide or act on are written as escapes.
-    """
-    entries = []
-    for key, value in args.items():
-        if key in _FRAMEWORK_KEYS:
-            continue
-        text = _visible(_as_text(value))
-        name = _visible(str(key)).replace("\n", "\\n")
-        if "\n" in text:
-            entries.append(f"{name}:\n{indent(text, '  ', lambda line: True)}")
-        else:
-            entries.append(f"{name}: {text}")
-    return "\n".join(entries)
-
-
-def _as_text(value: Any) -> str:
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, ensure_ascii=False, indent=2, default=str)
-    return str(value)
-
-
-def _visible(text: str) -> str:
-    """``text`` with control and invisible format characters escaped."""
-    return "".join(
-        (
-            char
-            if char in "\n\t" or unicodedata.category(char) not in _HIDDEN_CATEGORIES
-            else char.encode("unicode_escape").decode("ascii")
-        )
-        for char in text.replace("\r\n", "\n")
-    )
