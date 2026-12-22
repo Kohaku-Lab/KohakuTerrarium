@@ -84,12 +84,12 @@ def _creatures_for_graph(
 
     ``is_privileged`` is canonical and may be true for multiple creatures.
     Legacy ``is_root`` is assigned to at most one privileged creature, preferring
-    ID ``root``, then name ``root``, then the first sorted privileged ID.
+    ID ``root``, then name ``root``, then the first privileged creature.
     """
     creatures: list[dict[str, Any]] = []
     privileged_ids: list[str] = []
     raw_creatures: list = []
-    for creature_id in sorted(graph.creature_ids):
+    for creature_id in graph.creature_ids:
         try:
             creature = engine.get_creature(creature_id)
         except KeyError:

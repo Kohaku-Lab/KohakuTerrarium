@@ -255,7 +255,7 @@ def _validate_edges(
 
 
 def parse_manifest(raw: object) -> GraphManifest:
-    """Validate raw metadata and return a canonically ordered manifest."""
+    """Validate raw metadata; creatures keep their order, the rest is sorted."""
     data = _mapping(raw, "root")
     kind = _required(data, "kind")
     if kind != MANIFEST_KIND:
@@ -273,13 +273,7 @@ def parse_manifest(raw: object) -> GraphManifest:
     if not creature_values:
         raise _error("at least one creature is required", "creatures")
     creatures = tuple(
-        sorted(
-            (
-                _parse_creature(value, index)
-                for index, value in enumerate(creature_values)
-            ),
-            key=lambda creature: creature.creature_id,
-        )
+        _parse_creature(value, index) for index, value in enumerate(creature_values)
     )
     creature_names = {creature.name for creature in creatures}
     channels = tuple(

@@ -207,6 +207,11 @@ class TestGraphTopologyRoundTrip:
         assert out.graph_id == "g1"
         assert out.creature_ids == set()
 
+    def test_creature_order_crosses_the_wire(self):
+        g = GraphTopology(graph_id="g1", creature_ids=["z", "a", "m"])
+        out = unpack_graph_topology(pack_graph_topology(g))
+        assert list(out.creature_ids) == ["z", "a", "m"]
+
     def test_member_groups_round_trip_and_legacy_payload(self):
         s = TopologyState()
         gid = add_creature(s, "a")
