@@ -118,12 +118,10 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "login":
             provider = args.strip()
-            if not provider:
-                shell.app.notify(
-                    "usage: /login <provider> (codex signs in in the browser)", "info"
-                )
-            else:
+            if provider:
                 await shell.sign_in.provider(provider)
+            else:
+                await shell.sign_in.choose()
             return
         case "older":
             await shell.messages.load_older(entry)

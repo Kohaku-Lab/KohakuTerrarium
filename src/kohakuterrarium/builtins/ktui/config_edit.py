@@ -29,6 +29,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
+from kohakuterrarium.studio.identity.api_keys import get_existing_key
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
@@ -134,7 +135,8 @@ class ConfigEdit:
 
     # -- providers ------------------------------------------------------
 
-    async def provider(self, name: str) -> None:
+    async def provider(self, name: str) -> str | None:
+        """Edits ``name``, or adds one and asks for its key; the name saved."""
         shell = self.shell
         backend = load_backends().get(name) if name else None
         if backend is not None:
@@ -145,14 +147,14 @@ class ConfigEdit:
             choice = await self._menu(f"Provider {name}", actions)
             if choice == "login":
                 await shell.sign_in.provider(name)
-                return
+                return None
             if choice == "delete":
                 if await shell.panel(Confirm(question=f"Delete provider {name}?")):
                     delete_backend(name)
                     shell.app.notify(f"provider {name} deleted", "success")
-                return
+                return None
             if choice != "edit":
-                return
+                return None
         values = await shell.forms.ask(
             "Edit provider" if backend else "Add provider",
             [
@@ -184,19 +186,19 @@ class ConfigEdit:
             ],
         )
         if not values:
-            return
+            return None
         new = values["name"].strip()
         if not new or " " in new:
             shell.app.notify("a provider needs a name without spaces", "error")
-            return
+            return None
         if backend is None and new in load_backends():
             shell.app.notify(f"provider {new} already exists", "error")
-            return
+            return None
         if backend is not None and new != name:
             shell.app.notify(
                 "renaming is not supported: delete it and add a new one", "warning"
             )
-            return
+            return None
         save_backend(
             LLMBackend(
                 name=new,
@@ -207,6 +209,9 @@ class ConfigEdit:
             preserve_api_dialect=True,
         )
         shell.app.notify(f"provider {new} saved", "success")
+        if backend is None and not get_existing_key(new):
+            await shell.sign_in.key(new)
+        return new
 
     # -- models ---------------------------------------------------------
 

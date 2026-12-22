@@ -7,6 +7,7 @@ import pytest
 import kohakuterrarium.builtins.ktui.sign_in as mod
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
+from kohakuterrarium.llm.profiles.resolve import load_backends, load_presets
 
 
 class _Node:
@@ -51,7 +52,38 @@ class _Shell:
         return await answer if asyncio.iscoroutine(answer) else answer
 
 
-# -- keys ------------------------------------------------------------------
+# -- which provider, then its key -----------------------------------------
+
+
+async def test_an_api_key_asks_which_provider_then_for_the_key():
+    shell = _Shell("openai", "sk-test")
+    assert await shell.sign_in.choose()
+    which, key = shell.asked
+    names = [item["value"] for item in which.items]
+    assert names[:4] == ["openai", "anthropic", "gemini", "openrouter"]
+    # what takes no key is not offered: Codex signs in in the browser
+    assert not {"codex", "grok-subscription"} & set(names)
+    assert "openai" in key.question and key.secret
+    assert get_api_key("openai") == "sk-test"
+    assert shell.said == [("openai: key saved", "success")]
+    again = next(i for i in mod.provider_items() if i["value"] == "openai")
+    assert again["detail"] == "has a key"
+
+
+@pytest.mark.parametrize("answers", [(None,), ("openai", None), ("openai", "  ")])
+async def test_leaving_either_question_saves_nothing(answers):
+    shell = _Shell(*answers)
+    assert not await shell.sign_in.choose()
+    assert not get_api_key("openai") and shell.said == []
+
+
+async def test_another_server_is_described_then_keyed_then_given_a_model():
+    server = {"name": "mine", "base_url": "https://mine.example/v1"}
+    shell = _Shell(mod.ANOTHER, server, "sk-mine", {"name": "big", "model": "big-1"})
+    assert await shell.sign_in.choose()
+    assert load_backends()["mine"].base_url == "https://mine.example/v1"
+    assert get_api_key("mine") == "sk-mine"
+    assert load_presets()[("mine", "big")].model == "big-1"
 
 
 async def test_an_empty_answer_removes_a_stored_key():

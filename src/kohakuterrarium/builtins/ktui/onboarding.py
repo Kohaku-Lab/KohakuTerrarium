@@ -1,6 +1,6 @@
 """First run: the focused creature has no model it can use (no provider set up, no key), so
 ktui offers to set one up here, as a question waiting above the input: sign in to Codex (a
-ChatGPT subscription), add a provider with an API key, or pick another model, each with the
+ChatGPT subscription), give a provider's API key, or pick another model, each with the
 dialogs Settings uses. Settings and /login do the same; the offer goes once there is a model.
 """
 
@@ -20,8 +20,8 @@ CHOICES = [
     },
     {
         "id": "provider",
-        "label": "add a provider",
-        "description": "an API key (OpenAI, Anthropic, ...)",
+        "label": "use an API key",
+        "description": "OpenAI, Anthropic, Gemini, ... or a server of your own",
     },
     {
         "id": "model",
@@ -44,7 +44,8 @@ def needs_model(shell: "KtuiShell") -> str | None:
         return None  # a server's creature: its model is the server's
     llm = getattr(shell.focused.agent, "llm", None)
     if isinstance(llm, DeferredLLMProvider):
-        return llm.reason or "no model is set up"
+        # its first sentence: what follows names commands, which the offer replaces
+        return llm.reason.partition(". ")[0].rstrip(".") or "no model is set up"
     return None
 
 
@@ -70,8 +71,8 @@ async def first_run(shell: "KtuiShell") -> None:
             if await shell.sign_in.provider("codex"):
                 await shell.settings.pick_model(entry)
         case "provider":
-            await shell.config_edit.act("provider:")
-            await shell.settings.pick_model(entry)
+            if await shell.sign_in.choose():
+                await shell.settings.pick_model(entry)
         case "model":
             await shell.settings.pick_model(entry)
         case _:

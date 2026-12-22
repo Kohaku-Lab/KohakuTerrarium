@@ -35,6 +35,10 @@ class _Shell:
         self.calls.append(f"sign in {name}")
         return self.signed_in
 
+    async def choose(self):
+        self.calls.append("which provider")
+        return self.signed_in
+
     async def pick_model(self, entry):
         self.calls.append("pick_model")
 
@@ -52,7 +56,9 @@ async def test_the_offer_is_a_waiting_question_and_its_answer_is_acted_on():
     assert shell.calls[1:] == ["ended", "pick_model"]
 
 
-@pytest.mark.parametrize("choice,asks", [("codex", "sign in codex")])
+@pytest.mark.parametrize(
+    "choice,asks", [("codex", "sign in codex"), ("provider", "which provider")]
+)
 async def test_a_model_is_picked_only_once_there_are_credentials(choice, asks):
     for signed_in, then in ((True, ["pick_model"]), (False, [])):
         shell = _Shell()

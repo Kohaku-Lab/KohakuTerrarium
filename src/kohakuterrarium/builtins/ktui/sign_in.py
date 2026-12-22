@@ -3,12 +3,13 @@
 * Codex: a card with the sign-in page and the device code while the browser sign-in runs;
   esc or "cancel" ends it, and so does leaving ktui.
 * Every other provider: its API key, typed hidden.
+* :meth:`SignIn.choose` asks which provider first; "another server" adds one of your own.
 """
 
 import asyncio
 from typing import TYPE_CHECKING
 
-from kohakutui.ui import Card, Confirm, Node, Prompt
+from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.llm.profiles.resolve import load_backends
@@ -27,6 +28,12 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# offered first; the others follow in KT's own order
+COMMON = ("openai", "anthropic", "gemini", "openrouter")
+# signed in by their own tools, or not a model provider: no key to ask for
+KEYLESS = {"grok-subscription", "credential"}
+ANOTHER = "another:"
+
 
 def signs_in_with_browser(backend: LLMBackend | None) -> bool:
     """Codex at its own endpoint; behind another base URL it takes a key."""
@@ -35,9 +42,56 @@ def signs_in_with_browser(backend: LLMBackend | None) -> bool:
     )
 
 
+def provider_items() -> list[dict]:
+    """The providers a key can be given to, as picker items."""
+    backends = load_backends()
+    rows = [
+        row
+        for row in list_keys_payload()
+        if row["backend_type"] not in KEYLESS
+        and not signs_in_with_browser(backends.get(row["provider"]))
+    ]
+    rank = {name: i for i, name in enumerate(COMMON)}
+    rows.sort(key=lambda row: rank.get(row["provider"], len(rank)))
+    items = [
+        {
+            "label": row["provider"],
+            "detail": "has a key" if row["has_key"] else None,
+            "value": row["provider"],
+        }
+        for row in rows
+    ]
+    items.append(
+        {
+            "label": "+ another server",
+            "detail": "a base URL of your own",
+            "value": ANOTHER,
+            "tone": "info",
+        }
+    )
+    return items
+
+
 class SignIn:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
+
+    async def choose(self) -> bool:
+        """Asks which provider, then for its key; True once a key was saved."""
+        shell = self.shell
+        name = await shell.panel(
+            Picker(
+                items=provider_items(),
+                title="API key · which provider?",
+                placeholder="type to search",
+            )
+        )
+        if name == ANOTHER:
+            added = await shell.config_edit.provider("")
+            if added:
+                await shell.config_edit.model(f"{added}/")
+            return bool(added)
+        return bool(name) and await self.key(str(name))
 
     async def provider(self, name: str) -> bool:
         """Signs in to ``name`` as ``kt login`` does; True when there are credentials now."""
