@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import { h, reactive } from "vue"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { effectScope, h, reactive } from "vue"
 
 const conversations = reactive({ liveRows: [], fetchAll: vi.fn(async () => {}) })
 vi.mock("@/stores/conversations", () => ({ useConversationsStore: () => conversations }))
@@ -26,12 +26,17 @@ const row = (worker, lead = running) => [
     ],
   },
 ]
+const scopes = []
 const start = (chat) => {
   const { ctx } = mountInSession(Probe, { chat })
-  useUnseenWork(ctx)
+  const scope = effectScope()
+  scopes.push(scope)
+  scope.run(() => useUnseenWork(ctx))
   return flushPromises()
 }
 const chatWith = (extra) => phoneChat({ wsStatus: "open", noteWork: vi.fn(), ...extra })
+
+afterEach(() => scopes.splice(0).forEach((scope) => scope.stop()))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -53,6 +58,20 @@ describe("useUnseenWork", () => {
     conversations.liveRows = row(running)
     await flushPromises()
     expect(terrariumAPI.listCreatureJobs).toHaveBeenCalledTimes(1)
+  })
+
+  it("counts a turn that waits for the user, but not a question asked outside a turn", async () => {
+    const waiting = { state: "waiting" }
+    conversations.liveRows = row(waiting)
+    conversations.liveRows[0].creatures[0].is_processing = true
+    const chat = chatWith()
+    await start(chat)
+    expect(chat.noteWork).toHaveBeenCalledWith("worker", expect.anything())
+
+    conversations.liveRows = row(waiting)
+    const other = chatWith()
+    await start(other)
+    expect(other.noteWork).not.toHaveBeenCalled()
   })
 
   it("asks nothing before the chat is connected or when its state is known", async () => {

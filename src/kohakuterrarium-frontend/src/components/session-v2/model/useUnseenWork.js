@@ -24,6 +24,10 @@ export function jobsById(rows, now = Date.now()) {
   )
 }
 
+/** Whether the server's row of a creature has it in a turn, also one that waits for the user. */
+const inTurn = ({ turn, is_processing: processing }) =>
+  turn?.state === "running" || (turn?.state === "waiting" && !!processing)
+
 export function useUnseenWork(ctx) {
   const { chat } = ctx
   const conversations = useConversationsStore()
@@ -34,7 +38,7 @@ export function useUnseenWork(ctx) {
     if (chat.wsStatus !== "open") return []
     const row = conversations.liveRows.find((r) => r.runtime_id === ctx.instanceId.value)
     return (row?.creatures || [])
-      .filter((c) => c.turn?.state === "running")
+      .filter(inTurn)
       .map((c) => ({ ...c, tab: tabKeyFor(c.name, chat._rootSourceName) }))
       .filter(({ tab }) => tab !== chat.activeTab && !(tab in chat.processingByTab))
   })
