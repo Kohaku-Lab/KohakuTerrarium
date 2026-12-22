@@ -50,7 +50,7 @@ Positional：
 | `--session` | path | 自動 | 工作階段檔；絕對路徑或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物沒有自己的輸入，要對話就必須給模式。`plain` 尚未提供，行為同 `none` 並印出警告。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物不讀自己設定的輸入。不給旗標、在終端機裡、且沒有任何成員帶觸發器或啟動提示時，由 root（或第一隻生物）接收輸入的文字，除非牠自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行。`plain` 尚未提供，行為同不給旗標，並印出警告。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多生成一隻非特權生物。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
 | `--task` | str |（無）| 讓一個 creature 對這段輸入執行單一回合後結束。見下文。 |
@@ -855,6 +855,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器行程：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在沒有指定 shell 專用覆寫時，覆寫 `bash` 工具使用的 shell executable。 |
+| `KT_CONFIG_DIR` | 設定、金鑰、工作階段、套件與 web daemon 狀態檔所在的目錄（預設 `~/.kohakuterrarium`）。 |
 | `KT_SESSION_DIR` | 覆寫 web API 的工作階段目錄 (預設 `~/.kohakuterrarium/sessions`)。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
 | `KT_GC_THRESHOLDS` | 伺服器行程：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |

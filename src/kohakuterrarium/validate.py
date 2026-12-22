@@ -80,7 +80,8 @@ def llm(selector: str | None = None) -> str:
     that class instead; no provider is built for it.
 
     Raises:
-        LLMNotConfiguredError: No profile resolves for the selector.
+        LLMNotConfiguredError: No profile resolves for the selector, or nobody
+            is signed in to its subscription.
         ValueError: The profile resolves but credentials are missing.
         ExternalBackendBindingError: The bound creature class is invalid.
     """
@@ -100,8 +101,15 @@ def llm(selector: str | None = None) -> str:
                 "ExternalCreature subclass"
             )
     else:
-        _create_from_profile(profile)
+        _check_credentials(_create_from_profile(profile))
     return profile_to_identifier(profile)
+
+
+def _check_credentials(provider: Any) -> None:
+    """Raise when ``provider`` would find no credentials at its first request."""
+    check = getattr(provider, "check_credentials", None)
+    if check is not None:
+        check()
 
 
 def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport:
@@ -127,6 +135,7 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         output_module=NoneOutput(),
         strict=True,
     )
+    _check_credentials(agent.llm)
     plugin_names: list[str] = []
     if agent.plugins is not None:
         plugin_names = sorted(p.get("name", "") for p in agent.plugins.list_plugins())

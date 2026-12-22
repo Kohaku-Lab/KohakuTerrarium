@@ -71,8 +71,9 @@ class TestInitLLM:
 
         monkeypatch.setattr(ai_mod, "create_llm_provider", fake_create)
         cfg = AgentConfig(name="a")
-        fake = SimpleNamespace(config=cfg, _llm_spec="prof-x")
-        AgentInitMixin._init_llm(fake)
+        fake = AgentInitMixin()
+        fake.config, fake._llm_spec = cfg, "prof-x"
+        fake._init_llm()
         # The created provider is stored as self.llm and the override flows through.
         assert fake.llm is built
         assert captured["override"] == "prof-x"

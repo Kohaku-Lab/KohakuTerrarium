@@ -24,10 +24,12 @@ from websockets import serve
 from websockets.exceptions import ConnectionClosedError
 from websockets.frames import Close
 
+from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.codex import provider as cp
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.provider import CODEX_BASE_URL, CodexOAuthProvider
+from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
 
 pytestmark = [
@@ -76,12 +78,7 @@ class TestApiKeyMode:
             provider._rebuild_client()
         assert provider._client is None
 
-    async def test_api_key_mode_skips_oauth_and_uses_base_url(self, monkeypatch):
-        # Any attempt to OAuth-login should fail the test loudly.
-        async def _boom(*a, **k):
-            raise AssertionError("oauth_login must NOT run in api-key mode")
-
-        monkeypatch.setattr(cp, "oauth_login", _boom)
+    async def test_api_key_mode_skips_oauth_and_uses_base_url(self):
 
         p = CodexOAuthProvider(
             model="gpt-x", api_key="sk-custom", base_url="https://my.host/v1"
@@ -92,11 +89,7 @@ class TestApiKeyMode:
         assert p._client is not None
         assert "my.host/v1" in str(p._client.base_url)
 
-    async def test_ensure_valid_token_builds_client_without_tokens(self, monkeypatch):
-        async def _boom(*a, **k):
-            raise AssertionError("oauth_login must NOT run in api-key mode")
-
-        monkeypatch.setattr(cp, "oauth_login", _boom)
+    async def test_ensure_valid_token_builds_client_without_tokens(self):
         p = CodexOAuthProvider(model="gpt-x", api_key="sk-custom")
         await p._ensure_valid_token()
         assert p._client is not None
@@ -113,15 +106,10 @@ class TestApiKeyMode:
 
 class TestOAuthMode:
     async def test_oauth_mode_uses_codex_base_url_and_token(self, monkeypatch):
-        # No api_key -> OAuth path. Stub token load so no browser login runs.
+        # No api_key -> OAuth path. Stub token load so no disk login is read.
         monkeypatch.setattr(
             cp.CodexTokens, "load", classmethod(lambda cls, path=None: _FakeTokens())
         )
-
-        async def _boom(*a, **k):
-            raise AssertionError("oauth_login must NOT run when tokens exist")
-
-        monkeypatch.setattr(cp, "oauth_login", _boom)
 
         p = CodexOAuthProvider(model="gpt-x")  # no api_key
         await p.ensure_authenticated()
@@ -129,6 +117,37 @@ class TestOAuthMode:
         assert p._api_key is None
         assert isinstance(p._tokens, _FakeTokens)
         assert str(p._client.base_url).rstrip("/") == CODEX_BASE_URL.rstrip("/")
+
+
+class TestNotSignedIn:
+    """A request never starts a login; it says how to sign in."""
+
+    async def test_a_missing_login_is_a_typed_error_and_is_not_retried(self):
+        provider = CodexOAuthProvider(model="gpt-x")
+        with pytest.raises(LLMNotConfiguredError, match="kt login codex") as error:
+            await provider._ensure_valid_token()
+        assert "Not signed in" in str(error.value)
+        assert classify_openai_error(error.value) is ErrorClass.USER_ERROR
+        with pytest.raises(LLMNotConfiguredError):
+            provider.check_credentials()
+
+    async def test_an_expired_login_that_cannot_be_renewed_says_so(self, monkeypatch):
+        old = CodexTokens(
+            access_token="old", refresh_token="r", expires_at=time.time() - 60
+        )
+
+        async def refused(_tokens):
+            raise RuntimeError("refresh refused")
+
+        monkeypatch.setattr(
+            cp.CodexTokens, "load", classmethod(lambda cls, path=None: old)
+        )
+        monkeypatch.setattr(cp, "refresh_tokens", refused)
+        with pytest.raises(LLMNotConfiguredError, match="expired.*refresh refused"):
+            await CodexOAuthProvider(model="gpt-x").ensure_authenticated()
+
+    def test_an_api_key_needs_no_login(self):
+        CodexOAuthProvider(model="gpt-x", api_key="sk-custom").check_credentials()
 
 
 class TestTokenReload:

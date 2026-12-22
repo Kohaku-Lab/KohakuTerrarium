@@ -19,7 +19,7 @@
 
 ---
 
-## See it run (60 seconds)
+## See it run
 
 ```bash
 # install (no Python needed)

@@ -218,6 +218,9 @@ class BaseLLMProvider:
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""
 
+    def check_credentials(self) -> None:
+        """Raise when credentials looked up only at request time are missing."""
+
     def fork(self) -> "BaseLLMProvider":
         """Return a sibling for an independent conversation.
 

@@ -30,10 +30,10 @@ class DeferredLLMProvider:
 
     def _raise(self) -> None:
         raise RuntimeError(
-            f"This creature has no usable LLM provider yet: {self.reason}.  "
-            "Pick a model via the Studio UI (model selector) or run "
-            "``switch_model`` to bind one — the creature itself is live "
-            "and will reuse its conversation history once a model is set."
+            f"This creature has no usable model yet: {self.reason.rstrip('. ')}. "
+            "Once one is set up (a key or sign-in and a default model, or a model "
+            "picked for this session), send the message again: the conversation "
+            "is kept."
         )
 
     async def chat(

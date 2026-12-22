@@ -1,7 +1,11 @@
 """Tests for CLI run and session-selection helpers."""
 
+from types import SimpleNamespace
+
 import pytest
 
+from kohakuterrarium.builtins.inputs.cli import CLIInput
+from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.cli import run
 
 
@@ -84,6 +88,34 @@ class TestCliTopology:
 
         assert creature.listen_channels == ["reviews"]
         assert creature.send_channels == ["reviews"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("reads_keys", [True, False])
+    async def test_an_added_creature_never_reads_the_terminal(self, reads_keys):
+        own = CLIInput() if reads_keys else NoneInput()
+        added = SimpleNamespace(
+            agent=SimpleNamespace(input=own, _init_user_commands=lambda: None)
+        )
+        started = []
+
+        class _Engine:
+            async def add_creature(self, _path, *, start=True, **_kwargs):
+                assert start is False, "its input would run before it is looked at"
+                return added
+
+            async def start(self, creature):
+                started.append(creature.agent.input)
+
+        await run._apply_cli_topology(
+            _Engine(),
+            graph_id="g1",
+            pwd=".",
+            llm=None,
+            extra_creatures=["helper"],
+            extra_channels=[],
+        )
+        assert len(started) == 1 and isinstance(started[0], NoneInput)
+        assert (started[0] is own) is not reads_keys
 
 
 class TestRunStartupTrace:
