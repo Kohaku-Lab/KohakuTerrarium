@@ -6,8 +6,8 @@
       <el-tag size="small" effect="plain" class="shrink-0">{{ record.kind }}</el-tag>
     </div>
     <div class="flex items-center gap-2 text-[11px] text-warm-500 dark:text-warm-400 min-w-0">
-      <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ status.label }}</span>
-      <span class="truncate">{{ actorLabel(record.owner) }} → {{ record.assignee_creature_id || "unassigned" }}</span>
+      <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
+      <span class="truncate">{{ actorLabel(record.owner) }} → {{ record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
@@ -21,6 +21,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { useDriveText } from "@/composables/useDriveText"
 import { availabilityDisplay, statusDisplay, actorLabel, TONE_BORDER, TONE_CHIP, TONE_TEXT } from "@/utils/driveStatus"
 
 const props = defineProps({
@@ -31,19 +32,22 @@ const props = defineProps({
 
 defineEmits(["select"])
 
+const words = useDriveText()
+const { t } = words
+
 const status = computed(() => statusDisplay(props.record.status))
 
 const badges = computed(() => {
   const out = []
   if (props.record.assignment_state === "orphaned") {
-    out.push({ label: "Orphaned", icon: "i-carbon-unlink", tone: "warn" })
+    out.push({ label: t("orphaned"), icon: "i-carbon-unlink", tone: "warn" })
   }
   const avail = availabilityDisplay(props.record.availability)
-  if (avail) out.push({ label: avail.label, icon: "i-carbon-plug", tone: avail.tone })
+  if (avail) out.push({ label: words.availability(props.record.availability), icon: "i-carbon-plug", tone: avail.tone })
   if (props.flags?.deadLetter) {
-    out.push({ label: "Dead-letter", icon: "i-carbon-warning-square", tone: "bad" })
+    out.push({ label: t("deadLetter"), icon: "i-carbon-warning-square", tone: "bad" })
   } else if (props.flags?.retrying) {
-    out.push({ label: "Retrying", icon: "i-carbon-renew", tone: "warn" })
+    out.push({ label: t("retrying"), icon: "i-carbon-renew", tone: "warn" })
   }
   return out
 })

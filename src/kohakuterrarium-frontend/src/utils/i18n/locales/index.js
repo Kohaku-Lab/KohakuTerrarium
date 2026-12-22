@@ -21,6 +21,8 @@ import viewProposals from "./viewProposals"
 import newSession from "./newSession"
 import projectDrag from "./projectDrag"
 import pearls from "./pearls"
+import library from "./library"
+import drives from "./drives"
 
 // ``media``/``links``/``slash``/``messageActions`` carry genuine
 // ``chat.media.*`` / ``chat.link.*`` / ``chat.slash.error`` / ``chat.copy*``
@@ -47,6 +49,8 @@ export const messages = {
     ...newSession.en,
     ...projectDrag.en,
     ...pearls.en,
+    ...library.en,
+    ...drives.en,
     "settings.imageContext.title": "Codex image context (default 50)",
   },
   "zh-TW": {
@@ -68,6 +72,8 @@ export const messages = {
     ...newSession["zh-TW"],
     ...projectDrag["zh-TW"],
     ...pearls["zh-TW"],
+    ...library["zh-TW"],
+    ...drives["zh-TW"],
     "settings.imageContext.title": "Codex 圖片上下文數量（預設 50）",
   },
   "zh-CN": {
@@ -89,6 +95,8 @@ export const messages = {
     ...newSession["zh-CN"],
     ...projectDrag["zh-CN"],
     ...pearls["zh-CN"],
+    ...library["zh-CN"],
+    ...drives["zh-CN"],
     "settings.imageContext.title": "Codex 图片上下文数量（默认 50）",
   },
   ja: {
@@ -103,6 +111,8 @@ export const messages = {
     ...newSession.ja,
     ...projectDrag.ja,
     ...pearls.ja,
+    ...library.ja,
+    ...drives.ja,
   },
   de: {
     ...de,
@@ -116,6 +126,8 @@ export const messages = {
     ...newSession.de,
     ...projectDrag.de,
     ...pearls.de,
+    ...library.de,
+    ...drives.de,
   },
   ko: {
     ...ko,
@@ -129,5 +141,7 @@ export const messages = {
     ...newSession.ko,
     ...projectDrag.ko,
     ...pearls.ko,
+    ...library.ko,
+    ...drives.ko,
   },
 }

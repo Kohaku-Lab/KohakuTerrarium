@@ -1,4 +1,5 @@
 export default {
+  "lab.library.title": "Bibliothek",
   "common.activity": "Aktivitaet",
   "common.add": "Hinzufuegen",
   "common.agent": "Agent",

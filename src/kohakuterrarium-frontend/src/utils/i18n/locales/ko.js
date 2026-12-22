@@ -1,4 +1,5 @@
 export default {
+  "lab.library.title": "라이브러리",
   "common.activity": "활동",
   "common.add": "추가",
   "common.agent": "에이전트",

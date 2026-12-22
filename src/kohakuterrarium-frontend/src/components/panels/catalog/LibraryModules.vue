@@ -1,13 +1,13 @@
 <template>
   <div class="kt-v2 flex flex-col gap-2" data-test="library-modules">
     <div v-if="kinds.length > 1" class="flex flex-wrap gap-1">
-      <button type="button" class="chip" :class="!kind ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" data-test="module-kind-all" @click="kind = ''">{{ t("lab.library.allKinds") }}</button>
-      <button v-for="k in kinds" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :data-test="`module-kind-${k}`" @click="kind = kind === k ? '' : k">{{ k }}</button>
+      <button type="button" class="chip" :class="!kind ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" data-test="module-kind-all" @click="kind = ''">{{ t("library.allKinds") }}</button>
+      <button v-for="k in kinds" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :data-test="`module-kind-${k}`" @click="kind = kind === k ? '' : k">{{ kindLabel(k) }}</button>
     </div>
 
     <div v-if="loading && !modules.length" class="py-8 text-center text-[12px] text-warm-500">{{ t("common.loading") }}</div>
     <div v-else-if="error" class="rounded border border-coral/40 px-3 py-2 text-[12px] text-coral" role="alert">{{ error }}</div>
-    <div v-else-if="!filtered.length" class="py-10 text-center text-[12px] text-warm-500" data-test="modules-empty">{{ modules.length ? t("lab.library.noModuleMatch") : t("extensions.none") }}</div>
+    <div v-else-if="!filtered.length" class="py-10 text-center text-[12px] text-warm-500" data-test="modules-empty">{{ modules.length ? t("library.noModuleMatch") : t("extensions.none") }}</div>
 
     <ul v-else class="kt-v2-card !p-0 overflow-hidden">
       <li v-for="m in filtered" :key="`${m.kind}/${m.package}/${m.name}`" class="kt-v2-line border-b last:border-b-0 flex items-start gap-3 px-3 py-2" :data-test="`module-${m.name}`">
@@ -15,7 +15,7 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 min-w-0">
             <span class="text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate">{{ m.name }}</span>
-            <span class="chip-warm !text-[10px] shrink-0">{{ m.kind }}</span>
+            <span class="chip-warm !text-[10px] shrink-0">{{ kindLabel(m.kind) }}</span>
             <span v-if="m.editable" class="chip-iolite !text-[10px] shrink-0">{{ t("extensions.editable") }}</span>
             <span class="flex-1" />
             <span class="text-[11px] font-mono text-warm-400 shrink-0"
@@ -73,6 +73,11 @@ const filtered = computed(() => {
     return !q || `${m.name} ${m.package} ${m.description || ""} ${m.module || ""}`.toLowerCase().includes(q)
   })
 })
+
+function kindLabel(k) {
+  const text = t(`library.kind.${k}`)
+  return text === `library.kind.${k}` ? k : text
+}
 
 function iconFor(k) {
   return KIND_ICON[k] || "i-carbon-cube"

@@ -11,6 +11,8 @@
 import { ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { useDriveText } from "@/composables/useDriveText"
+
 function _read(source) {
   if (typeof source === "function") return source()
   if (source && typeof source === "object" && "value" in source) return source.value
@@ -18,14 +20,17 @@ function _read(source) {
 }
 
 export function useDriveActions(store, { sessionId = null } = {}) {
+  const { t, status: statusWord } = useDriveText()
   const saving = ref(false)
   const replaying = ref(null)
+
+  const buttons = () => ({ confirmButtonText: t("ask.ok"), cancelButtonText: t("edit.cancel") })
 
   async function runAction(fn, okMsg) {
     const res = await fn()
     if (res.ok) ElMessage.success(okMsg)
-    else if (res.conflict) ElMessage.warning("This Drive changed — reloaded the current version.")
-    else ElMessage.error(res.detail || "Action failed.")
+    else if (res.conflict) ElMessage.warning(t("said.reloaded"))
+    else ElMessage.error(res.detail || t("said.failed"))
     return !!res.ok
   }
 
@@ -39,10 +44,10 @@ export function useDriveActions(store, { sessionId = null } = {}) {
       const scope_id = request.scope_type === "creature" ? request.scope_id : _read(sessionId)
       const res = await store.create({ ...request, scope_id })
       if (res.ok) {
-        ElMessage.success("Drive created.")
+        ElMessage.success(t("said.created"))
         return true
       }
-      ElMessage.error(res.detail || "Create failed.")
+      ElMessage.error(res.detail || t("said.createFailed"))
       return false
     } finally {
       saving.value = false
@@ -57,11 +62,11 @@ export function useDriveActions(store, { sessionId = null } = {}) {
       // draft conflicts instead of overwriting a newer record (R1-35).
       const res = await store.update(store.selectedId, patch, expectedRevision)
       if (res.ok) {
-        ElMessage.success("Saved.")
+        ElMessage.success(t("said.saved"))
         return true
       }
-      if (res.conflict) ElMessage.warning("This Drive changed — compare and retry.")
-      else ElMessage.error(res.detail || "Save failed.")
+      if (res.conflict) ElMessage.warning(t("said.compare"))
+      else ElMessage.error(res.detail || t("said.saveFailed"))
       return false
     } finally {
       saving.value = false
@@ -69,20 +74,24 @@ export function useDriveActions(store, { sessionId = null } = {}) {
   }
 
   function onTransition(target, opts) {
-    return runAction(() => store.transition(store.selectedId, target, opts), `Moved to ${target}.`)
+    return runAction(
+      () => store.transition(store.selectedId, target, opts),
+      t("said.moved", { status: statusWord(target) }),
+    )
   }
 
   function onWake() {
-    return runAction(() => store.wake(store.selectedId), "Woken.")
+    return runAction(() => store.wake(store.selectedId), t("said.woken"))
   }
 
   async function onAssign() {
     const id = store.selectedId
     try {
-      const { value } = await ElMessageBox.prompt("Creature id to assign", "Assign Drive", {
+      const { value } = await ElMessageBox.prompt(t("ask.assign"), t("ask.assignTitle"), {
+        ...buttons(),
         inputPlaceholder: "creature-id",
       })
-      if (value) return await runAction(() => store.assign(id, value), "Assigned.")
+      if (value) return await runAction(() => store.assign(id, value), t("said.assigned"))
     } catch {
       /* cancelled */
     }
@@ -90,16 +99,17 @@ export function useDriveActions(store, { sessionId = null } = {}) {
   }
 
   function onUnassign() {
-    return runAction(() => store.unassign(store.selectedId), "Unassigned.")
+    return runAction(() => store.unassign(store.selectedId), t("said.unassigned"))
   }
 
   async function onTransferOwner() {
     const id = store.selectedId
     try {
-      const { value } = await ElMessageBox.prompt("New owner (e.g. user:alice)", "Transfer owner", {
+      const { value } = await ElMessageBox.prompt(t("ask.owner"), t("ask.ownerTitle"), {
+        ...buttons(),
         inputPlaceholder: "kind:identity",
       })
-      if (value) return await runAction(() => store.setOwner(id, value), "Owner transferred.")
+      if (value) return await runAction(() => store.setOwner(id, value), t("said.transferred"))
     } catch {
       /* cancelled */
     }
@@ -107,25 +117,25 @@ export function useDriveActions(store, { sessionId = null } = {}) {
   }
 
   function onProgress(summary) {
-    return runAction(() => store.reportProgress(store.selectedId, summary), "Progress recorded.")
+    return runAction(() => store.reportProgress(store.selectedId, summary), t("said.progress"))
   }
 
   async function onProposeTerminal() {
     const res = await store.propose(store.selectedId, "completed")
-    if (res.ok && res.pending) ElMessage.info("Completion proposed — awaiting verification.")
-    else if (res.ok) ElMessage.success("Completed.")
-    else if (res.conflict) ElMessage.warning("This Drive changed — reloaded the current version.")
-    else ElMessage.error(res.detail || "Propose failed.")
+    if (res.ok && res.pending) ElMessage.info(t("said.proposed"))
+    else if (res.ok) ElMessage.success(t("said.completed"))
+    else if (res.conflict) ElMessage.warning(t("said.reloaded"))
+    else ElMessage.error(res.detail || t("said.proposeFailed"))
     return !!res.ok
   }
 
   function onVerifyTerminal(approved) {
-    if (approved) return runAction(() => store.approve(store.selectedId), "Approved.")
+    if (approved) return runAction(() => store.approve(store.selectedId), t("said.approved"))
     // No dedicated reject route; block the Drive so it leaves the pending
     // terminal state and can be reworked.
     return runAction(
       () => store.transition(store.selectedId, "blocked", { reason: "verification rejected" }),
-      "Rejected.",
+      t("said.rejected"),
     )
   }
 
@@ -133,8 +143,8 @@ export function useDriveActions(store, { sessionId = null } = {}) {
     replaying.value = deliveryId
     try {
       const res = await store.replayDelivery(store.selectedId, deliveryId)
-      if (res.ok) ElMessage.success("Delivery replayed.")
-      else ElMessage.error(res.detail || "Replay failed.")
+      if (res.ok) ElMessage.success(t("said.replayed"))
+      else ElMessage.error(res.detail || t("said.replayFailed"))
       return !!res.ok
     } finally {
       replaying.value = null

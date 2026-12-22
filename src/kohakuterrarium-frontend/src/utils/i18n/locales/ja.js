@@ -1,4 +1,5 @@
 export default {
+  "lab.library.title": "ライブラリ",
   "common.activity": "アクティビティ",
   "common.add": "追加",
   "common.agent": "エージェント",
