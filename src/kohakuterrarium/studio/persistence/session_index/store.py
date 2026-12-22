@@ -351,13 +351,7 @@ class SessionIndex:
 
         One pass over the entry table; project grouping folds these pairs.
         """
-        out: dict[tuple[str, str], tuple[int, str]] = {}
-        for entry in self._entry_rows():
-            key = (str(entry.get("node_id") or ""), str(entry.get("pwd") or ""))
-            last_active = str(entry.get("last_active") or "")
-            count, latest = out.get(key, (0, ""))
-            out[key] = (count + 1, max(latest, last_active))
-        return out
+        return count_locations(self._entry_rows())
 
     def matching(
         self,
@@ -487,6 +481,18 @@ class SessionIndex:
     @property
     def path(self) -> str:
         return self._path
+
+
+def count_locations(
+    rows: Iterable[dict[str, Any]],
+) -> dict[tuple[str, str], tuple[int, str]]:
+    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``."""
+    out: dict[tuple[str, str], tuple[int, str]] = {}
+    for row in rows:
+        key = (str(row.get("node_id") or ""), str(row.get("pwd") or ""))
+        count, latest = out.get(key, (0, ""))
+        out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
+    return out
 
 
 def page_of(

@@ -7,7 +7,7 @@ from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 
-def _entry(name, day, preview="", status="paused", pwd=""):
+def _entry(name, day, preview="", status="paused", pwd="", owners=()):
     return SessionIndexEntry(
         filename=f"{name}.kohakutr",
         name=name,
@@ -23,6 +23,7 @@ def _entry(name, day, preview="", status="paused", pwd=""):
         created_at="2026-01-01T00:00:00",
         format_version=2,
         node_id="",
+        owners=list(owners),
     )
 
 
@@ -38,12 +39,12 @@ def indexes(tmp_path):
     shared.upsert_many(
         [
             _entry("same", 9, "secret mango", status="running", pwd="/a"),
-            _entry("s2", 2, "kiwi kiwi kiwi", pwd="/b"),
+            _entry("s2", 2, "kiwi kiwi kiwi", pwd="/b", owners=["7", "8"]),
             _entry("s3", 3, "a kiwi among many other words of a long text"),
             _entry("s5", 5, "plain", status="running"),
         ]
     )
-    yield own, shared
+    yield (own, None), (shared, None)
     own.close()
     shared.close()
 
@@ -77,8 +78,8 @@ def test_a_name_means_the_first_folder_even_when_its_row_does_not_match(indexes)
 
 
 def test_search_ranks_hits_of_all_folders_together(indexes):
-    own, shared = indexes
-    joined = JoinedIndex(own, shared)
+    (own, _), (shared, _) = indexes
+    joined = JoinedIndex(*indexes)
     page = joined.list(search="kiwi", sort="relevance")
     scores = {
         row["name"]: row["_fts_score"]
@@ -96,6 +97,17 @@ def test_search_ranks_hits_of_all_folders_together(indexes):
 def test_locations_are_counted_over_all_folders(indexes):
     joined = JoinedIndex(*indexes)
     counts = joined.location_counts()
-    assert counts[("", "/a")] == (3, "2026-01-09T00:00:00")
+    assert counts[("", "/a")] == (2, "2026-01-04T00:00:00")
     assert counts[("", "/b")] == (1, "2026-01-02T00:00:00")
     assert _names(joined.list(locations={("", "/b")})) == ["s2"]
+
+
+def test_a_part_with_an_owner_shows_only_what_that_owner_started(indexes):
+    own, (shared, _) = indexes
+    for owner in ("7", "8"):
+        joined = JoinedIndex(own, (shared, owner))
+        assert _names(joined.list()) == ["mine", "s2", "same"]
+        assert joined.list(search="kiwi").total == 2
+        assert set(joined.location_counts()) == {("", "/a"), ("", "/b")}
+    assert _names(JoinedIndex(own, (shared, "")).list()) == ["mine", "same"]
+    assert JoinedIndex((shared, "")).list().total == 0

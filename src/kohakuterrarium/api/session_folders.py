@@ -11,26 +11,35 @@ from pathlib import Path
 from fastapi import Depends
 from starlette.requests import HTTPConnection
 
-from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import resolve_request_session_dir
 from kohakuterrarium.studio.persistence import store as persistence_store
 from kohakuterrarium.studio.persistence.viewer.paths import resolve_session_path
 
 
 class SessionFolders:
-    """The session folders one caller may open, their own first."""
+    """The session folders one caller may open, their own first.
 
-    def __init__(self, own: Path, *others: Path) -> None:
+    ``shared_owner`` narrows only the list: of the last folder it shows the sessions
+    that this owner started, instead of all when it is ``None``.
+    """
+
+    def __init__(
+        self, own: Path, *others: Path, shared_owner: str | None = None
+    ) -> None:
         unique: dict[str, Path] = {}
         for folder in (own, *others):
             unique.setdefault(os.path.normcase(os.path.abspath(folder)), folder)
         self._folders = tuple(unique.values())
+        self._shared_owner = shared_owner
 
-    @property
-    def all(self) -> tuple[Path, ...]:
-        """Every folder, in the order names are looked up."""
-        return self._folders
+    def listed(self) -> list[tuple[Path, str | None]]:
+        """Folders the list reads, in lookup order, and whose sessions of each."""
+        listed: list[tuple[Path, str | None]] = [(path, None) for path in self._folders]
+        listed[-1] = (self.widest, self._shared_owner)
+        return listed
 
     @property
     def own(self) -> Path:
@@ -67,18 +76,28 @@ class SessionFolders:
         return self.own if len(self._folders) == 1 else self.locate(name)[1]
 
 
+def get_session_owner(user: User | None = Depends(get_optional_user)) -> str:
+    """Dependency: the owner of sessions this request starts; empty without account."""
+    return str(user.id) if user is not None else ""
+
+
 def get_session_folders(
     conn_info: HTTPConnection,
     session_dir: Path = Depends(resolve_request_session_dir),
     paths: HostPaths = Depends(get_host_paths),
+    owner: str = Depends(get_session_owner),
 ) -> SessionFolders:
     """Dependency: own folder; operators and users of a lab host also the shared one."""
     if not get_auth_config(conn_info).multi_user_enabled:
         return SessionFolders(session_dir)
     lab_host = getattr(conn_info.app.state, "lab_mode", "") == "lab-host"
     if paths.everything or lab_host:
-        return SessionFolders(session_dir, Path(persistence_store._session_dir()))
+        return SessionFolders(
+            session_dir,
+            Path(persistence_store._session_dir()),
+            shared_owner=None if paths.everything else owner,
+        )
     return SessionFolders(session_dir)
 
 
-__all__ = ["SessionFolders", "get_session_folders"]
+__all__ = ["SessionFolders", "get_session_folders", "get_session_owner"]

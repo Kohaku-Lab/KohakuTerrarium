@@ -27,8 +27,10 @@ from kohakuterrarium.api.schemas import (
     RenameRequest,
     TerrariumCreate,
 )
+from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.sessions import lifecycle, remote_meta
+from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.recipe_merge import apply_recipe_to_session
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
@@ -87,7 +89,9 @@ async def _run_lifecycle_action(
 @router.post("/creature")
 @detachable
 async def create_creature_session(
-    req: CreaturePayload, service: TerrariumService = Depends(get_service)
+    req: CreaturePayload,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     """Start a single-creature session on the host or a selected worker.
 
@@ -102,6 +106,7 @@ async def create_creature_session(
             name=req.name,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
@@ -110,7 +115,9 @@ async def create_creature_session(
 @router.post("/terrarium")
 @detachable
 async def create_terrarium_session(
-    req: TerrariumCreate, service: TerrariumService = Depends(get_service)
+    req: TerrariumCreate,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
     try:
@@ -122,6 +129,7 @@ async def create_terrarium_session(
             llm=req.llm,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
@@ -134,7 +142,9 @@ async def create_terrarium_session(
 @router.post("/agents")
 @detachable
 async def create_agent_compat(
-    req: AgentCreate, service: TerrariumService = Depends(get_service)
+    req: AgentCreate,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     try:
         session = await lifecycle.start_creature(
@@ -145,6 +155,7 @@ async def create_agent_compat(
             name=req.name,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         creature_id = (
             session.creatures[0].get("creature_id") if session.creatures else ""
         )
@@ -160,7 +171,9 @@ async def create_agent_compat(
 @router.post("/terrariums")
 @detachable
 async def create_terrarium_compat(
-    req: TerrariumCreate, service: TerrariumService = Depends(get_service)
+    req: TerrariumCreate,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     try:
         session = await lifecycle.start_terrarium(
@@ -171,6 +184,7 @@ async def create_terrarium_compat(
             llm=req.llm,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         return {"terrarium_id": session.session_id, "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))

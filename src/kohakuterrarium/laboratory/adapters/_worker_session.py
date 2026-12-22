@@ -58,10 +58,11 @@ class WorkerSessionAttacher:
         observe_session_stores(self._engine, self._on_store_registered)
 
     def _on_store_registered(self, graph_id: str, store: SessionStore) -> None:
-        """Install a tee for a newly registered graph if one is not active."""
+        """Install a tee for a graph's store; one it has sends the metadata again."""
         existing = self._graph_tees.get(graph_id)
         if existing is not None:
             if existing._store is store:
+                existing.send_meta()
                 return
             self.discard_graph(graph_id)
         try:

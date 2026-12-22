@@ -168,6 +168,19 @@ async def test_unload_retry_requires_matching_saved_graph(_adapter, _engine, tmp
     assert not _engine._removed
 
 
+async def test_add_owner_names_who_started_a_live_session(_adapter, _engine, tmp_path):
+    store = _store_with_events(tmp_path, "live", "worker", 1)
+    _engine._session_stores["graph"] = store
+
+    async def add(**body):
+        return await _adapter._dispatch(_msg("add_owner", body))
+
+    assert await add(session_id="graph", owner="7") == {"ok": True, "owners": ["7"]}
+    assert store.load_meta()["owners"] == ["7"]
+    assert (await add(session_id="graph"))["error"]["kind"] == "invalid"
+    assert (await add(session_id="gone", owner="7"))["error"]["kind"] == "not_found"
+
+
 class TestConstruction:
     def test_registers_and_detaches(self, _engine):
         node = _FakeNode()

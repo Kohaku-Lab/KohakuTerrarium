@@ -500,9 +500,14 @@ class TestApplyMerge:
         s1.init_meta("a", "agent", "/stale/a", "/w", ["alice"])
         s2.init_meta("b", "agent", "/stale/b", "/w", ["bob"])
         s1.meta["config_snapshot"] = {"name": "stale"}
+        s1.meta["owners"], s2.meta["owners"] = ["1"], ["2"]
         s1.append_event("alice", "user_message", {"content": "left"})
         s2.append_event("bob", "user_message", {"content": "right"})
         eng._session_stores.update({"g1": s1, "g2": s2})
+        heard = []
+        observe_session_stores(
+            eng, lambda gid, store: heard.append((gid, store.load_meta()["owners"]))
+        )
         try:
             sc.apply_merge(
                 eng,
@@ -513,6 +518,8 @@ class TestApplyMerge:
                 ),
             )
             assert eng._session_stores["g1"] is s1
+            # The graph keeps its store; listeners hear of the new metadata.
+            assert heard == [("g1", ["1", "2"])]
             assert "g2" not in eng._session_stores
             assert len(list(s1.events.keys())) == 2
             assert s1.get_events("alice")[0]["content"] == "left"

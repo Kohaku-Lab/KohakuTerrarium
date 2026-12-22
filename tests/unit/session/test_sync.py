@@ -512,9 +512,19 @@ class TestSessionEventTee:
             assert body["meta"]["config_type"] == "agent"
             assert body["meta"]["config_path"] == "/cfg/path"
             assert body["meta"]["agents"] == ["alice"]
+            store.meta["owners"] = ["7"]
+            tee.send_meta()
+            for _ in range(20):
+                await asyncio.sleep(0.01)
+                if len(node.calls) > 1:
+                    break
+            _, _, type_, body = node.calls[1]
+            assert (type_, body["meta"]["owners"]) == ("meta", ["7"])
         finally:
             tee.detach()
             store.close()
+        tee.send_meta()  # A detached tee sends nothing.
+        assert tee._queue.empty()
 
     async def test_event_forwarded(self, tmp_path):
         store = SessionStore(str(tmp_path / "s.kohakutr"))

@@ -71,6 +71,11 @@ class SessionEventTee:
             meta = {}
         return ("meta", {"session_id": self._session_id, "meta": _json_safe(meta)})
 
+    def send_meta(self) -> None:
+        """Send the store's metadata again; call it on the tee's event loop."""
+        if self._attached:
+            self._enqueue(self._meta_item(), "meta")
+
     def detach(self) -> None:
         """Idempotently unsubscribe from the store and stop the outbound pump."""
         if not self._attached:

@@ -10,7 +10,7 @@ Queries use FTS5 BM25 ranking. Exact-match facets such as ``status``,
 changing its relevance scores. Every row carries ``project`` (``{"id",
 "name"}`` or ``None``). The listing covers the folders the caller may open
 sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
-and users of a lab host also the shared ones.
+also the shared ones, and a user of a lab host those shared ones they started.
 
 ``refresh=true`` incrementally reconciles only files whose ``(mtime, size)``
 fingerprint changed. ``full_rescan=true`` rereads every file and is intended
@@ -24,6 +24,7 @@ to preserve the session API URLs.
 """
 
 import os
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -106,24 +107,25 @@ def _list_via_index(
     refresh: bool,
     full_rescan: bool,
     project: str | None = None,
-    session_dirs: tuple[Path, ...] = (),
+    listed: Sequence[tuple[Path, str | None]] = (),
     user_id: int | None = None,
 ) -> dict:
     """List indexed sessions through one synchronous executor entrypoint.
 
-    ``session_dirs`` are the folders the caller may open, their own first; empty
-    falls back to ``_session_dir()``. ``project`` and ``user_id`` select project
-    membership from that user's saved projects.
+    ``listed`` is ``SessionFolders.listed()``; empty falls back to all of
+    ``_session_dir()``. ``project`` and ``user_id`` select project membership from
+    that user's saved projects.
     """
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
-    indexes = []
-    for session_dir in session_dirs or (_session_dir(),):
+    parts = []
+    for session_dir, owner in listed or [(_session_dir(), None)]:
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
             _reconcile_guarded(session_dir, index, full_rescan=full_rescan)
-        indexes.append(index)
-    index = indexes[0] if len(indexes) == 1 else JoinedIndex(*indexes)
+        parts.append((index, owner))
+    if len(parts) > 1 or parts[0][1] is not None:
+        index = JoinedIndex(*parts)
     view, locations = session_scope(index, project, user_id=user_id)
     page = index.list(
         search=search,
@@ -141,6 +143,7 @@ def _list_via_index(
     # Only local working directories can be checked from this host. Remote
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
+        row.pop("owners", None)
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""
@@ -186,7 +189,7 @@ async def list_sessions(
         refresh=refresh,
         full_rescan=full_rescan,
         project=project,
-        session_dirs=folders.all,
+        listed=folders.listed(),
         user_id=user.id if user is not None else None,
     )
 

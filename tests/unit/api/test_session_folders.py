@@ -31,6 +31,7 @@ from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.memory import build as build_mod
 
@@ -82,7 +83,7 @@ INCOMPLETE = {"/history/{target}/detail", "/subagents/conversation", "/project"}
 LIVE_ONLY = {("WS", "/events")}
 
 
-def _session(folder: Path, name: str, owner: str) -> Path:
+def _session(folder: Path, name: str, owner: str, started_by=()) -> Path:
     path = folder / f"{name}.kohakutr"
     folder.mkdir(parents=True, exist_ok=True)
     store = SessionStore(str(path))
@@ -91,6 +92,7 @@ def _session(folder: Path, name: str, owner: str) -> Path:
         text = {"content": f"marker of-{owner}", "round": 1}
         store.append_event("alice", "user_input", text, turn_index=1)
         store.meta["title"] = f"title of-{owner}"
+        add_owners(store, started_by)
     finally:
         store.close()
     art = folder / f"{name}.artifacts"
@@ -314,7 +316,11 @@ class TestWhoSeesTheSharedFolder:
 
 
 class TestLists:
-    def test_the_list_has_what_the_caller_may_open(self, host):
+    def test_shared_sessions_are_listed_for_operators_and_who_started_them(self, host):
+        _session(host.shared, "by-ann", "ann", [str(ANN)])
+        _session(host.shared, "by-ben", "ben", [str(BEN)])
+        _session(host.shared, "by-two", "two", [str(ANN), str(BEN)])
+
         def listed(client, headers, query="refresh=true"):
             answer = client.get(f"/api/sessions?{query}", headers=headers)
             assert answer.status_code == 200, answer.text
@@ -323,24 +329,38 @@ class TestLists:
             assert len(rows) == len(body["sessions"])
             opened = _owners(client, headers, *rows)
             assert list(rows.values()) == [f"marker of-{who}" for who in opened]
+            assert "owners" not in answer.text
             return sorted(rows), body["total"]
 
         with TestClient(_app(lab_mode="lab-host")) as client:
             ann = _bearer(ANN)
+            mine = ["mine-too", "only-ann", "same"]
             names, total = listed(client, ann)
-            assert names == ["mine-too", "only-ann", "only-shared", "same"]
-            assert total == 4
+            assert (names, total) == (sorted(["by-ann", "by-two", *mine]), 5)
             pages = [listed(client, ann, f"limit=3&offset={at}") for at in (0, 3)]
             assert sorted(pages[0][0] + pages[1][0]) == names
-            assert [total for _, total in pages] == [4, 4]
-            assert listed(client, ann, "search=only") == (
-                ["only-ann", "only-shared"],
-                2,
+            assert [total for _, total in pages] == [5, 5]
+            assert listed(client, ann, "search=marker") == (names, 5)
+            assert listed(client, ann, "search=only") == (["only-ann"], 1)
+            # A name that is not listed still opens the session.
+            assert _owners(client, ann, "by-ben", "only-shared") == ["ben", "shared"]
+            everything = ["by-ann", "by-ben", "by-two", "only-shared"]
+            assert listed(client, _bearer(BOSS)) == (
+                sorted([*everything, "only-boss", "same"]),
+                6,
             )
+        # A guest of a lab host starts sessions in nobody's name.
+        with TestClient(_app("optional", lab_mode="lab-host")) as client:
+            assert listed(client, {}) == ([], 0)
+        with TestClient(_app("optional")) as client:
+            assert listed(client, {}) == (sorted([*everything, "same"]), 5)
         with TestClient(_app(admin_token="secret")) as client:
             ann = _bearer(ANN)
-            assert listed(client, ann) == (["mine-too", "only-ann", "same"], 3)
-            assert listed(client, ann | {"X-Admin-Token": "secret"}) == (names, 4)
+            assert listed(client, ann) == (mine, 3)
+            assert listed(client, ann | {"X-Admin-Token": "secret"}) == (
+                sorted([*everything, *mine]),
+                7,
+            )
 
     def test_no_row_count_or_snippet_of_another_user(self, host):
         lists = (
