@@ -235,6 +235,8 @@ worker 在掛上 store 的當下，也會安裝一個
 3. 把每一個事件透過 namespace 為 `terrarium.session.sync`
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
+4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
+   成員和頻道在 resume 時也會回來。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
 自己的 session 目錄下的**鏡像 store**
@@ -250,11 +252,19 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
 
 - Tee 使用每 session 一個的外送 asyncio queue。事件以 append
   順序送達主機。如果連線斷了，pump 會用有界 backoff 重試；
-  事件會被緩衝，不會遺失。
+  事件會被緩衝，不會遺失。佇列放不下的事件會從 worker 的檔案
+  讀出，並先於較新的事件送出。
+- worker 上的圖合併或分割時，Tee 會先送出新 session 檔案裡有、
+  而鏡像裡沒有的內容，所以每個結果圖的鏡像都有完整歷史。
 - 鏡像 writer 先寫 meta key（這樣 `config_path` /
   `config_snapshot` 會在任何事件之前落地），然後依到達順序
   追加事件。每個 key 的寫入是隔離的：單一 key 失敗不會中止
   其他 key。
+- 從鏡像目錄以外的已儲存檔案 resume 的 session，會繼續鏡像到
+  同一個檔案。`mirror/continued.json` 記錄了這些檔案，所以主機
+  重新啟動之後也是如此。
+- 啟動失敗、worker 刪除了新的 session 檔案時，它會請主機也刪除
+  對應的鏡像。
 - 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是 resume
   的真理來源。
 

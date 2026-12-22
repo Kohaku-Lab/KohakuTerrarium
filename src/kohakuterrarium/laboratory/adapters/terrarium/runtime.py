@@ -148,12 +148,14 @@ class TerrariumRuntimeAdapter:
             self._session_attacher.detach(creature.creature_id)
             if creature.creature_id in self._engine:
                 await self._engine.remove_creature(creature.creature_id, split=False)
-            await end_failed_session(
+            names = [record_key(creature)]
+            if await end_failed_session(
                 self._engine,
                 creature.graph_id,
                 [creature.created_session or ""],
-                [record_key(creature)],
-            )
+                names,
+            ):
+                await self._session_attacher.withdraw(creature.graph_id, names)
             raise
 
     async def _prewarm_identity(self, config: Any) -> None:
@@ -332,17 +334,21 @@ class TerrariumRuntimeAdapter:
                 graph_id = str(msg.body.get("graph_id") or "")
                 if not graph_id:
                     raise ValueError("graph_id is required")
+                names = [
+                    record_key(creature)
+                    for creature in self._engine.list_creatures()
+                    if creature.graph_id == graph_id
+                ]
+                attacher = self._session_attacher
                 await discard_recipe_graph_shielded(
                     self._engine,
                     graph_id,
                     before_store_close=(
-                        lambda: (
-                            self._session_attacher.discard_graph(graph_id)
-                            if self._session_attacher is not None
-                            else None
-                        )
+                        lambda: attacher and attacher.discard_graph(graph_id)
                     ),
                 )
+                if attacher is not None:
+                    await attacher.withdraw(graph_id, names)
                 return {}
             case "add_creature":
                 config = unpack_creature_build_input(msg.body["config"])

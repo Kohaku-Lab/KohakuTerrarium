@@ -211,31 +211,35 @@ async def end_failed_session(
     graph_id: str,
     created: Collection[str],
     names: Collection[str],
-) -> None:
+) -> bool:
     """Close the session of a graph that a failed start left without members.
 
     The file is deleted when the start created it, so it is in ``created``, and
     it holds nothing but what ``names`` recorded. Any other file stays.
+    Returns whether the file was deleted.
     """
     if graph_id in engine._topology.graphs:
-        return
+        return False
     engine._owned_sessions.discard(graph_id)
     store = engine._session_stores.pop(graph_id, None)
     if store is None:
-        return
+        return False
     try:
-        await finish_owned(asyncio.to_thread(_end_session, store, created, names))
+        return await finish_owned(
+            asyncio.to_thread(_end_session, store, created, names)
+        )
     except Exception:
         logger.warning(
             "Session of a failed start was not cleaned up",
             path=str(store.path),
             exc_info=True,
         )
+        return False
 
 
 def _end_session(
     store: SessionStore, created: Collection[str], names: Collection[str]
-) -> None:
+) -> bool:
     try:
         own = (
             str(store.path) in created
@@ -247,11 +251,12 @@ def _end_session(
         raise
     if not own:
         store.close()
-        return
+        return False
     store.close(update_status=False)
     delete_store_files(Path(store.path))
     for sidecar in drive_sidecar_family(store.path):
         Path(sidecar).unlink(missing_ok=True)
+    return True
 
 
 async def _mint_requested(

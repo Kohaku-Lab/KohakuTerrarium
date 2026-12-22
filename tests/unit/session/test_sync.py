@@ -3,6 +3,9 @@
 import asyncio
 import base64
 import logging
+from pathlib import Path
+
+import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.store import SessionStore
@@ -12,7 +15,9 @@ from kohakuterrarium.session.sync import (
     SessionMirrorWriter,
     _agent_from_key,
     _json_safe,
+    withdraw_session,
 )
+from tests.helpers.waiting import wait_until
 
 # ── helpers ───────────────────────────────────────────────────────
 
@@ -168,7 +173,7 @@ class TestSessionMirrorWriter:
         contents = [e["content"] for e in store.get_events("alice")]
         store.close(update_status=False)
         assert contents == ["local one", "worker one", "local two", "worker two"]
-        assert not list((tmp_path / "mirror").iterdir())
+        assert not list((tmp_path / "mirror").glob("*.kohakutr*"))
 
     def test_max_open_stores_at_least_one(self, tmp_path):
         node = _FakeNode()
@@ -539,6 +544,196 @@ class TestSessionEventTee:
         finally:
             tee.detach()
             store.close()
+
+
+def _message(type_, body):
+    return AppMessage(
+        namespace=NAMESPACE,
+        type=type_,
+        body=body,
+        sender_node="w1",
+        request_id=None,
+        in_reply_to=None,
+    )
+
+
+class _Link:
+    """Hands every notification to the mirror; closed, it holds them back."""
+
+    def __init__(self, mirror):
+        self.mirror = mirror
+        self.open = asyncio.Event()
+        self.metas = []
+
+    async def notify(self, *, to_node, namespace, type, body):
+        await self.open.wait()
+        if type == "meta":
+            self.metas.append(body["meta"])
+        await self.mirror._dispatch(_message(type, body))
+
+
+class TestMirrorCatchesUp:
+    """The mirror gets every event, also those the queue never carried."""
+
+    @pytest.fixture
+    def pair(self, tmp_path):
+        store = SessionStore(str(tmp_path / "s.kohakutr"))
+        store.init_meta(
+            session_id="s", config_type="agent", config_path="", pwd="", agents=["a"]
+        )
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        yield store, mirror, _Link(mirror)
+        mirror.close()
+        store.close()
+
+    @staticmethod
+    def _said(store, name="a"):
+        return [e.get("content") for e in store.get_events(name)]
+
+    async def test_a_full_queue_loses_nothing(self, pair):
+        store, mirror, link = pair
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        # Two namespaces, more than twice what the queue holds, link down.
+        for n in range(1300):
+            store.append_event("a", "note", {"content": f"a{n}"})
+            store.append_event("b", "note", {"content": f"b{n}"})
+        await asyncio.sleep(0)
+        store.meta["title"] = "kept too"
+        tee.send_meta()
+        link.open.set()
+        store.append_event("a", "note", {"content": "last"})
+        await wait_until(
+            lambda: len(self._said(mirror.store_for("s"))) >= 1301,
+            timeout=20,
+            what="mirror",
+        )
+        store.append_event("b", "note", {"content": "after"})
+        await wait_until(
+            lambda: self._said(mirror.store_for("s"), "b")[-1:] == ["after"],
+            timeout=5,
+            what="live events after catching up",
+        )
+        for name in ("a", "b"):
+            assert self._said(mirror.store_for("s"), name) == self._said(store, name)
+        assert mirror.store_for("s").meta["title"] == "kept too"
+        tee.detach()
+
+    async def test_earlier_events_are_sent_from_a_closed_file(self, pair):
+        store, mirror, link = pair
+        for n in range(600):
+            store.append_event("a", "note", {"content": n})
+        mirror.store_for("s").append_event("a", "note", {"content": 0})
+        tee = SessionEventTee("s", store, link, held={"a": 1})
+        tee.attach()
+        store.close()
+        link.open.set()
+        await wait_until(
+            lambda: len(self._said(mirror.store_for("s"))) >= 600,
+            timeout=20,
+            what="mirror",
+        )
+        assert self._said(mirror.store_for("s")) == list(range(600))
+        assert tee.held == {"a": 600}
+        tee.detach()
+
+    async def test_events_recorded_before_are_not_sent_again(self, pair):
+        store, mirror, link = pair
+        link.open.set()
+        store.append_event("a", "note", {"content": "the mirror has this"})
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        store.append_event("a", "note", {"content": "new"})
+        await wait_until(
+            lambda: self._said(mirror.store_for("s")), timeout=5, what="mirror"
+        )
+        assert self._said(mirror.store_for("s")) == ["new"]
+        tee.detach()
+
+    async def test_only_changed_metadata_is_sent(self, pair):
+        """What the controller wrote into its copy is not overwritten."""
+        store, mirror, link = pair
+        link.open.set()
+        store.meta["cluster_members"] = ["stale"]
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        await wait_until(lambda: link.metas, timeout=5, what="first metadata")
+        mirror.store_for("s").meta["cluster_members"] = ["current"]
+        tee.send_meta()
+        store.meta["agents"] = ["a", "b"]
+        tee.send_meta()
+        await wait_until(lambda: len(link.metas) > 1, timeout=5, what="metadata")
+        assert link.metas[1:] == [{"agents": ["a", "b"]}]
+        assert mirror.store_for("s").meta["cluster_members"] == ["current"]
+        tee.detach()
+
+    async def test_attached_agents_keep_their_own_namespace(self, pair):
+        store, mirror, link = pair
+        link.open.set()
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        store.append_event("a:attached:helper:0", "note", {"content": "helper"})
+        store.append_event("a", "note", {"content": "host"})
+        await wait_until(
+            lambda: self._said(mirror.store_for("s")), timeout=5, what="mirror"
+        )
+        copy = mirror.store_for("s")
+        assert self._said(copy) == ["host"]
+        assert self._said(copy, "a:attached:helper:0") == ["helper"]
+        tee.detach()
+
+
+class TestWithdraw:
+    """A worker that deletes a session has its mirror deleted, and nothing else."""
+
+    @staticmethod
+    async def _ask(mirror, names):
+        class Node:
+            async def notify(self, *, to_node, namespace, type, body):
+                await mirror._dispatch(_message(type, body))
+
+        await withdraw_session(Node(), "s", names)
+
+    async def test_only_a_mirror_of_the_named_creatures_goes(self, tmp_path):
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        path = tmp_path / "mirror" / "s.kohakutr"
+        await self._ask(mirror, ["a"])
+        assert not path.exists()
+        mirror.store_for("s").append_event("a", "note", {})
+        mirror.store_for("s").append_event("guest", "note", {})
+        await self._ask(mirror, ["a"])
+        assert mirror.store_for("s").get_events("guest")
+        await self._ask(mirror, ["a", "guest"])
+        assert not list(path.parent.glob("s.kohakutr*"))
+        mirror.close()
+
+    async def test_a_saved_file_stays(self, tmp_path):
+        saved = tmp_path / "s.kohakutr"
+        SessionStore(str(saved)).close()
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        mirror.continue_in("s", saved)
+        await self._ask(mirror, ["a"])
+        assert saved.exists()
+        mirror.close()
+
+
+class TestSavedFilesAcrossRestarts:
+    def test_a_new_writer_continues_the_same_file(self, tmp_path):
+        saved = tmp_path / "elsewhere" / "s.kohakutr"
+        saved.parent.mkdir()
+        SessionStore(str(saved)).close()
+        for name in ("first", "second"):
+            mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+            if name == "first":
+                mirror.continue_in("s", saved)
+            assert Path(mirror.store_for("s").path) == saved
+            mirror.close()
+
+    def test_a_damaged_list_is_read_as_empty(self, tmp_path):
+        (tmp_path / "continued.json").write_text("[not json", encoding="utf-8")
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path)
+        assert Path(mirror.store_for("s").path) == tmp_path / "s.kohakutr"
+        mirror.close()
 
 
 # ── NAMESPACE constant ────────────────────────────────────────────

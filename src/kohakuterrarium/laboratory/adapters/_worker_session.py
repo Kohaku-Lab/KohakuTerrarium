@@ -5,6 +5,7 @@ shared store and event tee per graph. Creature references keep the tee alive
 until the graph's last creature detaches; stores remain available for resume.
 """
 
+from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.core.config.serde import pack_agent_config
@@ -12,7 +13,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.protocols import LabNotifier
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
-from kohakuterrarium.session.sync import SessionEventTee
+from kohakuterrarium.session.sync import SessionEventTee, withdraw_session
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.session.autosession import (
     MintedSession,
@@ -60,17 +61,39 @@ class WorkerSessionAttacher:
 
     def _wrap_engine_session_stores(self) -> None:
         """Observe store registration without wrapping an existing observer twice."""
-        observe_session_stores(self._engine, self._on_store_registered)
+        observe_session_stores(
+            self._engine, self._on_store_registered, saved=self._on_graph_saved
+        )
+
+    def _on_graph_saved(self, graph_id: str, store: SessionStore) -> None:
+        """Pass on what a checkpoint changed in the session's metadata."""
+        tee = self._graph_tees.get(graph_id)
+        if tee is not None and tee._store is store:
+            tee.send_meta()
+
+    def _held_by_mirror(
+        self, graph_id: str, store: SessionStore
+    ) -> dict[str, int] | None:
+        """What the graph's mirror has of ``store``; None when that is all of it.
+
+        A store that a merge or split copied from sessions mirrored here is new
+        to the mirror, but for what the graph recorded before.
+        """
+        parents = {str(sid) for sid in store.meta.get("parent_session_ids") or ()}
+        if not any(tee.source_id in parents for tee in self._graph_tees.values()):
+            return None
+        previous = self._graph_tees.get(graph_id)
+        return {} if previous is None else previous.held
 
     def _on_store_registered(self, graph_id: str, store: SessionStore) -> None:
         """Install a tee for a newly registered graph if one is not active."""
         existing = self._graph_tees.get(graph_id)
-        if existing is not None:
-            if existing._store is store:
-                return
-            self.discard_graph(graph_id)
+        if existing is not None and existing._store is store:
+            return
         try:
-            tee = SessionEventTee(graph_id, store, self._node)
+            held = self._held_by_mirror(graph_id, store)
+            self.discard_graph(graph_id)
+            tee = SessionEventTee(graph_id, store, self._node, held=held)
             tee.attach()
         except RuntimeError:
             # Registration may precede the event loop; a later creature attach
@@ -225,6 +248,11 @@ class WorkerSessionAttacher:
         self._graph_refs.pop(graph_id, None)
         if tee is not None:
             tee.detach()
+
+    async def withdraw(self, graph_id: str, names: Collection[str]) -> None:
+        """Have the mirror of a deleted session deleted; only ``names`` recorded in it."""
+        self.discard_graph(graph_id)
+        await withdraw_session(self._node, graph_id, names)
 
     def close_all(self) -> None:
         """Detach every tracked event tee."""
