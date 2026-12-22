@@ -14,6 +14,7 @@ vi.mock("@/components/session-v2/model/registry", () => {
 })
 vi.mock("@/components/session-v2/touch/registry", () => ({
   TOUCH_WIDGETS: { jobs: { render: () => h("i", { "data-test": "view-jobs" }) } },
+  TOUCH_TABS: {},
   TOUCH_PAGES: {
     job: {
       props: ["payload"],
@@ -39,7 +40,6 @@ beforeEach(() => {
 })
 
 const has = (wrapper, name) => wrapper.find(`[data-test='${name}']`).exists()
-const zOf = (wrapper, name) => Number(wrapper.find(`[data-test='${name}']`).element.style.zIndex)
 
 describe("TouchLayers", () => {
   it("goes back from a file to the view it was opened from, then to the chat", async () => {
@@ -60,21 +60,26 @@ describe("TouchLayers", () => {
     expect(ctx.side.value).toBeNull()
   })
 
-  it("keeps the sheet mounted under the page opened from it, and the page above it", async () => {
-    const { wrapper, ctx } = mountInSession(TouchLayers)
+  it("keeps the sheet mounted but unseen under the page opened from it, and the page above it", async () => {
+    const { wrapper, ctx } = mountInSession(TouchLayers, { stubs: { teleport: false } })
+    const at = (name) => document.querySelector(`[data-test='${name}']`)
     ctx.openSheet("inside")
     await flushPromises()
-    const sheet = wrapper.find("[data-test='inside-sheet']").element
+    const sheet = at("inside-sheet")
     ctx.setTab("status")
     await flushPromises()
-    expect(has(wrapper, "view-status")).toBe(true)
-    expect(wrapper.find("[data-test='inside-sheet']").element).toBe(sheet)
-    expect(zOf(wrapper, "phone-tab-status")).toBeGreaterThan(zOf(wrapper, "inside-sheet"))
-    expect(zOf(wrapper, "phone-tab-status")).toBeLessThan(2000)
+    const page = at("phone-tab-status")
+    expect(page.querySelector("[data-test='view-status']")).not.toBeNull()
+    expect(at("inside-sheet")).toBe(sheet)
+    expect(sheet.style.display).toBe("none")
+    expect(Number(page.style.zIndex)).toBeGreaterThan(Number(sheet.style.zIndex))
+    expect(Number(page.style.zIndex)).toBeLessThan(2000)
     ctx.closeSide()
     await flushPromises()
-    expect(has(wrapper, "phone-tab-status")).toBe(false)
-    expect(wrapper.find("[data-test='inside-sheet']").element).toBe(sheet)
+    expect(at("phone-tab-status")).toBeNull()
+    expect(at("inside-sheet")).toBe(sheet)
+    expect(sheet.style.display).toBe("")
+    wrapper.unmount()
   })
 
   it("shows a widget as a sheet with a way back to the one before it, and closes the run at once", async () => {

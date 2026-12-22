@@ -8,18 +8,23 @@
       </div>
     </slot>
     <slot name="actions" />
-    <WaitingPill v-if="pill" :except="pillExcept" />
+    <WaitingPill v-if="pill && !elsewhere" :except="pillExcept" />
   </header>
 </template>
 
 <script setup>
+import { computed, inject } from "vue"
+
+import { IN_LIST } from "@/components/shell/touch/inList"
 import WaitingPill from "@/components/shell/touch/waiting/WaitingPill.vue"
+import { useShellKind } from "@/composables/useShellKind"
 import { useI18n } from "@/utils/i18n"
 
 /**
  * The one header of a touch page: Back (not on a `root` page), what the page
  * is, its actions, and how many decisions wait for the user anywhere.
- * `pillExcept` leaves out the ones the page itself already shows.
+ * `pillExcept` leaves out the ones the page itself already shows. With two
+ * columns only the left one has that number.
  */
 defineProps({
   title: { type: String, default: "" },
@@ -32,4 +37,7 @@ defineProps({
 defineEmits(["back"])
 
 const { t } = useI18n()
+const { columns } = useShellKind()
+const inList = inject(IN_LIST, false)
+const elsewhere = computed(() => columns.value === 2 && !inList)
 </script>

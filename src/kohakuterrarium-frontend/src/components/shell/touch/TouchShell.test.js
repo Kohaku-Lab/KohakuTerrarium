@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, ref } from "vue"
 
 import { _resetShellKindForTests } from "@/composables/useShellKind"
@@ -91,4 +91,63 @@ it("goes to the Lab from the back button when no page lies behind", async () => 
   await flushPromises()
   await wrapper.find("[data-test=touch-back]").trigger("click")
   expect(tabs.activeId).toBe("dashboard")
+})
+
+/** A tablet: a finger on a screen wide enough for two columns, with `sessions` open and the last one shown. */
+function startTablet(...sessions) {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {} }))
+  const tabs = useTabsStore()
+  tabs.openTab({ kind: "dashboard", id: "dashboard" })
+  for (const id of sessions) tabs.openTab({ kind: "attach", id: `attach:${id}`, target: id })
+  start(1180, 820)
+  return tabs
+}
+const tap = (id) => wrapper.find(`[data-test=touch-nav-${id}]`).trigger("click")
+const marked = () =>
+  wrapper.find("[data-test=touch-nav] [aria-current=page]").attributes("data-test")
+const listTitle = () => wrapper.find("[data-test=touch-list-header]").text()
+
+describe("on a tablet", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("keeps the session open on the right while the list on the left changes", async () => {
+    const tabs = startTablet("g1", "g2")
+    await tap("saved-sessions")
+    expect(tabs.activeId).toBe("attach:g2")
+    expect(listTitle()).toBe("History")
+    expect(marked()).toBe("touch-nav-saved-sessions")
+  })
+
+  it("opens Settings on the right, and a tap on the list returns to the session", async () => {
+    const tabs = startTablet("g1")
+    await tap("settings")
+    expect(tabs.activeId).toBe("settings")
+    expect(marked()).toBe("touch-nav-settings")
+    expect(wrapper.find("[data-test=touch-main] [data-test=touch-title]").text()).toBe("Settings")
+    expect(wrapper.find("[data-test=touch-back]").exists()).toBe(false)
+    await tap("dashboard")
+    expect(tabs.activeId).toBe("attach:g1")
+    expect(marked()).toBe("touch-nav-dashboard")
+  })
+
+  it("asks to pick a session when only a list is open", async () => {
+    startTablet()
+    expect(wrapper.find("[data-test=touch-none]").exists()).toBe(true)
+    await tap("settings")
+    expect(wrapper.find("[data-test=touch-none]").exists()).toBe(false)
+    await tap("saved-sessions")
+    expect(wrapper.find("[data-test=touch-none]").exists()).toBe(true)
+    expect(listTitle()).toBe("History")
+  })
+
+  it("lets pages over the session start beside the list, and no longer in one column", async () => {
+    const width = () => document.documentElement.style.getPropertyValue("--kt-list-column")
+    startTablet("g1")
+    expect(width()).toContain("320px")
+    window.innerWidth = 600
+    window.dispatchEvent(new Event("resize"))
+    await nextTick()
+    expect(width()).toBe("0px")
+    expect(wrapper.find("[data-test=touch-list]").exists()).toBe(false)
+  })
 })

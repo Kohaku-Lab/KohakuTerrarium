@@ -61,7 +61,7 @@ describe("useShellKind", () => {
   it("does not take a tablet's keyboard for a lower screen", () => {
     const { compact, columns } = start(true, 1180, 820)
     resize(1180, 420)
-    expect([compact.value, columns.value]).toEqual([false, 2])
+    expect([compact.value, columns.value]).toEqual([true, 2])
   })
 
   it("follows a mouse being plugged in", () => {

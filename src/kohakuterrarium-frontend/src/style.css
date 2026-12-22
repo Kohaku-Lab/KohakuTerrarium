@@ -355,7 +355,7 @@ body {
 }
 .kt-touch-page {
   position: fixed;
-  inset: 0 0 var(--kt-keyboard, 0px) 0;
+  inset: 0 0 var(--kt-keyboard, 0px) var(--kt-list-column, 0px);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }

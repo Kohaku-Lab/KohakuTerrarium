@@ -1,5 +1,5 @@
 <template>
-  <LayerHost v-for="(layer, i) in ctx.layers.value" :key="layer.id" :z="BASE_Z + i" :depth="layer.trail?.length || 1">
+  <LayerHost v-for="(layer, i) in ctx.layers.value" :key="layer.id" :z="BASE_Z + i" :covered="ctx.layers.value.slice(i + 1).some((over) => over.page)" :depth="layer.trail?.length || 1">
     <Teleport v-if="layer.page" to="body">
       <component :is="ownPage(layer)" v-if="ownPage(layer)" v-bind="layer.page === 'side' ? { payload: layer.payload } : {}" @back="ctx.closeSide()" />
       <TouchPage v-else :title="titleOf(layer)" :scroll="false" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">

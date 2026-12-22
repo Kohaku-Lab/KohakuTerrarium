@@ -6,7 +6,7 @@
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
   <div v-else class="h-full flex flex-col">
-    <TouchHeader v-if="isCompact && isV2" :title="tab.config_name || ''" @back="back" />
+    <TouchHeader v-if="isCompact && isV2" :root="alone" :title="tab.config_name || ''" @back="back" />
     <div class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="loading ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
       <div>{{ t(loading ? "touch.session.loading" : "touch.session.gone") }}</div>
@@ -68,7 +68,7 @@ const layout = useLayoutStore(target.value)
 const tabsStore = useTabsStore()
 const { isCompact } = useDensity()
 const { isV2 } = useUiVersion()
-const { back } = useTouchBack()
+const { back, alone } = useTouchBack()
 const { t } = useI18n()
 
 const isActiveAttachTab = computed(() => Object.values(tabsStore.tabGroups).some((group) => group.activeId === props.tab.id))

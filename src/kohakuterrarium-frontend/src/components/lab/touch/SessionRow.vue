@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`lab-session-${session.id}`" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
+  <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left select-none active:bg-warm-200/60 dark:active:bg-warm-800" :class="current ? 'bg-iolite/12 dark:bg-iolite/25' : ''" :aria-current="current ? 'page' : undefined" :data-test="`lab-session-${session.id}`" @click="onClick" @contextmenu.prevent="onHold" @pointerdown="onDown" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
     <SessionJar :creatures="session.creatures" :waiting="waits" />
     <span class="flex-1 min-w-0">
       <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
@@ -41,6 +41,7 @@ const props = defineProps({
   row: { type: Object, default: null },
   asks: { type: Array, default: () => [] },
   finished: { type: Number, default: 0 },
+  current: { type: Boolean, default: false },
 })
 const emit = defineEmits(["open", "more"])
 

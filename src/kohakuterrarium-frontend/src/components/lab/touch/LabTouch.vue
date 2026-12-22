@@ -25,7 +25,7 @@
         <LabCap :title="t('lab.running')" :count="sessions.length">
           <button type="button" :class="LINK" data-test="lab-graph" @click="tabs.openTab({ kind: 'graph', id: 'graph', label: t('touch.lab.graph') })"><span class="i-carbon-network-3" />{{ t("touch.lab.graph") }}</button>
         </LabCap>
-        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(items, s.id)" :finished="waiting.finished.value[s.id] || 0" @open="actions.openChat(s)" @more="moreId = s.id" />
+        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(items, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
       </template>
       <div v-else-if="!bench.loading.value" class="py-10"><LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
 
@@ -85,6 +85,7 @@ import PromptSheet from "@/components/shell/touch/waiting/PromptSheet.vue"
 import WaitingRow from "@/components/shell/touch/waiting/WaitingRow.vue"
 import { approvalOf } from "@/components/shell/touch/waiting/approval"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
+import { useShellKind } from "@/composables/useShellKind"
 import { useConversationsStore } from "@/stores/conversations"
 import { usePaletteStore } from "@/stores/palette"
 import { railGroups } from "@/stores/tabKindRegistry"
@@ -108,6 +109,7 @@ defineEmits(["new"])
 const LINK = "ml-auto shrink-0 h-11 px-2 rounded-lg flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-iolite dark:text-iolite-light"
 
 const { t } = useI18n()
+const { columns } = useShellKind()
 const tabs = useTabsStore()
 const palette = usePaletteStore()
 const conversations = useConversationsStore()

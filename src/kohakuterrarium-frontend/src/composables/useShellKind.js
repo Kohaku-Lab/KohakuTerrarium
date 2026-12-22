@@ -64,9 +64,7 @@ const shell = computed(() => {
   if (override.value !== "compact") return { kind: "desktop", columns: 1 }
   return { ...automatic.value, kind: "touch" }
 })
-// Until the touch shell can lay out two columns, a tablet wide enough for the desktop shows that.
-const isPhone = (s) => s.kind === "touch" && (s.columns === 1 || viewport.value.width < DESKTOP_MIN)
-const compact = computed(() => override.value === "compact" || isPhone(shell.value))
+const compact = computed(() => shell.value.kind === "touch")
 
 function setOverride(value) {
   if (!SHELL_OVERRIDES.includes(value)) return
@@ -80,10 +78,10 @@ export function useShellKind() {
   return {
     kind: computed(() => shell.value.kind),
     columns: computed(() => shell.value.columns),
-    /** Whether the one-column phone layout is shown. */
+    /** Whether the touch shell is shown: every page is laid out for a finger and one column. */
     compact,
     /** The same, had the user chosen nothing. */
-    automaticCompact: computed(() => isPhone(automatic.value)),
+    automaticCompact: computed(() => automatic.value.kind === "touch"),
     width: computed(() => viewport.value.width),
     override,
     setOverride,

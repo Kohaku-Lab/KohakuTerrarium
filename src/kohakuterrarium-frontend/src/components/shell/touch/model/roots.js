@@ -11,5 +11,8 @@ export const ROOTS = Object.freeze([
   { id: "settings", kind: "settings", label: "common.settings", icon: "i-carbon-settings" },
 ])
 
+/** The main pages that list sessions: with two columns they stand on the left, beside the page that is open. */
+export const LISTS = Object.freeze(["dashboard", "saved-sessions"])
+
 /** The main page with tab id `id`, or null. */
 export const rootOf = (id) => ROOTS.find((root) => root.id === id) || null

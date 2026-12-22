@@ -1,8 +1,8 @@
 <template>
   <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <TouchHeader v-show="!(room.keyboard.value && room.sideways.value)" :pill-except="(item) => item.key === askingKey" test-id="touch-session-header" @back="back">
+    <TouchHeader v-show="!(room.keyboard.value && room.sideways.value && columns === 1)" :root="alone" :pill-except="(item) => item.key === askingKey" test-id="touch-session-header" @back="back">
       <template #title>
-        <button type="button" class="flex-1 min-w-0 h-12 flex flex-col justify-center px-1.5 text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="`${name}. ${line}. ${t('touch.session.inside')}`" data-test="touch-session-title" @click="ctx.openSheet('inside')">
+        <button type="button" class="flex-1 min-w-0 h-12 flex flex-col justify-center text-left rounded-lg active:bg-warm-200/60 dark:active:bg-warm-800" :class="alone ? 'px-3' : 'px-1.5'" :aria-label="`${name}. ${line}. ${t('touch.session.inside')}`" data-test="touch-session-title" @click="ctx.openSheet('inside')">
           <span class="flex items-center gap-1 min-w-0 text-base leading-5 font-semibold text-warm-800 dark:text-warm-100"
             ><span class="truncate" data-test="touch-title">{{ name }}</span
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
@@ -46,6 +46,7 @@ import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import { waitLine } from "@/components/shell/touch/waiting/approval"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useSessionTitle } from "@/composables/useSessionTitle"
+import { useShellKind } from "@/composables/useShellKind"
 import { useTouchBack } from "@/nav/useTouchBack"
 import { useI18n } from "@/utils/i18n"
 
@@ -61,7 +62,8 @@ const ctx = useSessionV2()
 const { t } = useI18n()
 const room = useSessionRoom()
 const waiting = useWaiting()
-const { back } = useTouchBack()
+const { back, alone } = useTouchBack()
+const { columns } = useShellKind()
 const title = useSessionTitle({ target: () => ctx.instanceId.value })
 useSessionDrives(ctx, { poll: true })
 useUnseenWork(ctx)
