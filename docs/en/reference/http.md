@@ -430,8 +430,10 @@ open. Returns a JSON array; each row has `id`, `conversation_id`,
 (`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
-when unknown) and `waiting`, the names of its creatures that wait for an answer
-from the user.
+when unknown), `waiting`, the names of its creatures that wait for an answer
+from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
+`subagent` (empty when it is not a tool approval), and `text`, the first line of
+the call or of the question, at most 200 characters.
 
 ### `DELETE /api/sessions/{session_name}`
 

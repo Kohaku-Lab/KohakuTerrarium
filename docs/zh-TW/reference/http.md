@@ -383,7 +383,9 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同）。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
-`null`；狀態不明時整個為 `null`）與 `waiting`（正在等使用者回答的生物名稱）。
+`null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
+`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
+最多 200 個字元）。
 
 ### `DELETE /api/sessions/{session_name}`
 

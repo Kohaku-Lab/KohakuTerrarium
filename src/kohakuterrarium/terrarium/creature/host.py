@@ -167,7 +167,7 @@ class Creature:
     # lifecycle
     # ------------------------------------------------------------------
 
-    def turn_status(self) -> dict[str, str | None] | None:
+    def turn_status(self) -> dict[str, Any] | None:
         if self._turn_observer is None:
             return None
         try:

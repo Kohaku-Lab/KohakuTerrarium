@@ -405,7 +405,8 @@ async def _node_turns(
 
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
-    """Add each live row's ``turn`` and the creatures ``waiting`` for a person."""
+    """Add each live row's ``turn``, the creatures ``waiting`` for a person and
+    what they ask (``asks``)."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -441,9 +442,15 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
     for row, turns in zip(live, by_row):
         turn = _fold_turn(turns)
         row["turn"] = {**turn, "now": now} if turn is not None else None
-        row["waiting"] = [
-            turn["creature"] for turn in turns if turn and turn["state"] == "waiting"
+        waiting = [turn for turn in turns if turn and turn["state"] == "waiting"]
+        row["waiting"] = [turn["creature"] for turn in waiting]
+        row["asks"] = [
+            {"creature": turn["creature"], **turn["ask"]}
+            for turn in waiting
+            if turn.get("ask")
         ]
+        if row["turn"] is not None:
+            row["turn"].pop("ask", None)
 
 
 @router.get("/open")
@@ -465,5 +472,5 @@ async def list_open_sessions(
         logger.warning("Failed to attach open session turns", exc_info=True)
         for row in rows:
             if row["is_live"]:
-                row["turn"], row["waiting"] = None, []
+                row["turn"], row["waiting"], row["asks"] = None, [], []
     return rows
