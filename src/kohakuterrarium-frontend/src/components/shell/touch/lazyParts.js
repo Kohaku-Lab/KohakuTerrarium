@@ -1,4 +1,4 @@
-/** The touch screens, loaded only where they are shown: at the start of a phone or a tablet, or when a window becomes one. */
+/** The touch screens, which no desktop loads for its first screen: a phone or a tablet does before it draws, and a window that becomes one then. */
 
 import { useShellKind } from "@/composables/useShellKind"
 import { lazyView, loadView } from "@/utils/lazyView"
