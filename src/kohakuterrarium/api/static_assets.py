@@ -14,29 +14,31 @@ COMPRESSIBLE_SUFFIXES = frozenset(
     {".css", ".html", ".js", ".json", ".map", ".mjs", ".svg", ".txt", ".ttf", ".wasm"}
 )
 MIN_COMPRESS_BYTES = 1024
+BROTLI_SUFFIX = ".br"
 COMPRESS_LEVEL = 6
 IMMUTABLE = "public, max-age=31536000, immutable"
 
 
-def accepts_gzip(header: str) -> bool:
-    """Whether an ``Accept-Encoding`` header value allows a gzip body."""
+def accepts_encoding(header: str, coding: str) -> bool:
+    """Whether an ``Accept-Encoding`` header value allows a body in ``coding``."""
     allowed: dict[str, bool] = {}
     for item in header.lower().split(","):
-        coding, _, params = item.partition(";")
+        name, _, params = item.partition(";")
         weight = params.replace(" ", "").removeprefix("q=") or "1"
         try:
-            allowed[coding.strip()] = float(weight) > 0
+            allowed[name.strip()] = float(weight) > 0
         except ValueError:
-            allowed[coding.strip()] = False
-    return allowed.get("gzip", allowed.get("*", False))
+            allowed[name.strip()] = False
+    return allowed.get(coding, allowed.get("*", False))
 
 
 class HashedAssets(StaticFiles):
     """Serves files whose names carry a content hash.
 
-    Text files are gzipped for clients that accept it and kept compressed in
-    memory; every file may be cached by the browser for good, because changed
-    content has another name.
+    A text file goes out as its Brotli copy, ``<name>.br`` beside it, which the
+    frontend build writes, or gzipped and then kept compressed in memory, as the
+    client accepts. Every file may be cached by the browser for good, because
+    changed content has another name.
     """
 
     def __init__(self, *, directory: str | Path) -> None:
@@ -56,22 +58,21 @@ class HashedAssets(StaticFiles):
             not isinstance(response, FileResponse)
             or scope["method"] != "GET"
             or "range" in request
-            or not accepts_gzip(request.get("accept-encoding", ""))
         ):
+            return response
+        accept = request.get("accept-encoding", "")
+        if accepts_encoding(accept, "br"):
+            packed = Path(f"{response.path}{BROTLI_SUFFIX}")
+            if await asyncio.to_thread(packed.is_file):
+                body = await asyncio.to_thread(packed.read_bytes)
+                return Response(body, headers=_encoded_headers(response, "br"))
+        if not accepts_encoding(accept, "gzip"):
             return response
         stat = response.stat_result or await asyncio.to_thread(os.stat, response.path)
         if stat.st_size < MIN_COMPRESS_BYTES:
             return response
         body = await self._gzip(str(response.path), stat)
-        headers = {
-            key: value
-            for key, value in response.headers.items()
-            if key not in ("content-length", "accept-ranges", "etag")
-        }
-        headers["Content-Encoding"] = "gzip"
-        # Weak: the same content in another encoding than the file on disk.
-        headers["ETag"] = f'W/{response.headers["etag"]}'
-        return Response(body, headers=headers)
+        return Response(body, headers=_encoded_headers(response, "gzip"))
 
     async def _gzip(self, file: str, stat: os.stat_result) -> bytes:
         """The gzipped content of ``file``, compressed once per version of it."""
@@ -81,6 +82,19 @@ class HashedAssets(StaticFiles):
         body = await asyncio.to_thread(_gzip_file, file)
         self._gzipped[file] = (stat.st_mtime_ns, stat.st_size, body)
         return body
+
+
+def _encoded_headers(plain: Response, coding: str) -> dict[str, str]:
+    """Headers of ``plain`` for the same content sent in ``coding``."""
+    headers = {
+        key: value
+        for key, value in plain.headers.items()
+        if key not in ("content-length", "accept-ranges", "etag")
+    }
+    headers["content-encoding"] = coding
+    # Weak: the same content in another encoding than the file on disk.
+    headers["etag"] = f'W/{plain.headers["etag"]}'
+    return headers
 
 
 def _gzip_file(file: str) -> bytes:

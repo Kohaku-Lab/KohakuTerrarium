@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { brotliDecompressSync } from "node:zlib"
 
 import { describe, expect, it } from "vitest"
 
@@ -10,6 +11,7 @@ import {
   startupAssets,
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
+import { compressAssets } from "../scripts/compress-assets.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
 
 /** Module info from `{id: [static imports, dynamic imports]}`; the first id is the entry. */
@@ -125,5 +127,20 @@ describe("startup check", () => {
     const assets = startupAssets(dist)
     expect(assets).toEqual(["assets/index-a.js", "assets/session-c.js", "assets/startup-b.js"])
     expect(lazyAtStartup(assets)).toEqual(["assets/session-c.js"])
+  })
+})
+
+describe("Brotli copies", () => {
+  it("are written for text files worth compressing and hold the same content", async () => {
+    const put = files()
+    const script = "export const words = 1\n".repeat(200)
+    put("assets/app-a.js", script)
+    put("assets/tiny-a.js", "export {}")
+    put("assets/face-a.woff2", "x".repeat(4096))
+    const total = await compressAssets(put.dist)
+    expect(total.files).toBe(1)
+    const packed = readFileSync(join(put.dist, "assets/app-a.js.br"))
+    expect(packed.length).toBe(total.packed)
+    expect(brotliDecompressSync(packed).toString()).toBe(script)
   })
 })
