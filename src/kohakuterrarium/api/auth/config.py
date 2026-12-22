@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -123,6 +124,7 @@ def _read_toml_auth_section() -> dict[str, object]:
     path = config_dir() / "config.toml"
     if not path.is_file():
         return {}
+    restrict_to_owner(path)
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
