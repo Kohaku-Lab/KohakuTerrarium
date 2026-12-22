@@ -734,7 +734,7 @@ export default {
     "touch.waiting.open": "{n} 件があなたの判断を待っています",
     "touch.waiting.title": "あなたの判断待ち · {n}",
     "touch.waiting.goTo": "セッションを開く",
-    "touch.ask.wantsToRun": "が実行を求めています：",
+    "touch.ask.wantsToRun": "が実行したい：",
     "touch.ask.asksYou": "から質問があります",
     "touch.ask.waits": "があなたを待っています",
     "touch.ask.collapse": "いったんしまう",
