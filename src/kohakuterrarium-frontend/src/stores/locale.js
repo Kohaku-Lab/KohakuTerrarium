@@ -1,8 +1,9 @@
+import { LANGUAGES } from "@/utils/i18n/languages"
 import { loadLocale, localeReady } from "@/utils/i18n/locales"
 import { getHybridPrefSync, setHybridPref } from "@/utils/uiPrefs"
 
 export const DEFAULT_LOCALE = "en"
-export const SUPPORTED_LOCALES = ["en", "zh-TW", "zh-CN", "ja", "de", "ko"]
+export const SUPPORTED_LOCALES = LANGUAGES
 export const LOCALE_DISPLAY_NAMES = {
   en: "English",
   "zh-TW": "繁體中文",

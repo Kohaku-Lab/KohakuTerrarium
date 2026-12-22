@@ -1,30 +1,19 @@
 /**
- * Strings of the v2 session shell, kept apart from the shared locale files
- * while v2 is a draft. Each area owns one dictionary file under
- * `strings/`, by locale; this merges them. `useV2T()` returns
- * t(key, params) for the current app locale, falling back to English,
- * then to the key. `{name}` placeholders take params.
+ * Strings of the v2 session shell. Each area owns one topic file under
+ * `strings/`, in every language; the one the user chose is loaded with the
+ * texts of the app. `useV2T()` returns t(key, params) for the current app
+ * locale, falling back to English, then to the key. `{name}` placeholders
+ * take params.
  */
 
-import { SUPPORTED_LOCALES, useLocaleStore } from "@/stores/locale"
+import english from "virtual:kt-texts/session/en"
 
-import add from "./strings/add"
-import core from "./strings/core"
-import debug from "./strings/debug"
-import phone from "./strings/phone"
-import settings from "./strings/settings"
-import side from "./strings/side"
-import status from "./strings/status"
-import widgets from "./strings/widgets"
-import workspace from "./strings/workspace"
+import { useLocaleStore } from "@/stores/locale"
+import { sessionMessages } from "@/utils/i18n/locales"
 
-const PARTS = [core, widgets, side, status, workspace, debug, settings, add, phone]
-export const V2_STRINGS = Object.fromEntries(
-  SUPPORTED_LOCALES.map((locale) => [
-    locale,
-    Object.assign({}, ...PARTS.map((p) => p[locale] || {})),
-  ]),
-)
+/** Locale → key → text, for the languages loaded so far. */
+export const V2_STRINGS = sessionMessages
+V2_STRINGS.en = english
 
 export function translate(locale, key, params = null) {
   const raw = V2_STRINGS[locale]?.[key] ?? V2_STRINGS.en[key] ?? key

@@ -1,4 +1,5 @@
 export { default as MarkdownRenderer } from "./MarkdownRenderer.vue"
+export { installChatLabels } from "./chatLabels.js"
 export { default as ChatComposer } from "./ChatComposer.vue"
 export { shouldSendOnEnter } from "./chatInput.js"
 export {

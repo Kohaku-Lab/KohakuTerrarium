@@ -9,6 +9,7 @@ import MarkdownIt from "markdown-it"
 import markdownItKatex from "@vscode/markdown-it-katex"
 import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 
+import { useChatLabels } from "./chatLabels.js"
 import { copyText } from "./clipboard.js"
 import { codeLanguages, highlightCode } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
@@ -34,6 +35,7 @@ const props = defineProps({
 const rootEl = ref(null)
 const pinHandler = props.canPin ? useCodePin() : null
 const openFile = useFileLinks()
+const label = useChatLabels()
 
 // A host that owns a backend URL installs a platform link opener (see
 // ``platformLink.js``); a Markdown link click is then handed to it instead of
@@ -57,7 +59,9 @@ function syncMedia() {
 function codeBlockHtml(lang, fenceHtml) {
   const displayLang = md.utils.escapeHtml(lang || "text")
   const styledFenceHtml = fenceHtml.replace("<pre>", '<pre class="hljs">')
-  return `<div class="code-block">` + `<div class="code-header">` + `<span class="code-lang">${displayLang}</span>` + (pinHandler ? `<button class="code-pin-btn" title="Open in canvas">Open in canvas</button>` : "") + `<button class="code-copy-btn" title="Copy">Copy</button>` + `</div>` + styledFenceHtml + `</div>`
+  const copy = md.utils.escapeHtml(label("chat.copy"))
+  const pin = md.utils.escapeHtml(label("chat.openInCanvas"))
+  return `<div class="code-block">` + `<div class="code-header">` + `<span class="code-lang">${displayLang}</span>` + (pinHandler ? `<button class="code-pin-btn" title="${pin}">${pin}</button>` : "") + `<button class="code-copy-btn" title="${copy}">${copy}</button>` + `</div>` + styledFenceHtml + `</div>`
 }
 
 const md = new MarkdownIt({
@@ -209,7 +213,7 @@ function onClick(e) {
       }, 1500)
     }
     copyText(code?.textContent || "").then(
-      () => flash("Copied!", true),
+      () => flash(label("chat.copyDone"), true),
       () => flash("✕", false),
     )
     return
@@ -394,8 +398,8 @@ watch(
   (content) => scheduleRender(content),
 )
 
-// Code blocks of a language that has just loaded get their colors.
-watch(codeLanguages, () => {
+// Code blocks get the colors of a language that has just loaded, and new labels.
+watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas")], () => {
   incremental.reset()
   doRender(props.content)
 })

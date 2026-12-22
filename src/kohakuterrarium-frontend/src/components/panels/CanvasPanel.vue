@@ -30,8 +30,8 @@
       <div v-if="!canvas.activeArtifact" class="h-full flex items-center justify-center text-warm-400 text-xs">
         <div class="text-center">
           <div class="i-carbon-paint-brush text-3xl mb-2 mx-auto opacity-30" />
-          <p>Generated images and apps appear here.</p>
-          <p class="text-[10px] mt-1 opacity-70">Use "Open in canvas" on a code block or widget to pin it.</p>
+          <p>{{ t("canvas.empty") }}</p>
+          <p class="text-[10px] mt-1 opacity-70">{{ t("canvas.emptyHint", { action: t("chat.openInCanvas") }) }}</p>
         </div>
       </div>
 
@@ -67,6 +67,9 @@ import ImageViewer from "@/components/panels/canvas/ImageViewer.vue"
 import MarkdownViewer from "@/components/panels/canvas/MarkdownViewer.vue"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
+import { useSharedT } from "@/utils/i18n/sharedT"
+
+const t = useSharedT()
 
 const canvas = useCanvasStore()
 const chat = useChatStore()

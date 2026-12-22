@@ -38,6 +38,7 @@ vi.mock("element-plus", () => ({ ElMessage: toast, ElMessageBox: {} }))
 vi.mock("@/utils/i18n", () => ({
   useI18n: () => ({ t: (key) => key }),
   translate: (_locale, key) => key,
+  conflictCodeText: () => null,
 }))
 vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
   default: { template: "<div />" },

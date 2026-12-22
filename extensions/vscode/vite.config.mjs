@@ -6,6 +6,8 @@ import { defineConfig } from 'vite'
 import UnoCSS from 'unocss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 
+import { texts } from '../../src/kohakuterrarium-frontend/scripts/vite-texts.mjs'
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const frontendRoot = path.resolve(here, '../../src/kohakuterrarium-frontend')
 const frontend = path.resolve(frontendRoot, 'src')
@@ -49,6 +51,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    texts(),
     // Reuse the Dashboard's real utility + Carbon icon atoms so shared
     // components (CommandResultMessage, ConversationMessage, UIEventBlock) keep
     // their production styling instead of a second hand-rolled stylesheet.

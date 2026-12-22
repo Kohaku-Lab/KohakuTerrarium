@@ -1200,7 +1200,6 @@
     "chat.inlineUi.start",
     "chat.inlineUi.timeUp",
     "chat.inlineUi.wrong",
-    "chat.messagePlaceholder",
     "chat.noMessagesYet",
     "chat.processing",
     "chat.processingRecovery",

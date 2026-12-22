@@ -68,7 +68,7 @@
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }">
       <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
-        <span>You</span>
+        <span>{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber leading-none">Queued</span>
       </div>
       <!-- Edit mode -->
@@ -130,7 +130,7 @@
           <span class="i-carbon-chevron-right text-xs" />
         </button>
       </div>
-      <button class="msg-action-btn" title="Copy" aria-label="Copy message" @click="copyMessage">
+      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyMessage')" @click="copyMessage">
         <span class="i-carbon-copy text-xs" />
       </button>
       <button v-if="historyEditSupported" class="msg-action-btn" title="Edit & rerun" aria-label="Edit and rerun message" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
@@ -180,7 +180,7 @@
           <span class="i-carbon-chevron-right text-xs" />
         </button>
       </div>
-      <button class="msg-action-btn" title="Copy" aria-label="Copy response" @click="copyAssistantText">
+      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyResponse')" @click="copyAssistantText">
         <span class="i-carbon-copy text-xs" />
       </button>
       <!-- Regenerate: opens a new branch of this turn. Always visible

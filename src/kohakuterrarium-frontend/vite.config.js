@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { texts, textsChunk } from "./scripts/vite-texts.mjs"
 import { fontLicenses } from "./scripts/vite-font-licenses.mjs"
 import { viewChunks } from "./scripts/vite-view-chunks.mjs"
 
@@ -35,6 +36,7 @@ function isCommonHighlight(id) {
 // library chunk held it would load on every page.
 const views = viewChunks()
 const CHUNK_GROUPS = [
+  { name: textsChunk, priority: 21 },
   { name: "preload-helper", test: (id) => id.includes("vite/preload-helper"), priority: 20 },
   {
     name: "vue-vendor",
@@ -65,6 +67,7 @@ export default defineConfig({
     }),
     extSharedPlugin(),
     fontLicenses(),
+    texts({ split: true }),
     views.plugin,
   ],
   resolve: {

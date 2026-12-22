@@ -1070,6 +1070,7 @@ export default {
     "Diese Datei enthält keine lesbare Tabelle. Verwende CSV, TSV, JSON oder JSON Lines.",
   "chat.file.noColumn": "Die Datei hat keine Spalte „{name}“. Vorhanden: {columns}",
   "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
+  "chat.messagePlaceholder": "Nachricht ...",
   "chat.inlineUi.firstRows": "Die ersten {n} von {total} Zeilen",
   "cluster.attach.policiesOrigin": ({ site }) => `Richtlinien von ${site}`,
 
