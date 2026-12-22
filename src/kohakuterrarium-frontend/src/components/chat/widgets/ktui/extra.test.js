@@ -346,6 +346,39 @@ describe("chart geometry", () => {
     ])
   })
 
+  it("shows only the labels that fit the width, and all of them when there is room", async () => {
+    let resized
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback) {
+          this.callback = callback
+        }
+        observe(el) {
+          if (el.classList.contains("ktui-chart-axis-labels")) resized = { el, run: this.callback }
+        }
+        disconnect() {}
+      },
+    )
+    const { w } = mountSpec({
+      type: "chart",
+      kind: "line",
+      labels: Array.from({ length: 30 }, (_, i) => String(i)),
+      series: [{ name: "s", data: Array.from({ length: 30 }, (_, i) => i) }],
+    })
+    await flushPromises()
+    const shown = async (width) => {
+      Object.defineProperty(resized.el, "clientWidth", { value: width, configurable: true })
+      resized.run()
+      await flushPromises()
+      return w.findAll(".ktui-chart-axis-tick").map((t) => t.text())
+    }
+    expect(await shown(260)).toEqual(["0", "3", "6", "9", "12", "15", "18", "21", "24", "27"])
+    expect(await shown(900)).toHaveLength(30)
+    w.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it("draws the radar in a square that scales with its width", () => {
     const { w } = mountSpec({
       type: "chart",
