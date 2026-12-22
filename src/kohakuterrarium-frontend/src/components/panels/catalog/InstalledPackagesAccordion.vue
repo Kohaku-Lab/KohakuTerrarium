@@ -218,10 +218,6 @@ function gradientFor(pkg) {
   padding: 0.4rem 0.6rem;
   line-height: 1.3;
   font-size: 12px;
-  border-color: rgb(var(--color-warm-200) / 0.6);
-}
-.installed-pkg-collapse :deep(.el-collapse-item__wrap) {
-  border-color: rgb(var(--color-warm-200) / 0.6);
 }
 .installed-pkg-collapse :deep(.el-collapse-item__content) {
   padding: 0.5rem 1rem 0.75rem 2.5rem;
