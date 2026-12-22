@@ -117,7 +117,7 @@ def install_cli(
     print()
     print("Usage:")
     print(f"  kt run @{pkg_name}/creatures/<name>")
-    print(f"  kt terrarium run @{pkg_name}/terrariums/<name>")
+    print(f"  kt run @{pkg_name}/terrariums/<name> --mode tui")
     print(f"  kt list")
     return 0
 

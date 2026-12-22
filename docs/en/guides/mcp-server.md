@@ -439,7 +439,7 @@ kt mcp-serve url
 
 Requirements and effects:
 
-- **The legacy service must already be stopped.** The new CLI cannot stop a process started by the old version, so stop it with the old version's `kt mcp-serve stop --workspace PATH` before upgrading. If the legacy service is still running, migration fails without changing anything.
+- **The legacy service must already be stopped.** The new CLI cannot stop a process started by the old version, so stop it with the old version's `kt mcp-serve stop --workspace PATH` before upgrading. If the legacy service is still running, migration fails without changing anything. <!-- kt-docs: skip: a command of the old version -->
 - **The target configuration environment must be empty**: no endpoint configuration and no registered workspaces. So only one legacy workspace can be migrated; register the others on the same endpoint with `workspace add`, and their old secrets are no longer used.
 - The legacy record's origin, ingress mode, port and ngrok settings are kept. A legacy tool configuration is converted, without its `workspace` field, into `<environment>/mcp-serve/endpoint/migrated-tools.json`. The workspace is registered under the name given by `--name`.
 - **Migration generates a new secret**, so the connection URL changes and must be updated in the client. The legacy record is only read; it is neither modified nor deleted.

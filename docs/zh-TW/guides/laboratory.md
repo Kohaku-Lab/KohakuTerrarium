@@ -1,6 +1,6 @@
 ---
 title: Laboratory（多節點）
-summary: 跨兩台以上機器執行 KohakuTerrarium：kt lab-host + kt lab-client、每個 worker 的憑證、程式化使用、多節點生態瓶、與 resume。
+summary: 跨兩台以上機器執行 KohakuTerrarium：`kt host` + `kt lab-client`、每個 worker 的憑證、程式化使用、多節點生態瓶、與 resume。
 tags:
   - guides
   - laboratory
@@ -154,7 +154,7 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
 
 程式化使用面有兩個不同的入口；依你要建造的東西挑一個：
 
-#### A) 你**身處**執行中的 `kt serve --mode lab-host` 內部
+#### A) 你**身處**執行中的 `kt serve start --mode lab-host` 內部
 
 例如：自訂的 HTTP route、外掛、或從同一個行程衍生出的背景
 任務。使用 FastAPI 的相依性注入來取得 active service：
@@ -395,7 +395,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### 兩台筆電、共享 session
 
-兩台筆電都連到第三台跑 `kt serve --mode lab-host` 的機器。
+兩台筆電都連到第三台跑 `kt serve start --mode lab-host` 的機器。
 任一台筆電的 dashboard 都看到同樣的 session 清單、同樣的生物，
 並透過主機對 worker session 檔案的鏡像跟它們聊天。（session
 檔案住在承載生物的那個 worker；鏡像在主機。）

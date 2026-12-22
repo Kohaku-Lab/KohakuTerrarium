@@ -67,7 +67,7 @@ Legend:
 | `kt` verb | UI surface | Status |
 |---|---|---|
 | `kt self-update` | Settings → **Updates** | ✅ |
-| `kt self-update --source/--spec` | Settings → Updates → source picker | ✅ |
+| `kt self-update --channel/--feed-url/--pin` | Settings → Updates → source picker | ✅ |
 | `kt self-update --check-only / --dry-run` | Settings → Updates → **Check now** | ⚠️ (no dry-run UI; rare enough to keep CLI-only) |
 
 ## About / diagnostics
@@ -75,7 +75,7 @@ Legend:
 | `kt` verb | UI surface | Status |
 |---|---|---|
 | `kt --version --verbose` | Settings → **About** → diagnostic info panel | ✅ |
-| `kt serve logs --follow --lines --level` | Settings → About → **View server log** | ✅ |
+| `kt serve logs --follow --lines` | Settings → About → **View server log** | ✅ |
 | `kt serve status` | Settings → About → daemon section | ✅ |
 | `kt serve start/stop/restart` | The app **is** the daemon; runs implicitly | ✅ |
 

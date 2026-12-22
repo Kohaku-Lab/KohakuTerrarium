@@ -73,14 +73,14 @@ HOST_TOKEN=$(sudo grep KT_HOST_TOKEN /etc/kohakuterrarium/host.env | cut -d= -f2
 
 # 3. 安装两个 worker 实例
 sudo kt service install --client \
-  --home-dir-base /var/lib/kohakuterrarium/workers \
+  --home-dir /var/lib/kohakuterrarium/workers \
   --host-url ws://127.0.0.1:8100 \
   --host-token "$HOST_TOKEN" \
   --name worker-a
 sudo systemctl enable --now kohakuterrarium-client@worker-a.service
 
 sudo kt service install --client \
-  --home-dir-base /var/lib/kohakuterrarium/workers \
+  --home-dir /var/lib/kohakuterrarium/workers \
   --host-url ws://127.0.0.1:8100 \
   --host-token "$HOST_TOKEN" \
   --name worker-b
@@ -93,10 +93,8 @@ sudo systemctl enable --now kohakuterrarium-client@worker-b.service
 - `/etc/systemd/system/kohakuterrarium-client@.service`（模板）
 - `/etc/kohakuterrarium/host.env`
 - `/etc/kohakuterrarium/client.env`：共享（URL + token）
-- `/etc/kohakuterrarium/client.worker-a.env`：per-instance
-- `/etc/kohakuterrarium/client.worker-b.env`：per-instance
 
-共享 `client.env` 承载 `KT_HOST_URL` + `KT_HOST_TOKEN`；per-instance 文件承载 `KT_CLIENT_NAME` 及任何 worker 专属覆盖。
+`client.env` 承载 `KT_HOST_URL` + `KT_HOST_TOKEN`。对 `--client` 来说，`--home-dir` 是上层目录：每个 worker 的 home 是其下以 worker 名称命名的目录。要为单个 worker 覆写变量，请自行创建 `/etc/kohakuterrarium/client.<name>.env`；unit 会在它存在时读取。
 
 ### 模式 3：分布式（host 在边缘 VPS，worker 在别处）
 
@@ -132,13 +130,12 @@ SystemCallArchitectures=native
 
 ## 自定义渲染
 
-安装器支持 `--no-install` 做 dry-run：
+用 `--no-install` 时，安装器只把 unit 与其 env 文件写到当前目录：
 
 ```bash
 kt service install --host --no-install \
   --home-dir /var/lib/kohakuterrarium \
-  --host-token TOKEN \
-  --output ./kohakuterrarium-host.service
+  --host-token TOKEN
 cat ./kohakuterrarium-host.service
 ```
 

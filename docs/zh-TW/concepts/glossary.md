@@ -209,7 +209,7 @@ Model Context Protocol，一個把工具暴露給 LLM 的外部協定。KohakuTe
 
 ## Host / 主機
 
-執行 `kt serve --mode lab-host` 的行程。擁有 Studio + HostEngine
+執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + HostEngine
 （Lab 的伺服器側）。接受 worker 連線；在 lab-host 模式下
 **預設不執行任何生物**（recipe 可以使用協調引擎）。
 

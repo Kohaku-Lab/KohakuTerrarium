@@ -4,7 +4,7 @@
 #   + team_chat broadcast for shared awareness
 #
 # Usage:
-#   kt run examples/terrariums/novel_terrarium/
+#   kt run examples/terrariums/novel_terrarium/ --mode tui
 
 terrarium:
   name: novel_writer

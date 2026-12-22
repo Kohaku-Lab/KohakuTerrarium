@@ -38,7 +38,7 @@ Related guides: [Creatures](creatures.md), [Configuration](configuration.md).
 ## `examples/terrariums/`: multi-agent configs
 
 ```bash
-kt run examples/terrariums/<name>
+kt run examples/terrariums/<name> --mode tui
 ```
 
 | Terrarium | Topology | Creatures |

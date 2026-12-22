@@ -298,7 +298,7 @@ plugins:
 
 這個外掛沒有外掛專屬 options。請透過 host 的
 [`compact:` 設定區塊](configuration.md#壓縮)設定 manager；SubAgent 的內聯
-寫法見 [SubAgent 指南](../guides/sub-agents.md#子代理自動壓縮)。
+寫法見 [SubAgent 指南](../guides/sub-agents.md#父代理預算與壓縮)。
 
 ### 行為
 

@@ -1,6 +1,6 @@
 ---
 title: 反向代理與 TLS 部署
-summary: 為 `kt serve --mode lab-host` 前置 nginx 與 Cloudflare Tunnel 的設定。
+summary: 為 `kt serve start --mode lab-host` 前置 nginx 與 Cloudflare Tunnel 的設定。
 tags:
   - guides
   - deployment

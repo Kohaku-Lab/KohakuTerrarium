@@ -174,7 +174,7 @@ Supports Codex OAuth, OpenRouter/OpenAI, native Anthropic, Google Gemini, Kimi C
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # single creature
-kt terrarium run @kt-biome/terrariums/swe_team  # multi-agent team
+kt run @kt-biome/terrariums/swe_team --mode tui # multi-agent team
 kt serve start                                  # web dashboard
 kt app                                          # native desktop
 kt doctor                                       # check your setup
@@ -502,7 +502,7 @@ Run installed configs with package references, and use them from Python:
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -643,7 +643,7 @@ Use Terrarium recipes / channels / output wiring for horizontal teams. Use `comp
 Run `kt doctor` first. It checks provider auth, profile resolution, and config validity in one shot. Then check network connectivity and API key validity.
 
 **How do I debug agent behavior?**
-Use `kt run --verbose` for detailed logs. Resume or inspect prior work with `kt resume`, search it with `kt search`, replay it with `SessionReader`, or use the Studio session viewer in the web/desktop UI.
+Use `kt run --log-level DEBUG` for detailed logs. Resume or inspect prior work with `kt resume`, search it with `kt search`, replay it with `SessionReader`, or use the Studio session viewer in the web/desktop UI.
 
 **Where can I get help?**
 - QQ Group: 1097666427
