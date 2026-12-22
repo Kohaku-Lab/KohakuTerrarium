@@ -27,6 +27,16 @@ def event_field(value: Any, name: str) -> Any:
 
 MESSAGE_TOO_BIG = 1009
 
+# Frames that report on a request without carrying any of its output.
+STATUS_EVENTS = frozenset(
+    {
+        "codex.rate_limits",
+        "response.created",
+        "response.in_progress",
+        "response.queued",
+    }
+)
+
 
 def oversize_close(error: BaseException) -> bool:
     """Whether the server closed the socket because a sent frame was too big."""
@@ -75,9 +85,12 @@ class ResponsesWSError(Exception):
         cache_miss: bool = False,
         capability_mismatch: bool = False,
         oversize: bool = False,
+        output_started: bool | None = None,
     ) -> None:
         super().__init__(message)
         self.mid_stream = mid_stream
+        # False while only status frames arrived; None derives it from mid_stream.
+        self.output_started = mid_stream if output_started is None else output_started
         self.transport = transport
         self.submitted = submitted
         self.code = code
@@ -100,7 +113,7 @@ def server_rejected(error: BaseException) -> bool:
     request may have run, so they never take the context-recovery path.
     """
     if isinstance(error, ResponsesWSError):
-        return not error.mid_stream and not error.transport
+        return not error.output_started and not error.transport
     return True
 
 
