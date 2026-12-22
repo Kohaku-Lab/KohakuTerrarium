@@ -9,3 +9,6 @@ function installJsdomStorage(name) {
 
 installJsdomStorage("localStorage")
 installJsdomStorage("sessionStorage")
+
+// Tests switch languages without waiting for a file.
+await import("./src/utils/i18n/locales/all.js")
