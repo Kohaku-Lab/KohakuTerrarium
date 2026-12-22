@@ -314,8 +314,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   terrarium 型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
-  把已儲存的工作階段恢復進這個運行中的引擎；回傳新的
-  `graph_id`。
+  把已儲存的工作階段恢復進這個運行中的引擎；回傳 `graph_id`。儲存的 id 只要
+  沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
 - `await engine.attach_session(graph, store)`：把一個
   `SessionStore` 掛到圖上 (傳路徑則就地建立)。
 

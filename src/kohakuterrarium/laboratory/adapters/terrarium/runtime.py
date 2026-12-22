@@ -316,6 +316,8 @@ class TerrariumRuntimeAdapter:
                 persist = msg.body.get("persist", False)
                 if not isinstance(persist, bool):
                     raise ValueError("persist must be a boolean")
+                if "taken_ids" in msg.body:
+                    self._engine._recipe_identities.avoid(msg.body["taken_ids"])
                 graph = await self._engine.apply_recipe(
                     recipe_path,
                     pwd=msg.body.get("pwd"),

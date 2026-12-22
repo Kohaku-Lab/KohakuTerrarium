@@ -152,7 +152,10 @@ class AgentRuntimeToolsMixin:
             self.output_router.default_output.reset()
 
     async def _start_subagent_async(self, event: SubAgentCallEvent) -> tuple[str, bool]:
-        """Start a sub-agent execution."""
+        """Start a sub-agent and report whether the turn goes on without it.
+
+        One that cannot start is a failed job the turn waits for.
+        """
         logger.info(
             "Starting sub-agent",
             subagent_type=event.name,
@@ -160,11 +163,12 @@ class AgentRuntimeToolsMixin:
         )
         try:
             return await self.subagent_manager.spawn_from_event(event)
-        except ValueError as e:
+        except Exception as e:
             logger.error(
-                "Sub-agent not registered", subagent_name=event.name, error=str(e)
+                "Sub-agent could not start", subagent_name=event.name, error=str(e)
             )
-            return f"error_{event.name}", True
+            error = str(e) or type(e).__name__
+            return self.subagent_manager.fail_start(event.name, error), False
 
     def _record_job_spawn_turn(self, job_id: str, task: Any = None) -> None:
         """Record the spawn turn only while the job is actually tracked.

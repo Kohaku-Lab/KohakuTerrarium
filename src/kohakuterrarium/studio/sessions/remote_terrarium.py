@@ -11,6 +11,7 @@ from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -68,15 +69,12 @@ async def start_remote_terrarium(
         llm=llm,
         persist=True,
         start=not defaults,
+        taken_ids=await ids_elsewhere(service, on_node),
     )
     registered_ids: list[str] = []
     try:
-        collisions = [
-            creature.creature_id
-            for creature in creatures
-            if creature.creature_id in service._home
-            and service._home[creature.creature_id] != on_node
-        ]
+        elsewhere = await ids_elsewhere(service, on_node)
+        collisions = [c.creature_id for c in creatures if c.creature_id in elsewhere]
         if collisions:
             raise ValueError(f"remote recipe creature_id collision: {collisions[0]!r}")
         for creature in creatures:

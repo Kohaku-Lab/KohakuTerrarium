@@ -314,6 +314,26 @@ What resume does:
 
 This means small config drift is fine (swapping an LLM, changing a prompt). Structural drift (renaming the creature, removing a tool it was actively using) can cause replay errors; pin a session to its original config if you need perfect fidelity.
 
+### Ids after resuming
+
+Every creature id is unique in an engine; names are not. Two teams started from
+one recipe both have a creature named `coder`, with the ids `coder` and
+`coder_2`. A resumed creature gets:
+
+1. the id it was saved with, when no live creature has it;
+2. otherwise an id it had in an earlier run, when one of those is free;
+3. otherwise a new one, numbered after its name (`coder_3`).
+
+The session is saved with the ids it has now, so closing and resuming it again
+keeps them, also when the plain id has become free. Drives, output wiring,
+parents, and channel connections follow the creature to its new id, and its
+history stays under its name.
+
+Inside its session a creature is still found by its name and by the ids it had
+before. Outside, an id only means the live creature that has it. The graph id
+follows the same idea: it is kept when free and replaced otherwise, which lets a
+fork or a copy open beside its source.
+
 ## Open conversations in the web UI
 
 The Conversations rail lists only conversations whose runtime is currently

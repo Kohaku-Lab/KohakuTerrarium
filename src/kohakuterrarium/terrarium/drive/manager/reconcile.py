@@ -12,6 +12,7 @@ The concrete manager supplies repository, clock, identity, mutation, dispatch,
 topology-validation, and readiness-generation services.
 """
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -436,6 +437,50 @@ class DriveManagerReconcileMixin:
             "orphan", SYSTEM_ACTOR, None, {"drive_id": record.drive_id}, build
         )
         self._emit("drive_orphaned", record.drive_id, {"status": result.status.value})
+        return result
+
+    async def remap_owner(self, drive_id: str, ids: Mapping[str, str]) -> DriveRecord:
+        """Give a drive owned by a creature in ``ids`` to the id it has now.
+
+        A drive with another owner stays as it is, so repeating this is safe.
+        """
+
+        async def build(txn, now):
+            current = await txn.get_drive(drive_id)
+            if current is None:
+                raise DriveNotFoundError(f"no Drive {drive_id!r}")
+            owner = current.owner
+            if owner.kind != "creature" or owner.identity not in ids:
+                return Mutation(), current
+            updated = replace(
+                current,
+                owner=replace(owner, identity=ids[owner.identity]),
+                revision=current.revision + 1,
+                updated_by=SYSTEM_ACTOR,
+                updated_at=now,
+            )
+            audit = new_audit(
+                updated,
+                SYSTEM_ACTOR,
+                "resume_remap_owner",
+                now,
+                self._mint(),
+                details={
+                    "old_owner": owner.format(),
+                    "new_owner": updated.owner.format(),
+                },
+            )
+            outbox = new_outbox(drive_id, "drive_owner_transferred", now, self._mint())
+            return Mutation(drives=[updated], audit=[audit], outbox=[outbox]), updated
+
+        result = await self._run_mutation(
+            "resume_remap_owner", SYSTEM_ACTOR, None, {"drive_id": drive_id}, build
+        )
+        self._emit(
+            "drive_owner_transferred",
+            drive_id,
+            {"new_owner": result.owner.format(), "revision": result.revision},
+        )
         return result
 
     async def remap_assignee(

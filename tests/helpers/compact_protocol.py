@@ -150,10 +150,10 @@ class _CompactRuntime:
                 self.events.append((kind, metadata["round"]))
             return original_notify(kind, message, metadata=metadata)
 
-        async def run_compact(lease=None):
+        async def run_compact(*args):
             attempt = next(a for a in self.attempts if a.task is asyncio.current_task())
             attempt.body_entered = True
-            await original_compact(lease)
+            await original_compact(*args)
 
         async def store_run(function, *args, **kwargs):
             attempt = next(

@@ -471,6 +471,8 @@ class TerrariumSessionAdapter:
             raise ValueError("graph_id must be a string")
         if not local.exists():
             raise FileNotFoundError(f"no .kohakutr at {str(local)!r}")
+        if "taken_ids" in body:
+            self._engine._recipe_identities.avoid(body["taken_ids"])
         try:
             sid = await self._engine.adopt_session(
                 local,

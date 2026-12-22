@@ -213,17 +213,6 @@ class GraphManifestVersionError(GraphManifestError):
         self.version = version
 
 
-class GraphManifestCollisionError(GraphManifestError):
-    """A saved graph or creature identifier collides with the target engine."""
-
-    def __init__(self, field: str, value: str) -> None:
-        super().__init__(
-            f"Live-graph manifest {field} {value!r} already exists",
-            field=field,
-        )
-        self.value = value
-
-
 class GraphManifestPersistenceError(GraphManifestError):
     """A live-graph manifest could not be read or written."""
 

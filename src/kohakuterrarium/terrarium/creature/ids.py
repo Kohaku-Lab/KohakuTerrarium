@@ -6,10 +6,19 @@ coupling either module to the other's heavier import graph.
 """
 
 import re
+from collections.abc import Container
 from uuid import uuid4
 
 # A ``_safe_creature_id`` suffix: an underscore + 8 lowercase hex chars.
 _ID_SUFFIX_RE = re.compile(r"_[0-9a-f]{8}$")
+
+
+def next_free(name: str, taken: Container[str]) -> str:
+    """``name``, or the first free one of ``name_2``, ``name_3``, ..."""
+    candidate, number = name, 2
+    while candidate in taken:
+        candidate, number = f"{name}_{number}", number + 1
+    return candidate
 
 
 def _clean_creature_name(name: str) -> str:

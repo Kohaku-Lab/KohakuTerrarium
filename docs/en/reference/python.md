@@ -362,8 +362,9 @@ Recipes and resume-into:
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:
-  resume a saved session into this running engine; returns the new
-  `graph_id`.
+  resume a saved session into this running engine; returns the
+  `graph_id`. Saved ids are kept unless a live creature or graph has them;
+  see [Ids after resuming](../guides/sessions.md#ids-after-resuming).
 - `await engine.attach_session(graph, store)`: attach a
   `SessionStore` (or mint one at a path) to a graph.
 
