@@ -11,7 +11,7 @@ tags:
 
 给从未执行过 KohakuTerrarium、但想在几分钟内于自己电脑上启动一个可用 agent 的读者。
 
-KohakuTerrarium 提供核心框架，以及可复用的 Creature / 插件包安装方式。官方包 `kt-biome` 提供可直接使用的 SWE agent、reviewer、researcher，以及几个Terrarium。你无需编写任何内容即可开始试用。
+KohakuTerrarium 提供核心框架，以及可复用的 Creature / 插件包安装方式。官方包 `kt-biome` 提供可直接使用的软件工程师、研究员、通用助手，以及三个团队。你无需编写任何内容即可开始试用。
 
 概念预习：[什么是Creature](../concepts/foundations/what-is-an-agent.md)、[为什么是这个框架](../concepts/foundations/why-kohakuterrarium.md)。
 
@@ -31,9 +31,9 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完如果找不到 `kt`，请打开一个新的终端；Linux 和 macOS 上如果仍然找不到，执行安装程序打印的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](../../en/guides/terminal-commands.md)。
+装完如果找不到 `kt`，请打开一个新的终端；Linux 和 macOS 上如果仍然找不到，执行安装程序打印的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
 
-目前提供 Linux x64 / arm64（需要 glibc 2.34 以上：Debian 12、Ubuntu 22.04、RHEL 9 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
+目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
 ### 用 pip 安装（要在自己的 Python 程序里使用 KT）
 
@@ -69,10 +69,10 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 ## 2. 安装默认 Creature 包
 
-`kt-biome` 内含开箱即用（OOTB）的Creature（`swe`、`reviewer`、`researcher`、`ops`、`creative`、`general`、`root`）与几个Terrarium。
+`kt-biome` 内含 Creature `general`、`swe`、`researcher`，以及团队（Terrarium）`swe_team`、`deep_research`、`adaptive_team`。
 
 ```bash
-kt install https://github.com/Kohaku-Lab/kt-biome.git
+kt install @kt-biome
 kt list
 ```
 
@@ -166,6 +166,8 @@ kt serve stop
 - **`kt web` 没有提供内容／`/` 回传 404**。 前端尚未建置。执行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 安装时通常已内置建置好的资产。
 - **写入 `~/.kohakuterrarium/` 时出现 `Permission denied`**。 框架会在首次执行时建立该目录。若它已存在但属于其他用户（常见于 `sudo pip install` 之后），请修正权限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 显示 "no model set"**。 你跳过了第 3 步。请执行 `kt model default <name>` 或传入 `--llm <name>`。
+- **Creature 说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
+- **不确定模型能不能用**。 `kt doctor` 检查凭证是否存在；`kt doctor --ping` 会用它们发出一次真实请求。
 - **`ModuleNotFoundError: pywebview`**。`pywebview` 是核心 PyPI 依赖的一部分；如果缺少它，请重新安装/升级 `kohakuterrarium`，或改用 `kt web`。
 
 ## 另请参见

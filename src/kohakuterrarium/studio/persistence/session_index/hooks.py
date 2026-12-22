@@ -27,7 +27,7 @@ def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
         meta=meta,
         preview=_listing_preview(store, meta),
         has_vector_index=_has_vector_index(store),
-        exchange=_listing_exchange(store.conversation.get, meta),
+        exchange=_listing_exchange(store.load_conversation, meta),
     )
 
 

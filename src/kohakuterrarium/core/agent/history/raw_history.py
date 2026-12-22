@@ -1,6 +1,5 @@
 """Restore persisted prefixes for canonical user-message mutations."""
 
-import asyncio
 from copy import deepcopy
 from typing import Any, Protocol
 
@@ -32,12 +31,6 @@ from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,
 )
-from kohakuterrarium.session.readonly.live import read_beside
-from kohakuterrarium.session.store.records.snapshot import load_records
-
-
-class HistoryMovedError(Exception):
-    """The agent's history changed while a new prefix was being prepared."""
 
 
 class RawHistoryAgent(Protocol):
@@ -252,14 +245,15 @@ def prepare_raw_prefix_for_target(
         metadata = raw_message.get("metadata")
         if isinstance(metadata, dict):
             message.metadata = deepcopy(metadata)
-    if not any(message.role == "system" for message in persisted_messages):
+    current_system = [
+        deepcopy(message)
+        for message in current_conversation.get_messages()
+        if message.role == "system"
+    ]
+    if current_system:
         persisted_messages = [
-            *(
-                deepcopy(message)
-                for message in current_conversation.get_messages()
-                if message.role == "system"
-            ),
-            *persisted_messages,
+            *current_system,
+            *(message for message in persisted_messages if message.role != "system"),
         ]
     conversation = Conversation(current_conversation.config)
     for message in persisted_messages:
@@ -274,46 +268,6 @@ def prepare_raw_prefix_for_target(
             prepared["compact_state"] if prepared else replayed_compact_state(messages)
         ),
     )
-
-
-async def prepare_raw_prefix_beside(
-    agent: RawHistoryAgent,
-    target: UserMessageSelector,
-    *,
-    captured: PreparedHistorySource,
-    source: PreparedHistorySource,
-    branch_view: dict[int, int] | None = None,
-) -> PreparedHistorySource:
-    """:func:`prepare_raw_prefix_for_target` run beside the event loop.
-
-    ``captured`` is the agent's state the operation started from. Raises
-    :class:`HistoryMovedError` when that state or the agent's log is no longer
-    what the prefix was prepared from.
-    """
-    store, name = agent.session_store, agent.config.name
-    if store is None:
-        raise ValueError("raw persisted history is unavailable")
-    sequence = await store.run(store.event_sequence, name)
-    records = await store.run(load_records, store, name)
-    events = await read_beside(store, _read_events, name)
-    prepared = await asyncio.to_thread(
-        prepare_raw_prefix_for_target,
-        agent,
-        target,
-        branch_view=branch_view,
-        source=source,
-        events=events,
-        records=records,
-    )
-    if await store.run(
-        store.event_sequence, name
-    ) != sequence or not captured.is_current(agent):
-        raise HistoryMovedError(name)
-    return prepared
-
-
-def _read_events(reader: Any, name: str) -> list[dict]:
-    return list(reader.get_events(name))
 
 
 def reload_raw_prefix_for_target(

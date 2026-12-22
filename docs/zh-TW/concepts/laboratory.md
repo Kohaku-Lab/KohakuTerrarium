@@ -16,7 +16,7 @@ tags:
 部分*感覺不到*網路的存在。
 
 本文涵蓋端到端的設計。日常的操作任務（執行
-`kt serve --mode lab-host`、新增 worker、挑選針對節點的憑證）
+`kt serve start --mode lab-host`、新增 worker、挑選針對節點的憑證）
 請見 [Laboratory 使用指南](../guides/laboratory.md)。
 
 ## 兩種階層，一個心智模型
@@ -107,7 +107,7 @@ gRPC、不是原始 TCP、也不是 QUIC。三個原因：
    的二進位 frame 裡；我們不需要在 byte stream 上重新發明
    訊息邊界。
 
-WebSocket 對設計來說並非 load-bearing：[傳輸層](#l1-transport)
+WebSocket 對設計來說並非 load-bearing：[傳輸層](#四個層級)
 是一個小 Protocol，`InProcTransport` 也實作它（每個測試都會用）。
 換成 QUIC 或 Unix socket 只需要寫一份新的 `_internal/transport_*.py`。
 
@@ -235,6 +235,8 @@ worker 在掛上 store 的當下，也會安裝一個
 3. 把每一個事件透過 namespace 為 `terrarium.session.sync`
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
+4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
+   成員和頻道在 resume 時也會回來。
 
 主機執行一個 **`SessionMirrorWriter`**，接收這些訊息並寫進
 自己的 session 目錄下的**鏡像 store**
@@ -250,11 +252,19 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
 
 - Tee 使用每 session 一個的外送 asyncio queue。事件以 append
   順序送達主機。如果連線斷了，pump 會用有界 backoff 重試；
-  事件會被緩衝，不會遺失。
+  事件會被緩衝，不會遺失。佇列放不下的事件會從 worker 的檔案
+  讀出，並先於較新的事件送出。
+- worker 上的圖合併或分割時，Tee 會先送出新 session 檔案裡有、
+  而鏡像裡沒有的內容，所以每個結果圖的鏡像都有完整歷史。
 - 鏡像 writer 先寫 meta key（這樣 `config_path` /
   `config_snapshot` 會在任何事件之前落地），然後依到達順序
   追加事件。每個 key 的寫入是隔離的：單一 key 失敗不會中止
   其他 key。
+- 從鏡像目錄以外的已儲存檔案 resume 的 session，會繼續鏡像到
+  同一個檔案。`mirror/continued.json` 記錄了這些檔案，所以主機
+  重新啟動之後也是如此。
+- 啟動失敗、worker 刪除了新的 session 檔案時，它會請主機也刪除
+  對應的鏡像。
 - 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是 resume
   的真理來源。
 
@@ -312,7 +322,7 @@ Resume 跑的還是同一個 `engine.adopt_session(path)`，只是在
 生成的生物（SDK 情境，以及使用者用 `--home-dir` 隔離 worker
 磁碟的 recipe）通常在這台機器上沒有資料夾可以載入。為了讓那些
 生物可以在任何節點 resume，worker 的 `_ensure_store_meta`
-（[`_worker_session.py`](_worker_session.py-line)）透過
+（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）透過
 `pack_agent_config` 擷取完整的 `AgentConfig` 並存在
 `meta["config_snapshot"]` 下。Resume 路徑
 （`session/resume/resume.py::_rebuild_agent`）有 folder 存在時優先用
@@ -515,7 +525,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 | 詞 | 意思 |
 |------|---------|
 | **Lab / Laboratory** | `kohakuterrarium.laboratory` 套件；網路層。 |
-| **Host / 主機** | 執行 `kt serve --mode lab-host` 的行程。擁有 Studio + `HostEngine`。也可能透過協調引擎承載 agent。 |
+| **Host / 主機** | 執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + `HostEngine`。也可能透過協調引擎承載 agent。 |
 | **Worker / 工作節點** | 執行 `kt lab-client` 的行程。承載生物，透過 Lab adapter 暴露它們。 |
 | **Node / 節點** | 主機或 worker：任何說 Lab 協定的人。以 `node_id`（`_host` 或 client 的 `--name`）定址。 |
 | **Adapter / 轉接器** | 實作一個或多個 APP namespace 的 class（例如 `TerrariumRuntimeAdapter` 服務 `terrarium.runtime` namespace）。 |
@@ -527,5 +537,5 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 ## 延伸閱讀
 
 - [Laboratory 使用指南](../guides/laboratory.md)：怎麼實際跑起來。
-- [工作階段與恢復](../../guides/sessions.md)：單節點下的持久化基礎。
+- [工作階段與恢復](../guides/sessions.md)：單節點下的持久化基礎。
 - [生態瓶](./multi-agent/terrarium.md)：Lab 包覆的引擎。

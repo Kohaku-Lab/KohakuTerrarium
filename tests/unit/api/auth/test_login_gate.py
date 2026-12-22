@@ -1,13 +1,16 @@
-"""Every route and socket refuses anonymous callers when accounts are required.
+"""Who may call each route and socket once accounts are on.
 
-The table walks the routes ``create_app`` mounts, so a new one is covered as soon as
-it exists. It fails when a route answers without a login and is not listed below.
+The tables walk the routes ``create_app`` mounts, so a new one is covered as soon as
+it exists. A route that answers without a login fails unless ``PUBLIC`` or ``OUTSIDE``
+lists it, and one that changes something fails unless it is refused to users without
+the admin role or ``FOR_USERS`` says why they may call it.
 """
 
 import re
 
+import fastapi.routing
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
@@ -27,6 +30,8 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import get_service, set_service
 
 ROUNDS = 4
+# The answer of a request that got past every check in front of its handler.
+PASSED = 418
 REFUSAL = {
     "detail": {"error": "auth_required", "message": "user authentication required"}
 }
@@ -45,6 +50,61 @@ OUTSIDE = {
     "/docs/oauth2-redirect",
     "/openapi.json",
     "/redoc",
+}
+
+
+# Routes that change something and are open to users without the admin role. A path
+# ending in ``/`` covers everything below it.
+FOR_USERS = {
+    # A session, project or saved session the caller names.
+    "/api/sessions/": "session",
+    "/api/persistence/": "session",
+    "/api/projects": "session",
+    "/api/projects/": "session",
+    "/ws/files/": "session",
+    "/ws/sessions/": "session",
+    # The caller's own account, preferences and package state.
+    "/api/auth/login": "own account",
+    "/api/auth/logout": "own account",
+    "/api/auth/register": "own account",
+    "/api/auth/me/password": "own account",
+    "/api/auth/tokens": "own account",
+    "/api/auth/tokens/": "own account",
+    "/api/settings/ui-prefs": "own preferences",
+    "/api/extensions/owner/": "own package state",
+    "/api/extensions/ui/asset-token": "own package state",
+    "/ws/extensions/owner": "own package state",
+    # These handlers check the admin role themselves (test_admin_routes.py).
+    "/api/auth/admin/": "checked in the handler",
+    "/api/auth/invitations": "checked in the handler",
+    "/api/auth/invitations/": "checked in the handler",
+    "/api/auth/users": "checked in the handler",
+    "/api/auth/users/": "checked in the handler",
+    # Answers a question and stores nothing.
+    "/api/app/check": "no change",
+    "/api/app/feeds/probe": "no change",
+    "/api/catalog/schema": "no change",
+    "/api/catalog/templates/render": "no change",
+    "/api/catalog/validate/": "no change",
+    "/api/settings/drives/validate": "no change",
+    "/api/studio/module_schema": "no change",
+    "/api/studio/starters/preview": "no change",
+    "/api/studio/templates/render": "no change",
+    "/api/studio/validate/": "no change",
+    "/ws/daemon/logs": "no change",
+    "/ws/logs": "no change",
+    "/ws/runtime/graph": "no change",
+    # Files of the host: every user reaches what the server process reaches.
+    "/api/files/": "files",
+    "/api/catalog/creatures": "files",
+    "/api/catalog/creatures/": "files",
+    "/api/catalog/manifest/sync": "files",
+    "/api/catalog/modules/": "files",
+    "/api/catalog/workspace/": "files",
+    "/api/studio/creatures": "files",
+    "/api/studio/creatures/": "files",
+    "/api/studio/modules/": "files",
+    "/api/studio/workspace/": "files",
 }
 
 
@@ -84,6 +144,12 @@ def _bearer(user_id=1) -> dict[str, str]:
     with connection() as conn:
         token, _row = create_token(conn, user_id, "test")
     return {"Authorization": f"Bearer {token}"}
+
+
+def _named_bearer(name, role) -> dict[str, str]:
+    with connection() as conn:
+        user = create_user(conn, name, "x", role=role, bcrypt_rounds=ROUNDS)
+    return _bearer(user.id)
 
 
 def _behind_the_gate(app) -> TestClient:
@@ -159,6 +225,116 @@ class TestEveryRoute:
         assert [r for r in served if _ask(client, *r)[0] != 299] == []
 
 
+def _for_users(path) -> str | None:
+    """The ``FOR_USERS`` entry that covers ``path``."""
+    return next(
+        (e for e in FOR_USERS if path == e or e.endswith("/") and path.startswith(e)),
+        None,
+    )
+
+
+def _changing(app) -> list[tuple[str, str]]:
+    """Every route that may change something; package apps check on their own."""
+    return [
+        (method, path)
+        for method, path in _served(app)
+        if method not in ("GET", "HEAD", "OPTIONS") and "/package/" not in path
+    ]
+
+
+@pytest.fixture
+def stop_before_handlers(monkeypatch):
+    """End every request once its dependencies ran, so no handler does anything."""
+    solve = fastapi.routing.solve_dependencies
+
+    async def solve_and_stop(**kwargs):
+        await solve(**kwargs)
+        raise HTTPException(PASSED)
+
+    monkeypatch.setattr(fastapi.routing, "solve_dependencies", solve_and_stop)
+
+
+def _refusal(client, method, path, headers) -> tuple[int, str] | None:
+    """Status and error of a refusal, ``None`` when the caller got to the handler."""
+    if method == "WS":
+        with pytest.raises(WebSocketDenialResponse) as denied:
+            with client.websocket_connect(path, headers=headers):
+                pass
+        answer = denied.value
+    else:
+        answer = client.request(method, path, headers=headers)
+    if answer.status_code in (401, 403):
+        return answer.status_code, answer.json()["detail"]["error"]
+    # 409: a workspace route without an open workspace, also before its handler.
+    assert answer.status_code in (PASSED, 409), (method, path, answer.status_code)
+    return None
+
+
+@pytest.mark.usefixtures("stop_before_handlers")
+class TestHostWideRoutes:
+    """Only operators change the host when accounts are on."""
+
+    LAB = ("POST", "/api/lab/pairing-tokens/rotate")
+
+    @pytest.mark.parametrize("mode", ["required", "optional"])
+    def test_a_changing_route_is_refused_to_users_or_declared(self, accounts, mode):
+        app = _app("lab-host", mode)
+        routes = _changing(app)
+        client = TestClient(app, raise_server_exceptions=False)
+        user, admin = _bearer(), _named_bearer("boss", "admin")
+        refused = {r for r in routes if _refusal(client, *r, user) is not None}
+        # The walk must see the lab, deploy, update and settings routes.
+        assert {
+            self.LAB,
+            ("POST", "/api/nodes/x/deploy/creature"),
+            ("WS", "/ws/app/update"),
+            ("POST", "/api/settings/keys"),
+            ("POST", "/api/catalog/packages/install"),
+        } <= refused
+        undeclared = [r for r in routes if r not in refused and not _for_users(r[1])]
+        assert undeclared == [], "refuse these to users, or declare them in FOR_USERS"
+        assert [r for r in refused if _for_users(r[1])] == []
+        used = {_for_users(path) for _method, path in routes}
+        assert set(FOR_USERS) - used == set()
+
+        assert {_refusal(client, *r, user) for r in refused} == {(403, "admin_only")}
+        assert {_refusal(client, *r, {}) for r in refused} == {(401, "auth_required")}
+        assert [r for r in routes if _refusal(client, *r, admin)] == []
+
+    def test_an_admin_token_stands_in_for_the_role(self, accounts):
+        app = _app("lab-host", admin_token="secret")
+        routes = _changing(app)
+        client = TestClient(app, raise_server_exceptions=False)
+        user = _bearer()
+        refused = {r for r in routes if _refusal(client, *r, user) is not None}
+        assert {_refusal(client, *r, user) for r in refused} == {
+            (401, "admin_required")
+        }
+        token = {"X-Admin-Token": "secret"}
+        left = {r: _refusal(client, *r, user | token) for r in refused}
+        # Package UI asks for the role as well.
+        assert {r for r, refusal in left.items() if refusal} == {
+            ("PUT", "/api/extensions/ui/x")
+        }
+        # Without a login the token opens what needs no user's engine.
+        alone = {r: _refusal(client, *r, token) for r in refused}
+        assert alone[self.LAB] is None and alone[("WS", "/ws/app/update")] is None
+        assert alone[("POST", "/api/catalog/packages/install")] is None
+        assert alone[("POST", "/api/nodes/x/deploy/creature")] == (401, "auth_required")
+
+    @pytest.mark.parametrize("admin_token", ["", "secret"])
+    def test_without_accounts_only_the_token_routes_ask(self, accounts, admin_token):
+        app = _app("lab-host", "off", admin_token=admin_token)
+        routes = _changing(app)
+        client = TestClient(app, raise_server_exceptions=False)
+        asked = {
+            r for r in routes if _refusal(client, *r, {}) == (401, "admin_required")
+        }
+        assert self.LAB not in asked and ("WS", "/ws/app/update") not in asked
+        assert (("POST", "/api/settings/keys") in asked) == bool(admin_token)
+        assert bool(asked) == bool(admin_token)
+
+
 class TestCredentials:
     PATH = "/api/files/read"
 
@@ -196,6 +372,22 @@ class TestCredentials:
         assert _ask(client, "GET", f"/api/ext/pkg/ui/{token}/main.js")[0] == 299
         for path in ("/api/ext/pkg/ui/forged/main.js", "/api/ext/pkg/data"):
             assert _ask(client, "GET", path)[0] == 401
+
+    def test_a_page_of_another_origin_can_ask_and_read_the_refusal(self, accounts):
+        client = _behind_the_gate(_app())
+        origin = {"Origin": "http://elsewhere.test"}
+        preflight = client.options(
+            self.PATH,
+            headers=origin
+            | {
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        assert preflight.status_code == 200
+        for answer in (preflight, client.get(self.PATH, headers=origin)):
+            assert answer.headers["access-control-allow-origin"] == "*"
+        assert answer.status_code == 401
 
     def test_public_paths_match_exactly(self, accounts):
         client = _behind_the_gate(_app())

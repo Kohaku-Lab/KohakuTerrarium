@@ -52,7 +52,7 @@ session 或圖的共用 environment 裡。一個 `send_message` 工具加上
 
 ## Output wiring / 輸出接線
 
-框架層級的設定，把生物回合結束的輸出自動送到指定的目標。在生物設定裡用 `output_wiring:` 宣告；每一個回合結束時，框架把一個 `creature_output` TriggerEvent 直接推進指定的目標生物的事件佇列。不需要呼叫 `send_message`、也不經過頻道，它走的是和其他觸發器一樣的事件路徑。**確定性的 pipeline 邊**用輸出接線；條件性、廣播、觀察類的流量留給頻道。完整說明：[生態瓶使用指南：輸出接線](../guides/terrariums.md#output-wiring)。
+框架層級的設定，把生物回合結束的輸出自動送到指定的目標。在生物設定裡用 `output_wiring:` 宣告；每一個回合結束時，框架把一個 `creature_output` TriggerEvent 直接推進指定的目標生物的事件佇列。不需要呼叫 `send_message`、也不經過頻道，它走的是和其他觸發器一樣的事件路徑。**確定性的 pipeline 邊**用輸出接線；條件性、廣播、觀察類的流量留給頻道。完整說明：[生態瓶使用指南：輸出接線](../guides/terrariums.md#輸出接線)。
 
 ## creature_output (事件型別)
 
@@ -209,7 +209,7 @@ Model Context Protocol，一個把工具暴露給 LLM 的外部協定。KohakuTe
 
 ## Host / 主機
 
-執行 `kt serve --mode lab-host` 的行程。擁有 Studio + HostEngine
+執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + HostEngine
 （Lab 的伺服器側）。接受 worker 連線；在 lab-host 模式下
 **預設不執行任何生物**（recipe 可以使用協調引擎）。
 

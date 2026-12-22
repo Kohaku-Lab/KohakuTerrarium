@@ -15,10 +15,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.live_paths import live_store_path
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionError
-from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.snapshot.saved import DriveSidecarMissingError
@@ -87,7 +87,7 @@ async def _read_saved_drives(path: str | Path) -> list[dict[str, Any]]:
 @router.get("/{session_name}/drives")
 async def saved_session_drives(
     session_name: str,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
 ):
     """Return persisted Drive records for a saved or live session.
@@ -97,9 +97,8 @@ async def saved_session_drives(
     viewer endpoint returns an empty list; the live Drive endpoint remains the
     authoritative source.
 
-    Saved sessions resolve only within the request's session namespace, without
-    global fallback. Missing sessions return 404, while locked or corrupt saved
-    sidecars return 409.
+    Saved sessions resolve only within the folders open to the caller. Missing
+    sessions return 404, while locked or corrupt saved sidecars return 409.
     """
     live = live_store_path(service, session_name)
     if live is not None:
@@ -108,7 +107,7 @@ async def saved_session_drives(
         except (SessionError, DriveError):
             return {"drives": []}
 
-    path = await asyncio.to_thread(resolve_session_path_in, session_name, session_dir)
+    path = await asyncio.to_thread(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     try:

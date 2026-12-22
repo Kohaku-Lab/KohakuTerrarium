@@ -24,7 +24,7 @@
 # run this terrarium.
 #
 # Usage:
-#   kt run examples/terrariums/pair_programming/
+#   kt run examples/terrariums/pair_programming/ --mode tui
 
 terrarium:
   name: pair_programming

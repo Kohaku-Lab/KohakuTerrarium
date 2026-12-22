@@ -1,6 +1,6 @@
 ---
 title: "Deployment: reverse proxy & TLS"
-summary: nginx and Cloudflare Tunnel configurations for fronting `kt serve --mode lab-host`.
+summary: nginx and Cloudflare Tunnel configurations for fronting `kt serve start --mode lab-host`.
 tags:
   - guides
   - deployment

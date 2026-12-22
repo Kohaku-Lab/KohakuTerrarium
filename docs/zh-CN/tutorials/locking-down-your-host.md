@@ -49,7 +49,7 @@ curl http://你的局域网IP:8001/api/auth/capabilities
 # → connection refused（桌面从未绑到局域网）
 ```
 
-如果以后你要开始跑 `kt serve --host 0.0.0.0`，跳到 Level 1。
+如果以后你要开始跑 `kt serve start --host 0.0.0.0`，跳到 Level 1。
 
 ---
 
@@ -330,18 +330,17 @@ kt admin users list
 目前没有"重置"动词，管理员通过 API 重新发：
 
 ```bash
-# kt admin 暂时没有 password-reset；管理员先用自己的会话
-# 直接用 auth API：
+# 管理员用自己的会话直接调用 auth API：
 curl -X PATCH http://localhost:8001/api/auth/users/2 \
   -H "Authorization: Bearer $HOST" \
   -H "X-Admin-Token: $ADMIN" \
   -c admin-cookies.txt \
   -b admin-cookies.txt \
   -d '{"is_active": false}'
-# 然后删除 + 重建，或等未来的 kt admin users reset-password。
+# 然后删除并重建该用户（kt admin users delete / add）。
 ```
 
-`kt admin users reset-password` 在路线图上。
+`kt admin users reset-password` 在路线图上。 <!-- kt-docs: skip: not implemented yet -->
 
 ---
 
@@ -461,10 +460,9 @@ curl http://你的主机:8001/api/auth/capabilities
 
 ## 接下来
 
-- Vue 前端的认证 UI 还没出（路线图
-  [Phase H–K](../../../plans/1.5.0-roadmap/03-frontend-backend-connection/README.md)）。
-  在那之前你用 `curl` + cookies，或者 `Authorization: Bearer` 配 API 令牌。
-  后端已稳定可用。
+- Web UI 支持以上每一层：服务器要求时，它会请你登录或输入管理员令牌；
+  各主机的令牌则存在主机列表里。脚本可以用 `curl` + cookies，
+  或者 `Authorization: Bearer` 配 API 令牌。
 - 跨主机会话导入 / 导出、密码重置、2FA，都推到 1.6+。
 
 架构 / 威胁模型 / 为什么这么设计的阅读，参见

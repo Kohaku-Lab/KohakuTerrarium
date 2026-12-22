@@ -19,7 +19,7 @@
 
 ---
 
-## 跑起来看看（60 秒）
+## 跑起来看看
 
 ```bash
 # 安装（不需要 Python）
@@ -126,7 +126,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 装完如果找不到 `kt`，请打开一个新的终端；Linux 和 macOS 上如果仍然找不到，执行安装程序打印的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](docs/en/guides/terminal-commands.md)。
 
-目前提供 Linux x64 / arm64（需要 glibc 2.34 以上：Debian 12、Ubuntu 22.04、RHEL 9 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
+目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
 要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（推荐 Python 3.12 或更新；CI 验证 3.12+，3.10 和 3.11 仅尽力支持）：
 
@@ -172,7 +172,7 @@ kt model default codex/gpt-6-sol
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # 单个生物
-kt terrarium run @kt-biome/terrariums/swe_team  # 多 Agent 团队
+kt run @kt-biome/terrariums/swe_team --mode tui # 多 Agent 团队
 kt serve start                                  # Web 仪表盘
 kt app                                          # 原生桌面应用
 kt doctor                                       # 体检你的环境
@@ -496,7 +496,7 @@ kt update --all
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -637,7 +637,7 @@ Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google G
 先跑 `kt doctor`，它会一次性检查提供商认证、profile 解析和配置有效性。再检查网络连通性和 API key 是否有效。
 
 **怎么调试 Agent 行为？**
-用 `kt run --verbose` 看详细日志。用 `kt resume` 恢复或检查之前的工作，用 `kt search` 搜索，用 `SessionReader` 重放，或在 Web/桌面 UI 里用 Studio 会话查看器。
+用 `kt run --log-level DEBUG` 看详细日志。用 `kt resume` 恢复或检查之前的工作，用 `kt search` 搜索，用 `SessionReader` 重放，或在 Web/桌面 UI 里用 Studio 会话查看器。
 
 **去哪里求助？**
 - QQ 群：1097666427

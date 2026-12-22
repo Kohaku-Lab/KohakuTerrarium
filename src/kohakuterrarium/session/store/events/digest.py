@@ -5,6 +5,7 @@ events (which turn/branch pairs exist, their lineage, their user messages,
 where they sit in the log) so those events need not be read again.
 """
 
+import math
 from typing import Any
 
 VERSION = 3
@@ -95,6 +96,17 @@ class EventDigest:
             node = parent
         out.reverse()
         return out
+
+    def _shared_path(self, node: int, known: dict[int, list]) -> list[list[int]]:
+        """``path_of(node)`` as lists, extending the ancestors' paths in ``known``."""
+        chain = []
+        while node != ROOT and node not in known:
+            chain.append(node)
+            node = self.nodes[node][0]
+        path = known[node] if node != ROOT else []
+        for step in reversed(chain):
+            path = known[step] = [*path, self.nodes[step][1:]]
+        return path
 
     def _lineage(self, event: dict, turn: int) -> int:
         explicit = _pairs(event.get("parent_branch_path"))
@@ -303,6 +315,25 @@ class EventDigest:
             selected[turn] = max(candidates)
         return selected
 
+    def live_user_turns(self, branch_view: dict[int, int] | None) -> list[int]:
+        """The turns whose user message is live under ``branch_view``, ascending."""
+        selected = self.select(branch_view)
+        # The earliest turn at which each lineage leaves the selection.
+        leaves: list[float] = []
+        for parent, turn, branch in self.nodes:
+            conflict = selected.get(turn, branch) != branch
+            own = turn if conflict else math.inf
+            leaves.append(own if parent == ROOT else min(own, leaves[parent]))
+        return sorted(
+            {
+                turn
+                for _, _, kind, turn, branch, node in self.users
+                if kind == "user_message"
+                and selected.get(turn) == branch
+                and (node == ROOT or leaves[node] >= turn)
+            }
+        )
+
     def stubs(self, below_seq: int, selected: dict[int, int]) -> list[tuple[int, dict]]:
         """``(seq, stand-in)`` for the folded events below ``below_seq``.
 
@@ -361,14 +392,12 @@ class EventDigest:
             }
         paths: dict[int, list[list[int]]] = {}
         for seq, eid, kind, turn, branch, node in self.users:
-            if node not in paths:
-                paths[node] = [list(pair) for pair in self.path_of(node)]
             rows[seq] = {
                 "type": kind,
                 "event_id": eid,
                 "turn_index": turn,
                 "branch_id": branch,
-                "parent_branch_path": paths[node],
+                "parent_branch_path": self._shared_path(node, paths),
                 STUB_FLAG: True,
             }
         return [rows[seq] for seq in sorted(rows)]

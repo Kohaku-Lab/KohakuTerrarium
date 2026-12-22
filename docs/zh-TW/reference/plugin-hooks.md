@@ -149,7 +149,7 @@ plugins:
     class: GuardPlugin
 ```
 
-執行時可透過 `/plugin toggle guard`（見 [builtins.md：User commands](builtins.md#user-commands)）或 HTTP 的外掛切換端點啟用／停用。
+執行時可透過 `/plugin toggle guard`（見 [builtins.md：User commands](builtins.md#使用者命令)）或 HTTP 的外掛切換端點啟用／停用。
 
 ---
 

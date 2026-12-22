@@ -488,7 +488,7 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-See [Plugins](plugins.md) for writing the plugin class and [examples/plugins/tool_guard.py](../../examples/plugins/tool_guard.py) for a reference implementation.
+See [Plugins](plugins.md) for writing the plugin class and [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py) for a reference implementation.
 
 ## How do I register MCP servers?
 
@@ -662,10 +662,12 @@ See [Memory](memory.md).
 ## How do I pin a creature to a specific working directory?
 
 ```bash
-kt run path/to/creature --pwd /path/to/project
+cd /path/to/project
+kt run /path/to/creature
 ```
 
-`pwd` is passed to every tool's `ToolContext`.
+The folder `kt run` starts in is the working directory: it is passed to every tool's
+`ToolContext` as `pwd`. `kt resume --pwd <path>` changes it for a saved session.
 
 ## Troubleshooting
 

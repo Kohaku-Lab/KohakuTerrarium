@@ -7,6 +7,7 @@ that names anything outside those two places is refused.
 import asyncio
 import mimetypes
 import re
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any
@@ -27,6 +28,9 @@ MAX_RAW_BYTES = 32 * 1024 * 1024
 _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+
+# Raises when the caller may not read a resolved path of the working directory.
+PathCheck = Callable[[Path], None]
 
 
 def resolve_in_root(root: Path, raw: str) -> Path:
@@ -83,7 +87,7 @@ def _locate(service: "TerrariumService", session_id: str, creature_id: str):
         ) from None
 
 
-def _resolve(creature: Any, raw: str) -> Path:
+def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
     """The regular file ``raw`` names for ``creature``."""
     agent = creature.agent
     artifact = _ARTIFACT_URL_RE.fullmatch(raw.strip())
@@ -105,6 +109,8 @@ def _resolve(creature: Any, raw: str) -> Path:
     if not root:
         raise WorkspaceFileError("missing", "This creature has no working directory.")
     path = resolve_in_root(Path(root), raw)
+    if check is not None:
+        check(path)
     if path.is_dir():
         raise WorkspaceFileError("directory", f"{raw} is a folder.")
     if not path.is_file():
@@ -112,8 +118,10 @@ def _resolve(creature: Any, raw: str) -> Path:
     return path
 
 
-def _load(creature: Any, raw: str, limit: int) -> tuple[Path, bytes, float]:
-    path = _resolve(creature, raw)
+def _load(
+    creature: Any, raw: str, limit: int, check: PathCheck | None
+) -> tuple[Path, bytes, float]:
+    path = _resolve(creature, raw, check)
     try:
         with path.open("rb") as handle:
             data = handle.read(limit + 1)
@@ -127,8 +135,8 @@ def _load(creature: Any, raw: str, limit: int) -> tuple[Path, bytes, float]:
     return path, data, modified
 
 
-def _read_text(creature: Any, raw: str) -> dict[str, Any]:
-    path, data, modified = _load(creature, raw, MAX_TEXT_BYTES)
+def _read_text(creature: Any, raw: str, check: PathCheck | None) -> dict[str, Any]:
+    path, data, modified = _load(creature, raw, MAX_TEXT_BYTES, check)
     try:
         content = data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -144,23 +152,33 @@ def _read_text(creature: Any, raw: str) -> dict[str, Any]:
     }
 
 
-def _read_raw(creature: Any, raw: str) -> tuple[bytes, str]:
-    path, data, _ = _load(creature, raw, MAX_RAW_BYTES)
+def _read_raw(creature: Any, raw: str, check: PathCheck | None) -> tuple[bytes, str]:
+    path, data, _ = _load(creature, raw, MAX_RAW_BYTES, check)
     mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return data, "text/plain" if mime in _ACTIVE_TYPES else mime
 
 
 async def read_file(
-    service: "TerrariumService", session_id: str, creature_id: str, path: str
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    path: str,
+    *,
+    check: PathCheck | None = None,
 ) -> dict[str, Any]:
     """Read a text file for a creature, with the metadata of the unscoped read."""
     creature = _locate(service, session_id, creature_id)
-    return await asyncio.to_thread(_read_text, creature, path)
+    return await asyncio.to_thread(_read_text, creature, path, check)
 
 
 async def read_file_raw(
-    service: "TerrariumService", session_id: str, creature_id: str, path: str
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    path: str,
+    *,
+    check: PathCheck | None = None,
 ) -> tuple[bytes, str]:
     """Read a file's bytes and media type for a creature; HTML comes back as text."""
     creature = _locate(service, session_id, creature_id)
-    return await asyncio.to_thread(_read_raw, creature, path)
+    return await asyncio.to_thread(_read_raw, creature, path, check)

@@ -13,7 +13,8 @@ from kohakuterrarium.api.ws import daemon_logs as dl_mod
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    log_path = tmp_path / "web.log"
+    log_path = tmp_path / "run" / "web.log"
+    log_path.parent.mkdir()
     log_path.write_text(
         "\n".join(
             [
@@ -27,8 +28,7 @@ def app(tmp_path, monkeypatch):
         + "\n",
         encoding="utf-8",
     )
-    # Point the module at our tmp log file via the query-param override.
-    monkeypatch.setattr(dl_mod, "_DEFAULT_LOG_PATH", log_path)
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     app = FastAPI()
     app.state.lab_mode = "standalone"
     app.include_router(dl_mod.router)
@@ -76,7 +76,7 @@ class TestBacklog:
 
         Previously the handler honoured ``q.get("path")`` and would
         stream the contents of any file the daemon could read. The
-        fix pinned the path to ``_DEFAULT_LOG_PATH``. This test
+        fix pinned the path to the server's own log. This test
         creates a "secret" file outside the configured log path and
         asserts its contents never appear in the stream.
         """

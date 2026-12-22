@@ -13,7 +13,8 @@ from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.agent.history import message_history
+from kohakuterrarium.core.agent.history import beside, message_history
+from kohakuterrarium.core.agent.history import messages as history_messages
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import (
     continue_on_branch,
@@ -1218,9 +1219,9 @@ async def test_reload_read_failure_never_generates_wrong_branch(tmp_path, monkey
         await agent.regenerate_last_response()
         before = _snapshot(agent, provider)
         monkeypatch.setattr(
-            agent.session_store,
-            "get_events",
-            lambda name: (_ for _ in ()).throw(OSError("history unavailable")),
+            beside,
+            "_read_events",
+            lambda reader, name: (_ for _ in ()).throw(OSError("history unavailable")),
         )
         with pytest.raises(OSError):
             await agent.inject_input("continue-original", branch_view={1: 1})
@@ -1249,9 +1250,7 @@ async def test_persist_failure_keeps_live_agent_on_current_branch(
         def boom(*_args, **_kwargs):
             raise OSError("cannot persist branch view")
 
-        monkeypatch.setattr(
-            "kohakuterrarium.core.conversation.continuation.persist_branch_view", boom
-        )
+        monkeypatch.setattr(history_messages, "persist_branch_view", boom)
         with pytest.raises(OSError):
             await agent.inject_input("continue-original", branch_view={1: 1})
         assert _snapshot(agent, provider)["conv"] == before["conv"]

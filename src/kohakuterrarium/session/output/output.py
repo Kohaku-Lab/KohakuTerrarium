@@ -501,6 +501,10 @@ class SessionOutput(
             if messages is None:
                 events = self._store.get_events(self._event_key_prefix)
                 messages = replay_conversation(events, include_metadata=True)
+            sequence_of = getattr(self._store, "content_sequence", None)
+            sequence = (
+                sequence_of(self._event_key_prefix) if callable(sequence_of) else None
+            )
             try:
                 last_event_id = self._store.max_event_id(self._event_key_prefix)
             except AttributeError:
@@ -512,12 +516,14 @@ class SessionOutput(
                         last_event_id = eid
             saver = getattr(self._store, "save_branch_snapshot", None)
             if callable(saver):
+                position = {} if sequence is None else {"sequence": sequence}
                 saver(
                     self._event_key_prefix,
                     messages,
                     branch=branch_tag,
                     watermark=last_event_id,
                     compact_state=saved_compact_state,
+                    **position,
                 )
             else:
                 self._store.save_conversation(self._event_key_prefix, messages)

@@ -49,7 +49,7 @@ curl http://你的區網IP:8001/api/auth/capabilities
 # → connection refused（桌面從未綁到區網）
 ```
 
-如果以後你要開始跑 `kt serve --host 0.0.0.0`,跳到 Level 1。
+如果以後你要開始跑 `kt serve start --host 0.0.0.0`,跳到 Level 1。
 
 ---
 
@@ -330,18 +330,17 @@ kt admin users list
 目前沒有「重設」動詞，管理員透過 API 重新發:
 
 ```bash
-# kt admin 暫時沒有 password-reset；管理員先用自己的工作階段
-# 直接用 auth API:
+# 管理員用自己的工作階段直接呼叫 auth API：
 curl -X PATCH http://localhost:8001/api/auth/users/2 \
   -H "Authorization: Bearer $HOST" \
   -H "X-Admin-Token: $ADMIN" \
   -c admin-cookies.txt \
   -b admin-cookies.txt \
   -d '{"is_active": false}'
-# 然後刪除 + 重建,或等未來的 kt admin users reset-password。
+# 然後刪除並重建該使用者（kt admin users delete / add）。
 ```
 
-`kt admin users reset-password` 在路線圖上。
+`kt admin users reset-password` 在路線圖上。 <!-- kt-docs: skip: not implemented yet -->
 
 ---
 
@@ -461,10 +460,9 @@ curl http://你的主機:8001/api/auth/capabilities
 
 ## 接下來
 
-- Vue 前端的認證 UI 還沒出（路線圖
-  [Phase H–K](../../../plans/1.5.0-roadmap/03-frontend-backend-connection/README.md)）。
-  在那之前你用 `curl` + cookies,或者 `Authorization: Bearer` 配 API 權杖。
-  後端已穩定可用。
+- Web UI 支援以上每一層：伺服器要求時，它會請你登入或輸入管理員權杖；
+  各主機的權杖則存在主機清單裡。腳本可以用 `curl` + cookies，
+  或者 `Authorization: Bearer` 配 API 權杖。
 - 跨主機工作階段匯入 / 匯出、密碼重設、2FA，都推到 1.6+。
 
 架構 / 威脅模型 / 為什麼這麼設計的閱讀,參見

@@ -15,7 +15,7 @@ import httpx
 AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
-from kohakuterrarium.errors import ResponseStreamError
+from kohakuterrarium.errors import LLMNotConfiguredError, ResponseStreamError
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -25,7 +25,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
-from kohakuterrarium.llm.codex.auth import CodexTokens, oauth_login, refresh_tokens
+from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.codex.effort import wire_effort
 from kohakuterrarium.llm.codex.format import (
     extract_instructions,
@@ -63,6 +63,8 @@ from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+SIGN_IN_HINT = "Sign in with 'kt login codex' or in the web UI's settings."
 
 
 class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
@@ -127,12 +129,23 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         """``(base_url, api_key)`` for image requests; both ``None`` on the ChatGPT login."""
         return self._base_url, self._api_key
 
+    def check_credentials(self) -> None:
+        """Raise :class:`LLMNotConfiguredError` when nobody is signed in."""
+        if not self._api_key and CodexTokens.load() is None:
+            raise LLMNotConfiguredError(f"Not signed in to Codex. {SIGN_IN_HINT}")
+
     async def ensure_authenticated(self) -> None:
-        """Build the client from an API key or a valid OAuth token set."""
+        """Build the client from an API key or a valid OAuth token set.
+
+        Raises:
+            LLMNotConfiguredError: Nobody is signed in, or the sign-in ran out
+                and could not be renewed. Only an explicit login signs in.
+        """
         if self._api_key:
             self._rebuild_client()
             return
 
+        self.check_credentials()
         self._tokens = CodexTokens.load()
 
         if self._tokens and self._tokens.is_expired():
@@ -141,9 +154,10 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             except Exception as e:
                 logger.warning("Token refresh failed", error=str(e))
                 self._tokens = None
-
-        if not self._tokens:
-            self._tokens = await oauth_login()
+                raise LLMNotConfiguredError(
+                    f"The Codex sign-in has expired and could not be renewed ({e}). "
+                    f"{SIGN_IN_HINT}"
+                ) from e
 
         self._rebuild_client()
 

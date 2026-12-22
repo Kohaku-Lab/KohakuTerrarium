@@ -719,5 +719,5 @@ await agent.stop()
 - 參考：[cli](cli.md)、[http](http.md)、
   [設定檔](configuration.md)、[內建模組](builtins.md)、
   [外掛 hook](plugin-hooks.md)。
-- 可執行腳本：[`examples/code/`](../../../examples/code/)，
+- 可執行腳本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)，
   `batch_grading.py` 是批次模式的標準範例。

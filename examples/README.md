@@ -24,7 +24,7 @@ kt run examples/agent-apps/<name>
 Multi-agent configurations demonstrating creature coordination.
 
 ```bash
-kt run examples/terrariums/<name>
+kt run examples/terrariums/<name> --mode tui
 ```
 
 | Terrarium | Topology | Creatures |

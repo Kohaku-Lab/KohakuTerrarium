@@ -10,7 +10,7 @@ patterns dilutes the catalog.
 | `pair_programming` | driver / navigator, asymmetric wiring | `@kt-biome/terrariums/swe_team` |
 | `auto_research` | ideate → code → run → analyze pipeline | `@kt-biome/terrariums/deep_research` |
 
-Run one with `kt run examples/terrariums/<name>/`.
+Run one with `kt run examples/terrariums/<name>/ --mode tui`.
 
 Their role prompts predate the 3.0 prompt contract, so they still hand-write
 channel topology that the framework now injects live from the running graph.

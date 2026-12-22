@@ -17,10 +17,12 @@ from kohakuterrarium.llm.presets.store import preset_from_data, set_remote_prese
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import (
     agent_command_inventory,
     agent_execute_command,
@@ -34,6 +36,7 @@ from kohakuterrarium.terrarium.service.service import (
     _normalize_command_args,
     creature_to_info,
 )
+from kohakuterrarium.terrarium.session.autosession import end_failed_session
 from kohakuterrarium.terrarium.service.wire import (
     pack_channel_info,
     pack_connection_result,
@@ -132,6 +135,29 @@ class TerrariumRuntimeAdapter:
             return self._engine.get_creature(creature_id)
         except KeyError:
             raise _NotHostedHere(creature_id) from None
+
+    async def _attach_then_start(self, creature: Creature, start: bool) -> None:
+        """Give an added creature its session, then start it; undo the add on failure."""
+        try:
+            await self._session_attacher.attach(creature.creature_id)
+            store = self._engine._session_stores.get(creature.graph_id)
+            if store is not None:
+                await self._engine.attach_session(creature.graph_id, store)
+            if start:
+                await self._engine.start(creature.creature_id)
+        except BaseException:
+            self._session_attacher.detach(creature.creature_id)
+            if creature.creature_id in self._engine:
+                await self._engine.remove_creature(creature.creature_id, split=False)
+            names = [record_key(creature)]
+            if await end_failed_session(
+                self._engine,
+                creature.graph_id,
+                [creature.created_session or ""],
+                names,
+            ):
+                await self._session_attacher.withdraw(creature.graph_id, names)
+            raise
 
     async def _prewarm_identity(self, config: Any) -> None:
         """Best-effort preload remote profiles and credentials for LLM creation."""
@@ -309,30 +335,36 @@ class TerrariumRuntimeAdapter:
                 graph_id = str(msg.body.get("graph_id") or "")
                 if not graph_id:
                     raise ValueError("graph_id is required")
+                names = [
+                    record_key(creature)
+                    for creature in self._engine.list_creatures()
+                    if creature.graph_id == graph_id
+                ]
+                attacher = self._session_attacher
                 await discard_recipe_graph_shielded(
                     self._engine,
                     graph_id,
                     before_store_close=(
-                        lambda: (
-                            self._session_attacher.discard_graph(graph_id)
-                            if self._session_attacher is not None
-                            else None
-                        )
+                        lambda: attacher and attacher.discard_graph(graph_id)
                     ),
                 )
+                if attacher is not None:
+                    await attacher.withdraw(graph_id, names)
                 return {}
             case "add_creature":
                 config = unpack_creature_build_input(msg.body["config"])
                 # LLM construction needs remote profiles and credentials already cached.
                 if self._identity_cache is not None:
                     await self._prewarm_identity(config)
+                # With a session, the start waits until the store records it.
+                start = bool(msg.body.get("start", True))
                 creature = await self._engine.add_creature(
                     config,
                     graph=msg.body.get("graph_id"),
                     creature_id=msg.body.get("creature_id"),
                     llm=msg.body.get("llm"),
                     pwd=msg.body.get("pwd"),
-                    start=msg.body.get("start", True),
+                    start=start and self._session_attacher is None,
                     is_privileged=msg.body.get("is_privileged", False),
                     parent_creature_id=msg.body.get("parent_creature_id"),
                     # Studio display names override the packaged config name.
@@ -346,10 +378,7 @@ class TerrariumRuntimeAdapter:
                 )
                 # The tee keeps worker persistence and the controller mirror consistent.
                 if self._session_attacher is not None:
-                    self._session_attacher.attach(creature.creature_id)
-                    store = self._engine._session_stores.get(creature.graph_id)
-                    if store is not None:
-                        await self._engine.attach_session(creature.graph_id, store)
+                    await self._attach_then_start(creature, start)
                 if msg.body.get("enroll"):
                     await self._engine.enroll_members(creature.graph_id)
                 return {"creature_info": pack_creature_info(creature_to_info(creature))}

@@ -9,8 +9,6 @@ import time
 import httpx
 
 from kohakuterrarium.cli.serve import (
-    LOG_PATH,
-    RUN_DIR,
     _apply_host_layered_config,
     _current_runtime,
     _is_pid_alive,
@@ -20,7 +18,9 @@ from kohakuterrarium.cli.serve import (
     _spawn_server_process,
     _wait_until_bound,
     _write_started_state,
+    log_path,
 )
+from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 # a server started on demand (``kt-ui --daemon``, ``kt-ui attach``) stops this long after its
@@ -61,8 +61,8 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
     version it runs (to tell a server older than this install). Raises RuntimeError when it
     could not start. Two callers at once start one server (a lock in the run directory).
     """
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    lock = FileLock(RUN_DIR / "start.lock")
+    server_run_dir().mkdir(parents=True, exist_ok=True)
+    lock = FileLock(server_run_dir() / "start.lock")
     deadline = time.time() + 90
     while True:
         try:
@@ -93,7 +93,7 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         status = _wait_until_bound(pid, timeout=60.0)
         if status == "dead":
             _remove_runtime_files()
-            raise RuntimeError(f"the KT server did not start (log: {LOG_PATH})")
+            raise RuntimeError(f"the KT server did not start (log: {log_path()})")
         found = _running(_load_state())
         if not found["url"]:
             found["url"] = _loopback(f"http://{args.host}:{args.port}")
@@ -104,7 +104,7 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
             if not _is_pid_alive(pid):
                 break
             time.sleep(0.5)
-        raise RuntimeError(f"the KT server is not answering (log: {LOG_PATH})")
+        raise RuntimeError(f"the KT server is not answering (log: {log_path()})")
     finally:
         lock.release()
 

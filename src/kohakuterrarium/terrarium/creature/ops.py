@@ -497,7 +497,7 @@ def wire_creature_on_engine(
     if creature_id == "root":
         graph = engine.get_graph(graph_id)
         privileged: list = []
-        for cid in sorted(graph.creature_ids):
+        for cid in graph.creature_ids:
             try:
                 c = engine.get_creature(cid)
             except KeyError:
@@ -873,13 +873,13 @@ def _creatures_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
 
     With multiple privileged creatures possible (post-merge, post-hot-plug),
     pick the one with ``creature_id == "root"`` first, then ``name == "root"``,
-    then the lowest-sorted privileged id.  Mirrors the legacy graph-editor
-    shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
+    then the first privileged creature of the graph.  Mirrors the legacy
+    graph-editor shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
     """
     creatures: list[dict[str, Any]] = []
     privileged_ids: list[str] = []
     raw: list[tuple[str, Any]] = []
-    for creature_id in sorted(graph.creature_ids):
+    for creature_id in graph.creature_ids:
         try:
             creature = engine.get_creature(creature_id)
         except KeyError:

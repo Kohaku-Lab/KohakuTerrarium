@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.history.message_history import (
     apply_prepared_branch_view,
+    indexed_live_path,
     reload_conversation_under_branch_view,
 )
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
@@ -208,7 +209,14 @@ def _require_history_switch_available(agent: Any) -> None:
             "Cannot continue a selected branch while history is mutating",
             code="turn_active",
         )
-    agent._ensure_history_mutation_idle()
+    require_switch_admissible(agent)
+
+
+def require_switch_admissible(
+    agent: Any, *, tolerate_queued_input: bool = False
+) -> None:
+    """Refuse a branch switch for input unless the agent is idle and running."""
+    agent._ensure_history_mutation_idle(tolerate_queued_input=tolerate_queued_input)
     if getattr(agent, "_running", True) is False:
         raise AgentNotRunningError(
             f"Agent {getattr(getattr(agent, 'config', None), 'name', '')!r} is not running — "
@@ -266,46 +274,57 @@ async def select_branch(
     return sum(message.role != "system" for message in candidate.get_messages())
 
 
+def _requested_path(agent: Any, view: dict[int, int]) -> dict[int, int]:
+    """The live path ``view`` asks for, from the event digest or the log's fields."""
+    store, namespace = agent.session_store, agent.config.name
+    try:
+        path = indexed_live_path(store, namespace, view)
+        if path is None:
+            path = resolve_live_path(
+                store.get_event_fields(namespace, _BRANCH_FIELDS), view
+            )
+    except InvalidBranchViewError as exc:
+        raise ValueError(str(exc)) from exc
+    return path
+
+
+async def _continue_path(agent: Any, event: Any, view: dict[int, int]) -> None:
+    """Make ``view`` the live history of ``agent`` when it is another one."""
+    current = live_branch_path(agent)
+    store, namespace = agent.session_store, agent.config.name
+    if getattr(agent, "_running", True) is False or _history_mutation_in_flight(agent):
+        _require_history_switch_available(agent)
+    if view == current and load_persisted_branch_view(store, namespace) == current:
+        return
+    path = _requested_path(agent, view)
+    if path == current:
+        persist_branch_view(store, namespace, path)
+        return
+    _require_history_switch_available(agent)
+    await agent._switch_to_branch(path)
+    # Anything that arrived during the switch was sent after this event.
+    if len(agent._event_inbox):
+        event.context["insert_front"] = True
+
+
 async def continue_on_branch(
     agent: Any, event: Any, view: dict[int, int], *, capture: Any = None
 ) -> bool:
-    """Select a persisted subtree when needed, then enqueue the user event."""
-    current = live_branch_path(agent)
+    """Select a persisted subtree when needed, then enqueue the user event.
+
+    An event sent while another one switches waits for that switch.
+    """
     store = getattr(agent, "session_store", None)
-    namespace = getattr(getattr(agent, "config", None), "name", "") or ""
     if store is None:
-        same = all(current.get(turn) == branch for turn, branch in view.items())
-        if not same:
+        current = live_branch_path(agent)
+        if any(current.get(turn) != branch for turn, branch in view.items()):
             raise ConflictError(
                 "Cannot continue a selected branch without a session store"
             )
         if _history_mutation_in_flight(agent):
             _require_history_switch_available(agent)
         return await _submit_event(agent, event, capture)
-    if getattr(agent, "_running", True) is False or _history_mutation_in_flight(agent):
-        _require_history_switch_available(agent)
-    if (
-        current
-        and view == current
-        and load_persisted_branch_view(store, namespace) == current
-    ):
-        persist_branch_view(store, namespace, current)
-        return await _submit_event(agent, event, capture)
-    try:
-        resolved = resolve_live_path(
-            store.get_event_fields(agent.config.name, _BRANCH_FIELDS), view
-        )
-    except InvalidBranchViewError as exc:
-        raise ValueError(str(exc)) from exc
-    same = resolved == current
-    if not same:
-        _require_history_switch_available(agent)
-        events = list(store.get_events(agent.config.name))
-        prepared = agent._reload_conversation_under_branch_view(
-            resolved, events=events, apply=False
-        )
-        persist_branch_view(store, namespace, resolved)
-        apply_prepared_branch_view(agent, prepared)
-        return await _submit_event(agent, event, capture)
-    persist_branch_view(store, namespace, resolved)
+    async with agent._branch_send_lock:
+        await _continue_path(agent, event, view)
+    # Nothing may suspend between the switch and the event reaching the inbox.
     return await _submit_event(agent, event, capture)

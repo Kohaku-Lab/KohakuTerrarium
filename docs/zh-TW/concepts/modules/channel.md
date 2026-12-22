@@ -90,7 +90,7 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 
 同一個 terrarium 可以自由混用兩者。見
 [terrarium](../multi-agent/terrarium.md) 與
-[guides/terrariums](../../guides/terrariums.md#output-wiring)。
+[guides/terrariums](../../guides/terrariums.md#輸出接線)。
 
 ## 不要被它框住
 

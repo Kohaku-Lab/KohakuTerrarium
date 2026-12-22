@@ -49,7 +49,7 @@ tags:
 
 執行期預算由統一的 `budget` 外掛執行，並透過 `plugins[].options` 設定 `turn_budget`、`tool_call_budget` 以及可選的 `walltime_budget`。自動壓縮另外透過 `auto-compact` 外掛包啟用（它展開為 `compact.auto`）。舊式共享 iteration budget 在派生時解析：`budget_allocation` 優先，否則 `budget_inherit: true` 會在存在父級預算時複用同一個預算物件。
 
-內建子代理（位於 `kt-biome` + framework）：`worker`、`plan`、`explore`、`critic`、`response`、`research`、`summarize`、`memory_read`、`memory_write`、`coordinator`。
+內建的任務型子代理：`explore` 與 `critic`；`fork` 預設啟用，從父代理上下文的快照開始。服務型 preset：`response`、`summarize`、`memory_read`、`memory_write`。
 
 ## 因此你可以做什麼
 

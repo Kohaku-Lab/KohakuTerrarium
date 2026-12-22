@@ -130,14 +130,15 @@ class LoopWatchdog:
             beat = self._beat
             late = time.perf_counter() - beat - self._period
             if stalled_since is not None and beat != stalled_since:
+                # Taken before logging: the loop may end another stall meanwhile.
+                ended, self._missed = self._missed, 0.0
                 if logged:
                     logger.warning(
-                        "Event loop responds again",
-                        stalled_ms=round(self._missed * 1000),
+                        "Event loop responds again", stalled_ms=round(ended * 1000)
                     )
                 else:
                     self._unlogged += 1
-                stalled_since, logged, self._missed = None, False, 0.0
+                stalled_since, logged = None, False
             if late > self._settings.threshold:
                 stalled_since = beat
                 logged |= self._report(late, running=True)

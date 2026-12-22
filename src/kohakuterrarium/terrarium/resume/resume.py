@@ -53,6 +53,7 @@ from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
 )
+from kohakuterrarium.terrarium.session.autosession import sweep_session_dir
 from kohakuterrarium.terrarium.resume.workspace_move import (
     preview_workspace_move,
     settle_saved_move,
@@ -189,6 +190,7 @@ async def resume_into_engine(
         raise ValueError("Resume io must be 'none' or 'headless'")
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
+    await asyncio.to_thread(sweep_session_dir, engine)
     path = _resolve_store_path(store)
     path = await asyncio.to_thread(resolve_resume_path, path)
     active = active_resume_graph(engine, path)
@@ -430,6 +432,7 @@ async def _resume_agent_into_engine(
             workspace_publish_started = True
             store.meta["pwd"] = effective_pwd
         workspace_publish_started = True
+        await _checkpoint.save_beside(engine, creature.graph_id)
         if not await _checkpoint.checkpoint(engine, creature.graph_id):
             raise SessionNotResumableError(
                 "Workspace resume checkpoint did not persist a valid graph manifest"
@@ -635,6 +638,7 @@ async def _resume_terrarium_body(
             store.meta["pwd"] = pwd
         if sid in engine._topology.graphs:
             workspace_publish_started = True
+            await _checkpoint.save_beside(engine, sid)
             if not await _checkpoint.checkpoint(engine, sid):
                 raise SessionNotResumableError(
                     "Workspace resume checkpoint did not persist a valid graph manifest"

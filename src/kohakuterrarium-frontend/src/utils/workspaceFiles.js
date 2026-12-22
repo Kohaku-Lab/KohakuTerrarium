@@ -26,7 +26,8 @@ async function toFileError(error) {
     }
   }
   const detail = typeof body?.detail === "string" ? body.detail : error?.message
-  return new WorkspaceFileError(typeof body?.code === "string" ? body.code : "failed", detail)
+  const code = body?.code ?? body?.detail?.error
+  return new WorkspaceFileError(typeof code === "string" ? code : "failed", detail)
 }
 
 function query(scope, path) {
@@ -81,6 +82,7 @@ const MESSAGE_KEYS = {
   missing: "chat.file.missing",
   directory: "chat.file.directory",
   denied: "chat.file.denied",
+  host_path_refused: "chat.file.denied",
   too_large: "chat.file.tooLarge",
   binary: "chat.file.binary",
   not_image: "chat.file.notImage",

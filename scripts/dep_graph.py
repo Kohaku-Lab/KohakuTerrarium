@@ -45,7 +45,6 @@ DIST_TO_TOP = {
     "python-dotenv": "dotenv",
     "gitpython": "git",
     "uvicorn": "uvicorn",
-    "pymupdf": "fitz",
     "pywebview": "webview",
     "pywinpty": "winpty",
     "discord.py": "discord",

@@ -155,7 +155,7 @@ def session_pwd(runtime, session_id: str) -> str | None:
     for graph in engine.list_graphs():
         if graph.graph_id != session_id:
             continue
-        for creature_id in sorted(graph.creature_ids):
+        for creature_id in graph.creature_ids:
             build_pwd = getattr(engine.get_creature(creature_id), "build_pwd", "")
             if build_pwd:
                 return build_pwd

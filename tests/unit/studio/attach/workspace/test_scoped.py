@@ -125,6 +125,23 @@ class TestRefusals:
     async def test_outside(self, world, path):
         assert await code_of(world, path) == "outside"
 
+    async def test_the_callers_check_sees_the_resolved_path_first(self, world):
+        class Refused(Exception):
+            pass
+
+        def check(path):
+            seen.append(path)
+            if path.parent.name == "src":
+                raise Refused
+
+        for read in (scoped.read_file, scoped.read_file_raw):
+            for name in ("報告/../src/a b.py", "src/missing.py"):
+                seen = []
+                with pytest.raises(Refused):
+                    await read(world.engine, "g1", "alice", name, check=check)
+                assert seen == [(world.root / name).resolve()]
+            assert await read(world.engine, "g1", "alice", "page.html", check=check)
+
     async def test_absolute_outside_and_name_prefix_sibling(self, world):
         assert await code_of(world, str(world.other / "key.txt")) == "outside"
         assert await code_of(world, "~/.ssh/id_rsa") == "outside"

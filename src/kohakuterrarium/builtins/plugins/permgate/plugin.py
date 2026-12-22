@@ -18,6 +18,9 @@ from kohakuterrarium.modules.plugin.base import (
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Call bookkeeping the framework adds beside the tool's own arguments.
 _FRAMEWORK_KEYS = frozenset({"_tool_call_id"})
@@ -133,6 +136,14 @@ class PermGatePlugin(BasePlugin):
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+        host = context.host_agent
+        if host is not None and getattr(host, "output_router", None) is None:
+            logger.warning(
+                "permgate has nobody to ask here, so it refuses every tool it "
+                "gates; set it on the parent, whose permgate also asks for its "
+                "sub-agents",
+                agent_name=context.agent_name,
+            )
 
     def _gates_tool(self, tool_name: str) -> bool:
         """Return whether a tool requires interactive approval."""

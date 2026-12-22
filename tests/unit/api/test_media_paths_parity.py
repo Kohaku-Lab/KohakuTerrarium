@@ -26,6 +26,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.app import kt_error_handler
 from kohakuterrarium.api.routes.attach import files as attach_files_mod
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import KTError
 
 # Host-unchanged names -> the wire form the backend's ``quote(..., safe='/')``
@@ -90,14 +91,13 @@ def backend(tmp_path_factory):
     app.add_exception_handler(KTError, kt_error_handler)
 
     seen: list[str] = []
-    original_session_dir = art_mod.persistence_store._session_dir
     original_resolve = art_mod.resolve_artifact_file
 
     def spy(artifacts, filepath):
         seen.append(filepath)
         return original_resolve(artifacts, filepath)
 
-    art_mod.persistence_store._session_dir = lambda: tmp
+    app.dependency_overrides[get_session_folders] = lambda: SessionFolders(tmp)
     art_mod.resolve_artifact_file = spy
 
     server = uvicorn.Server(
@@ -116,7 +116,6 @@ def backend(tmp_path_factory):
     finally:
         server.should_exit = True
         thread.join(timeout=10)
-        art_mod.persistence_store._session_dir = original_session_dir
         art_mod.resolve_artifact_file = original_resolve
 
 

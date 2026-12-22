@@ -231,6 +231,19 @@ class Message:
     metadata: dict[str, Any] = field(default_factory=dict)
     extra_fields: dict[str, Any] = field(default_factory=dict)
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> "Message":
+        """A detached copy; plain-text messages copy without a generic object walk."""
+        result = object.__new__(type(self))
+        memo[id(self)] = result
+        result.__dict__.update(
+            (
+                name,
+                value if value is None or type(value) is str else deepcopy(value, memo),
+            )
+            for name, value in self.__dict__.items()
+        )
+        return result
+
     def to_dict(self) -> dict[str, Any]:
         """Convert to OpenAI API format dict."""
         result: dict[str, Any] = {"role": self.role}

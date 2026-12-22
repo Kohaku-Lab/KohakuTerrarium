@@ -26,7 +26,7 @@ def _app(*routers) -> FastAPI:
 
 class TestPersistenceSaved:
     def test_disk_usage(self, monkeypatch):
-        monkeypatch.setattr(saved_mod, "disk_usage", lambda: {"total_bytes": 1024})
+        monkeypatch.setattr(saved_mod, "disk_usage", lambda _dir: {"total_bytes": 1024})
         client = TestClient(_app(saved_mod.router))
         resp = client.get("/saved/disk-usage")
         assert resp.status_code == 200
@@ -36,7 +36,7 @@ class TestPersistenceSaved:
         # Route now delegates to ``_stats_via_index`` which reads the
         # sidecar — stub it so the route plumbing is exercised in
         # isolation from KohakuVault.
-        monkeypatch.setattr(saved_mod, "_stats_via_index", lambda: {"count": 5})
+        monkeypatch.setattr(saved_mod, "_stats_via_index", lambda _dir: {"count": 5})
         client = TestClient(_app(saved_mod.router))
         resp = client.get("/saved/stats")
         assert resp.status_code == 200
@@ -149,7 +149,7 @@ class TestPersistenceSaved:
         monkeypatch.setattr(
             saved_mod,
             "delete_session_files",
-            lambda n: [Path("/x/s.kohakutr"), Path("/x/s.kohakutr.v2")],
+            lambda n, _dir: [Path("/x/s.kohakutr"), Path("/x/s.kohakutr.v2")],
         )
         client = TestClient(_app(saved_mod.router))
         resp = client.delete("/saved/foo")
@@ -158,13 +158,13 @@ class TestPersistenceSaved:
         assert "s.kohakutr" in body["files"]
 
     def test_delete_missing(self, monkeypatch):
-        monkeypatch.setattr(saved_mod, "delete_session_files", lambda n: [])
+        monkeypatch.setattr(saved_mod, "delete_session_files", lambda n, _dir: [])
         client = TestClient(_app(saved_mod.router))
         resp = client.delete("/saved/ghost")
         assert resp.status_code == 404
 
     def test_delete_http_exception_propagates(self, monkeypatch):
-        def boom(n):
+        def boom(n, _dir):
             raise HTTPException(404, "not allowed")
 
         monkeypatch.setattr(saved_mod, "delete_session_files", boom)
@@ -173,7 +173,7 @@ class TestPersistenceSaved:
         assert resp.status_code == 404
 
     def test_delete_internal_error_500(self, monkeypatch):
-        def boom(n):
+        def boom(n, _dir):
             raise RuntimeError("io error")
 
         monkeypatch.setattr(saved_mod, "delete_session_files", boom)
