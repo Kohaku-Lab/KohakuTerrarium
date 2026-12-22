@@ -10,6 +10,7 @@ import gc
 import os
 import time
 from contextlib import ExitStack
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -83,15 +84,15 @@ def _empty_disk_usage(session_dir: Path) -> dict[str, Any]:
     }
 
 
-def disk_usage() -> dict[str, Any]:
-    """Return session and retained-artifact byte usage separately.
+def disk_usage(session_dir: Path | None = None) -> dict[str, Any]:
+    """Return session and retained-artifact byte usage of one session folder.
 
     Session bytes include SQLite ``-wal`` and ``-shm`` sidecars without opening
     any database. Artifact bytes include every direct ``*.artifacts`` directory,
     including media intentionally retained after its session was deleted.
     Timestamps come from canonical session files only.
     """
-    session_dir = _session_dir()
+    session_dir = _session_dir() if session_dir is None else session_dir
     if not session_dir.exists():
         return _empty_disk_usage(session_dir)
 
@@ -328,7 +329,9 @@ def _enroll_delete_targets(stack: ExitStack, targets: list[Path]) -> None:
         stack.callback(lease.finish, source_released=True)
 
 
-def delete_session_files(session_name: str) -> list[Path]:
+def delete_session_files(
+    session_name: str, session_dir: Path | None = None
+) -> list[Path]:
     """Delete a session file family and return the removed paths.
 
     Legacy raw stems use fuzzy resolution. An empty result means no matching
@@ -337,11 +340,15 @@ def delete_session_files(session_name: str) -> list[Path]:
     canonical source identities; writer/Drive locks protect listed targets without
     adding file-symlink referents. Mutation and index cleanup retain original targets.
     """
-    targets = all_versions_for_session_default(session_name)
+    versions, resolve = all_versions_for_session_default, resolve_session_path_default
+    if session_dir is not None:
+        versions = partial(all_versions_for_session, session_dir=session_dir)
+        resolve = partial(resolve_session_path, session_dir=session_dir)
+    targets = versions(session_name)
     if not targets:
-        resolved = resolve_session_path_default(session_name)
+        resolved = resolve(session_name)
         if resolved is not None:
-            targets = all_versions_for_session_default(normalize_session_stem(resolved))
+            targets = versions(normalize_session_stem(resolved))
             if not targets:
                 targets = [resolved]
 
@@ -366,20 +373,22 @@ def delete_session_files(session_name: str) -> list[Path]:
         detached = detach_file_family(family)
         deleted = remove_detached_family(detached, _unlink_with_retry)
 
-    _purge_index_entries(targets)
+    _purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
     return deleted
 
 
-def _purge_index_entries(deleted_paths: list[Path]) -> None:
+def _purge_index_entries(
+    deleted_paths: list[Path], session_dir: Path | None = None
+) -> None:
     """Best-effort removal of deleted filenames from the session index.
 
     Index failure cannot undo file deletion; reconciliation later removes any
     stale entries left behind.
     """
     try:
-        session_dir = _session_dir()
+        session_dir = _session_dir() if session_dir is None else session_dir
         index = get_session_index_default(session_dir)
         for path in deleted_paths:
             index.delete(path.name)

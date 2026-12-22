@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import store as store_mod
+from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.utils.drive_migration_lock import drive_migration_guard
 
@@ -179,6 +180,22 @@ class TestDiskUsageListingErrors:
         other.mkdir()
         assert store_mod.resolve_session_path_in("alice", tmp_path) == path
         assert store_mod.resolve_session_path_in("alice", other) is None
+
+    def test_delete_and_usage_of_an_explicit_directory(self, tmp_path, monkeypatch):
+        default, other = tmp_path / "default", tmp_path / "other"
+        for folder in (default, other):
+            folder.mkdir()
+            _closed_store(folder, "alice")
+        monkeypatch.setattr(store_mod, "_SESSION_DIR", default)
+        index = get_session_index_default(other)
+        assert [row["name"] for row in index.iter_entries()] == ["alice"]
+        # A part of the name finds the session in that directory only.
+        assert store_mod.delete_session_files("ali", other)
+        assert not (other / "alice.kohakutr").exists()
+        assert (default / "alice.kohakutr").exists()
+        assert list(index.iter_entries()) == []
+        assert store_mod.disk_usage(other)["count"] == 0
+        assert store_mod.disk_usage()["count"] == 1
 
 
 class TestSessionTargetsAndHistory:

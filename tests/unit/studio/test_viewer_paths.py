@@ -16,6 +16,7 @@ contract under test:
 
 import errno
 import os
+from functools import partial
 
 import pytest
 
@@ -140,6 +141,13 @@ class TestResolveSessionPath:
         (tmp_path / "my-alice-run.kohakutr").write_bytes(b"x")
         resolved = p.resolve_session_path("alice", tmp_path)
         assert resolved.name == "my-alice-run.kohakutr"
+
+    def test_exact_lookup_takes_no_part_of_a_name(self, tmp_path):
+        path = tmp_path / "alice-in-wonderland.kohakutr"
+        path.write_bytes(b"x")
+        find = partial(p.resolve_session_path, session_dir=tmp_path, partial=False)
+        assert find("wonderland") is None
+        assert find("alice-in-wonderland") == path
 
     def test_ambiguous_fuzzy_returns_none(self, tmp_path):
         (tmp_path / "alice-one.kohakutr").write_bytes(b"x")
