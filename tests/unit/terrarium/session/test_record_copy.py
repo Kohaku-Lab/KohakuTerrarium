@@ -142,6 +142,20 @@ class TestAnyRecord:
         _copy(src, dst, ["alice"])
         assert dst.shells["shell:alice:v1"]["at"] == "newer"
 
+    def test_rows_changed_while_the_copy_runs_arrive_as_they_are_last(self, stores):
+        src, dst = stores
+        src.append_event("alice", "note", {"n": 1})
+        src.shells["shell:shared"] = {"at": "early"}
+        src.shells["shell:alice:v1"] = {"at": "early"}
+        copy = RecordCopy(src, dst)
+        for _ in copy.warm():
+            pass
+        src.shells["shell:shared"] = {"at": "late"}
+        src.shells["shell:alice:v1"] = {"at": "late"}
+        copy.finish(["alice"], {}, duplicate=False)
+        assert dst.shells["shell:shared"]["at"] == "late"
+        assert dst.shells["shell:alice:v1"]["at"] == "late"
+
 
 class TestRenamedAgent:
     def test_every_key_shape_moves_to_the_new_name(self, stores):

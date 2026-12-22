@@ -478,9 +478,12 @@ def _move_rows(
 def _warm_tables(
     src: SessionStore, dst: SessionStore, renames: Mapping[str, str]
 ) -> Iterator[None]:
-    """Copy the rows whose key ``dst`` does not use."""
+    """Copy the agents' rows whose key ``dst`` does not use.
+
+    A row no agent owns may still change, and only fills a gap at the end.
+    """
     for table, moves in _table_moves(src, dst, renames, ()):
-        keys = list(moves)
+        keys = [key for key, (_, name, _) in moves.items() if name]
         for start in range(0, len(keys), READ_CHUNK):
             _move_rows(src, dst, table, moves, keys[start : start + READ_CHUNK])
             yield
