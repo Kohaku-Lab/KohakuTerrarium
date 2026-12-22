@@ -30,6 +30,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |
 | `config_edit.py` | Providers, models, MCP servers and goals: add, edit, delete; `/login` |
 | `sessions.py` | `/resume` picker, `/rename`, `/export` |
+| `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands, interrupts |

@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.page_settings import estimate
+from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
@@ -114,6 +115,8 @@ class KtuiShell(ShellInput):
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         self.attention = Attention(self)
+        # what was typed in earlier runs, by the creature ktui starts on
+        self.history: PromptHistory | None = None
         self.composer: Node | None = None
         self.footer: Node | None = None
         self.active: Node | None = None
@@ -310,6 +313,7 @@ class KtuiShell(ShellInput):
 
     def _mount(self) -> None:
         app = self.app
+        self.history = PromptHistory(self.focused.creature.name)
         self.composer = app.bottom.add(
             Composer(
                 placeholder="message · / commands · @ files and agents · ? keys",
@@ -318,6 +322,7 @@ class KtuiShell(ShellInput):
                 triggers=["@"],
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
+                history=self.history.load(),
                 modes=[{"prefix": "!", "label": "shell command"}],
             )
         )

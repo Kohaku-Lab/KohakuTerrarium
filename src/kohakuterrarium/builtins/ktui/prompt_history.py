@@ -1,0 +1,76 @@
+"""What was typed at a creature's prompt, kept across runs for ↑ and ctrl+r.
+
+One JSON string per line in ``history/ktui-<creature>.jsonl`` in KT's config directory. Runs
+of the same creature append to the same file; reading it cuts it back to the newest entries.
+"""
+
+import json
+import os
+import re
+from pathlib import Path
+
+from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+KEPT = 500
+# leaving is not something to bring back with ↑
+NOT_KEPT = ("/exit", "/quit", "/q")
+
+
+class PromptHistory:
+    """The entries of one creature's file; without a readable file, an empty history."""
+
+    def __init__(self, creature: str, root: Path | None = None):
+        name = re.sub(r"[^\w.-]+", "_", creature) or "creature"
+        self.path = (root or config_dir() / "history") / f"ktui-{name}.jsonl"
+        self._last: str | None = None
+
+    def load(self) -> list[str]:
+        """The newest entries, oldest first."""
+        try:
+            lines = self.path.read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError) as exc:
+            logger.warning(
+                "ktui history unreadable", path=str(self.path), error=str(exc)
+            )
+            return []
+        entries = [e for e in map(_entry, lines) if e][-KEPT:]
+        if len(lines) > 2 * KEPT:
+            self._rewrite(entries)
+        self._last = entries[-1] if entries else None
+        return entries
+
+    def add(self, text: str) -> None:
+        """Appends what was submitted; a repeat of the last entry is not kept twice."""
+        if not text.strip() or text == self._last or text.strip() in NOT_KEPT:
+            return
+        self._last = text
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(text, ensure_ascii=False) + "\n")
+        except (OSError, ValueError) as exc:
+            logger.warning(
+                "ktui history not saved", path=str(self.path), error=str(exc)
+            )
+
+    def _rewrite(self, entries: list[str]) -> None:
+        tmp = self.path.with_suffix(".tmp")
+        try:
+            body = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
+            tmp.write_text(body, encoding="utf-8")
+            os.replace(tmp, self.path)
+        except (OSError, ValueError) as exc:
+            logger.warning("ktui history not cut", path=str(self.path), error=str(exc))
+
+
+def _entry(line: str) -> str | None:
+    try:
+        value = json.loads(line)
+    except ValueError:
+        return None
+    return value if isinstance(value, str) else None
