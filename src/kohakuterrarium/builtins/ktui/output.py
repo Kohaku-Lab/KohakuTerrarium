@@ -180,6 +180,9 @@ class KtuiOutput(BaseOutputModule):
     def _activity(self, kind: str, detail: str, md: dict) -> None:
         view = self.view
         name, rest = parse_detail(detail)
+        if kind.startswith("subagent"):
+            # KT labels a sub-agent's job "agent_<its name>"
+            name = name.removeprefix("agent_")
         job_id = str(md.get("job_id", "") or name)
         match kind:
             case "tool_start":
