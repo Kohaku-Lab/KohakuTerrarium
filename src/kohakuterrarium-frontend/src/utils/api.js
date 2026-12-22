@@ -54,6 +54,7 @@ import {
   mcpProbeTimeout,
   nodeProxiedTimeout,
 } from "@/utils/apiDeadlines"
+import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
 import { wsUrl } from "@/utils/wsUrl"
@@ -214,37 +215,34 @@ function _authRequiredKind(error) {
 /** Mark a retried request so a second 401 doesn't infinite-loop. */
 const RETRY_FLAG = "__kt_auth_retry"
 
-api.interceptors.response.use(
-  (resp) => resp,
-  async (error) => {
-    const kind = _authRequiredKind(error)
-    if (!kind) return Promise.reject(error)
-    const config = error.config || {}
-    if (config[RETRY_FLAG]) return Promise.reject(error)
-    let auth
+api.interceptors.response.use(noteSaved, async (error) => {
+  const kind = _authRequiredKind(error)
+  if (!kind) return Promise.reject(error)
+  const config = error.config || {}
+  if (config[RETRY_FLAG]) return Promise.reject(error)
+  let auth
+  try {
+    auth = useAuthStore()
+  } catch (_err) {
+    return Promise.reject(error)
+  }
+  config[RETRY_FLAG] = true
+  if (kind === "admin") {
     try {
-      auth = useAuthStore()
-    } catch (_err) {
-      return Promise.reject(error)
-    }
-    config[RETRY_FLAG] = true
-    if (kind === "admin") {
-      try {
-        await auth.requestAdminToken()
-      } catch (_err) {
-        return Promise.reject(error)
-      }
-      return api.request(config)
-    }
-    // kind === "user"
-    try {
-      await auth.requestLogin()
+      await auth.requestAdminToken()
     } catch (_err) {
       return Promise.reject(error)
     }
     return api.request(config)
-  },
-)
+  }
+  // kind === "user"
+  try {
+    await auth.requestLogin()
+  } catch (_err) {
+    return Promise.reject(error)
+  }
+  return api.request(config)
+})
 
 /**
  * @typedef {{ name: string, path: string, description: string }} ConfigItem

@@ -7,11 +7,19 @@
  * existing callers (legacy editor page) see no behavioural change.
  */
 
-import { defineStore } from "pinia"
+import { defineStore, getActivePinia } from "pinia"
 import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/composables/useScope"
 import { filesAPI } from "@/utils/api"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
+
+registerUnsaved("files", () =>
+  Object.entries(getActivePinia()?.state.value || {}).some(
+    ([id, state]) =>
+      id.startsWith("editor:") && Object.values(state.openFiles || {}).some((file) => file.dirty),
+  ),
+)
 
 const _treeRequests = new WeakMap()
 

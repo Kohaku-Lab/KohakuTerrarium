@@ -205,6 +205,7 @@ body {
 
 #app {
   height: 100%;
+  padding-top: var(--kt-top-bar, 0px); /* the update bar, while it shows */
   overflow: hidden;
 }
 
@@ -344,10 +345,14 @@ body {
 /* ===== Touch screens ================================================
  *
  * The app keeps clear of the camera cut-out, the home bar and a keyboard laid
- * over the page (`useSoftKeyboard`). All three are 0 on a desktop. */
+ * over the page (`useSoftKeyboard`). All three are 0 on a desktop.
+ * The update bar covers the cut-out itself while it shows. */
+:root {
+  --kt-safe-top: max(0px, env(safe-area-inset-top, 0px) - var(--kt-top-bar, 0px));
+}
 .kt-app {
   height: calc(100% - var(--kt-keyboard, 0px));
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+  padding: var(--kt-safe-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
 .kt-app--phone {
@@ -355,8 +360,8 @@ body {
 }
 .kt-touch-page {
   position: fixed;
-  inset: 0 0 var(--kt-keyboard, 0px) var(--kt-list-column, 0px);
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+  inset: var(--kt-top-bar, 0px) 0 var(--kt-keyboard, 0px) var(--kt-list-column, 0px);
+  padding: var(--kt-safe-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
 

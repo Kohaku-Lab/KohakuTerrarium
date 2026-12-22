@@ -5,9 +5,9 @@
  * of `model/registry.js`.
  */
 
-import { defineAsyncComponent } from "vue"
+import { lazyView } from "@/utils/lazyView"
 
-const lazy = (loader) => defineAsyncComponent(loader)
+const lazy = (loader) => lazyView(loader, { prefetch: false })
 
 export const TOUCH_WIDGETS = {
   jobs: lazy(() => import("./work/JobsList.vue")),

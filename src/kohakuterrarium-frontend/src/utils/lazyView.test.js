@@ -5,9 +5,16 @@ import { h } from "vue"
 const page = (view) => mount({ render: () => h("div", h(view)) })
 const text = (word) => ({ default: { render: () => h("p", word) } })
 
+const { partFailed } = vi.hoisted(() => ({ partFailed: vi.fn() }))
+vi.mock("@/utils/pageVersion/pageVersion", () => ({ partFailed }))
+vi.mock("@/components/chrome/update/MissingPart.vue", () => ({
+  default: { template: "<p>missing</p>", render: () => "missing" },
+}))
+
 let lazy
 beforeEach(async () => {
   vi.resetModules()
+  partFailed.mockReset().mockResolvedValue(false)
   lazy = await import("./lazyView")
   vi.stubGlobal("requestIdleCallback", (run) => setTimeout(run, 0))
 })
@@ -43,6 +50,26 @@ describe("lazy views", () => {
     await vi.advanceTimersByTimeAsync(1500)
     expect(shown.text()).toBe("chat")
     expect(loader).toHaveBeenCalledTimes(2)
+  })
+
+  it("says that a part is missing when every try failed", async () => {
+    vi.useFakeTimers()
+    const loader = vi.fn().mockRejectedValue(new Error("offline"))
+    const shown = page(lazy.lazyView(loader))
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(shown.text()).toBe("")
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(shown.text()).toBe("missing")
+    expect(loader).toHaveBeenCalledTimes(4)
+  })
+
+  it("says so at once when the server has another build", async () => {
+    partFailed.mockResolvedValue(true)
+    const loader = vi.fn().mockRejectedValue(new Error("404"))
+    const shown = page(lazy.lazyView(loader))
+    await flushPromises()
+    expect(shown.text()).toBe("missing")
+    expect(loader).toHaveBeenCalledTimes(1)
   })
 
   it("takes a component that is not lazy as loaded", async () => {

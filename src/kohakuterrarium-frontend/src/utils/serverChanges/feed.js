@@ -9,6 +9,7 @@
 
 import { useHostsStore } from "@/stores/hosts"
 import { watchRuntimeScope } from "@/stores/runtimeScope"
+import { SERVER_BACK } from "@/utils/pageVersion/pageVersion"
 import { wsUrl } from "@/utils/wsUrl"
 
 const PATH = "/ws/changes"
@@ -22,6 +23,7 @@ const subscribers = new Map()
 let accepted = new Set()
 let socket = null
 let open = false
+let lost = false
 let retryMs = RETRY_MIN_MS
 let retryTimer = null
 let silenceTimer = null
@@ -60,6 +62,8 @@ function onMessage(current, raw) {
   const kinds = Array.isArray(message?.kinds) ? message.kinds : []
   if (message?.type === "watching") {
     retryMs = RETRY_MIN_MS
+    if (lost) window.dispatchEvent(new Event(SERVER_BACK))
+    lost = false
     const fresh = kinds.filter((kind) => !accepted.has(kind))
     accepted = new Set(kinds)
     tell(fresh, "watching")
@@ -73,6 +77,7 @@ function drop(current) {
   if (current !== socket) return
   socket = null
   open = false
+  lost = true
   clearTimeout(silenceTimer)
   accepted = new Set()
   tell([...subscribers.keys()], "down")

@@ -14,6 +14,7 @@
     <DesktopOpenHost />
     <DesktopFirstRun />
     <DesktopBackendBanner />
+    <UpdateBar />
     <DeepLinkInstallDialog />
     <ToastCenter />
     <HostPickerModal :open="hostPickerOpen" @close="hostPickerOpen = false" />
@@ -34,6 +35,7 @@ import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
 import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
+import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
 import HostPickerModal from "@/components/host-picker/HostPickerModal.vue"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"

@@ -31,6 +31,7 @@ import { computed, inject, provide, ref, shallowRef } from "vue"
 import { agentAPI, terrariumAPI } from "@/utils/api"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { chatViewState } from "@/components/chat/chatRenderWindow"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 import { visibleChannels } from "./sessionChannels"
@@ -62,6 +63,7 @@ export function createSessionV2({
     scrollPositions: chatViewState(chat).scrollPositions,
     actions: shallowRef(null),
   }
+  registerUnsaved("attachments", () => column.attachments.value.length > 0)
 
   function retargetSide(payload) {
     if (phone.value) over.retargetSide(payload)
