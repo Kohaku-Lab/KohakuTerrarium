@@ -37,7 +37,7 @@ class _Shell:
     def copy(self, text):
         self.copied.append(text)
 
-    async def ask(self, title, fields):
+    async def ask(self, title, fields, save=None):
         self.asked.append(title)
         answer = self.answers.pop(0)
         return answer and {f["name"]: str(f.get("value") or "") for f in fields} | (

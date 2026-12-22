@@ -101,6 +101,33 @@ def mcp_rows() -> list[dict]:
     return rows
 
 
+def _number(text: str) -> float | None:
+    """An optional number; raises ``ValueError`` for what is none."""
+    return float(text) if text.strip() else None
+
+
+async def _check_model(values: dict[str, str]) -> dict[str, str]:
+    """Why the answers of the model form are not taken, by field."""
+    wrong = {k: "is needed" for k in ("name", "model") if not values[k].strip()}
+    for size in ("max_context", "max_output"):
+        if not values[size].strip().isdecimal():
+            wrong[size] = "takes a whole number"
+    return wrong | _check_number(values, "temperature", "takes a number")
+
+
+async def _check_server(values: dict[str, str]) -> dict[str, str]:
+    wrong = {} if values["name"].strip() else {"name": "is needed"}
+    return wrong | _check_number(values, "connect_timeout", "takes seconds")
+
+
+def _check_number(values: dict[str, str], name: str, why: str) -> dict[str, str]:
+    try:
+        _number(values[name])
+    except ValueError:
+        return {name: why}
+    return {}
+
+
 class ConfigEdit:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
@@ -151,6 +178,18 @@ class ConfigEdit:
                 return None
             if choice != "edit":
                 return None
+
+        async def check(values: dict[str, str]) -> dict[str, str]:
+            new = values["name"].strip()
+            why = ""
+            if not new or " " in new:
+                why = "needs a name without spaces"
+            elif backend is None and new in load_backends():
+                why = "is taken by another provider"
+            elif backend is not None and new != name:
+                why = "stays as it is: delete the provider and add a new one"
+            return {"name": why} if why else {}
+
         values = await shell.forms.ask(
             "Edit provider" if backend else "Add provider",
             [
@@ -180,21 +219,11 @@ class ConfigEdit:
                     "hint": "optional, e.g. MY_API_KEY",
                 },
             ],
+            check,
         )
         if not values:
             return None
         new = values["name"].strip()
-        if not new or " " in new:
-            shell.app.notify("a provider needs a name without spaces", "error")
-            return None
-        if backend is None and new in load_backends():
-            shell.app.notify(f"provider {new} already exists", "error")
-            return None
-        if backend is not None and new != name:
-            shell.app.notify(
-                "renaming is not supported: delete it and add a new one", "warning"
-            )
-            return None
         save_backend(
             LLMBackend(
                 name=new,
@@ -327,28 +356,17 @@ class ConfigEdit:
                     "value": preset.reasoning_effort if preset else "",
                 },
             ],
+            _check_model,
         )
         if not values:
-            return
-        if not values["name"].strip() or not values["model"].strip():
-            shell.app.notify("a model needs a name and a model id", "error")
-            return
-        try:
-            temperature = (
-                float(values["temperature"]) if values["temperature"].strip() else None
-            )
-            max_context = int(values["max_context"])
-            max_output = int(values["max_output"])
-        except ValueError:
-            shell.app.notify("sizes are whole numbers, temperature a number", "error")
             return
         updated = LLMPreset(
             name=values["name"].strip(),
             model=values["model"].strip(),
             provider=values["provider"],
-            max_context=max_context,
-            max_output=max_output,
-            temperature=temperature,
+            max_context=int(values["max_context"]),
+            max_output=int(values["max_output"]),
+            temperature=_number(values["temperature"]),
             reasoning_effort=values["reasoning_effort"],
         )
         if preset is not None:
@@ -418,19 +436,11 @@ class ConfigEdit:
                     "value": str(server.get("connect_timeout") or ""),
                 },
             ],
+            _check_server,
         )
-        if not values or not values["name"].strip():
+        if not values:
             return
         new = values["name"].strip()
-        try:
-            timeout = (
-                float(values["connect_timeout"])
-                if values["connect_timeout"].strip()
-                else None
-            )
-        except ValueError:
-            shell.app.notify("the timeout is a number of seconds", "error")
-            return
         kept = [s for s in servers if s.get("name") not in {new, name}]
         kept.append(
             {
@@ -438,7 +448,7 @@ class ConfigEdit:
                 "transport": values["transport"],
                 "command": values["command"].strip(),
                 "url": values["url"].strip(),
-                "connect_timeout": timeout,
+                "connect_timeout": _number(values["connect_timeout"]),
                 "args": server.get("args", []),
                 "env": server.get("env", {}),
                 "headers": server.get("headers", {}),
