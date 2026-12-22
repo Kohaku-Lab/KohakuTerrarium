@@ -78,6 +78,7 @@ export function useComposerSend({
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
+    attach: t("touch.attach.title"),
     attachFile: t("chat.attachFile"),
     attachImage: t("chat.attachImage"),
     clear: t("chat.clearContext"),

@@ -139,6 +139,22 @@ describe("the phone's New session sheet", () => {
     expect(box().value).toBe("a long thought")
   })
 
+  it("starts with files, chosen in a sheet of its own", async () => {
+    await open()
+    await type(box(), "see this")
+    await click($("new-session-sheet").querySelector(".kt-chat-composer__action--attach"))
+    const file = new File(["x"], "a.txt", { type: "text/plain" })
+    const input = $("attach-input-file")
+    Object.defineProperty(input, "files", { value: [file], configurable: true })
+    input.dispatchEvent(new Event("change"))
+    await flushPromises()
+    expect($("attach-sheet")).toBeNull()
+    await click(send())
+    const [, message] = leave.mock.calls[0]
+    expect(message.text).toBe("see this")
+    expect(message.attachments.map((one) => one.name)).toEqual(["a.txt"])
+  })
+
   it("starts without a message, under a name of the user's own", async () => {
     await open({ initialPwd: "/docs" })
     expect($("new-where-Docs").getAttribute("aria-pressed")).toBe("true")

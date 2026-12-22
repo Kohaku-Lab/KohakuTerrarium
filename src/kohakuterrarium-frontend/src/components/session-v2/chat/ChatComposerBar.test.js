@@ -147,6 +147,48 @@ async function clickCancel(wrapper, index = 0) {
   await nextTick()
 }
 
+describe("what can be added to a message on a phone", () => {
+  afterEach(() => (density.compact = false))
+
+  function openAttach(text = "") {
+    density.compact = true
+    const composer = makeComposer()
+    composer.inputText.value = text
+    const { wrapper } = mountBar({ chat: queuedChat([]), composer })
+    const el = composer.composerEl.value
+    Object.assign(el, { addFiles: vi.fn(), focus: vi.fn() })
+    const box = wrapper.findComponent({ name: "ChatComposer" })
+    box.vm.$emit("attach")
+    const sheet = () => wrapper.findComponent({ name: "AttachSheet" })
+    return { wrapper, composer, el, box, sheet }
+  }
+
+  it("is asked in a sheet, and chosen files go through the composer", async () => {
+    const { wrapper, el, box, sheet } = openAttach("see this")
+    await nextTick()
+    expect(box.props("hostAttach")).toBe(true)
+    expect(sheet().props("commands")).toBe(false)
+    const files = [new File(["x"], "a.png")]
+    sheet().vm.$emit("files", files, "image")
+    await nextTick()
+    expect(el.addFiles).toHaveBeenCalledWith(files, "image")
+    expect(sheet().exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it("starts a command in an empty draft", async () => {
+    const { wrapper, composer, el, sheet } = openAttach()
+    await nextTick()
+    expect(sheet().props("commands")).toBe(true)
+    sheet().vm.$emit("command")
+    await flushPromises()
+    expect(composer.inputText.value).toBe("/")
+    expect(composer.onInputChanged).toHaveBeenCalled()
+    expect(el.focus).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
 describe("ChatComposerBar — cancelled queued message returns to the draft", () => {
   it("puts a cancelled message text into an empty draft and focuses the caret at the end", async () => {
     const chat = queuedChat([{ id: "u_1", eventId: "c_1", content: "rephrase me" }])

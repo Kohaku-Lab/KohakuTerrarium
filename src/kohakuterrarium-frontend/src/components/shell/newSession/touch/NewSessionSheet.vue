@@ -1,14 +1,13 @@
 <template>
   <WhoSheet v-if="page === 'who'" :kind="kind" :picked="configPath" :on-node="onNode" @close="close" @back="page = ''" @pick="pickWho" />
   <FolderSheet v-else-if="page === 'folder'" :initial="pwd" :projects="nodeProjects" :remote="onNode !== '_host'" @close="close" @back="page = ''" @pick="pickFolder" />
+  <AttachSheet v-else-if="page === 'attach'" :depth="2" @close="close" @back="page = ''" @files="attachFiles" />
   <AppSheet v-else :title="t('lab.new.title')" test-id="new-session-sheet" @close="close">
     <div class="px-3 pt-3">
-      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode managed-submit :send-on-enter="false" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :attachment-transform="namePastedFile" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
+      <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="false" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
         <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
-        <template #file-icon><span class="i-carbon-add" /></template>
-        <template #image-icon><span class="i-carbon-image" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
         <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send'" /></template>
       </ChatComposer>
@@ -41,6 +40,7 @@ import SitePicker from "@/components/cluster/SitePicker.vue"
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import { quickStarts } from "@/components/lab/model/quickStarts"
 import { attachmentErrorText, namePastedFile } from "@/components/session-v2/chat/composerAttachments"
+import AttachSheet from "@/components/session-v2/touch/pick/AttachSheet.vue"
 import { leaveFirstMessage } from "@/components/shell/newSession/firstMessage"
 import { lastConfig } from "@/components/shell/newSession/lastConfig"
 import ChipRow from "@/components/shell/newSession/touch/ChipRow.vue"
@@ -88,10 +88,8 @@ const loading = ref(true)
 const preset = ref("")
 
 const labels = computed(() => ({
-  attachFile: t("chat.attachFile"),
-  attachImage: t("chat.attachImage"),
+  attach: t("touch.attach.title"),
   message: t("touch.new.what"),
-  moreActions: t("chat.moreActions"),
   removeAttachment: t("common.remove"),
   send: t("lab.new.start"),
 }))
@@ -135,6 +133,12 @@ function pickWho(chosen) {
 function pickFolder(path) {
   page.value = ""
   setPwd(path)
+}
+
+async function attachFiles(files, kind) {
+  page.value = ""
+  await nextTick()
+  composerEl.value?.addFiles(files, kind)
 }
 
 function open(next) {

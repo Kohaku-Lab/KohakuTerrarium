@@ -3,15 +3,10 @@
  * dialog, kept per backend host, user and machine.
  */
 
-import { useAuthStore } from "@/stores/auth"
-import { useHostsStore } from "@/stores/hosts"
+import { accountKey } from "@/utils/accountKey"
 import { getHybridPrefSync, setHybridPref } from "@/utils/uiPrefs"
 
-function prefKey(what) {
-  const hosts = useHostsStore()
-  const user = hosts.activeHostId ? hosts.activeUser : useAuthStore().sameOriginUser
-  return `kt.newSession.${what}.${hosts.activeHostId || "_same_origin"}.${user?.id ?? "_anonymous"}`
-}
+const prefKey = (what) => accountKey(`kt.newSession.${what}`)
 
 /** What was last chosen for `what`, by machine. */
 export function readChoices(what) {

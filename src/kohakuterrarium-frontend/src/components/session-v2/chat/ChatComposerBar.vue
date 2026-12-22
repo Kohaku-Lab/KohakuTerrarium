@@ -28,7 +28,7 @@
     </div>
 
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" aria-controls="v2-slash-menu" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" aria-controls="v2-slash-menu" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
         <PhoneModelChip v-if="isCompact" />
         <ComposerModelPicker v-else />
@@ -47,6 +47,7 @@
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
       <template #send-icon><span class="i-carbon-send" /></template>
     </ChatComposer>
+    <AttachSheet v-if="attaching" :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @command="startCommand" />
   </div>
 </template>
 
@@ -57,6 +58,7 @@ import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/components/session-v2/chat/ComposerModelPicker.vue"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import AttachSheet from "@/components/session-v2/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/components/session-v2/phone/PhoneModelChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { formatDroppedPaths } from "@/composables/useDesktopFileDrop"
@@ -89,6 +91,7 @@ const t = useV2T()
 const { isCompact } = useDensity()
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
+const attaching = ref(false)
 const queueExpanded = ref(false)
 const editingId = ref(null)
 const editText = ref("")
@@ -120,6 +123,19 @@ function composerActionContext() {
       props.composer.onInputChanged()
     },
   }
+}
+
+function attachFiles(files, kind) {
+  attaching.value = false
+  composerEl.value?.addFiles(files, kind)
+}
+
+async function startCommand() {
+  attaching.value = false
+  inputText.value = "/"
+  props.composer.onInputChanged()
+  await nextTick()
+  composerEl.value?.focus()
 }
 
 function startEdit(qm) {

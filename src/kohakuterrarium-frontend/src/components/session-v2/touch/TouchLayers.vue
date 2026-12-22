@@ -7,7 +7,7 @@
     </Teleport>
     <template v-else>
       <InsideSheet v-if="shown(layer).kind === 'inside'" @stop="$emit('stop')" />
-      <PhoneModelSheet v-else-if="shown(layer).kind === 'model'" :key="`model:${shown(layer).payload.agent || ''}`" :initial-agent="shown(layer).payload.agent || ''" />
+      <ModelSheet v-else-if="shown(layer).kind === 'model'" :key="`model:${shown(layer).payload.agent || ''}`" :initial-agent="shown(layer).payload.agent || ''" />
       <PhoneAgentSheet v-else-if="shown(layer).kind === 'agent'" :key="`agent:${shown(layer).payload.name}`" :name="shown(layer).payload.name" />
       <AppSheet v-else full :title="widgetTitle(shown(layer).payload.id)" :close-label="t('close')" body-class="flex flex-col" :test-id="`phone-widget-${shown(layer).payload.id}`" :depth="layer.trail.length" @close="ctx.closeSheet()" @back="ctx.backSheet()">
         <component :is="widgetOf(shown(layer).payload.id)" :key="shown(layer).payload.id" mode="side" class="flex-1 min-h-0" />
@@ -30,9 +30,9 @@ import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { baseName } from "@/components/session-v2/model/workspace/languageOf"
 import PhoneAgentSheet from "@/components/session-v2/phone/PhoneAgentSheet.vue"
-import PhoneModelSheet from "@/components/session-v2/phone/PhoneModelSheet.vue"
 import InsideSheet from "@/components/session-v2/touch/InsideSheet.vue"
 import LayerHost from "@/components/session-v2/touch/LayerHost.vue"
+import ModelSheet from "@/components/session-v2/touch/pick/ModelSheet.vue"
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
 
