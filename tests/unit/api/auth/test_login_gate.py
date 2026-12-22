@@ -138,7 +138,9 @@ def accounts(tmp_path, monkeypatch):
 
 
 def _app(lab_mode="standalone", mode="required", **auth):
-    app = create_app(lab_mode=lab_mode, lab_token="worker-token")
+    app = create_app(
+        lab_mode=lab_mode, lab_bind="127.0.0.1:0", lab_token="worker-token"
+    )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
 
@@ -450,7 +452,6 @@ def test_start_warns_when_accounts_do_not_separate_users(
     said = []
     monkeypatch.setattr(app_mod.logger, "warning", lambda text, **_: said.append(text))
     app = _app(lab_mode, mode)
-    app.state.lab_bind = "127.0.0.1:0"
     with TestClient(app):
         pass
     assert sum("do not separate users" in text for text in said) == warnings
