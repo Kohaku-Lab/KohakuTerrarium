@@ -2437,12 +2437,35 @@ class TestSessionIntegration:
         finally:
             resumed_store.close()
 
+        patched_llm["script"] = ["Continued on the original lineage."]
         cold_again, cold_store = resume_agent(session_path)
         try:
             assert cold_again.controller.conversation.to_messages() == continued
             assert cold_again._turn_index == 4
+            # /branch goes back to the original turn 2; new input continues there.
+            await cold_again.start()
+            try:
+                switched = await cold_again._try_slash_command_text("/branch 2 1")
+                assert not switched.error
+                await cold_again._process_event(
+                    create_user_input_event("continue original lineage")
+                )
+                original = cold_again.controller.conversation.to_messages()
+            finally:
+                await cold_again.stop()
         finally:
             cold_store.close()
+        original_users = [m["content"] for m in original if m["role"] == "user"]
+        assert original_users[-1] == "continue original lineage"
+        assert "turn three on regen" not in original_users
+        assert "continue selected lineage" not in original_users
+
+        # The chosen lineage and the message sent on it survive a reopen.
+        original_again, original_store = resume_agent(session_path)
+        try:
+            assert original_again.controller.conversation.to_messages() == original
+        finally:
+            original_store.close()
 
         forked_agent, forked_store = resume_agent(fork_path)
         try:

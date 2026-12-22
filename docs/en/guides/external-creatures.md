@@ -111,7 +111,7 @@ part of KT keeps working unchanged.
 | `thoughts` | `host.emit_thought()` shows reasoning | reasoning is dropped |
 | `images` | input images are passed; `host.emit_image()` shows images | images are replaced by a short note; output images are dropped |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` shows harness compaction | not shown |
-| `history_edit` | the subclass overrides `regenerate_last_response`, `edit_and_rerun`, `rewind_to` | regenerate / edit / rewind / continuing another branch answer "not supported by this creature" |
+| `history_edit` | the subclass overrides `regenerate_last_response`, `edit_and_rerun`, `rewind_to` | regenerate / edit / rewind / continuing another branch answer "not supported by this creature"; `/branch` switching also needs `select_branch` overridden |
 
 Always true for an external creature: KT compaction is off (`/compact` answers
 "Compaction not configured."), and LLM-level plugin hooks (`pre_llm_call`,

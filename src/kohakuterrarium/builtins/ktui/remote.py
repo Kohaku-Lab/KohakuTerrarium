@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteEngine,
     server_token,
 )
+from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -189,6 +190,7 @@ class RemoteSession(FrameDispatch):
             f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
         )
         pages: list[list[dict]] = []
+        branch_view: dict[int, int] = {}
         before: str | None = None
         try:
             for _ in range(HISTORY_PAGES):
@@ -197,6 +199,8 @@ class RemoteSession(FrameDispatch):
                     params["before"] = before
                 body = await self.get(path, **params) or {}
                 pages.append(list(body.get("events") or []))
+                if before is None:
+                    branch_view = normalize_branch_view(body.get("branch_view")) or {}
                 page = body.get("history_page") or {}
                 before = page.get("before")
                 if not page.get("has_older") or not before:
@@ -212,6 +216,7 @@ class RemoteSession(FrameDispatch):
                 data["output"] = await self.inline_parts(data["output"])
         # kept for what reads the history again (versions, redraws)
         creature.agent.session_store.events = events
+        creature.agent._branch_view = branch_view
         return events
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:

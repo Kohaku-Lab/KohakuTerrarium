@@ -148,7 +148,8 @@ class KtuiShell(ShellInput):
             server=self.engine.session.base_url if remote else None,
         )
         router = creature.agent.output_router
-        entry = Entry(creature, view, KtuiOutput(self, view), router.default_output)
+        output = KtuiOutput(self, view, creature.agent)
+        entry = Entry(creature, view, output, router.default_output)
         router.default_output = entry.output
         self.entries[cid] = entry
         return entry

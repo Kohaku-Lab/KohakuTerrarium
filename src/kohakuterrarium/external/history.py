@@ -44,6 +44,11 @@ class ExternalHistoryMixin:
     async def rewind_to(self, message_idx: int) -> None:
         raise self._refuse_history("Rewind")
 
+    async def select_branch(
+        self, turn_index: int | None = None, branch_id: int | None = None
+    ) -> int:
+        raise self._refuse_history("Switching branches")
+
     async def inject_input(self, content: Any, *args: Any, **kwargs: Any) -> bool:
         """Accept input on the live branch only; another branch is a history switch."""
         view = normalize_branch_view(kwargs.get("branch_view"))

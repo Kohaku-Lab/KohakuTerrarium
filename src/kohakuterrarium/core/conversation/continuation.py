@@ -2,14 +2,17 @@
 
 Idle text continuation reloads the in-memory conversation from the event
 log when the requested view differs from the live path, then enqueues the
-new user input. Branch selection is persisted so resume restores it.
+new user input. ``select_branch`` makes the same switch without new input.
+Branch selection is persisted so resume restores it.
 """
 
 from typing import Any
 
 from kohakuterrarium.core.agent.history.message_history import (
     apply_prepared_branch_view,
+    reload_conversation_under_branch_view,
 )
+from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.errors import (
     AgentNotRunningError,
     ConflictError,
@@ -17,7 +20,9 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
-    resolve_branch_view_strict,
+    recorded_branch_path,
+    resolve_live_path,
+    select_live_event_ids,
 )
 
 BRANCH_VIEW_STATE_SUFFIX = "branch_view"
@@ -112,6 +117,16 @@ def selected_branch_view(agent: Any) -> dict[int, int]:
     if persisted:
         return persisted
     return live_branch_path(agent)
+
+
+def selected_history(agent: Any, events: list[dict]) -> list[dict]:
+    """Keep the events that a transcript of the agent's selected branches shows."""
+    live = select_live_event_ids(events, branch_view=selected_branch_view(agent))
+    return [
+        event
+        for event in events
+        if not isinstance(event.get("event_id"), int) or event["event_id"] in live
+    ]
 
 
 def _history_mutation_in_flight(agent: Any) -> bool:
@@ -213,6 +228,44 @@ async def _submit_event(agent: Any, event: Any, capture: Any) -> bool:
     return await agent._process_event(event, capture=capture)
 
 
+async def select_branch(
+    agent: Any, turn_index: int | None = None, branch_id: int | None = None
+) -> int:
+    """Install and persist the path through one recorded branch.
+
+    Without a target every turn returns to its latest branch. Later turns follow
+    their latest compatible branch, except that reselecting a live branch keeps
+    the live path. The caller must keep turns from starting meanwhile. Returns
+    the number of non-system messages in the selected history.
+    """
+    store, namespace = agent.session_store, agent.config.name
+    output = getattr(agent, "_session_output", None)
+    if output is not None:
+        await output.drain()
+    current = live_branch_path(agent)
+
+    def prepare() -> tuple[dict[str, Any], Any]:
+        events = store.get_events(namespace)
+        if turn_index is None or branch_id is None:
+            view = {}
+        elif current.get(turn_index) == branch_id:
+            view = current
+        else:
+            view = recorded_branch_path(events, turn_index, branch_id)
+        prepared = reload_conversation_under_branch_view(
+            agent, resolve_live_path(events, view), events=events, apply=False
+        )
+        return prepared, build_branch_conversation(
+            agent.controller.conversation, prepared["messages"]
+        )
+
+    prepared, candidate = await store.run(prepare)
+    require_no_active_compact(agent)
+    persist_branch_view(store, namespace, prepared["selected"])
+    apply_prepared_branch_view(agent, prepared, candidate=candidate)
+    return sum(message.role != "system" for message in candidate.get_messages())
+
+
 async def continue_on_branch(
     agent: Any, event: Any, view: dict[int, int], *, capture: Any = None
 ) -> bool:
@@ -239,7 +292,7 @@ async def continue_on_branch(
         persist_branch_view(store, namespace, current)
         return await _submit_event(agent, event, capture)
     try:
-        resolved = resolve_branch_view_strict(
+        resolved = resolve_live_path(
             store.get_event_fields(agent.config.name, _BRANCH_FIELDS), view
         )
     except InvalidBranchViewError as exc:
