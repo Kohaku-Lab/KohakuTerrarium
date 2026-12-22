@@ -37,6 +37,13 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
+    /** The running conversation of each saved session that has one, by the session's storage name. */
+    liveBySavedName: (state) =>
+      new Map(
+        state.rows
+          .filter((row) => row.is_live && row.runtime_id && row.saved_name)
+          .map((row) => [row.saved_name, row]),
+      ),
     isPwdChangePending:
       (state) =>
       (runtimeId, scope = getRuntimeScope()) =>

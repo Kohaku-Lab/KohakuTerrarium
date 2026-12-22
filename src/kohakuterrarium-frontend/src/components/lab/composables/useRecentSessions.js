@@ -1,6 +1,7 @@
 /**
  * The latest saved sessions for the lab: rows as History shows them, the
- * total, quick starts from their configs, and view / resume. Re-reads when
+ * total, quick starts from their configs, and view / resume. A row whose session
+ * runs carries it as `live`, and resuming it opens that one. Re-reads when
  * `refreshKey` changes from one value to another (a session started or
  * ended); its first value after null is not a change. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
@@ -12,6 +13,7 @@ import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/components/lab/model/quickStarts"
 import { historyRow, resumeNode } from "@/components/shell/history/historyRows"
+import { useConversationsStore } from "@/stores/conversations"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { sessionAPI } from "@/utils/api"
@@ -22,6 +24,7 @@ export const RECENT_LIMIT = 12
 export function useRecentSessions(refreshKey) {
   const { t } = useI18n()
   const tabs = useTabsStore()
+  const conversations = useConversationsStore()
   const deletes = useSessionDeleteStore()
   const sessions = ref([])
   const total = ref(0)
@@ -30,7 +33,12 @@ export function useRecentSessions(refreshKey) {
   const resuming = ref("")
   let request = 0
 
-  const rows = computed(() => sessions.value.map(historyRow))
+  const rows = computed(() =>
+    sessions.value.map((s) => ({
+      ...historyRow(s),
+      live: conversations.liveBySavedName.get(s.name) || null,
+    })),
+  )
   const starts = computed(() => quickStarts(sessions.value))
 
   async function load() {
@@ -66,6 +74,10 @@ export function useRecentSessions(refreshKey) {
     if (resuming.value) return
     resuming.value = row.key
     try {
+      if (row.live) {
+        await conversations.openSurface(row.live, "chat")
+        return
+      }
       const session = sessions.value.find((s) => s.name === row.key)
       await tabs.createSession({
         kind: "resume",
