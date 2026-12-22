@@ -425,7 +425,8 @@ class KtuiShell(ShellInput):
 
     def _update_commands(self) -> None:
         if self.composer is not None:
-            self.composer.update(commands=command_list(self.focused))
+            remote = getattr(self.engine, "keeps_running", False)
+            self.composer.update(commands=command_list(self.focused, remote))
 
     async def command(self, text: str) -> None:
         """Runs a slash command for the focused creature and shows its result."""

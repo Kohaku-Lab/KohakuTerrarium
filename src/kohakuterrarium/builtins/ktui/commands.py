@@ -47,9 +47,10 @@ def registry_of(entry: Any) -> dict:
     return dict(registry or getattr(entry.agent.input, "_user_commands", {}) or {})
 
 
-def command_list(entry: Any) -> list[dict[str, str]]:
-    """The ``/`` popup: ktui's commands, then the creature's."""
-    listed = list(LOCAL_COMMANDS)
+def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
+    """The ``/`` popup: ktui's commands, then the creature's. ``/stop`` is ktui's only for a
+    session in a server (``remote``)."""
+    listed = [c for c in LOCAL_COMMANDS if remote or c["name"] != "stop"]
     known = {c["name"] for c in listed}
     for name, cmd in sorted(registry_of(entry).items()):
         if name not in known:
