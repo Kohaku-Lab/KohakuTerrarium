@@ -13,6 +13,7 @@ from typing import Any
 
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent, UIReply
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
 
@@ -167,9 +168,8 @@ class LegacyWidgetsMixin:
         self.pending_replies[event.id] = future
         try:
             await self._router.emit(event)
-            if effective_timeout is None:
-                return await future
-            return await asyncio.wait_for(future, timeout=effective_timeout)
+            with waiting_for_person(self._router.attended):
+                return await asyncio.wait_for(future, timeout=effective_timeout)
         except asyncio.TimeoutError:
             self.close_legacy(event.id, "timeout")
             return UIReply(
@@ -179,7 +179,7 @@ class LegacyWidgetsMixin:
                 timestamp=time.time(),
             )
         except BaseException:
-            self.close_legacy(event.id, "superseded")
+            self.close_legacy(event.id, "cancelled")
             raise
         finally:
             # Only this waiter may release its slot; identity protects against ID reuse.
@@ -195,6 +195,7 @@ class LegacyWidgetsMixin:
             # Losing renderers need an advisory signal to dim stale UI.
             self.close_legacy(reply.event_id, "superseded")
             return (False, "superseded")
+        self._router.note_answer()
         future.set_result(reply)
         self.close_legacy(reply.event_id, "replied", action_id=reply.action_id)
         return (True, "accepted")
@@ -203,6 +204,9 @@ class LegacyWidgetsMixin:
         self, event_id: str, reason: str, *, action_id: str | None = None
     ) -> None:
         """Tell every output, once and synchronously, that an interaction is over.
+
+        ``reason`` is ``replied``, ``timeout``, ``cancelled`` (nobody waits for the
+        answer any more) or ``superseded`` (another client settled it).
 
         Outputs with ``on_widget_close`` get a ``widget_close`` event; the
         others get ``on_supersede(event_id)``.

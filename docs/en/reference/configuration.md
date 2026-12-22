@@ -596,7 +596,7 @@ when the output contains the keyword.
 |---|---|---|---|
 | `max_turns` | int | `0` | |
 | `max_tokens` | int | `0` | |
-| `max_duration` | float | `0` | Seconds. |
+| `max_duration` | float | `0` | Seconds, without the time spent waiting for a person's answer. |
 | `idle_timeout` | float | `0` | Seconds with no events. |
 | `keywords` | list[str] | `[]` | Case-sensitive substring match. |
 

@@ -274,6 +274,7 @@ Semantics worth knowing:
   `result.status` yourself.
 - `timeout=` actually **interrupts** the turn (the controller loop is
   cancelled and unwound); it does not abandon a still-burning turn.
+  Time spent on a question somebody can answer does not count.
 - `run_stream` never raises mid-iteration: errors surface as
   `Activity(kind="processing_error")` and in the final
   `TurnEnded(result)`.

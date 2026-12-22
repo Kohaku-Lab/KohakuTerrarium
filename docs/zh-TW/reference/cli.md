@@ -56,7 +56,7 @@ Positional：
 | `--task` | str |（無）| 讓一個 creature 對這段輸入執行單一回合後結束。見下文。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在 creature 設定裡寫 `background_jobs: false`。 |
-| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務。 |
+| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務。沒有人能回答的問題也計入時間。 |
 
 行為：
 

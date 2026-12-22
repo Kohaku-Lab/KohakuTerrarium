@@ -13,6 +13,7 @@ from kohakuterrarium.external.types import ApprovalOption, HookDecision
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import counting
 
 logger = get_logger(__name__)
 
@@ -65,14 +66,15 @@ class HostPolicyMixin:
         except Exception:
             context = None
         try:
-            value = await plugins.run_pre_hooks(
-                "pre_tool_execute",
-                dict(original),
-                tool_name=name,
-                tool=creature.registry.get_tool(name),
-                job_id=f"{name}_{uuid.uuid4().hex[:8]}",
-                context=context,
-            )
+            with counting(creature._turn_waits):
+                value = await plugins.run_pre_hooks(
+                    "pre_tool_execute",
+                    dict(original),
+                    tool_name=name,
+                    tool=creature.registry.get_tool(name),
+                    job_id=f"{name}_{uuid.uuid4().hex[:8]}",
+                    context=context,
+                )
         except PluginBlockError as block:
             return HookDecision("deny", original, str(block))
         if isinstance(value, dict) and value != original:
@@ -119,9 +121,10 @@ class HostPolicyMixin:
                 "default": fallback,
             },
         )
-        reply = await self.creature.output_router.emit_and_wait(
-            event, timeout_s=timeout_s
-        )
+        with counting(self.creature._turn_waits):
+            reply = await self.creature.output_router.emit_and_wait(
+                event, timeout_s=timeout_s
+            )
         action = getattr(reply, "action_id", ACTION_TIMEOUT)
         if action in ids:
             return action

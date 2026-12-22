@@ -40,7 +40,7 @@ class BudgetPlugin(BasePlugin):
                 "type": "dict",
                 "default": None,
                 "doc": (
-                    "Wall-clock budget in seconds — ``{soft, hard}`` or "
+                    "Seconds spent in model calls — ``{soft, hard}`` or "
                     "null to disable."
                 ),
             },

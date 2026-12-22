@@ -50,6 +50,7 @@ from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolC
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
 from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import within
 
 logger = get_logger(__name__)
 
@@ -251,10 +252,7 @@ class SubAgent:
 
         try:
             if self.config.timeout > 0:
-                return await asyncio.wait_for(
-                    self._run_internal(task),
-                    timeout=self.config.timeout,
-                )
+                return await within(self._run_internal(task), self.config.timeout)
             else:
                 return await self._run_internal(task)
         except asyncio.TimeoutError:

@@ -231,6 +231,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
   `result.status` 分支。
 - `timeout=` 真的會**中斷**輪次 (控制器迴圈被取消並收尾)，
   不是放任一個還在燒的輪次不管。
+  等待有人能回答的問題的時間不計入。
 - `run_stream` 迭代過程中永遠不拋錯：錯誤會以
   `Activity(kind="processing_error")` 浮現，並出現在最後的
   `TurnEnded(result)`。
