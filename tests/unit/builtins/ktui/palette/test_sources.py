@@ -59,7 +59,7 @@ def _shell(monkeypatch, mode="fullscreen"):
         chrome=SimpleNamespace(
             channel=None,
             page="chat",
-            pages=SimpleNamespace(session=SimpleNamespace(modules=modules)),
+            pages=SimpleNamespace(settings=SimpleNamespace(modules=modules)),
         ),
     )
 

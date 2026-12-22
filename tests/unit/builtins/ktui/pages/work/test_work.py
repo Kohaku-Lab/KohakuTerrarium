@@ -123,7 +123,7 @@ def test_narrow_goes_in_and_comes_out_on_the_entry_it_was_moved_to(monkeypatch):
     page.show(Place(page="work"))
     outside = page.place()
     assert page.can() == {"read", "chat"}
-    page.picked("facts:c")
+    page.picked(0, "facts:c")
     assert page.frame.inside and page.place() != outside
     page.key("down")
     page.show(outside)

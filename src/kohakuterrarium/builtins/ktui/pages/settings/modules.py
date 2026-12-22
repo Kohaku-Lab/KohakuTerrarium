@@ -1,16 +1,20 @@
-"""The Settings page's Modules section, as the web's: every configurable module of the target
-creature (plugins, native tools, tools; a tool row shows where the tool comes from). Enter on
-one offers what it supports: switching a plugin or a tool on or off, editing its options in a
-form (from the module's option schema, as the web's module settings). Works on a local engine
-and on a session in a server alike.
+"""A creature's modules (plugins, native tools, tools) for the Settings page: their inventory,
+switching one on or off, and its options in a form. Works on a local engine and on a session
+in a server alike.
 """
 
-import json
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.pages.settings.options import (
+    NO_VALUE,
+    field,
+    parse,
+    plain,
+)
+from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -19,8 +23,11 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-TYPE_LABEL = {"plugin": "plugins", "native_tool": "native tools", "tool": "tools"}
-SWITCHABLE = ("plugin", "native_tool", "tool")
+LOADING = Row("loading…", faint=True)
+PLUGIN = "plugin"
+TOOLS = ("native_tool", "tool")
+# the one field of a module that keeps values it has no schema for
+ALL_OPTIONS = "options"
 
 
 def module_service(shell: "KtuiShell") -> Any:
@@ -29,102 +36,43 @@ def module_service(shell: "KtuiShell") -> Any:
     return remote if remote is not None else LocalTerrariumService(shell.engine)
 
 
-def _detail(module: dict) -> str | None:
-    """Origin label (tools) and description, on one line."""
+def _about(module: dict) -> str:
+    """Where a tool comes from, and what the module does."""
     origin = module.get("origin")
     label = origin.get("label", "") if isinstance(origin, dict) else ""
-    description = one_line(module.get("description") or "", 50)
-    return " · ".join(part for part in (label, description) if part) or None
-
-
-def _field(key: str, spec: dict, value: Any) -> dict:
-    kind = str(spec.get("type", "string"))
-    hint = one_line(str(spec.get("doc") or spec.get("description") or ""), 70)
-    if kind == "enum":
-        options = ["", *[str(v) for v in spec.get("values") or []]]
-        return {
-            "name": key,
-            "label": key,
-            "control": "select",
-            "options": options,
-            "value": "" if value is None else str(value),
-            "hint": hint,
-        }
-    if kind == "bool":
-        shown = "" if value is None else ("on" if value else "off")
-        return {
-            "name": key,
-            "label": key,
-            "control": "select",
-            "options": ["", "on", "off"],
-            "value": shown,
-            "hint": hint,
-        }
-    if kind in ("list", "dict"):
-        shown = "" if value is None else json.dumps(value, ensure_ascii=False)
-        return {"name": key, "label": f"{key} (json)", "value": shown, "hint": hint}
-    return {
-        "name": key,
-        "label": key,
-        "value": "" if value is None else str(value),
-        "hint": hint,
-    }
-
-
-def _parse(spec: dict, text: str) -> Any:
-    """A form answer as the option's type; empty is None (the default)."""
-    kind = str(spec.get("type", "string"))
-    text = text.strip()
-    if not text:
-        return None
-    match kind:
-        case "int":
-            return int(text)
-        case "float":
-            return float(text)
-        case "bool":
-            return text == "on"
-        case "list" | "dict":
-            return json.loads(text)
-    return text
+    description = plain(module.get("description"), 300)
+    return " · ".join(part for part in (label, description) if part)
 
 
 class Modules:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
+        # what was read, by creature
         self.loaded: dict[str, list[dict]] = {}
         self._loading: set[str] = set()
 
-    def items(self, entry: "Entry") -> list[dict]:
-        """The section's entries (loaded in the background the first time)."""
+    def known(self, entry: "Entry") -> bool:
+        return entry.creature.creature_id in self.loaded
+
+    def rows(self, entry: "Entry", kinds: tuple[str, ...]) -> list[Row]:
+        """The modules of ``kinds`` (read in the background the first time)."""
         cid = entry.creature.creature_id
-        modules = self.loaded.get(cid)
-        if modules is None:
+        if cid not in self.loaded:
             if cid not in self._loading:
                 self._loading.add(cid)
                 self.shell.spawn(self.load(cid))
-            return [{"label": "loading…", "value": "set:none"}]
-        groups: dict[str, list[dict]] = {}
-        for m in modules:
-            enabled = m.get("enabled")
-            icon = "✓" if enabled else ("○" if enabled is False else "·")
-            groups.setdefault(m["type"], []).append(
-                {
-                    "label": m["name"],
-                    "icon": icon,
-                    "tone": "success" if enabled else None,
-                    "detail": _detail(m),
-                    "value": f"set:module:{m['type']}:{m['name']}",
-                }
-            )
+            return [LOADING]
         return [
-            {
-                "label": f"{TYPE_LABEL.get(kind, kind)} · {len(rows)}",
-                "value": f"set:none:{kind}",
-                "open": kind == "plugin",
-                "children": rows,
-            }
-            for kind, rows in groups.items()
+            Row(
+                label=m["name"],
+                detail=_about(m),
+                action=f"module:{m['type']}:{m['name']}",
+                enter="options" if m.get("schema") or m.get("options") else "",
+                on=m.get("enabled"),
+            )
+            for kind in kinds
+            for m in self.loaded[cid]
+            if m["type"] == kind
         ]
 
     async def load(self, cid: str) -> None:
@@ -135,76 +83,111 @@ class Modules:
             self.loaded[cid] = []
         finally:
             self._loading.discard(cid)
-        pages = self.shell.chrome.pages
-        if pages.shown == "settings":
-            pages.refresh(force=True)
+        self.shell.chrome.pages.settings.reload()
 
-    async def act(self, entry: "Entry", what: str) -> None:
-        """``<type>:<name>``: the module's menu, then the chosen action."""
-        shell = self.shell
+    def _find(self, cid: str, what: str) -> dict | None:
         kind, _, name = what.partition(":")
-        cid = entry.creature.creature_id
-        module = next(
-            (
-                m
-                for m in self.loaded.get(cid, [])
-                if m["type"] == kind and m["name"] == name
-            ),
-            None,
+        found = (
+            m
+            for m in self.loaded.get(cid, [])
+            if m["type"] == kind and m["name"] == name
         )
+        return next(found, None)
+
+    # -- actions, on ``<type>:<name>`` -----------------------------------
+
+    async def menu(self, entry: "Entry", what: str) -> None:
+        """What can be done with a module, in a list (where no page shows its switch)."""
+        module = self._find(entry.creature.creature_id, what)
         if module is None:
             return
         actions = []
-        if kind in SWITCHABLE and module.get("enabled") is not None:
-            verb = "switch off" if module.get("enabled") else "switch on"
+        if module.get("enabled") is not None:
+            verb = "switch off" if module["enabled"] else "switch on"
             actions.append({"label": verb, "value": "toggle"})
-        if module.get("schema"):
+        if module.get("schema") or module.get("options"):
             actions.append({"label": "edit options…", "value": "options"})
         if not actions:
-            shell.app.notify(f"{name} has nothing to set", "info")
+            self.shell.app.notify(f"{module['name']} has nothing to set", "info")
             return
-        choice = await shell.panel(Picker(items=actions, title=f"{kind} · {name}"))
-        service = module_service(shell)
+        title = f"{module['type']} · {module['name']}"
+        match await self.shell.panel(Picker(items=actions, title=title)):
+            case "toggle":
+                await self.toggle(entry, what)
+            case "options":
+                await self.options(entry, what)
+
+    async def toggle(self, entry: "Entry", what: str) -> None:
+        shell, cid = self.shell, entry.creature.creature_id
+        kind, _, name = what.partition(":")
         try:
-            if choice == "toggle":
-                result = await service.toggle_module(cid, kind, name) or {}
-                state = "on" if result.get("enabled") else "off"
-                shell.app.notify(f"{name}: {state}", "success")
-                if result.get("warning"):
-                    shell.app.notify(one_line(result["warning"], 120), "warning")
-            elif choice == "options":
-                await self._options(service, cid, kind, name)
+            result = await module_service(shell).toggle_module(cid, kind, name) or {}
         except Exception as exc:
-            shell.app.notify(f"{name}: {one_line(str(exc), 90)}", "error")
+            shell.app.notify(f"{name}: {one_line(str(exc), 120)}", "error")
+        else:
+            state = "on" if result.get("enabled") else "off"
+            shell.app.notify(f"{name}: {state} for {entry.view.name}", "success")
+            if result.get("warning"):
+                shell.app.notify(one_line(result["warning"], 120), "warning")
         await self.load(cid)
 
-    async def _options(self, service: Any, cid: str, kind: str, name: str) -> None:
-        shell = self.shell
+    async def options(self, entry: "Entry", what: str) -> None:
+        """The module's options as typed fields; a value it does not take stays in the form,
+        with the reason beside it."""
+        shell, cid = self.shell, entry.creature.creature_id
+        kind, _, name = what.partition(":")
+        service = module_service(shell)
         current = await service.get_module_options(cid, kind, name)
-        schema = dict(current.get("schema") or {})
         values = dict(current.get("options") or {})
-        fields = [_field(key, spec, values.get(key)) for key, spec in schema.items()]
-        answers = await shell.forms.ask(f"Options · {name}", fields)
-        if answers is None:
+        schema = dict(current.get("schema") or {})
+        if not schema and values:
+            schema, values = {ALL_OPTIONS: {"type": "dict"}}, {ALL_OPTIONS: values}
+        if not schema:
+            shell.app.notify(f"{name} has no options", "info")
             return
-        # only what was changed is sent: an untouched field keeps its configured or
-        # default value; a plugin option emptied is left alone (None would replace it)
-        parsed: dict[str, Any] = {}
+        fields = [field(key, spec, values.get(key)) for key, spec in schema.items()]
+
+        async def save(answers: dict[str, str]) -> dict[str, str]:
+            changed, wrong = _changed(schema, fields, answers)
+            if wrong or not changed:
+                return wrong
+            sent = changed.get(ALL_OPTIONS) if ALL_OPTIONS in schema else None
+            try:
+                await service.set_module_options(cid, kind, name, sent or changed)
+            except Exception as exc:
+                return _blame(str(exc), schema)
+            shell.app.notify(f"{name}: saved for {entry.view.name}", "success")
+            return {}
+
+        title = f"{name} · options for {entry.view.name}"
+        if await shell.forms.ask(title, fields, save) is not None:
+            await self.load(cid)
+
+
+def _changed(
+    schema: dict, fields: list[dict], answers: dict[str, str]
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """The answers that differ from what the form opened with, as values; and why some are
+    not taken. An untouched option is not sent, so it keeps following its default."""
+    changed: dict[str, Any] = {}
+    wrong: dict[str, str] = {}
+    for f in fields:
+        key, answer = f["name"], str(answers.get(f["name"], ""))
+        if answer == f["value"]:
+            continue
         try:
-            for f in fields:
-                key = f["name"]
-                answer = str(answers.get(key, ""))
-                if answer == f["value"]:
-                    continue
-                value = _parse(schema[key], answer)
-                if value is None and kind == "plugin":
-                    continue
-                parsed[key] = value
-        except (ValueError, json.JSONDecodeError) as exc:
-            shell.app.notify(f"not saved: {exc}", "error")
-            return
-        if not parsed:
-            shell.app.notify(f"{name}: nothing changed", "info")
-            return
-        await service.set_module_options(cid, kind, name, parsed)
-        shell.app.notify(f"{name}: options saved", "success")
+            value = parse(schema[key], answer)
+        except ValueError as exc:
+            wrong[key] = str(exc)
+            continue
+        if value is NO_VALUE:
+            wrong[key] = "needs a value"
+        else:
+            changed[key] = value
+    return changed, wrong
+
+
+def _blame(error: str, schema: dict) -> dict[str, str]:
+    """A refusal of the module, beside the option it names."""
+    named = next((key for key in schema if f"'{key}'" in error), "")
+    return {named: one_line(error, 160)}

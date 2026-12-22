@@ -86,9 +86,9 @@ class Keys:
             self.warning.update(value=warning, hidden=not warning)
 
     def _bind_passing(self, state: KeyState) -> None:
-        """The palette's keys while it is open, a page's own while it has the keys. On a page, a form or the palette also esc, so
-        it goes back whichever control has the keys (KohakuTUI would first only take them away
-        from the control)."""
+        """The palette's keys while it is open, a page's own while it has the keys. On a page,
+        a form or the palette also esc, so it goes back whichever control has the keys
+        (KohakuTUI would first only take them away from the control)."""
         wanted = dict(PICKING) if state.picking and not state.dialog else {}
         if not state.dialog and (state.paging or state.form or state.picking):
             wanted["esc"] = "escape"
@@ -117,14 +117,14 @@ class Keys:
         shell = self.shell
         groups = grouped(shell.mode == "fullscreen")
         items = [
-            {"label": k.show, "detail": k.does, "value": k.show, "group": group}
+            {"label": k.show, "detail": k.does, "value": k.does, "group": group}
             for group, keys in groups
             for k in keys
         ]
         rows = max(6, shell.size[1] // 2 - 2)
         chosen = await shell.panel(Picker(items=items, title="Keys", max_visible=rows))
         for key in (k for _, keys in groups for k in keys):
-            if key.show == chosen and len(key.binds) == 1:
+            if key.does == chosen and len(key.binds) == 1:
                 shell.act(key.binds[0][1])
 
     # -- esc and ctrl+c -------------------------------------------------

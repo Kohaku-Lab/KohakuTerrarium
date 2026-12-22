@@ -80,7 +80,10 @@ class WorkPage:
         return self.shell.forms.is_open
 
     def refresh(self) -> None:
-        if not self.frame.shown or self._covered:
+        if not self.frame.shown:
+            return
+        if self._covered:
+            self.frame.facts("")
             return
         before = self._actions()
         self._read()
@@ -211,7 +214,13 @@ class WorkPage:
             return None
         return entry.view.jobs.get(job_id)
 
-    def picked(self, value: str) -> None:
+    def focus(self) -> None:
+        self.frame.focus()
+
+    def owns(self, node_id: int) -> bool:
+        return self.frame.is_list(node_id)
+
+    def picked(self, node_id: int, value: str) -> None:
         """Enter, or a click on a row: the row the list is on acts, another one is gone to."""
         if value == self.at:
             self._enter()

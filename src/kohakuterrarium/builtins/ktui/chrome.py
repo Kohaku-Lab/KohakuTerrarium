@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, SIDE, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
+from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
 from kohakuterrarium.builtins.ktui.side import Side
 
@@ -32,7 +33,7 @@ PAGE_TABS = (
     ("graph", "Graph"),
     (WORK, "Work"),
     ("debug", "Debug"),
-    ("settings", "Settings"),
+    (SETTINGS, "Settings"),
 )
 DEFAULT_WIDTH = {"rail": 22, "side": 34}
 MIN_WIDTH = {"rail": 14, "side": 20}
@@ -238,9 +239,7 @@ class Chrome:
             if ev.kind == "select":
                 self.open(str(ev.value or ""))
             return True
-        if self.pages.work.frame.is_list(ev.id):
-            if ev.kind == "select":
-                self.pages.work.picked(str(ev.value or ""))
+        if self.pages.picked(ev):
             return True
         if ev.id in self.side.lists() or ev.id in self.pages.trees():
             if ev.kind == "select":
@@ -249,9 +248,7 @@ class Chrome:
         name = self.pages.fields().get(ev.id)
         if name is not None:
             if ev.kind == "change" and ev.value is not None:
-                value = str(ev.value)
-                if not self.pages.field_changed(name, value):
-                    self.shell.spawn(self.shell.settings.apply(name, value))
+                self.pages.field_changed(name, str(ev.value))
             return True
         return False
 
@@ -297,23 +294,10 @@ class Chrome:
                 self.back()
             case "graph":
                 shell.spawn(self.graph.act(rest))
-            case "set":
-                shell.spawn(self._session_setting(rest))
             case "creature" | "channel":
                 self.open(value)
-            case "model" | "key" | "info" | "cfg" | "login":
-                shell.spawn(self._setting(value))
-
-    async def _session_setting(self, what: str) -> None:
-        await self.pages.session.act(what)
-        if self.page == "settings":
-            self.pages.refresh(force=True)
-
-    async def _setting(self, value: str) -> None:
-        await self.shell.settings.act(value)
-        # a model or key changed in the dialog: the page shows the new value
-        if self.page == "settings":
-            self.pages.refresh(force=True)
+            case "cfg":
+                shell.spawn(shell.settings.act(value))
 
     def open(self, value: str) -> None:
         """Shows a conversation: ``creature:<id>`` or ``channel:<name>``."""
@@ -386,7 +370,7 @@ class Chrome:
         return self.page == WORK and self.pages.work.reads(item)
 
     def resized(self) -> None:
-        self.pages.work.resized()
+        self.pages.resized()
 
     def to_chat(self) -> None:
         """The current conversation, as the place esc goes no further back from."""

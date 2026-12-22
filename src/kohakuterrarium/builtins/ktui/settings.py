@@ -1,4 +1,5 @@
-"""``/config`` (``/settings``): ktui's and KT's settings in one categorised picker.
+"""ktui's and KT's settings: what they are now, and setting them. The Settings page shows them;
+inline, ``/config`` (``/settings``) lists them in one categorised picker.
 
 The same picker as ``/model``, docked at the input with a section column:
 
@@ -25,12 +26,14 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     provider_rows,
 )
 from kohakuterrarium.builtins.ktui.models import model_id, model_items, selector_of
+from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
 )
 from kohakuterrarium.llm.profiles.resolve import get_default_model, load_backends
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
+from kohakuterrarium.studio.identity.codex.oauth import get_status
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.utils.logging import get_logger
 
@@ -38,8 +41,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 logger = get_logger(__name__)
-
-ELSEWHERE = "edit with `kt config` or the web settings page"
 
 
 def mask(key: str) -> str:
@@ -55,6 +56,33 @@ class Settings:
         self.shell = shell
 
     def items(self) -> list[dict]:
+        """Every setting, by group."""
+        return [
+            item
+            for group in (
+                "display",
+                "models",
+                "keys",
+                "providers",
+                "your models",
+                "mcp",
+            )
+            for item in _safe(lambda: self.items_of(group), group)
+        ]
+
+    def items_of(self, group: str) -> list[dict]:
+        """The settings of one group."""
+        match group:
+            case "display":
+                return self._display_items()
+            case "models":
+                return self._model_items()
+            case "keys":
+                return self._key_items()
+        rows = {"providers": provider_rows, "your models": model_rows, "mcp": mcp_rows}
+        return [{**row, "group": group} for row in rows[group]()]
+
+    def _display_items(self) -> list[dict]:
         config = self.shell.config
         items: list[dict] = [
             _choice(
@@ -64,7 +92,7 @@ class Settings:
                 config.renderer,
                 "inline · hybrid (inline, panels full screen) · fullscreen",
             ),
-            _choice("Colours", "theme", list(THEMES), config.theme, ""),
+            _choice("Theme", "theme", list(THEMES), config.theme, ""),
             _choice(
                 "Tool calls",
                 "verbosity",
@@ -95,44 +123,7 @@ class Settings:
         for key, (label, hint) in labels.items():
             on = "on" if config.attention.get(key, True) else "off"
             items.append(_choice(label, f"attention.{key}", ["on", "off"], on, hint))
-        items += self._model_items()
-        items += _safe(self._key_items, "keys")
-        items += _safe(self._provider_items, "providers")
-        items += _safe(self._preset_items, "your models")
-        items += _safe(self._mcp_items, "mcp")
         return items
-
-    def display_fields(self) -> list[dict]:
-        """The display choices as select fields (the Settings page)."""
-        return [
-            {
-                "name": item["value"].removeprefix("set:"),
-                "label": item["label"],
-                "options": item["choices"][0][1],
-                "value": next(iter(item["chosen"].values())),
-            }
-            for item in self.items()
-            if item.get("group") == "display"
-        ]
-
-    def sections(self) -> list[tuple[str, list[dict]]]:
-        """The rest of the settings by section, as list entries (the Settings page)."""
-        out: list[tuple[str, list[dict]]] = []
-        for title, group in (
-            ("Models", "models"),
-            ("API keys", "keys"),
-            ("Providers", "providers"),
-            ("Your models", "your models"),
-            ("MCP servers", "mcp"),
-        ):
-            rows = [
-                {"label": i["label"], "detail": i.get("detail"), "value": i["value"]}
-                for i in self.items()
-                if i.get("group") == group
-            ]
-            if rows:
-                out.append((title, rows))
-        return out
 
     def _model_items(self) -> list[dict]:
         entry = self.shell.focused
@@ -161,27 +152,30 @@ class Settings:
         names = sorted(set(backends) | set(PROVIDER_KEY_MAP))
         for name in names:
             backend = backends.get(name)
-            if backend is not None and backend.backend_type == "codex":
-                detail, value = "OAuth · enter signs in", "login:codex"
+            if backend is not None and backend.backend_type in KEYLESS:
+                continue
+            if signs_in_with_browser(backend):
+                known = bool(get_status()["authenticated"])
+                detail = "signed in" if known else "not signed in"
+                value = "login:codex"
             else:
                 env = (backend.api_key_env if backend else "") or PROVIDER_KEY_MAP.get(
                     name, ""
                 )
-                detail = mask(get_api_key(name)) + (f" · {env}" if env else "")
+                key = get_api_key(name)
+                known = bool(key)
+                detail = mask(key) + (f" · {env}" if env else "")
                 value = f"key:{name}"
             items.append(
-                {"label": name, "detail": detail, "value": value, "group": "keys"}
+                {
+                    "label": name,
+                    "detail": detail,
+                    "value": value,
+                    "group": "keys",
+                    "known": known,
+                }
             )
         return items
-
-    def _provider_items(self) -> list[dict]:
-        return [{**row, "group": "providers"} for row in provider_rows()]
-
-    def _preset_items(self) -> list[dict]:
-        return [{**row, "group": "your models"} for row in model_rows()]
-
-    def _mcp_items(self) -> list[dict]:
-        return [{**row, "group": "mcp"} for row in mcp_rows()]
 
     async def open(self, group: str | None = None) -> None:
         """``/config``: every setting in one list, opened on ``group``."""
@@ -220,8 +214,6 @@ class Settings:
                 await shell.sign_in.key(rest)
             case "login":
                 await shell.sign_in.provider(rest)
-            case "info":
-                shell.app.notify(f"{rest}: {ELSEWHERE}", "info")
 
     async def apply(self, name: str, option: str) -> None:
         """Sets a display choice (``renderer``, ``theme``, ``verbosity``, ``links``)."""
@@ -265,8 +257,12 @@ class Settings:
             max_visible=10,
         )
         selector = selector_of(await shell.panel(spec))
-        if not selector:
-            return
+        if selector:
+            self.use_default(selector)
+
+    def use_default(self, selector: str) -> None:
+        """Makes a model, by its id, the one new creatures start with."""
+        shell = self.shell
         try:
             # validates the selector and stores it with its variations, as `kt model default`
             identifier, error = resolve_and_set_default(selector)
@@ -301,18 +297,22 @@ class Settings:
         answer = await self.shell.panel(spec)
         selector = selector_of(answer)
         if selector:
-            await self.shell.command(f"/model {selector}")
+            await self.use_model(entry, selector)
 
     async def use_model(self, entry: Any, selector: str) -> None:
-        """Switches ``entry`` to a model by its id; the conversation says so, and a page the
-        user is on too."""
-        name = entry.view.name
-        await self.shell.command(f"/model {selector}")
-        if self.shell.chrome.page != "chat":
-            now = model_id(entry.agent)
-            done = selector in now
-            text = f"{name} uses {now}" if done else f"{name}: model not switched"
-            self.shell.app.notify(text, "success" if done else "error")
+        """Switches ``entry`` to a model by its id. The conversation on screen says so; for
+        another creature, or on a page, a notice does."""
+        shell, text = self.shell, f"/model {selector}"
+        if entry is shell.focused and shell.chrome.page == "chat":
+            await shell.command(text)
+            return
+        result = await entry.agent._try_slash_command_text(text)
+        error = getattr(result, "error", None)
+        now = model_id(entry.agent)
+        entry.view.usage.model = now or entry.view.usage.model
+        said = f"model not switched: {error}" if error else f"uses {now}"
+        shell.app.notify(f"{entry.view.name} {said}", "error" if error else "success")
+        shell.refresh()
 
     async def choose_theme(self, name: str) -> None:
         if not name:

@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.llm.codex import auth as codex_auth
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -863,11 +864,67 @@ class TestKtuiWorkflow:
             await tab_shows("form", 3)
             app.inject({"key": "esc"}, {"key": "esc"})
             assert await asyncio.wait_for(form, 10) is None
+            # the Settings page: every value on the left, the section's rows beside it
+            secret = "sk-proj-0123456789abcdefghij"
+            save_api_key("openai", secret)
+
+            async def says(*words: str) -> None:
+                await _until(
+                    lambda: all(w in "\n".join(app.screen()) for w in words), words[0]
+                )
+
+            async def find(words: str, then: str) -> None:
+                app.inject({"key": "/"})
+                await says("Find a setting")
+                app.inject({"text": words})
+                await says(f"› {words}")
+                app.inject({"key": "enter"})
+                await _until(
+                    lambda: "Find a setting" not in "\n".join(app.screen())
+                    and then in "\n".join(app.screen()),
+                    then,
+                )
+
             app.inject({"key": "alt+5"})
-            await _until(
-                lambda: "Modules" in "\n".join(app.screen()), "the Settings page"
-            )
+            await says("Your KT", "Model for helper", "1 of ")
             await tab_shows("settings", 3)
+            await find("repeat_guard", "Plugins for helper")
+            plugins = helper.agent.plugins
+            assert plugins.is_enabled("repeat_guard")
+            app.inject({"key": "space"})
+            await _until(
+                lambda: not plugins.is_enabled("repeat_guard"), "the plugin off"
+            )
+            await says("[ ] repeat_guard")
+            # its options: a value that is not taken stays in the form, with the reason
+            guard = plugins.get_plugin("repeat_guard")
+            options = guard.get_options()
+            app.inject({"key": "enter"})
+            await says("repeat_guard · options for helper")
+            app.inject({"text": "x w/ "}, {"key": "enter"})
+            await says("takes a whole number")
+            assert guard.get_options() == options, "nothing was set"
+            app.inject({"key": "ctrl+u"}, {"text": "7"}, {"key": "enter"})
+            await _until(
+                lambda: guard.get_options()["repeat_failures"] == 7, "the number set"
+            )
+            await says("Plugins for helper")
+            await find("theme", "Look")
+            theme = shell.config.theme
+            app.inject({"key": "right"})
+            await _until(lambda: KtuiConfig.load().theme != theme, "the theme saved")
+            app.inject({"key": "left"})
+            await _until(lambda: KtuiConfig.load().theme == theme, "the theme back")
+            await find("API keys/openai", "API keys")
+            await says("sk-p…ghij")
+            assert secret[4:20] not in _seen(app) + "".join(app.screen()), "masked"
+            # a key of another page does nothing here
+            shell.act("work_new_goal")
+            assert not shell.forms.is_open
+            app.inject({"key": "alt+1"})
+            await _until(lambda: shell.chrome.page == "chat", "the chat")
+            app.inject({"key": "alt+5"})
+            await _until(lambda: shell.chrome.page == "settings", "the Settings page")
 
             async def pick(words: str) -> None:
                 app.inject({"key": "ctrl+k"})
@@ -1079,6 +1136,7 @@ class TestKtuiWorkflow:
             ScriptEntry("you said blue"),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
+            ScriptEntry("it was stopped"),
         ]
         llm = ScriptedLLM(script)
         monkeypatch.setattr(
@@ -1210,6 +1268,30 @@ class TestKtuiWorkflow:
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
 
         await _read_a_running_job(shell, app, "alice")
+
+        # /plugin without a name opens the Settings page there; what it sets is set in the server
+        await _type(app, "/plugin")
+        await _until(lambda: "[✓] repeat_guard" in screen(), "the plugins")
+        app.inject({"key": "/"})
+        await _until(lambda: "Find a setting" in screen(), "the finder")
+        app.inject({"text": "repeat_guard"})
+        await _until(lambda: "› repeat_guard" in screen(), "the words")
+        app.inject({"key": "enter"})
+        await _until(lambda: "Find a setting" not in screen(), "the row")
+        app.inject({"key": "space"})
+        await _until(lambda: "[ ] repeat_guard" in screen(), "the plugin off")
+        listed = await session.engine.remote_service.list_modules(focus.creature_id)
+        assert not next(m for m in listed if m["name"] == "repeat_guard")["enabled"]
+        before = focus.agent.pwd
+        page = shell.chrome.pages.settings
+        await _until(lambda: not shell.is_busy(shell.focused), "the turn over")
+        why = await page._set_folder(shell.focused, str(tmp_path / "nope"))
+        assert "exist" in why, why
+        assert focus.agent.pwd == before
+        assert await page._set_folder(shell.focused, str(tmp_path)) == ""
+        assert Path(focus.agent.pwd) == tmp_path
+        app.inject({"key": "alt+1"})
+        await _until(lambda: shell.chrome.page == "chat", "the chat again")
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running

@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.commands import command_list
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.models import model_id, model_items
+from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.utils.logging import get_logger
@@ -17,19 +18,6 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-# name, what is in it, its group in the /config list (none: only on the Settings page)
-SETTINGS = (
-    ("Display", "layout, colours, tool calls, links, notices", "display"),
-    ("Models", "each creature's, and the default for new ones", "models"),
-    ("Modules", "plugins and tools, with their options", ""),
-    ("Workspace", "the working folder", ""),
-    ("API keys", "keys and sign-ins", "keys"),
-    ("Providers", "where models are served from", "providers"),
-    ("Your models", "models you added", "your models"),
-    ("MCP servers", "tool servers", "mcp"),
-    ("Cost", "estimated spend of this session", ""),
-    ("Environment", "variables the creature sees", ""),
-)
 PAGES = (
     ("Graph", "creatures and the channels between them", "graph"),
     ("Work", "what waits for you, runs, is planned or done", "work"),
@@ -164,7 +152,7 @@ def _model(item: dict[str, Any], kind: str) -> Entry:
 
 def plugins(shell: "KtuiShell") -> list[Entry]:
     """The plugins of the creature on screen (none until they are read)."""
-    modules = shell.chrome.pages.session.modules
+    modules = shell.chrome.pages.settings.modules
     out = []
     for module in modules.loaded.get(shell.focused.creature.creature_id, []):
         if module["type"] != "plugin":
@@ -184,17 +172,18 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
 
 
 def settings(shell: "KtuiShell") -> list[Entry]:
+    """The sections of the Settings page; inline, those ``/config`` lists."""
     full = shell.mode == "fullscreen"
     return [
         Entry(
-            name=name,
-            about=about,
+            name=s.title,
+            about=s.about,
             kind="settings",
-            action=f"settings:{group}" if group else "page:settings",
+            action=f"settings:{s.id if full else s.listed}",
             icon="≡",
         )
-        for name, about, group in SETTINGS
-        if full or group
+        for s in SECTIONS
+        if full or s.listed
     ]
 
 

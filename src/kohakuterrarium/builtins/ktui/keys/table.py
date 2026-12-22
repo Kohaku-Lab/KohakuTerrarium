@@ -12,10 +12,10 @@ WRITING = "Writing"
 WAITING = "Approvals and questions"
 FULL_SCREEN = "Full screen"
 WORK = "On the Work page"
-GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, WORK)
-
-# pages whose first control is a choice
-CHOICES = ("debug", "settings")
+# pages whose keys go between a list and what is beside it
+LISTS = ("work", "settings")
+SETTINGS = "On the Settings page"
+GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, WORK, SETTINGS)
 
 ESC_STEP = "esc"
 ESC_STOP = "esc esc"
@@ -70,6 +70,9 @@ def _enter(s: KeyState) -> str:
         return "open" if s.covered else "run"
     if s.paging and s.page == "work":
         return next((word for what, word in WORK_ENTER if what in s.can), "")
+    if s.paging and s.page == "settings":
+        words = (c.partition(":")[2] for c in s.can if c.startswith("enter:"))
+        return next(words, "")
     if s.paging:
         return "" if s.page == "debug" else "open"
     if not s.typing:
@@ -84,7 +87,7 @@ def _tab(s: KeyState) -> str:
         return "" if s.covered else "fill in"
     if s.form:
         return "next field"
-    return "next" if s.paging and s.page != "work" else ""
+    return "next" if s.paging and s.page not in LISTS else ""
 
 
 def _can(what: str, word: str) -> Hint:
@@ -141,7 +144,10 @@ KEYS = (
         "←→",
         "change a choice",
         EVERYWHERE,
-        hint=_when("change", lambda s: s.form or (s.paging and s.page in CHOICES)),
+        hint=_when(
+            "change",
+            lambda s: s.form or (s.paging and (s.page == "debug" or "change" in s.can)),
+        ),
     ),
     Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter),
     Key(
@@ -205,6 +211,51 @@ KEYS = (
         WORK,
         hint=_can("scroll", "scroll"),
         page="work",
+    ),
+    Key(
+        "space",
+        "switch on, off",
+        SETTINGS,
+        (("space", "settings_switch"),),
+        _can("switch", "on / off"),
+        page="settings",
+    ),
+    Key(
+        "w",
+        "another creature's settings",
+        SETTINGS,
+        (("w", "settings_whose"),),
+        _can("whose", "whose"),
+        page="settings",
+    ),
+    Key(
+        "/",
+        "find a setting",
+        SETTINGS,
+        (("/", "settings_find"),),
+        _can("find", "find"),
+        page="settings",
+    ),
+    Key(
+        "tab",
+        "between the list and the rows beside it",
+        SETTINGS,
+        (("tab", "settings_tab"),),
+        page="settings",
+    ),
+    Key(
+        "↑ ↓ ← →",
+        "pick (pgup, pgdn: ten rows); change a choice at once",
+        SETTINGS,
+        (
+            ("up", "settings_up"),
+            ("down", "settings_down"),
+            ("pageup", "settings_pageup"),
+            ("pagedown", "settings_pagedown"),
+            ("left", "settings_left"),
+            ("right", "settings_right"),
+        ),
+        page="settings",
     ),
     Key(
         "ctrl+s",
@@ -331,7 +382,7 @@ def page_bindings(page: str) -> dict[str, str]:
 
 def grouped(fullscreen: bool = True) -> list[tuple[str, list[Key]]]:
     """The table by group; inline leaves the full-screen keys out."""
-    groups = [g for g in GROUPS if fullscreen or g not in (FULL_SCREEN, WORK)]
+    groups = [g for g in GROUPS if fullscreen or g not in (FULL_SCREEN, WORK, SETTINGS)]
     return [(g, [k for k in KEYS if k.group == g]) for g in groups]
 
 

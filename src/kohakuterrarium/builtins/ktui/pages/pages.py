@@ -6,13 +6,14 @@ document shown where the chat is, kept up to date while shown.
 * **Work** (``work/``): a list of what waits for the user, runs, is planned (goals) and is
   finished, then the creatures and totals; the entry the list is on is shown beside it.
 * **Debug** (``debug/``): logs, recorded events, the system prompt, the tool trace.
-* **Settings**: the session sections (``settings/``: model per creature, modules,
-  workspace, triggers, cost, extensions, env), then ktui's display choices as fields (←/→
-  change, applied at once), models, API keys, providers and MCP servers.
+* **Settings** (``settings/``): a list of every setting with its value: one creature's (model,
+  plugins, tools, folder, triggers), KT's own (default model, keys, providers, look), and
+  what can only be read; the rows of the one the list is on are beside it.
 """
 
 from typing import TYPE_CHECKING
 
+from kohakutui import Event
 from kohakutui.ui import Node
 
 import kohakuterrarium.builtins.ktui.chrome_data as data
@@ -20,7 +21,7 @@ from kohakuterrarium.builtins.ktui.graph_edit import GRAPH_ACTIONS
 from kohakuterrarium.builtins.ktui.keys.stack import Place
 from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.builtins.ktui.pages.debug.debug import DebugPage
-from kohakuterrarium.builtins.ktui.pages.settings.session import SessionSettings
+from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS, SettingsPage
 from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK, WorkPage
 
@@ -34,40 +35,55 @@ class Pages:
         self.work = WorkPage(shell, drives)
         self.logs = logs
         self.debug = DebugPage(shell, logs)
-        self.session = SessionSettings(shell)
+        self.settings = SettingsPage(shell)
+        # the pages made of a list and a detail
+        self.lists = {WORK: self.work, SETTINGS: self.settings}
         self.docs: dict[str, Node] = {}
         self.sections: dict[str, Sections] = {}
         self.shown: str | None = None
+
+    @property
+    def _list(self) -> WorkPage | SettingsPage | None:
+        """The shown page, when it is a list and a detail."""
+        return self.lists.get(self.shown or "")
 
     def show(self, place: Place) -> None:
         """Puts the page of ``place`` where the conversation is, its first control with the
         keys."""
         app, page = self.shell.app, place.page
-        if page == WORK:
-            self.shown = WORK
-            self.work.show(place)
+        for name, other in self.lists.items():
+            if name != page:
+                other.hide()
+        if page in self.lists:
+            self.shown = page
+            self.lists[page].show(place)
             return
         # a page opens at its top; Debug follows its newest lines like a chat
         app.show_document(self.doc(page), top=page != "debug")
-        self.work.hide()
         self.focus()
 
     def hide(self) -> None:
         """The conversation is shown again."""
         self.shown = None
-        self.work.hide()
+        for page in self.lists.values():
+            page.hide()
 
     def restore(self) -> None:
         """The shown page's document again, after a form in its place."""
-        if self.shown == WORK:
-            self.work.resized()
+        if self._list is not None:
+            self._list.resized()
         elif self.shown is not None:
             self.shell.app.show_document(self.doc(self.shown))
         self.focus()
 
+    def resized(self) -> None:
+        """The terminal has another size."""
+        if self._list is not None:
+            self._list.resized()
+
     def focus(self) -> None:
-        if self.shown == WORK:
-            self.work.frame.focus()
+        if self._list is not None:
+            self._list.focus()
         elif self.shown is not None:
             first = self.sections[self.shown].first()
             if first is not None:
@@ -75,13 +91,26 @@ class Pages:
 
     def beside(self, columns: int) -> int:
         """The columns of ``columns`` a list beside the shown page takes."""
-        return self.work.frame.beside(columns) if self.shown == WORK else 0
+        return self._list.frame.beside(columns) if self._list is not None else 0
 
     def can(self) -> frozenset[str]:
-        return self.work.can() if self.shown == WORK else frozenset()
+        return self._list.can() if self._list is not None else frozenset()
 
     def place(self) -> Place:
-        return self.work.place() if self.shown == WORK else Place(page=self.shown)
+        return self._list.place() if self._list is not None else Place(page=self.shown)
+
+    def picked(self, ev: Event) -> bool:
+        """Takes the events of a page's lists; False for others."""
+        if self._list is None or not self._list.owns(ev.id):
+            return False
+        if ev.kind == "select":
+            self._list.picked(ev.id, str(ev.value or ""))
+        return True
+
+    def key(self, page: str, name: str) -> None:
+        """A key of ``page``, which has to be the one shown."""
+        if page == self.shown:
+            self.lists[page].key(name)
 
     def doc(self, page: str) -> Node:
         """The page's document, made and filled the first time it is asked for."""
@@ -101,15 +130,12 @@ class Pages:
     def refresh(self, force: bool = False) -> None:
         """Redraws the shown page (only what changed)."""
         page = self.shown
-        if page == WORK:
-            self.work.refresh()
+        if self._list is not None:
+            self._list.refresh()
             return
         if page is None or page not in self.sections:
             return
         if page == "debug" and not force and not self.debug.changed():
-            return
-        # settings change only through the page itself (or a dialog it opened)
-        if page == "settings" and not force:
             return
         try:
             content = self._content(page)
@@ -118,21 +144,17 @@ class Pages:
         self.sections[page].show(content)
 
     def field_changed(self, name: str, value: str) -> bool:
-        """A page's own fields (the debug view, the settings target); False for others."""
-        match name:
-            case "debug_view":
-                self.debug.view = value
-            case "target":
-                self.session.choose_target(value)
-            case _:
-                return False
+        """A page's own field (the debug view); False for others."""
+        if name != "debug_view":
+            return False
+        self.debug.view = value
         self.refresh(force=True)
         # the page may have been laid out again: the keys stay on the field just used
         node = self.sections[self.shown].field_node(name) if self.shown else None
         if node is not None:
             node.focus()
         # another view of the page starts at its top (Debug's logs follow their end)
-        self.shell.app.scroll_to(top=not (name == "debug_view" and value == "logs"))
+        self.shell.app.scroll_to(top=value != "logs")
         return True
 
     def _content(self, page: str) -> list[Section]:
@@ -146,23 +168,6 @@ class Pages:
                     ("tree", "Graph", "tree", tree),
                     ("hint", None, "text", hint),
                 ]
-            case "settings":
-                return self._settings()
             case "debug":
                 return self.debug.sections()
         return []
-
-    def _settings(self) -> list[Section]:
-        settings = self.shell.settings
-        out: list[Section] = list(self.session.sections())
-        out.append(
-            ("display", "Display · ←/→ change", "fields", settings.display_fields())
-        )
-        for title, rows in settings.sections():
-            # each creature's model is in the Model section above
-            rows = [r for r in rows if r["value"] != "model:session"]
-            if rows:
-                out.append((title, title, "tree", rows))
-        hint = "tab or F6 moves between entries · enter acts on one"
-        out.append(("hint", None, "text", hint))
-        return out

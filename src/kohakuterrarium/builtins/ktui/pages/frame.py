@@ -33,6 +33,7 @@ class ListDetail:
         self._detail: Node | None = None
         # under the detail: what it is about, always in sight
         self._facts: Node | None = None
+        self._said = ""
         self._drawn: tuple = ()
 
     # -- geometry -------------------------------------------------------
@@ -86,7 +87,7 @@ class ListDetail:
         self._list_doc = app.add_document()
         self._in_doc = self._list_doc.add(Cell(role="output")).add(Tree(items=[]))
         self._facts = app.live.add(Text("", tone="muted"))
-        self.facts("")
+        self._facts.update(hidden=True)
 
     def is_list(self, node_id: int) -> bool:
         return any(
@@ -123,5 +124,6 @@ class ListDetail:
             before.remove()
 
     def facts(self, text: str) -> None:
-        if self._facts is not None:
+        if self._facts is not None and text != self._said:
+            self._said = text
             self._facts.update(value=text, hidden=not text)

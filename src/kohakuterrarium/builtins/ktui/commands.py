@@ -7,7 +7,13 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models import model_id
+from kohakuterrarium.builtins.ktui.pages.settings.sections import (
+    LOOK,
+    MODEL,
+    PLUGINS,
+)
 from kohakuterrarium.builtins.ktui.servers import stop_session
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
@@ -43,6 +49,19 @@ LOCAL_COMMANDS = [
         "desc": "attached to a server: stop the session there, then leave",
     },
 ]
+
+# commands that, without an argument, open the Settings page in full screen, and where
+SECTION_OF = {
+    "config": "",
+    "settings": "",
+    "model": MODEL,
+    "llm": MODEL,
+    "plugin": PLUGINS,
+    "plugins": PLUGINS,
+    "theme": LOOK,
+    "renderer": LOOK,
+    "mode": LOOK,
+}
 
 
 def registry_of(entry: Any) -> dict:
@@ -87,6 +106,11 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     entry = shell.focused
     view = entry.view
     name, args = parse_slash_command(text)
+    section = SECTION_OF.get(name)
+    if section is not None and not args.strip() and shell.mode == "fullscreen":
+        area = DETAIL if section else MAIN
+        shell.chrome.go(Place(page="settings", area=area, item=section))
+        return
     if echo:
         view.render("user_message", text, None)
     remote = getattr(shell.engine, "keeps_running", False)

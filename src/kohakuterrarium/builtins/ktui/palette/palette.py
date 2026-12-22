@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
 
-from kohakuterrarium.builtins.ktui.keys.stack import CHAT, Place
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry, row
 from kohakuterrarium.builtins.ktui.palette.rank import SLASH, found
 from kohakuterrarium.builtins.ktui.palette.sources import commands, entries
@@ -79,7 +79,7 @@ class Palette:
         shell = self.shell
         await shell.close_dialogs()
         self._open(entries(shell), ANYTHING, self._act, focus)
-        modules = shell.chrome.pages.session.modules
+        modules = shell.chrome.pages.settings.modules
         cid = shell.focused.creature.creature_id
         if cid not in modules.loaded:
             await modules.load(cid)
@@ -313,8 +313,10 @@ class Palette:
             case "model":
                 shell.spawn(shell.settings.use_model(shell.focused, which))
             case "plugin":
-                modules = shell.chrome.pages.session.modules
-                shell.spawn(modules.act(shell.focused, f"plugin:{which}"))
+                modules = shell.chrome.pages.settings.modules
+                shell.spawn(modules.menu(shell.focused, f"plugin:{which}"))
+            case "settings" if shell.mode == "fullscreen":
+                shell.chrome.go(Place(page=what, area=DETAIL, item=which))
             case "settings":
                 shell.spawn(shell.settings.open(which))
             case "page":

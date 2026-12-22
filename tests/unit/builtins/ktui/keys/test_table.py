@@ -55,7 +55,7 @@ def test_a_letter_is_bound_only_while_its_page_has_the_keys():
     """Bound anywhere else it would be taken from what is typed."""
     app = _App()
     keys = KtuiShell(None, "a", KtuiConfig(), app=app).keys
-    letters = {c for key in KEYS if key.page for c, _ in key.binds}
+    letters = set(page_bindings("work"))
     assert {"s", "b", "o", "n"} <= letters and not letters & bindings().keys()
 
     def bound(**state):
@@ -70,7 +70,13 @@ def test_a_letter_is_bound_only_while_its_page_has_the_keys():
     ):
         # the palette has the arrows too, for its own list
         assert bound(page="work", **typing) <= {"up", "down"}, typing
-    assert not bound(page="chat") and not bound(page="settings")
+    assert not bound(page="chat") and not bound(page="debug")
+    own = page_bindings("settings")
+    assert "space" in own and not {"space", "w", "/"} & bindings().keys()
+    keys._bind_passing(KeyState(page="settings"))
+    assert own.items() <= app.bound.items()
+    keys._bind_passing(KeyState(page="settings", form=True))
+    assert not own.keys() & app.bound.keys(), "a form's fields are typed in"
 
 
 def test_nothing_else_binds_a_key():
@@ -87,10 +93,11 @@ def test_every_action_is_one_the_shell_knows(action):
     assert f'"{action}"' in known or action.startswith("page_")
 
 
-def test_every_action_of_the_work_page_is_one_it_knows():
-    known = (SOURCE / "pages/work/work.py").read_text("utf-8")
-    for action in page_bindings("work").values():
-        assert f'"{action.removeprefix("work_")}"' in known, action
+@pytest.mark.parametrize("page", ["work", "settings"])
+def test_every_action_of_a_page_is_one_it_knows(page):
+    known = (SOURCE / f"pages/{page}/{page}.py").read_text("utf-8")
+    for action in page_bindings(page).values():
+        assert f'"{action.removeprefix(f"{page}_")}"' in known, action
 
 
 def test_inline_leaves_the_full_screen_keys_out():

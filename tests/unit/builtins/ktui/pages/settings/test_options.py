@@ -1,0 +1,63 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.settings.options`."""
+
+import pytest
+
+from kohakuterrarium.builtins.ktui.pages.settings.options import (
+    NO_VALUE,
+    field,
+    parse,
+    shown,
+)
+
+WORDS = {"type": "list", "item_type": "string"}
+
+
+@pytest.mark.parametrize(
+    ("spec", "value", "text"),
+    [
+        ({"type": "bool"}, True, "on"),
+        ({"type": "bool"}, False, "off"),
+        ({"type": "int"}, 0, "0"),
+        ({"type": "float"}, 1.5, "1.5"),
+        ({"type": "string"}, "a, b", "a, b"),
+        ({"type": "enum", "values": ["x"]}, "x", "x"),
+        (WORDS, ["write", "bash"], "write, bash"),
+        (WORDS, [], ""),
+        (WORDS, ["a,b", "c"], '["a,b", "c"]'),
+        ({"type": "list"}, [1, 2], "[1, 2]"),
+        ({"type": "dict"}, {"k": "中"}, '{"k": "中"}'),
+    ],
+)
+def test_what_is_shown_is_read_back_as_the_same_value(spec, value, text):
+    assert shown(spec, value) == text
+    assert parse(spec, text) == value
+
+
+@pytest.mark.parametrize(
+    ("spec", "text", "why"),
+    [
+        ({"type": "int", "min": 1}, "0", "takes a whole number from 1"),
+        ({"type": "int"}, "1.5", "takes a whole number"),
+        ({"type": "float", "max": 1}, "2", "takes a number to 1"),
+        ({"type": "float", "min": 0}, "nan", "takes a number from 0"),
+        ({"type": "dict"}, "[1]", "takes a JSON object"),
+        ({"type": "list"}, "{}", "takes a JSON list"),
+        ({"type": "dict"}, "{a", "not JSON: .* at 2"),
+    ],
+)
+def test_what_is_not_taken_says_what_is(spec, text, why):
+    with pytest.raises(ValueError, match=why):
+        parse(spec, text)
+
+
+def test_emptied_is_the_default():
+    assert parse({"type": "int", "default": 4}, " ") == 4
+    assert parse({"type": "float", "default": None}, "") is None
+    assert parse({"type": "int"}, "") is NO_VALUE
+    assert parse({"type": "list", "item_type": "string", "default": ["a"]}, "") == []
+
+
+def test_a_choice_without_a_value_can_stay_without_one():
+    made = field("mode", {"type": "enum", "values": ["a", "b"]}, None)
+    assert made["options"] == ["", "a", "b"] and made["value"] == ""
+    assert field("mode", {"type": "bool"}, True)["options"] == ["on", "off"]

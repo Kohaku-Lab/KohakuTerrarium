@@ -117,6 +117,11 @@ class RemoteWorkspace:
         agent.session.spawn(agent.set_working_dir(path))
         return path
 
+    async def switch(self, path: str) -> str:
+        """:meth:`set`, waiting for the server's answer; raises when it refuses."""
+        await self.agent.set_working_dir(path)
+        return self.agent.pwd or path
+
 
 class RemoteAgent:
     def __init__(self, session: "RemoteSession", info: dict):

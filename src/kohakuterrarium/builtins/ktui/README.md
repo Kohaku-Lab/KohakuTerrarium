@@ -11,7 +11,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell.py` | `KtuiShell`: the app, composer, active-items row, footer; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
-| `settings.py` | `Settings`: `/config` (display, models, keys, providers, MCP) and the `/model`, `/theme`, `/renderer` commands |
+| `settings.py` | `Settings`: what is set now (display, models, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `models.py` | `/model` picker items from KT presets, answers back to selectors |
@@ -26,11 +26,10 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `frame/widths.py` | Which widths have room for what |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `facts`) |
 | `pages/debug/debug.py` | The Debug page: Logs (and an attached local server's log), Events, Prompt and Trace views |
-| `pages/settings/modules.py` | The Settings page's Modules: plugins and tools, switch on / off, options in a form (local or in a server) |
-| `pages/settings/session.py` | The Settings page's session sections: model per creature, modules, workspace, triggers, cost, extensions, env |
+| `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
 | `side_detail.py` | A picture, video or sound drawn in the side panel |
-| `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |
+| `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions (`/resume`, the launcher), `/rename`, `/export` |
@@ -92,8 +91,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   count, then the graph's channels: picking one shows its conversation, a channel's sends
   as `human`) and a side panel on the right with only what has content (the channel's
   members, jobs, sub-agents, drives, widgets, scratchpad). Graph, Work, Debug and Settings
-  take the whole page (Settings: display choices as fields, ←/→ applies; models, keys,
-  providers, MCP below). A click on a panel's title collapses it, a click on its strip opens
+  take the whole page. A click on a panel's title collapses it, a click on its strip opens
   it; drag a divider to resize; alt+r / alt+s toggle the rail / side panel, ctrl+pgup
   / ctrl+pgdn step through the conversations, F6 moves the keys between the chat, the tabs,
   the panels and the input (a click on the input or esc gives it the keys back). The input,
@@ -107,6 +105,15 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   one) says "output appears when it ends". Below 100 columns the list and the entry take turns:
   enter goes in, esc comes out. A job, sub-agent or goal chosen in the side panel, the board or
   the palette opens here, and esc returns to where it was chosen.
+- **Settings** (alt+5, `/config`): every setting with its current value on the left, in three
+  groups: this session (model, plugins, tools, folder, triggers), your KT (default model, API
+  keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
+  enter or tab goes to the rows of a section: space switches a plugin or tool, ←→ change a
+  choice, enter opens a module's options as typed fields, uses a model, or asks for a key.
+  Everything applies at once. An option takes only what its type allows; the others are one JSON
+  field. `w` changes whose settings are shown, `/` finds a row in any section. `/model`,
+  `/plugin` and `/theme` without a name open their section. Keys are masked, and variables whose
+  names look secret are left out.
 - **Scrollback**: inline, the conversation is the terminal's scrollback. Going inline (ctrl+t,
   `/renderer`, another creature) writes only the last `CATCH_UP_CELLS` cells scrollback lacks,
   under an "older turns not shown" mark: `/older` draws them, `/export` saves them all. Leaving
@@ -224,6 +231,12 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `n` | a new goal |
 | `↑ ↓` | the entry above, below; it is shown beside the list |
 | `pgup pgdn` | scroll what is shown (ctrl+end: its end) |
+| **On the Settings page** | |
+| `space` | switch on, off |
+| `w` | another creature's settings |
+| `/` | find a setting |
+| `tab` | between the list and the rows beside it |
+| `↑ ↓ ← →` | pick (pgup, pgdn: ten rows); change a choice at once |
 
 ## Dependencies
 

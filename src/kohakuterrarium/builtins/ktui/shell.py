@@ -30,7 +30,7 @@ from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.pages.settings.session import estimate
+from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
@@ -415,8 +415,9 @@ class KtuiShell(ShellInput):
         if name.startswith("pick_"):
             self.palette.key(name.removeprefix("pick_"))
             return
-        if name.startswith("work_"):
-            self.chrome.pages.work.key(name.removeprefix("work_"))
+        page, _, key = name.partition("_")
+        if page in self.chrome.pages.lists:
+            self.chrome.pages.key(page, key)
             return
         if name not in ("escape", "palette"):
             self.palette.close()
