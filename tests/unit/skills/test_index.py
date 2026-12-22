@@ -43,3 +43,13 @@ def test_index_accepts_duck_typed_registry_from_the_overflow_report():
     assert "omitted" in index
     assert "`skill()`" in index
     assert "skill(query=" in index
+
+
+def test_budget_counts_utf8_bytes():
+    registry = SkillRegistry()
+    for i in range(2):
+        registry.add(Skill(f"demo-{i}", "\u754c" * 150, ""))
+    index = build_skill_index(registry, budget_bytes=600)
+    assert "demo-0" in index and "demo-1" not in index
+    assert "1 more skill(s) omitted" in index
+    assert "omitted" not in build_skill_index(registry, budget_bytes=1200)
