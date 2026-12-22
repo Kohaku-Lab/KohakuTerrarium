@@ -369,6 +369,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if not self.config.background_jobs:
             run_bg = False
 
+        # Nothing below yields before the start is announced, so the session log
+        # queues the call ahead of the tool's first step.
+        await self._flush_output()
         job_id, task, is_direct = await self._start_tool_async(parse_event)
         self._record_job_spawn_turn(job_id, task)
         # A tool the executor submitted as background (is_direct=False at
@@ -457,7 +460,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             direct=is_direct,
         )
 
-        await self._flush_output()
         self._notify_tool_start(
             parse_event, job_id, is_direct, tool_call_id=tool_call_id
         )
@@ -479,6 +481,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             return
         sa_tool_call_id = parse_event.args.pop("_tool_call_id", None)
         full_task = parse_event.args.get("task", "")
+        # Announced below without yielding, as for a tool.
+        await self._flush_output()
         job_id, is_bg = await self._start_subagent_async(parse_event)
         self._record_job_spawn_turn(job_id, None)
         cfg = self.subagent_manager._configs.get(parse_event.name)
@@ -537,7 +541,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if sa_tool_call_id and native_tool_call_ids is not None:
                 native_tool_call_ids[job_id] = sa_tool_call_id
 
-        await self._flush_output()
         _, label = _make_job_label(job_id)
         subagent = self.subagent_manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
