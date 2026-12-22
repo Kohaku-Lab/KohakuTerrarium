@@ -57,7 +57,7 @@ subagents:
           tool_call_budget: [30, 50]
 ```
 
-`plugins` 列表会取代 preset 的列表。请在硬性的模型调用预算与绝对循环上限之间留下报告的余量。`timeout` 是整次运行的期限。预算插件目前的 `walltime_budget` 量的是 LLM 调用前后的时间，不是包含工具的总经过时间；不要把它当作整次运行的计时器。
+`plugins` 列表会取代 preset 的列表。请在硬性的模型调用预算与绝对循环上限之间留下报告的余量。`timeout` 限制整次运行的时间，不含运行等待人回答的时间。预算插件目前的 `walltime_budget` 量的是 LLM 调用前后的时间，不是包含工具的总经过时间；不要把它当作整次运行的计时器。
 
 ## 上下文 fork 与 `/btw`
 
@@ -144,7 +144,7 @@ subagents:
 
 - 问题出现在父代理自己的问题出现的地方，并写明是哪个子代理：`Allow tool: write? (sub-agent worker)`。
 - 用户已在父代理上选了「Always allow」的工具不会再问。在子代理的问题上选「Always allow in this run」只对那一次运行有效，不影响父代理或其他子代理。
-- 后台子代理等待回答时，父代理继续工作。没人回答时，它会一直等到 `timeout_s` 到期（该调用被拒绝）、它自己的 `timeout` 结束运行，或任务被停止。没有人能回答的环境请设置 `timeout_s` 或 `allowlist`。
+- 后台子代理等待回答时，父代理继续工作。没人回答时，它会一直等到 `timeout_s` 到期（该调用被拒绝）或任务被停止；这次运行有问题等待回答时，它自己的 `timeout` 暂停计时。在没有人能回答的环境（`kt run --task`、没有 UI 的脚本），`timeout` 照常计时并结束等待；请在那里设置 `timeout_s` 或 `allowlist`。
 - `default_plugins` 里的 `permgate` 只留在父代理；子代理遵循父代理的那一个，不会得到自己的副本。写在子代理自己 `plugins:` 里的 `permgate` 没有人可问：它会拒绝所有受管的工具，子代理启动时日志会说明。请改设在父代理上。
 
 如果提问期间父代理的策略或其选项有变动，该调用会被阻止，可以重试。自定义插件用 `inherit_fork_policy = True` 加入，见[子代理的授权策略](../reference/plugin-hooks.md#子代理的授权策略)。这些是针对已知工具的授权检查，不是能约束任意自定义工具代码的操作系统沙箱。

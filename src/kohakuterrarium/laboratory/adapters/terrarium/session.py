@@ -79,12 +79,22 @@ def _unlink_transfer_family(path: Path) -> None:
 
 
 class TerrariumSessionAdapter:
-    """Worker-side ``terrarium.session`` APP extension."""
+    """Worker-side ``terrarium.session`` APP extension.
+
+    ``session_attacher`` mirrors the engine's sessions to the controller.
+    """
 
     NAMESPACE = "terrarium.session"
 
-    def __init__(self, engine: Terrarium, lab_node: LabRegistrar) -> None:
+    def __init__(
+        self,
+        engine: Terrarium,
+        lab_node: LabRegistrar,
+        *,
+        session_attacher: Any = None,
+    ) -> None:
         self._engine = engine
+        self._session_attacher = session_attacher
         self._node = lab_node
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
@@ -245,6 +255,8 @@ class TerrariumSessionAdapter:
         if path and (store is None or _path_key(store.path) != _path_key(path)):
             raise ValueError("session_path does not match the live graph")
         removed = await unload_session_graph(self._engine, graph_id)
+        if self._session_attacher is not None:
+            self._session_attacher.end_graph(graph_id)
         if store is not None:
             store.close(update_status=False)
         self._forget_graph_tokens(graph_id)
@@ -323,6 +335,9 @@ class TerrariumSessionAdapter:
                 return await self._dispatch_delete_transfer(
                     {"session_path": requested_path}
                 )
+        if self._session_attacher is not None:
+            # The controller restores its own copy of an undone resume.
+            self._session_attacher.discard_graph(graph_id)
         store = stores.get(graph_id)
         session_path = (
             Path(store.path)

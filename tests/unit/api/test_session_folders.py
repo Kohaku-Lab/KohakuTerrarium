@@ -147,7 +147,7 @@ def host(tmp_path, monkeypatch):
 
 
 def _app(mode="required", lab_mode="standalone", **auth):
-    app = create_app(lab_mode="standalone")
+    app = create_app(lab_mode="standalone", lab_bind="127.0.0.1:0")
     app.state.lab_mode = lab_mode
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app

@@ -115,6 +115,7 @@ async def add_creature(
     _channels.bind_creature_to_environment(creature, graph_env)
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    _share_attendance(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     if register_basic is not None:
@@ -168,6 +169,22 @@ async def add_creature(
             await cleanup
             raise
         raise
+
+
+def _share_attendance(engine: "Terrarium", creature: Creature) -> None:
+    """A creature that joins a graph a person watches is watched too."""
+    router = getattr(creature.agent, "output_router", None)
+    if router is None:
+        return
+    for member_id in engine._topology.graphs[creature.graph_id].creature_ids:
+        member = engine._creatures.get(member_id)
+        if getattr(
+            getattr(getattr(member, "agent", None), "output_router", None),
+            "attended",
+            False,
+        ):
+            router.note_answer()
+            return
 
 
 def _prepare_creature(

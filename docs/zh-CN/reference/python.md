@@ -228,6 +228,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
   `result.status` 分支。
 - `timeout=` 会真正**中断**轮次（控制器循环被取消并收尾），
   不会丢下一个还在烧 token 的轮次不管。
+  等待有人能回答的问题的时间不计入。
 - `run_stream` 在迭代过程中绝不抛错：错误以
   `Activity(kind="processing_error")` 的形式出现，并体现在最后的
   `TurnEnded(result)` 里。

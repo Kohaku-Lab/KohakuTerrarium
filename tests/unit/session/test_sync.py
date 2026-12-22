@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import (
     NAMESPACE,
@@ -198,7 +199,7 @@ class TestSessionMirrorWriter:
                 in_reply_to=None,
             )
             out = await writer._dispatch(msg)
-            assert out is None
+            assert out["error"]["kind"] == "unknown_type"
             # No store opened.
             assert "s" not in writer._stores
         finally:
@@ -640,6 +641,23 @@ class TestMirrorCatchesUp:
             assert self._said(copy) == expected
         tee.detach()
 
+    async def test_saves_while_the_link_is_down_never_fill_the_queue(self, pair):
+        store, mirror, link = pair
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        await asyncio.sleep(0)
+        for n in range(2500):
+            store.meta["counter"] = n
+            store.meta[f"key {n % 7}"] = n
+            tee.send_meta()
+        store.append_event("a", "note", {"content": "after"})
+        link.open.set()
+        copy = mirror.store_for("s")
+        await wait_until(lambda: self._said(copy), timeout=10, what="mirror")
+        assert self._said(copy) == ["after"]
+        assert {key: copy.meta[key] for key in store.meta} == dict(store.meta.items())
+        tee.detach()
+
     async def test_earlier_events_are_sent_from_a_closed_file(self, pair):
         store, mirror, link = pair
         for n in range(600):
@@ -655,7 +673,7 @@ class TestMirrorCatchesUp:
             what="mirror",
         )
         assert self._said(mirror.store_for("s")) == list(range(600))
-        assert tee.held == {"a": 600}
+        await wait_until(lambda: tee.held == {"a": 600}, timeout=5, what="held")
         tee.detach()
 
     async def test_events_recorded_before_are_not_sent_again(self, pair):
@@ -771,6 +789,70 @@ class TestWithdraw:
         assert saved.exists()
 
 
+class TestTheLastMetadata:
+    """How the mirror of a session ends, as its worker describes it."""
+
+    @pytest.fixture
+    async def mirror(self, tmp_path):
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path)
+        for session_id, sender in (("old", "w1"), ("new", "w1"), ("other", "w2")):
+            body = {"session_id": session_id, "meta": {"status": "running"}}
+            await mirror._dispatch(_message("meta", body, sender))
+        yield mirror
+        mirror.close()
+
+    @staticmethod
+    async def _end(mirror, targets, session_id="old"):
+        marker = {"kind": "merge", "state": "ready", "agents": [], "targets": targets}
+        body = {
+            "session_id": session_id,
+            "meta": {"status": "completed", SUCCESSOR_KEY: marker},
+            "last": True,
+        }
+        await mirror._dispatch(_message("meta", body))
+
+    async def test_a_successor_is_a_copy_kept_here(self, mirror, tmp_path):
+        target = {"session_id": "new", "conversation_id": "c", "path": "/etc/x"}
+        await self._end(mirror, [target])
+        assert mirror.store_for("old").meta[SUCCESSOR_KEY]["targets"] == [
+            {"path": str(tmp_path / "new.kohakutr"), "conversation_id": "c"}
+        ]
+
+    @pytest.mark.parametrize(
+        "targets",
+        [
+            [{"session_id": "other", "conversation_id": "c"}],
+            [{"session_id": "unknown", "conversation_id": "c"}],
+            [{"session_id": "../new", "conversation_id": "c"}],
+            [{"path": "/etc/x", "conversation_id": "c"}],
+            [],
+            None,
+        ],
+    )
+    async def test_no_other_successor_is_accepted(self, mirror, targets, caplog):
+        with caplog.at_level(logging.WARNING, "kohakuterrarium.session.sync"):
+            await self._end(mirror, targets)
+        assert "refused" in caplog.text
+        old = mirror.store_for("old")
+        assert old.meta.get(SUCCESSOR_KEY) is None
+        assert old.meta["status"] == "completed"
+
+    async def test_a_deleted_copy_does_not_come_back(self, mirror, tmp_path):
+        await self._end(mirror, [], session_id="gone")
+        assert not (tmp_path / "gone.kohakutr").exists()
+
+    async def test_only_its_worker_learns_what_a_copy_holds(self, mirror):
+        await mirror._dispatch(_message("event", _event("old", "a")))
+
+        async def ask(session_id, sender):
+            body = {"session_id": session_id}
+            return (await mirror._dispatch(_message("ends", body, sender)))["ends"]
+
+        assert (await ask("old", "w1"))["a"][0] == 1
+        assert await ask("new", "w1") == {}
+        assert await ask("old", "w2") is await ask("unknown", "w1") is None
+
+
 class TestSessionIdsFromWorkers:
     """A session id names a file in the mirror folder and never one elsewhere."""
 
@@ -781,7 +863,7 @@ class TestSessionIdsFromWorkers:
     def test_names_that_are_no_file_names(self, session_id):
         assert not _is_file_name(session_id)
 
-    @pytest.mark.parametrize("kind", ["meta", "event", "withdraw"])
+    @pytest.mark.parametrize("kind", ["meta", "event", "withdraw", "ends"])
     @pytest.mark.parametrize(
         "session_id", ["../s", "..\\s", "sub/s", "{here}/s", "s:stream", "", ".", ".."]
     )

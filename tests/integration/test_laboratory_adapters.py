@@ -42,6 +42,7 @@ from kohakuterrarium.api.deps import get_service_factory, resolve_request_sessio
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
@@ -50,7 +51,10 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
-from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.client import (
+    ClientConnector,
+    ServiceNotAvailableError,
+)
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.adapters import (
@@ -598,7 +602,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
-        TerrariumSessionAdapter(engine, client)
+        TerrariumSessionAdapter(engine, client, session_attacher=attacher)
         TerrariumFilesAdapter(engine, client)
         TerrariumBroadcastAdapter(engine, client)
         await _wait_joined(host, name)
@@ -806,10 +810,11 @@ class TestWorkerSessionResume:
                 except AssertionError:
                     pytest.fail(f"mirror of {graph_id} differs, {difference()}")
 
-        async def resume(session_id):
+        async def resume(asked, session_id=None):
             """Resume on the worker; return each member with its user turns."""
+            session_id = session_id or asked
             answer = await http.post(
-                f"/sessions/{session_id}/resume", json={"on_node": "w1"}
+                f"/sessions/{asked}/resume", json={"on_node": "w1"}
             )
             assert answer.status_code == 200, answer.text
             assert answer.json()["session"]["session_id"] == session_id
@@ -854,16 +859,26 @@ class TestWorkerSessionResume:
         )
         await say("four", charlie)
         await mirrored(charlie.graph_id)
+        former = {charlie.graph_id, alpha.graph_id}
         await engine.connect(charlie, alpha, channel="more")
         assert charlie.graph_id == alpha.graph_id != bravo.graph_id
         await say("five", charlie, alpha)
         merged, apart = alpha.graph_id, bravo.graph_id
         await mirrored(merged, apart)
+        [absorbed] = former - {merged}
+        await wait_until(
+            lambda: _saved_meta(sessions, absorbed).get(SUCCESSOR_KEY),
+            timeout=5,
+            what="the end of the absorbed session",
+        )
+        ended = _saved_meta(sessions, absorbed)
+        assert ended["status"] == "completed" and not ended["conversation_open"]
 
         # The whole worker goes away; only the controller's files are left.
         await unload_session_graph(engine, merged)
         await unload_session_graph(engine, apart)
-        back = await resume(merged)
+        # The absorbed session leads to the one it is part of now.
+        back = await resume(absorbed, merged)
         assert {name: turns for name, (_c, turns) in back.items()} == {
             "alpha": ["one", "two", "three", "five"],
             "charlie": ["four", "five"],
@@ -1273,8 +1288,8 @@ class TestTerrariumBroadcastAdapter:
                 assert (gid, "chat") not in adapter._subs
 
                 # An unknown verb is rejected by name.
-                resp = await call(host, "bogus", where)
-                assert resp["error"]["kind"] == "unknown_type"
+                with pytest.raises(ServiceNotAvailableError, match="broadcast/bogus"):
+                    await call(host, "bogus", where)
             finally:
                 await peer_client.stop()
                 await client.stop()

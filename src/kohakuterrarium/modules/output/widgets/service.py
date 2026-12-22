@@ -25,6 +25,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LegacyWidgetsMixin,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
 
@@ -232,9 +233,8 @@ class WidgetHandle:
         consumer = self._service._add_consumer(self.id, names, once=True)
         try:
             await self._service._set_awaiting(self.id, True)
-            if timeout_s is None:
-                return await consumer.queue.get()
-            return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
+            with waiting_for_person(self._service.attended):
+                return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
             return consumer.take_ready()
         finally:
@@ -281,6 +281,11 @@ class WidgetService(LegacyWidgetsMixin):
     @property
     def agent(self) -> Any:
         return self._agent_ref() if self._agent_ref else None
+
+    @property
+    def attended(self) -> bool:
+        """Whether a person can answer what these widgets ask."""
+        return bool(getattr(self._router, "attended", False))
 
     def has_pending_reply(self) -> bool:
         return (
@@ -349,9 +354,8 @@ class WidgetService(LegacyWidgetsMixin):
             await self._router.emit_widget(event)
             if consumer.queue.empty():
                 await self._set_awaiting(widget_id, True)
-            if timeout_s is None:
-                return await consumer.queue.get()
-            return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
+            with waiting_for_person(self.attended):
+                return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
             return consumer.take_ready()
         finally:
