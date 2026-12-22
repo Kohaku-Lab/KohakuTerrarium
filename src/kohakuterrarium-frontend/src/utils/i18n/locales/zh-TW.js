@@ -1875,4 +1875,22 @@ export default {
   "tray.quit": "結束",
   "tray.backendRunning": "後端：執行中 - {mb} MB",
   "tray.backendPhase": "後端：{phase}",
+
+  "common.back": "返回",
+  "common.clear": "清除",
+  "common.confirm": "確認",
+  "common.discard": "捨棄",
+  "density.thisView": "這個畫面",
+  "density.useDesktopMode": "切換到桌面版",
+  "density.needsLargerScreen.title": "需要更大的螢幕",
+  "density.needsLargerScreen.message":
+    "{panel}在較寬的視窗裡才好用。可在此切換到桌面版，或在更大的螢幕上開啟。",
+  "settings.tabs.keys": "API 金鑰",
+  "shell.quick.admin": "管理",
+  "hostPicker.adminToken": "管理員權杖",
+  "hostPicker.adminTokenOptional": "（主機有設管理員權杖時才需要）",
+  "hostPicker.adminTokenPlaceholder": "kt-admin-token",
+  "hostPicker.adminTokenSet": "已設管理員權杖",
+  "hostPicker.session": "登入",
+  "hostPicker.notSignedIn": "尚未登入",
 }

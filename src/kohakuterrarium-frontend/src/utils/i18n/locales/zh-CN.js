@@ -1943,4 +1943,22 @@ export default {
   "tray.quit": "退出",
   "tray.backendRunning": "后端：运行中 - {mb} MB",
   "tray.backendPhase": "后端：{phase}",
+
+  "common.back": "返回",
+  "common.clear": "清除",
+  "common.confirm": "确认",
+  "common.discard": "放弃",
+  "density.thisView": "这个画面",
+  "density.useDesktopMode": "切换到桌面版",
+  "density.needsLargerScreen.title": "需要更大的屏幕",
+  "density.needsLargerScreen.message":
+    "{panel}在较宽的窗口里才好用。可在此切换到桌面版，或在更大的屏幕上打开。",
+  "settings.tabs.keys": "API 密钥",
+  "shell.quick.admin": "管理",
+  "hostPicker.adminToken": "管理员令牌",
+  "hostPicker.adminTokenOptional": "（主机设有管理员令牌时才需要）",
+  "hostPicker.adminTokenPlaceholder": "kt-admin-token",
+  "hostPicker.adminTokenSet": "已设管理员令牌",
+  "hostPicker.session": "登录",
+  "hostPicker.notSignedIn": "尚未登录",
 }
