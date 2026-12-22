@@ -26,6 +26,8 @@ Workflow exercised in one function:
     14. Logout drops the session; subsequent /me → 401.
     15. Two signed-in users each subscribe to package:virtual-pet and
         only receive their own library pushes.
+    16. The same accounts on a lab host: anonymous requests and sockets get the
+        single host's 401, a worker joins without an account, a user gets in.
 
 This is one regression-protection workflow against the four-layer
 composition; unit tier covers each cell independently.
@@ -38,7 +40,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
 
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth import engine_pool as engine_pool_module
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -48,6 +52,9 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.studio.catalog.packages import scan as _packages_scan
 from kohakuterrarium.studio.catalog.packages.packages import (
@@ -74,8 +81,6 @@ def app(tmp_path, monkeypatch):
 
     # Use create_app so we exercise the production lifespan +
     # middleware + auth router wiring path.
-    from kohakuterrarium.api.app import create_app
-
     application = create_app()
     # Override the boot snapshot with the all-on configuration.
     application.state.auth_config = AuthConfig(
@@ -348,6 +353,73 @@ class TestAuthIntegration:
             client2.post("/api/auth/logout", headers=new_bearer)
             r = client2.get("/api/auth/me", headers=new_bearer)
             assert r.status_code == 401
+            single_host_refusal = client2.get(
+                "/api/sessions/active", headers=new_bearer
+            )
+
+        # ── 16. The same accounts on a lab host with a worker ────────
+        set_service(None)
+        lab = create_app(
+            lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="LAB-TOKEN"
+        )
+        lab.state.auth_config = app.state.auth_config
+        host = {"X-KT-Host-Token": new_token}
+        with TestClient(lab) as anonymous:
+            # The worker joins with the lab token alone.
+            lab_host = lab.state.lab_host_engine
+            port = lab_host._server.local_addr[1]
+            worker = ClientConnector(
+                ClientConfig(
+                    client_name="w1",
+                    host_url=f"ws://127.0.0.1:{port}",
+                    token="LAB-TOKEN",
+                ),
+                WebSocketTransport(),
+            )
+            anonymous.portal.call(worker.start)
+            try:
+                assert "w1" in lab_host.alive_clients()
+                assert single_host_refusal.status_code == 401
+                assert single_host_refusal.headers["X-Auth-Required"] == "user"
+                for path in (
+                    "/api/sessions/active",
+                    "/api/runtime/graph",
+                    "/api/nodes",
+                    "/api/lab/status",
+                    "/api/files/browse",
+                    "/api/sessions/stats",
+                    "/api/sessions/any/artifacts/a.png",
+                ):
+                    r = anonymous.get(path, headers=host)
+                    assert r.status_code == 401, path
+                    assert r.json() == single_host_refusal.json()
+                    assert r.headers["X-Auth-Required"] == "user"
+                sockets = (
+                    "/ws/runtime/graph",
+                    "/ws/logs",
+                    "/ws/sessions/any/creatures/any/chat",
+                    "/ws/sessions/any/creatures/any/pty",
+                )
+                for path in sockets:
+                    with pytest.raises(WebSocketDenialResponse) as denied:
+                        with anonymous.websocket_connect(f"{path}?token={new_token}"):
+                            pass
+                    assert denied.value.status_code == 401, path
+                    assert denied.value.json() == single_host_refusal.json()
+
+                login = {"username": "alice", "password": "x"}
+                r = anonymous.post("/api/auth/login", json=login, headers=host)
+                assert r.status_code == 200
+                r = anonymous.get("/api/lab/status", headers=host)
+                assert [c["node_id"] for c in r.json()["clients"]] == ["w1"]
+                assert anonymous.get("/api/sessions/active", headers=host).json() == []
+            finally:
+                anonymous.portal.call(worker.stop)
+            # A bare connector answers no graph queries, so this waits for it to go.
+            with anonymous.websocket_connect(
+                f"/ws/runtime/graph?token={new_token}"
+            ) as graph:
+                assert graph.receive_json()["type"] == "subscribed"
 
 
 class _FastSleepAsyncio:
@@ -403,8 +475,6 @@ class TestAuthIntegrationOffMode:
         ensure_migrated()
         set_service(None)
         try:
-            from kohakuterrarium.api.app import create_app
-
             app = create_app()
             # Default AuthConfig — everything off.
             app.state.auth_config = AuthConfig()

@@ -34,9 +34,9 @@ class AuthConfig:
     multi_user: str = "off"
     """User-isolation mode: ``off``, ``optional``, or ``required``.
 
-    Required mode protects routes that resolve user-scoped engines and sessions;
-    host-wide catalog and configuration reads remain governed by the host-token
-    layer rather than user identity.
+    Required mode closes every ``/api/*`` and ``/ws/*`` path to anonymous callers
+    except the few needed before login. Users have separate sessions on a single
+    host; in lab-host mode they share all of them.
     """
 
     registration: str = "admin_only"
