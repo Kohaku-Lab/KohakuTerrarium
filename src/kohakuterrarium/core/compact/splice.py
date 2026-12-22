@@ -14,30 +14,15 @@ from kohakuterrarium.core.conversation.elide import (
 from kohakuterrarium.llm.message import create_message
 
 
-def prefix_fingerprint(messages: list) -> tuple:
-    """Content fingerprint of the to-be-summarized prefix.
+def same_content(messages: list, captured: list) -> bool:
+    """Whether ``messages`` still say what their detached copies ``captured`` say.
 
-    Object identity alone misses IN-PLACE edits: an edit flow that
-    rewrites ``msg.content`` on the same object would pass the
-    ``expected_last is`` check and be silently discarded under a
-    summary generated from the OLD content.
+    Covers every field a provider sees, so an edit in place counts; metadata,
+    which a turn keeps updating, does not.
     """
-    out = []
-    for m in messages:
-        to_dict = getattr(m, "to_dict", None)
-        if callable(to_dict):
-            # Canonical serializer — covers tool_call_id / name /
-            # extra provider fields, not just role+content+tool_calls.
-            out.append(repr(to_dict()))
-        else:
-            out.append(
-                (
-                    getattr(m, "role", None),
-                    repr(getattr(m, "content", None)),
-                    repr(getattr(m, "tool_calls", None)),
-                )
-            )
-    return tuple(out)
+    return len(messages) == len(captured) and all(
+        live.to_dict() == copy.to_dict() for live, copy in zip(messages, captured)
+    )
 
 
 def splice_conversation(
@@ -46,7 +31,7 @@ def splice_conversation(
     summary: str,
     compact_round: int,
     expected_last: Any = None,
-    expected_fingerprint: tuple | None = None,
+    expected_content: list | None = None,
     retain_latest_user: bool = False,
     source_path: set[tuple[int, int]] | None = None,
     result_event_ids: set[int] | None = None,
@@ -66,9 +51,8 @@ def splice_conversation(
         return False
     if expected_last is not None and messages[boundary - 1] is not expected_last:
         return False
-    if (
-        expected_fingerprint is not None
-        and prefix_fingerprint(messages[1:boundary]) != expected_fingerprint
+    if expected_content is not None and not same_content(
+        messages[1:boundary], expected_content
     ):
         return False
     # The boundary must already be tool-safe (computed BEFORE the
