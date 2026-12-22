@@ -25,6 +25,7 @@ import { popoutScopeFromSearch } from "@/utils/popout"
 import { returnPopoutWindow } from "@/utils/hostBridge"
 import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
 
+import "./fonts.css"
 import "element-plus/es/components/message/style/css"
 import "element-plus/es/components/message-box/style/css"
 import "element-plus/es/components/notification/style/css"

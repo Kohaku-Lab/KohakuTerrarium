@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
+import { fontLicenses } from "./scripts/vite-font-licenses.mjs"
 import { viewChunks } from "./scripts/vite-view-chunks.mjs"
 
 // Backend the dev server proxies to; set KT_API_TARGET when the API runs on another port.
@@ -63,6 +64,7 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
     extSharedPlugin(),
+    fontLicenses(),
     views.plugin,
   ],
   resolve: {

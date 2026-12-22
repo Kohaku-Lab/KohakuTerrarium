@@ -4,7 +4,12 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { lazyAtStartup, startupAssets, utilitiesLast } from "../scripts/check-startup-assets.mjs"
+import {
+  foreignAssets,
+  lazyAtStartup,
+  startupAssets,
+  utilitiesLast,
+} from "../scripts/check-startup-assets.mjs"
 import { viewStages } from "../scripts/vite-view-chunks.mjs"
 
 /** Module info from `{id: [static imports, dynamic imports]}`; the first id is the entry. */
@@ -99,6 +104,14 @@ describe("startup check", () => {
     expect(utilitiesLast(put.dist)).toBe(false)
     put("index.html", "")
     expect(utilitiesLast(put.dist)).toBe(false)
+  })
+
+  it("finds what the page loads from another host", () => {
+    const put = files()
+    put("index.html", '<link href="/assets/a.css"><script src="./b.js"></script>')
+    expect(foreignAssets(put.dist)).toEqual([])
+    put("index.html", '<link href="https://fonts.example/css"><script src="//cdn.example/x.js">')
+    expect(foreignAssets(put.dist)).toEqual(["https://fonts.example/css", "//cdn.example/x.js"])
   })
 
   it("finds a lazy chunk another startup chunk pulls in", () => {
