@@ -1,3 +1,4 @@
+import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -297,6 +298,20 @@ describe("visibility and host", () => {
     ask.mockClear()
     hosts.activeHostId = "far"
     expect(FakeSocket.all[0].closed).toBe(true)
+    expect(FakeSocket.all).toHaveLength(2)
+    await pass(0)
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("goes on after the component that started it is gone", async () => {
+    const hosts = useHostsStore()
+    hosts.hosts = [{ id: "far", url: "https://far.test" }]
+    const ask = vi.fn(async () => true)
+    const starter = mount({ render: () => null, mounted: () => start("projects", ask) })
+    await pass(0)
+    starter.unmount()
+    ask.mockClear()
+    hosts.activeHostId = "far"
     expect(FakeSocket.all).toHaveLength(2)
     await pass(0)
     expect(ask).toHaveBeenCalledTimes(1)

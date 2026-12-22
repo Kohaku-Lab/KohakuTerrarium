@@ -58,6 +58,31 @@ describe("the texts of one language", () => {
   })
 })
 
+describe("the topics", () => {
+  const app = import.meta.glob(["./locales/*.js", "!**/*.test.js"], { eager: true })
+  const session = import.meta.glob("../../components/session-v2/model/strings/*.js", {
+    eager: true,
+  })
+  const NOT_TOPICS = /\/(index|all|en|de|ja|ko|zh-TW|zh-CN)\.js$/
+
+  it.each([
+    ["app", app],
+    ["session", session],
+  ])("of the %s share no key, so their order does not matter", (_group, files) => {
+    const owner = {}
+    const twice = []
+    for (const [file, { default: topic }] of Object.entries(files)) {
+      if (NOT_TOPICS.test(file)) continue
+      for (const key of Object.keys(topic.en)) {
+        if (key in owner) twice.push(`${key}: ${owner[key]} and ${file}`)
+        owner[key] = file
+      }
+    }
+    expect(Object.keys(owner).length).toBeGreaterThan(300)
+    expect(twice).toEqual([])
+  })
+})
+
 describe("the check of the build", () => {
   const chunk = (name, ...ids) => ({
     name,

@@ -1,3 +1,5 @@
+import { effectScope, watch } from "vue"
+
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
 
@@ -16,4 +18,11 @@ export function getRuntimeScope() {
     sameOriginUser?.username ||
     "__anonymous__"
   return `${hosts.activeHostId || SAME_ORIGIN_SCOPE}:${userScope}`
+}
+
+/** Call back when the host or login changes, until the returned function is called, whoever started it. */
+export function watchRuntimeScope(callback, options) {
+  const scope = effectScope(true)
+  scope.run(() => watch(getRuntimeScope, () => callback(), options))
+  return () => scope.stop()
 }
