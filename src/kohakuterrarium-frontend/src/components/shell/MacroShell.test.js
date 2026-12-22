@@ -49,6 +49,7 @@ vi.mock("@/components/studio/app/rail/StudioRailNav.vue", () => ({
 import MacroShell from "./MacroShell.vue"
 import RailItem from "./RailItem.vue"
 import RailPane from "./RailPane.vue"
+import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
 import TabGroupContainer from "./TabGroupContainer.vue"
 import { useTabsStore } from "@/stores/tabs"
 import { useConversationsStore } from "@/stores/conversations"
@@ -195,6 +196,7 @@ describe("MacroShell — density branch", () => {
     window.innerWidth = 600
     const { _resetDensityForTests } = await import("@/composables/useDensity")
     _resetDensityForTests()
+    await loadFirstTouchScreen()
 
     const router = makeRouter()
     const wrapper = mount(MacroShell, {

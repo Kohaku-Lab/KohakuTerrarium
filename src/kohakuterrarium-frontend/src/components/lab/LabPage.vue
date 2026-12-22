@@ -11,8 +11,8 @@ import { useLabBench } from "@/components/lab/composables/useLabBench"
 import { useRecentSessions } from "@/components/lab/composables/useRecentSessions"
 import { useSessionActions } from "@/components/lab/composables/useSessionActions"
 import LabDesktop from "@/components/lab/desktop/LabDesktop.vue"
-import LabTouch from "@/components/lab/touch/LabTouch.vue"
 import NewSession from "@/components/shell/newSession/NewSession.vue"
+import { LabTouch } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
 
 /**

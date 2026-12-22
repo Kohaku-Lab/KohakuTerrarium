@@ -1,6 +1,6 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
- * surface (a session, the code editor, diagrams, graphs, the terminal),
+ * surface (a session, the touch screens, the code editor, diagrams, graphs, the terminal),
  * loads more than the first screen is allowed, loads anything from another
  * host, or does not end its stylesheets with the utility classes, which must
  * win over component styles.
@@ -22,6 +22,7 @@ const LAZY = [
   "vditor",
   "highlight",
   "vue-flow",
+  "touch",
   "session",
   "views",
 ]

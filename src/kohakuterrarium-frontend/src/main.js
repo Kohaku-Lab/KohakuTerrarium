@@ -19,6 +19,7 @@ import { tabKindRegistry } from "@/stores/tabKindRegistry"
 import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
+import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
 import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
@@ -96,6 +97,7 @@ async function bootstrap() {
         : { default: App },
     prefs,
     loadPreferredLocale(),
+    secondary ? null : loadFirstTouchScreen().catch(() => {}),
   ])
   // The preferences may name another language than this browser remembered.
   await loadPreferredLocale()

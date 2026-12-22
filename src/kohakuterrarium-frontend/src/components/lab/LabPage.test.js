@@ -48,6 +48,7 @@ import LabPage from "./LabPage.vue"
 import { GraphSurface } from "@/components/graph/lazyGraphSurface"
 import { TILE } from "@/components/lab/model/labSessions"
 import { _resetWaitingForTests } from "@/components/shell/touch/waiting/useWaiting"
+import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { useConversationsStore } from "@/stores/conversations"
@@ -439,9 +440,10 @@ describe("LabPage on a desktop", () => {
 })
 
 describe("LabPage on a phone", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     _resetWaitingForTests()
     useDensity().setOverride("compact")
+    await loadFirstTouchScreen()
   })
 
   it("lists running and recent sessions as rows with one New session bar", async () => {

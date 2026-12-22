@@ -51,6 +51,22 @@ describe("chunks by when they are needed", () => {
     expect(stage("/app/src/table.js")).toBe("views")
   })
 
+  it("keeps the first touch screen apart from both, with what a session shares with it", () => {
+    const TOUCH = "/app/src/components/shell/touch/TouchShell.vue"
+    const apart = graph({
+      "/app/src/main.js": [["/app/src/shell.js"], [ATTACH, TOUCH]],
+      "/app/src/shell.js": [[], []],
+      [TOUCH]: [["/app/src/shell.js", "/app/src/sheet.js"], []],
+      [ATTACH]: [["/app/src/sheet.js", "/app/src/chat.js"], []],
+      "/app/src/sheet.js": [[], []],
+      "/app/src/chat.js": [[], []],
+    })
+    expect(apart(TOUCH)).toBe("touch")
+    expect(apart("/app/src/sheet.js")).toBe("touch")
+    expect(apart("/app/src/chat.js")).toBe("session")
+    expect(apart("/app/src/shell.js")).toBe("startup")
+  })
+
   it("leaves the entry, single views and libraries they share to the bundler", () => {
     for (const id of ["/app/src/main.js", "/app/src/Settings.vue", "/app/node_modules/big.js"])
       expect(stage(id), id).toBe(null)

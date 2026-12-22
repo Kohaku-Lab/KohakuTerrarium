@@ -1,4 +1,4 @@
-// The touch shell: header, bottom bar, Lab, session strip and what waits for the user. Merged into each locale by ``./index.js``.
+/** The touch screens: header, bottom bar, Lab, session strip and what waits for the user. */
 export default {
   en: {
     "touch.nav.label": "Main pages",

@@ -30,7 +30,7 @@ import DirectoryPickerDialog from "@/components/common/DirectoryPickerDialog.vue
 import RailProjectRow from "@/components/shell/rail/RailProjectRow.vue"
 import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/components/shell/rail/projectSessions"
 import NewSession from "@/components/shell/newSession/NewSession.vue"
-import FolderSheet from "@/components/shell/newSession/touch/FolderSheet.vue"
+import { FolderSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
 import { useConversationsStore } from "@/stores/conversations"
 import { projectNode, useProjectsStore } from "@/stores/projects"

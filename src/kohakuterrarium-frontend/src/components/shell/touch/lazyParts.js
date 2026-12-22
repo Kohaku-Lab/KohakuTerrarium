@@ -1,14 +1,23 @@
+/** The touch screens, loaded only where they are shown: at the start of a phone or a tablet, or when a window becomes one. */
+
 import { useShellKind } from "@/composables/useShellKind"
-import { lazyView } from "@/utils/lazyView"
+import { lazyView, loadView } from "@/utils/lazyView"
 
-const lazyPart = (loader) => lazyView(loader, { prefetch: () => useShellKind().compact.value })
+const isTouch = () => useShellKind().compact.value
+const lazyPart = (loader) => lazyView(loader, { prefetch: isTouch })
 
-// Parts of the touch screens that bring the code highlighter, which the first screen does without.
-
-/** The new session sheet. */
+export const TouchShell = lazyPart(() => import("@/components/shell/touch/TouchShell.vue"))
+export const LabTouch = lazyPart(() => import("@/components/lab/touch/LabTouch.vue"))
+export const FolderSheet = lazyPart(
+  () => import("@/components/shell/newSession/touch/FolderSheet.vue"),
+)
 export const NewSessionSheet = lazyPart(
   () => import("@/components/shell/newSession/touch/NewSessionSheet.vue"),
 )
-
-/** A question of a creature that is no tool approval, in its usual form. */
+/** A question that is no tool approval, in its usual form. */
 export const UIEventBlock = lazyPart(() => import("@/components/chat/UIEventBlock.vue"))
+
+/** Load what the first touch screen draws; nothing on a desktop. */
+export async function loadFirstTouchScreen() {
+  if (isTouch()) await Promise.all([TouchShell, LabTouch].map(loadView))
+}
