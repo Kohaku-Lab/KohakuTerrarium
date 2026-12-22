@@ -227,6 +227,7 @@ function _legacyWidgetMessage(tab, eventId, kind, payload, { interactive, surfac
     replied: false,
     superseded: false,
     timedOut: false,
+    cancelled: false,
     repliedActionId: "",
     repliedValues: null,
     viaWidget: true,
@@ -296,7 +297,8 @@ function _rememberSentInput(store, id) {
 
 /**
  * Close a widget message. Legacy kinds keep the answer given and whether it was
- * answered (from the session's record), answered elsewhere (seen live) or timed out.
+ * answered (from the session's record), answered elsewhere (seen live), timed out or
+ * cancelled. A recorded ``superseded`` is a cancelled one: answers are recorded as such.
  */
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
@@ -304,6 +306,10 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
     if (message.replied) return
     if (reason === "timeout") {
       message.timedOut = true
+      return
+    }
+    if (reason === "cancelled" || (reason === "superseded" && recorded)) {
+      message.cancelled = true
       return
     }
     if (reason === "replied") {
@@ -1530,6 +1536,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         replied: false,
         superseded: false,
         timedOut: false,
+        cancelled: false,
         repliedActionId: "",
         repliedValues: null,
       }
@@ -1539,7 +1546,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "ui_supersede" || t === "timeout") {
       const uiEventId = evt.ui_event_id ?? evt.payload?.event_id
       const target = interactiveMessages.get(uiEventId)
-      if (target && !target.replied) target.superseded = true
+      if (target && !target.replied) target[t === "timeout" ? "timedOut" : "superseded"] = true
     } else if (t === "ui_reply_ack") {
       const uiEventId = evt.ui_event_id ?? evt.payload?.event_id
       const target = interactiveMessages.get(uiEventId)
@@ -4020,6 +4027,7 @@ const _chatStoreOptions = {
         replied: false,
         superseded: false,
         timedOut: false,
+        cancelled: false,
         repliedActionId: "",
         repliedValues: null,
       }
