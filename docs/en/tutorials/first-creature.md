@@ -42,8 +42,8 @@ Verify:
 kt list
 ```
 
-You should see `kt-biome` and the creatures it contains (`swe`,
-`general`, `reviewer`, `root`, `researcher`, `ops`, `creative`).
+You should see `kt-biome` and the creatures it contains (`general`,
+`swe`, `researcher`).
 
 ## Step 2: Authenticate to an LLM
 

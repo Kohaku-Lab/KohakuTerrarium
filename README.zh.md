@@ -19,7 +19,7 @@
 
 ---
 
-## 跑起來看看 (60 秒)
+## 跑起來看看
 
 ```bash
 # 安裝（不需要 Python）
@@ -172,7 +172,7 @@ kt model default codex/gpt-6-sol
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # 單一生物
-kt terrarium run @kt-biome/terrariums/swe_team  # 多代理團隊
+kt run @kt-biome/terrariums/swe_team            # 多代理團隊
 kt serve start                                  # 網頁 dashboard
 kt app                                          # 原生桌面
 kt doctor                                       # 檢查環境設定
@@ -496,7 +496,7 @@ kt update --all
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team
 ```
 
 ```python

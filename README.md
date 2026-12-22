@@ -19,7 +19,7 @@
 
 ---
 
-## See it run (60 seconds)
+## See it run
 
 ```bash
 # install (no Python needed)
@@ -174,7 +174,7 @@ Supports Codex OAuth, OpenRouter/OpenAI, native Anthropic, Google Gemini, Kimi C
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # single creature
-kt terrarium run @kt-biome/terrariums/swe_team  # multi-agent team
+kt run @kt-biome/terrariums/swe_team            # multi-agent team
 kt serve start                                  # web dashboard
 kt app                                          # native desktop
 kt doctor                                       # check your setup
@@ -502,7 +502,7 @@ Run installed configs with package references, and use them from Python:
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team
 ```
 
 ```python
