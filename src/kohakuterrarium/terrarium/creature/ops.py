@@ -42,6 +42,7 @@ from kohakuterrarium.core.conversation.continuation import (
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -646,13 +647,17 @@ async def agent_execute_command(
 # ---------------------------------------------------------------------------
 
 
+def _read_resumable(store: Any, name: str, live_jobs: set[str]) -> list[dict[str, Any]]:
+    return store.get_resumable_events(name, live_job_ids=live_jobs)
+
+
 def _resumable_events(
     store: Any, name: str, live_jobs: set[str]
 ) -> list[dict[str, Any]]:
     if store is None:
         return []
     try:
-        return store.get_resumable_events(name, live_job_ids=live_jobs)
+        return _read_resumable(store, name, live_jobs)
     except Exception:
         return []
 
@@ -721,12 +726,11 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
 async def _resumable_events_off_loop(
     store: Any, name: str, live_jobs: set[str]
 ) -> list[dict[str, Any]]:
-    """Read resumable events on the store's own thread when it has one."""
-    run = getattr(store, "run", None)
-    if run is None:
+    """Read resumable events beside the store's own work when it has a worker."""
+    if getattr(store, "run", None) is None:
         return _resumable_events(store, name, live_jobs)
     try:
-        return await run(_resumable_events, store, name, live_jobs)
+        return await read_beside(store, _read_resumable, name, live_jobs)
     except Exception:
         return []
 

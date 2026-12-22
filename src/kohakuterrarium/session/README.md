@@ -16,7 +16,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
 | `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens)                        |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
-| `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads) |
+| `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (`resume_agent` / `detect_session_type`), `async_flow`, `branch`, `build`, `open`, `target` (retired-file resolution) |
 | `memory/`           | `index` (`SessionMemory`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
