@@ -5,10 +5,14 @@
  * watches `kind`, a beat with nothing changed asks for nothing, and a change
  * is fetched at once. Without the feed it asks on every beat for a minute,
  * then every `SLOW_MS`; when the feed is back it asks once more. A login the
- * feed cannot speak for keeps the plain beat.
+ * feed cannot speak for keeps the plain beat. Another host or login is asked
+ * at once.
  */
 
+import { watch } from "vue"
+
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { getRuntimeScope } from "@/stores/runtimeScope"
 import { feedSpeaksForUser, watchKind } from "@/utils/serverChanges/feed"
 
 /** How often a list is read again although nothing was reported. */
@@ -31,6 +35,7 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
   const kindNow = typeof kind === "function" ? kind : () => kind
   let watched = ""
   let unwatch = null
+  let stopScopeWatch = null
   let live = false
   let downSince = 0
   let stale = true
@@ -100,10 +105,13 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
       stale = true
       if (!opts.immediate) askedAt = Date.now()
       follow()
+      stopScopeWatch = watch(getRuntimeScope, () => subscriber.changed())
       interval.start()
     },
     stop() {
       interval.stop()
+      stopScopeWatch?.()
+      stopScopeWatch = null
       unwatch?.()
       unwatch = null
       watched = ""
