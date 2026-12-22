@@ -128,6 +128,9 @@ plugins:
 ```
 
 丟出 `PluginBlockError` 會中止該操作，錯誤訊息會成為工具結果。
+模型會讀到它，該輪會繼續，即使這一次的呼叫全部被阻擋。
+預設沒有上限會停下反覆發出被阻擋呼叫的模型；需要時請設定 `max_iterations` 或
+`termination.max_turns`。
 
 ## 範例：token accounting
 

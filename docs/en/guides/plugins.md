@@ -254,6 +254,9 @@ plugins:
 ```
 
 Raising `PluginBlockError` aborts the operation; the message becomes the tool result.
+The model reads it and the turn goes on, even when every call of the round was
+blocked. No default limit stops a model that repeats a blocked call; set
+`max_iterations` or `termination.max_turns` for that.
 
 ## Example: token accounting
 

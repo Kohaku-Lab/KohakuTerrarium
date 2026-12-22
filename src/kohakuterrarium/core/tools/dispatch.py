@@ -118,14 +118,17 @@ async def start_tool_task(executor, tool_call):
         return job_id, task, is_direct
     except Exception as e:
         logger.error("Failed to start tool", tool_name=tool_call.name, error=str(e))
-        error_msg = str(e)
-        error_job_id = generate_job_id(tool_call.name)
+        return failed_tool_task(tool_call.name, str(e))
 
-        async def _error_result():
-            return JobResult(job_id=error_job_id, error=error_msg)
 
-        task = asyncio.create_task(_error_result())
-        return error_job_id, task, True
+def failed_tool_task(name, error):
+    """A direct job that has already failed, for a call that never ran."""
+    job_id = generate_job_id(name)
+
+    async def _error_result():
+        return JobResult(job_id=job_id, error=error)
+
+    return job_id, asyncio.create_task(_error_result()), True
 
 
 def tool_background_handle(
