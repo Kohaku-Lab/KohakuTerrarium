@@ -420,7 +420,7 @@ Slash commands available inside input modules. Under
 | `/compact` | | Manual context compaction. |
 | `/regen` | `/regenerate`, `/retry` | Re-run the last assistant turn as a sibling branch. |
 | `/edit <message_index> <new content>` | (none) | Edit a past user message and re-run from that point as a new branch. |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | List or switch the live branch for regen/edit alternatives. |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | List or switch the live branch for regen/edit alternatives. New messages and resume continue the selected branch. |
 | `/fork [event_id] [--name name]` | (none) | Copy the current session into a new `.kohakutr` file for alternate exploration (unchanged). |
 | `/btw QUESTION` | (none) | Start a private user-facing context fork; neither question nor answer enters the parent LLM input. |
 | `/btw --continue JOB_ID QUESTION` | (none) | Continue the retained side transcript in the same run after completion or stopping. |

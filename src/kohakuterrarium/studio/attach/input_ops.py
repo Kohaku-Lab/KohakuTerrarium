@@ -9,7 +9,8 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -37,7 +38,17 @@ def _resolve_target(engine: Any, creature: Any, session_id: str, data: dict) -> 
     target_name = (data.get("target") or "").strip()
     if not target_name or target_name == creature.name:
         return creature
-    return find_creature(engine, creature.graph_id or session_id, target_name)
+    return find_addressed(engine, creature.graph_id or session_id, target_name)
+
+
+def addressed_name(target: Any, name: Any, default: str = "") -> str:
+    """The name a client that calls ``target`` ``name`` expects in its frames.
+
+    A client keys its view by the name it knows, so an earlier name is echoed
+    back. An id, an alias or no name reads as ``default`` or the current name.
+    """
+    known = isinstance(name, str) and name.strip() in creature_name_aliases(target)
+    return name.strip() if known else default or target.name
 
 
 def _handle_pending_op(
@@ -83,7 +94,7 @@ def _handle_pending_op(
             "type": ack_type,
             "event_id": event_id,
             "status": status,
-            "source": target.name,
+            "source": addressed_name(target, data.get("target")),
             "ts": time.time(),
         }
     )

@@ -16,7 +16,11 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     parse_detail,
 )
-from kohakuterrarium.builtins.ktui.replay import RESUME_TURNS, replay
+from kohakuterrarium.builtins.ktui.replay import (
+    RESUME_TURNS,
+    replay,
+    shown_branches,
+)
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
@@ -43,10 +47,11 @@ LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
 class KtuiOutput(BaseOutputModule):
     """The default output of one creature while ktui runs."""
 
-    def __init__(self, shell: "KtuiShell", view: CreatureView):
+    def __init__(self, shell: "KtuiShell", view: CreatureView, agent: Any = None):
         super().__init__()
         self.shell = shell
         self.view = view
+        self.agent = agent
         self._router: Any = None
 
     # -- base contract --------------------------------------------------
@@ -98,7 +103,12 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("user_message", text, None)
 
     async def on_resume(self, events: list[dict]) -> None:
-        replay(self.view, events, last_turns=RESUME_TURNS)
+        replay(
+            self.view,
+            events,
+            branch_view=shown_branches(self.agent),
+            last_turns=RESUME_TURNS,
+        )
         self.shell.refresh()
 
     def on_assistant_image(self, url: str, **meta: Any) -> None:

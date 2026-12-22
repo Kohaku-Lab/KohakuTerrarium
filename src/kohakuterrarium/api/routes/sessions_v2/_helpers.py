@@ -3,6 +3,7 @@
 from fastapi import HTTPException
 
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
+from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -32,17 +33,28 @@ async def resolve_connect_target_id(
     for info in creatures:
         if info.creature_id == name_or_id:
             return info.creature_id
-    return await resolve_creature_id(service, name_or_id, session_id)
+    return await resolve_creature_id(service, name_or_id, session_id, by_id=True)
+
+
+def _earlier_names(info: CreatureInfo) -> tuple[str, ...]:
+    return (
+        getattr(info, "config_name", ""),
+        *getattr(info, "former_names", ()),
+    )
 
 
 async def resolve_creature_id(
     service: TerrariumService,
     name_or_id: str,
     session_id: str | None = None,
+    *,
+    by_id: bool = False,
 ) -> str:
     """Return the canonical creature identifier for an identifier or name.
 
-    Exact identifiers take precedence over display names. Session-scoped callers
+    Exact identifiers take precedence over display names, except that an id which
+    was also its creature's name means the creature now shown under that name,
+    unless ``by_id``. Session-scoped callers
     must pass ``session_id`` so duplicate names in different sessions cannot resolve
     to the wrong transcript or runtime state. Cluster scope includes worker-local
     graph identifiers; ``None`` retains global lookup for legacy callers. A creature
@@ -57,19 +69,16 @@ async def resolve_creature_id(
         allowed = _cluster_scope(service, session_id)
         creatures = tuple(c for c in creatures if c.graph_id in allowed)
 
-    # Exact identifiers take precedence over display names.
+    named = [info.creature_id for info in creatures if info.name == name_or_id]
     for info in creatures:
         if info.creature_id == name_or_id:
-            return info.creature_id
+            given_up = info.name != name_or_id and name_or_id in _earlier_names(info)
+            taken = given_up and not by_id and len(named) == 1
+            return named[0] if taken else name_or_id
     # Name lookup remains within the requested session or cluster and must be unique.
-    matches = [
-        info.creature_id
-        for info in creatures
-        if info.name == name_or_id
-        or (
-            bool(config_name := getattr(info, "config_name", ""))
-            and config_name == name_or_id
-        )
+    # A current name wins over one a renamed creature had earlier.
+    matches = named or [
+        info.creature_id for info in creatures if name_or_id in _earlier_names(info)
     ]
     if len(matches) == 1:
         return matches[0]

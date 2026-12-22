@@ -14,6 +14,12 @@ logger = get_logger(__name__)
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cached_tokens", "total_tokens")
 
 
+def shown_name(agent: Any) -> str:
+    """What the agent is called; ``config.name`` is what its records are kept under."""
+    executor = getattr(agent, "executor", None)
+    return getattr(executor, "_agent_name", "") or agent.config.name
+
+
 def init_branch_state(agent: Any) -> None:
     """Initialize output wiring, branch lineage, turn text, and token state."""
     agent._wiring_resolver = None

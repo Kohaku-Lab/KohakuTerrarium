@@ -22,8 +22,10 @@ import copy
 import hashlib
 import json
 import os
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -35,6 +37,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
@@ -189,6 +192,39 @@ class _NativeEchoLLM(ScriptedLLM):
             if self.call_count == 1
             else []
         )
+
+
+class _LongTurnLLM(ScriptedLLM):
+    """Call the echo tool every round; report a full window at one of them."""
+
+    def __init__(self, crowded_round: int):
+        super().__init__(["unused"])
+        self.last_tool_calls = []
+        self.crowded_round = crowded_round
+
+    async def chat(self, messages, **kwargs):
+        self.call_count += 1
+        round_no = self.call_count
+        crowded = round_no == self.crowded_round
+        self.last_usage = {"prompt_tokens": 9_000 if crowded else 100}
+        self.last_tool_calls = [NativeToolCall(f"c{round_no}", "echo", "{}")]
+        yield f"step {round_no}"
+
+
+class _StallingEcho(_EchoTool):
+    """Answers until its last call, which never returns."""
+
+    def __init__(self, stall_at: int):
+        super().__init__()
+        self.remaining = stall_at
+        self.stalled = asyncio.Event()
+
+    async def _execute(self, args, **kwargs) -> ToolResult:
+        self.remaining -= 1
+        if not self.remaining:
+            self.stalled.set()
+            await asyncio.Event().wait()
+        return ToolResult(output="x " * 200)
 
 
 # ── shared fixtures ──────────────────────────────────────────────
@@ -1813,6 +1849,67 @@ class TestSessionIntegration:
                 await peer_agent.stop()
                 peer_store.close(update_status=False)
 
+        # ---- a process killed mid-turn resumes its compacted context ----
+        for crowded_round, stall_at in ((19, 20), (20, 22), (20, 30)):
+            live_path = tmp_path / f"long-{stall_at}.kohakutr"
+            killed_path = tmp_path / f"killed-{stall_at}.kohakutr"
+            long_store = _new_store(live_path, config_path=config_path, agents=["long"])
+            config = AgentConfig(
+                name="long",
+                tools=[],
+                plugins=[],
+                tool_format="native",
+                compact={
+                    "max_tokens": 10_000,
+                    "keep_recent_turns": 2,
+                    "cooldown_seconds": 0,
+                },
+            )
+            long_agent = Agent(
+                config, llm=_LongTurnLLM(crowded_round), pwd=str(tmp_path)
+            )
+            stalling = _StallingEcho(stall_at)
+            long_agent.registry.register_tool(stalling)
+            long_agent.executor.register_tool(stalling)
+            long_agent.attach_session_store(long_store)
+            await long_agent.start()
+            long_agent.compact_manager._llm = ScriptedLLM(["LONG TURN SUMMARY"])
+            turn = asyncio.create_task(long_agent.run("the long task"))
+            try:
+                await asyncio.wait_for(stalling.stalled.wait(), 20)
+                await long_agent.compact_manager.wait_for_current()
+                await long_agent._session_output.drain()
+                assert long_agent.compact_manager._compact_count == 1
+                live = long_agent.controller.conversation.to_messages(
+                    preserve_pending_tail=True
+                )
+                await long_store.run(long_store._flush_events_cache)
+                with (
+                    closing(sqlite3.connect(live_path)) as source,
+                    closing(sqlite3.connect(killed_path)) as target,
+                ):
+                    source.backup(target)
+            finally:
+                turn.cancel()
+                await asyncio.gather(turn, return_exceptions=True)
+                await long_agent.stop()
+                long_store.close(update_status=False)
+            killed_store = SessionStore(killed_path)
+            try:
+                revived = Agent(config, llm=ScriptedLLM(["ok"]), pwd=str(tmp_path))
+                _resume_mod.inject_saved_state(revived, killed_store, "long")
+                resumed = revived.controller.conversation.to_messages(
+                    preserve_pending_tail=True
+                )
+                assert "LONG TURN SUMMARY" in resumed[1]["content"]
+                assert resumed[1 : len(live)] == live[1:]
+                assert [m["tool_call_id"] for m in resumed[len(live) :]] in (
+                    [],
+                    [f"c{stall_at}"],
+                )
+            finally:
+                killed_store.close(update_status=False)
+
     async def test_memory_index_and_search_finds_exact_turn(
         self, patched_llm, tmp_path, monkeypatch
     ):
@@ -2479,14 +2576,38 @@ class TestSessionIntegration:
         finally:
             cold_store.close()
 
+        patched_llm["script"] = ["Continued on the original lineage."]
         skills_off, skills_store = resume_agent(session_path)
         try:
             assert skills_off.controller.conversation.to_messages() == toggled
             assert skills_off.skills.get("muted").enabled is False
             assert skills_off.skills.get("steady").enabled is True
             assert skills_off.skills.get("tuned").enabled is False
+            # /branch goes back to the original turn 2; new input continues there.
+            await skills_off.start()
+            try:
+                switched = await skills_off._try_slash_command_text("/branch 2 1")
+                assert not switched.error
+                await skills_off._process_event(
+                    create_user_input_event("continue original lineage")
+                )
+                original = skills_off.controller.conversation.to_messages()
+            finally:
+                await skills_off.stop()
         finally:
             skills_store.close()
+        original_users = [m["content"] for m in original if m["role"] == "user"]
+        assert original_users[-1] == "continue original lineage"
+        assert "turn three on regen" not in original_users
+        assert "continue selected lineage" not in original_users
+        assert "note it" not in original_users
+
+        # The chosen lineage and the message sent on it survive a reopen.
+        original_again, original_store = resume_agent(session_path)
+        try:
+            assert original_again.controller.conversation.to_messages() == original
+        finally:
+            original_store.close()
 
         forked_agent, forked_store = resume_agent(fork_path)
         try:

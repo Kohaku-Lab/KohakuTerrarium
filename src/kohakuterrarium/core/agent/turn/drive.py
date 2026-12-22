@@ -11,6 +11,7 @@ from kohakuterrarium.core.agent.turn.input import drive_input
 from kohakuterrarium.core.conversation.continuation import (
     continue_on_branch,
     normalize_branch_view,
+    selected_history,
 )
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.turn import ReplyCapture
@@ -53,7 +54,11 @@ class AgentDriveMixin:
                 await self.output_router.emit(
                     OutputEvent(
                         type="resume_batch",
-                        payload={"events": self._pending_resume_events},
+                        payload={
+                            "events": selected_history(
+                                self, self._pending_resume_events
+                            )
+                        },
                     )
                 )
                 self._pending_resume_events = None

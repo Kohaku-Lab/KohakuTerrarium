@@ -21,6 +21,7 @@ from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -453,7 +454,7 @@ async def _apply_cli_topology(
                     continue
                 channels.inject_channel_trigger(
                     creature.agent,
-                    subscriber_id=creature.name,
+                    subscriber_id=record_key(creature),
                     channel_name=ch_name,
                     registry=env.shared_channels,
                     ignore_sender=creature.name,

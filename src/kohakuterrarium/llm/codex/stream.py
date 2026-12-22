@@ -17,10 +17,15 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.openai.sanitize import strip_surrogates
 from kohakuterrarium.llm.openai.ws import record_ws_assistant_echo
+from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
-from kohakuterrarium.llm.responses.ws_recovery import WSRecovery
+from kohakuterrarium.llm.responses.ws_recovery import (
+    ResponsesWSError,
+    WSRecovery,
+    event_field,
+)
 
 
 async def stream_codex_ws_turn(
@@ -74,6 +79,17 @@ async def stream_codex_ws_turn(
             reset_attempt()
 
 
+def _reports_overflow(event: Any) -> bool:
+    """Whether a failure event says the request exceeds the context window."""
+    error = event_field(event_field(event, "response"), "error") or event
+    failure = ResponsesWSError(
+        str(event_field(error, "message") or ""),
+        mid_stream=False,
+        code=str(event_field(error, "code") or ""),
+    )
+    return classify_openai_error(failure) is ErrorClass.OVERFLOW
+
+
 def process_codex_event(
     provider: Any,
     event: Any,
@@ -81,6 +97,7 @@ def process_codex_event(
     image_parts: list | None = None,
     *,
     validate_outcome: bool = False,
+    output_started: bool = True,
 ) -> str | None:
     """Fold one Responses stream event into provider state; return text."""
     # Generic SDK events may carry fresher inline rate-limit payloads.
@@ -91,7 +108,10 @@ def process_codex_event(
 
     match getattr(event, "type", ""):
         case "response.failed" | "error" if validate_outcome:
-            raise ResponseStreamError("response_failed")
+            raise ResponseStreamError(
+                "response_failed",
+                context_overflow=not output_started and _reports_overflow(event),
+            )
         case "response.incomplete" if validate_outcome:
             raise ResponseStreamError("response_incomplete")
         case "response.output_text.delta":

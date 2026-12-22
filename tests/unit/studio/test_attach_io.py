@@ -310,7 +310,7 @@ class TestHandlePendingOp:
             raise KeyError(name)
 
         # ``_handle_pending_op`` resolves ``find_creature`` in input_ops.
-        monkeypatch.setattr(input_ops_mod, "find_creature", _no_creature)
+        monkeypatch.setattr(input_ops_mod, "find_addressed", _no_creature)
         q = asyncio.Queue()
         io_mod._handle_pending_op(
             {"event_id": "p1", "target": "ghost"},

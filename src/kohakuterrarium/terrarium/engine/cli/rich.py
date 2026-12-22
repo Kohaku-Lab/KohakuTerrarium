@@ -47,6 +47,7 @@ from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
 from kohakuterrarium.builtins.cli_rich.input import RichCLIInput
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
+from kohakuterrarium.core.conversation.continuation import selected_history
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -156,7 +157,7 @@ async def run_engine_with_rich_cli(
     pending = getattr(agent, "_pending_resume_events", None)
     if pending:
         try:
-            app.replay_session(pending)
+            app.replay_session(selected_history(agent, pending))
         except Exception as exc:
             logger.warning(
                 "Rich CLI session replay failed", error=str(exc), exc_info=True

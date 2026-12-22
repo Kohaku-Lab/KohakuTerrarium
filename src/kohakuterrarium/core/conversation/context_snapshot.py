@@ -104,7 +104,6 @@ def capture_agent_context(agent: Any) -> ContextSnapshot:
         provenance={
             "agent": agent.config.name,
             "branch_path": list(getattr(agent, "_parent_branch_path", None) or []),
-            "branch_view": dict(getattr(agent, "_branch_view", None) or {}),
             "turn_index": getattr(agent, "_turn_index", 0),
             "branch_id": getattr(agent, "_branch_id", 0),
             "event_watermark": store.max_event_id(agent.config.name) if store else None,

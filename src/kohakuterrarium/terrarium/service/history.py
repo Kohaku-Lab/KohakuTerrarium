@@ -8,6 +8,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 
 
@@ -46,7 +47,7 @@ class LocalHistoryServiceMixin:
         return await store.run(
             history_page,
             store,
-            creature.name,
+            record_key(creature),
             session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent) if wants_snapshot else None,
             is_processing=bool(creature.agent.is_processing),
@@ -64,7 +65,7 @@ class LocalHistoryServiceMixin:
         return await store.run(
             history_detail,
             store,
-            creature.name,
+            record_key(creature),
             session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent),
             **kwargs,

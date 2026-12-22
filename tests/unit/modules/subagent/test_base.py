@@ -12,6 +12,7 @@ from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.runtime_builders import build_compact_manager
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, ToolResult
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.modules.tool.origin import ToolOrigin
@@ -1075,3 +1076,72 @@ class TestParserFormatResolution:
         assert SubAgent._resolve_parser_format("native") is BRACKET_FORMAT
         assert SubAgent._resolve_parser_format(None) is BRACKET_FORMAT
         assert SubAgent._resolve_parser_format("unknown") is BRACKET_FORMAT
+
+
+class TestContextWindow:
+    def _agent(self, llm, **compact):
+        config = SubAgentConfig(
+            name="x", tools=["echo"], max_turns=0, compact=compact or None
+        )
+        return SubAgent(
+            config,
+            _registry(_EchoTool()),
+            llm,
+            tool_format="bracket",
+            compact_manager=build_compact_manager(config, llm),
+        )
+
+    async def test_oversized_history_is_compacted_before_the_request(self):
+        steps = [_bracket_call("echo", text="y" * 3500) for _ in range(6)]
+        llm = ScriptedLLM([*steps, "done"])
+        sa = self._agent(llm, max_tokens=4000, keep_recent_turns=2, cooldown=0)
+        summarizer = ScriptedLLM(["S"] * 10)
+        sa.compact_manager._llm = summarizer
+        result = await sa.run("the task")
+        assert result.success
+        assert summarizer.call_count >= 1
+        for sent in llm.call_log:
+            assert sum(len(m["content"]) for m in sent) / 3.5 <= 4000
+
+    async def test_provider_drop_reaches_the_conversation(self):
+        class _Provider(ScriptedLLM):
+            def __init__(self, script):
+                super().__init__(script)
+                self._emergency_drop_callbacks = []
+
+            def on_emergency_drop(self, callback):
+                self._emergency_drop_callbacks.append(callback)
+
+        llm = _Provider(["done"])
+        sa = self._agent(llm)
+        await sa.run("the task")
+        kept = sa.conversation.to_messages()[:2]
+        llm._emergency_drop_callbacks[0](kept)
+        assert sa.conversation.to_messages() == kept
+
+        # A provider that already serves a host keeps reporting to that host only.
+        self._agent(llm)
+        assert len(llm._emergency_drop_callbacks) == 1
+
+    async def test_provider_overflow_compacts_an_opted_in_sub_agent(self):
+        class _Provider(ScriptedLLM):
+            _overflow_rescue = None
+
+            def __init__(self, script):
+                super().__init__(script)
+                self._emergency_drop_callbacks = []
+
+            def on_emergency_drop(self, callback):
+                self._emergency_drop_callbacks.append(callback)
+
+        llm = _Provider(["done"])
+        sa = self._agent(llm, max_tokens=4000, keep_recent_turns=1)
+        sa.compact_manager._llm = ScriptedLLM(["S"])
+        sa.conversation.append("system", "sys")
+        for index in range(6):
+            sa.conversation.append("user", f"u{index}")
+            sa.conversation.append("assistant", f"a{index}")
+        rescued = await llm._overflow_rescue()
+        assert len(rescued) < 13
+        assert rescued == sa.conversation.to_messages()
+        assert rescued[-2]["content"] == "u5"

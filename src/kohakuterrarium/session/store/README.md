@@ -44,11 +44,17 @@ store/
 │   ├── flush.py         EventFlushPipeline      batched commit of events + FTS rows
 │   ├── values.py        value iteration over key ranges
 │   └── discovery.py     agent names from event keys
+├── joined/              one history read from several record names
+│   ├── store.py         JoinedNamesMixin        find, record and apply on open
+│   ├── chains.py        which names continue one another
+│   ├── names.py         JoinedNames             key, name and manifest views
+│   └── state.py         newest per-creature state under the first name
 └── records/             keyed record tables
     ├── conversation.py  ConversationRecordsMixin  snapshots, state, rollups
     ├── channels.py      ChannelRecordsMixin
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
+    ├── plugin_state.py  keys of creature-owned plugin state
     ├── artifacts.py     session-local binary artifacts
     ├── rollup.py        denormalized per-turn summaries
     ├── resume_point.py  clean empty-tail continuation publication
@@ -82,10 +88,25 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → open tables → restore counters.
+`_init_channels` → `_init_subagents` → `_init_joined` → open tables → restore
+counters → join record names (restores the event counters again if it joined any).
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
+
+## Record names
+
+A creature's rows are keyed by its record name (`agent.config.name`), fixed when
+it joins a graph. The name people see is `display_name` in the graph manifest and
+is not a key.
+
+Some files hold one creature's history under several names, one after the other.
+`joined/` reads those as a single history under the first name: event keys of the
+later names appear after the first name's, and the stored rows stay where they
+are. A later name is joined only when the file identifies its beginning
+unambiguously; otherwise both histories remain separate. A writable open records
+the result in `meta["joined_names"]` and copies the newest state to the first
+name; a read-only open computes the same view and writes nothing.
 
 ## Clean continuation points
 

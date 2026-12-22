@@ -376,30 +376,29 @@ class TestListGetSession:
             await t.shutdown()
 
 
-# ── _apply_creature_name ─────────────────────────────────────
-
-
-class TestApplyCreatureName:
-    async def test_renames_executor_trigger_compact(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            c = t.get_creature("alice")
-            c.agent.executor = SimpleNamespace(_agent_name="alice")
-            c.agent.trigger_manager._agent_name = "alice"
-            c.agent.compact_manager = SimpleNamespace(_agent_name="alice")
-            lifecycle._apply_creature_name(c, "renamed")
-            assert c.name == "renamed"
-            assert c.agent.executor._agent_name == "renamed"
-            assert c.agent.trigger_manager._agent_name == "renamed"
-            assert c.agent.compact_manager._agent_name == "renamed"
-        finally:
-            await t.shutdown()
-
-
 # ── rename_session / rename_creature ─────────────────────────
 
 
 class TestRename:
+    async def test_rename_changes_the_shown_name_only(self):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        svc = LocalTerrariumService(t)
+        try:
+            c = t.get_creature("alice")
+            c.agent.executor = SimpleNamespace(_agent_name="alice", _working_dir=".")
+            c.agent.trigger_manager._agent_name = "alice"
+            c.agent.compact_manager = SimpleNamespace(_agent_name="alice")
+            lifecycle.rename_creature(svc, "alice", "renamed")
+            assert c.name == "renamed"
+            assert c.agent.executor._agent_name == "renamed"
+            assert c.agent.config.name == "alice"
+            assert c.agent.trigger_manager._agent_name == "alice"
+            assert c.agent.compact_manager._agent_name == "alice"
+            for name in ("renamed", "alice"):
+                assert lifecycle.find_creature(t, c.graph_id, name) is c
+        finally:
+            await t.shutdown()
+
     async def test_rename_session_empty_raises(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)

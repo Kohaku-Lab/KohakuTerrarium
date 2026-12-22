@@ -59,6 +59,7 @@ from kohakuterrarium.core.config.types import (
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.builtins.user_commands.repair_images import RepairImagesCommand
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
@@ -67,7 +68,12 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.conversation.pinned import pin_message
 from kohakuterrarium.core.turn import Activity, TurnCapture
-from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
+from kohakuterrarium.llm.message import (
+    FilePart,
+    ImagePart,
+    TextPart,
+    create_message,
+)
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
@@ -2559,6 +2565,84 @@ class TestCoreIntegration:
             with pytest.raises(ShutdownIncompleteError) as settled:
                 await s_agent.stop()
             assert settled.value.report.terminated
+
+        # --- Every request fits the window, whatever built its history ----
+        window = 16_000
+        body = "abcd " * 2100
+        for edit_turn, unknown in ((9, False), (9, True), (8, False)):
+            fit_llm = ScriptedLLM(["OK"] * 40)
+            fit_path = s_agent.config.agent_path / f"fit-{edit_turn}-{unknown}.kohakutr"
+            with closing(SessionStore(fit_path)) as fit_store:
+                fit = Agent(
+                    AgentConfig(
+                        name="fit",
+                        tools=[],
+                        plugins=[],
+                        compact={
+                            "max_tokens": window,
+                            "threshold": 0.8,
+                            "target": 0.5,
+                            "keep_recent_turns": 2,
+                            "cooldown_seconds": 0,
+                        },
+                    ),
+                    llm=fit_llm,
+                    pwd=str(s_agent.config.agent_path),
+                )
+                fit.attach_session_store(fit_store)
+
+                def sent_tokens():
+                    return estimate_messages_tokens(
+                        [
+                            create_message(m["role"], m["content"])
+                            for m in fit_llm.last_messages
+                        ]
+                    )
+
+                async with fit:
+                    manager = fit.compact_manager
+                    summarizer = manager._llm = ScriptedLLM(["brief summary"] * 40)
+                    for turn in range(1, 11):
+                        await fit.run(f"query{turn}: {body}", timeout=5)
+                        assert sent_tokens() <= window
+                        assert f"query{turn}: " in fit_llm.last_messages[-1]["content"]
+                        if unknown and turn == 2:
+                            fit.controller.conversation.append(
+                                "user",
+                                "mixed feedback",
+                                metadata={
+                                    "turn_index": 2,
+                                    "branch_id": 1,
+                                    "origin_known": False,
+                                },
+                            )
+                    edited = next(
+                        event
+                        for event in fit_store.get_events("fit")
+                        if event["type"] == "user_message"
+                        and event["turn_index"] == edit_turn
+                    )
+                    assert manager.trigger_compact()
+                    await manager.wait_for_current()
+                    selector = UserMessageSelector(edited["event_id"], edit_turn, 1)
+                    assert await fit.edit_and_rerun(0, "edited", target=selector)
+                    assert sent_tokens() <= window
+                    assert fit_llm.last_messages[0]["role"] == "system"
+                    assert fit_llm.last_messages[-1]["content"] == "edited"
+
+                    # A history that fits is sent as it is.
+                    summaries = summarizer.call_count
+                    before = fit_llm.last_messages
+                    await fit.run("short follow-up", timeout=5)
+                    assert summarizer.call_count == summaries
+                    assert fit_llm.last_messages[: len(before)] == before
+
+                    # A smaller window takes effect on the next request.
+                    await fit.run(f"large: {body}", timeout=5)
+                    window_after_switch = manager.config.max_tokens = 5_000
+                    await fit.run("after the switch", timeout=5)
+                    assert sent_tokens() <= window_after_switch
+                    assert fit_llm.last_messages[-1]["content"] == "after the switch"
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is

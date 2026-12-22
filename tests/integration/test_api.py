@@ -68,6 +68,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.memory import build as _memory_build
 from kohakuterrarium.studio.sessions.memory import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.creature.host import apply_creature_name
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
@@ -196,6 +197,22 @@ def workspace_dir(tmp_path: Path, creature_dir: Path) -> Path:
     root = tmp_path / "workspace"
     root.mkdir()
     return root
+
+
+def _addressed_turn(ws, message: str, target: str) -> tuple[str, set[str]]:
+    """Send one input to ``target``; return the reply and the frames' sources."""
+    ws.send_json({"type": "input", "content": message, "target": target})
+    text, sources = "", set()
+    while True:
+        frame = ws.receive_json()
+        if frame.get("type") == "error":
+            raise AssertionError(f"WS chat error frame: {frame!r}")
+        if frame.get("source"):
+            sources.add(frame["source"])
+        if frame.get("type") == "text":
+            text += frame["content"]
+        elif frame.get("type") == "idle":
+            return text, sources
 
 
 def _stream_turn(ws, message: str) -> str:
@@ -2622,6 +2639,44 @@ terrarium:
         # store was minted during the resume rebuild.
         assert sorted(f.name for f in session_dir.glob("*.kohakutr")) == files_before
 
+        # Recipe members have their names as ids. After sam becomes "max" and
+        # rex takes "sam", a conversation with "sam" is one with rex.
+        for member, shown in (("sam", "max"), ("rex", "sam")):
+            renamed = client.post(
+                f"/api/sessions/active/{live_id}/creatures/{member}/rename",
+                json={"name": shown},
+            )
+            assert renamed.status_code == 200, renamed.text
+        reply = client.post(
+            f"/api/sessions/{live_id}/creatures/sam/chat",
+            json={"message": "for the one called sam"},
+        )
+        assert reply.status_code == 200, reply.text
+        chat_url = f"/ws/sessions/{live_id}/creatures/sam/chat"
+        with client.websocket_connect(chat_url) as ws:
+            for text, target in (("sam again", "sam"), ("and max", "max")):
+                assert _addressed_turn(ws, text, target)[0] == _REPLY_TWO
+        for target, heard in (
+            ("sam", ["for the one called sam", "sam again"]),
+            ("max", ["and max"]),
+        ):
+            page = client.get(
+                f"/api/sessions/{live_id}/creatures/{target}/history",
+                params={"stream": "snapshot"},
+            )
+            texts = [
+                m["content"] for m in page.json()["messages"] if m["role"] == "user"
+            ]
+            assert texts == heard
+        edges = client.post(
+            f"/api/sessions/wiring/{live_id}/creatures/rex/outputs", json={"to": "sam"}
+        )
+        assert edges.status_code == 200, edges.text
+        listed = client.get(
+            f"/api/sessions/wiring/{live_id}/creatures/rex/outputs"
+        ).json()
+        assert "sam" in str(listed)
+
         # Tear down: stop the resumed instance, then delete the saved session
         # as an upgrade leaves it: a bare file plus a used ``.v3`` archive.
         resp = client.delete(f"/api/sessions/active/{live_id}")
@@ -2635,6 +2690,107 @@ terrarium:
         assert resp.status_code == 200, resp.text
         assert not bare.exists() and not upgraded.exists()
         assert client.delete(f"/api/sessions/{terra_b}").status_code == 404
+
+        # ── Renames change what is shown, never what is recorded ──────
+        def start_alice() -> tuple[str, str]:
+            started = client.post(
+                "/api/sessions/active/agents", json={"config_path": str(creature_dir)}
+            )
+            assert started.status_code == 200
+            return started.json()["session_id"], started.json()["agent_id"]
+
+        def rename(sid: str, cid: str, name: str) -> None:
+            url = f"/api/sessions/active/{sid}/creatures/{cid}/rename"
+            assert client.post(url, json={"name": name}).status_code == 200
+
+        def asked(sid: str, target: str) -> list[str]:
+            page = client.get(
+                f"/api/sessions/{sid}/creatures/{target}/history",
+                params={"stream": "snapshot"},
+            )
+            assert page.status_code == 200, page.text
+            return [
+                m["content"] for m in page.json()["messages"] if m["role"] == "user"
+            ]
+
+        def say(sid: str, target: str, text: str) -> None:
+            url = f"/api/sessions/{sid}/creatures/{target}/chat"
+            reply = client.post(url, json={"message": text})
+            assert reply.status_code == 200, reply.text
+            assert reply.json() == {"response": _REPLY_TWO}
+
+        def stop_and_resume(sid: str, saved: str) -> tuple[str, str, str]:
+            assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+            back = client.post(f"/api/sessions/{saved}/resume")
+            assert back.status_code == 200, back.text
+            live = back.json()["instance_id"]
+            shown = client.get(f"/api/sessions/active/{live}").json()["creatures"]
+            return live, shown[0]["creature_id"], shown[0]["name"]
+
+        sid, cid = start_alice()
+        said = ["before the rename", "to the old name", "to the new name"]
+        with client.websocket_connect(f"/ws/sessions/{sid}/creatures/alice/chat") as ws:
+            assert _addressed_turn(ws, said[0], "alice") == (_REPLY_TWO, {"alice"})
+            rename(sid, cid, "scout")
+            # A tab that has not heard of the rename keeps its conversation;
+            # one that has gets every frame under the new name.
+            assert _addressed_turn(ws, said[1], "alice") == (_REPLY_TWO, {"alice"})
+            assert _addressed_turn(ws, said[2], "scout") == (_REPLY_TWO, {"scout"})
+        rename(sid, cid, "ranger")
+        said.append("reconnected by a former name")
+        with client.websocket_connect(f"/ws/sessions/{sid}/creatures/scout/chat") as ws:
+            assert _addressed_turn(ws, said[-1], "scout") == (_REPLY_TWO, {"scout"})
+        for target in ("ranger", "alice", cid):
+            said.append(f"over http to {target}")
+            say(sid, target, said[-1])
+        assert asked(sid, "ranger") == said
+        for target in ("ranger", "alice"):
+            for verb in ("stop", "start"):
+                url = f"/api/sessions/{sid}/creatures/{target}/{verb}"
+                assert client.post(url).status_code == 200
+            said.append(f"restarted as {target}")
+            say(sid, target, said[-1])
+        assert asked(sid, "ranger") == said
+        for round_no in range(2):
+            sid, cid, shown_name = stop_and_resume(sid, cid)
+            assert shown_name == "ranger"
+            assert asked(sid, "ranger") == said
+            said.append(f"after cold resume {round_no}")
+            say(sid, "ranger", said[-1])
+        found = client.get(
+            f"/api/sessions/{sid}/memory/search", params={"q": "rename", "mode": "fts"}
+        )
+        assert any(said[0] in hit["content"] for hit in found.json()["results"])
+        # Back to the first name: still one history.
+        rename(sid, cid, "alice")
+        said.append("called alice again")
+        say(sid, "alice", said[-1])
+        sid, cid, shown_name = stop_and_resume(sid, cid)
+        assert (shown_name, asked(sid, "alice")) == ("alice", said)
+        assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+
+        # A session saved by a release that moved the records along with the
+        # name: its history lies under two names and opens as one.
+        sid, cid = start_alice()
+        engine = get_service_legacy().engine
+        split = ["recorded as alice", "recorded as gamma", "still gamma"]
+        say(sid, cid, split[0])
+        apply_creature_name(engine.get_creature(cid), "gamma")
+        for text in split[1:]:
+            say(sid, cid, text)
+        assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+        viewer = client.get(f"/api/sessions/{cid}/history")
+        assert viewer.json()["targets"] == ["alice"]
+        on_disk = str(client.get(f"/api/sessions/{cid}/history/alice").json())
+        assert all(text in on_disk for text in split)
+        for round_no in range(2):
+            back = client.post(f"/api/sessions/{cid}/resume")
+            assert back.status_code == 200, back.text
+            sid = back.json()["instance_id"]
+            assert asked(sid, "gamma") == split
+            split.append(f"after joining {round_no}")
+            say(sid, "gamma", split[-1])
+            assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
 
         quarantined_path = session_dir / "quarantined.kohakutr"
         quarantined = SessionStore(quarantined_path)

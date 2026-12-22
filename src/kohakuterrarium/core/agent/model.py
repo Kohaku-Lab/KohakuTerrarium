@@ -9,6 +9,7 @@ from uuid import uuid4
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
 from kohakuterrarium.core.agent.history.selection import persist_model_selection
+from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.external.access import check_model_selection
@@ -111,10 +112,10 @@ class AgentModelMixin:
         if subagent_manager is not None:
             subagent_manager.llm = new_llm
         if self.compact_manager:
-            compact_llm = self._build_compact_llm(self.compact_manager.config)
-            self.compact_manager._llm = compact_llm
-            context_source = compact_llm if compact_llm is not self.llm else new_llm
-            new_max = getattr(context_source, "_profile_max_context", 0)
+            self.compact_manager._llm = self._build_compact_llm(
+                self.compact_manager.config
+            )
+            new_max = getattr(new_llm, "_profile_max_context", 0)
             if new_max:
                 self.compact_manager.config.max_tokens = new_max
             self._wire_overflow_rescue()
@@ -145,7 +146,7 @@ class AgentModelMixin:
             metadata={
                 "model": model_name,
                 "llm_name": identifier,
-                "agent_name": self.config.name,
+                "agent_name": shown_name(self),
                 "session_id": session_id,
                 "max_context": new_max,
                 "context_window": model_context_window(self),

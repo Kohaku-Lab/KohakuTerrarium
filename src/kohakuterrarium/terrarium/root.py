@@ -14,6 +14,7 @@ import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.drive.injection as _drive_injection
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import RootAssignment
 from kohakuterrarium.terrarium.tools.group import force_register_privileged_tools
 
@@ -55,7 +56,7 @@ async def assign_root_to(
     _topo.set_listen(engine._topology, root.creature_id, report_channel, listening=True)
     _channels.inject_channel_trigger(
         root.agent,
-        subscriber_id=root.name,
+        subscriber_id=record_key(root),
         channel_name=report_channel,
         registry=env.shared_channels,
         ignore_sender=root.name,
@@ -87,7 +88,7 @@ async def assign_root_to(
         _topo.set_listen(engine._topology, root.creature_id, ch_name, listening=True)
         _channels.inject_channel_trigger(
             root.agent,
-            subscriber_id=root.name,
+            subscriber_id=record_key(root),
             channel_name=ch_name,
             registry=env.shared_channels,
             ignore_sender=root.name,

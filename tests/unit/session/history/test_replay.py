@@ -17,7 +17,9 @@ from kohakuterrarium.session.history.replay import (
     normalize_tool_call_events,
     project_branch_metadata,
     replay_conversation,
+    recorded_branch_path,
     resolve_branch_view_strict,
+    resolve_live_path,
     select_live_event_ids,
 )
 
@@ -2133,6 +2135,87 @@ class TestStrictBranchView:
             resolve_branch_view_strict(events, {2: 1, 3: 9})
         with pytest.raises(InvalidBranchViewError, match="does not exist"):
             resolve_branch_view_strict(events, {9: 1})
+
+    def test_live_path_keeps_a_background_turn_that_ends_the_history(self):
+        events = self._events_with_trigger_turn()[:2]
+
+        assert resolve_branch_view_strict(events, {}) == {1: 1}
+        for view in (None, {}, {1: 1}, {1: 1, 2: 1}):
+            assert resolve_live_path(events, view) == {1: 1, 2: 1}
+
+    def test_live_path_drops_a_background_turn_of_another_branch(self):
+        events = [
+            *self._events_with_trigger_turn()[:2],
+            {"type": "user_message", "turn_index": 1, "branch_id": 2},
+            {"type": "session_info", "turn_index": 0, "branch_id": 0},
+        ]
+        events = [{**event, "event_id": i} for i, event in enumerate(events, 1)]
+
+        assert resolve_live_path(events, None) == {1: 2}
+        assert resolve_live_path(events, {1: 1}) == {1: 1, 2: 1}
+
+    @pytest.mark.parametrize("background_branch", [1, 2])
+    def test_a_turn_may_have_a_user_message_on_only_some_branches(
+        self, background_branch
+    ):
+        events = [
+            {
+                "type": (
+                    "text_chunk"
+                    if (turn, branch) == (2, background_branch)
+                    else "user_message"
+                ),
+                "event_id": event_id,
+                "turn_index": turn,
+                "branch_id": branch,
+                "parent_branch_path": [[1, branch]] if turn == 2 else [],
+            }
+            for event_id, (turn, branch) in enumerate(
+                [(1, 1), (2, 1), (1, 2), (2, 2)], 1
+            )
+        ]
+        older, newer = {1: 1, 2: 1}, {1: 2, 2: 2}
+
+        for path in (older, newer):
+            assert resolve_branch_view_strict(events, path) == path
+            assert resolve_live_path(events, path) == path
+        assert resolve_live_path(events, {1: 1}) == older
+        assert resolve_live_path(events, {1: 2}) == newer
+        assert resolve_live_path(events, None) == newer
+        user_branch = 3 - background_branch
+        with pytest.raises(InvalidBranchViewError, match="incompatible"):
+            resolve_branch_view_strict(events, {1: background_branch, 2: user_branch})
+
+    def test_live_path_prefers_a_background_reply_recorded_after_a_rewind(self):
+        events = [
+            {
+                "type": kind,
+                "event_id": event_id,
+                "turn_index": turn,
+                "branch_id": branch,
+                "parent_branch_path": [[1, 1]] if turn == 2 else [],
+            }
+            for event_id, (kind, turn, branch) in enumerate(
+                [("user_message", 1, 1), ("user_message", 2, 1), ("text_chunk", 2, 2)],
+                1,
+            )
+        ]
+
+        for view in (None, {1: 1}, {1: 1, 2: 2}):
+            assert resolve_live_path(events, view) == {1: 1, 2: 2}
+        assert resolve_live_path(events, {1: 1, 2: 1}) == {1: 1, 2: 1}
+
+    def test_recorded_path_names_every_ancestor(self):
+        events = [
+            {**event, "event_id": i}
+            for i, event in enumerate(self._events_with_trigger_turn(), 1)
+        ]
+
+        assert recorded_branch_path(events, 3, 1) == {1: 1, 2: 1, 3: 1}
+        assert recorded_branch_path(events, 2, 1) == {1: 1, 2: 1}
+        assert recorded_branch_path(events, 1, 1) == {1: 1}
+        with pytest.raises(InvalidBranchViewError, match="branch 9 does not exist"):
+            recorded_branch_path(events, 3, 9)
 
     def test_rejects_incompatible_ancestor_and_descendant(self):
         with pytest.raises(InvalidBranchViewError, match="incompatible"):

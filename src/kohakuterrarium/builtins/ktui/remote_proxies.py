@@ -133,7 +133,7 @@ class RemoteAgent:
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
         self.session_store = RemoteEvents()
-        # the version chosen per turn (``/branch``), as the agent keeps it
+        # the version chosen per turn, as last read from the server with the history
         self._branch_view: dict[int, int] = {}
         self.input = SimpleNamespace(_user_commands={})
         self.plugins = None
@@ -238,7 +238,7 @@ class RemoteAgent:
 
     async def refresh_events(self) -> None:
         """The history again (after a re-run or a version switch)."""
-        for creature in self.session.creatures.values():
+        for creature in list(self.session.creatures.values()):
             if creature.agent is self:
                 await self.session.history(creature)
 
@@ -294,11 +294,8 @@ class RemoteAgent:
         body = body or {}
         # a command may have changed the model or the folder
         await self.session.refresh_creatures()
-        if name == "branch" and not body.get("error"):
-            # the version shown per turn is kept here, as a local agent keeps it
-            turn, _, branch = args.strip().partition(" ")
-            if turn.isdigit() and branch.strip().isdigit():
-                self._branch_view[int(turn)] = int(branch)
+        if name in ("branch", "br") and args.strip() and not body.get("error"):
+            await self.refresh_events()
         return CommandResult(
             output=str(body.get("output") or ""),
             error=body.get("error") or None,

@@ -9,7 +9,7 @@ from contextlib import aclosing
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, AsyncIterator, Callable
+from typing import TYPE_CHECKING, Any, AsyncIterator, Awaitable, Callable
 
 if TYPE_CHECKING:
     from kohakuterrarium.llm.base import ToolSchema
@@ -21,6 +21,7 @@ from kohakuterrarium.commands.read import (
     ReadCommand,
     WaitCommand,
 )
+from kohakuterrarium.core.compact.window import context_head, record_prompt_usage
 from kohakuterrarium.core.controller.metrics import time_llm_call
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
 from kohakuterrarium.core.controller.plugins import (
@@ -230,6 +231,9 @@ class Controller:
         self.output_router: Any = None
         # Called before each LLM request so deferred prompt refreshes land between calls.
         self.before_llm_request: Callable[[], Any] | None = None
+        # Awaited before each LLM request so a context over the window is compacted.
+        self.fit_context: Callable[[], Awaitable[None]] | None = None
+        self._measured_prompt: Any = None
         # Capture the Message returned by append, not a later conversation tail.
         self._completed_assistant_message = None
 
@@ -886,6 +890,9 @@ class Controller:
 
         if self.before_llm_request is not None:
             self.before_llm_request()
+        if self.fit_context is not None:
+            await self.fit_context()
+        prompt_head = context_head(self.conversation)
         messages = self.pinned.apply(self.conversation.to_messages())
         messages = await self._resolve_message_files(messages)
 
@@ -943,6 +950,10 @@ class Controller:
                     getattr(self.llm, "last_assistant_extra_fields", {}) or {}
                 ),
             )
+
+        record_prompt_usage(
+            self, prompt_head, self._completed_assistant_message, self._last_usage
+        )
 
         # Post hooks run after conversation append because rewrites must update
         # the canonical assistant message rather than only the streamed copy.

@@ -91,7 +91,7 @@ class MyHarnessCreature(ExternalCreature):
 | `thoughts` | `host.emit_thought()` 显示推理内容 | 丢弃推理内容 |
 | `images` | 传入输入图片；`host.emit_image()` 显示图片 | 图片替换为简短说明；输出图片被丢弃 |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 显示 harness 的压缩 | 不显示 |
-| `history_edit` | 子类覆盖 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成 / 编辑 / 回退 / 从其他分支继续都回答“此 Creature 不支持” |
+| `history_edit` | 子类覆盖 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成 / 编辑 / 回退 / 从其他分支继续都回答“此 Creature 不支持”；`/branch` 切换还需要覆盖 `select_branch` |
 
 外部 Creature 始终如此：KT 压缩关闭（`/compact` 回答 "Compaction not configured."），LLM 级插件钩子（`pre_llm_call`、`post_llm_call`）从不触发，因为不会发生 KT 模型调用。
 

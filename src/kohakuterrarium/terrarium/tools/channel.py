@@ -26,6 +26,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
@@ -291,7 +292,7 @@ async def wire_member(
         if registry is not None:
             _channels.inject_channel_trigger(
                 target.agent,
-                subscriber_id=target.name,
+                subscriber_id=record_key(target),
                 channel_name=channel,
                 registry=registry,
                 ignore_sender=target.name,
@@ -336,7 +337,7 @@ async def _unwire(
         )
         _channels.remove_channel_trigger(
             target.agent,
-            subscriber_id=target.name,
+            subscriber_id=record_key(target),
             channel_name=channel,
         )
         if channel in target.listen_channels:

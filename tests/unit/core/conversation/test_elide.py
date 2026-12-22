@@ -5,6 +5,7 @@ from kohakuterrarium.core.conversation.elide import (
     ELISION_MARKER,
     TOOL_FEEDBACK_KIND,
     elide_stale_tool_results,
+    estimate_messages_tokens,
     estimate_tokens,
 )
 
@@ -149,3 +150,11 @@ class TestEstimateTokens:
             ],
         )
         assert estimate_tokens(conv) >= 100
+
+
+def test_token_estimate_weighs_cjk_by_bytes_and_ascii_by_characters():
+    conv = Conversation()
+    ascii_message = conv.append("user", "a" * 3500)
+    cjk_message = conv.append("user", "\u6f22" * 3500)
+    assert estimate_messages_tokens([ascii_message]) == 1000
+    assert estimate_messages_tokens([cjk_message]) == 3000
