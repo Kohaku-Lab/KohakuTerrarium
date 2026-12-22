@@ -10,6 +10,8 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 
+from tests.helpers.waiting import wait_until
+
 
 @pytest.fixture
 async def saved(tmp_path):
@@ -159,7 +161,10 @@ async def test_rerun_starts_what_a_message_starts(saved, halt, woken):
     by_rerun = len(starts)
     await halt(engine, creature)
     message = asyncio.create_task(service.inject_input(creature.creature_id, "hi"))
-    await asyncio.wait({message}, timeout=0.5)
+    await wait_until(
+        lambda: message.done() or len(creature.agent._event_inbox),
+        what="the message to be queued or answered",
+    )
     assert (by_rerun, len(starts) - by_rerun) == ((1, 1) if woken else (0, 0))
     message.cancel()
     await asyncio.gather(message, return_exceptions=True)
