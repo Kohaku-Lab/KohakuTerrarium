@@ -1,4 +1,4 @@
-"""Persist runtime model / plugin / tool selections so resume keeps them.
+"""Persist runtime model / plugin / tool selections and prompt edits for resume.
 
 ``switch_model`` and plugin toggles are pure in-memory operations today;
 a resumed agent rebuilds its LLM and plugin manager from config and falls
@@ -19,6 +19,7 @@ logger = get_logger(__name__)
 MODEL_SELECTION_STATE_KEY = "model_selection"
 PLUGIN_SELECTION_STATE_KEY = "plugin_selection"
 TOOL_SELECTION_STATE_KEY = "disabled_tools"
+PROMPT_EDITS_STATE_KEY = "prompt_edits"
 
 
 def _store_of(agent: Any, store: Any | None = None) -> Any | None:
@@ -72,6 +73,43 @@ def persist_tool_selection(agent: Any, disabled_names: list[str]) -> None:
         store.state[key] = json.dumps(sorted(disabled_names))
     except Exception:  # pragma: no cover - persistence must never break a toggle
         logger.warning("tool selection persist skipped", exc_info=True)
+
+
+def persist_prompt_edits(agent: Any) -> None:
+    """Snapshot the owner's system prompt replacement and additions."""
+    store = _store_of(agent)
+    key = _state_key(agent, PROMPT_EDITS_STATE_KEY)
+    if store is None or key is None:
+        return
+    edits = {
+        "replaced": agent._system_prompt_override,
+        "added": list(agent._system_prompt_appends),
+    }
+    try:
+        store.state[key] = json.dumps(edits)
+    except Exception:  # pragma: no cover - persistence must never break an edit
+        logger.warning("prompt edits persist skipped", exc_info=True)
+
+
+def restore_prompt_edits(agent: Any, store: Any | None = None) -> None:
+    """Give a rebuilt agent the prompt edits its session was saved with."""
+    store = _store_of(agent, store)
+    key = _state_key(agent, PROMPT_EDITS_STATE_KEY)
+    raw = store.state.get(key) if store is not None and key is not None else None
+    if not raw:
+        return
+    try:
+        edits = json.loads(str(raw))
+        replaced, added = edits["replaced"], edits["added"]
+    except (KeyError, TypeError, ValueError):
+        logger.warning("unusable prompt edits ignored", exc_info=True)
+        return
+    agent._system_prompt_override = replaced if isinstance(replaced, str) else None
+    agent._system_prompt_appends = [
+        text
+        for text in (added if isinstance(added, list) else [])
+        if isinstance(text, str)
+    ]
 
 
 def track_plugin_selection(agent: Any) -> None:

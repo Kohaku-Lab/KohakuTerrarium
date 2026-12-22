@@ -16,8 +16,6 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.testing.llm import ScriptedLLM
 
-KEEP = "Always answer in French."
-
 
 def _install(name: str, root: str = ".claude/skills") -> Path:
     path = Path.home() / root / name / "SKILL.md"
@@ -106,12 +104,12 @@ async def test_disabled_skill_stays_off_and_later_toggles_keep_it_off(
         assert saved == {"alpha": False, "beta": False}
 
 
-async def test_session_without_toggles_keeps_its_prompt(creature, tmp_path):
+async def test_session_without_toggles_lists_the_current_skills(creature, tmp_path):
     path = tmp_path / "s.kohakutr"
-    seen = await _record(creature, path, lambda agent: agent.update_system_prompt(KEEP))
+    await _record(creature, path)
     _install("gamma")
     async with _resumed(path) as agent:
-        assert agent.get_system_prompt() == seen
+        assert _listed(agent.get_system_prompt()) == {"alpha", "beta", "gamma"}
         assert SCRATCHPAD_ENABLED_KEY not in agent.session.scratchpad
         assert _toggles(agent) == {"alpha": True, "beta": True, "gamma": True}
 
