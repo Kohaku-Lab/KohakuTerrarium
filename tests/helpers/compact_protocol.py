@@ -9,6 +9,7 @@ from kohakuterrarium import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.resume.resume import resume_agent
+from tests.helpers.resumed_context import assert_same_history
 
 _ACTIVE = {"created", "summarizing", "flushing"}
 _COMPLETE = {"flushing", "complete"}
@@ -362,7 +363,7 @@ async def exercise_compact_trace(tmp_path, monkeypatch, trace, *, resume=False):
         try:
             await restored.start()
             restored.controller.config.include_job_status = False
-            assert restored.controller.conversation.to_messages() == expected
+            kept = assert_same_history(restored, expected)
             assert restored.compact_rounds == state.completed
             assert [
                 (e["type"], e["round"])
@@ -370,7 +371,7 @@ async def exercise_compact_trace(tmp_path, monkeypatch, trace, *, resume=False):
                 if e["type"] in _KINDS
             ] == state.lifecycle
             await restored.run("after reopen", timeout=8)
-            assert provider.last_messages[:-1] == expected
+            assert provider.last_messages[:-1] == kept
         finally:
             await restored.stop()
             store.close()

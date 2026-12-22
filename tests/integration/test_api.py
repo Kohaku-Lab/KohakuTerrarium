@@ -1073,11 +1073,13 @@ class TestApiIntegration:
         assert isinstance(body["turn_index"], int) and body["turn_index"] >= 1
         assert isinstance(body["branch_id"], int) and body["branch_id"] >= 1
         # Edit the first user message in place and re-run from there.
+        # A stopped creature is started by the edit, as by a message.
+        assert client.post(f"{base}/stop").status_code == 200
         resp = client.post(
             f"{base}/messages/0/edit",
             json={"content": "edited first turn", "user_position": 0},
         )
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.text
         assert resp.json()["status"] == "completed"
         # Editing a target that isn't a user message conflicts with the
         # selected conversation branch.

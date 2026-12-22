@@ -20,6 +20,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.resume.resume import resume_agent
+from tests.helpers.resumed_context import assert_same_history
 
 
 @dataclass(frozen=True)
@@ -505,7 +506,7 @@ async def exercise_history_trace(
         try:
             await restored.start()
             restored.controller.config.include_job_status = False
-            assert restored.controller.conversation.to_messages() == expected
+            assert_same_history(restored, expected)
             await restored.inject_input("after resume")
             assert "BRANCH_A" not in str(llm.last_messages)
             assert restored.compact_rounds == runtime.manager._compact_count
