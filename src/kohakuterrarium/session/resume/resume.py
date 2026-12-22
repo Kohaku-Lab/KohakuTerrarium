@@ -49,6 +49,7 @@ from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
 from kohakuterrarium.session.resume.skills import restore_skill_toggles
 from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.snapshot import holds_checkpoints
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -123,7 +124,7 @@ def _load_conversation_result(
     if prepared:
         return _LoadedConversation(prepared["messages"])
     try:
-        if store.state.get(f"{agent_name}:branch_snapshots"):
+        if holds_checkpoints(store, agent_name):
             branch_view = (
                 load_persisted_branch_view(store, agent_name) if events else None
             )
