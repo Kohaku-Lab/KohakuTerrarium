@@ -1,6 +1,7 @@
 """``KT_TEST_LLM_SCRIPT`` covers every place that can build a model."""
 
 import ast
+import importlib
 import json
 import os
 import subprocess
@@ -15,7 +16,6 @@ from kohakuterrarium.cli import serve_on_demand
 from kohakuterrarium.llm import scripted_server
 from kohakuterrarium.llm.profiles import backend_registry
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV, scripted_factory
-from kohakuterrarium.terrarium.engine.cli import ktui_remote
 from kohakuterrarium.testing.llm_seam import LLM_FACTORY_TARGETS
 
 SRC = Path(__file__).resolve().parents[3] / "src" / "kohakuterrarium"
@@ -205,17 +205,23 @@ class TestRunningServer:
         with pytest.raises(SystemExit, match="uses real models"):
             scripted_server.require_scripted_server(URL)
 
-    def test_neither_attach_nor_the_background_server_uses_it(
-        self, monkeypatch, tmp_path, answer
-    ):
+    def test_attach_does_not_use_it(self, monkeypatch, answer):
+        pytest.importorskip("kohakutui")
+        ktui_remote = importlib.import_module(
+            "kohakuterrarium.terrarium.engine.cli.ktui_remote"
+        )
         monkeypatch.setenv(SCRIPT_ENV, "script.json")
-        monkeypatch.setenv("KT_SERVER_RUN_DIR", str(tmp_path / "run"))
         monkeypatch.setattr(ktui_remote, "ktui_unavailable", lambda: "")
-        runtime = {"alive": True, "state": {"url": "http://0.0.0.0:1"}}
-        monkeypatch.setattr(serve_on_demand, "_current_runtime", lambda: runtime)
         answer({"json": {"status": "ok"}})
         with pytest.raises(SystemExit, match="uses real models"):
             ktui_remote.attach_cli("session", URL)
+
+    def test_the_background_server_does_not_use_it(self, monkeypatch, tmp_path, answer):
+        monkeypatch.setenv(SCRIPT_ENV, "script.json")
+        monkeypatch.setenv("KT_SERVER_RUN_DIR", str(tmp_path / "run"))
+        runtime = {"alive": True, "state": {"url": "http://0.0.0.0:1"}}
+        monkeypatch.setattr(serve_on_demand, "_current_runtime", lambda: runtime)
+        answer({"json": {"status": "ok"}})
         with pytest.raises(SystemExit, match="uses real models"):
             serve_on_demand.ensure_server()
 
