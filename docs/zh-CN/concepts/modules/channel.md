@@ -90,7 +90,7 @@ tags:
 
 同一个 terrarium 可以自由混用两者。见
 [terrarium](../multi-agent/terrarium.md) 与
-[guides/terrariums 指南](../../guides/terrariums.md#output-wiring)。
+[guides/terrariums 指南](../../guides/terrariums.md#输出接线)。
 
 ## 不要被它框住
 

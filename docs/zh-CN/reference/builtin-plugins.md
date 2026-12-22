@@ -14,7 +14,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 和其他插件一样的 `plugins:` 区块来启用。
 
 关于框架 / 插件边界的设计意图，以及 sandbox 插件的逐步示范，请见
-[guides/plugins 的工作示例](../guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
+[guides/plugins 的工作示例（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
 
 | 名称 | Priority | Hooks | 实现 |
 |------|----------|-------|------|

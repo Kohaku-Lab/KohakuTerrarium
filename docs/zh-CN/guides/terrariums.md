@@ -17,7 +17,7 @@ tags:
 
 相关概念：[Terrarium 概念](../concepts/multi-agent/terrarium.md)、[特权节点](../concepts/multi-agent/privileged-node.md)、[动态图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
 
-我们把Terrarium当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的四个Terrarium 把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](../../ROADMAP.md)。
+我们把Terrarium当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的四个Terrarium 把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 设置结构
 
@@ -169,7 +169,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-跨图的 `connect()` 会合并两个图：environment 取联集，挂著的 session store 合并成一份（`parent_session_ids` 记下血缘），新的 listener 会被注入 `ChannelTrigger`。`disconnect()` 可能把图拆回两边、并把 parent session 复制到两侧。参考 [`examples/code/terrarium_hotplug.py`](../../examples/code/terrarium_hotplug.py)。
+跨图的 `connect()` 会合并两个图：environment 取联集，挂著的 session store 合并成一份（`parent_session_ids` 记下血缘），新的 listener 会被注入 `ChannelTrigger`。`disconnect()` 可能把图拆回两边、并把 parent session 复制到两侧。参考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 频道接线、组消息和 output wiring 等路由操作只会在调用者当前的逻辑图内解析目标。请优先使用精确的运行时 Creature ID；显示名或配置名只有在图内唯一时才会被接受，歧义、过期或属于其他图的目标都会被拒绝。这些操作不会隐式合并彼此断开的图；请先用精确端点调用 `connect()`。
 
@@ -208,7 +208,7 @@ async def main():
 asyncio.run(main())
 ```
 
-更多写法 (事件订阅、热插拔、独立 + recipe 共存) 看 [程序化使用指南](programmatic-usage.md)，以及 [`examples/code/`](../../examples/code/) 里可执行的脚本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多写法 (事件订阅、热插拔、独立 + recipe 共存) 看 [程序化使用指南](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 里可执行的脚本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
 
 新代码请用 `Terrarium`。
 
@@ -230,7 +230,7 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
     can_send: [team_chat]
 ```
 
-完整字段结构在 [reference / configuration 的 output wiring 一节](../reference/configuration.md#output-wiring)。重点属性：
+完整字段结构在 [reference / configuration 的 output wiring 一节](../reference/configuration.md#输出接线)。重点属性：
 
 - **`to: <creature-name>`** 指同一个 Terrarium 里的另一只 Creature。
 - **`to: root`** 是魔术字符串目标，解析为配方 `root:` 关键字指定的特权节点。做 lifecycle ping 很好用；即使 root 没在 listen 任何频道，也能看到这个事件。
@@ -261,7 +261,7 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
 
 两种合作机制已经能涵盖今天大多数团队：频道 (工具 + 触发器，自愿) 与输出接线 (框架层、自动)。kt-biome 的Terrarium 把两个都跑过：确定性 pipeline 边用接线，条件式分支与 team-chat 流量用频道。
 
-还在摸索的是惯用写法。Observer 面板与 TUI 对接线事件的呈现，比对频道流量薄。条件式边还是得走频道，因为接线不能分支；要不要加个小小的 `when:` filter，我们想通过实际使用慢慢弄清楚，而不是先设计出来。内容模式 (`last_round` 与 `all_rounds` 与 summary) 之后或许对想把草稿推理一起带著走的 pipeline 有用；目前不确定。开放问题整组在 [ROADMAP](../../ROADMAP.md)。
+还在摸索的是惯用写法。Observer 面板与 TUI 对接线事件的呈现，比对频道流量薄。条件式边还是得走频道，因为接线不能分支；要不要加个小小的 `when:` filter，我们想通过实际使用慢慢弄清楚，而不是先设计出来。内容模式 (`last_round` 与 `all_rounds` 与 summary) 之后或许对想把草稿推理一起带著走的 pipeline 有用；目前不确定。开放问题整组在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 当一个 parent 可以自己拆解的时候， **子代理** (单一Creature内的垂直派工) 更单纯：对大多数「我只是想要 context 隔离」的直觉来说，这才是比较简单的答案。只有当你真的想要不同Creature各自合作、而且希望这些Creature还能保持可以独立执行的 config 时，才伸手去碰Terrarium。
 

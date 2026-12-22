@@ -460,10 +460,9 @@ curl http://你的主机:8001/api/auth/capabilities
 
 ## 接下来
 
-- Vue 前端的认证 UI 还没出（路线图
-  [Phase H–K](../../../plans/1.5.0-roadmap/03-frontend-backend-connection/README.md)）。
-  在那之前你用 `curl` + cookies，或者 `Authorization: Bearer` 配 API 令牌。
-  后端已稳定可用。
+- Web UI 支持以上每一层：服务器要求时，它会请你登录或输入管理员令牌；
+  各主机的令牌则存在主机列表里。脚本可以用 `curl` + cookies，
+  或者 `Authorization: Bearer` 配 API 令牌。
 - 跨主机会话导入 / 导出、密码重置、2FA，都推到 1.6+。
 
 架构 / 威胁模型 / 为什么这么设计的阅读，参见

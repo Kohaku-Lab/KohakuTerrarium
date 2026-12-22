@@ -235,7 +235,7 @@ triggers:
     prompt: "Context changed, re-plan if needed."
 ```
 
-内置：`timer`、`context`、`channel`、`custom`、`package`。触发器触发时 `prompt` 会塞进 `TriggerEvent.prompt_override`。若要时钟对齐的排程器，请改以 setup 工具的形式暴露 `SchedulerTrigger`，见 [怎么加工具？](#怎么加工具)，以及 [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger) 里的 `add_schedule` 条目。
+内置：`timer`、`context`、`channel`、`custom`、`package`。触发器触发时 `prompt` 会塞进 `TriggerEvent.prompt_override`。若要时钟对齐的排程器，请改以 setup 工具的形式暴露 `SchedulerTrigger`，见 [怎么加工具？](#怎么加工具)，以及 [reference/builtins](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具) 里的 `add_schedule` 条目。
 
 ## 怎么设置压缩？
 
@@ -298,7 +298,7 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-插件类别怎么写请看 [插件指南](plugins.md)，参考实作在 [examples/plugins/tool_guard.py](../../examples/plugins/tool_guard.py)。
+插件类别怎么写请看 [插件指南](plugins.md)，参考实作在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
 
 ## 怎么注册 MCP server？
 

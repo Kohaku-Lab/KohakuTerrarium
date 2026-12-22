@@ -331,7 +331,7 @@ async def summarize_page(url: str, context) -> str:
 
 ## 示例
 
-[`examples/agent-apps/web_tester`](../../../examples/agent-apps/web_tester/) 是一个检查本机上运行的网页应用的小型 Creature。它启用浏览器时打开了 `allow_loopback`，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
+[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型 Creature。它启用浏览器时打开了 `allow_loopback`，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
 
 ```bash
 kt run examples/agent-apps/web_tester --llm <你的预设>

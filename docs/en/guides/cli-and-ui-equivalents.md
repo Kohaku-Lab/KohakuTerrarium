@@ -97,7 +97,7 @@ Legend:
 
 ## See also
 
-- [Desktop UI walkthrough](desktop-ui-walkthrough.md): guided tour of each tab.
+- [Frontend layout](frontend-layout.md): how the dashboard's panes and presets work.
 - [App update](app-update.md): full update flow internals.
 - [Serving guide](serving.md): how the daemon is wired.
-- [`kt --help`](../../README.md): terminal-side reference.
+- [`kt --help`](../reference/cli.md): terminal-side reference.

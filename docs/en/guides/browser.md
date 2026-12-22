@@ -690,7 +690,7 @@ signature.
 
 ## Example
 
-[`examples/agent-apps/web_tester`](../../../examples/agent-apps/web_tester/)
+[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester)
 is a small creature that checks a web app running on your machine. It turns on
 the browser with `allow_loopback` and `allow_hosts` limited to `localhost` and
 `127.0.0.1`, uses native tool calling so screenshots reach the model, and has a

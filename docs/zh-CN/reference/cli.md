@@ -133,7 +133,7 @@ kt info <agent_path>
 
 ### `kt ui`、`kt cli`、`kt tui`
 
-在终端前端 ktui 里与 Agent 协作。与 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次记住的布局开启，`kt cli` 为行内或混合，`kt tui` 为全屏。见[终端指令](../../en/guides/terminal-commands.md)（英文）。
+在终端前端 ktui 里与 Agent 协作。与 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次记住的布局开启，`kt cli` 为行内或混合，`kt tui` 为全屏。见[终端指令](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)（英文）。
 
 ```
 kt ui [creature or recipe] [flags]
@@ -884,7 +884,7 @@ kt mcp logout <name> [--agent <path>]
 
 ## Slash 指令
 
-在 `kt run --mode tui`、`kt run --mode cli` 与 `kt ui` 里，输入列接受 slash 指令：`/help` 列出全部，`/exit` 离开。见 [builtins.md#user-commands](builtins.md#user-commands)。
+在 `kt run --mode tui`、`kt run --mode cli` 与 `kt ui` 里，输入列接受 slash 指令：`/help` 列出全部，`/exit` 离开。见 [builtins.md#user-commands](builtins.md#用户命令)。
 
 ## 延伸阅读
 

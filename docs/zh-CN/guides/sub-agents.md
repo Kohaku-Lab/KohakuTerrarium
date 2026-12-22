@@ -100,7 +100,7 @@ subagents:
 
 控制器也能把 `fork` 当作一般子代理调用；结果按一般的控制器结果路由。这与面向用户的 `/btw` 不同。既有的 **`/fork` 命令没有改变**：它把会话复制成另一个 `.kohakutr` 文件，而不是启动了解上下文的侧边任务。
 
-用代码获取快照，见 [`Agent.capture_context()`](../../en/reference/python.md#context-snapshots)（英文）。
+用代码获取快照，见 [`Agent.capture_context()`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/reference/python.md#context-snapshots)（英文）。
 
 ## 服务型 preset
 

@@ -74,7 +74,7 @@ package's README for setup and multi-user enablement details.
 
 | Package | Pattern | What it shows |
 |---|---|---|
-| [Virtual pets](../../../examples/packages/virtual_pet/README.md) | Package-owned settings + application overlay | User-scoped sprite library, Codex V1/V2 import, active session awareness, interactive drag/hover/click animations |
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | Package-owned settings + application overlay | User-scoped sprite library, Codex V1/V2 import, active session awareness, interactive drag/hover/click animations |
 
 Related guides: [Packages](packages.md), [UI extensions](ui-extensions.md).
 

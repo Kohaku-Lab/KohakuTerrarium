@@ -52,7 +52,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Output wiring / 输出接线
 
-框架层级的配置，把Creature回合结束的输出自动送到指定的目标。在Creature配置里用 `output_wiring:` 宣告；每一个回合结束时，框架把一个 `creature_output` TriggerEvent 直接推进指定的目标Creature的事件队列。不需要调用 `send_message`、也不经过频道，它走的是和其他触发器一样的事件路径。**确定性的 pipeline 边** 用输出接线；条件性、广播、观察类的流量留给频道。完整说明：[Terrarium使用指南的输出接线一节](../guides/terrariums.md#output-wiring)。
+框架层级的配置，把Creature回合结束的输出自动送到指定的目标。在Creature配置里用 `output_wiring:` 宣告；每一个回合结束时，框架把一个 `creature_output` TriggerEvent 直接推进指定的目标Creature的事件队列。不需要调用 `send_message`、也不经过频道，它走的是和其他触发器一样的事件路径。**确定性的 pipeline 边** 用输出接线；条件性、广播、观察类的流量留给频道。完整说明：[Terrarium使用指南的输出接线一节](../guides/terrariums.md#输出接线)。
 
 ## creature_output (事件型别)
 

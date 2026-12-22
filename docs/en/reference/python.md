@@ -788,5 +788,5 @@ await agent.stop()
 - Reference: [cli](cli.md), [http](http.md),
   [configuration](configuration.md), [builtins](builtins.md),
   [plugin-hooks](plugin-hooks.md).
-- Runnable scripts: [`examples/code/`](../../../examples/code/);
+- Runnable scripts: [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code);
   `batch_grading.py` is the canonical batch pattern.

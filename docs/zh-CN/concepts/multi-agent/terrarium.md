@@ -171,7 +171,7 @@ Creature 建立一条频道（名称就是它自己的名字，方便其他成�
 
 把连线用在 **确定性的 pipeline 边**（「下一步一定要交给 runner」）。把频道留给连线无法表达的条件式 / 广播 / 观察情境。两者可以在同一个Terrarium里自然组合，kt-biome 的 `auto_research` 与 `deep_research` Terrarium正是这样做的。
 
-连线的配置形状与混合模式，请见 [Terrarium指南](../../guides/terrariums.md#output-wiring)。
+连线的配置形状与混合模式，请见 [Terrarium指南](../../guides/terrariums.md#输出接线)。
 
 ## 说实话，我们的定位
 
@@ -179,7 +179,7 @@ Creature 建立一条频道（名称就是它自己的名字，方便其他成�
 
 当工作流本质上就是多Creature协作，而且你希望Creature保持可携时，就用它。当任务比较自然地在一个 Creature内部拆解时，就用子 Agent（纵向）：对多数「我需要上下文隔离」的直觉来说，纵向通常更简单。两种都合理；框架不替你做决定。
 
-至于我们正在探索的完整改进方向（UI 中连线事件的呈现、条件式连线、内容模式、连线热插拔），请参见 [ROADMAP](../../../ROADMAP.md)。
+至于我们正在探索的完整改进方向（UI 中连线事件的呈现、条件式连线、内容模式、连线热插拔），请参见 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 不要被它框住
 
@@ -193,4 +193,4 @@ Creature 建立一条频道（名称就是它自己的名字，方便其他成�
 - [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md)：
   合并 / 分裂记账的实现细节。
 - [频道](../modules/channel.md)：Terrarium 所由之构成的原语。
-- [ROADMAP](../../../ROADMAP.md)：Terrarium 接下来的方向。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：Terrarium 接下来的方向。
