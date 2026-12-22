@@ -620,6 +620,26 @@ class TestMirrorCatchesUp:
         assert mirror.store_for("s").meta["title"] == "kept too"
         tee.detach()
 
+    @pytest.mark.parametrize("count", [1024, 1025, 1500, 3000])
+    async def test_a_burst_that_finds_the_sender_idle_arrives_whole(self, pair, count):
+        store, mirror, link = pair
+        link.open.set()
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        await wait_until(lambda: link.metas, timeout=5, what="first metadata")
+        # No await in between, so the sender sees none of them arrive.
+        for n in range(count):
+            store.append_event("a", "note", {"content": n})
+        expected = list(range(count))
+        copy = mirror.store_for("s")
+        try:
+            await wait_until(
+                lambda: len(self._said(copy)) >= count, timeout=10, what="mirror"
+            )
+        finally:
+            assert self._said(copy) == expected
+        tee.detach()
+
     async def test_earlier_events_are_sent_from_a_closed_file(self, pair):
         store, mirror, link = pair
         for n in range(600):
