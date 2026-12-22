@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
@@ -506,6 +507,13 @@ class BasePlugin(UIOwnerMixin):
 
     async def post_subagent_run(self, result: Any, **kwargs) -> Any | None:
         """Optionally transform a completed sub-agent result."""
+        return None
+
+    async def on_call_end(self, call: CallEnd) -> StopTurn | None:
+        """Called for each finished call, refused ones included, before the next round.
+
+        Returning ``StopTurn`` ends the turn instead of asking the model again.
+        """
         return None
 
     async def on_agent_start(self) -> None:

@@ -16,7 +16,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
-from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
+from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -149,6 +149,7 @@ def read_saved_session_id(path: Path) -> str:
 
 async def resume_cluster(
     service: TerrariumService,
+    claim: IdClaim,
     request: Request,
     host,
     members: list[ClusterMember],
@@ -260,6 +261,7 @@ async def resume_cluster(
     resumed_ids: set[str] = set()
     try:
         for member in ordered:
+            choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
             (
                 new_sid,
                 new_meta,
@@ -277,7 +279,7 @@ async def resume_cluster(
                     member.sid
                 ),
                 member_id=member.sid,
-                taken_ids=resumed_ids | await ids_elsewhere(service, member.on_node),
+                taken_ids=resumed_ids | await claim.take(member.on_node, choose),
             )
             resumed_ids.update(
                 str(item["creature_id"])

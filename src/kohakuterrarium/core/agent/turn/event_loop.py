@@ -682,6 +682,7 @@ class AgentEventLoopMixin:
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.
         declare_message_origin(controller, self._message_origin(events))
+        self._note_turn_events(events)
         for event in events:
             await controller.push_event(event)
         await self.output_router.emit(
@@ -744,6 +745,8 @@ class AgentEventLoopMixin:
             env.withdrawn for env in getattr(self, "_active_event_run", None) or []
         ):
             primary.context["interrupted_by_user"] = True
+        if self._turn_stopped:
+            primary.context["turn_stopped"] = self._turn_stopped
         await self._finalize_processing(
             primary,
             controller,

@@ -6,6 +6,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.plugin.option_validation import (
     PluginOptionError,
@@ -14,10 +15,12 @@ from kohakuterrarium.modules.plugin.option_validation import (
 
 __all__ = [
     "BasePlugin",
+    "CallEnd",
     "ModelIdentity",
     "PluginBlockError",
     "PluginContext",
     "PluginManager",
     "PluginOptionError",
+    "StopTurn",
     "validate_plugin_options",
 ]

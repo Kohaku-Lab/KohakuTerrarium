@@ -858,35 +858,8 @@ class Controller:
         Yields:
             ParseEvents as they are detected in the LLM output
         """
-        events = await self._collect_events()
-        if not events:
+        if not await self._take_events():
             return
-
-        logger.debug("Processing events", count=len(events))
-
-        origin = message_origin_metadata(self)
-        user_content, combined_text = self._build_turn_context(events)
-        # Tool continuations and unedited regeneration reuse existing context;
-        # appending an empty user message would corrupt provider turn ordering.
-        skip_empty = (
-            isinstance(user_content, str)
-            and not combined_text.strip()
-            and (self._is_native_mode or all(e.type == "tool_complete" for e in events))
-        ) or any(
-            e.type == "user_input"
-            and e.context.get("rerun")
-            and not e.context.get("edited")
-            for e in events
-        )
-        if not skip_empty:
-            msg = self.conversation.append("user", user_content)
-            # Pure tool-feedback rounds are tagged so their results can
-            # be elided once the round is no longer the latest; a batch
-            # carrying any real user input is never tagged (and never
-            # elided).
-            if events and all(e.type == EventType.TOOL_COMPLETE for e in events):
-                msg.metadata.update(tool_feedback_metadata(events))
-            msg.metadata.update(origin)
 
         if self.before_llm_request is not None:
             self.before_llm_request()
@@ -960,6 +933,44 @@ class Controller:
         if self.plugins:
             await run_post_llm_call_chain(self, messages)
         await end_assistant(self)
+
+    async def take_pending_events(self) -> None:
+        """Put events that wait for the next round into the conversation now."""
+        if self.has_pending_events():
+            await self._take_events()
+
+    async def _take_events(self) -> bool:
+        """Collect the pending events into the conversation; false for none."""
+        events = await self._collect_events()
+        if not events:
+            return False
+
+        logger.debug("Processing events", count=len(events))
+
+        origin = message_origin_metadata(self)
+        user_content, combined_text = self._build_turn_context(events)
+        # Tool continuations and unedited regeneration reuse existing context;
+        # appending an empty user message would corrupt provider turn ordering.
+        skip_empty = (
+            isinstance(user_content, str)
+            and not combined_text.strip()
+            and (self._is_native_mode or all(e.type == "tool_complete" for e in events))
+        ) or any(
+            e.type == "user_input"
+            and e.context.get("rerun")
+            and not e.context.get("edited")
+            for e in events
+        )
+        if not skip_empty:
+            msg = self.conversation.append("user", user_content)
+            # Pure tool-feedback rounds are tagged so their results can
+            # be elided once the round is no longer the latest; a batch
+            # carrying any real user input is never tagged (and never
+            # elided).
+            if events and all(e.type == EventType.TOOL_COMPLETE for e in events):
+                msg.metadata.update(tool_feedback_metadata(events))
+            msg.metadata.update(origin)
+        return True
 
     def register_command(
         self, command_name: str, cmd: Command, override: bool = False

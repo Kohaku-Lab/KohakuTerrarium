@@ -16,6 +16,10 @@ from kohakuvault import KVault
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.store.events.discovery import (
+    discover_agents as find_agents,
+    discover_namespaces,
+)
 from kohakuterrarium.session.store.events.path_codec import coded_events
 from kohakuterrarium.session.store.joined.chains import live_creatures
 from kohakuterrarium.session.store.joined.names import (
@@ -168,19 +172,24 @@ class SessionReadView:
         meta = dict(self.items("meta"))
         known = list(meta.get("agents") or [])
         if discover_agents:
-            for raw_key in self._event_keys():
-                parts = raw_key.rsplit(":e", 1)
-                if len(parts) != 2:
-                    continue
-                agent = parts[0]
-                if (
-                    agent != "terrarium"
-                    and ":attached:" not in agent
-                    and agent not in known
-                ):
-                    known.append(agent)
+            found = find_agents(self._namespaces())
+            known += [name for name in found if name not in known]
         meta["agents"] = known
         return self._joined_names().meta(meta)
+
+    def _namespaces(self) -> list[str]:
+        """Every event namespace; a store writing the file here knows them already."""
+        self._check_open()
+        live = live_store_for(self._source)
+        if live is not None and live.is_ready:
+            try:
+                written = live.written_namespaces()
+            except Exception as exc:
+                logger.debug("The live store is closing", error=str(exc))
+            else:
+                if written is not None:
+                    return written
+        return discover_namespaces(self._event_keys())
 
     def _event_keys(self) -> Iterator[str]:
         """Event keys in order; namespace discovery reads keys, never payloads."""

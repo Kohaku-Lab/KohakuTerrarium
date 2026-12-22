@@ -59,7 +59,7 @@ plugin 是在 *不 fork 任何模組* 的前提下加行為的主要方式。
   `on_startup`, `on_shutdown`, `on_compact_start`,
   `on_compact_complete`, `on_event`。
 
-`pre_*` hook 可以丟出 `PluginBlockError("message")` 來中止操作，那段訊息會變成工具結果，或是一個被阻擋的 `tool_complete` 事件。
+`pre_*` hook 可以丟出 `PluginBlockError("message")` 來中止操作，那段訊息會成為該呼叫的結果，該輪會繼續。
 
 ## 我們怎麼實作它
 

@@ -14,6 +14,7 @@ from kohakuterrarium.core.conversation.elide import (
     _is_tool_feedback,
 )
 from kohakuterrarium.core.agent.tools.dispatch import AgentToolsMixin, _TurnResult
+from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.event_inbox import EventInbox
@@ -64,8 +65,9 @@ class _FakeExecutor:
         return self._results.get(jid)
 
 
-class _FakeAgent(AgentToolsMixin, AgentEventLoopMixin):
+class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
     def __init__(self):
+        self._init_call_ends_state()
         self.output_router = _Router()
         self.subagent_manager = _SubAgentManager()
         self.executor = _FakeExecutor()

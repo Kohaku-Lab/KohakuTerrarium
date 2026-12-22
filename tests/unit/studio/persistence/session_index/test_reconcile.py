@@ -732,7 +732,12 @@ def test_cleared_snapshot_does_not_resurrect_old_prompt(session_dir, snapshot):
         store.append_event("alice", "user_input", {"content": "deleted prompt"})
         store.save_conversation("alice", snapshot)
         store.flush()
-        assert reconcile_mod._listing_preview(store, store.load_meta()) == ""
+        assert (
+            reconcile_mod._listing_preview(
+                store, store.load_meta(), store.load_conversation
+            )
+            == ""
+        )
     assert read_entry_from_disk(path).preview == ""
 
 

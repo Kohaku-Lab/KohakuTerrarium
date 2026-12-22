@@ -126,6 +126,13 @@ plugins:
 ```
 
 丢出 `PluginBlockError` 会中止该操作，错误消息会成为工具结果。
+模型会读到它，该轮会继续，即使这一次的调用全部被阻挡。
+默认开启的 `repeat_guard` 会在同一个调用被拒绝 10 次、且其间没有任何成功的调用时结束
+该轮（选项 `repeat_refusals`）。每次都改变参数的模型不会因此停下；需要时请设置
+`max_iterations` 或 `termination.max_turns`。
+
+插件也可以自己结束该轮：在 `on_call_end` 回传 `StopTurn(reason)`。用户会看到原因，agent
+等待下一个输入。请见 [hook 参考](../reference/plugin-hooks.md)。
 
 ## 示例：token accounting
 

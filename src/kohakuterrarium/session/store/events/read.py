@@ -1,6 +1,6 @@
 """Event reads and agent discovery for ``SessionStore``."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
@@ -27,6 +27,7 @@ class EventReadMixin:
     # Owned by the events append part.
     _event_keys: EventKeyIndex
     global_max_event_id: int
+    written_namespaces: Callable[[], list[str] | None]
     events: Any
 
     def get_events(self, agent: str, since_event_id: int | None = None) -> list[dict]:
@@ -142,20 +143,23 @@ class EventReadMixin:
         return all_events
 
     def discover_agents_from_events(self) -> list[str]:
-        """Scan event keys, returning agent names in first-seen order.
+        """Return the names of agents that recorded events, in key order.
 
         Framework namespaces and attached-agent namespaces are excluded so
         resume does not rebuild them as standalone creatures.
         """
-        return discover_agents(self._event_key_names())
+        return discover_agents(self.event_namespaces())
 
     def discover_attached_agents(self) -> list[dict[str, Any]]:
-        """Return attached-agent namespaces from events in first-seen order."""
-        return discover_attached_agents(self._event_key_names())
+        """Return the attached agents that recorded events, in key order."""
+        return discover_attached_agents(self.event_namespaces())
 
     def event_namespaces(self) -> list[str]:
         """Return every namespace that recorded events, in key order."""
-        return discover_namespaces(self._event_key_names())
+        written = self.written_namespaces()
+        if written is None:
+            return discover_namespaces(self._event_key_names())
+        return written
 
     def _event_key_names(self) -> list[str]:
         """Event keys as text; buffered keys are flushed so they are visible."""

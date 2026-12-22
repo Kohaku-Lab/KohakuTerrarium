@@ -20,7 +20,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 |------|----------|-------|------|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子行程能力閘門。 |
 | [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 回合 / 工具呼叫 / 牆鐘預算記帳。 |
-| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫。 |
+| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的回合。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
@@ -202,14 +202,15 @@ plugins:
 
 ## `repeat_guard`
 
-阻止模型反覆發出一直失敗的同一個工具呼叫。預設開啟。
+阻止模型反覆發出一直失敗的同一個工具呼叫，並結束反覆發出被拒絕呼叫的回合。預設開啟。
 實作：`src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`。
 
 ### Options
 
 | Option | 類型 | 預設 | 用途 |
 |--------|------|------|------|
-| `repeat_failures` | int ≥ 0 | 3 | 同一個呼叫以相同參數、相同錯誤連續失敗這麼多次後，阻擋下一次相同呼叫。`0` 表示關閉。 |
+| `repeat_failures` | int ≥ 0 | 3 | 同一個呼叫以相同參數、相同錯誤連續失敗這麼多次後，阻擋下一次相同呼叫。`0` 表示關閉這項阻擋。 |
+| `repeat_refusals` | int ≥ 0 | 10 | 同一個呼叫被拒絕這麼多次、且其間沒有任何成功的呼叫時，結束該回合。`0` 表示永不結束。 |
 
 ### 行為
 
@@ -232,7 +233,18 @@ plugins:
   改變任何一個參數的呼叫照常執行。
 - **範圍**：計數屬於外掛實例。每個 agent、每次子 agent 執行都有自己的實例，
   共用同一個工具也不會互相影響。被其他外掛（`sandbox`、`budget`、`permgate`）
-  阻擋的呼叫沒有執行，不計入。計數不隨 session 保存。
+  阻擋的呼叫沒有執行，不算失敗，而算拒絕。計數不隨 session 保存。
+- **拒絕**：沒有執行的工具或子 agent 呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
+  關閉，或子 agent 無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
+  達到上限；使用者拒絕多個不同的請求則不會結束回合。任何成功的呼叫、每個新回合都會把
+  全部計數歸零；執行了但失敗的呼叫不會。
+- **結束回合**：達到 `repeat_refusals` 時不再請求模型。使用者會看到
+  `Stopped: the same call was refused 10 times (bash)`，`agent.run()` 回傳
+  `status == "stopped"` 的結果，agent 等待下一個輸入。模型會連同該輸入一起讀到被拒絕的
+  結果。子 agent 會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
+  下一則訊息。
+- **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`）、不帶外掛而以 `max_turns` 為限的
+  互動式子 agent，以及迴圈在外部程式中執行的 agent。
 
 ### 範例
 
@@ -240,7 +252,8 @@ plugins:
 plugins:
   - name: repeat_guard
     options:
-      repeat_failures: 5   # 0 表示關閉；`enabled: false` 移除外掛
+      repeat_failures: 5   # 0 表示關閉這項阻擋
+      repeat_refusals: 20  # 0 表示永不結束回合；`enabled: false` 移除外掛
 ```
 
 ## `persistent`
@@ -276,7 +289,7 @@ creature，並隨 session 一起保存。
 - **完成確認**：回合結束時若沒有排喚醒，也沒有背景工作，會問 agent 一次任務
   是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一個回合。
   它繼續做事的話，那段工作結束時會再問一次。
-- **中斷**：中斷 agent 會暫停模式。待觸發的喚醒會保留，但在使用者下一則訊息
+- **中斷**：中斷 agent 會暫停模式，外掛結束的回合也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息
   之前不會觸發；下一則訊息會恢復模式。這與 [goal](../guides/goal.md) 的規則相同。
 - **Resume**：resume 之後模式維持原狀。session 關閉期間到期的喚醒，會在 agent
   開始執行後觸發，訊息中會寫明逾期多久。

@@ -201,7 +201,7 @@ class TestHint:
         state.wakes = [Wake("a", T0 + 60, "x", T0)]
         state.paused = True
         text = status_text(state, T0)
-        assert "Paused by an interrupt" in text and "1 wake(s) pending" in text
+        assert "Paused until your next message" in text and "1 wake(s) pending" in text
 
 
 class TestSwitch:
@@ -422,7 +422,7 @@ class TestScheduling:
         clock.now += 120
         plugin._changed.set()
         await _quiet(agent)
-        assert "Paused by an interrupt" in plugin.status()
+        assert "Paused until your next message" in plugin.status()
 
         # A turn the user did not start leaves it paused.
         await _turn(plugin, TriggerEvent(type="tool_complete", content="done"))
@@ -434,6 +434,16 @@ class TestScheduling:
         assert plugin.state.paused is False
         await plugin.on_turn_end(back, False)
         assert '(1m overdue): "check"' in (await _next_wake(agent)).content
+
+    async def test_a_turn_a_plugin_stopped_pauses_too(self):
+        agent, clock = _Agent(), _Clock()
+        plugin = await _loaded(agent, clock)
+        plugin.set_mode(True)
+        turn = create_user_input_event("do the task")
+        turn.context["turn_stopped"] = "the same call was refused 10 times"
+        await _turn(plugin, turn, tools=1)
+        assert plugin.state.paused is True
+        await _quiet(agent)
 
     async def test_interrupt_while_idle_pauses_pending_wakes(self):
         agent, clock = _Agent(), _Clock()

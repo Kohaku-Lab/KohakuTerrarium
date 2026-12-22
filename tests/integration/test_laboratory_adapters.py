@@ -30,7 +30,7 @@ import base64
 import hashlib
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -814,6 +814,25 @@ class TestWorkerSessionResume:
         assert await resume(moved, "w2") == {"coder", "tester"}
         await lifecycle.stop_session(service, moved)
 
+        # Two sessions saved with the same ids, resumed at once.
+        other = await start("w1")
+        await lifecycle.stop_session(service, other)
+        got = await asyncio.gather(resume(moved, "w1"), resume(other, "w2"))
+        assert sorted(map(sorted, got)) == [
+            ["coder", "tester"],
+            ["coder_2", "tester_2"],
+        ]
+        for session_id, node in ((moved, "w1"), (other, "w2")):
+            assert await told(session_id, node) in {"coder", "coder_2"}
+            await lifecycle.stop_session(service, session_id)
+
+        # Two starts at once.
+        both = await asyncio.gather(start("w1"), start("w2"))
+        got = [await told(*at) for at in zip(both, ("w1", "w2"))]
+        assert sorted(got) == ["coder", "coder_2"]
+        for session_id in both:
+            await lifecycle.stop_session(service, session_id)
+
         first, second = await start("w1"), await start("w2")
         assert await told(first, "w1") == "coder"
         assert await told(second, "w2") == "coder_2"
@@ -828,8 +847,7 @@ class TestWorkerSessionResume:
 
         # A worker that does not know the list still refuses a clash and works on.
         ids = workers["w2"][1]._recipe_identities
-        monkeypatch.setattr(ids, "avoid", lambda _ids: None)
-        ids.elsewhere = frozenset()
+        monkeypatch.setattr(ids, "avoiding", lambda _ids: nullcontext())
         for session_id in (first, second):
             await lifecycle.stop_session(service, session_id)
         with pytest.raises(ValueError, match="creature_id collision"):

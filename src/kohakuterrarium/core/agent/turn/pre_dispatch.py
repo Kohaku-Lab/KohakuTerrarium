@@ -1,37 +1,28 @@
-"""Pre-tool-dispatch plugin chain.
+"""Plugin hooks that rewrite or veto a parsed call before it is started.
 
-Plugins can rewrite a ``ToolCallEvent`` between parser emission and
-executor dispatch, or veto the call via ``PluginBlockError``.
+A veto is raised to the caller, which answers the call with the reason.
 """
 
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked, dispatch_tool_hooks
-from kohakuterrarium.core.events import TriggerEvent, create_tool_complete_event
-from kohakuterrarium.modules.plugin.base import (
-    PluginBlockError,
-    PluginContext,
-)
+from kohakuterrarium.core.tools.dispatch import dispatch_tool_hooks
+from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
-    from kohakuterrarium.core.controller.controller import Controller
 
 logger = get_logger(__name__)
 
 
 async def run_pre_tool_dispatch(
-    agent: "Agent", parse_event: ToolCallEvent, controller: "Controller"
-) -> ToolCallEvent | None:
-    """Run the ``pre_tool_dispatch`` plugin chain.
+    agent: "Agent", parse_event: ToolCallEvent
+) -> ToolCallEvent:
+    """Return the call the ``pre_tool_dispatch`` plugins let through.
 
-    Returns the (possibly rewritten) ToolCallEvent to dispatch, or
-    ``None`` if the call was vetoed — in which case the block error
-    is synthesised into the conversation as the tool result so the
-    model sees a sensible next turn.
+    Raises ``ToolDispatchBlocked`` when one of them vetoes it.
     """
     context = PluginContext(
         agent_name=agent.config.name,
@@ -39,24 +30,21 @@ async def run_pre_tool_dispatch(
         model=getattr(getattr(agent, "llm", None), "model", ""),
         _host_agent=agent,
     )
-    try:
-        return await dispatch_tool_hooks(
-            getattr(agent, "plugins", None),
-            parse_event,
-            context,
-            agent.registry.list_tools() if agent.registry else [],
-        )
-    except ToolDispatchBlocked as block:
-        _synthesize_blocked_result(
-            block.event, controller, f"[{block.plugin_name}] {block}", "blocked"
-        )
-        return None
+    return await dispatch_tool_hooks(
+        getattr(agent, "plugins", None),
+        parse_event,
+        context,
+        agent.registry.list_tools() if agent.registry else [],
+    )
 
 
 async def run_pre_subagent_dispatch(
-    agent: "Agent", parse_event: SubAgentCallEvent, controller: "Controller"
-) -> SubAgentCallEvent | None:
-    """Run parent ``pre_subagent_run`` hooks before a child is spawned."""
+    agent: "Agent", parse_event: SubAgentCallEvent
+) -> SubAgentCallEvent:
+    """Return the call the parent's ``pre_subagent_run`` plugins let through.
+
+    Raises ``PluginBlockError`` when one of them vetoes it.
+    """
     plugins = getattr(agent, "plugins", None)
     if plugins is None or not plugins._plugins:
         return parse_event
@@ -75,10 +63,7 @@ async def run_pre_subagent_dispatch(
             subagent_name=parse_event.name,
             error=str(block),
         )
-        _synthesize_blocked_result(
-            parse_event, controller, f"[{parse_event.name}] {block}", "blocked_agent"
-        )
-        return None
+        raise
     if updated_task is not None and updated_task != task:
         args = dict(parse_event.args)
         if "task" in args or "content" not in args:
@@ -87,34 +72,6 @@ async def run_pre_subagent_dispatch(
             args["content"] = updated_task
         return SubAgentCallEvent(name=parse_event.name, args=args, raw=parse_event.raw)
     return parse_event
-
-
-def _synthesize_blocked_result(
-    event: ToolCallEvent | SubAgentCallEvent,
-    controller: "Controller",
-    error_text: str,
-    job_prefix: str,
-) -> None:
-    """Give a vetoed call its reason as the result the model reads."""
-    tool_call_id = event.args.get("_tool_call_id") or ""
-    native_mode = getattr(controller.config, "tool_format", None) == "native"
-    if native_mode and tool_call_id:
-        controller.conversation.append(
-            "tool",
-            error_text,
-            tool_call_id=tool_call_id,
-            name=event.name,
-        )
-        controller.push_event_sync(TriggerEvent(type="tool_complete", content=""))
-    else:
-        controller.push_event_sync(
-            create_tool_complete_event(
-                job_id=f"{job_prefix}_{event.name}",
-                content=error_text,
-                exit_code=1,
-                error=error_text,
-            )
-        )
 
 
 __all__: tuple[str, ...] = ("run_pre_subagent_dispatch", "run_pre_tool_dispatch")

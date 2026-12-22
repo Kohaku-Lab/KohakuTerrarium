@@ -122,7 +122,7 @@ The programmatic surface is strict by default:
   that request if it has not started, or interrupts its active turn and
   foreground jobs. Pass `raise_on_error=False` to
   always get the `TurnResult` back and branch on `result.status`
-  (`"ok"` / `"error"` / `"timeout"` / `"interrupted"`) yourself;
+  (`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`) yourself;
   that is the right shape for batch jobs.
 - `run_stream` reports provider errors as
   `Activity(kind="processing_error")` events and in the final
