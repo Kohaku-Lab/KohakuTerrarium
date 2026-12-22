@@ -1,0 +1,67 @@
+"""Creature ids kept free for the starts and resumes that are running."""
+
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.multi_node.routing import cached_ids, ids_elsewhere
+from kohakuterrarium.terrarium.recipe.identity import recipe_ids, resumed_ids
+
+# From the ids that are taken, the ids a worker will give out.
+ChooseIds = Callable[[set[str]], Iterable[str]]
+
+
+class IdClaim:
+    """The ids of one start or resume, which every other one leaves alone."""
+
+    def __init__(self, service: object, running: "list[IdClaim]") -> None:
+        self.ids: set[str] = set()
+        # Ids of the claims that ended while this one was open.
+        self.ended: set[str] = set()
+        self._service = service
+        self._running = running
+
+    async def take(self, node_id: str, choose: ChooseIds) -> set[str]:
+        """Claim the ids for ``node_id``; return those its worker must avoid."""
+        taken = await ids_elsewhere(self._service, node_id)
+        taken |= self.ended
+        for claim in self._running:
+            if claim is not self:
+                taken |= claim.ids
+        own = self.ids
+        self.ids = own | set(choose(taken | own | cached_ids(self._service)))
+        return taken | own
+
+
+@contextmanager
+def claim_ids(service: object) -> Iterator[IdClaim]:
+    """Open the claim of one start or resume; it ends with the block."""
+    running = getattr(service, "_id_claims", [])
+    claim = IdClaim(service, running)
+    running.append(claim)
+    try:
+        yield claim
+    finally:
+        running.remove(claim)
+        for other in running:
+            other.ended |= claim.ids
+
+
+def choose_for_recipe(names: Iterable[str]) -> ChooseIds:
+    """The ids a worker gives the creatures of a recipe."""
+    return lambda taken: recipe_ids(names, taken).values()
+
+
+def choose_for_saved(path: Path) -> ChooseIds:
+    """The ids a worker gives the creatures of a saved session. Reads the file."""
+    meta = read_session_meta(path, keys=(MANIFEST_KEY, "agents"))
+    raw = meta.get(MANIFEST_KEY)
+    if raw is None:
+        return choose_for_recipe(tuple(meta.get("agents") or ()))
+    # Its worker reads the rest of the manifest, which may be of a newer version.
+    members = raw["creatures"]
+    saved = {item["creature_id"]: item["name"] for item in members}
+    former = {item["creature_id"]: item.get("former_ids", ()) for item in members}
+    return lambda taken: resumed_ids(saved, former, taken).values()

@@ -175,12 +175,17 @@ async def ids_elsewhere(service: object, node_id: str) -> set[str]:
 
     A node that does not answer counts with what it reported last.
     """
-    cache = getattr(service, "_creature_name_cache", None)
-    if cache is None:
+    if getattr(service, "_creature_name_cache", None) is None:
         return set()
     await service.list_creatures()
+    return cached_ids(service, without=node_id)
+
+
+def cached_ids(service: object, *, without: str | None = None) -> set[str]:
+    """Creature ids the nodes reported last, except those on node ``without``."""
+    cache = getattr(service, "_creature_name_cache", None) or {}
     found = (entry for entries in cache.values() for entry in entries)
-    return {creature_id for _graph, node, creature_id in found if node != node_id}
+    return {creature_id for _graph, node, creature_id in found if node != without}
 
 
 async def resolve_home(

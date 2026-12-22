@@ -471,18 +471,18 @@ class TerrariumSessionAdapter:
             raise ValueError("graph_id must be a string")
         if not local.exists():
             raise FileNotFoundError(f"no .kohakutr at {str(local)!r}")
-        if "taken_ids" in body:
-            self._engine._recipe_identities.avoid(body["taken_ids"])
+        ids = self._engine._recipe_identities
         try:
-            sid = await self._engine.adopt_session(
-                local,
-                pwd=body.get("pwd_override"),
-                workspace_overrides=workspace_overrides,
-                llm=body.get("llm"),
-                missing_images=body.get("missing_images", "warn"),
-                image_repair_confirmation=body.get("image_repair_confirmation"),
-                graph_id=graph_id,
-            )
+            with ids.avoiding(body.get("taken_ids", [])):
+                sid = await self._engine.adopt_session(
+                    local,
+                    pwd=body.get("pwd_override"),
+                    workspace_overrides=workspace_overrides,
+                    llm=body.get("llm"),
+                    missing_images=body.get("missing_images", "warn"),
+                    image_repair_confirmation=body.get("image_repair_confirmation"),
+                    graph_id=graph_id,
+                )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}
         if isinstance(resume_token, str):

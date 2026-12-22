@@ -315,17 +315,17 @@ class TerrariumRuntimeAdapter:
                 persist = msg.body.get("persist", False)
                 if not isinstance(persist, bool):
                     raise ValueError("persist must be a boolean")
-                if "taken_ids" in msg.body:
-                    self._engine._recipe_identities.avoid(msg.body["taken_ids"])
-                graph = await self._engine.apply_recipe(
-                    recipe_path,
-                    pwd=msg.body.get("pwd"),
-                    llm=llm,
-                    strict=bool(msg.body.get("strict", True)),
-                    start=bool(msg.body.get("start", True)),
-                    session=True if persist else False,
-                    io="none",
-                )
+                ids = self._engine._recipe_identities
+                with ids.avoiding(msg.body.get("taken_ids", [])):
+                    graph = await self._engine.apply_recipe(
+                        recipe_path,
+                        pwd=msg.body.get("pwd"),
+                        llm=llm,
+                        strict=bool(msg.body.get("strict", True)),
+                        start=bool(msg.body.get("start", True)),
+                        session=True if persist else False,
+                        io="none",
+                    )
                 creatures = [
                     pack_creature_info(creature_to_info(creature))
                     for creature in self._engine.list_creatures()
