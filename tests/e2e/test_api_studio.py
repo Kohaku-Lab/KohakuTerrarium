@@ -596,19 +596,17 @@ class TestApiStudioJourney:
         # every creature (the ``goal`` composition + the ``drive_runtime``
         # prompt contributor); every other builtin (sandbox, budget, permgate,
         # …) stays off until explicitly toggled.
-        # The UI plugins and repeat_guard are on by default on every creature.
+        # The UI plugins, repeat_guard and persistent are on by default on
+        # every creature.
         terrarium_defaults = {
             "goal",
             "drive_runtime",
+            "persistent",
             "repeat_guard",
             "ui.apps",
             "ui.declarative",
         }
-        assert all(
-            p["enabled"] is False
-            for p in resp.json()
-            if p["name"] not in terrarium_defaults
-        )
+        assert {p["name"] for p in resp.json() if p["enabled"]} == terrarium_defaults
         # The HTTP toggle takes an explicit ``enabled`` — turn it on,
         # confirm via the list, then turn it back off.
         resp = client.post(f"{base}/plugins/sandbox/toggle", json={"enabled": True})
