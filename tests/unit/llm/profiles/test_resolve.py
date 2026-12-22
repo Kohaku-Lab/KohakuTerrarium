@@ -196,11 +196,11 @@ class TestGetProfile:
             get_profile("gpt-5.6-sol")
 
     def test_alias_resolves(self):
-        # 'opus' alias -> (anthropic, claude-opus-5.5)
+        # 'opus' alias -> (anthropic, claude-opus-5.6)
         profile = get_profile("opus")
         assert profile is not None
         assert profile.provider == "anthropic"
-        assert profile.model == "claude-opus-5-5"
+        assert profile.model == "claude-opus-5-6"
 
     def test_unknown_name_returns_none(self):
         assert get_profile("totally-made-up-model") is None

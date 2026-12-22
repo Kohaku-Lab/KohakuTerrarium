@@ -513,20 +513,47 @@ Naming convention (post-2026-04 refactor):
 Routed through the native Anthropic-compatible Messages API. Effort via
 `extra_body.output_config.effort`.
 
-- `claude-opus-4.7` (aliases: `claude-opus`, `opus`)
-- `claude-opus-4.6` (legacy alias: `claude-opus-4.6-direct`)
-- `claude-sonnet-4.6` (aliases: `claude`, `claude-sonnet`, `sonnet`; legacy: `claude-sonnet-4.6-direct`)
-- `claude-haiku-4.5` (aliases: `claude-haiku`, `haiku`; legacy: `claude-haiku-4.5-direct`)
+- `claude-fable-5.2` (aliases: `claude-fable`, `fable`)
+- `claude-fable-5.1`
+- `claude-fable-5`
+- `claude-opus-5.6` (aliases: `claude-opus`, `opus`)
+- `claude-opus-5.5`
+- `claude-opus-5`
+- `claude-opus-4.8` (legacy: `claude-opus-4.6`, `claude-opus-4.6-direct`)
+- `claude-opus-4.7`
+- `claude-sonnet-5.6` (aliases: `claude`, `claude-sonnet`, `sonnet`)
+- `claude-sonnet-5.5`
+- `claude-sonnet-5` (legacy: `claude-sonnet-4.6`, `claude-sonnet-4.6-direct`)
+- `claude-haiku-5.5` (aliases: `claude-haiku`, `haiku`)
+- `claude-haiku-4.5` (legacy: `claude-haiku-4.5-direct`)
+
+The short names follow the newest release of their family. A creature config,
+`--llm` value or `default_model` that says `opus` runs the model the installed
+version of KT maps it to. A session whose model was picked while it ran keeps
+that exact model. To stay on one model, name it: `anthropic/claude-opus-5.5`.
+
+`claude-opus-5.6` needs 30-day data retention on the Anthropic organization or
+workspace. Organizations with standard retention already have it. With zero data
+retention the API answers "your organization or workspace must have data retention
+enabled", unless Anthropic made the organization eligible. Use
+`anthropic/claude-opus-5.5` there; it and `claude-sonnet-5.6` have no such
+requirement.
 
 ### Anthropic Claude via OpenRouter (`-or` suffix)
 
+- `claude-fable-5.2-or`
+- `claude-fable-5.1-or`
+- `claude-fable-5-or`
+- `claude-opus-5.6-or`
+- `claude-opus-5.5-or`
+- `claude-opus-5-or`
+- `claude-opus-4.8-or` (legacy: `claude-opus-4.6-or`)
 - `claude-opus-4.7-or`
-- `claude-opus-4.6-or`
-- `claude-sonnet-4.6-or`
-- `claude-sonnet-4.5-or`
+- `claude-sonnet-5.6-or`
+- `claude-sonnet-5.5-or`
+- `claude-sonnet-5-or` (legacy: `claude-sonnet-4.6-or`)
+- `claude-haiku-5.5-or`
 - `claude-haiku-4.5-or`
-- `claude-sonnet-4-or` (legacy alias: `claude-sonnet-4`)
-- `claude-opus-4-or` (legacy alias: `claude-opus-4`)
 
 ### Google Gemini Direct (OpenAI-compat)
 
@@ -694,21 +721,24 @@ Patches `extra_body.output_config.effort` via the compat layer.
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
-| `claude-opus-4.6`, `claude-sonnet-4.6` | `reasoning` | `low`, `medium`, `high`, `max` |
+| All direct Claude presets except `claude-haiku-4.5` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
+| All direct Claude presets | `cache` | `5m`, `1h` |
+
+`claude-opus-5.6` and `claude-sonnet-5.6` run at effort `medium` unless a level is
+selected; `claude-sonnet-5.5` runs at `high`.
 
 Haiku 4.5 uses the older extended-thinking (`budget_tokens`) and has
-no variation group.
+no `reasoning` group.
 
 ### Anthropic: OpenRouter (`-or` suffix)
 
-Patches `extra_body.reasoning.effort`. `xhigh` is only honoured by
-Opus 4.7.
+Patches `extra_body.reasoning.effort`.
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
-| `claude-opus-4.6-or`, `claude-sonnet-4.6-or`, `claude-sonnet-4.5-or`, `claude-opus-4-or`, `claude-sonnet-4-or` | `reasoning` | `minimal`, `low`, `medium`, `high` |
+| `claude-fable-5.2-or`, `claude-fable-5.1-or`, `claude-opus-5.6-or`, `claude-opus-5.5-or`, `claude-opus-5-or`, `claude-sonnet-5.6-or`, `claude-sonnet-5.5-or` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `claude-fable-5-or`, `claude-opus-4.8-or`, `claude-opus-4.7-or`, `claude-sonnet-5-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
+| `claude-haiku-5.5-or` | `reasoning` | `off`, `low`, `medium`, `high`, `xhigh`, `max` |
 | `claude-haiku-4.5-or` | `reasoning` | `off`, `low`, `medium`, `high` |
 
 ### Google Gemini: Direct
