@@ -106,7 +106,27 @@ def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
                 f"Persisted cluster member at index {index} requires sid and on_node"
             )
         members.append(ClusterMember(sid=sid, on_node=node))
-    return members
+    return _saved_members(path, members)
+
+
+def _saved_members(path: Path, members: list[ClusterMember]) -> list[ClusterMember]:
+    """The members by saved session, also where the file names their live graphs.
+
+    A live graph's mirror carries the id of the session it was resumed from.
+    """
+    own_id = read_saved_session_id(path)
+    if not own_id or own_id in {member.sid for member in members}:
+        return members
+    saved = [
+        member.model_copy(
+            update={
+                "sid": read_saved_session_id(path.with_name(f"{member.sid}.kohakutr"))
+                or member.sid
+            }
+        )
+        for member in members
+    ]
+    return saved if own_id in {member.sid for member in saved} else members
 
 
 def _corrupt_cluster_members(message: str) -> HTTPException:
@@ -262,8 +282,9 @@ async def resume_cluster(
         new_session_ids = [new_sid for new_sid, _meta, _node in resumed.values()]
         if len(set(new_session_ids)) != len(new_session_ids):
             raise RuntimeError("workers returned duplicate resumed session ids")
+        # Membership names the saved sessions, which is what a later resume reads.
         durable_members = [
-            {"sid": resumed[item.sid][0], "on_node": item.on_node} for item in ordered
+            {"sid": item.sid, "on_node": item.on_node} for item in ordered
         ]
         for member in ordered:
             _sid, new_meta, node = resumed[member.sid]

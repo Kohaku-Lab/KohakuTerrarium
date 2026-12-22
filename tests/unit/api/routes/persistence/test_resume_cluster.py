@@ -4,6 +4,7 @@ import pytest
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.persistence.resume import cluster as resume_cluster
+from kohakuterrarium.session.store import SessionStore
 
 
 class _ExistingPath:
@@ -90,3 +91,33 @@ class TestReadSavedClusterMembers:
             resume_cluster.ClusterMember(sid="B", on_node="worker-b"),
             resume_cluster.ClusterMember(sid="C", on_node="worker-c"),
         ]
+
+    def test_membership_that_names_live_graphs_reads_as_the_saved_sessions(
+        self, tmp_path
+    ):
+        """A mirror of a resumed graph records the session it came from."""
+        live = [
+            {"sid": "live-a", "on_node": "w1"},
+            {"sid": "live-b", "on_node": "w2"},
+        ]
+        for name, sid in (
+            ("a", "a"),
+            ("b", "b"),
+            ("live-a", "a"),
+            ("live-b", "b"),
+            ("other", "other"),
+        ):
+            store = SessionStore(tmp_path / f"{name}.kohakutr")
+            store.init_meta(sid, "agent", "/cfg", str(tmp_path), [sid])
+            store.meta["cluster_members"] = live
+            store.close(update_status=False)
+
+        def read(name):
+            members = resume_cluster.read_saved_cluster_members(
+                tmp_path / f"{name}.kohakutr"
+            )
+            return [(m.sid, m.on_node) for m in members]
+
+        assert read("a") == read("b") == [("a", "w1"), ("b", "w2")]
+        # A file that belongs to neither member keeps what it recorded.
+        assert read("other") == [("live-a", "w1"), ("live-b", "w2")]

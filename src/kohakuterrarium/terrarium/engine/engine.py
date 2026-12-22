@@ -201,8 +201,12 @@ class Terrarium:
         io: str = "none",
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
+        graph_id: str | None = None,
     ) -> str:
-        """Adopt a saved session; ``io='headless'`` also silences default output."""
+        """Adopt a saved session; ``io='headless'`` also silences default output.
+
+        ``graph_id`` is the id the graph gets unless another live graph has it.
+        """
         kwargs = {
             "pwd": pwd,
             "llm": llm,
@@ -213,6 +217,8 @@ class Terrarium:
             kwargs["io"] = io
         if workspace_overrides is not None:
             kwargs["workspace_overrides"] = workspace_overrides
+        if graph_id is not None:
+            kwargs["graph_id"] = graph_id
         return await _resume.resume_into_engine(self, store, **kwargs)
 
     @classmethod
