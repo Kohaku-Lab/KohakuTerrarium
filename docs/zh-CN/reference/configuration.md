@@ -323,7 +323,7 @@ output_wiring:
 |---|---|---|---|
 | `max_turns` | int | `0` | |
 | `max_tokens` | int | `0` | |
-| `max_duration` | float | `0` | 秒。 |
+| `max_duration` | float | `0` | 秒，不含等待人回答的时间。 |
 | `idle_timeout` | float | `0` | 无事件秒数。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
 

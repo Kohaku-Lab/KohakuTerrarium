@@ -82,6 +82,7 @@ class OutputRouter(
     @default_output.setter
     def default_output(self, output: OutputModule) -> None:
         self._default_output = output
+        self.note_answerer(output)
         if hasattr(self, "_renderers_listeners"):
             self._maybe_link_router(output)
             self.refresh_renderers()
@@ -147,6 +148,7 @@ class OutputRouter(
         """Add a secondary output that receives copies of all text output."""
         self._secondary_outputs.append(output)
         self._maybe_link_router(output)
+        self.note_answerer(output)
         self.refresh_renderers()
 
     def _maybe_link_router(self, output: OutputModule) -> None:

@@ -42,10 +42,15 @@ logger = get_logger(__name__)
 
 INTERACTIVE = {"confirm", "ask_text", "selection"}
 LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
+# why a question left the screen without an answer given here
+CLOSE_WORDS = {"timeout": "timed out", "cancelled": "cancelled"}
 
 
 class KtuiOutput(BaseOutputModule):
     """The default output of one creature while ktui runs."""
+
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
 
     def __init__(self, shell: "KtuiShell", view: CreatureView, agent: Any = None):
         super().__init__()
@@ -92,11 +97,14 @@ class KtuiOutput(BaseOutputModule):
         await render_widget_as_legacy(self, event)
 
     def on_widget_close(self, event: OutputEvent) -> None:
-        """A legacy widget closed with no legacy event: answered elsewhere or timed out."""
-        self.shell.interactions.supersede(event.update_target or event.id)
+        """A legacy widget closed with no legacy event; the payload says why."""
+        self.shell.interactions.supersede(
+            event.update_target or event.id,
+            CLOSE_WORDS.get(str(event.payload.get("reason")), "answered elsewhere"),
+        )
 
     def on_supersede(self, event_id: str | None) -> None:
-        """The router's close signal: answered elsewhere, timed out or cancelled."""
+        """A question another client settled."""
         self.shell.interactions.supersede(event_id)
 
     async def on_user_input(self, text: str) -> None:

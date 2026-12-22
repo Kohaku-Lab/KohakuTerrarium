@@ -79,8 +79,8 @@ subagents:
 ```
 
 The `plugins` list replaces the preset's list. Keep a reporting allowance between
-the hard model-call budget and the absolute loop cap. `timeout` is the whole-run
-deadline. The budget plugin's current `walltime_budget` measures time around LLM
+the hard model-call budget and the absolute loop cap. `timeout` limits
+the whole run, without the time the run waits for a person's answer. The budget plugin's current `walltime_budget` measures time around LLM
 calls, not total elapsed time including tools; do not use it as a whole-run timer.
 
 ## Context forks and `/btw`
@@ -221,9 +221,11 @@ With `permgate` on the parent:
   about again. "Always allow in this run" on a sub-agent's question counts for that
   run only, not for the parent or for other sub-agents.
 - A background sub-agent waits for the answer while the parent goes on. Without
-  an answer it waits until `timeout_s` passes (the call is then denied), until
-  its own `timeout` ends the run, or until the job is stopped. Where nobody can
-  answer, set `timeout_s` or an `allowlist`.
+  an answer it waits until `timeout_s` passes (the call is then denied) or until
+  the job is stopped; its own `timeout` stands still while a question of the run
+  is open. Where nobody can answer (`kt run --task`, a script without a UI) the
+  `timeout` keeps running and ends the wait; set `timeout_s` or an `allowlist`
+  there.
 - `permgate` in `default_plugins` stays with the parent; sub-agents follow it
   there and get no copy of their own. A `permgate` in a sub-agent's own `plugins:`
   has nobody to ask: it refuses every tool it gates, and the log says so when the

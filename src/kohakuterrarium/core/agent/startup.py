@@ -79,6 +79,7 @@ class AgentStartupMixin:
         )
 
         if self._termination_checker:
+            self._termination_checker.attach_waits(self._turn_waits)
             self._termination_checker.start()
 
     def _configure_tui_tabs(self) -> None:
