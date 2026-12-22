@@ -293,8 +293,10 @@ async def capture_compact_metadata(
     keep_count: int,
     compact_round: int,
 ) -> dict:
-    """Capture replacement coverage and summary inputs before generation."""
-    messages = deepcopy(messages)
+    """Capture replacement coverage and summary inputs before generation.
+
+    ``messages`` are detached copies: they are read on the store's thread.
+    """
     captured_agent = SimpleNamespace(
         _turn_index=getattr(agent, "_turn_index", None),
         _branch_id=getattr(agent, "_branch_id", None),

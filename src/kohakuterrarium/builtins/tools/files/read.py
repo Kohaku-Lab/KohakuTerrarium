@@ -177,7 +177,7 @@ class ReadTool(BaseTool):
     ) -> ToolResult:
         """Extract PDF text and render the selected pages as images."""
         try:
-            import fitz  # pymupdf
+            import pymupdf
         except ImportError:
             return ToolResult(
                 error="PDF reading requires pymupdf. Install with: pip install pymupdf"
@@ -187,7 +187,7 @@ class ReadTool(BaseTool):
             return ToolResult(error=f"File not found: {original_path}")
 
         try:
-            doc = fitz.open(file_path)
+            doc = pymupdf.open(file_path)
         except Exception as e:
             return ToolResult(error=f"Failed to open PDF: {e}")
 
@@ -228,13 +228,13 @@ class ReadTool(BaseTool):
             )
         jpeg_quality = int(self.config.extra.get("pdf_jpeg_quality", 75))
         zoom = dpi / 72
-        mat = fitz.Matrix(zoom, zoom)
+        mat = pymupdf.Matrix(zoom, zoom)
 
         for page_num in range(start, end):
             page = doc[page_num]
 
             # Geometric sorting approximates natural reading order across blocks.
-            blocks = page.get_text("dict", flags=fitz.TEXT_PRESERVE_WHITESPACE)[
+            blocks = page.get_text("dict", flags=pymupdf.TEXT_PRESERVE_WHITESPACE)[
                 "blocks"
             ]
             blocks.sort(key=lambda b: (b["bbox"][1], b["bbox"][0]))

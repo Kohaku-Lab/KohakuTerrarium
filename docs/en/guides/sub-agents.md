@@ -225,7 +225,9 @@ With `permgate` on the parent:
   its own `timeout` ends the run, or until the job is stopped. Where nobody can
   answer, set `timeout_s` or an `allowlist`.
 - `permgate` in `default_plugins` stays with the parent; sub-agents follow it
-  there and get no copy of their own.
+  there and get no copy of their own. A `permgate` in a sub-agent's own `plugins:`
+  has nobody to ask: it refuses every tool it gates, and the log says so when the
+  sub-agent starts. Set it on the parent instead.
 
 If the parent's policies or their options change while a question is open, that
 call is blocked and can be tried again. Custom plugins opt in with

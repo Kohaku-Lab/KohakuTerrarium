@@ -7,6 +7,12 @@ do not depend on it from elsewhere.
 
 from typing import Any
 
+from kohakuterrarium.core.conversation.context_snapshot import capture_context
+from kohakuterrarium.core.conversation.conversation import Conversation
+
+# Messages converted at once; a conversion holds the interpreter lock throughout.
+_SLICE = 128
+
 
 def extract_message_text(msg: Any) -> str:
     """Extract text from plain, framework-part, or raw-dict message content."""
@@ -89,6 +95,19 @@ def format_messages_for_summary(messages: list) -> str:
             parts.append(f"[{role}]: {content}")
 
     return "\n\n".join(parts)
+
+
+def summary_input(messages: list) -> str:
+    """The text of detached ``messages`` a summary is written from (blocking)."""
+    parts = []
+    for start in range(0, len(messages), _SLICE):
+        piece = Conversation()
+        piece._messages = messages[start : start + _SLICE]
+        snapshot = capture_context(piece, provider_safe=False)
+        parts.append(
+            format_messages_for_summary(snapshot.conversation().get_messages())
+        )
+    return "\n\n".join(part for part in parts if part)
 
 
 EARLIER_SUMMARY_PREFIX = "[Summary of the earlier part of this conversation]\n"

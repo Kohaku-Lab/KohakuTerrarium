@@ -95,6 +95,20 @@ class TestReads:
         assert (data[:4], mime) == (b"\x89PNG", "image/png")
         assert (await read(world.engine, "g1", "alice", "page.html"))[1] == "text/plain"
 
+    async def test_a_check_sees_the_resolved_file_before_it_is_read(self, world):
+        def check(path):
+            raise PermissionError(str(path))
+
+        for read in (scoped.read_file, scoped.read_file_raw):
+            for name in ("report/../src/a b.py", "src/not there.py"):
+                with pytest.raises(PermissionError) as refused:
+                    await read(world.engine, "g1", "alice", name, check=check)
+                expected = (world.root / name).resolve()
+                assert str(refused.value) == str(expected)
+        url = "/api/sessions/g1/artifacts/img/x%20y.png"
+        got = await scoped.read_file_raw(world.engine, "g1", "alice", url, check=check)
+        assert got[0] == b"mine"
+
     async def test_own_artifact_only(self, world):
         read = scoped.read_file_raw
         for session in ("g1", "g2", "parent-of-a-fork"):

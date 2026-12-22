@@ -66,8 +66,7 @@ class TestServeLifecycle:
     def test_spawn_closes_parent_log_handle_on_success_and_failure(
         self, monkeypatch, tmp_path
     ) -> None:
-        monkeypatch.setattr(serve, "RUN_DIR", tmp_path)
-        monkeypatch.setattr(serve, "LOG_PATH", tmp_path / "daemon.log")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
 
         opened = mock_open()
         monkeypatch.setattr("builtins.open", opened)
@@ -90,3 +89,48 @@ class TestServeLifecycle:
         with pytest.raises(OSError, match="spawn failed"):
             serve._spawn_server_process("127.0.0.1", 8001, False, "INFO")
         assert opened.return_value.close.call_count == 1
+
+    def test_run_files_follow_the_config_dir(self, monkeypatch, tmp_path) -> None:
+        monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+        serve._write_started_state(
+            pid=7, host="127.0.0.1", port=8001, dev=False, log_level="INFO"
+        )
+        assert (tmp_path / "home" / "run" / "web.pid").read_text() == "7"
+        assert serve._load_state()["log_path"] == str(
+            tmp_path / "home" / "run" / "web.log"
+        )
+
+    def test_home_dir_moves_the_data_and_not_the_run_files(
+        self, monkeypatch, tmp_path
+    ) -> None:
+        monkeypatch.setenv("KT_SERVER_RUN_DIR", "")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "caller"))
+        seen = {}
+
+        def spawn(*_args, **_kwargs):
+            seen.update(config=serve.os.environ["KT_CONFIG_DIR"], run=serve.pid_path())
+            return 7
+
+        monkeypatch.setattr(serve, "_spawn_server_process", spawn)
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        args = parser.parse_args(
+            ["serve", "start", "--home-dir", str(tmp_path / "data")]
+        )
+        assert serve.serve_start_cli(args) == 0
+        assert seen == {
+            "config": str(tmp_path / "data"),
+            "run": tmp_path / "caller" / "run" / "web.pid",
+        }
+
+    def test_start_and_status_repeat_the_servers_notes(
+        self, monkeypatch, tmp_path, capsys
+    ) -> None:
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        serve._save_state({"pid": 7, "url": "http://127.0.0.1:1", "notes": ["WARNING"]})
+        serve.pid_path().write_text("7", encoding="utf-8")
+        monkeypatch.setattr(serve, "_is_pid_alive", lambda _pid: True)
+        assert serve.serve_status_cli() == 0
+        assert "WARNING" in capsys.readouterr().out

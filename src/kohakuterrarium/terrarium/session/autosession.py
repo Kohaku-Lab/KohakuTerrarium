@@ -17,6 +17,7 @@ there that snapshots ``load_meta()`` synchronously on assignment.
 
 import asyncio
 import os
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -29,7 +30,11 @@ from kohakuterrarium.session.store.lifecycle.open import (
     open_owned_store,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.session.files import delete_store_files
+from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
+from kohakuterrarium.terrarium.session.files import (
+    delete_store_files,
+    sweep_partials,
+)
 from kohakuterrarium.terrarium.session.precopy import drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
@@ -91,6 +96,7 @@ def mint_store(
         path = coerce_fs_path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
+    _sweep_session_dir(engine)
     store = SessionStore(path, writer_lock=True)
     try:
         existing = store.load_meta()
@@ -115,6 +121,15 @@ def mint_store(
         fresh=not existing.get("session_id"),
     )
     return store
+
+
+def _sweep_session_dir(engine: "Terrarium") -> None:
+    """Remove unfinished copies from the engine's session dir, once per engine."""
+    directory = getattr(engine, "_session_dir", None)
+    if directory is None or getattr(engine, "_session_dir_swept", False):
+        return
+    engine._session_dir_swept = True
+    sweep_partials(coerce_fs_path(directory))
 
 
 def register_agents_in_meta(store: SessionStore, names: list[str]) -> None:
@@ -176,7 +191,65 @@ class MintedSession:
             delete_store_files(Path(self.store.path))
 
 
-async def _mint_off_loop(
+async def mint_off_loop(
+    engine: "Terrarium", graph_id: str, path: Path, **meta: Any
+) -> MintedSession:
+    """:func:`mint_store` on a thread; the caller attaches or discards the result."""
+    replaces = engine._session_stores.get(graph_id)
+    created = not path.exists()
+    store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
+    return MintedSession(store, created, replaces)
+
+
+async def end_failed_session(
+    engine: "Terrarium",
+    graph_id: str,
+    created: Collection[str],
+    names: Collection[str],
+) -> None:
+    """Close the session of a graph that a failed start left without members.
+
+    The file is deleted when the start created it, so it is in ``created``, and
+    it holds nothing but what ``names`` recorded. Any other file stays.
+    """
+    if graph_id in engine._topology.graphs:
+        return
+    engine._owned_sessions.discard(graph_id)
+    store = engine._session_stores.pop(graph_id, None)
+    if store is None:
+        return
+    try:
+        await finish_owned(asyncio.to_thread(_end_session, store, created, names))
+    except Exception:
+        logger.warning(
+            "Session of a failed start was not cleaned up",
+            path=str(store.path),
+            exc_info=True,
+        )
+
+
+def _end_session(
+    store: SessionStore, created: Collection[str], names: Collection[str]
+) -> None:
+    try:
+        own = (
+            str(store.path) in created
+            and not store.meta.get("parent_session_ids")
+            and set(store.discover_agents_from_events()) <= set(names)
+        )
+    except BaseException:
+        store.close(update_status=False)
+        raise
+    if not own:
+        store.close()
+        return
+    store.close(update_status=False)
+    delete_store_files(Path(store.path))
+    for sidecar in drive_sidecar_family(store.path):
+        Path(sidecar).unlink(missing_ok=True)
+
+
+async def _mint_requested(
     engine: "Terrarium", graph_id: str, stem: str, session: SessionArg, **meta: Any
 ) -> MintedSession | None:
     """Open the file ``session`` names, or the default one; None to not persist."""
@@ -191,10 +264,7 @@ async def _mint_off_loop(
         path = default_session_dir(engine) / f"{stem}.kohakutr"
     else:
         return None
-    replaces = engine._session_stores.get(graph_id)
-    created = not path.exists()
-    store = await open_owned_store(mint_store, engine, graph_id, path=path, **meta)
-    return MintedSession(store, created, replaces)
+    return await mint_off_loop(engine, graph_id, path, **meta)
 
 
 async def mint_for_new_creature(
@@ -222,7 +292,7 @@ async def mint_for_new_creature(
     config_path, snapshot = describe_build_input(config)
     # The default file name carries the creature id (``alice_3f2a...``): the
     # saved-session list shows the stem. Graph ids name merge/split children.
-    return await _mint_off_loop(
+    return await _mint_requested(
         engine,
         creature.graph_id,
         creature.creature_id,
@@ -266,6 +336,8 @@ async def attach_for_new_creature(
         return session
     if minted is not None and existing is minted.replaces:
         await _attach_minted_store(engine, gid, minted.store)
+        if minted.created:
+            creature.created_session = str(minted.store.path)
         return minted.store
     # The graph's own store is joined, also when a merge brought one meanwhile.
     if minted is not None:
@@ -294,7 +366,7 @@ async def mint_for_recipe(
     existing = engine._session_stores.get(graph_id)
     if existing is not None and recipe_session_reuses_store(existing, session):
         return None
-    return await _mint_off_loop(
+    return await _mint_requested(
         engine,
         graph_id,
         graph_id,

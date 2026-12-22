@@ -7,15 +7,22 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
+from kohakuterrarium.bootstrap import agent_init
+from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
 from kohakuterrarium import Agent, Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
-from kohakuterrarium.core.agent.history.selection import restore_selections
+from kohakuterrarium.core.agent.history.selection import (
+    load_model_selection,
+    restore_selections,
+)
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.modules.plugin import PluginContext
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -433,3 +440,76 @@ class TestContextSelectionRoundTrip:
         a = _build_agent(llm_profile="codex/gpt-6.1-sol")
         a.config.variation_selections = {"context": "400000"}
         assert a.llm_identifier() == "codex/gpt-6.1-sol@context=400k"
+
+
+def _write_model_config(default):
+    save_yaml_store(
+        {
+            "backends": {
+                "local": {"backend_type": "openai", "base_url": "http://127.0.0.1:9/v1"}
+            },
+            "presets": {"local": {"small": {"model": "small-1"}}},
+            **({"default_model": default} if default else {}),
+        }
+    )
+
+
+class TestDeferredModel:
+    """An agent built before any model was set up takes one at its next turn."""
+
+    @pytest.fixture
+    def keyless(self, tmp_path, monkeypatch):
+        def build():
+            return Agent(
+                AgentConfig(name="new", agent_path=tmp_path),
+                input_module=NoneInput(),
+                output_module=NoneOutput(),
+                strict=False,
+            )
+
+        answers = {"error": "no model yet"}
+
+        def create(config, selector=None):
+            if answers["error"]:
+                raise ValueError(answers["error"])
+            return ScriptedLLM(["hello", "again"])
+
+        monkeypatch.setattr(agent_init, "create_llm_provider", create)
+        return build, answers
+
+    async def test_the_next_turn_uses_a_model_set_up_meanwhile(self, keyless):
+        build, answers = keyless
+        agent = build()
+        async with agent:
+            failed = await agent.run("hi", raise_on_error=False)
+            assert failed.status == "error" and "no model yet" in failed.error
+
+            answers["error"] = "the key is still missing"
+            failed = await agent.run("hi", raise_on_error=False)
+            assert "the key is still missing" in failed.error
+
+            answers["error"] = ""
+            placeholder = agent.llm
+            result = await agent.run("hi again")
+            assert result.text == "hello"
+            assert agent.controller.llm is agent.llm is not placeholder
+            assert agent.subagent_manager.llm is agent.llm
+            # Following the default is not a choice made for this session.
+            assert not load_model_selection(agent)
+            bound = agent.llm
+            await agent.run("and again")
+            assert agent.llm is bound
+
+    async def test_the_model_chosen_for_the_session_comes_first(
+        self, keyless, monkeypatch
+    ):
+        build, answers = keyless
+        agent = build()
+        chosen = ScriptedLLM(["chosen"])
+        _write_model_config(None)
+        monkeypatch.setattr(am, "load_model_selection", lambda _agent: "local/small")
+        monkeypatch.setattr(am, "create_llm_from_profile_name", lambda _name: chosen)
+        answers["error"] = ""
+        async with agent:
+            assert (await agent.run("hi")).text == "chosen"
+        assert agent.llm is chosen

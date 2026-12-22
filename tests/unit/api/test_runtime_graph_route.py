@@ -196,15 +196,18 @@ class TestCreaturesForGraph:
         out = rg_mod._creatures_for_graph(engine, graph)
         assert out[0]["is_root"] is True
 
-    def test_falls_back_to_lowest_privileged(self):
-        graph = GraphTopology(graph_id="g", creature_ids={"c2", "c1"})
-        c1 = _FakeCreature("c1", is_privileged=True)
+    def test_falls_back_to_first_privileged_in_graph_order(self):
+        graph = GraphTopology(graph_id="g", creature_ids=["c3", "c2", "c1"])
+        c3 = _FakeCreature("c3", is_privileged=False)
         c2 = _FakeCreature("c2", is_privileged=True)
-        engine = _FakeEngine(creatures={"c1": c1, "c2": c2})
+        c1 = _FakeCreature("c1", is_privileged=True)
+        engine = _FakeEngine(creatures={"c1": c1, "c2": c2, "c3": c3})
         out = rg_mod._creatures_for_graph(engine, graph)
-        # Sorted creatures: c1 (lowest); it's the picked root.
-        c1_entry = next(c for c in out if c["creature_id"] == "c1")
-        assert c1_entry["is_root"] is True
+        assert [(c["creature_id"], c["is_root"]) for c in out] == [
+            ("c3", False),
+            ("c2", True),
+            ("c1", False),
+        ]
 
     def test_no_privileged(self):
         graph = GraphTopology(graph_id="g", creature_ids={"c1"})

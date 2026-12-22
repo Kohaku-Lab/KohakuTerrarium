@@ -48,7 +48,7 @@ async def test_path_form_spawn_persists_config_path_in_meta(tmp_path):
     )
     try:
         creature = await engine.add_creature(str(cdir), io="none", strict=False)
-        attacher.attach(creature.creature_id)
+        await attacher.attach(creature.creature_id)
 
         store = engine._session_stores[creature.graph_id]
         meta = store.load_meta()
@@ -106,7 +106,7 @@ async def test_meta_is_populated_before_session_store_publish(tmp_path):
         SessionEventTee._meta_item = _capture
         try:
             creature = await engine.add_creature(str(cdir), io="none", strict=False)
-            attacher.attach(creature.creature_id)
+            await attacher.attach(creature.creature_id)
             # Allow the pump one tick to send.
             import asyncio as _aio
 
@@ -147,7 +147,7 @@ async def test_inline_config_spawn_persists_snapshot(tmp_path):
     )
     try:
         creature = await engine.add_creature(cfg, io="none", strict=False)
-        attacher.attach(creature.creature_id)
+        await attacher.attach(creature.creature_id)
 
         store = engine._session_stores[creature.graph_id]
         meta = store.load_meta()

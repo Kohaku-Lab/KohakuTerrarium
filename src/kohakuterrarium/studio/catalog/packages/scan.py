@@ -125,7 +125,7 @@ def _parse_creature_detail(config_dir: Path) -> CatalogEntry | None:
             name=cfg.name,
             type="creature",
             path=config_dir,
-            description=getattr(cfg, "system_prompt", "")[:200],
+            description=cfg.description or "",
             model=cfg.model,
             tools=tools_list,
         )

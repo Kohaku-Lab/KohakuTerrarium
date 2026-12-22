@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -91,7 +92,7 @@ class DeployCreatureRequest(BaseModel):
     workspace_path: str
 
 
-@router.post("/{node_id}/deploy/creature")
+@router.post("/{node_id}/deploy/creature", dependencies=[Depends(require_operator)])
 async def deploy_creature(
     node_id: str,
     req: DeployCreatureRequest,

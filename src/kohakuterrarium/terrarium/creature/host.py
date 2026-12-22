@@ -127,6 +127,8 @@ class Creature:
     # Names shown before a rename, oldest first; they still resolve to this
     # creature while no other one is called by them.
     former_names: list[str] = field(default_factory=list)
+    # The session file that was created when this creature was added, if any.
+    created_session: str | None = None
 
     # Internal queue for chat() output streaming.  Created lazily so
     # the dataclass stays trivially constructible.
@@ -389,6 +391,14 @@ class Creature:
         creature is alive and message-eligible (``status`` is ``"idle"`` or
         ``"busy"``).  ``status`` is authoritative; this is derived from it."""
         return self.status in ("idle", "busy")
+
+    @property
+    def input_finished(self) -> bool:
+        """Whether the configured input asked to exit and its last turn is over."""
+        task = self._input_task
+        if task is None or not task.done():
+            return False
+        return bool(getattr(self.agent.input, "exit_requested", False))
 
     @property
     def stop_requested(self) -> bool:

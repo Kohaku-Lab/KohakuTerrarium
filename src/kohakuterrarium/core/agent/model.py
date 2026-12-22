@@ -8,11 +8,15 @@ from uuid import uuid4
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.core.agent.turn.budget_recovery import attach_recovery_hooks
-from kohakuterrarium.core.agent.history.selection import persist_model_selection
+from kohakuterrarium.core.agent.history.selection import (
+    load_model_selection,
+    persist_model_selection,
+)
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.external.access import check_model_selection
+from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
@@ -86,8 +90,47 @@ class AgentModelMixin:
         check_model_selection(self, profile)
         new_llm = create_llm_from_profile_name(profile_name)
         identifier = profile_to_identifier(profile)
-        session_id = self._bind_model_session(new_llm)
+        self._llm_selector = profile_name
+        self._adopt_llm(new_llm, identifier)
+        # Persist the canonical identifier (not the raw user input) so a
+        # resume can restore it — a bare alias the user typed may become
+        # ambiguous later, while ``provider/name[@variations]`` round-trips
+        # safely. Best-effort: persist_model_selection swallows failures
+        # (a detached agent has no store and simply skips).
+        persist_model_selection(self, identifier)
+        self._announce_llm(identifier)
+        return identifier
 
+    def _bind_deferred_model(self) -> None:
+        """Give an agent built without a usable model the one configured since.
+
+        The model chosen for this session comes first, then what a new agent
+        would get. Without either the placeholder stays, with the current reason.
+        """
+        if not isinstance(self.llm, DeferredLLMProvider):
+            return
+        chosen = load_model_selection(self)
+        if chosen:
+            try:
+                self.switch_model(chosen)
+                return
+            except Exception as exc:
+                logger.debug(
+                    "Chosen model still unusable", selector=chosen, error=str(exc)
+                )
+        try:
+            new_llm = self._resolve_configured_llm()
+        except Exception as exc:
+            self.llm.reason = str(exc)
+            return
+        self._llm_identifier = ""
+        identifier = self.llm_identifier()
+        self._adopt_llm(new_llm, identifier)
+        self._announce_llm(identifier)
+
+    def _adopt_llm(self, new_llm: Any, identifier: str) -> None:
+        """Make ``new_llm`` the provider of the agent and everything it runs."""
+        self._bind_model_session(new_llm)
         retired = getattr(self, "_retired_llms", None)
         if retired is None:
             retired = self._retired_llms = []
@@ -95,7 +138,6 @@ class AgentModelMixin:
         if self.compact_manager:
             retired.append(self.compact_manager._llm)
 
-        self._llm_selector = profile_name
         self._llm_identifier = identifier
         self.llm = new_llm
         self.controller.llm = new_llm
@@ -120,22 +162,15 @@ class AgentModelMixin:
                 self.compact_manager.config.max_tokens = new_max
             self._wire_overflow_rescue()
 
-        model_name = getattr(new_llm, "model", profile_name)
+    def _announce_llm(self, identifier: str) -> None:
+        """Tell the log and every display surface which model is bound now."""
+        model_name = getattr(self.llm, "model", identifier)
         logger.info(
             "Model switched",
             agent_name=self.config.name,
-            profile=profile_name,
             identifier=identifier,
             model=model_name,
         )
-
-        # Persist the canonical identifier (not the raw user input) so a
-        # resume can restore it — a bare alias the user typed may become
-        # ambiguous later, while ``provider/name[@variations]`` round-trips
-        # safely. Best-effort: persist_model_selection swallows failures
-        # (a detached agent has no store and simply skips).
-        persist_model_selection(self, identifier)
-
         # ``llm_name`` in the session_info metadata now carries the full
         # ``provider/name@variations`` form so every display surface can
         # show it verbatim.
@@ -147,13 +182,12 @@ class AgentModelMixin:
                 "model": model_name,
                 "llm_name": identifier,
                 "agent_name": shown_name(self),
-                "session_id": session_id,
+                "session_id": self._bind_model_session(self.llm),
                 "max_context": new_max,
                 "context_window": model_context_window(self),
                 "compact_threshold": compact_at,
             },
         )
-        return identifier
 
     def llm_identifier(self) -> str:
         """Return the canonical ``provider/name[@variations]`` for the

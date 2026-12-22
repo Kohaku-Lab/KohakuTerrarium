@@ -12,6 +12,8 @@ from kohakuterrarium.api.routes.persistence.resume import (
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.studio.sessions.registry import meta_for
 
+from tests.unit.api.routes.persistence.resume.lookup import patch_session_lookup
+
 
 @pytest.fixture(autouse=True)
 def _resume_boundaries(monkeypatch):
@@ -264,9 +266,8 @@ async def test_cluster_post_roster_failure_restores_pre_refresh_state(
         path = tmp_path / f"{sid}.kohakutr"
         path.write_bytes(sid.encode())
         paths[sid] = path
-    monkeypatch.setattr(
-        resume_mod,
-        "resolve_session_path_in",
+    patch_session_lookup(
+        monkeypatch,
         lambda name, session_dir: paths.get(name),
     )
     results = {
@@ -354,9 +355,8 @@ async def test_all_cluster_preflights_finish_before_first_adoption(
         path = tmp_path / f"{sid}.kohakutr"
         path.write_bytes(sid.encode())
         paths[sid] = path
-    monkeypatch.setattr(
-        resume_mod,
-        "resolve_session_path_in",
+    patch_session_lookup(
+        monkeypatch,
         lambda name, session_dir: paths.get(name),
     )
     preflighted = []

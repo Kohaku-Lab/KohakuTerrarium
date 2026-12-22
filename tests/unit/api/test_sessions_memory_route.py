@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
+from kohakuterrarium.api import session_folders as folders_mod
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.laboratory.config import HostConfig
@@ -28,16 +29,18 @@ def _app() -> FastAPI:
 
 class TestMemorySearchRoute:
     def test_session_missing(self, monkeypatch):
-        monkeypatch.setattr(mem_mod, "resolve_session_path_default", lambda n: None)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         client = TestClient(_app())
         resp = client.get("/api/ghost/memory/search?q=hello")
         assert resp.status_code == 404
 
     def test_search_called(self, monkeypatch):
         monkeypatch.setattr(
-            mem_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
 
         captured = {}
@@ -62,9 +65,9 @@ class TestMemorySearchRoute:
 
     def test_default_mode(self, monkeypatch):
         monkeypatch.setattr(
-            mem_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
 
         captured = {}

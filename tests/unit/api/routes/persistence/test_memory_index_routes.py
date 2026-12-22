@@ -16,11 +16,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.api.routes.persistence import memory_index as memory_index_mod
 from kohakuterrarium.api.ws import memory_build as ws_memory_build
 from kohakuterrarium.session.memory.embedding import BaseEmbedder
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence import store as store_mod
 from kohakuterrarium.studio.sessions.memory import build as memory_build_service
 
 
@@ -86,7 +86,7 @@ def app(monkeypatch, tmp_path):
         "create_embedder",
         lambda _config: _FakeEmbedder(encode_started, encode_release),
     )
-    monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path, raising=True)
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
 
     app = FastAPI()
     app.state.lab_mode = "standalone"
@@ -128,6 +128,7 @@ class TestMemoryStatus:
         # via the sync helper so we don't need a WS client here.
         memory_index_mod.run_build_sync(
             "alice",
+            SessionFolders(tmp_path),
             embedder="auto",
             model=None,
             dimensions=None,
@@ -210,6 +211,7 @@ class TestBuildWebSocket:
         # frames are interesting — the assertion is on the return shape.
         result = memory_index_mod.run_build_sync(
             "alice",
+            SessionFolders(tmp_path),
             embedder="auto",
             model=None,
             dimensions=None,

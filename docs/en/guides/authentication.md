@@ -172,10 +172,19 @@ With ``required``, every ``/api/*`` request and every ``/ws/*`` connection needs
 login, in every mode of the server. Without one the answer is 401 with
 ``X-Auth-Required: user``. The exceptions are ``/api/auth/capabilities``,
 ``login``, ``logout`` and ``register``, and a package's signed UI files. A request
-with the admin token needs no login for host-wide routes, but still needs one to
+with the admin token needs no login for most host-wide routes, but still needs one to
 list, chat with or control sessions. Workers
 join with the lab token, not with an account. With ``optional``, anonymous callers
 may use the host too.
+
+**Host-wide changes are for operators.** With accounts on (``required`` or
+``optional``), a user without the admin role is refused:
+
+- Settings behind the admin token (LLM keys and profiles, MCP servers, packages):
+  the admin token when one is set, otherwise the admin role.
+- Disconnecting, blocking or deploying to workers, rotating the pairing token,
+  changing or running app updates, and switching skills on or off: the admin role
+  or the admin token.
 
 Three registration modes:
 
@@ -211,6 +220,17 @@ Three registration modes:
 
 LLM keys, profiles, and MCP servers are **shared** (admin manages
 them once).  Sessions and UI prefs are **per-user**.
+
+**Session names.** A session name in a request means the user's own session.
+Operators can also open sessions of the shared session folder by name, after
+their own; users of a lab host can too, because its sessions are all kept there.
+
+**Paths in requests.** With accounts on, a user without the admin role or the
+admin token cannot name a path in ``<config_dir>``, the session folder or the
+account database: reading, writing, listing, watching, moving and starting a
+creature there are refused (403 ``host_path_refused``). Allowed are the user's
+own ``users/<user_id>/``, the local project, the default work folder, and reading
+installed packages. The rest of the host's file system stays open to every user.
 
 ## Bootstrap recipe
 
@@ -281,6 +301,9 @@ What auth does **not** defend against:
   ``auth.db`` (bcrypt hashes; offline crack is the standard cost)
   AND every user's session files.  Auth is an API boundary, not an
   OS boundary.
+- A user whose creature has a shell or file tools without a sandbox, or who
+  opens a creature's terminal: these run as the server's system account and read
+  the same files, other users' folders included.
 - Side-channel attacks (timing, traffic analysis): out of scope.
 
 ## TLS

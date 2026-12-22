@@ -1,6 +1,6 @@
 """Finding a KT server and its running sessions, for ``kt attach`` and the ``kt-ui``
 launcher: ``--url``, else ``KT_SERVER_URL``, else the server ``kt serve`` recorded in
-``~/.kohakuterrarium/run/web.json``, else ``http://127.0.0.1:8001``.
+``web.json`` (see ``server_run_dir``), else ``http://127.0.0.1:8001``.
 """
 
 import json
@@ -10,9 +10,9 @@ from pathlib import Path
 import httpx
 
 from kohakuterrarium.builtins.ktui.remote_proxies import server_token
+from kohakuterrarium.utils.config_dir import server_run_dir
 
 DEFAULT_URL = "http://127.0.0.1:8001"
-STATE_FILE = Path.home() / ".kohakuterrarium" / "run" / "web.json"
 
 
 def server_url(explicit: str | None = None) -> str:
@@ -21,7 +21,7 @@ def server_url(explicit: str | None = None) -> str:
     if os.environ.get("KT_SERVER_URL"):
         return os.environ["KT_SERVER_URL"]
     try:
-        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        state = json.loads((server_run_dir() / "web.json").read_text(encoding="utf-8"))
         url = state.get("url") if isinstance(state, dict) else None
         if url:
             # a server bound to every interface is reached on this machine's loopback
@@ -35,7 +35,7 @@ def server_log(url: str) -> Path | None:
     """The log file of the server at ``url`` when it is the one ``kt serve`` runs on this
     machine (else None: its log is not here)."""
     try:
-        state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        state = json.loads((server_run_dir() / "web.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(state, dict) or not state.get("log_path"):

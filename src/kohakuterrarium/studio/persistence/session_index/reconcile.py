@@ -106,7 +106,7 @@ def _listing_preview(store: SessionStore, meta: dict) -> str:
     agent = (meta.get("agents") or [""])[0]
     if agent:
         try:
-            preview = _snapshot_user_preview(store.conversation.get(agent))
+            preview = _snapshot_user_preview(store.load_conversation(agent))
             if preview is not None:
                 return preview
         except Exception as exc:  # noqa: BLE001

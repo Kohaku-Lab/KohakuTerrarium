@@ -7,7 +7,6 @@ loop, one bordered input box, no flicker.
 """
 
 import time
-from pathlib import Path
 from typing import Callable
 
 from prompt_toolkit.filters import Condition
@@ -23,11 +22,10 @@ from kohakuterrarium.builtins.cli_rich.paste_store import (
     PasteStore,
     should_placeholderize,
 )
+from kohakuterrarium.utils.config_dir import config_subdir
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-HISTORY_DIR = Path.home() / ".kohakuterrarium" / "history"
 
 
 # Closed Keys enums require rarely used function-key proxies for modified Enter.
@@ -188,8 +186,8 @@ class Composer:
         self._on_focus_prev = on_focus_prev
         self._on_open_overlay = on_open_overlay
 
-        HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-        self._history = FileHistory(str(HISTORY_DIR / f"{creature_name}.txt"))
+        history = config_subdir("history") / f"{creature_name}.txt"
+        self._history = FileHistory(str(history))
         self._completer = SlashCommandCompleter()
         self._paste_store = PasteStore()
 
