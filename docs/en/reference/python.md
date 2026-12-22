@@ -247,7 +247,8 @@ the package root). The typed observation surface returned / yielded by
 `run`, `run_stream`, and `attach`.
 
 - `TurnResult`: outcome of one full turn:
-  - `status: str`: `"ok"` | `"error"` | `"timeout"` | `"interrupted"`.
+  - `status: str`: `"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
+    `"stopped"` (a plugin ended the turn; `error` says why).
   - `ok: bool`: property, `status == "ok"`.
   - `text: str`: concatenated assistant text.
   - `error: str | None`: failure detail when status != ok.
@@ -269,7 +270,8 @@ the package root). The typed observation surface returned / yielded by
 
 Semantics worth knowing:
 
-- `run` raises `TurnError` / `TurnTimeoutError` by default; pass
+- `run` raises `TurnError` / `TurnTimeoutError` by default (a `"stopped"` turn is
+  returned, not raised); pass
   `raise_on_error=False` to always get the `TurnResult` and branch on
   `result.status` yourself.
 - `timeout=` actually **interrupts** the turn (the controller loop is

@@ -232,6 +232,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._interrupt_requested = False
         controller._interrupted = False
         self._last_turn_text = []
+        self._turn_stopped = ""
         # Fresh turn — forget the previous turn's backgrounded jobs so the
         # output-wiring guard only defers on work THIS turn spawns.
         self._turn_dispatched_bg = set()
@@ -258,6 +259,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 self.output_router.notify_activity(
                     "interrupt", "[system] Processing interrupted"
                 )
+                break
+
+            if await self._stopped_by_plugin(controller):
                 break
 
             self._reset_output_state()
@@ -386,6 +390,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             else failed_tool_task(parse_event.name, vetoed)
         )
         self._record_job_spawn_turn(job_id, task)
+        self._open_call(job_id, "tool", parse_event.name, parse_event.args)
         # A tool the executor submitted as background (is_direct=False at
         # submit time) gets its completion delivered by the executor's own
         # ``_on_complete`` callback. The backgroundify handle below must
@@ -503,6 +508,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             else (self.subagent_manager.fail_start(parse_event.name, vetoed), False)
         )
         self._record_job_spawn_turn(job_id, None)
+        self._open_call(job_id, "subagent", parse_event.name, parse_event.args)
         cfg = self.subagent_manager._configs.get(parse_event.name)
         notify_controller_on_background_complete = True
         if cfg is not None:

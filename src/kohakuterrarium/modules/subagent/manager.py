@@ -328,7 +328,7 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         """Record a call that could not start as a finished, failed job."""
         job_id = generate_job_id(f"agent_{name}")
         result = SubAgentResult(success=False, error=error)
-        result.metadata["subagent"] = name
+        result.metadata.update(subagent=name, refused=True)
         self._results[job_id] = result
         self.job_store.register(
             JobStatus(

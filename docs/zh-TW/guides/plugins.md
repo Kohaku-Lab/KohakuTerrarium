@@ -129,8 +129,12 @@ plugins:
 
 丟出 `PluginBlockError` 會中止該操作，錯誤訊息會成為工具結果。
 模型會讀到它，該輪會繼續，即使這一次的呼叫全部被阻擋。
-預設沒有上限會停下反覆發出被阻擋呼叫的模型；需要時請設定 `max_iterations` 或
-`termination.max_turns`。
+預設開啟的 `repeat_guard` 會在同一個呼叫被拒絕 10 次、且其間沒有任何成功的呼叫時結束
+該輪（選項 `repeat_refusals`）。每次都改變參數的模型不會因此停下；需要時請設定
+`max_iterations` 或 `termination.max_turns`。
+
+外掛也可以自己結束該輪：在 `on_call_end` 回傳 `StopTurn(reason)`。使用者會看到原因，agent
+等待下一個輸入。請見 [hook 參考](../reference/plugin-hooks.md)。
 
 ## 範例：token accounting
 

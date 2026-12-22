@@ -28,6 +28,7 @@ agent/
 │   ├── interrupt.py       AgentInterruptMixin   interrupt, cancel job, promote to background
 │   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
+│   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
 │   ├── mid_turn.py        mid-turn user input
 │   ├── input.py           input polling + startup trigger
 │   ├── pre_dispatch.py    pre-dispatch plugin chain

@@ -119,7 +119,7 @@ def status_text(state: PersistentState, now: float) -> str:
         return "Persistent mode is off."
     parts = [f"Persistent mode is on (for {duration(now - state.since)})."]
     if state.paused:
-        parts.append("Paused by an interrupt until your next message.")
+        parts.append("Paused until your next message.")
     if state.wakes:
         parts.append(f"{len(state.wakes)} wake(s) pending:")
         parts.extend(

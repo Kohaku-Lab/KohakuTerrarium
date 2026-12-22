@@ -202,7 +202,8 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
 `run`、`run_stream` 和 `attach` 返回 / 产出的带类型观察接口。
 
 - `TurnResult`：一个完整轮次的结果：
-  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"`。
+  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
+    `"stopped"`（插件结束了该轮；`error` 写明原因，`run` 会返回而不是抛错）。
   - `ok: bool`：属性，即 `status == "ok"`。
   - `text: str`：拼接后的助手文本。
   - `error: str | None`：status 非 ok 时的失败详情。

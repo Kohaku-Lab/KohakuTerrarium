@@ -200,6 +200,7 @@ class AgentRuntimeToolsMixin:
         if not self._running:
             return
         job_id = getattr(event, "job_id", "")
+        self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
         context = event.context or {}
         error = context.get("error")

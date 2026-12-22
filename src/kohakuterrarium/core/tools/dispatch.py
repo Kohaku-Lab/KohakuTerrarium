@@ -126,7 +126,7 @@ def failed_tool_task(name, error):
     job_id = generate_job_id(name)
 
     async def _error_result():
-        return JobResult(job_id=job_id, error=error)
+        return JobResult(job_id=job_id, error=error, metadata={"refused": True})
 
     return job_id, asyncio.create_task(_error_result()), True
 
