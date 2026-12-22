@@ -4,7 +4,7 @@ Thanks for your interest in the project. This document is short on purpose; plea
 
 **English only.** All issues, PRs, commit messages, and code comments in this repository must be in English. PRs in other languages will be asked to translate before review. Discussion in other languages belongs in the community channels below.
 
-The only exception: **multi-locale documentation files** (e.g. `README.zh.md`, `docs/zh/`, other translated `*.md` under `docs/`). Translations and locale-specific doc content are welcome and expected to be in their target language. Everything else (code, comments, commits, PR titles/descriptions, issue text) stays English.
+The only exception: **multi-locale documentation files** (e.g. `README.zh.md`, `docs/zh-TW/`, `docs/zh-CN/`, other translated `*.md` under `docs/`). Translations and locale-specific doc content are welcome and expected to be in their target language. Everything else (code, comments, commits, PR titles/descriptions, issue text) stays English.
 
 ## Community
 
