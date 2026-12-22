@@ -100,6 +100,7 @@ def run_git(
         raise GitViewError("no_git")
     source = cwd / "stdin"
     source.write_bytes(stdin)
+    deadline.remaining()
     with source.open("rb") as feed, (cwd / "stderr").open("wb") as errors:
         try:
             process = subprocess.Popen(
@@ -114,19 +115,21 @@ def run_git(
         except OSError as exc:
             raise GitViewError("failed", f"git did not start: {exc}") from exc
         expired = threading.Event()
+        timer = None
 
         def stop() -> None:
             expired.set()
             process.kill()
 
-        timer = threading.Timer(deadline.remaining(), stop)
-        timer.daemon = True
-        timer.start()
         try:
+            timer = threading.Timer(deadline.remaining(), stop)
+            timer.daemon = True
+            timer.start()
             data, truncated = _read(process, limit)
             code = process.wait()
         finally:
-            timer.cancel()
+            if timer is not None:
+                timer.cancel()
             process.kill()
             process.wait()
             process.stdout.close()

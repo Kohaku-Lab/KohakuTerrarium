@@ -190,6 +190,46 @@ def test_a_command_that_hangs_is_stopped(scripted_git):
     assert time.monotonic() - started < 20
 
 
+@pytest.mark.parametrize("calls_in_time, started", [(0, 0), (1, 1)])
+def test_a_deadline_that_has_passed_leaves_no_process(
+    tmp_path, monkeypatch, calls_in_time, started
+):
+    class Passing(Deadline):
+        """Passes after being asked ``calls_in_time`` times."""
+
+        calls = 0
+
+        def remaining(self):
+            self.calls += 1
+            return super().remaining() if self.calls <= calls_in_time else self._over()
+
+        def _over(self):
+            raise GitViewError("timeout")
+
+    children = []
+
+    def spawn(*args, **kwargs):
+        children.append(real_popen(*args, **kwargs))
+        return children[-1]
+
+    real_popen = subprocess.Popen
+    monkeypatch.setattr(process, "find_git", lambda: sys.executable)
+    monkeypatch.setattr(process.subprocess, "Popen", spawn)
+    with pytest.raises(GitViewError) as caught:
+        run_git(
+            ["-c", "import time; time.sleep(8)"],
+            cwd=tmp_path,
+            env=os.environ,
+            deadline=Passing(60),
+            limit=1000,
+        )
+    assert caught.value.reason == "timeout"
+    assert len(children) == started
+    for child in children:
+        assert child.returncode is not None
+        assert child.stdout.closed
+
+
 def test_endless_output_is_cut_and_stopped(scripted_git):
     out = scripted_git("while True: print('x' * 1000)")
     assert (len(out.data), out.truncated) == (1000, True)
