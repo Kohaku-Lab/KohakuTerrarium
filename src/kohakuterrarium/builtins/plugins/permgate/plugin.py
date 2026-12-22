@@ -4,7 +4,10 @@ The plugin is implemented entirely through standard plugin hooks and the
 output-event bus. Empty ``gated_tools`` means every non-allowlisted tool.
 """
 
+import json
+import unicodedata
 from copy import deepcopy
+from textwrap import indent
 from types import SimpleNamespace
 from typing import Any, Callable
 from uuid import uuid4
@@ -15,6 +18,11 @@ from kohakuterrarium.modules.plugin.base import (
     PluginBlockError,
     PluginContext,
 )
+
+# Call bookkeeping the framework adds beside the tool's own arguments.
+_FRAMEWORK_KEYS = frozenset({"_tool_call_id"})
+# Control, format, surrogate, line- and paragraph-separator characters.
+_HIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 
 
 class PermGatePlugin(BasePlugin):
@@ -157,7 +165,7 @@ class PermGatePlugin(BasePlugin):
             timeout_s=self._timeout_s,
             payload={
                 "prompt": f"Allow tool: {tool_name}?",
-                "detail": _summarise_args(args),
+                "detail": describe_args(args),
                 "options": [
                     {
                         "id": "allow_once",
@@ -206,16 +214,38 @@ class PermGatePlugin(BasePlugin):
         )
 
 
-def _summarise_args(args: dict[str, Any]) -> str:
-    """Build a single-line ``key=value`` summary of tool arguments."""
-    if not args:
-        return ""
-    parts = []
-    for k, v in args.items():
-        if k.startswith("_"):
+def describe_args(args: dict[str, Any]) -> str:
+    """Every argument of the call in full, one ``name: value`` entry per line.
+
+    Values of several lines are indented under their name, and characters that
+    a display would hide or act on are written as escapes.
+    """
+    entries = []
+    for key, value in args.items():
+        if key in _FRAMEWORK_KEYS:
             continue
-        sval = str(v)
-        if len(sval) > 80:
-            sval = sval[:77] + "..."
-        parts.append(f"{k}={sval}")
-    return "  ".join(parts)
+        text = _visible(_as_text(value))
+        name = _visible(str(key)).replace("\n", "\\n")
+        if "\n" in text:
+            entries.append(f"{name}:\n{indent(text, '  ', lambda line: True)}")
+        else:
+            entries.append(f"{name}: {text}")
+    return "\n".join(entries)
+
+
+def _as_text(value: Any) -> str:
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, indent=2, default=str)
+    return str(value)
+
+
+def _visible(text: str) -> str:
+    """``text`` with control and invisible format characters escaped."""
+    return "".join(
+        (
+            char
+            if char in "\n\t" or unicodedata.category(char) not in _HIDDEN_CATEGORIES
+            else char.encode("unicode_escape").decode("ascii")
+        )
+        for char in text.replace("\r\n", "\n")
+    )

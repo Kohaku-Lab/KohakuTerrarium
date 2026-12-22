@@ -1,4 +1,5 @@
 import overlays from "./overlays"
+import interactions from "./interactions"
 import en from "./en"
 import zhTW from "./zh-TW"
 import zhCN from "./zh-CN"
@@ -26,6 +27,7 @@ export const messages = {
   en: {
     ...en,
     ...overlays.en,
+    ...interactions.en,
     ...media.en,
     ...links.en,
     ...slash.en,
@@ -42,6 +44,7 @@ export const messages = {
   "zh-TW": {
     ...zhTW,
     ...overlays["zh-TW"],
+    ...interactions["zh-TW"],
     ...media["zh-TW"],
     ...links["zh-TW"],
     ...slash["zh-TW"],
@@ -58,6 +61,7 @@ export const messages = {
   "zh-CN": {
     ...zhCN,
     ...overlays["zh-CN"],
+    ...interactions["zh-CN"],
     ...media["zh-CN"],
     ...links["zh-CN"],
     ...slash["zh-CN"],
@@ -74,6 +78,7 @@ export const messages = {
   ja: {
     ...ja,
     ...overlays.ja,
+    ...interactions.ja,
     ...settingsModules.ja,
     ...viewProposals.ja,
     ...newSession.ja,
@@ -82,6 +87,7 @@ export const messages = {
   de: {
     ...de,
     ...overlays.de,
+    ...interactions.de,
     ...settingsModules.de,
     ...viewProposals.de,
     ...newSession.de,
@@ -90,6 +96,7 @@ export const messages = {
   ko: {
     ...ko,
     ...overlays.ko,
+    ...interactions.ko,
     ...settingsModules.ko,
     ...viewProposals.ko,
     ...newSession.ko,
