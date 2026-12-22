@@ -6,12 +6,22 @@ explicit directory and prefers the highest available format version.
 """
 
 import os
+import re
 from pathlib import Path
+
+_VERSIONED_SUFFIX_RE = re.compile(r"\.kohakutr\.v[0-9]+\Z")
 
 
 def is_session_file_name(name: str) -> bool:
-    """Return whether a file name has a supported session-file form."""
-    return name.endswith((".kohakutr", ".kt")) or ".kohakutr.v" in name
+    """Return whether a file name has a supported session-file form.
+
+    Locks, Drive stores and SQLite sidecars of a session are companions, not
+    session files, whether or not the session file is versioned.
+    """
+    return (
+        name.endswith((".kohakutr", ".kt"))
+        or _VERSIONED_SUFFIX_RE.search(name) is not None
+    )
 
 
 def normalize_session_stem(path: Path) -> str:

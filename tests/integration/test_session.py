@@ -241,6 +241,15 @@ def _write_agent_config(
     return str(config_dir)
 
 
+def _install_kt_skill(name: str) -> None:
+    """Add a user skill under the root that every discovery setting keeps."""
+    folder = Path.home() / ".kohakuterrarium/skills" / name
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {name}\n---\nbody", encoding="utf-8"
+    )
+
+
 def _new_store(path, *, config_path: str, agents: list[str]) -> SessionStore:
     """Create + init a store the way ``studio/sessions/lifecycle.py`` does."""
     store = SessionStore(str(path))
@@ -284,6 +293,8 @@ class TestSessionIntegration:
             "---\nname: previous-source\ndescription: example\n---\nbody",
             encoding="utf-8",
         )
+        for name in ("muted", "tuned"):
+            _install_kt_skill(name)
         agent = Agent.from_path(config_path, pwd=str(tmp_path))
         assert "previous-source" in agent.skills.names()
         assert "`previous-source`" in agent.get_system_prompt()
@@ -381,6 +392,7 @@ class TestSessionIntegration:
             # and the snapshot covers every activity event above.
             agent.session.scratchpad.set("project", "terrarium")
             agent.compact_manager._compact_count = 3
+            agent.skills.disable("muted")
             await agent._process_event(create_user_input_event("remember the project"))
 
             # Widgets: a web client says hello, a widget opens, a waiter
@@ -893,6 +905,16 @@ class TestSessionIntegration:
         )
         resumed_agent, resumed_store = resume_agent(session_path)
         assert "previous-source" not in resumed_agent.skills.names()
+        # The skill switched off stays off, in the registry and in the prompt,
+        # and switching another one afterwards does not bring it back.
+        assert resumed_agent.skills.get("muted").enabled is False
+        assert resumed_agent.skills.get("tuned").enabled is True
+        assert "- `tuned`" in resumed_agent.get_system_prompt()
+        assert "- `muted`" not in resumed_agent.get_system_prompt()
+        resumed_agent.skills.disable("tuned")
+        assert json.loads(
+            resumed_agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY)
+        ) == {"muted": False, "previous-source": False, "tuned": False}
         # The saved tool switch is applied before the agent runs anything.
         assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs
@@ -2314,6 +2336,8 @@ class TestSessionIntegration:
         """
         config_dir = tmp_path / "creature"
         config_path = _write_agent_config(config_dir, name="brancher")
+        for name in ("muted", "steady", "tuned"):
+            _install_kt_skill(name)
         session_path = tmp_path / "brancher.kohakutr.v2"
 
         store = _new_store(session_path, config_path=config_path, agents=["brancher"])
@@ -2437,28 +2461,49 @@ class TestSessionIntegration:
         finally:
             resumed_store.close()
 
-        patched_llm["script"] = ["Continued on the original lineage."]
+        # Skill toggles saved with the turn come back on resume; the restored
+        # prompt itself is left as saved.
+        patched_llm["script"] = ["Noted."]
         cold_again, cold_store = resume_agent(session_path)
         try:
             assert cold_again.controller.conversation.to_messages() == continued
             assert cold_again._turn_index == 4
-            # /branch goes back to the original turn 2; new input continues there.
             await cold_again.start()
-            try:
-                switched = await cold_again._try_slash_command_text("/branch 2 1")
-                assert not switched.error
-                await cold_again._process_event(
-                    create_user_input_event("continue original lineage")
-                )
-                original = cold_again.controller.conversation.to_messages()
-            finally:
-                await cold_again.stop()
+            cold_again.update_system_prompt("Text added while running.")
+            cold_again.skills.disable("muted")
+            cold_again.skills.disable("tuned")
+            await cold_again._process_event(create_user_input_event("note it"))
+            toggled = cold_again.controller.conversation.to_messages()
+            assert toggled[0]["content"].endswith("Text added while running.")
+            await cold_again.stop()
         finally:
             cold_store.close()
+
+        patched_llm["script"] = ["Continued on the original lineage."]
+        skills_off, skills_store = resume_agent(session_path)
+        try:
+            assert skills_off.controller.conversation.to_messages() == toggled
+            assert skills_off.skills.get("muted").enabled is False
+            assert skills_off.skills.get("steady").enabled is True
+            assert skills_off.skills.get("tuned").enabled is False
+            # /branch goes back to the original turn 2; new input continues there.
+            await skills_off.start()
+            try:
+                switched = await skills_off._try_slash_command_text("/branch 2 1")
+                assert not switched.error
+                await skills_off._process_event(
+                    create_user_input_event("continue original lineage")
+                )
+                original = skills_off.controller.conversation.to_messages()
+            finally:
+                await skills_off.stop()
+        finally:
+            skills_store.close()
         original_users = [m["content"] for m in original if m["role"] == "user"]
         assert original_users[-1] == "continue original lineage"
         assert "turn three on regen" not in original_users
         assert "continue selected lineage" not in original_users
+        assert "note it" not in original_users
 
         # The chosen lineage and the message sent on it survive a reopen.
         original_again, original_store = resume_agent(session_path)
