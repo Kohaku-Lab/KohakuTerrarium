@@ -265,7 +265,10 @@ class TestLifecycle:
         )
 
         out_graph, creatures = await svc.apply_recipe(
-            "recipe://team/config.yaml", start=False, persist=True
+            "recipe://team/config.yaml",
+            start=False,
+            persist=True,
+            taken_ids={"coder_2", "coder"},
         )
 
         assert out_graph.creature_ids == {"alice", "bob"}
@@ -279,6 +282,7 @@ class TestLifecycle:
                 "strict": True,
                 "start": False,
                 "persist": True,
+                "taken_ids": ["coder", "coder_2"],
             },
         )
 

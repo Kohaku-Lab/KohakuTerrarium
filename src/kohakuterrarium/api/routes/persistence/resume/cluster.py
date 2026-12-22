@@ -16,6 +16,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
+from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -256,6 +257,7 @@ async def resume_cluster(
     connected_pairs: list[tuple[str, str]] = []
     mirror_snapshots: list[Any] = []
     controller_snapshots = []
+    resumed_ids: set[str] = set()
     try:
         for member in ordered:
             (
@@ -275,6 +277,12 @@ async def resume_cluster(
                     member.sid
                 ),
                 member_id=member.sid,
+                taken_ids=resumed_ids | await ids_elsewhere(service, member.on_node),
+            )
+            resumed_ids.update(
+                str(item["creature_id"])
+                for item in worker_creatures
+                if item.get("creature_id")
             )
             resumed[member.sid] = (new_sid, new_meta, member.on_node)
             remote_paths[member.sid] = remote_session_path

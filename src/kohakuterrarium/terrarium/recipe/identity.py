@@ -18,11 +18,22 @@ if TYPE_CHECKING:
 
 
 class RecipeIdentityReservations:
-    """Reserve the creature IDs of a recipe or a saved graph while it is built."""
+    """Reserve the creature IDs of a recipe or a saved graph while it is built.
+
+    ``elsewhere`` holds IDs of creatures on other nodes; no reservation gives
+    one of them out.
+    """
 
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
         self._reserved: set[str] = set()
+        self.elsewhere: frozenset[str] = frozenset()
+
+    def avoid(self, runtime_ids: object) -> None:
+        """Take the IDs a controller says are in use on its other nodes."""
+        if not isinstance(runtime_ids, (list, tuple)):
+            raise ValueError("taken_ids must be a list")
+        self.elsewhere = frozenset(str(item) for item in runtime_ids)
 
     @asynccontextmanager
     async def reserve_saved(
@@ -78,7 +89,7 @@ class RecipeIdentityReservations:
             yield reserved
 
     def _unavailable(self, engine: "Terrarium") -> set[str]:
-        return {*engine._creatures, *self._reserved}
+        return {*engine._creatures, *self._reserved, *self.elsewhere}
 
     @asynccontextmanager
     async def _held(self, runtime_ids: Collection[str]) -> AsyncIterator[None]:

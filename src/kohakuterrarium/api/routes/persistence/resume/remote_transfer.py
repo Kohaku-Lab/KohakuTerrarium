@@ -1,6 +1,7 @@
 """Transfer and adopt saved session stores on Laboratory workers."""
 
 import asyncio
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -24,11 +25,13 @@ async def push_and_resume_member(
     workspace_overrides: dict[str, str] | None = None,
     image_repair_confirmation: str | None = None,
     member_id: str | None = None,
+    taken_ids: Collection[str] = (),
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
     The worker's graph takes the saved session's name, so what it records next
-    is mirrored into the same saved file.
+    is mirrored into the same saved file. ``taken_ids`` are creature ids in use
+    on other workers, which this one then does not give out.
     """
     saved_id = normalize_session_stem(path)
     mirror = getattr(request.app.state, "session_mirror", None)
@@ -87,6 +90,7 @@ async def push_and_resume_member(
                 "image_repair_confirmation": image_repair_confirmation,
                 "resume_token": resume_token,
                 "graph_id": saved_id,
+                "taken_ids": sorted(taken_ids),
             },
             timeout=60.0,
         )
