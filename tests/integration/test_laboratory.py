@@ -230,7 +230,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
     TerrariumOutputWireAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client)
+    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
     StudioCatalogAdapter(client)
     # Node-targeted Drive settings surface (Phase H) — harmless on a
     # Drive-disabled worker (apply/status report disabled).

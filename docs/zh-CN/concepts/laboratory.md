@@ -282,6 +282,12 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
   之后也是如此。
 - 启动失败、工作节点删除了新的 session 文件时，它会请主机也删除
   对应的镜像。
+- session 结束时，tee 仍会把等待中的内容发完。工作节点关闭时最多
+  为此等三秒，剩下的在下次启动时发送：工作节点 session 目录里的
+  `mirrored-<worker>.json` 列出要检查的 session，主机会回答镜像里
+  已有什么。已被删除、或已在别处继续的镜像不会被改动。
+- 合并吸收了一个 session 时，它的镜像会被关闭，resume 时会转到合
+  并后 session 的镜像，与单机一致。
 - 主机的镜像文件是 best-effort 的。工作节点本地文件始终是
   resume 的真理来源。
 

@@ -279,6 +279,12 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
   重新啟動之後也是如此。
 - 啟動失敗、worker 刪除了新的 session 檔案時，它會請主機也刪除
   對應的鏡像。
+- session 結束時，Tee 仍會把等待中的內容送完。worker 關閉時最多為
+  此等三秒，剩下的在下次啟動時送出：worker session 資料夾裡的
+  `mirrored-<worker>.json` 列出要檢查的 session，主機會回答鏡像裡
+  已有什麼。已被刪除、或已在別處繼續的鏡像不會被更動。
+- 合併吸收了一個 session 時，它的鏡像會被關閉，resume 時會轉到合
+  併後 session 的鏡像，與單機相同。
 - 主機的鏡像檔案是 best-effort。Worker 的本地檔案永遠是 resume
   的真理來源。
 

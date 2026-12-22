@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import json
 import os
 import threading
 import time
@@ -10,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.laboratory.adapters._worker_session import (
     DEFAULT_WORKER_SESSION_DIR,
@@ -18,12 +20,18 @@ from kohakuterrarium.laboratory.adapters._worker_session import (
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.session import (
+    TerrariumSessionAdapter,
+)
+from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.session.files import partial_path
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
+from tests.helpers.waiting import wait_until
 
 
 class _FakeAgent:
@@ -78,7 +86,6 @@ class TestConstructor:
         assert (tmp_path / "sess").is_dir()
         # No mutations expected on construction.
         assert att._graph_tees == {}
-        assert att._graph_refs == {}
 
     async def test_default_dir_constant_is_path(self):
         assert isinstance(DEFAULT_WORKER_SESSION_DIR, Path)
@@ -98,7 +105,6 @@ class TestAttach:
         assert c.agent.attached
         # Tee was created.
         assert "g1" in _attacher._graph_tees
-        assert "c1" in _attacher._graph_refs["g1"]
         # Store landed in the engine map.
         assert "g1" in _attacher._engine._session_stores
         # Cleanup
@@ -129,7 +135,6 @@ class TestAttach:
         await _attacher.attach("c2")
         # Same Tee shared.
         assert len(_attacher._graph_tees) == 1
-        assert _attacher._graph_refs["g1"] == {"c1", "c2"}
         _attacher.close_all()
         _attacher._engine._session_stores["g1"].close()
 
@@ -390,54 +395,328 @@ class _Registrar(_FakeNotifier):
     def register_app_extension(self, *_args):
         pass
 
+    def unregister_app_extension(self, *_args):
+        pass
 
-class TestDetach:
-    async def test_detach_unknown_silent(self, _attacher):
-        _attacher.detach("ghost")  # no-op
-        assert _attacher._graph_tees == {}
 
-    async def test_detach_keeps_tee_when_other_creatures_present(self, _attacher):
-        c1 = _FakeCreature(cid="c1", gid="g1")
-        c2 = _FakeCreature(cid="c2", gid="g1")
-        _attacher._engine._creatures["c1"] = c1
-        _attacher._engine._creatures["c2"] = c2
-        await _attacher.attach("c1")
-        await _attacher.attach("c2")
-        _attacher.detach("c1")
-        # Tee still alive — c2 is still attached.
-        assert "g1" in _attacher._graph_tees
-        assert "c2" in _attacher._graph_refs["g1"]
-        _attacher.close_all()
-        _attacher._engine._session_stores["g1"].close()
+class _Controller:
+    """A worker's link to a real mirror. While it is down, everything waits."""
 
-    async def test_detach_last_creature_tears_down_tee(self, _attacher):
-        c1 = _FakeCreature(cid="c1", gid="g1")
-        _attacher._engine._creatures["c1"] = c1
-        await _attacher.attach("c1")
-        _attacher.detach("c1")
-        assert "g1" not in _attacher._graph_tees
-        assert "g1" not in _attacher._graph_refs
-        _attacher._engine._session_stores["g1"].close()
+    def __init__(self, folder, name="w1"):
+        self.mirror = SessionMirrorWriter(_Registrar(), folder)
+        self.folder, self.name = folder, name
+        self.up = asyncio.Event()
+        self.up.set()
 
-    async def test_detach_skips_unrelated_graphs(self, _attacher):
-        # Two creatures in two different graphs. Detaching the creature
-        # in graph g2 must skip g1 entirely (the ``continue`` arm) and
-        # only tear down g2 — g1's Tee and refs are untouched.
-        c1 = _FakeCreature(cid="c1", gid="g1")
-        c2 = _FakeCreature(cid="c2", gid="g2")
-        _attacher._engine._creatures["c1"] = c1
-        _attacher._engine._creatures["c2"] = c2
-        await _attacher.attach("c1")
-        await _attacher.attach("c2")
-        _attacher.detach("c2")
-        # g1 untouched; g2 torn down.
-        assert "g1" in _attacher._graph_tees
-        assert _attacher._graph_refs["g1"] == {"c1"}
-        assert "g2" not in _attacher._graph_tees
-        assert "g2" not in _attacher._graph_refs
-        _attacher.close_all()
-        _attacher._engine._session_stores["g1"].close()
-        _attacher._engine._session_stores["g2"].close()
+    async def request(self, *, to_node, namespace, type, body, timeout=None):
+        await asyncio.wait_for(self.up.wait(), timeout)
+        return await self.mirror._dispatch(
+            AppMessage(
+                namespace=namespace,
+                type=type,
+                body=json.loads(json.dumps(body)),
+                sender_node=self.name,
+                request_id=None,
+                in_reply_to=None,
+            )
+        )
+
+    async def notify(self, **message):
+        await self.request(**message)
+
+    def said(self, graph_id, name):
+        """The user turns the mirror of ``graph_id`` has of ``name``."""
+        if not (self.folder / f"{graph_id}.kohakutr").exists():
+            return []
+        return _user_turns(self.mirror.store_for(graph_id), name)
+
+
+def _user_turns(store, name):
+    return [e["content"] for e in store.get_events(name) if e["type"] == "user_message"]
+
+
+class TestTheEndOfASession:
+    """The controller gets the rest of a session that ends, now or after a restart."""
+
+    @pytest.fixture
+    async def controller(self, tmp_path):
+        controller = _Controller(tmp_path / "mirror")
+        yield controller
+        controller.mirror.close()
+
+    @staticmethod
+    @contextlib.asynccontextmanager
+    async def _worker(tmp_path, controller):
+        """A worker like the ones ``kt`` starts, shut down in the same order."""
+        async with Terrarium() as engine:
+            attacher = WorkerSessionAttacher(
+                engine, controller, session_dir=tmp_path / "w1", worker_name="w/1"
+            )
+            attacher.catch_up()
+            yield engine, attacher
+            await attacher.finish(within=0.3)
+
+    @staticmethod
+    async def _add(engine, attacher, name, llm=None):
+        creature = await engine.add_creature(
+            AgentConfig(name=name),
+            llm=llm,
+            session=False,
+            io="headless",
+        )
+        await attacher.attach(creature.creature_id)
+        store = engine._session_stores[creature.graph_id]
+        await engine.attach_session(creature.graph_id, store)
+        return creature
+
+    @staticmethod
+    async def _idle(attacher):
+        """Wait until nothing that ended is still being sent."""
+        await wait_until(
+            lambda: not attacher._ending and attacher._catching_up.done(),
+            timeout=10,
+            what="the end of the sessions",
+        )
+
+    @staticmethod
+    def _listed(tmp_path):
+        [target] = (tmp_path / "w1").glob("mirrored-*.json")
+        return set(json.loads(target.read_text(encoding="utf-8")))
+
+    async def test_what_waits_when_the_last_member_goes_is_sent(
+        self, tmp_path, controller
+    ):
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            one = await self._add(engine, attacher, "one")
+            graph_id, store = one.graph_id, one.agent.session_store
+            await wait_until(
+                lambda: (controller.folder / f"{graph_id}.kohakutr").exists(),
+                timeout=5,
+                what="mirror",
+            )
+            controller.up.clear()
+            assert (await one.run("hello", timeout=5)).ok
+            await engine.remove_creature(one)
+            assert not attacher._graph_tees
+            assert self._listed(tmp_path) == {graph_id}
+            controller.up.set()
+            await self._idle(attacher)
+            copy = controller.mirror.store_for(graph_id)
+            assert copy.event_ends() == store.event_ends()
+            assert copy.meta["status"] == store.meta["status"]
+            assert self._listed(tmp_path) == set()
+            # What it had when it last ran is what a resume starts from.
+            [member] = copy.meta["live_graph_manifest"]["creatures"]
+            assert member["name"] == "one"
+
+    async def test_an_unloaded_session_is_sent_without_its_file(
+        self, tmp_path, controller, monkeypatch
+    ):
+        def reopened(path):
+            raise AssertionError(f"{path} was opened again")
+
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            adapter = TerrariumSessionAdapter(
+                engine, _Registrar(), session_attacher=attacher
+            )
+            one = await self._add(engine, attacher, "one")
+            graph_id, store = one.graph_id, one.agent.session_store
+            controller.up.clear()
+            assert (await one.run("hello", timeout=5)).ok
+            store.meta["title"] = "last"
+            monkeypatch.setattr(SessionStore, "open_readonly", reopened)
+            body = {"graph_id": graph_id, "session_path": store.path}
+            assert (await adapter._op_unload(body))["ok"]
+            # The file is free for a resume while its end is still being sent.
+            assert attacher._ending
+            resumed = SessionStore(store.path, writer_lock=True)
+            controller.up.set()
+            await self._idle(attacher)
+            copy = controller.mirror.store_for(graph_id)
+            assert copy.event_ends() == resumed.event_ends()
+            assert copy.meta["title"] == "last"
+            resumed.close(update_status=False)
+
+    async def test_an_end_that_is_discarded_sends_nothing_more(
+        self, tmp_path, controller
+    ):
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            one = await self._add(engine, attacher, "one")
+            await wait_until(
+                lambda: list(controller.folder.glob("*.kohakutr")),
+                timeout=5,
+                what="mirror",
+            )
+            controller.up.clear()
+            assert (await one.run("hello", timeout=5)).ok
+            pump = attacher._graph_tees[one.graph_id]._pump_task
+            attacher.end_graph(one.graph_id)
+            attacher.discard_graph(one.graph_id)
+            controller.up.set()
+            await asyncio.wait({pump}, timeout=5)
+            assert pump.cancelled()
+            assert controller.said(one.graph_id, "one") == []
+
+    async def test_an_absorbed_session_ends_and_the_rest_goes_on(
+        self, tmp_path, controller
+    ):
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            one = await self._add(engine, attacher, "one")
+            two = await self._add(engine, attacher, "two")
+            before = {one.graph_id: one, two.graph_id: two}
+            for creature in (one, two):
+                assert (await creature.run("apart", timeout=5)).ok
+            await engine.connect(one, two, channel="team")
+            kept = one.graph_id
+            [gone] = set(before) - {kept}
+            await self._idle(attacher)
+            assert set(attacher._graph_tees) == self._listed(tmp_path) == {kept}
+            absorbed = controller.mirror.store_for(gone)
+            assert absorbed.meta["status"] == "completed"
+            assert not absorbed.meta["conversation_open"]
+            mirrored = controller.folder / f"{kept}.kohakutr"
+            await wait_until(
+                lambda: (
+                    controller.mirror.store_for(kept).meta.get("agents")
+                    == ["one", "two"]
+                ),
+                timeout=5,
+                what="metadata of the merged session",
+            )
+            controller.mirror.checkpoint(gone)
+            controller.mirror.checkpoint(kept)
+            assert (
+                resolve_resume_path(
+                    controller.folder / f"{gone}.kohakutr",
+                    session_dir=controller.folder,
+                )
+                == mirrored.resolve()
+            )
+            # The member that joined is mirrored after the first one left.
+            await engine.remove_creature(before[kept])
+            left = before[gone]
+            assert (await left.run("alone", timeout=5)).ok
+            await wait_until(
+                lambda: controller.said(kept, left.name) == ["apart", "alone"],
+                timeout=5,
+                what="mirror of the member that joined",
+            )
+        # Closing the controller's copies does not reopen the absorbed one.
+        controller.mirror.close()
+        store = SessionStore.open_readonly(controller.folder / f"{gone}.kohakutr")
+        assert store.meta["status"] == "completed"
+        store.close()
+
+    async def test_a_merge_that_cannot_be_resumed_still_closes_the_absorbed(
+        self, tmp_path, controller
+    ):
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            # An LLM given as an object cannot be saved, so no successor is ready.
+            pair = [
+                await self._add(engine, attacher, name, ScriptedLLM(["ok"]))
+                for name in ("one", "two")
+            ]
+            graphs = {creature.graph_id for creature in pair}
+            await engine.connect(*pair, channel="team")
+            [gone] = graphs - {pair[0].graph_id}
+            copy = controller.mirror.store_for(gone)
+            await wait_until(
+                lambda: copy.meta.get("status") == "completed",
+                timeout=5,
+                what="the end of the absorbed session",
+            )
+            assert not copy.meta["conversation_open"]
+            assert copy.meta.get(SUCCESSOR_KEY) is None
+
+    async def test_the_next_start_sends_what_the_shutdown_could_not(
+        self, tmp_path, controller
+    ):
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            one = await self._add(engine, attacher, "one")
+            two = await self._add(engine, attacher, "two")
+            for creature in (one, two):
+                assert (await creature.run("first", timeout=5)).ok
+            graphs = {one.graph_id, two.graph_id}
+            await wait_until(
+                lambda: (
+                    controller.said(one.graph_id, "one")
+                    == controller.said(two.graph_id, "two")
+                    == ["first"]
+                ),
+                timeout=5,
+                what="mirrors",
+            )
+            controller.up.clear()
+            assert (await one.run("second", timeout=5)).ok
+            await engine.connect(one, two, channel="team")
+            assert (await two.run("third", timeout=5)).ok
+            kept = one.graph_id
+            [gone] = graphs - {kept}
+            started = time.monotonic()
+        assert time.monotonic() - started < 5
+        assert self._listed(tmp_path) == graphs
+
+        controller.up.set()
+        # A title the user gave it meanwhile stays.
+        controller.mirror.store_for(kept).meta["name"] = "renamed"
+        async with self._worker(tmp_path, controller) as (_engine, attacher):
+            await self._idle(attacher)
+            assert self._listed(tmp_path) == set()
+        for graph_id in graphs:
+            source = SessionStore.open_readonly(
+                tmp_path / "w1" / f"{graph_id}.kohakutr"
+            )
+            copy = controller.mirror.store_for(graph_id)
+            assert {
+                name: [e["event_id"] for e in copy.get_events(name)]
+                for name in copy.event_namespaces()
+            } == {
+                name: [e["event_id"] for e in source.get_events(name)]
+                for name in source.event_namespaces()
+            }
+            source.close()
+        assert controller.mirror.store_for(kept).meta["name"] == "renamed"
+        absorbed = controller.mirror.store_for(gone)
+        assert absorbed.meta["status"] == "completed"
+        [target] = absorbed.meta[SUCCESSOR_KEY]["targets"]
+        assert Path(target["path"]) == (controller.folder / f"{kept}.kohakutr")
+
+    @pytest.mark.parametrize("change", ["deleted", "continued", "moved"])
+    async def test_a_copy_that_changed_meanwhile_is_left_alone(
+        self, tmp_path, controller, change
+    ):
+        async with self._worker(tmp_path, controller) as (engine, attacher):
+            one = await self._add(engine, attacher, "one")
+            assert (await one.run("first", timeout=5)).ok
+            graph_id = one.graph_id
+            await wait_until(
+                lambda: controller.said(graph_id, "one"), timeout=5, what="mirror"
+            )
+            controller.up.clear()
+            assert (await one.run("unsent", timeout=5)).ok
+        controller.up.set()
+        copy = controller.mirror.store_for(graph_id)
+        path = controller.folder / f"{graph_id}.kohakutr"
+        match change:
+            case "deleted":
+                await controller.request(
+                    to_node="_host",
+                    namespace="",
+                    type="withdraw",
+                    body={"session_id": graph_id, "names": ["one"]},
+                )
+                assert not path.exists()
+            case "continued":
+                copy.append_event("one", "user_message", {"content": "elsewhere"})
+            case "moved":
+                copy.meta["on_node"] = "w2"
+        async with self._worker(tmp_path, controller) as (_engine, attacher):
+            await self._idle(attacher)
+            assert self._listed(tmp_path) == set()
+        assert path.exists() is (change != "deleted")
+        said = controller.said(graph_id, "one")
+        assert "unsent" not in said
+        assert ("elsewhere" in said) is (change == "continued")
 
 
 class TestCloseAll:

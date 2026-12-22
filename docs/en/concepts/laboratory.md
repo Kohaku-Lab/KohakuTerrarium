@@ -295,6 +295,14 @@ through ten thousand events doesn't round-trip per page.
   files, so this also holds after the host restarts.
 - When a start fails and the worker deletes the new session file, it
   asks the host to delete the mirror too.
+- When a session ends, the tee still sends what is waiting. A worker
+  that shuts down waits up to three seconds for this. What is left is
+  sent at its next start: `mirrored-<worker>.json` in the worker's
+  session folder lists the sessions to check, and the host answers
+  what its mirror holds. A mirror that was deleted, or continued
+  elsewhere, is left alone.
+- When a merge absorbs a session, its mirror is closed and leads to
+  the mirror of the merged session on resume, as on a single host.
 - The host's mirror file is best-effort. The worker's local file is
   always the source of truth for resume.
 
