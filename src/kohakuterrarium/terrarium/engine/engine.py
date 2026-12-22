@@ -132,6 +132,8 @@ class Terrarium:
         self._recipe_graph_locks: dict[str, asyncio.Lock] = {}
         self._environments: dict[str, Environment] = {}
         self._session_stores: dict[str, "SessionStore"] = {}
+        # Saved sessions of graphs whose creatures are still being restored.
+        self._restoring_stores: dict[str, "SessionStore"] = {}
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
         # Graphs of the merge being prepared: their record keys stay distinct.
