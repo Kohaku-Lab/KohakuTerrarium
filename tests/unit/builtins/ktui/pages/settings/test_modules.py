@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.page_modules`.
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.settings.modules`.
 
 The Modules section lists a real engine-hosted creature's modules; a tool row
 shows its origin and on/off state, and its menu switches the tool.
@@ -7,7 +7,7 @@ shows its origin and on/off state, and its menu switches the tool.
 from types import SimpleNamespace
 
 import kohakuterrarium as kt
-from kohakuterrarium.builtins.ktui.page_modules import Modules, _detail
+from kohakuterrarium.builtins.ktui.pages.settings.modules import Modules, _detail
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin

@@ -30,7 +30,7 @@ from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.page_settings import estimate
+from kohakuterrarium.builtins.ktui.pages.settings.session import estimate
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run

@@ -19,12 +19,13 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view.py` | `CreatureView`: one creature's document (a kohakutui document of its own), drawn focused or not; only the focused creature uses the live region |
 | `chrome.py` | `Chrome`: full screen after the web's v2 session view: the page tabs on top (Chat, Graph, Status, Debug, Settings), the conversation rail (agents, channels) and the side panel on the Chat page; panel sizes saved in `ktui.json`; alt+1…5, alt+r / alt+s, ctrl+pgup / ctrl+pgdn |
 | `chrome_data.py` | What the chrome shows, read from the shell: jobs, sub-agents, the graph, members, scratchpad, widgets, status rows, drives (read in the background) |
-| `side.py` | `Side`: the Chat page's right panel, only the sections with content (members of the open channel, jobs, sub-agents, drives, canvas, widgets, scratchpad); `Sections`, the titled lists it and the pages draw with |
-| `pages.py` | `Pages`: Graph, Status, Debug and Settings, each a document shown where the chat is |
-| `page_status.py` | The Status page: Session, Usage, context bars, Health; Agents, Channels, Drives and Jobs with their actions |
-| `page_debug.py` | The Debug page: Logs (and an attached local server's log), Events, Prompt and Trace views |
-| `page_modules.py` | The Settings page's Modules: plugins and tools, switch on / off, options in a form (local or in a server) |
-| `page_settings.py` | The Settings page's session sections: model per creature, modules, workspace, triggers, cost, extensions, env |
+| `side.py` | `Side`: the Chat page's right panel, only the sections with content (members of the open channel, jobs, sub-agents, drives, canvas, widgets, scratchpad) |
+| `pages/sections.py` | `Sections`: the titled lists, figures and texts the pages and the side panel draw |
+| `pages/pages.py` | `Pages`: Graph, Status, Debug and Settings, each a document shown where the chat is |
+| `pages/status.py` | The Status page: Session, Usage, context bars, Health; Agents, Channels, Drives and Jobs with their actions |
+| `pages/debug/debug.py` | The Debug page: Logs (and an attached local server's log), Events, Prompt and Trace views |
+| `pages/settings/modules.py` | The Settings page's Modules: plugins and tools, switch on / off, options in a form (local or in a server) |
+| `pages/settings/session.py` | The Settings page's session sections: model per creature, modules, workspace, triggers, cost, extensions, env |
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
 | `side_detail.py` | Detail views in the side panel: a sub-agent's live trace, a job, a drive and its actions |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |

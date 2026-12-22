@@ -1,7 +1,7 @@
 """Full-screen chrome, after the web's v2 session view.
 
 * **Pages** (the tab strip on top): Chat · Graph · Status · Debug · Settings. Chat is the
-  conversation; the others are whole pages (``pages.py``).
+  conversation; the others are whole pages (``pages/``).
 * **Conversation rail** (left, Chat only): agents, then channels, each with a status mark and
   an unread count. Picking one shows its conversation; a channel's chat sends as ``human``.
 * **Side panel** (right, Chat only): what is going on, in sections (``side.py``).
@@ -20,8 +20,8 @@ from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, SIDE, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
-from kohakuterrarium.builtins.ktui.page_status import status_action
-from kohakuterrarium.builtins.ktui.pages import Pages
+from kohakuterrarium.builtins.ktui.pages.status import status_action
+from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.side import Side
 
 if TYPE_CHECKING:

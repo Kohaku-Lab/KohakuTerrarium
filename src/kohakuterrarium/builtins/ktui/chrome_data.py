@@ -1,6 +1,6 @@
 """What the full-screen chrome shows, read from the shell: running tools, sub-agents, the
 graph, the scratchpad, open widgets, drives and status figures. Plain data (tree items, rows);
-``side.py`` and ``pages.py`` draw it."""
+``side.py`` and ``pages/`` draw it."""
 
 import time
 from typing import TYPE_CHECKING, Any

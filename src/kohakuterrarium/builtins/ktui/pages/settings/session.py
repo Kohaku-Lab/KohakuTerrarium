@@ -12,7 +12,7 @@ from kohakutui.ui import Prompt
 
 from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.format import one_line, tokens
-from kohakuterrarium.builtins.ktui.page_modules import Modules
+from kohakuterrarium.builtins.ktui.pages.settings.modules import Modules
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.terrarium.creature.ops import agent_env
 from kohakuterrarium.utils.logging import get_logger

@@ -3,10 +3,10 @@ Settings. Each is a kohakutui document shown where the chat is, kept up to date 
 
 * **Graph**: the focused graph as a tree (enter on a creature or channel opens its chat),
   and its edits: add a creature or a channel, connect or disconnect a channel.
-* **Status** (``page_status.py``): Session, Usage, context bars, Health, then Agents,
+* **Status** (``status.py``): Session, Usage, context bars, Health, then Agents,
   Channels, Drives and Jobs whose entries act (open, switch model, stop / start, details).
-* **Debug** (``page_debug.py``): logs, recorded events, the system prompt, the tool trace.
-* **Settings**: the session sections (``page_settings.py``: model per creature, modules,
+* **Debug** (``debug/``): logs, recorded events, the system prompt, the tool trace.
+* **Settings**: the session sections (``settings/``: model per creature, modules,
   workspace, triggers, cost, extensions, env), then ktui's display choices as fields (←/→
   change, applied at once), models, API keys, providers and MCP servers.
 """
@@ -19,10 +19,10 @@ from kohakutui.ui import Node
 import kohakuterrarium.builtins.ktui.chrome_data as data
 from kohakuterrarium.builtins.ktui.graph_edit import GRAPH_ACTIONS
 from kohakuterrarium.builtins.ktui.logtail import LogTail
-from kohakuterrarium.builtins.ktui.page_debug import DebugPage
-from kohakuterrarium.builtins.ktui.page_settings import SessionSettings
-from kohakuterrarium.builtins.ktui.page_status import status_sections
-from kohakuterrarium.builtins.ktui.side import Section, Sections
+from kohakuterrarium.builtins.ktui.pages.debug.debug import DebugPage
+from kohakuterrarium.builtins.ktui.pages.settings.session import SessionSettings
+from kohakuterrarium.builtins.ktui.pages.status import status_sections
+from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
