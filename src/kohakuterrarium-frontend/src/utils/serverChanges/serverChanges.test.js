@@ -286,7 +286,7 @@ describe("visibility and host", () => {
     expect(FakeSocket.all).toHaveLength(2)
   })
 
-  it("opens a new socket for another host and reads its lists", async () => {
+  it("opens a new socket for another host and reads its lists at once", async () => {
     const hosts = useHostsStore()
     hosts.hosts = [{ id: "far", url: "https://far.test" }]
     const ask = vi.fn(async () => true)
@@ -298,7 +298,20 @@ describe("visibility and host", () => {
     hosts.activeHostId = "far"
     expect(FakeSocket.all[0].closed).toBe(true)
     expect(FakeSocket.all).toHaveLength(2)
-    await pass(BEAT)
+    await pass(0)
     expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not read for another host once stopped", async () => {
+    const hosts = useHostsStore()
+    hosts.hosts = [{ id: "far", url: "https://far.test" }]
+    const ask = vi.fn(async () => true)
+    const poller = start("projects", ask)
+    await pass(0)
+    ask.mockClear()
+    poller.stop()
+    hosts.activeHostId = "far"
+    await pass(BEAT)
+    expect(ask).not.toHaveBeenCalled()
   })
 })
