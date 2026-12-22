@@ -611,9 +611,21 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 读一个文本档。
 
-- Query 参数：`path` (必填)。
+- Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 - 错误：binary 档、权限不足 → `400`；不存在 → `404`。
+
+提供 `session` 与 `creature` 时，读取范围限于该 creature：`path` 可以相对于其工作目录，
+也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）一律拒绝。
+creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{"code", "detail"}`：
+`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台机器上）→ `409`；
+`too_large`（超过 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+
+### `GET /api/files/raw`
+
+返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB。
+响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
+限定范围时 HTML 以 `text/plain` 返回。
 
 ### `POST /api/files/write`
 

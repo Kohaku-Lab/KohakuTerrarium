@@ -64,6 +64,21 @@ class WorkspaceMoveError(ConflictError):
         return {"code": self.code, "detail": str(self)}
 
 
+class WorkspaceFileError(KTError):
+    """A file named in a conversation cannot be read for that creature.
+
+    ``code`` is one of ``invalid``, ``outside``, ``missing``, ``directory``,
+    ``denied``, ``too_large``, ``binary``, ``remote`` or ``not_running``.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+    def payload(self) -> dict[str, str]:
+        return {"code": self.code, "detail": str(self)}
+
+
 class PluginToolConflictError(ConflictError, ValueError):
     """A plugin contributed a tool whose name is already taken."""
 

@@ -1,0 +1,41 @@
+{
+  "files": [
+    "plot.png",
+    "out/plot.png",
+    "./out/plot.png",
+    "../shared/plot.png",
+    "out/my plot.png",
+    "資料/圖表 1.csv",
+    "/home/kt/out/plot.png",
+    "C:\\work\\out\\plot.png",
+    "c:/work/out/plot.png",
+    "~/out/plot.png",
+    "api/files.json",
+    "/apis/plot.png",
+    "/api/sessions/s1/artifacts/plot.png"
+  ],
+  "refused": [
+    "",
+    "   ",
+    "https://tracker.example/x.png",
+    "HTTP://tracker.example/x.png",
+    "//tracker.example/x.png",
+    "/\\tracker.example/x.png",
+    "\\\\server\\share\\x.png",
+    "\\/server/share/x.png",
+    " \\\\server\\share\\x.png",
+    "\\\\?\\C:\\secret.png",
+    "file:///C:/secret.png",
+    "file://server/share/x.png",
+    "javascript:alert(1)",
+    "blob:http://localhost/1",
+    "C:secret.png",
+    "/api/files/raw?path=C:/secret.png",
+    "/API/files/raw?path=C:/secret.png",
+    "/api/sessions/s1/artifacts/",
+    "/api/sessions/s1/history",
+    "/api",
+    "out/a\nb.png",
+    "out/a\u0000.png"
+  ]
+}

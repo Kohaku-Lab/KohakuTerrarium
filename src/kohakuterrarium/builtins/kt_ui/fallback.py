@@ -71,6 +71,8 @@ def format_cell(value: Any, column: Any) -> str:
 
 
 def _table(node: dict, scope: dict[str, Any]) -> list[str]:
+    if "src" in node:
+        return [f"[table from {_text(node['src'], scope)}]"]
     columns = _value(node.get("columns"), scope)
     rows = _value(node.get("rows"), scope)
     if not isinstance(columns, list) or not isinstance(rows, list):
@@ -107,6 +109,9 @@ def _chart(node: dict, scope: dict[str, Any]) -> list[str]:
             node.get("max", 100), scope
         )
         lines.append(f"range: {to_display(low)}-{to_display(high)}")
+    if "src" in node:
+        lines.append(f"data: {_text(node['src'], scope)}")
+        return lines
     labels = _value(node.get("labels"), scope)
     series = _value(node.get("series"), scope)
     if isinstance(labels, list) and labels:

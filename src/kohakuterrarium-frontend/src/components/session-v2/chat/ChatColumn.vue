@@ -37,6 +37,7 @@ import { useBottomFootprint } from "@/components/session-v2/chat/useBottomFootpr
 import { useComposerSend } from "@/components/session-v2/chat/useComposerSend"
 import { useFileDropHint } from "@/components/session-v2/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/components/session-v2/chat/useTranscriptViewport"
+import { SenderFiles, provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktopFileDrop"
@@ -63,6 +64,7 @@ const { t: it } = useI18n()
 const t = useV2T()
 const tabKey = computed(() => chat.activeTab || null)
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
+provideConversationFiles(ctx, () => tabKey.value)
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
@@ -149,15 +151,20 @@ async function loadHistoryDetail(key) {
   }
 }
 
+const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)
+
 function renderMessage(message, context) {
-  const row = h(ChatMessage, {
+  const row = withSenderFiles(
     message,
-    prevMessage: context.previousMessage,
-    isFirst: context.isFirst,
-    messageIdx: context.absoluteIndex,
-    isLastAssistant: context.isLastAssistant,
-    tabId: tabKey.value,
-  })
+    h(ChatMessage, {
+      message,
+      prevMessage: context.previousMessage,
+      isFirst: context.isFirst,
+      messageIdx: context.absoluteIndex,
+      isLastAssistant: context.isLastAssistant,
+      tabId: tabKey.value,
+    }),
+  )
   const details = message._historyDetails || []
   if (!details.length) return row
   return h("div", { class: "flex flex-col" }, [

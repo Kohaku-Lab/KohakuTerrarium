@@ -23,6 +23,7 @@ export const WIDGETS = {
 /** Side view contents beside the chat column. `widget` hosts a pinned widget. */
 export const SIDES = {
   canvas: lazy(() => import("../side/CanvasSide.vue")),
+  file: lazy(() => import("../side/FileSide.vue")),
   subagent: lazy(() => import("../side/SubagentSide.vue")),
   peek: lazy(() => import("../side/ConversationPeekSide.vue")),
   drive: lazy(() => import("../side/DriveDetailSide.vue")),

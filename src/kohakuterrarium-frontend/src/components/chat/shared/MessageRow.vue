@@ -412,7 +412,7 @@ function sendUiMessage(text) {
 }
 
 function openUiInCanvas({ source, title }) {
-  canvasStore.pinUi?.({ source, title })
+  canvasStore.pinUi?.({ source, title, tab: messageTab.value })
 }
 
 const showSenderHeader = computed(() => {

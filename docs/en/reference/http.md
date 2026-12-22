@@ -697,9 +697,24 @@ medium is left out, and one that has not answered yet is still listed. With
 
 Read a text file.
 
-- Query params: `path` (required).
+- Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
 - Errors: binary files, permission denied → `400`; missing → `404`.
+
+With `session` and `creature` the read is confined to that creature: `path` may
+be relative to its working directory, or be an artifact URL of its session, and
+anything outside (through `..`, links, network shares or URLs) is refused. The
+creature is looked up in the requesting user's own engine. Errors then carry
+`{"code", "detail"}`: `outside`, `denied` → `403`; `missing`, `not_running` →
+`404`; `remote` (the creature runs on another machine) → `409`; `too_large`
+(over 2 MB) → `413`; `binary` → `415`; `invalid`, `directory` → `400`.
+
+### `GET /api/files/raw`
+
+A file's bytes with its media type. Same query params, confinement and errors as
+`GET /api/files/read`, with a 32 MB limit when confined. Responses carry
+`X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
+`Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
 
 ### `POST /api/files/write`
 
