@@ -6,6 +6,10 @@
   margin: 0.5rem 0;
   background: var(--color-card, rgba(160, 160, 160, 0.04));
 }
+/* The rows space their buttons with a gap; a wrapped button starts at the left edge. */
+.ui-event-card .el-button + .el-button {
+  margin-left: 0;
+}
 .ui-event-card.ui-event-done {
   opacity: 0.55;
 }
