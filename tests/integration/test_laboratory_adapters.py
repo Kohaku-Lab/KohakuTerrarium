@@ -827,16 +827,26 @@ class TestTerrariumBroadcastAdapter:
         host = await _start_host(port=6)
         try:
             client = await _start_client("w-bcast", port=6)
+            # An unrelated session on this worker has a channel of the same name.
             engine = await (
-                TestTerrariumBuilder().with_creature("a").with_channel("chat").build()
+                TestTerrariumBuilder()
+                .with_creature("stranger")
+                .with_creature("a")
+                .with_separate_graphs()
+                .with_channel("chat")
+                .build()
             )
             adapter = TerrariumBroadcastAdapter(engine, client)
             peer_client = await _start_client("w-peer", port=6)
             peer_engine = Terrarium(session_dir=str(tmp_path / "w-peer-sess"))
             peer_adapter = TerrariumBroadcastAdapter(peer_engine, peer_client)
-            gid = engine.list_graphs()[0].graph_id
+            gid = engine.get_creature("a").graph_id
+            await engine.add_channel(gid, "chat")
             channel = engine._environments[gid].shared_channels.get("chat")
             probe = channel.subscribe("probe")
+            stranger = engine._environments[
+                engine.get_creature("stranger").graph_id
+            ].shared_channels.get("chat")
             try:
                 await _wait_joined(host, "w-bcast")
                 await _wait_joined(host, "w-peer")
@@ -846,32 +856,30 @@ class TestTerrariumBroadcastAdapter:
                 assert await call(host, "subscribe", where) == {"subscribed": True}
                 assert adapter.peers_for(gid, "chat") == {"_host"}
 
-                # inject replays a peer's message through the local channel.
+                # A message no local graph subscribed to is a typed not_found error.
                 message = {"sender": "remote-a", "content": "broadcast test"}
-                assert await call(host, "inject", {**where, "message": message}) == {
-                    "injected": True
+                resp = await call(host, "inject", {**where, "message": message})
+                assert resp["error"]["kind"] == "not_found"
+                assert channel.history == []
+
+                # proxy_subscribe makes the worker subscribe itself to a peer,
+                # which then records the worker (not the host) as its subscriber.
+                proxied = {**where, "peer": "w-peer", "target_graph_id": gid}
+                assert await call(host, "proxy_subscribe", proxied) == {
+                    "subscribed": True
                 }
+                assert adapter._my_subs == {(gid, "chat"): {"w-peer"}}
+                assert peer_adapter.peers_for(gid, "chat") == {"w-bcast"}
+
+                # The peer's send is replayed through the subscribed channel only.
+                await peer_adapter.forward_send(gid, "chat", message)
                 received = await probe.receive(timeout=2.0)
                 assert (received.sender, received.content) == (
                     "remote-a",
                     "broadcast test",
                 )
                 assert received._injected is True
-
-                # An unknown channel is a typed not_found error.
-                resp = await call(
-                    host, "inject", {**where, "channel": "ghost", "message": message}
-                )
-                assert resp["error"]["kind"] == "not_found"
-
-                # proxy_subscribe makes the worker subscribe itself to a peer,
-                # which then records the worker (not the host) as its subscriber.
-                proxied = {**where, "peer": "w-peer"}
-                assert await call(host, "proxy_subscribe", proxied) == {
-                    "subscribed": True
-                }
-                assert adapter._my_subs == {(gid, "chat"): {"w-peer"}}
-                assert peer_adapter.peers_for(gid, "chat") == {"w-bcast"}
+                assert stranger.history == []
 
                 assert await call(host, "proxy_unsubscribe", proxied) == {
                     "unsubscribed": True

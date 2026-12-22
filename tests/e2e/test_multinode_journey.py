@@ -3082,17 +3082,18 @@ async def _drive_journey(
     # === 30. user stops bravo; alpha keeps running ==============
     async with bugs.step("30 stop bravo, alpha continues"):
         rr = await asyncio.wait_for(
-            host.http.delete(f"/api/sessions/active/agents/{b_id}"),
+            host.http.post(f"/api/sessions/{graph_a}/creatures/{b_id}/stop"),
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "30 stop bravo 200/204",
-            rr.status_code in (200, 204),
+            "30 stop bravo 200",
+            rr.status_code == 200,
             f"{rr.status_code} {rr.text[:300]}",
         )
+        frames = []
         try:
             async with host.api_ws(chat_url_a) as ws:
-                text, _ = await asyncio.wait_for(
+                text, frames = await asyncio.wait_for(
                     _drain_chat(ws, "alpha after bravo gone"),
                     timeout=OP_TIMEOUT * 2,
                 )
@@ -3107,6 +3108,13 @@ async def _drive_journey(
             bool(text) and "ERROR:" not in text,
             f"reply={text!r}",
         )
+        # Other sessions live on the same workers; none of them may answer here.
+        sources = {f.get("source") for f in frames if f.get("type") == "text"}
+        bugs.check(
+            "30 only alpha answers alpha's message",
+            sources == {"alpha"},
+            f"sources={sources!r}",
+        )
 
     # === 31. user closes the session, then resumes it via /sessions ==
     async with bugs.step("31 close alpha session"):
@@ -3118,9 +3126,29 @@ async def _drive_journey(
         )
         bugs.check(
             "31 close alpha session returns 200/204",
-            dd.status_code in (200, 204, 404),
+            dd.status_code in (200, 204),
             f"{dd.status_code} {dd.text[:300]}",
         )
+        # Bravo belonged to the same cluster, so it closed with alpha.
+        rr = await asyncio.wait_for(
+            host.http.delete(f"/api/sessions/active/agents/{b_id}"),
+            timeout=OP_TIMEOUT,
+        )
+        bugs.check(
+            "31 bravo closed with alpha",
+            rr.status_code == 404,
+            f"{rr.status_code} {rr.text[:300]}",
+        )
+        for label, url in (("alpha", chat_url_a), ("bravo", chat_url_b)):
+            async with host.api_ws(url) as ws:
+                text, _ = await asyncio.wait_for(
+                    _drain_chat(ws, f"to closed {label}"), timeout=OP_TIMEOUT
+                )
+            bugs.check(
+                f"31 a message to closed {label} gets a clear error",
+                text.startswith("<ERROR:creature") and "not found" in text,
+                f"reply={text!r}",
+            )
 
     # === 32. saved-sessions list + persistence viewer + resume + fork ===
     # This is the persistence layer's user surface: the "Saved" tab in
@@ -3315,8 +3343,8 @@ async def _drive_journey(
             )
             # Behavior: _cluster_links repopulated post-resume — the
             # cluster is a cluster again, not two singletons. Pre-CF-6
-            # this was always 0 after a close/resume cycle. Links of closed
-            # sessions stay in the set, so look for the resumed pair itself.
+            # this was always 0 after a close/resume cycle. Other clusters have
+            # links too, so look for the resumed pair itself.
             links = get_service()._cluster_links
             bugs.check(
                 "CF-6: _cluster_links repopulated after cluster resume",
@@ -3324,7 +3352,7 @@ async def _drive_journey(
                 f"cluster_members={cm!r} links={links!r}",
             )
             # The conversation is back on its worker after two closes and
-            # resumes: the last message alpha got before step 30 is there once.
+            # resumes: the last message alpha got before step 31 is there once.
             resumed_sid = body["session"]["session_id"]
             rh = await asyncio.wait_for(
                 host.http.get(
@@ -3336,6 +3364,7 @@ async def _drive_journey(
             messages = rh.json().get("messages", []) if rh.status_code == 200 else []
             bugs.check(
                 "CF-6: alpha's conversation survives close and cluster resume",
-                [m.get("content") for m in messages].count("please remove bravo") == 1,
+                [m.get("content") for m in messages].count("alpha after bravo gone")
+                == 1,
                 f"{rh.status_code} {rh.text[:400]}",
             )
