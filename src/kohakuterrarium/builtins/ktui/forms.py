@@ -116,8 +116,6 @@ class Forms:
             self._open = None
             shell.chrome.restore_document()
             doc.remove()
-            if shell.composer is not None:
-                shell.composer.focus()
             shell.refresh()
 
     def handle(self, ev: Event) -> bool:

@@ -27,6 +27,8 @@ class KeyState:
     waiting: int = 0
     queued: int = 0
     active: int = 0
+    # what the keys of the shown page do with the entry its list is on (``WorkPage.can``)
+    can: frozenset[str] = frozenset()
 
     @property
     def typing(self) -> bool:

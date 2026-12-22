@@ -27,7 +27,7 @@ def test_the_wait_ends_by_time_by_a_key_and_by_another_creature():
     assert escape(KeyState(working="lead"), arm, SECONDS + 0.2) == "arm"
 
 
-@pytest.mark.parametrize("page", ["graph", "status", "debug", "settings"])
+@pytest.mark.parametrize("page", ["graph", "work", "debug", "settings"])
 def test_esc_on_a_page_never_stops(page):
     arm, state = Arm(), KeyState(page=page, opened=True, working="coder")
     assert [escape(state, arm, t / 10) for t in range(5)] == ["back"] * 5

@@ -162,6 +162,16 @@ def board_detail(trace: Trace, creature: str) -> str:
     return f"{creature} · {state} · {len(trace.steps)} calls · {duration(trace.took())}"
 
 
+def step_props(step: Step) -> dict:
+    """One call as the properties of its cell."""
+    return {
+        "title": step.tool,
+        "detail": " · ".join(p for p in (step.detail, step.summary) if p) or None,
+        "status": step.status,
+        "tone": "tool",
+    }
+
+
 def trace_body(trace: Trace, batch_size: int) -> Stack:
     """Task, tool calls, result and stats: the content of the trace view."""
     parts: list = [
@@ -173,16 +183,7 @@ def trace_body(trace: Trace, batch_size: int) -> Stack:
         )
     ]
     if trace.steps:
-        calls = [
-            Cell(
-                role="tool",
-                title=step.tool,
-                detail=" · ".join(p for p in (step.detail, step.summary) if p) or None,
-                status=step.status,
-                tone="tool",
-            )
-            for step in trace.steps
-        ]
+        calls = [Cell(role="tool", **step_props(step)) for step in trace.steps]
         if batch_size > 0:
             parts.append(
                 Cell(role="tool", batch=batch_size, title=BATCH_TITLE, children=calls)

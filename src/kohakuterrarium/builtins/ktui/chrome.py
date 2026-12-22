@@ -1,6 +1,6 @@
 """Full-screen chrome, after the web's v2 session view.
 
-* **Pages** (the tab strip on top): Chat · Graph · Status · Debug · Settings. Chat is the
+* **Pages** (the tab strip on top): Chat · Graph · Work · Debug · Settings. Chat is the
   conversation; the others are whole pages (``pages/``).
 * **Conversation rail** (left, Chat only): agents, then channels, each with a status mark and
   an unread count. Picking one shows its conversation; a channel's chat sends as ``human``.
@@ -18,10 +18,10 @@ from kohakutui.ui import Card, Node, Pane, TabStrip, Tree
 import kohakuterrarium.builtins.ktui.chrome_data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
-from kohakuterrarium.builtins.ktui.keys.stack import CHAT, SIDE, Place, Stack
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, SIDE, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
-from kohakuterrarium.builtins.ktui.pages.status import status_action
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
+from kohakuterrarium.builtins.ktui.pages.work.work import WORK
 from kohakuterrarium.builtins.ktui.side import Side
 
 if TYPE_CHECKING:
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 PAGE_TABS = (
     ("chat", "Chat"),
     ("graph", "Graph"),
-    ("status", "Status"),
+    (WORK, "Work"),
     ("debug", "Debug"),
     ("settings", "Settings"),
 )
@@ -134,7 +134,9 @@ class Chrome:
         unread = sum(e.view.unread for e in self.shell.entries.values())
         unread += sum(c.unread for c in self.channels.values())
         warnings = self.logs.unseen
+        running = sum(len(e.view.jobs) for e in self.shell.entries.values())
         badges = {
+            WORK: str(running) if running and self.page != WORK else None,
             "chat": str(unread) if unread and self.page != "chat" else None,
             "debug": str(warnings) if warnings and self.page != "debug" else None,
         }
@@ -224,6 +226,8 @@ class Chrome:
         """Takes the chrome's own events: pane resizes, rail, page tabs, panel and page lists."""
         if ev.kind == "pane":
             return self._pane(ev)
+        if self._strayed(ev):
+            return True
         if ev.kind == "select":
             self.shell.palette.close(refocus=False)
         if self.tabs is not None and ev.id == self.tabs.id:
@@ -233,6 +237,10 @@ class Chrome:
         if self.tree is not None and ev.id == self.tree.id:
             if ev.kind == "select":
                 self.open(str(ev.value or ""))
+            return True
+        if self.pages.work.frame.is_list(ev.id):
+            if ev.kind == "select":
+                self.pages.work.picked(str(ev.value or ""))
             return True
         if ev.id in self.side.lists() or ev.id in self.pages.trees():
             if ev.kind == "select":
@@ -246,6 +254,17 @@ class Chrome:
                     self.shell.spawn(self.shell.settings.apply(name, value))
             return True
         return False
+
+    def _strayed(self, ev: Event) -> bool:
+        """KohakuTUI gives letters no control of a page takes to the hidden input box: they are
+        dropped, and the page has the keys again."""
+        composer = self.shell.composer
+        if composer is None or ev.id != composer.id or self.page == CHAT:
+            return False
+        if ev.kind in ("change", "submit"):
+            self.shell.composing.restore()
+            self.pages.focus()
+        return True
 
     def _pane(self, ev: Event) -> bool:
         for name, node in (("rail", self.rail), ("side", self.side_pane)):
@@ -264,7 +283,9 @@ class Chrome:
         shell = self.shell
         kind, _, rest = value.partition(":")
         match kind:
-            case "job" | "trace" | "art" | "drive" if shell.mode == "fullscreen":
+            case "job" | "trace" | "drive" | "ask" if shell.mode == "fullscreen":
+                self.go(Place(page=WORK, area=DETAIL, item=value))
+            case "art":
                 self.go(Place(area=SIDE, item=value))
             case "job":
                 cid, _, job_id = rest.partition(":")
@@ -273,11 +294,9 @@ class Chrome:
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.trace(cid, job_id))
             case "side":
-                self.side.act(rest)
+                self.back()
             case "graph":
                 shell.spawn(self.graph.act(rest))
-            case "st":
-                shell.spawn(status_action(shell, rest))
             case "set":
                 shell.spawn(self._session_setting(rest))
             case "creature" | "channel":
@@ -313,7 +332,7 @@ class Chrome:
     def place(self) -> Place:
         """Where the user is: a page, or the conversation with a detail beside it."""
         if self.page != CHAT:
-            return Place(page=self.page)
+            return self.pages.place()
         folded = self._saved("side")["collapsed"]
         if self.shell.mode != "fullscreen" or self.side.detail is None or folded:
             return Place()
@@ -340,7 +359,7 @@ class Chrome:
     def _go(self, place: Place) -> None:
         """Shows ``place`` over the current conversation."""
         if place.page != CHAT:
-            self._show_page(place.page)
+            self._show_page(place)
             return
         if place.item:
             self.side.open(place.item)
@@ -351,20 +370,23 @@ class Chrome:
         self._show_chat()
         self.refresh()
 
-    def _show_page(self, page: str) -> None:
+    def _show_page(self, place: Place) -> None:
         shell = self.shell
         values = [v for v, _ in PAGE_TABS]
-        self.page = page
+        self.page = place.page
         self._panes(hidden=True)
         # a page has no chat input (as the web's tabs): the input and its row hide
         self._chat_input(False)
-        # a page opens at its top; Debug follows its newest lines like a chat
-        shell.app.show_document(self.pages.doc(page), top=page != "debug")
-        self.tabs.update(active=values.index(page))
-        first = self.pages.sections[page].first()
-        if first is not None:
-            first.focus()
+        self.pages.show(place)
+        self.tabs.update(active=values.index(place.page))
         shell.refresh()
+
+    def reads(self, item: str) -> bool:
+        """The Work page shows ``item`` with all it says."""
+        return self.page == WORK and self.pages.work.reads(item)
+
+    def resized(self) -> None:
+        self.pages.work.resized()
 
     def to_chat(self) -> None:
         """The current conversation, as the place esc goes no further back from."""
@@ -376,23 +398,26 @@ class Chrome:
         if self.page == CHAT:
             return
         self.page = CHAT
-        self.pages.shown = None
         self._panes(hidden=False)
         self._chat_input(True)
         if self.tabs is not None:
             self.tabs.update(active=0)
         doc = self.channel.doc if self.channel else self.shell.focused.view.doc
         self.shell.app.show_document(doc)
+        self.pages.hide()
         self.shell.refresh()
 
     def restore_document(self) -> None:
-        """Shows what the current page shows again (after a form drawn in its place)."""
+        """Shows what the current page shows again (after a form drawn in its place), with the
+        keys where they start."""
         shell = self.shell
-        if self.page == "chat":
+        if self.page == CHAT:
             doc = self.channel.doc if self.channel else shell.focused.view.doc
             shell.app.show_document(doc)
+            if shell.composer is not None:
+                shell.composer.focus()
         else:
-            shell.app.show_document(self.pages.doc(self.page))
+            self.pages.restore()
 
     def cover_input(self, covered: bool) -> None:
         """The palette takes the input box's place, and gives it back."""

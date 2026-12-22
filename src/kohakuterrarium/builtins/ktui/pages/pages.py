@@ -1,46 +1,87 @@
-"""Full-screen pages beside Chat, as the web's session tabs: Graph, Status, Debug and
-Settings. Each is a kohakutui document shown where the chat is, kept up to date while shown.
+"""Full-screen pages beside Chat: Graph, Work, Debug and Settings. Each is a kohakutui
+document shown where the chat is, kept up to date while shown.
 
 * **Graph**: the focused graph as a tree (enter on a creature or channel opens its chat),
   and its edits: add a creature or a channel, connect or disconnect a channel.
-* **Status** (``status.py``): Session, Usage, context bars, Health, then Agents,
-  Channels, Drives and Jobs whose entries act (open, switch model, stop / start, details).
+* **Work** (``work/``): a list of what waits for the user, runs, is planned (goals) and is
+  finished, then the creatures and totals; the entry the list is on is shown beside it.
 * **Debug** (``debug/``): logs, recorded events, the system prompt, the tool trace.
 * **Settings**: the session sections (``settings/``: model per creature, modules,
   workspace, triggers, cost, extensions, env), then ktui's display choices as fields (←/→
   change, applied at once), models, API keys, providers and MCP servers.
 """
 
-import time
 from typing import TYPE_CHECKING
 
 from kohakutui.ui import Node
 
 import kohakuterrarium.builtins.ktui.chrome_data as data
 from kohakuterrarium.builtins.ktui.graph_edit import GRAPH_ACTIONS
+from kohakuterrarium.builtins.ktui.keys.stack import Place
 from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.builtins.ktui.pages.debug.debug import DebugPage
 from kohakuterrarium.builtins.ktui.pages.settings.session import SessionSettings
-from kohakuterrarium.builtins.ktui.pages.status import status_sections
 from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
+from kohakuterrarium.builtins.ktui.pages.work.work import WORK, WorkPage
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
-
-PAGES = ("graph", "status", "debug", "settings")
 
 
 class Pages:
     def __init__(self, shell: "KtuiShell", drives: data.Drives, logs: LogTail):
         self.shell = shell
-        self.drives = drives
+        self.work = WorkPage(shell, drives)
         self.logs = logs
         self.debug = DebugPage(shell, logs)
         self.session = SessionSettings(shell)
         self.docs: dict[str, Node] = {}
         self.sections: dict[str, Sections] = {}
         self.shown: str | None = None
-        self.started = time.monotonic()
+
+    def show(self, place: Place) -> None:
+        """Puts the page of ``place`` where the conversation is, its first control with the
+        keys."""
+        app, page = self.shell.app, place.page
+        if page == WORK:
+            self.shown = WORK
+            self.work.show(place)
+            return
+        # a page opens at its top; Debug follows its newest lines like a chat
+        app.show_document(self.doc(page), top=page != "debug")
+        self.work.hide()
+        self.focus()
+
+    def hide(self) -> None:
+        """The conversation is shown again."""
+        self.shown = None
+        self.work.hide()
+
+    def restore(self) -> None:
+        """The shown page's document again, after a form in its place."""
+        if self.shown == WORK:
+            self.work.resized()
+        elif self.shown is not None:
+            self.shell.app.show_document(self.doc(self.shown))
+        self.focus()
+
+    def focus(self) -> None:
+        if self.shown == WORK:
+            self.work.frame.focus()
+        elif self.shown is not None:
+            first = self.sections[self.shown].first()
+            if first is not None:
+                first.focus()
+
+    def beside(self, columns: int) -> int:
+        """The columns of ``columns`` a list beside the shown page takes."""
+        return self.work.frame.beside(columns) if self.shown == WORK else 0
+
+    def can(self) -> frozenset[str]:
+        return self.work.can() if self.shown == WORK else frozenset()
+
+    def place(self) -> Place:
+        return self.work.place() if self.shown == WORK else Place(page=self.shown)
 
     def doc(self, page: str) -> Node:
         """The page's document, made and filled the first time it is asked for."""
@@ -60,6 +101,9 @@ class Pages:
     def refresh(self, force: bool = False) -> None:
         """Redraws the shown page (only what changed)."""
         page = self.shown
+        if page == WORK:
+            self.work.refresh()
+            return
         if page is None or page not in self.sections:
             return
         if page == "debug" and not force and not self.debug.changed():
@@ -102,9 +146,6 @@ class Pages:
                     ("tree", "Graph", "tree", tree),
                     ("hint", None, "text", hint),
                 ]
-            case "status":
-                self.drives.poll(lambda: self.refresh())
-                return status_sections(shell, self.drives, self.started)
             case "settings":
                 return self._settings()
             case "debug":

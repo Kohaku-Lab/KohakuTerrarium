@@ -298,8 +298,7 @@ class Palette:
         what, _, which = entry.action.partition(":")
         match what:
             case "waiting":
-                items = shell.interactions.items
-                shell.interactions.open(next((p for p in items if p.id == which), None))
+                shell.interactions.open(shell.interactions.find(which))
             case "creature" | "channel":
                 shell.chrome.open(entry.action)
             case "job" | "trace":

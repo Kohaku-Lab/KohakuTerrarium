@@ -12,6 +12,8 @@ Consecutive tool calls are batched like the web's tool batch (see ``runs.py``); 
 calls are batched inside its cell the same way.
 """
 
+import time
+from collections import deque
 from collections.abc import Callable
 from typing import Any
 
@@ -46,6 +48,9 @@ from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 
+# finished tool calls kept for the Work page: those that ran in the background or this long
+KEEP_FINISHED = 40
+WORTH_LISTING = 1.0
 STATUS_LABEL = "kohakUwUing"
 UNREAD_KINDS = {
     "user_message",
@@ -85,6 +90,8 @@ class CreatureView(SubagentCells, NoticeCells):
         self.batch_size = batch_size
         self.usage = Usage()
         self.jobs: dict[str, Job] = {}
+        # tool calls that took a while, newest last
+        self.finished: deque[Job] = deque(maxlen=KEEP_FINISHED)
         self.traces = Traces()
         self.processing = False
         self.focused = focused
@@ -123,6 +130,22 @@ class CreatureView(SubagentCells, NoticeCells):
         self._turn: int | None = None
         # turn → (version shown, versions) when a turn has several (edits, retries)
         self.versions: dict[int, tuple[int, int]] = {}
+
+    # -- jobs -----------------------------------------------------------
+
+    def job(self, job_id: str) -> Job | None:
+        """Running or finished."""
+        found = self.jobs.get(job_id)
+        return found or next((j for j in self.finished if j.job_id == job_id), None)
+
+    def end_job(self, job_id: str, status: str, output: str = "") -> Job | None:
+        """A job is over; None when it was not running."""
+        job = self.jobs.pop(job_id, None)
+        if job is not None:
+            job.ended, job.status, job.output = time.monotonic(), status, output
+            if job.kind == "tool" and (job.background or job.took() >= WORTH_LISTING):
+                self.finished.append(job)
+        return job
 
     # -- dispatch -------------------------------------------------------
 

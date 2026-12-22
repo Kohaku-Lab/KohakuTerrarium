@@ -33,6 +33,11 @@ def test_a_cut_text_says_so_and_a_whole_one_does_not():
     assert "…" not in row(entry, "0", 80)["detail"]
 
 
+def test_a_very_long_name_is_cut_before_the_kind_goes():
+    item = row(Entry("Keep p99 under 20 ms " * 3, "", "active"), "0", 50)
+    assert item["label"].endswith("…") and item["detail"].endswith("active")
+
+
 def test_short_of_room_the_name_stays():
     item = row(Entry("a-very-long-model-name", "openai", "model for coder"), "0", 30)
     assert item["label"] == "a-very-long-model-name"

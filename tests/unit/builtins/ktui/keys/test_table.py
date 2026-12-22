@@ -7,12 +7,14 @@ import pytest
 
 import kohakuterrarium.builtins.ktui as ktui
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
+from kohakuterrarium.builtins.ktui.keys.state import KeyState
 from kohakuterrarium.builtins.ktui.keys.table import (
     FULL_SCREEN,
     KEYS,
     bindings,
     grouped,
     markdown,
+    page_bindings,
 )
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
@@ -32,6 +34,9 @@ class _App:
         assert chord not in self.bound, chord
         self.bound[chord] = action
 
+    def unbind(self, chord):
+        del self.bound[chord]
+
     def add(self, spec, index=None):
         return self
 
@@ -42,7 +47,30 @@ class _App:
 def test_what_is_bound_is_the_table():
     app = _App()
     KtuiShell(None, "a", KtuiConfig(), app=app).keys.build()
-    assert app.bound == {c: a for key in KEYS for c, a in key.binds} == bindings()
+    everywhere = {c: a for key in KEYS if not key.page for c, a in key.binds}
+    assert app.bound == everywhere == bindings()
+
+
+def test_a_letter_is_bound_only_while_its_page_has_the_keys():
+    """Bound anywhere else it would be taken from what is typed."""
+    app = _App()
+    keys = KtuiShell(None, "a", KtuiConfig(), app=app).keys
+    letters = {c for key in KEYS if key.page for c, _ in key.binds}
+    assert {"s", "b", "o", "n"} <= letters and not letters & bindings().keys()
+
+    def bound(**state):
+        keys._bind_passing(KeyState(**state))
+        return letters & app.bound.keys()
+
+    assert bound(page="work") == letters
+    for typing in (
+        {"dialog": True},
+        {"form": True},
+        {"picking": True, "covered": True},
+    ):
+        # the palette has the arrows too, for its own list
+        assert bound(page="work", **typing) <= {"up", "down"}, typing
+    assert not bound(page="chat") and not bound(page="settings")
 
 
 def test_nothing_else_binds_a_key():
@@ -57,6 +85,12 @@ def test_nothing_else_binds_a_key():
 def test_every_action_is_one_the_shell_knows(action):
     known = (SOURCE / "shell.py").read_text("utf-8")
     assert f'"{action}"' in known or action.startswith("page_")
+
+
+def test_every_action_of_the_work_page_is_one_it_knows():
+    known = (SOURCE / "pages/work/work.py").read_text("utf-8")
+    for action in page_bindings("work").values():
+        assert f'"{action.removeprefix("work_")}"' in known, action
 
 
 def test_inline_leaves_the_full_screen_keys_out():

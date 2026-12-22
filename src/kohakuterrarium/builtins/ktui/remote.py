@@ -23,6 +23,7 @@ import httpx
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
@@ -42,10 +43,6 @@ HISTORY_PAGES = 25
 MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 8.0, 15.0)
 POLL_SECONDS = 5.0
-
-
-class RemoteError(RuntimeError):
-    pass
 
 
 class RemoteSession(FrameDispatch):
@@ -104,7 +101,8 @@ class RemoteSession(FrameDispatch):
                 detail = response.json().get("detail")
             except Exception:
                 detail = response.text
-            raise RemoteError(f"{response.status_code}: {detail}")
+            code = response.status_code
+            raise RemoteError(f"{code}: {detail}", code)
         return response
 
     async def get(self, path: str, **params: Any) -> Any:
@@ -124,6 +122,9 @@ class RemoteSession(FrameDispatch):
 
     async def put(self, path: str, body: Any = None) -> Any:
         return await self._call("PUT", path, body)
+
+    async def patch(self, path: str, body: Any = None) -> Any:
+        return await self._call("PATCH", path, body)
 
     async def delete(self, path: str) -> Any:
         return await self._call("DELETE", path)

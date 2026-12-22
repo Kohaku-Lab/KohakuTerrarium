@@ -1,10 +1,10 @@
 """The board behind the active-items row (↓ from the input, ctrl+b, ``/agents``).
 
 A picker docked at the input with a section per kind: creatures, sub-agents (running and
-recently finished), jobs and approvals. Enter on a creature focuses it; on a sub-agent it opens
-its trace, which follows a running sub-agent live (``s`` stops it, ``e`` lists or groups its
-calls, esc goes back to the input); on a job, its Stop / Background card; on an approval, the
-approval itself.
+recently finished), jobs and approvals. Enter on a creature focuses it; on an approval it opens
+the approval. Full screen shows a sub-agent or a job on the Work page; inline docks it at the
+input: a trace that follows a running sub-agent live (``s`` stops it, ``e`` lists or groups its
+calls, esc goes back to the input), a job's Stop / Background card.
 """
 
 import shutil
@@ -59,13 +59,12 @@ class Board:
 
         kind, _, rest = str(choice).partition(":")
         match kind:
+            case "trace" | "job" if shell.mode == "fullscreen":
+                shell.chrome.choose(str(choice))
             case "creature":
                 shell.focus(rest)
             case "ask":
-                pending = next(
-                    (p for p in shell.interactions.items if p.id == rest), None
-                )
-                shell.interactions.open(pending)
+                shell.interactions.open(shell.interactions.find(rest))
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 await self.trace(cid, job_id)

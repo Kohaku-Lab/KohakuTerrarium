@@ -47,6 +47,16 @@ def test_a_page_and_a_dialog_name_their_own_keys():
     assert _line(form=True, waiting=2) == "tab next field   ←→ change|esc cancel"
 
 
+def test_the_work_page_names_what_its_entry_can():
+    work = {"page": "work", "opened": True}
+    job = _line(can=frozenset({"stop", "background", "scroll", "chat"}), **work)
+    assert job.startswith("↑↓ pick   s stop   b to background   o its chat")
+    goal = _line(can=frozenset({"menu", "pause", "edit"}), **work)
+    assert goal.startswith("↑↓ pick   enter actions   p pause   e edit")
+    assert "enter read" in _line(can=frozenset({"read"}), **work)
+    assert "stop" not in _line(can=frozenset({"stop"}), dialog=True, **work)
+
+
 def test_the_palette_names_its_keys_and_hides_the_others():
     covered = _line(picking=True, covered=True, chats=3, waiting=1, working="coder")
     assert covered == "↑↓ pick   enter open|esc close"

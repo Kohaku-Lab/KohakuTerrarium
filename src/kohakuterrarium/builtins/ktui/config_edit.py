@@ -33,10 +33,6 @@ from kohakuterrarium.studio.identity.api_keys import get_existing_key
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
-from kohakuterrarium.terrarium.drive.goal import build_goal_spec
-from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -123,7 +119,7 @@ class ConfigEdit:
                 case "mcp":
                     await self.mcp(name)
                 case "goal":
-                    await self.goal()
+                    await self.shell.chrome.pages.work.new_goal()
         except Exception as exc:
             logger.warning("ktui config edit failed", kind=kind, error=str(exc))
             self.shell.app.notify(f"{kind}: {one_line(str(exc), 90)}", "error")
@@ -450,46 +446,3 @@ class ConfigEdit:
         )
         save_servers(kept)
         shell.app.notify(f"MCP server {new} saved · new sessions use it", "success")
-
-    # -- goals ----------------------------------------------------------
-
-    async def goal(self) -> None:
-        shell = self.shell
-        if getattr(shell.engine, "drives", None) is None:
-            shell.app.notify("this session has no drive runtime", "warning")
-            return
-        remote = getattr(shell.engine, "remote_drives", None)
-        values = await shell.forms.ask(
-            f"New goal for {shell.focused.view.name}",
-            [
-                {
-                    "name": "objective",
-                    "label": "Objective",
-                    "hint": "what should be achieved",
-                }
-            ],
-        )
-        objective = (values or {}).get("objective", "").strip()
-        if not objective:
-            return
-        if remote is not None:
-            view = await remote.create_goal(objective, shell.focus_id)
-            shell.app.notify(f"goal created: {view.record.drive_id}", "success")
-            return
-        actor = ActorRef("user", "local")
-        graph_id = shell.focused.creature.graph_id
-        request = CreateDriveRequest(
-            kind="goal",
-            title=objective[:120],
-            scope_type="graph",
-            scope_id=graph_id or "",
-            owner=actor,
-            owner_scope="actor",
-            created_by=actor,
-            spec=build_goal_spec(objective),
-            assignee_creature_id=shell.focus_id,
-        )
-        view = await LocalTerrariumService(shell.engine).create_drive(
-            request, graph_id=graph_id, actor=actor, operator=True
-        )
-        shell.app.notify(f"goal created: {view.record.drive_id}", "success")

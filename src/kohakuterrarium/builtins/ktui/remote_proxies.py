@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteChannel,
     RemoteEvents,
@@ -336,6 +337,22 @@ class RemoteEngine:
     @property
     def remote_drives(self) -> RemoteDrives:
         return RemoteDrives(self.session)
+
+    async def remote_job_output(
+        self, cid: str, job_id: str, after: int | None
+    ) -> dict | None:
+        """``TerrariumService.job_output`` through the server's route."""
+        session = self.session
+        path = (
+            f"/api/sessions/{session.session_id}/creatures/{cid}/jobs/{job_id}/output"
+        )
+        query = {} if after is None else {"after": after}
+        try:
+            return await session.get(path, **query)
+        except RemoteError as exc:
+            if exc.status == 404:
+                return None
+            raise
 
     @property
     def remote_service(self) -> "RemoteModules":

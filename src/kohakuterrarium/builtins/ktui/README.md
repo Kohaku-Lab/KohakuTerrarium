@@ -17,19 +17,21 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `models.py` | `/model` picker items from KT presets, answers back to selectors |
 | `output.py` | `KtuiOutput`: a creature's default output; maps every KT output event to the view or the shell; reports the `kt.ui` renderer (not `kt.app`); `on_widget` takes kt.ui widgets and turns the legacy kinds back into their events |
 | `view.py` | `CreatureView`: one creature's document (a kohakutui document of its own), drawn focused or not; only the focused creature uses the live region |
-| `chrome.py` | `Chrome`: full screen after the web's v2 session view: the page tabs on top (Chat, Graph, Status, Debug, Settings), the conversation rail (agents, channels) and the side panel on the Chat page; panel sizes saved in `ktui.json`; alt+1…5, alt+r / alt+s, ctrl+pgup / ctrl+pgdn |
-| `chrome_data.py` | What the chrome shows, read from the shell: jobs, sub-agents, the graph, members, scratchpad, widgets, status rows, drives (read in the background) |
+| `chrome.py` | `Chrome`: full screen after the web's v2 session view: the page tabs on top (Chat, Graph, Work, Debug, Settings), the conversation rail (agents, channels) and the side panel on the Chat page; panel sizes saved in `ktui.json`; alt+1…5, alt+r / alt+s, ctrl+pgup / ctrl+pgdn |
+| `chrome_data.py` | What the chrome shows, read from the shell: jobs, sub-agents, the graph, members, scratchpad, widgets, drives (read in the background) |
 | `side.py` | `Side`: the Chat page's right panel, only the sections with content (members of the open channel, jobs, sub-agents, drives, canvas, widgets, scratchpad) |
 | `pages/sections.py` | `Sections`: the titled lists, figures and texts the pages and the side panel draw |
-| `pages/pages.py` | `Pages`: Graph, Status, Debug and Settings, each a document shown where the chat is |
-| `pages/status.py` | The Status page: Session, Usage, context bars, Health; Agents, Channels, Drives and Jobs with their actions |
+| `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
+| `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
+| `frame/widths.py` | Which widths have room for what |
+| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `facts`) |
 | `pages/debug/debug.py` | The Debug page: Logs (and an attached local server's log), Events, Prompt and Trace views |
 | `pages/settings/modules.py` | The Settings page's Modules: plugins and tools, switch on / off, options in a form (local or in a server) |
 | `pages/settings/session.py` | The Settings page's session sections: model per creature, modules, workspace, triggers, cost, extensions, env |
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
-| `side_detail.py` | Detail views in the side panel: a sub-agent's live trace, a job, a drive and its actions |
+| `side_detail.py` | A picture, video or sound drawn in the side panel |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |
-| `config_edit.py` | Providers, models, MCP servers and goals: add, edit, delete |
+| `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions (`/resume`, the launcher), `/rename`, `/export` |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
@@ -85,17 +87,26 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   scrollback are written under a `── name ──` divider. Creatures that join the focus creature's graph
   while ktui runs are attached; ones removed from the engine are let go.
 - **Full screen** (ctrl+t, or `renderer: fullscreen`), after the web's v2 session view:
-  page tabs across the top (Chat, Graph, Status, Debug, Settings; alt+1…5). The
+  page tabs across the top (Chat, Graph, Work, Debug, Settings; alt+1…5). The
   Chat page has the conversation rail on the left (agents with a status mark and unread
   count, then the graph's channels: picking one shows its conversation, a channel's sends
   as `human`) and a side panel on the right with only what has content (the channel's
-  members, jobs, sub-agents, drives, widgets, scratchpad). Graph, Status, Debug and Settings
+  members, jobs, sub-agents, drives, widgets, scratchpad). Graph, Work, Debug and Settings
   take the whole page (Settings: display choices as fields, ←/→ applies; models, keys,
   providers, MCP below). A click on a panel's title collapses it, a click on its strip opens
   it; drag a divider to resize; alt+r / alt+s toggle the rail / side panel, ctrl+pgup
   / ctrl+pgdn step through the conversations, F6 moves the keys between the chat, the tabs,
   the panels and the input (a click on the input or esc gives it the keys back). The input,
   the spinner row and notices sit in the chat column. Panel sizes are remembered.
+- **Work** (alt+3): a list of what waits for an answer, what runs, the goals, what is finished
+  (sub-agents, and calls that ran in the background or a second and longer), then the creatures
+  and the session's totals. It opens on the first that needs you, else the first that runs;
+  ↑↓ move and the entry is shown beside the list: a question with everything it says, a call's
+  command and output, a sub-agent's trace, a goal's progress. Output follows its newest line
+  until you scroll up. A command whose output is not readable while it runs (in a sandbox, for
+  one) says "output appears when it ends". Below 100 columns the list and the entry take turns:
+  enter goes in, esc comes out. A job, sub-agent or goal chosen in the side panel, the board or
+  the palette opens here, and esc returns to where it was chosen.
 - **Scrollback**: inline, the conversation is the terminal's scrollback. Going inline (ctrl+t,
   `/renderer`, another creature) writes only the last `CATCH_UP_CELLS` cells scrollback lacks,
   under an "older turns not shown" mark: `/older` draws them, `/export` saves them all. Leaving
@@ -195,7 +206,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F2` | open what waits above the input |
 | `alt+j` | show the next one waiting |
 | **Full screen** | |
-| `alt+1 … 5` | Chat, Graph, Status, Debug, Settings |
+| `alt+1 … 5` | Chat, Graph, Work, Debug, Settings |
 | `ctrl+↑` | pick a message, then its keys are on the last row |
 | `ctrl+f` | find in the conversation |
 | `ctrl+home end` | top, bottom of the conversation |
@@ -204,6 +215,15 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `F6` | next area |
 | `alt+←→` | width of the panel with the keys |
 | `drag` | select and copy text (shift+drag: the terminal's way) |
+| **On the Work page** | |
+| `s` | stop the call, the sub-agent or the creature's turn |
+| `b` | let the call run in the background |
+| `p` | pause or resume the goal |
+| `e` | edit the goal |
+| `o` | open the creature's conversation |
+| `n` | a new goal |
+| `↑ ↓` | the entry above, below; it is shown beside the list |
+| `pgup pgdn` | scroll what is shown (ctrl+end: its end) |
 
 ## Dependencies
 

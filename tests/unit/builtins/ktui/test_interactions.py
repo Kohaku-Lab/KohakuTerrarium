@@ -56,6 +56,19 @@ class _Shell:
     def to_chat(self) -> None:
         pass
 
+    # what the Work page shows, and what it was sent to
+    reading = ""
+    chosen = ""
+
+    def reads(self, item: str) -> bool:
+        return self.reading == item
+
+    def beside_chat(self, columns: int) -> int:
+        return 0
+
+    def choose(self, item: str) -> None:
+        self.chosen = item
+
 
 @pytest.fixture
 async def shell(monkeypatch):
@@ -171,6 +184,25 @@ async def test_a_long_one_says_what_is_hidden_and_shows_all_of_it(shell):
     # still open, back on the declining answer
     await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
     assert router.replies == []
+
+
+async def test_full_screen_shows_a_long_one_whole_on_the_work_page(shell):
+    shell.mode = "fullscreen"
+    router = _ask(shell, "a", detail="\n".join(f"step {i}" for i in range(60)))
+    await _until(lambda: "more lines" in _screen(shell), "the notice")
+    shell.interactions.open_current()
+    await _until(lambda: "Show all of it" in _screen(shell), "the row")
+    shell.app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
+    await _until(lambda: shell.chosen == "ask:a", "the page")
+    assert not shell.view.rendered and router.replies == [], "nothing answered"
+    # shown there, it is not announced a second time
+    shell.reading = "ask:a"
+    shell.interactions.redraw()
+    await _until(lambda: "Allow a?" not in _screen(shell), "no notice")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "answered from there")
+    assert "Show all of it" not in _screen(shell)
+    shell.app.inject({"key": "esc"})
 
 
 async def test_a_timeout_removes_it_and_a_late_reply_says_so(shell):

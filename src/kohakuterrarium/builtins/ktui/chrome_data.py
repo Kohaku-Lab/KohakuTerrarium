@@ -10,9 +10,9 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
     status_label,
 )
 from kohakuterrarium.builtins.ktui.channels import open_channels
-from kohakuterrarium.builtins.ktui.format import duration, one_line, tokens
+from kohakuterrarium.builtins.ktui.format import duration, one_line
 from kohakuterrarium.builtins.ktui.remote_drives import drive_service
-from kohakuterrarium.builtins.ktui.trace import board_detail, board_label
+from kohakuterrarium.builtins.ktui.trace import board_label
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.utils.logging import get_logger
 
@@ -91,19 +91,6 @@ def running_subagents(shell: "KtuiShell") -> int:
         for t in e.view.traces.items.values()
         if t.running
     )
-
-
-def subagent_rows(shell: "KtuiShell") -> list[dict]:
-    rows = []
-    for _, entry in shell.entries.items():
-        for trace in reversed(list(entry.view.traces.items.values())):
-            rows.append(
-                {
-                    "agent": trace.name,
-                    "state": board_detail(trace, entry.view.name),
-                }
-            )
-    return rows
 
 
 def members(shell: "KtuiShell", channel: str) -> list[dict]:
@@ -208,78 +195,6 @@ def widgets(shell: "KtuiShell") -> list[dict]:
     return out
 
 
-def status_fields(shell: "KtuiShell") -> list[dict]:
-    """The focused creature's figures."""
-    entry = shell.focused
-    view = entry.view
-    usage = view.usage
-    pct = usage.context_pct()
-    context = f"{pct}% of {tokens(usage.max_context)}" if pct is not None else "—"
-    rows = [
-        ("creature", view.name),
-        ("model", usage.model or "?"),
-        ("state", "running" if shell.is_busy(entry) else "idle"),
-        ("context", context),
-        ("tokens in", f"{tokens(usage.tokens_in)} (cache {tokens(usage.cached)})"),
-        ("tokens out", tokens(usage.tokens_out)),
-        ("queued", str(view.queued_count)),
-    ]
-    return [{"label": k, "value": v} for k, v in rows]
-
-
-def agent_rows(shell: "KtuiShell") -> list[dict]:
-    rows = []
-    for _, entry in shell.entries.items():
-        view, usage = entry.view, entry.view.usage
-        pct = usage.context_pct()
-        rows.append(
-            {
-                "agent": view.name,
-                "state": "running" if shell.is_busy(entry) else "idle",
-                "model": one_line(usage.model or "?", 32),
-                "context": f"{pct}%" if pct is not None else "—",
-                "in": tokens(usage.tokens_in),
-                "out": tokens(usage.tokens_out),
-                "unread": str(view.unread or ""),
-            }
-        )
-    return rows
-
-
-def channel_rows(shell: "KtuiShell") -> list[dict]:
-    graph = graph_of(shell)
-    if graph is None:
-        return []
-    rows = []
-    for name in open_channels(graph):
-        who = members(shell, name)
-        rows.append(
-            {
-                "channel": f"#{name}",
-                "members": ", ".join(m["label"] for m in who) or "—",
-                "about": one_line(graph.channels[name].description or "", 40),
-            }
-        )
-    return rows
-
-
-def job_rows(shell: "KtuiShell") -> list[dict]:
-    now = time.monotonic()
-    rows = []
-    for _, entry in shell.entries.items():
-        for job in entry.view.jobs.values():
-            rows.append(
-                {
-                    "job": job.name,
-                    "kind": job.kind,
-                    "where": "background" if job.background else "foreground",
-                    "agent": entry.view.name,
-                    "time": duration(now - job.started),
-                }
-            )
-    return rows
-
-
 class Drives:
     """The focused graph's drives, read from the service in the background (never more often
     than every few seconds); ``rows`` is what the last read found."""
@@ -290,6 +205,10 @@ class Drives:
         self.error = ""
         self._at = 0.0
         self._task: Any = None
+
+    def again(self) -> None:
+        """Something changed: the next poll reads."""
+        self._at = 0.0
 
     def poll(self, on_change: Any) -> None:
         """Starts a read when the last one is old; ``on_change`` runs when it lands."""
@@ -347,21 +266,6 @@ class Drives:
                 }
             )
         return out
-
-    def table(self) -> list[dict]:
-        known = names(self.shell)
-        return [
-            {
-                "drive": one_line(str(r["title"]), 40),
-                "status": status_label(str(r["status"])),
-                "kind": str(r["kind"]),
-                "assignee": known.get(
-                    str(r["assignee_creature_id"] or ""),
-                    str(r["assignee_creature_id"] or "—"),
-                ),
-            }
-            for r in self.rows
-        ]
 
     def close(self) -> None:
         if self._task is not None:

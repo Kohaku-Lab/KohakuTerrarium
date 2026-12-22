@@ -390,6 +390,7 @@ class KtuiShell(ShellInput):
             case "ready" | "resize":
                 self.size = (int(ev.data["cols"]), int(ev.data["rows"]))
                 self.palette.resized()
+                self.chrome.resized()
                 self.refresh()
             case "mode_changed":
                 self.mode = ev.data.get("mode", self.mode)
@@ -413,6 +414,9 @@ class KtuiShell(ShellInput):
         the control that had the keys."""
         if name.startswith("pick_"):
             self.palette.key(name.removeprefix("pick_"))
+            return
+        if name.startswith("work_"):
+            self.chrome.pages.work.key(name.removeprefix("work_"))
             return
         if name not in ("escape", "palette"):
             self.palette.close()

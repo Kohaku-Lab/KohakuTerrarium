@@ -12,6 +12,9 @@ class _View:
         self.jobs = {"bash_6ebd80": object(), "read_fbce44": object(), "keep_1": 1}
         self.rendered = []
 
+    def end_job(self, job_id, status, output=""):
+        return self.jobs.pop(job_id, None)
+
     def render(self, *args):
         self.rendered.append(args)
 

@@ -9,6 +9,8 @@ COMMAND = "command"
 MARKS = 6
 CHOSEN = "›"
 GAP = 2
+# a long name is cut before the kind goes
+MIN_NAME = 24
 
 
 @dataclass(frozen=True)
@@ -28,14 +30,17 @@ class Entry:
 def row(entry: Entry, value: str, width: int, chosen: bool = False) -> dict:
     """The entry as a list item filling ``width`` cells: the name, what it is (cut first when
     room is short), the kind at the right end. ``chosen`` shows without colours too."""
-    room = width - MARKS - cell_len(entry.name) - GAP
+    name = _cut(
+        entry.name, max(MIN_NAME, width - MARKS - cell_len(entry.kind) - 2 * GAP)
+    )
+    room = width - MARKS - cell_len(name) - GAP
     kind = entry.kind if cell_len(entry.kind) + GAP <= room else ""
     about = _cut(entry.about, room - (cell_len(kind) + GAP if kind else 0))
     detail = about
     if kind:
         detail = set_cell_size(about, room - cell_len(kind)) + kind
     return {
-        "label": entry.name,
+        "label": name,
         "detail": detail or None,
         "icon": f"{CHOSEN if chosen else ' '} {entry.icon}",
         "tone": entry.tone or ("accent" if chosen else None),

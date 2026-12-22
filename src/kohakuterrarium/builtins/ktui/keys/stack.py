@@ -5,6 +5,8 @@ from dataclasses import dataclass
 CHAT = "chat"
 MAIN = "main"
 SIDE = "side"
+# an entry of a list page, read by itself
+DETAIL = "detail"
 
 
 @dataclass(frozen=True)

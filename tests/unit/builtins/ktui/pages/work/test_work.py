@@ -1,0 +1,148 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.work`: which entry the list is
+on while entries come and go, and what the keys offer there."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, Place
+from kohakuterrarium.builtins.ktui.pages.work import work as module
+from kohakuterrarium.builtins.ktui.pages.work.detail import Detail
+from kohakuterrarium.builtins.ktui.pages.work.work import WorkPage
+from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.view_state import Job
+
+
+class _Frame:
+    """The list and the detail without a terminal."""
+
+    def __init__(self, narrow=False):
+        self.narrow, self.shown, self.inside = narrow, False, False
+        self.at = ""
+
+    @property
+    def reading(self):
+        return self.shown and (self.inside or not self.narrow)
+
+    def show(self, inside):
+        self.shown, self.inside = True, inside
+
+    def hide(self):
+        self.shown = False
+
+    def rows(self, groups, at):
+        self.at = at
+
+    def detail(self, doc, top=True):
+        pass
+
+    def facts(self, text):
+        pass
+
+
+def _page(monkeypatch, listed, narrow=False, jobs=()):
+    """A page over ``listed`` (group → actions), which the test changes in place."""
+    view = SimpleNamespace(name="coder", jobs={j.job_id: j for j in jobs})
+    shell = SimpleNamespace(
+        app=SimpleNamespace(add_document=lambda: None),
+        entries={"c": SimpleNamespace(view=view)},
+        engine=SimpleNamespace(drives=None),
+        interactions=SimpleNamespace(redraw=lambda: None),
+        refresh=lambda: None,
+        is_busy=lambda entry: False,
+        chrome=SimpleNamespace(),
+        forms=SimpleNamespace(is_open=False),
+    )
+    drives = SimpleNamespace(poll=lambda on_change: None, rows=[])
+    page = WorkPage(shell, drives)
+    page.frame = _Frame(narrow)
+    monkeypatch.setattr(
+        module,
+        "groups",
+        lambda *_: [(g, [Entry(a, action=a) for a in v]) for g, v in listed.items()],
+    )
+    monkeypatch.setattr(page, "_make", lambda item: Detail(shell))
+    shell.chrome.go = page.show
+    return page
+
+
+def test_it_opens_on_the_first_entry_and_on_a_named_one(monkeypatch):
+    page = _page(monkeypatch, {"needs you": ["ask:1"], "running": ["job:c:a"]})
+    page.show(Place(page="work"))
+    assert page.at == "ask:1" and page.reads("ask:1")
+    page.show(Place(page="work", area=DETAIL, item="job:c:a"))
+    assert page.frame.at == "job:c:a" and not page.reads("ask:1")
+
+
+def test_the_list_stays_on_an_entry_that_moves_and_goes_on_from_one_that_leaves(
+    monkeypatch,
+):
+    listed = {"running": ["job:c:a", "job:c:b"], "session": ["facts:c"]}
+    page = _page(monkeypatch, listed)
+    page.show(Place(page="work", item="job:c:b"))
+    listed.update({"running": ["job:c:a"], "finished": ["job:c:b"]})
+    page.refresh()
+    assert page.at == "job:c:b", "finished, and still what is read"
+    listed.update({"running": ["job:c:a"], "finished": []})
+    page.refresh()
+    assert page.at == "facts:c", "what took its place"
+    listed["session"] = []
+    page.refresh()
+    assert page.at == "job:c:a", "else the last one"
+
+
+def test_a_form_in_the_details_place_is_not_drawn_over(monkeypatch):
+    listed = {"running": ["job:c:a"], "session": ["facts:c"]}
+    page = _page(monkeypatch, listed)
+    page.show(Place(page="work"))
+    page.shell.forms.is_open = True
+    drawn = []
+    monkeypatch.setattr(page.frame, "detail", lambda doc, top=True: drawn.append(doc))
+    listed["running"] = []
+    page.refresh()
+    page.resized()
+    assert not drawn
+    page.shell.forms.is_open = False
+    page.resized()
+    page.refresh()
+    assert drawn and page.at == "facts:c"
+
+
+def test_the_arrows_stop_at_both_ends(monkeypatch):
+    page = _page(monkeypatch, {"a": ["facts:c"], "b": ["facts:"]})
+    page.show(Place(page="work"))
+    seen = []
+    for key in ("up", "down", "down", "up"):
+        page.key(key)
+        seen.append(page.at)
+    assert seen == ["facts:c", "facts:", "facts:", "facts:c"]
+
+
+def test_narrow_goes_in_and_comes_out_on_the_entry_it_was_moved_to(monkeypatch):
+    page = _page(monkeypatch, {"a": ["facts:c", "facts:"]}, narrow=True)
+    page.show(Place(page="work"))
+    outside = page.place()
+    assert page.can() == {"read", "chat"}
+    page.picked("facts:c")
+    assert page.frame.inside and page.place() != outside
+    page.key("down")
+    page.show(outside)
+    assert not page.frame.inside and page.at == "facts:"
+
+
+@pytest.mark.parametrize(
+    "item, background, offered",
+    [
+        ("job:c:a", False, {"stop", "background", "chat", "scroll"}),
+        ("job:c:a", True, {"stop", "chat", "scroll"}),
+        ("job:c:over", False, {"chat", "scroll"}),
+        ("facts:c", False, {"menu", "chat", "scroll"}),
+        ("facts:", False, {"scroll"}),
+        ("ask:1", False, {"answer", "scroll"}),
+    ],
+)
+def test_the_keys_offer_what_the_entry_can(monkeypatch, item, background, offered):
+    job = Job(job_id="a", name="bash", kind="tool", background=background)
+    page = _page(monkeypatch, {"x": [item]}, jobs=[job])
+    page.show(Place(page="work"))
+    assert page.can() == offered

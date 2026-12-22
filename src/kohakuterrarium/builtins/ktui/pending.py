@@ -61,15 +61,21 @@ class Pending:
         return one_line(self.question, TITLE_LIMIT)
 
     @property
-    def body(self) -> str:
-        """What the question is about, after the question itself when the title cuts it."""
+    def about(self) -> str:
+        """What the question is about: the whole command, file or card."""
         payload = self.event.payload or {}
+        return str(payload.get("detail") or payload.get("body") or "").strip("\n")
+
+    @property
+    def body(self) -> str:
+        """What its notice says: :attr:`about` or the choices, after the question itself when
+        the title cuts it."""
         parts = [self.question] if self.title != self.question else []
         if self.event.type == "selection":
             labels = [str(o.get("label", o.get("id", ""))) for o in self.options()]
             parts.append(" · ".join(labels))
         else:
-            parts.append(str(payload.get("detail") or payload.get("body") or ""))
+            parts.append(self.about)
         return "\n".join(p.strip("\n") for p in parts if p.strip())
 
     def options(self) -> list[dict]:

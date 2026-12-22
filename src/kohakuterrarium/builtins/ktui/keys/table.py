@@ -11,13 +11,17 @@ EVERYWHERE = "Everywhere"
 WRITING = "Writing"
 WAITING = "Approvals and questions"
 FULL_SCREEN = "Full screen"
-GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN)
+WORK = "On the Work page"
+GROUPS = (EVERYWHERE, WRITING, WAITING, FULL_SCREEN, WORK)
 
 # pages whose first control is a choice
 CHOICES = ("debug", "settings")
 
 ESC_STEP = "esc"
 ESC_STOP = "esc esc"
+
+# what enter does on the Work page's list
+WORK_ENTER = (("read", "read"), ("answer", "answer"), ("menu", "actions"))
 
 Hint = Callable[[KeyState], str]
 
@@ -45,6 +49,8 @@ class Key:
     hint: Hint | None = None
     # at the right end of the key line, where the way back keeps its place
     right: bool = False
+    # bound only while this page has the keys
+    page: str = ""
 
 
 def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
@@ -62,6 +68,8 @@ def _drafting(s: KeyState) -> bool:
 def _enter(s: KeyState) -> str:
     if s.picking:
         return "open" if s.covered else "run"
+    if s.paging and s.page == "work":
+        return next((word for what, word in WORK_ENTER if what in s.can), "")
     if s.paging:
         return "" if s.page == "debug" else "open"
     if not s.typing:
@@ -76,7 +84,15 @@ def _tab(s: KeyState) -> str:
         return "" if s.covered else "fill in"
     if s.form:
         return "next field"
-    return "next" if s.paging else ""
+    return "next" if s.paging and s.page != "work" else ""
+
+
+def _can(what: str, word: str) -> Hint:
+    return _when(word, lambda s: s.paging and what in s.can)
+
+
+def _pause(s: KeyState) -> str:
+    return next((w for w in ("pause", "resume") if s.paging and w in s.can), "")
 
 
 def _step_back(s: KeyState) -> str:
@@ -128,6 +144,68 @@ KEYS = (
         hint=_when("change", lambda s: s.form or (s.paging and s.page in CHOICES)),
     ),
     Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter),
+    Key(
+        "s",
+        "stop the call, the sub-agent or the creature's turn",
+        WORK,
+        (("s", "work_stop"),),
+        _can("stop", "stop"),
+        page="work",
+    ),
+    Key(
+        "b",
+        "let the call run in the background",
+        WORK,
+        (("b", "work_background"),),
+        _can("background", "to background"),
+        page="work",
+    ),
+    Key(
+        "p",
+        "pause or resume the goal",
+        WORK,
+        (("p", "work_pause"),),
+        _pause,
+        page="work",
+    ),
+    Key(
+        "e",
+        "edit the goal",
+        WORK,
+        (("e", "work_edit"),),
+        _can("edit", "edit"),
+        page="work",
+    ),
+    Key(
+        "o",
+        "open the creature's conversation",
+        WORK,
+        (("o", "work_chat"),),
+        _can("chat", "its chat"),
+        page="work",
+    ),
+    Key(
+        "n",
+        "a new goal",
+        WORK,
+        (("n", "work_new_goal"),),
+        _can("new_goal", "new goal"),
+        page="work",
+    ),
+    Key(
+        "↑ ↓",
+        "the entry above, below; it is shown beside the list",
+        WORK,
+        (("up", "work_up"), ("down", "work_down")),
+        page="work",
+    ),
+    Key(
+        "pgup pgdn",
+        "scroll what is shown (ctrl+end: its end)",
+        WORK,
+        hint=_can("scroll", "scroll"),
+        page="work",
+    ),
     Key(
         "ctrl+s",
         "send now, ahead of the running turn (ctrl+enter)",
@@ -221,7 +299,7 @@ KEYS = (
     ),
     Key(
         "alt+1 … 5",
-        "Chat, Graph, Status, Debug, Settings",
+        "Chat, Graph, Work, Debug, Settings",
         FULL_SCREEN,
         tuple((f"alt+{n}", f"page_{n}") for n in range(1, 6)),
         _when("pages", lambda s: s.paging),
@@ -242,13 +320,18 @@ KEYS = (
 
 
 def bindings() -> dict[str, str]:
-    """Chord → action, all that ktui binds."""
-    return {chord: action for key in KEYS for chord, action in key.binds}
+    """Chord → action, bound everywhere."""
+    return {c: action for key in KEYS if not key.page for c, action in key.binds}
+
+
+def page_bindings(page: str) -> dict[str, str]:
+    """Chord → action, bound while ``page`` has the keys."""
+    return {c: action for key in KEYS if key.page == page for c, action in key.binds}
 
 
 def grouped(fullscreen: bool = True) -> list[tuple[str, list[Key]]]:
     """The table by group; inline leaves the full-screen keys out."""
-    groups = [g for g in GROUPS if fullscreen or g != FULL_SCREEN]
+    groups = [g for g in GROUPS if fullscreen or g not in (FULL_SCREEN, WORK)]
     return [(g, [k for k in KEYS if k.group == g]) for g in groups]
 
 

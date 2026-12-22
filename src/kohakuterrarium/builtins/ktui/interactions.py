@@ -66,6 +66,9 @@ class Interactions:
     def count(self) -> int:
         return len(self.items)
 
+    def find(self, item_id: str) -> Pending | None:
+        return next((p for p in self.items if p.id == item_id), None)
+
     # -- the queue ------------------------------------------------------
 
     def add(self, event: OutputEvent, router: Any, view: "CreatureView") -> None:
@@ -98,7 +101,7 @@ class Interactions:
         try:
             reply = await router.reply
         finally:
-            pending = next((p for p in self.items if p.id == event.id), None)
+            pending = self.find(event.id)
             if pending is not None:
                 self._drop(pending)
         return reply.values.get("selected")
@@ -106,7 +109,7 @@ class Interactions:
     def supersede(
         self, event_id: str | None, reason: str = "answered elsewhere"
     ) -> None:
-        pending = next((p for p in self.items if p.id == event_id), None)
+        pending = self.find(str(event_id))
         if pending is None:
             return
         self._drop(pending)
@@ -143,6 +146,10 @@ class Interactions:
             self._notice = None
         pending = self.current
         if pending is None or not self.app.running:
+            return
+        if self.shell.chrome.reads(f"ask:{pending.id}"):
+            # the Work page shows all of it
+            self._clipped = False
             return
         opened = self._open is not None and self._open[0] is pending
         width, rows = self._room(opened)
@@ -245,7 +252,12 @@ class Interactions:
             while answer == SHOW_ALL:
                 answer = await self.shell.dialog(pending.dialog(self._clipped))
                 if answer == SHOW_ALL:
-                    self._show_all(pending)
+                    if self.shell.mode == "fullscreen":
+                        # read there, answered from there
+                        self.shell.chrome.choose(f"ask:{pending.id}")
+                        answer = LATER
+                    else:
+                        self._show_all(pending)
         finally:
             if self._open is not None and self._open[1] is asyncio.current_task():
                 self._open = None

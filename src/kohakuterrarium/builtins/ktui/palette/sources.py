@@ -32,7 +32,7 @@ SETTINGS = (
 )
 PAGES = (
     ("Graph", "creatures and the channels between them", "graph"),
-    ("Status", "usage, jobs, drives", "status"),
+    ("Work", "what waits for you, runs, is planned or done", "work"),
     ("Debug", "logs, events, the system prompt", "debug"),
 )
 

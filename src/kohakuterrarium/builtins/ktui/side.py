@@ -2,9 +2,9 @@
 
 The panel shows only what has something in it, one section under another: the open
 channel's members, running tools (Jobs), sub-agents, drives, open tool widgets and the
-scratchpad. Enter or a click on an entry opens its detail in the panel (``side_detail.py``: a
-sub-agent's live trace, a job, a drive; a member opens its chat). With nothing to show the
-panel is hidden, and comes back when something starts.
+scratchpad. Enter or a click on a job, a sub-agent or a drive shows it on the Work page, on a
+member opens its chat, on a picture draws it in the panel (``side_detail.py``). With nothing to
+show the panel is hidden, and comes back when something starts.
 """
 
 from typing import TYPE_CHECKING
@@ -40,24 +40,14 @@ class Side:
         self.refresh()
 
     def open(self, item: str) -> None:
-        """Shows an entry's detail (its value: ``trace:<creature>:<job>``, ``drive:<id>``…)."""
+        """Draws a picture, video or sound (``art:<creature>:<number>``)."""
         if self.detail is None or self.detail.item != item:
             self.close_detail()
             self.detail = SideDetail(self.shell, item)
         self.refresh()
 
     def close_detail(self) -> None:
-        if self.detail is not None:
-            self.detail.close()
-            self.detail = None
-
-    def act(self, what: str) -> None:
-        """``side:<what>``: back to the lists, or the open detail's action."""
-        if what == "back":
-            self.shell.chrome.back()
-        elif self.detail is not None:
-            self.detail.act(what)
-        self.refresh()
+        self.detail = None
 
     def lists(self) -> set[int]:
         """Ids of the section lists (their select events are the panel's)."""

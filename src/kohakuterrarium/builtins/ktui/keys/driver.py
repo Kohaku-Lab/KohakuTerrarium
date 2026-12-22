@@ -11,7 +11,12 @@ from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, esca
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.stack import BASE, CHAT
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.keys.table import PICKING, bindings, grouped
+from kohakuterrarium.builtins.ktui.keys.table import (
+    PICKING,
+    bindings,
+    grouped,
+    page_bindings,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -63,6 +68,7 @@ class Keys:
             waiting=shell.interactions.count,
             queued=entry.view.queued_count,
             active=len(shell.board.segments()),
+            can=chrome.pages.can(),
         )
 
     def refresh(self) -> None:
@@ -80,12 +86,14 @@ class Keys:
             self.warning.update(value=warning, hidden=not warning)
 
     def _bind_passing(self, state: KeyState) -> None:
-        """The palette's keys while it is open. On a page, a form or the palette also esc, so
+        """The palette's keys while it is open, a page's own while it has the keys. On a page, a form or the palette also esc, so
         it goes back whichever control has the keys (KohakuTUI would first only take them away
         from the control)."""
         wanted = dict(PICKING) if state.picking and not state.dialog else {}
         if not state.dialog and (state.paging or state.form or state.picking):
             wanted["esc"] = "escape"
+        if state.paging:
+            wanted.update(page_bindings(state.page))
         app = self.shell.app
         for chord in self._passing.keys() - wanted.keys():
             app.unbind(chord)
@@ -94,12 +102,15 @@ class Keys:
         self._passing = wanted
 
     def width(self) -> int:
-        """The cells of the last line: the chat's column, or the whole screen."""
+        """The cells of the last line: the column of the chat or of a page's detail."""
         shell = self.shell
         columns = shell.size[0]
-        if shell.mode != "fullscreen" or shell.chrome.page != CHAT:
+        if shell.mode != "fullscreen":
             return columns
-        return columns - shell.chrome.beside_chat(columns)
+        chrome = shell.chrome
+        if chrome.page != CHAT:
+            return columns - chrome.pages.beside(columns)
+        return columns - chrome.beside_chat(columns)
 
     async def help(self) -> None:
         """The whole table in a list; choosing a key bound to one thing does that thing."""

@@ -7,6 +7,7 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import socket
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -26,6 +27,7 @@ from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
+from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.llm.codex import auth as codex_auth
@@ -85,6 +87,24 @@ class _GateTool(BaseTool):
         return ToolResult(output="gate opened")
 
 
+# sixty lines at once, then one every tenth of a second until it is stopped
+PRINTER = """import itertools, time
+for i in range(60):
+    print("early %02d" % i, flush=True)
+for i in itertools.count():
+    print("late %03d" % i, flush=True)
+    time.sleep(0.1)
+"""
+
+
+def _printer(folder: Path) -> str:
+    """The bracket call that runs :data:`PRINTER`."""
+    path = folder / "printer.py"
+    path.write_text(PRINTER, encoding="utf-8")
+    python = Path(sys.executable).as_posix()
+    return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
+
+
 def _creature(monkeypatch, tmp_path, script, name: str = "solo") -> Creature:
     def _fake_create(config, llm=None):
         return ScriptedLLM(script)
@@ -127,6 +147,50 @@ async def _type(app: App, text: str, key: str = "enter") -> None:
     app.inject({"text": text}, {"key": key})
     # the composer takes typed text at human pace; wait until it was submitted
     await asyncio.sleep(0.05 + 0.012 * len(text))
+
+
+async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
+    """The Work page on a call that prints: its newest line, back up while more arrive, stopped,
+    and the conversation again. ``name`` is the creature on screen."""
+
+    def lines() -> list[str]:
+        return [line.rpartition("│")[2].strip() for line in app.screen()]
+
+    def printed() -> list[str]:
+        return [line for line in lines() if line.startswith(("early", "late"))]
+
+    def below() -> list[str]:
+        return [line for line in lines() if "more · ctrl+end" in line]
+
+    await _type(app, "print please")
+    await _until(lambda: shell.focused.view.jobs, "the running call")
+    app.inject({"key": "alt+3"})
+    await _until(lambda: "late" in "".join(printed()[-1:]), "its newest line")
+    screen = "\n".join(app.screen())
+    assert "› ⚙ bash" in screen, "the page opens on what runs"
+    assert "running" in screen and "s stop" in screen
+    assert "…" not in app.screen()[-1].split("esc back")[0], "whole keys only"
+    newest = printed()[-1]
+    await _until(lambda: printed()[-1] > newest, "the next lines, by themselves")
+
+    # read further up: what arrives meanwhile does not move it
+    app.inject({"key": "pageup"})
+    await _until(lambda: below(), "the lines before")
+    held, more = printed(), below()
+    await _until(lambda: below() != more, "more lines below")
+    assert printed()[:8] == held[:8]
+    app.inject({"key": "ctrl+end"})
+    await _until(lambda: "late" in "".join(printed()[-1:]), "the end again")
+
+    # letters without a meaning here never reach the hidden input
+    app.inject({"text": "xyz"}, {"key": "enter"})
+    app.inject({"key": "s"})
+    await _until(lambda: "› ○ bash" in "\n".join(app.screen()), "it stopped")
+    assert any(line.startswith("stopped ") for line in lines())
+    assert "late" in "".join(printed()), "and can still be read"
+    app.inject({"key": "esc"})
+    await _until(lambda: shell.chrome.page == "chat", "the conversation again")
+    assert shell.focused.view.name == name and "> xyz" not in "\n".join(app.screen())
 
 
 class TestKtuiWorkflow:
@@ -507,8 +571,10 @@ class TestKtuiWorkflow:
             await _until(lambda: "> /focus " in screen(), "it needs a name: filled in")
             assert "no creature named" not in _seen(app), "and not run"
             app.inject({"key": "esc"})
-            await _until(lambda: "another creature" not in screen(), "the list closed")
-            assert "> /focus" in screen()
+            await _until(
+                lambda: "another creature" not in screen() and "> /focus" in screen(),
+                "the list closed and what was typed left",
+            )
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in screen(), "the input empty")
             app.inject({"text": "/them"})
@@ -693,8 +759,20 @@ class TestKtuiWorkflow:
         monkeypatch.setattr(KtuiConfig, "default_path", staticmethod(lambda: saved))
         root = _creature(monkeypatch, tmp_path, ["root here"], "root")
         helper = _creature(
-            monkeypatch, tmp_path, [ScriptEntry("helper reply", match="hi")], "helper"
+            monkeypatch,
+            tmp_path,
+            [
+                ScriptEntry("helper reply", match="hi"),
+                ScriptEntry(_printer(tmp_path), match="print please"),
+                ScriptEntry("[/gate][gate/]", match="work quietly"),
+                ScriptEntry("the gate is open", match="gate opened"),
+            ],
+            "helper",
         )
+        gate = _GateTool()
+        for tool in (BashTool(), gate):
+            helper.agent.registry.register_tool(tool)
+            helper.agent.executor.register_tool(tool)
         app = App(backend="test", size=(100, 30), interrupt="event")
         async with Terrarium() as engine:
             await engine.add_creature(root)
@@ -745,7 +823,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "ctrl+t"})
             await _until(lambda: "#review" in "\n".join(app.screen()), "the rail")
             rows = app.screen()
-            assert "Chat" in rows[0] and "Status" in rows[0], "the page tabs"
+            assert "Chat" in rows[0] and "Work" in rows[0], "the page tabs"
             assert "#helper" not in "\n".join(rows), "a direct link is no channel"
 
             def click(word: str) -> None:
@@ -821,8 +899,8 @@ class TestKtuiWorkflow:
             app.inject({"key": "alt+5"})
             await _until(lambda: shell.chrome.page == "settings", "the page once more")
 
-            # esc leaves the page whichever control has the keys, then the side panel's
-            # detail; only then two of them interrupt
+            # esc leaves the page whichever control has the keys, one step at a time; only in
+            # the conversation two of them interrupt
             stops = []
             with monkeypatch.context() as busy:
                 busy.setattr(shell, "is_busy", lambda entry: True)
@@ -834,22 +912,26 @@ class TestKtuiWorkflow:
                     "[explore] look",
                     {"job_id": "sa-9", "task": "look", "background": True},
                 )
+                # a sub-agent chosen in the side panel: read on the Work page, esc returns
                 shell.chrome.choose("trace:helper:sa-9")
-                await _until(lambda: "‹ back" in "\n".join(app.screen()), "the detail")
-                app.inject({"key": "esc"})
                 await _until(
-                    lambda: "‹ back" not in "\n".join(app.screen()), "the detail closed"
+                    lambda: "sub-agent · background" in "\n".join(app.screen()),
+                    "the trace",
                 )
-                # a detail opened from a page: esc goes back to that page first
-                app.inject({"key": "alt+3"})
-                await _until(lambda: shell.chrome.page == "status", "the Status page")
-                shell.chrome.choose("trace:helper:sa-9")
-                await _until(lambda: shell.chrome.page == "chat", "the detail")
-                app.inject({"key": "esc"})
-                await _until(lambda: shell.chrome.page == "status", "Status again")
                 app.inject({"key": "esc"})
                 await _until(lambda: shell.chrome.page == "chat", "the chat again")
-                assert "‹ back" not in "\n".join(app.screen())
+                # chosen from another page: esc goes back to that page first
+                app.inject({"key": "alt+2"})
+                await _until(lambda: shell.chrome.page == "graph", "the Graph page")
+                shell.chrome.choose("trace:helper:sa-9")
+                await _until(lambda: shell.chrome.page == "work", "the trace again")
+                app.inject({"key": "esc"})
+                await _until(lambda: shell.chrome.page == "graph", "Graph again")
+                app.inject({"key": "esc"})
+                await _until(lambda: shell.chrome.page == "chat", "the chat again")
+                shell.focused.output.on_activity_with_metadata(
+                    "subagent_done", "[explore] found", {"job_id": "sa-9"}
+                )
                 # a channel's chat has no creature to stop; the creature's own has
                 app.inject({"key": "esc"}, {"key": "esc"})
                 await asyncio.sleep(0.2)
@@ -869,10 +951,7 @@ class TestKtuiWorkflow:
 
             # a page replaces the chat, its panels and its input; alt+1 is the chat again
             app.inject({"key": "alt+3"})
-            await _until(
-                lambda: any(line.startswith("Session") for line in app.screen()),
-                "the Status page",
-            )
+            await _until(lambda: "finished" in "\n".join(app.screen()), "the Work page")
             await _until(
                 lambda: "/ commands" not in "\n".join(app.screen()), "no chat input"
             )
@@ -889,6 +968,36 @@ class TestKtuiWorkflow:
                 lambda: saved.exists() and '"rail"' in saved.read_text(), "saved panes"
             )
             assert KtuiConfig.load(saved).panes["rail"]["width"] == divider + 6
+
+            await _read_a_running_job(shell, app, "helper")
+            # a call whose output is not there yet says so, and shows it once it ended
+            await _type(app, "work quietly")
+            await _until(lambda: shell.focused.view.jobs, "the quiet call")
+            app.inject({"key": "alt+3"})
+            await _until(
+                lambda: "output appears when it ends" in "\n".join(app.screen()),
+                "the sentence",
+            )
+            await asyncio.sleep(1.1)
+            gate.gate.set()
+            await _until(lambda: "gate opened" in "\n".join(app.screen()), "its output")
+            assert "output appears" not in "\n".join(app.screen())
+            # narrow: the list or the entry, never both; esc goes out one at a time
+            app.inject({"resize": (80, 24)})
+            await _until(lambda: "enter read" in app.screen()[-1], "the list alone")
+            assert "gate opened" not in "\n".join(app.screen())
+            app.inject({"key": "enter"})
+            await _until(
+                lambda: "gate opened" in "\n".join(app.screen()), "the entry alone"
+            )
+            assert "› ✓ gate" not in "\n".join(app.screen())
+            app.inject({"key": "esc"})
+            await _until(
+                lambda: "› ✓ gate" in "\n".join(app.screen()), "the list on it still"
+            )
+            app.inject({"key": "esc"})
+            await _until(lambda: shell.chrome.page == "chat", "the chat again")
+            app.inject({"resize": (100, 30)})
 
             # engine commands work on the creatures of this process
             await _type(app, "/channels")
@@ -969,6 +1078,7 @@ class TestKtuiWorkflow:
             ),
             ScriptEntry("you said blue"),
             ScriptEntry("back again", match="again"),
+            ScriptEntry(_printer(tmp_path), match="print please"),
         ]
         llm = ScriptedLLM(script)
         monkeypatch.setattr(
@@ -986,7 +1096,8 @@ class TestKtuiWorkflow:
         (creature / "config.yaml").write_text(
             "name: alice\nsystem_prompt: test\ntool_format: bracket\n"
             "input:\n  type: none\noutput:\n  type: stdout\n"
-            "tools:\n  - name: ask_user\n    type: builtin\n",
+            "tools:\n  - name: ask_user\n    type: builtin\n"
+            "  - name: bash\n    type: builtin\n",
             encoding="utf-8",
         )
         set_service(LocalTerrariumService(Terrarium(session_dir=str(sessions))))
@@ -1097,6 +1208,8 @@ class TestKtuiWorkflow:
         assert "served again" not in screen(), "the chosen version is kept"
         await _type(app, "here again")
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
+
+        await _read_a_running_job(shell, app, "alice")
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running
