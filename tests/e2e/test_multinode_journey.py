@@ -2780,7 +2780,7 @@ async def _drive_journey(
                 if e.get("type") == "user_input"
             ]
 
-        one, two = await start_team("w1"), await start_team("w2")
+        one, two = await asyncio.gather(start_team("w1"), start_team("w2"))
         ids = [*ids_of(one).values(), *ids_of(two).values()]
         bugs.check("29b3 every creature has its own id", len(set(ids)) == 4, str(ids))
         replies = await asyncio.gather(
