@@ -158,11 +158,16 @@ def select_raw_history_prefix(
     *,
     selector: UserMessageSelector,
     branch_view: BranchView | None = None,
+    copy: bool = True,
 ) -> RawHistoryPrefix:
-    """Return original persisted events strictly before one canonical user event."""
+    """Return original persisted events strictly before one canonical user event.
+
+    ``copy=False`` hands out the given events themselves, for a caller that only
+    reads them.
+    """
 
     raw = [event if isinstance(event, dict) else dict(event) for event in events]
-    detach = _detacher()
+    detach = _detacher() if copy else (lambda event: event)
     positions = _validate_events(raw)
     position = positions.get(selector.event_id)
     if position is None:

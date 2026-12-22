@@ -55,6 +55,7 @@ def raw_target_content(
         agent.session_store.get_events(agent.config.name),
         selector=target,
         branch_view=branch_view,
+        copy=False,
     )
     return prefix.target.get("content", "")
 
@@ -150,6 +151,7 @@ def prepare_raw_prefix_for_target(
         all_events,
         selector=target,
         branch_view=branch_view,
+        copy=False,
     )
     parent = tuple(
         (turn, branch)
