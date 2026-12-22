@@ -9,6 +9,7 @@ import { defineComponent, h } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import TabGroupContainer from "./TabGroupContainer.vue"
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts"
 import { useLayoutStore } from "@/stores/layout"
 import { useTabsStore } from "@/stores/tabs"
@@ -44,6 +45,7 @@ describe("Ctrl+digit between tab groups and layout presets", () => {
   beforeEach(() => {
     _resetUIPrefsForTests()
     setActivePinia(createPinia())
+    useUiVersion().setUiVersion("v1")
     vi.stubGlobal("localStorage", {
       getItem: () => null,
       setItem: () => {},

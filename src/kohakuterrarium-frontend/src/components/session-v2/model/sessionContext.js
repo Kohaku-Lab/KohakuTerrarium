@@ -11,6 +11,7 @@
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
  *   Phones have no Workspace tab: picking it there is ignored, and a
  *   remembered Workspace shows Chat until the screen is wide again.
+ * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
  * - `openAdd(kind)` / `closeAdd()`: the "Add to session" dialog, opened on
  *   one of its kinds (creature, inline, terrarium, channel).
  * - `openSheet(kind, payload)` / `closeSheet()`: the one phone bottom sheet
@@ -55,6 +56,7 @@ export function createSessionV2({
   const side = shallowRef(null)
   const addKind = ref(null)
   const sheet = shallowRef(null)
+  const debugView = ref("events")
   const column = {
     attachments: shallowRef([]),
     scrollPositions: chatViewState(chat).scrollPositions,
@@ -166,6 +168,7 @@ export function createSessionV2({
     widget,
     side,
     column,
+    debugView,
     setTab,
     openWidget(id) {
       sheet.value = null

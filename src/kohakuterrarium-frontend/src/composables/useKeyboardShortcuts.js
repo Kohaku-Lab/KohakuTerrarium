@@ -2,17 +2,18 @@
  * Global keyboard shortcut composable. Called once at app root.
  *
  * Shortcuts:
- *   Ctrl+1..6         switch to the corresponding preset
- *   Ctrl+Shift+L      fire layout:edit-requested
- *   Ctrl+K            fire palette:open (Phase 10 handles it)
+ *   Ctrl+K                   open the command palette
+ *   Ctrl+Shift+> / < / 0     zoom in, out, reset
+ *   Ctrl+1..6                switch to the corresponding preset (v1 shell)
+ *   Ctrl+Shift+L             edit the layout (v1 shell)
  *
- * Shortcuts are ignored when an editable element is focused, EXCEPT
- * Ctrl+K which always wins (matching Slack / Linear / VS Code palette
- * conventions).
+ * The preset keys are ignored while an editable element is focused. The v2
+ * session shell handles the keys of its own tabs.
  */
 
 import { onMounted, onUnmounted } from "vue"
 
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { activeLayoutStore } from "@/composables/useActiveLayout"
 import { useLayoutStore } from "@/stores/layout"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, useThemeStore } from "@/stores/theme"
@@ -32,6 +33,7 @@ function _isEditable(el) {
 export function useKeyboardShortcuts() {
   const layout = useLayoutStore()
   const theme = useThemeStore()
+  const { isV2 } = useUiVersion()
 
   function onKeyDown(e) {
     const ctrl = e.ctrlKey || e.metaKey
@@ -45,7 +47,7 @@ export function useKeyboardShortcuts() {
       return
     }
 
-    if (e.shiftKey && (e.key === "l" || e.key === "L")) {
+    if (!isV2.value && e.shiftKey && (e.key === "l" || e.key === "L")) {
       e.preventDefault()
       fireLayoutEditRequested()
       return
@@ -69,7 +71,7 @@ export function useKeyboardShortcuts() {
       return
     }
 
-    if (!e.shiftKey && !editable && !e.defaultPrevented) {
+    if (!isV2.value && !e.shiftKey && !editable && !e.defaultPrevented) {
       const idx = Number(e.key) - 1
       if (idx >= 0 && idx < PRESET_ORDER.length) {
         const id = PRESET_ORDER[idx]

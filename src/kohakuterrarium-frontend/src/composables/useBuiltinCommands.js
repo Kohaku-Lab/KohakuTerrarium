@@ -1,96 +1,106 @@
 /**
- * useBuiltinCommands — register the canonical palette commands. Call
- * once from App.vue after the layout + palette stores are ready.
- *
- * Adds one command per preset (mode: <preset>), per panel
- * (panel: open <panel>), plus layout edit/save-as and debug
- * shortcuts.
+ * The palette commands every page has, and those of the v1 workbench
+ * (presets, panels, layout editing), which exist only while v1 is the
+ * chosen session shell. Called once from App.vue. The v2 session shell
+ * registers its own commands.
  */
 
-import { watchEffect } from "vue"
+import { watch } from "vue"
 
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { activeLayoutStore } from "@/composables/useActiveLayout"
 import { toggleHud } from "@/ext/hud"
 import { useLayoutStore } from "@/stores/layout"
 import { usePaletteStore } from "@/stores/palette"
+import { useI18n } from "@/utils/i18n"
 import { fireLayoutEditRequested, fireLayoutSaveAsRequested } from "@/utils/layoutEvents"
+
+/** The commands of the v1 workbench now: layout editing, one per preset, one per panel, the logs. */
+function workbenchCommands(layout) {
+  const editing = [
+    {
+      id: "layout:edit",
+      label: "Layout: enter edit mode",
+      icon: "i-carbon-settings-edit",
+      keywords: "customize panels",
+      shortcut: "Ctrl+Shift+L",
+      handler: () => fireLayoutEditRequested(),
+    },
+    {
+      id: "layout:save-as",
+      label: "Layout: save current as new preset",
+      icon: "i-carbon-save",
+      keywords: "preset",
+      handler: () => fireLayoutSaveAsRequested(),
+    },
+    {
+      id: "layout:reset-current",
+      label: "Layout: reset current preset to default",
+      icon: "i-carbon-reset",
+      handler: () => {
+        const active = activeLayoutStore()
+        const id = active.activePresetId
+        if (id) active.resetPresetToDefault(id)
+      },
+    },
+  ]
+  const presets = Object.values(layout.allPresets)
+    .filter((preset) => preset?.id && !preset.id.startsWith("legacy-"))
+    .map((preset) => ({
+      id: `mode:${preset.id}`,
+      label: `Mode: ${preset.label || preset.id}`,
+      icon: "i-carbon-template",
+      keywords: `preset ${preset.id}`,
+      shortcut: preset.shortcut || "",
+      handler: () => activeLayoutStore().switchPreset(preset.id),
+    }))
+  const panels = layout.visiblePanelList
+    .filter((panel) => panel?.id && panel.id !== "status-bar")
+    .map((panel) => ({
+      id: `panel:${panel.id}`,
+      label: `Panel: ${panel.label || panel.id}`,
+      icon: "i-carbon-panel-expansion",
+      keywords: `open ${panel.id}`,
+      handler: () => {
+        const target = (panel.preferredZones && panel.preferredZones[0]) || "main"
+        activeLayoutStore().addSlotToZone(target, panel.id)
+      },
+    }))
+  const logs = {
+    id: "debug:open-logs",
+    label: "Debug: open logs tab",
+    icon: "i-carbon-catalog",
+    handler: () => activeLayoutStore().switchPreset("debug"),
+  }
+  return [...editing, ...presets, ...panels, logs]
+}
 
 export function useBuiltinCommands() {
   const layout = useLayoutStore()
   const palette = usePaletteStore()
+  const { isV2 } = useUiVersion()
+  const { t } = useI18n()
 
-  // Core (static) commands. Registered once.
-  palette.register({
-    id: "layout:edit",
-    label: "Layout: enter edit mode",
-    icon: "i-carbon-settings-edit",
-    keywords: "customize panels",
-    shortcut: "Ctrl+Shift+L",
-    handler: () => fireLayoutEditRequested(),
-  })
-  palette.register({
-    id: "layout:save-as",
-    label: "Layout: save current as new preset",
-    icon: "i-carbon-save",
-    keywords: "preset",
-    handler: () => fireLayoutSaveAsRequested(),
-  })
-  palette.register({
-    id: "hud:toggle",
-    label: "Agents HUD: show or hide",
-    icon: "i-carbon-dashboard",
-    keywords: "overlay running creatures tokens",
-    handler: () => toggleHud(),
-  })
-  palette.register({
-    id: "layout:reset-current",
-    label: "Layout: reset current preset to default",
-    icon: "i-carbon-reset",
-    handler: () => {
-      const active = activeLayoutStore()
-      const id = active.activePresetId
-      if (id) active.resetPresetToDefault(id)
-    },
-  })
-
-  // Dynamic commands: one per preset, one per panel. We refresh the
-  // registrations whenever the list changes.
-  watchEffect(() => {
-    for (const preset of Object.values(layout.allPresets)) {
-      if (!preset?.id || preset.id.startsWith("legacy-")) continue
+  watch(
+    () => t("palette.hud"),
+    (label) =>
       palette.register({
-        id: `mode:${preset.id}`,
-        label: `Mode: ${preset.label || preset.id}`,
-        icon: "i-carbon-template",
-        keywords: `preset ${preset.id}`,
-        shortcut: preset.shortcut || "",
-        handler: () => activeLayoutStore().switchPreset(preset.id),
-      })
-    }
+        id: "hud:toggle",
+        label,
+        icon: "i-carbon-dashboard",
+        keywords: "agents hud overlay running creatures tokens",
+        handler: () => toggleHud(),
+      }),
+    { immediate: true },
+  )
 
-    for (const panel of layout.visiblePanelList) {
-      if (!panel?.id || panel.id === "status-bar") continue
-      palette.register({
-        id: `panel:${panel.id}`,
-        label: `Panel: ${panel.label || panel.id}`,
-        icon: "i-carbon-panel-expansion",
-        keywords: `open ${panel.id}`,
-        handler: () => {
-          // Add the panel to its preferred zone in the active preset.
-          const target = (panel.preferredZones && panel.preferredZones[0]) || "main"
-          activeLayoutStore().addSlotToZone(target, panel.id)
-        },
-      })
-    }
-  })
-
-  // Debug shortcuts.
-  palette.register({
-    id: "debug:open-logs",
-    label: "Debug: open logs tab",
-    icon: "i-carbon-catalog",
-    handler: () => {
-      activeLayoutStore().switchPreset("debug")
+  watch(
+    () => (isV2.value ? [] : workbenchCommands(layout)),
+    (now, before = []) => {
+      const kept = new Set(now.map((c) => c.id))
+      for (const { id } of before) if (!kept.has(id)) palette.unregister(id)
+      for (const command of now) palette.register(command)
     },
-  })
+    { immediate: true },
+  )
 }
