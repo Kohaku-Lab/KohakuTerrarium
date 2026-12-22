@@ -67,7 +67,8 @@ export default defineConfig({
         replacement: fileURLToPath(import.meta.resolve('@vscode/markdown-it-katex')),
       },
       {
-        find: /^highlight\.js$/,
+        // One bundle on disk: every language is there from the start.
+        find: /^highlight\.js(\/lib\/common)?$/,
         replacement: fileURLToPath(import.meta.resolve('highlight.js')),
       },
       // Diagrams load Mermaid's browser build on first use instead of bundling it.

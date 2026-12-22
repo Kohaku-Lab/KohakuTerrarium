@@ -8,9 +8,9 @@ import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 import MarkdownIt from "markdown-it"
 import markdownItKatex from "@vscode/markdown-it-katex"
 import markdownItCjkFriendly from "markdown-it-cjk-friendly"
-import hljs from "highlight.js"
 
 import { copyText } from "./clipboard.js"
+import { codeLanguages, highlightCode } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
 import { applyExternalLinkRule, resolvePlatformLink, shouldOpenThroughHost } from "./externalLinks.js"
 import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
@@ -66,18 +66,11 @@ const md = new MarkdownIt({
   typographer: false,
   breaks: props.breaks,
   highlight(str, lang) {
-    const langClass = lang && hljs.getLanguage(lang) ? lang : ""
-    let highlighted
-    if (langClass) {
-      try {
-        highlighted = hljs.highlight(str, { language: lang }).value
-      } catch {
-        highlighted = md.utils.escapeHtml(str)
-      }
-    } else {
-      highlighted = md.utils.escapeHtml(str)
+    try {
+      return highlightCode(str, lang) ?? md.utils.escapeHtml(str)
+    } catch {
+      return md.utils.escapeHtml(str)
     }
-    return highlighted
   },
 })
 
@@ -400,6 +393,12 @@ watch(
   () => props.content,
   (content) => scheduleRender(content),
 )
+
+// Code blocks of a language that has just loaded get their colors.
+watch(codeLanguages, () => {
+  incremental.reset()
+  doRender(props.content)
+})
 
 onBeforeUnmount(() => {
   if (pendingTimer !== null) {
