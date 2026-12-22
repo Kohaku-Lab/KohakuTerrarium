@@ -82,6 +82,10 @@ class EventAppendMixin:
         if self._global_event_id is None and not self._readonly:
             self._global_event_id = scan_max_event_id(self.events)
 
+    def event_sequence(self, agent: str) -> int:
+        """The sequence number the agent's next event gets."""
+        return self._event_seq.get(agent, 0)
+
     def _next_event_seq(self, agent: str) -> int:
         """Get and increment the event sequence counter for an agent."""
         seq = self._event_seq.get(agent, 0)

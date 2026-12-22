@@ -17,6 +17,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.identity.grok import grok_usage
+from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async,
@@ -54,6 +55,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.studio.nodes import NodeMap
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
 from kohakuterrarium.session.pearls.record import new_version, publish_version
@@ -77,6 +79,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
     assert_empty,
@@ -510,6 +513,22 @@ class TestLaboratoryMultiNodeService:
                     alpha.creature_id, pearl_id="i_1", version_id="v_none"
                 )
 
+            # The worker reads its own disk; the host only passes the answer on.
+            project = Tree(tmp_path / "worker-project")
+            project.commit(**{"a.txt": "one\n"})
+            project.write("a.txt", "two\n")
+            await service.set_working_dir(alpha.creature_id, str(project.root))
+            changes = await service.workspace_changes(alpha.creature_id)
+            assert [r["path"] for r in changes["files"]] == ["a.txt"]
+            diff = await service.workspace_diff(
+                alpha.creature_id, "a.txt", root=changes["root"]
+            )
+            assert [x["text"] for x in diff["hunks"][0]["lines"]] == ["one", "two"]
+            with pytest.raises(ValueError):
+                await service.workspace_diff(alpha.creature_id, "../a.txt")
+            with pytest.raises(ValueError):
+                await service.workspace_changes(alpha.creature_id, str(tmp_path))
+
             snapshot = await service.capture_context(alpha.creature_id)
             assert snapshot.messages == alpha.capture_context().messages
             assert snapshot.provenance == w1_engine.capture_context(alpha).provenance
@@ -814,6 +833,59 @@ class TestLaboratoryMultiNodeService:
                 bravo_info.creature_id, alpha_info.creature_id, channel="ch2"
             )
 
+            # ── 19b. an unrelated session shares alpha's worker ──
+            # The cluster's tab neither shows it nor reaches it, by id or by name.
+            carol = await service.add_creature(
+                load_agent_config(_write_creature_config(tmp_path, "carol")),
+                on_node="w1",
+            )
+            cluster_ws = _AttachWebSocket()
+            cluster_task = asyncio.create_task(
+                attach_io(cluster_ws, service, alpha_info.graph_id, "alpha")
+            )
+            carol_ws = _AttachWebSocket()
+            carol_task = asyncio.create_task(
+                attach_io(carol_ws, service, carol.graph_id, "carol")
+            )
+            try:
+                carol_ws.push({"type": "input", "content": "carol only"})
+                await carol_ws.wait_for(lambda f: f.get("type") == "idle")
+                for target in (carol.creature_id, "carol"):
+                    cluster_ws.push(
+                        {"type": "input", "target": target, "content": "leak"}
+                    )
+                    refused = await cluster_ws.wait_for(
+                        lambda f, t=target: f.get("source") == t
+                    )
+                    assert refused["type"] == "error"
+                    assert "not found in this session" in refused["content"]
+                for name, info in (("alpha", alpha_info), ("bravo", bravo_info)):
+                    cluster_ws.push(
+                        {"type": "input", "target": name, "content": f"to {name}"}
+                    )
+                    await cluster_ws.wait_for(
+                        lambda f, n=name: f.get("type") == "idle"
+                        and f.get("source") == n
+                    )
+                assert not [
+                    f
+                    for f in cluster_ws.sent
+                    if f.get("source") == "carol" and f["type"] != "error"
+                ]
+                for ref in (carol.creature_id, "carol"):
+                    with pytest.raises(KeyError):
+                        await asyncio.wait_for(
+                            attach_io(
+                                _AttachWebSocket(), service, alpha_info.graph_id, ref
+                            ),
+                            timeout=5.0,
+                        )
+            finally:
+                for ws, task in ((cluster_ws, cluster_task), (carol_ws, carol_task)):
+                    ws.disconnect()
+                    with pytest.raises(WebSocketDisconnect):
+                        await asyncio.wait_for(task, timeout=5.0)
+
             # ── 20. inject_input on bravo too ──
             await service.inject_input(
                 bravo_info.creature_id,
@@ -846,6 +918,28 @@ class TestLaboratoryMultiNodeService:
             assert bravo_info.creature_id not in {
                 c.creature_id for c in creatures_after
             }
+
+            # A stopped cluster is gone; the worker's other session does not answer.
+            assert carol.creature_id in {c.creature_id for c in creatures_after}
+
+            # A creature renamed twice on its worker answers to every name it had.
+            renamed = w1_engine.get_creature(carol.creature_id)
+            first_name = renamed.name
+            for name in ("carol-middle", "carol-last"):
+                rename_creature(w1_engine, renamed, name)
+            for name in ("carol-last", "carol-middle", first_name):
+                assert (
+                    await resolve_creature_id(service, name, carol.graph_id)
+                    == carol.creature_id
+                ), name
+            for ref in (alpha_info.creature_id, "alpha"):
+                with pytest.raises(KeyError):
+                    await asyncio.wait_for(
+                        attach_io(
+                            _AttachWebSocket(), service, alpha_info.graph_id, ref
+                        ),
+                        timeout=5.0,
+                    )
 
         finally:
             # ── teardown ──

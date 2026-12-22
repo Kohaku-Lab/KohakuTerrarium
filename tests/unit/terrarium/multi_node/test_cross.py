@@ -56,11 +56,19 @@ class _FakeBroadcast:
         self.subscribed = []
         self.unsubscribed = []
 
-    async def proxy_subscribe(self, *, proxy_node, peer_node, graph_id, channel):
-        self.subscribed.append((proxy_node, peer_node, graph_id, channel))
+    async def proxy_subscribe(
+        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id
+    ):
+        self.subscribed.append(
+            (proxy_node, peer_node, graph_id, channel, target_graph_id)
+        )
 
-    async def proxy_unsubscribe(self, *, proxy_node, peer_node, graph_id, channel):
-        self.unsubscribed.append((proxy_node, peer_node, graph_id, channel))
+    async def proxy_unsubscribe(
+        self, *, proxy_node, peer_node, graph_id, channel, target_graph_id
+    ):
+        self.unsubscribed.append(
+            (proxy_node, peer_node, graph_id, channel, target_graph_id)
+        )
 
 
 class TestCrossNodeConnect:
@@ -156,7 +164,7 @@ class TestCrossNodeConnect:
         assert result.channel == "chat"
         # Broadcast subscription recorded both sides.
         bcast = cross_svc._coordination_engine._broadcast_adapter
-        assert bcast.subscribed
+        assert bcast.subscribed == [("w2", "w1", "g-w1", "chat", "g-w2")]
 
     async def test_connect_auto_channel_name(self, cross_svc):
         cross_svc._coordination_engine = SimpleNamespace(
@@ -231,7 +239,7 @@ class TestCrossNodeDisconnect:
         assert isinstance(result, DisconnectionResult)
         assert result.delta_kind == "cross_node"
         bcast = cross_svc._coordination_engine._broadcast_adapter
-        assert bcast.unsubscribed
+        assert bcast.unsubscribed == [("w2", "w1", "g-w1", "chat", "g-w2")]
 
     async def test_disconnect_no_channel_raises(self, cross_svc):
         with pytest.raises(ValueError, match="explicit channel"):

@@ -6,6 +6,7 @@ import time
 import numpy as np
 import pytest
 
+import kohakuterrarium.session.memory.index as memory_module
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
@@ -244,6 +245,30 @@ class TestSessionMemoryIndexing:
         finally:
             memory.close()
 
+    def test_keyword_rows_are_committed_in_batches(self, tmp_path, monkeypatch):
+        memory = SessionMemory(str(tmp_path / "batches.db"), NullEmbedder())
+        commits = []
+        many, one = memory._fts.insert_many, memory._fts.insert
+        monkeypatch.setattr(
+            memory._fts,
+            "insert_many",
+            lambda rows: commits.append(len(rows)) or many(rows),
+        )
+        monkeypatch.setattr(
+            memory._fts,
+            "insert",
+            lambda *args: commits.append(1) or one(*args),
+        )
+        rows = [{"type": "user_input", "content": f"needle {i}"} for i in range(600)]
+        try:
+            assert memory.index_events("alice", rows) == 600
+            assert sum(commits) == 600 and len(commits) == 2
+            assert memory.get_stats()["fts_blocks"] == 600
+            found = memory.search("needle", mode="fts", k=700)
+            assert {hit.content for hit in found} == {row["content"] for row in rows}
+        finally:
+            memory.close()
+
     @pytest.mark.parametrize("kind", ["keywords", "vectors:4"])
     def test_interrupted_batch_recovers_without_duplicate_rows(
         self, tmp_path, monkeypatch, kind
@@ -254,8 +279,13 @@ class TestSessionMemoryIndexing:
             {"type": "user_input", "content": "needle prompt"},
             {"type": "text", "content": "needle reply"},
         ]
-        vault = memory._fts if kind == "keywords" else memory._vec
-        insert = vault.insert
+        vault, method = (
+            (memory._fts, "insert_many")
+            if kind == "keywords"
+            else (memory._vec, "insert")
+        )
+        monkeypatch.setattr(memory_module, "_INSERT_BATCH", 1)
+        insert = getattr(vault, method)
         calls = 0
 
         def failing_insert(*args, **kwargs):
@@ -267,7 +297,7 @@ class TestSessionMemoryIndexing:
 
         try:
             with monkeypatch.context() as patch:
-                patch.setattr(vault, "insert", failing_insert)
+                patch.setattr(vault, method, failing_insert)
                 with pytest.raises(OSError, match="interrupted write"):
                     memory.index_events("alice", rows)
         finally:

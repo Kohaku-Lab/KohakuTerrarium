@@ -518,6 +518,33 @@ class RemoteTerrariumService(
         )
         return str(body.get("working_dir", new_path))
 
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]:
+        return await self._checked_req(
+            "workspace_changes", {"creature_id": creature_id, "root": root}
+        )
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]:
+        return await self._checked_req(
+            "workspace_diff",
+            {
+                "creature_id": creature_id,
+                "path": path,
+                "old_path": old_path,
+                "root": root,
+                "context": context,
+            },
+        )
+
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]:
         body = _maybe_raise(
             await self._req("native_tool_inventory", {"creature_id": creature_id})

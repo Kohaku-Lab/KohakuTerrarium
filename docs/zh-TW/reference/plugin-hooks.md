@@ -77,6 +77,14 @@ tags:
 
 ---
 
+### 子代理的授權策略
+
+父代理的外掛不會自動成為子代理的外掛。外掛設 `inherit_fork_policy = True`（預設 `False`），就會為每個子代理提供一個工具呼叫前的授權檢查。`fork_tool_policy() -> Callable[..., Any]` 回傳某一次子代理執行所用的檢查，預設回傳 `self.pre_tool_execute`；有狀態的策略應覆寫它，為該次執行配置私有狀態。檢查會收到 `args`、`tool_name`、`subagent`（子代理名稱）與執行參數；回傳 `None` 或未改動的參數表示放行，丟出 `PluginBlockError` 表示拒絕，改動參數會使呼叫被阻擋。
+
+`copied_to_subagents = False`（預設 `True`）讓父代理 `default_plugins` 裡的外掛不在每個子代理中再建一份。`permgate` 設了它，因為只有父代理有可以提問的輸出。
+
+---
+
 ## Callback hooks
 
 所有 callback 都是 fire-and-forget。回傳值會被忽略。它們由 plugin scheduler 並行執行；慢速 callback 不會阻塞 agent。

@@ -10,6 +10,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.utils.logging import get_logger
 
@@ -283,6 +284,10 @@ async def stop_session(
         store = engine_stores.get(session_id) or store
     entry = meta.get(session_id)
     if graph is None and entry is not None:
+        if "on_node" not in entry and cluster_session_ids == [session_id]:
+            # A session of this process whose graph was merged into another.
+            meta.pop(session_id, None)
+            raise KeyError(f"session {session_id!r} not found")
         _remote_unload_targets(cluster_session_ids, meta)
         await _remote_creature_ids(
             service,
@@ -381,6 +386,7 @@ async def stop_session(
         _live.untrack_store(store)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
+    forget_graphs(service, cluster_session_ids)
     session_stores.pop(session_id, None)
     if isinstance(engine_stores, dict):
         engine_stores.pop(session_id, None)

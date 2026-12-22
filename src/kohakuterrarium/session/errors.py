@@ -20,6 +20,10 @@ class SessionViewClosedError(RuntimeError):
     """Raised when a closed read-only session view is queried."""
 
 
+class EventRowsRemovedError(RuntimeError):
+    """Raised when event rows a read view covers are gone before it reads them."""
+
+
 class AlreadyAttachedError(Exception):
     """Raised when an agent is attached to a different session.
 

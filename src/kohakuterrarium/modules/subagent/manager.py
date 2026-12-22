@@ -158,6 +158,19 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
 
         return "\n".join(lines)
 
+    def _child_plugin_specs(self) -> list[dict[str, Any]]:
+        """The parent's default plugins that a sub-agent runs a copy of."""
+        parent = self._parent_plugins
+        if parent is None:
+            return self._default_plugin_specs
+        return [
+            spec
+            for spec in self._default_plugin_specs
+            if getattr(
+                parent.get_plugin(spec.get("name", "")), "copied_to_subagents", True
+            )
+        ]
+
     async def spawn(
         self,
         name: str,
@@ -192,7 +205,7 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         effective_tool_format = config.tool_format or self._tool_format
 
         plugin_manager = build_plugin_manager(
-            config, self._loader, self._default_plugin_specs, strict=self._strict
+            config, self._loader, self._child_plugin_specs(), strict=self._strict
         )
         llm = self._resolve_subagent_llm(config)
         if snapshot is not None and llm is self.llm:
@@ -217,8 +230,7 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
             subagent._inherited_message_count = inherited_message_count
 
         subagent._job_id = job_id
-        if snapshot is not None:
-            subagent._fork_policy = ForkToolPolicy(self._parent_plugins)
+        subagent._fork_policy = ForkToolPolicy(self._parent_plugins, config.name)
 
         # Preserve the legacy shared-budget contract when configured.
         subagent.iteration_budget = self._resolve_child_budget(config)

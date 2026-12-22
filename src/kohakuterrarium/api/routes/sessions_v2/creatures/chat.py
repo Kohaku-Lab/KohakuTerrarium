@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.json_response import json_response
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.api.schemas import (
     AgentChat,
@@ -299,7 +300,7 @@ async def creature_history(
         raise HTTPException(400, str(exc)) from exc
     if since_event_id is not None:
         raise HTTPException(400, "paged history uses after, not since_event_id")
-    return await _paged_history(
+    page = await _paged_history(
         service,
         session_id,
         creature_id,
@@ -309,6 +310,7 @@ async def creature_history(
         after=after,
         history_id=history_id,
     )
+    return await json_response(page)
 
 
 async def _paged_history(
@@ -375,23 +377,25 @@ async def creature_history_detail(
     """Retrieve a full history record identified by an opaque detail token."""
     try:
         if creature_id.startswith("ch:"):
-            return await service.channel_history_detail(
+            detail = await service.channel_history_detail(
                 session_id,
                 creature_id[3:],
                 stream=stream,
                 ref=ref,
                 history_id=history_id,
             )
-        cid = await resolve_creature_id(service, creature_id, session_id)
-        return await service.chat_history_detail(
-            cid, stream=stream, ref=ref, history_id=history_id
-        )
+        else:
+            cid = await resolve_creature_id(service, creature_id, session_id)
+            detail = await service.chat_history_detail(
+                cid, stream=stream, ref=ref, history_id=history_id
+            )
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (NotFoundError, KeyError) as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+    return await json_response(detail)
 
 
 @router.get("/{session_id}/creatures/{creature_id}/events/{event_id}")
@@ -408,9 +412,10 @@ async def creature_event(
     """
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
-        return await service.chat_event(cid, event_id)
+        event = await service.chat_event(cid, event_id)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
+    return await json_response(event)
 
 
 @router.get("/{session_id}/creatures/{creature_id}/branches")
@@ -421,6 +426,7 @@ async def creature_branches(
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
-        return await service.chat_branches(cid)
+        branches = await service.chat_branches(cid)
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
+    return await json_response(branches)

@@ -38,7 +38,7 @@ kt run examples/agent-apps/<name>
 ## `examples/terrariums/`：多代理Terrarium设置
 
 ```bash
-kt terrarium run examples/terrariums/<name>
+kt run examples/terrariums/<name>
 ```
 
 | Terrarium | 拓扑 | Creature |

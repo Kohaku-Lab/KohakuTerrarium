@@ -14,9 +14,13 @@ Opens a session to an MCP server so its tools become callable.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | name | string | yes | Registry name, or a name for an inline definition |
+| transport | string | no | `stdio`, `streamable_http` or `sse`; default `stdio` with `command`, `streamable_http` with `url` |
 | command | string | no | Stdio server command |
 | args | array | no | Arguments for the command |
 | url | string | no | HTTP server URL |
+| env | object | no | Extra environment variables for a stdio server |
+| headers | object | no | HTTP headers for a server at `url` |
+| connect_timeout | number | no | Seconds to wait for the connection |
 
 ## Behavior
 

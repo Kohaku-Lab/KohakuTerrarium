@@ -16,6 +16,7 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputCo
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.modules.user_command.base import UserCommandResult
+from kohakuterrarium.session.readonly.live import LiveReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.creature import ops as co
@@ -668,7 +669,7 @@ class TestChatHistoryFor:
                 branch_id=branch,
             )
         witness = LoopWitness(asyncio.get_running_loop())
-        read, project = store.get_resumable_events, co.project_branch_metadata
+        read, project = LiveReadView.get_resumable_events, co.project_branch_metadata
 
         def observed_read(*args, **kwargs):
             witness.observe()
@@ -678,7 +679,7 @@ class TestChatHistoryFor:
             witness.observe()
             return project(events)
 
-        monkeypatch.setattr(store, "get_resumable_events", observed_read)
+        monkeypatch.setattr(LiveReadView, "get_resumable_events", observed_read)
         monkeypatch.setattr(co, "project_branch_metadata", observed_project)
         agent = SimpleNamespace(session_store=None, _direct_job_meta={})
         eng = _Engine(creatures={"c1": _Creature(agent)})

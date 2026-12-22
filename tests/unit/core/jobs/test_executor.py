@@ -89,6 +89,7 @@ class _UnsafeTool(BaseTool):
         self.name = name
         self.gate = gate
         self.starts: list[float] = []
+        self.calls: list[dict] = []
         self.active = 0
         self.max_active = 0
 
@@ -102,6 +103,7 @@ class _UnsafeTool(BaseTool):
 
     async def _execute(self, args, **kwargs):
         self.starts.append(asyncio.get_event_loop().time())
+        self.calls.append(dict(args))
         self.active += 1
         self.max_active = max(self.max_active, self.active)
         try:
@@ -831,6 +833,29 @@ class TestSerialLock:
         await ex.wait_for(second, timeout=1.0)
 
         assert len(tool.starts) == 2
+
+    @pytest.mark.parametrize("args", [{"timeout": 60}, {"timeout": 0.5}, {}])
+    async def test_bash_timeout_is_passed_as_asked_without_a_wait(self, args):
+        # Approval cards and other plugins show these arguments to the user.
+        ex = Executor()
+        tool = _UnsafeTool(hold_seconds=0, name="bash")
+        ex.register_tool(tool)
+        await ex.wait_for(await ex.submit("bash", dict(args)), timeout=1.0)
+
+        assert tool.calls == [args]
+
+    async def test_bash_timeout_after_a_wait_is_a_round_number(self):
+        ex = Executor()
+        tool = _UnsafeTool(hold_seconds=0.25, name="bash")
+        ex.register_tool(tool)
+        await ex.submit("bash", {})
+        await asyncio.sleep(0)
+        blocked = await ex.submit("bash", {"timeout": 60})
+        await ex.wait_for(blocked, timeout=5.0)
+
+        passed = tool.calls[1]["timeout"]
+        assert 55 < passed < 60
+        assert passed == round(passed, 1)
 
     async def test_bash_timeout_rejects_negative_values(self):
         ex = Executor()

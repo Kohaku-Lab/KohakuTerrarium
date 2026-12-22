@@ -1,0 +1,195 @@
+"""Unit tests for :mod:`kohakuterrarium.utils.file.private` and its users.
+
+Permission bits are read back from the file system; on Windows, where they
+carry no access rule, only the content is checked.
+"""
+
+import logging
+import os
+import stat
+import sys
+
+import pytest
+
+from kohakuterrarium.api.auth import config_write
+from kohakuterrarium.api.auth.db import connection, ensure_migrated
+from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
+from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.profiles import api_keys
+from kohakuterrarium.studio.identity.mcp.servers import save_servers
+from kohakuterrarium.utils.file.private import (
+    ensure_private_file,
+    restrict_to_owner,
+    write_private_text,
+)
+
+posix_only = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows files have no POSIX permission bits"
+)
+
+
+@pytest.fixture(autouse=True)
+def common_umask():
+    previous = os.umask(0o022)
+    yield
+    os.umask(previous)
+
+
+@pytest.fixture
+def config(tmp_path, monkeypatch):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv("KT_AUTH_DB", raising=False)
+    return tmp_path
+
+
+def _mode(path):
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+def test_write_creates_folders_and_replaces_text(tmp_path):
+    path = tmp_path / "a" / "keys.yaml"
+    write_private_text(path, "first, longer text")
+    write_private_text(path, "鍵")
+    assert path.read_text(encoding="utf-8") == "鍵"
+
+
+def test_ensure_keeps_existing_content(tmp_path):
+    path = tmp_path / "auth.db"
+    path.write_bytes(b"data")
+    ensure_private_file(path)
+    assert path.read_bytes() == b"data"
+
+
+def test_restrict_ignores_a_missing_file(tmp_path):
+    restrict_to_owner(tmp_path / "missing")
+    assert not (tmp_path / "missing").exists()
+
+
+@posix_only
+def test_restrict_removes_only_shared_access(tmp_path):
+    path = tmp_path / "keys"
+    path.write_text("x")
+    path.chmod(0o444)
+    restrict_to_owner(path)
+    assert _mode(path) == 0o400
+
+
+@posix_only
+def test_existing_open_file_is_closed_before_the_secret_is_written(tmp_path):
+    path = tmp_path / "keys"
+    path.write_text("old")
+    path.chmod(0o644)
+    write_private_text(path, "new")
+    assert _mode(path) == 0o600
+
+
+@posix_only
+def test_symlinked_file_stays_a_symlink(tmp_path):
+    target = tmp_path / "dotfiles"
+    target.write_text("old")
+    link = tmp_path / "keys"
+    link.symlink_to(target)
+    write_private_text(link, "new")
+    assert link.is_symlink()
+    assert target.read_text() == "new"
+    assert _mode(target) == 0o600
+
+
+@posix_only
+def test_a_file_that_cannot_be_restricted_is_reported_once(
+    tmp_path, monkeypatch, caplog
+):
+    path = tmp_path / "keys"
+    path.write_text("x")
+    path.chmod(0o644)
+
+    def refuse(self, mode):
+        raise PermissionError("not the owner")
+
+    monkeypatch.setattr(type(path), "chmod", refuse)
+    logger = logging.getLogger("kohakuterrarium.utils.file.private")
+    logger.addHandler(caplog.handler)
+    try:
+        restrict_to_owner(path)
+        restrict_to_owner(path)
+    finally:
+        logger.removeHandler(caplog.handler)
+    reports = [r for r in caplog.records if "stays readable" in r.getMessage()]
+    assert len({id(r) for r in reports}) == 1
+    assert path.read_text() == "x"
+
+
+def _write_keys():
+    api_keys.save_api_key("openai", "sk-test-value")
+
+
+def _write_tokens():
+    CodexTokens(access_token="a", refresh_token="r").save()
+
+
+def _write_servers():
+    save_servers([{"name": "s", "env": {"TOKEN": "t"}}])
+
+
+def _write_auth_config():
+    config_write.write_auth_section({"host_token": "t"})
+
+
+def _open_auth_db():
+    ensure_migrated()
+
+
+WRITERS = {
+    "api_keys.yaml": _write_keys,
+    "codex-auth.json": _write_tokens,
+    "mcp_servers.yaml": _write_servers,
+    "config.toml": _write_auth_config,
+    "auth.db": _open_auth_db,
+}
+READERS = {
+    "api_keys.yaml": lambda: api_keys.get_api_key("openai"),
+    "codex-auth.json": CodexTokens.load,
+    "mcp_servers.yaml": load_global_mcp_servers,
+    "config.toml": config_write.read_config_toml,
+}
+
+
+@posix_only
+@pytest.mark.parametrize("name", WRITERS)
+def test_new_secret_files_are_private(config, name):
+    WRITERS[name]()
+    assert _mode(config / name) == 0o600
+
+
+@posix_only
+@pytest.mark.parametrize("name", READERS)
+def test_reading_an_older_secret_file_makes_it_private(config, name):
+    WRITERS[name]()
+    (config / name).chmod(0o644)
+    assert READERS[name]()
+    assert _mode(config / name) == 0o600
+
+
+@posix_only
+def test_older_auth_db_and_its_journals_become_private(config):
+    ensure_migrated()
+    with connection() as holder:
+        holder.execute("CREATE TABLE probe (x)")
+        files = [config / f"auth.db{suffix}" for suffix in ("", "-wal", "-shm")]
+        for path in files:
+            path.chmod(0o644)
+        with connection() as conn:
+            assert conn.execute("SELECT count(*) FROM probe").fetchone()[0] == 0
+            assert [_mode(path) for path in files] == [0o600] * 3
+
+
+@posix_only
+def test_another_programs_codex_file_is_left_alone(config, tmp_path, monkeypatch):
+    other = tmp_path / "codex-cli.json"
+    other.write_text('{"access_token": "a", "refresh_token": "r"}')
+    other.chmod(0o644)
+    monkeypatch.setattr(
+        "kohakuterrarium.llm.codex.auth.codex_cli_token_path", lambda: other
+    )
+    assert CodexTokens.load().access_token == "a"
+    assert _mode(other) == 0o644

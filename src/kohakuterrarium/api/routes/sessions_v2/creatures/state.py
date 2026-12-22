@@ -6,11 +6,11 @@ accepts both canonical identifiers and session-scoped display names.
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.errors import WorkspaceMoveError
+from kohakuterrarium.errors import KTError, WorkspaceMoveError
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -132,6 +132,48 @@ async def set_working_dir(
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"status": "saved", "pwd": applied}
+
+
+@router.get("/{session_id}/creatures/{creature_id}/changes")
+async def get_changes(
+    session_id: str,
+    creature_id: str,
+    root: str | None = None,
+    service: TerrariumService = Depends(get_service),
+):
+    """List the files that differ from the last commit where the creature works.
+
+    ``root`` selects another repository from the answer's ``repos``.
+    """
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    try:
+        return await service.workspace_changes(cid, root)
+    except KTError:
+        raise
+    except KeyError:
+        raise HTTPException(404, f"creature {creature_id!r} not found")
+
+
+@router.get("/{session_id}/creatures/{creature_id}/diff")
+async def get_diff(
+    session_id: str,
+    creature_id: str,
+    path: str,
+    old_path: str | None = None,
+    root: str | None = None,
+    context: int = Query(3, ge=0, le=100_000),
+    service: TerrariumService = Depends(get_service),
+):
+    """Return one changed file's hunks; ``path`` is relative to the repository."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    try:
+        return await service.workspace_diff(
+            cid, path, old_path=old_path, root=root, context=context
+        )
+    except KTError:
+        raise
+    except KeyError:
+        raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
 @router.get("/{session_id}/creatures/{creature_id}/native-tool-options")

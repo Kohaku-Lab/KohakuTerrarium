@@ -36,6 +36,8 @@ from kohakuterrarium.api.routes.persistence.live_paths import (
     live_store_for,
     live_store_path,
 )
+from kohakuterrarium.session.errors import SessionViewClosedError
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.store import resolve_session_path_default
 from kohakuterrarium.studio.persistence.viewer.diff import (
@@ -134,18 +136,27 @@ async def _build_single(
     session_name: str,
     path: Path,
     builder: Callable[[SessionStore, str], Any],
+    *,
+    whole_log: bool = False,
 ) -> Any:
     """Build one session payload, reusing an attached live store when possible.
 
     Opening a second connection to an actively written store can raise
     ``SQLITE_IOERR`` on POSIX. Live reads reuse the engine-owned store on its
     affinity thread, while saved-store reads run as an off-loop open/build/close
-    unit.
+    unit. A ``whole_log`` build of a live session reads the log beside the
+    session's own store work instead of holding it up.
     """
     store = live_store_for(service, session_name)
     if store is not None and str(getattr(store, "_path", "")) == str(path):
         name = normalize_session_stem(path)
-        return await store.run(builder, store, name)
+        if not whole_log:
+            return await store.run(builder, store, name)
+        try:
+            return await read_beside(store, builder, name)
+        except SessionViewClosedError:
+            # The session stopped during the read; its file is complete.
+            pass
     return await asyncio.to_thread(_run_with_store, path, builder)
 
 
@@ -196,7 +207,9 @@ async def get_session_summary(
         return build_summary_payload(store, canonical, agent)
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
     per_member = await asyncio.to_thread(_run_per_member, members, _build)
     return merge_summary(per_member, session_name)
 
@@ -260,7 +273,9 @@ async def get_session_turns(
         )
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
     per_member = await asyncio.to_thread(_run_per_member, members, _build)
     return merge_turns(
         per_member,
@@ -290,7 +305,9 @@ async def get_session_export(
     def _build(store: SessionStore, canonical: str) -> tuple[str, bytes | str]:
         return build_export(store, canonical, format.lower(), agent)
 
-    content_type, body = await _build_single(service, members[0][0], path, _build)
+    content_type, body = await _build_single(
+        service, members[0][0], path, _build, whole_log=True
+    )
     ext = "md" if format == "md" else format.lower()
     filename = f"{normalize_session_stem(path)}.{ext}"
     return Response(
@@ -358,7 +375,9 @@ async def get_session_timeline(
         )
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
     per_member = await asyncio.to_thread(_run_per_member, members, _build)
     return merge_timeline_payloads(per_member, session_name, limit=clamped_limit)
 
@@ -392,7 +411,9 @@ async def get_session_events(
         )
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
 
     # Agent defaults are member-local, so one member may reject an agent that
     # is valid elsewhere. Member isolation keeps the remaining cluster view

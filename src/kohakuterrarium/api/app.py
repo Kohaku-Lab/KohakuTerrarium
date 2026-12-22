@@ -20,6 +20,7 @@ from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boo
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
+from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -47,6 +48,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.utils.logging import get_logger
@@ -179,6 +181,8 @@ async def lifespan(app: FastAPI):
     """
     # Subscribe before requests can start turns so the first emitted event is captured.
     get_aggregator()
+    watchdog = LoopWatchdog()
+    watchdog.start()
 
     # The schema must be ready before any auth handler runs. Migration is
     # idempotent and remains required when user auth is enabled after startup.
@@ -202,6 +206,12 @@ async def lifespan(app: FastAPI):
     mirror_writer = None
 
     if lab_mode == "lab-host":
+        if app.state.auth_config.multi_user_enabled:
+            logger.warning(
+                "User accounts do not separate users in lab-host mode: every "
+                "signed-in user can see and control all sessions on this host",
+                multi_user=app.state.auth_config.multi_user,
+            )
         from kohakuterrarium.laboratory import HostConfig
         from kohakuterrarium.laboratory._internal.host import HostEngine
         from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -368,6 +378,7 @@ async def lifespan(app: FastAPI):
             except Exception:  # pragma: no cover - defensive
                 logger.exception("host_engine.stop failed")
 
+        watchdog.stop()
         # Close the session index last because earlier shutdown work may still read it.
         try:
             close_session_index()
@@ -584,6 +595,10 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # L4 — login gate (no-op unless accounts are ``required``). It runs after the
+    # host token, which guards the host before anything looks at accounts.
+    app.add_middleware(UserLoginMiddleware)
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     # Added AFTER CORS so the preflight short-circuits inside CORS

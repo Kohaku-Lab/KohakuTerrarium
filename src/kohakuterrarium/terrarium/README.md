@@ -55,6 +55,7 @@ terrarium/
 │   ├── host.py            Creature: chat(), inject_input(), status, graph metadata, build_creature
 │   ├── handle.py          CreatureHandle (config-level wrapper)
 │   ├── ids.py             creature-id mint / clean / decode
+│   ├── changes.py         files changed where a creature works, off the event loop
 │   ├── ops.py             pure agent-touching helpers shared with studio.sessions
 │   └── host_resources.py  host-resources flag read from inside a creature
 ├── graph/                 graph model

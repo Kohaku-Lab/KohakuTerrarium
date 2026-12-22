@@ -15,7 +15,8 @@ Searches the recorded event log of the current session.
 | --- | --- | --- | --- |
 | query | string | conditional | Search text; supply exactly one of query or anchor |
 | anchor | string | conditional | Opaque cursor from a preceding search/context window |
-| before / after | integer | no | At most 10 neighboring events on either side (default 3 each) |
+| before | integer | no | Events to show before the anchor, at most 10 (default 3) |
+| after | integer | no | Events to show after the anchor, at most 10 (default 3) |
 | offset | integer | no | Continue reading a long anchored event from a character offset |
 | scope | string | no | Anchor context only: `selected` (default) or `raw` |
 | k | integer | no | Maximum results (default 5) |
