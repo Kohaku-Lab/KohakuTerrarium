@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING
 
 from kohakutui.ui import Node
 
-import kohakuterrarium.builtins.ktui.chrome_data as data
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
-from kohakuterrarium.builtins.ktui.side_detail import SideDetail
+from kohakuterrarium.builtins.ktui.frame.side_detail import SideDetail
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell

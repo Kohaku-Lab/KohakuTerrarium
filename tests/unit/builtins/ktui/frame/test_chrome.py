@@ -1,10 +1,10 @@
-"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.chrome`."""
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.frame.chrome`."""
 
 import pytest
 from kohakutui import App
 from kohakutui.ui import Composer, Pane
 
-from kohakuterrarium.builtins.ktui.chrome import MIN_WIDTH, panel_columns
+from kohakuterrarium.builtins.ktui.frame.chrome import MIN_WIDTH, panel_columns
 
 
 @pytest.mark.parametrize("folded", ["", "rail", "side"])

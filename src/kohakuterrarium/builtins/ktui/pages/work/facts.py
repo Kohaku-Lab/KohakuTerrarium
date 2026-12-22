@@ -3,7 +3,7 @@
 import time
 from typing import TYPE_CHECKING, Any
 
-import kohakuterrarium.builtins.ktui.chrome_data as data
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import open_channels
 from kohakuterrarium.builtins.ktui.format import clock, tokens
 from kohakuterrarium.builtins.ktui.pages.sections import Section

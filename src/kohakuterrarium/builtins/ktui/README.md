@@ -17,9 +17,9 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `models.py` | `/model` picker items from KT presets, answers back to selectors |
 | `output.py` | `KtuiOutput`: a creature's default output; maps every KT output event to the view or the shell; reports the `kt.ui` renderer (not `kt.app`); `on_widget` takes kt.ui widgets and turns the legacy kinds back into their events |
 | `view.py` | `CreatureView`: one creature's document (a kohakutui document of its own), drawn focused or not; only the focused creature uses the live region |
-| `chrome.py` | `Chrome`: full screen after the web's v2 session view: the page tabs on top (Chat, Graph, Work, Debug, Settings), the conversation rail (agents, channels) and the side panel on the Chat page; panel sizes saved in `ktui.json`; alt+1…5, alt+r / alt+s, ctrl+pgup / ctrl+pgdn |
-| `chrome_data.py` | What the chrome shows, read from the shell: jobs, sub-agents, the graph, members, scratchpad, widgets, drives (read in the background) |
-| `side.py` | `Side`: the Chat page's right panel, only the sections with content (members of the open channel, jobs, sub-agents, drives, canvas, widgets, scratchpad) |
+| `frame/chrome.py` | `Chrome`: full screen after the web's v2 session view: the page tabs on top (Chat, Graph, Work, Debug, Settings), the conversation rail (agents, channels) and the side panel on the Chat page; panel sizes saved in `ktui.json`; alt+1…5, alt+r / alt+s, ctrl+pgup / ctrl+pgdn |
+| `frame/data.py` | What the chrome shows, read from the shell: jobs, sub-agents, the graph, members, scratchpad, widgets, drives (read in the background) |
+| `frame/side.py` | `Side`: the Chat page's right panel, only the sections with content (members of the open channel, jobs, sub-agents, drives, canvas, widgets, scratchpad) |
 | `pages/sections.py` | `Sections`: the titled lists, figures and texts the pages and the side panel draw |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
@@ -28,7 +28,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
-| `side_detail.py` | A picture, video or sound drawn in the side panel |
+| `frame/side_detail.py` | A picture, video or sound drawn in the side panel |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |

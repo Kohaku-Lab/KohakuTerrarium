@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Node
 
-import kohakuterrarium.builtins.ktui.chrome_data as data
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.graph_edit import GRAPH_ACTIONS
 from kohakuterrarium.builtins.ktui.keys.stack import Place
 from kohakuterrarium.builtins.ktui.logtail import LogTail

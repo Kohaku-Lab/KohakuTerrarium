@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui import Event
 from kohakutui.ui import Card, Node, Pane, TabStrip, Tree
 
-import kohakuterrarium.builtins.ktui.chrome_data as data
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, SIDE, Place, Stack
@@ -24,7 +24,7 @@ from kohakuterrarium.builtins.ktui.pages.debug.debug import DEBUG
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
-from kohakuterrarium.builtins.ktui.side import Side
+from kohakuterrarium.builtins.ktui.frame.side import Side
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell

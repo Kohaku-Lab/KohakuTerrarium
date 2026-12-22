@@ -3,7 +3,7 @@ runs, channels, commands, models, plugins, settings and pages."""
 
 from typing import TYPE_CHECKING, Any
 
-import kohakuterrarium.builtins.ktui.chrome_data as data
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.commands import command_list
 from kohakuterrarium.builtins.ktui.format import one_line

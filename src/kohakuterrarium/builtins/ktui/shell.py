@@ -20,7 +20,7 @@ from kohakutui.ui import Button, Component, Composer, Footer, Node
 
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
-from kohakuterrarium.builtins.ktui.chrome import Chrome
+from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.format import tokens

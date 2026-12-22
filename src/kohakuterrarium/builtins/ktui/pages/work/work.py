@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Picker
 
-import kohakuterrarium.builtins.ktui.chrome_data as data
+import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import enabled_actions
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
