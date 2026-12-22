@@ -177,7 +177,11 @@ def merge_session_stores(
         except Exception:
             logger.warning("merge: load_meta failed", exc_info=True)
         names = (live or {}).get(old, ())
-        _copy_session(old, new_store, names, event_ids, prepared, renames=renames)
+        try:
+            _copy_session(old, new_store, names, event_ids, prepared, renames=renames)
+        except BaseException:
+            prepared.abandon()
+            raise
     try:
         new_store.meta["session_id"] = new_store.session_id
         new_store.meta["parent_session_ids"] = parents
@@ -223,10 +227,14 @@ def split_session_store(
         full_old_meta = {}
         logger.warning("split: load_meta failed for inheritance", exc_info=True)
     for index, path in enumerate(new_paths):
-        new_store = prepared.claim(path, [old_store])
         copied: EventIds = {}
         names = live[index] if live is not None else ()
-        _copy_session(old_store, new_store, names, copied, prepared, duplicate=True)
+        try:
+            new_store = prepared.claim(path, [old_store])
+            _copy_session(old_store, new_store, names, copied, prepared, duplicate=True)
+        except BaseException:
+            prepared.abandon()
+            raise
         if event_ids is not None:
             event_ids.append(copied)
         try:
@@ -379,6 +387,7 @@ def apply_merge(
     # closes, so the async topology drain can move them into the survivor's
     # repository. This is a no-op on a Drive-disabled engine.
     _drive_topology.stash_merge(engine, keep_gid, list(delta.old_graph_ids))
+    prepared = _prepared(engine)
     source_gids = [keep_gid, *drop_gids]
     # Snapshot each source graph's store + ownership BEFORE remapping —
     # the survivor is reused, but every other owned store is superseded
@@ -424,7 +433,7 @@ def apply_merge(
         first_source_gid = next(iter(source_stores))
         kept_owned = first_source_gid in owned_source_gids
         _merge_into_existing_store(
-            kept, old_stores[1:], live, event_ids, _prepared(engine), changed
+            kept, old_stores[1:], live, event_ids, prepared, changed
         )
     else:
         kept_store = engine._session_stores.get(keep_gid)
@@ -443,7 +452,7 @@ def apply_merge(
                     kept,
                     live[old],
                     event_ids,
-                    _prepared(engine),
+                    prepared,
                     renames=changed,
                 )
             # Stamp the merge lineage on the kept store's meta so
@@ -467,11 +476,15 @@ def apply_merge(
             # A brand-new file is minted here; the engine now holds its
             # handle, so it is engine-owned regardless of the sources.
             kept = merge_session_stores(
-                old_stores, new_path, live, event_ids, _prepared(engine), changed
+                old_stores, new_path, live, event_ids, prepared, changed
             )
             kept_owned = True
     # Observers read the metadata when the graph gets its store.
-    _refresh_graph_meta(engine, keep_gid, kept)
+    try:
+        _refresh_graph_meta(engine, keep_gid, kept)
+    except BaseException:
+        prepared.abandon()
+        raise
     engine._session_stores[keep_gid] = kept
     for gid in drop_gids:
         engine._session_stores.pop(gid, None)
@@ -560,6 +573,7 @@ def apply_split(
     for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
         _refresh_meta_for_split_graph(engine, gid, store)
         engine._session_stores[gid] = store
+    for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
         _attach_store_to_graph(engine, gid, store, copied)
     if reuse_gid is not None:
         _stamp_split_meta(parent)

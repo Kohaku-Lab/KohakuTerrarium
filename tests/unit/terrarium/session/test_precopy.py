@@ -7,15 +7,17 @@ import threading
 from contextlib import asynccontextmanager
 
 import pytest
+from kohakuvault.errors import IoError
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.errors import SessionError
+from kohakuterrarium.errors import SessionError, SessionLockedError
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.terrarium.session import precopy
+from kohakuterrarium.terrarium.graph import topology
+from kohakuterrarium.terrarium.session import coord, precopy
 from kohakuterrarium.terrarium.session.event_copy import EventCopy
 from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -320,3 +322,117 @@ async def test_a_file_that_cannot_be_renamed_is_copied_during_the_change(
         for name in ("alice", "bob"):
             assert _contents(_store(engine, name), name) == _history(name)
         assert not any(name.endswith(PARTIAL_SUFFIX) for name in _files(tmp_path))
+
+
+class _Unwritable:
+    """A value the store cannot write."""
+
+    def __reduce__(self):
+        raise OSError("disk is full")
+
+
+def _refused(path):
+    """Whether ``path`` is held against another writer."""
+    try:
+        SessionStore(path, writer_lock=True).close(update_status=False)
+    except SessionLockedError:
+        return True
+    return False
+
+
+@pytest.mark.parametrize("operation", ["merge", "split"])
+@pytest.mark.parametrize("prepared", [True, False])
+async def test_a_changed_graph_holds_its_file_against_other_writers(
+    tmp_path, monkeypatch, operation, prepared
+):
+    async with _engine(tmp_path, "alice", "bob") as engine:
+        if operation == "split":
+            await engine.connect("alice", "bob", channel="bridge")
+        if not prepared:
+
+            def held(*_args):
+                raise PermissionError("file is in use")
+
+            monkeypatch.setattr(precopy.os, "replace", held)
+        await _change(engine, operation)
+        paths = {_store(engine, name).path for name in ("alice", "bob")}
+        assert len(paths) == (1 if operation == "merge" else 2)
+        assert all(map(_refused, paths))
+        if operation == "merge":
+            replaced = {
+                str(p) for p in all_session_files(tmp_path / "sessions")
+            } - paths
+            assert replaced and not any(map(_refused, replaced))
+        assert not list((tmp_path / "sessions").glob(f"*{PARTIAL_SUFFIX}*"))
+    assert not any(map(_refused, paths))
+
+
+async def test_a_finished_copy_is_held_until_the_change_takes_or_drops_it(tmp_path):
+    async with _engine(tmp_path, "alice", "bob") as engine:
+        before = _files(tmp_path)
+        ids = [engine.get_creature(name).graph_id for name in ("alice", "bob")]
+        async with precopy.topology_change(
+            engine,
+            ids,
+            lambda state: topology.connect(state, "alice", "bob", channel="ab")[1],
+        ):
+            [copied] = engine._prepared_copies.fresh
+            assert copied.path.exists() and _refused(copied.path)
+        # The body did not apply the change, so its copy is gone.
+        assert _files(tmp_path) == before
+        assert not _refused(copied.path)
+
+
+@pytest.mark.parametrize("operation", ["merge", "split"])
+def test_a_failed_copy_releases_and_removes_the_new_files(
+    tmp_path, monkeypatch, operation
+):
+    source = SessionStore(tmp_path / "source.kohakutr", writer_lock=True)
+    source.init_meta("source", "agent", "/cfg", str(tmp_path), ["alice"])
+    source.append_event("alice", "text_chunk", {"content": "kept"})
+    targets = [tmp_path / "one.kohakutr", tmp_path / "two.kohakutr"]
+    copy, calls = coord._copy_session, []
+
+    def broken(*args, **kwargs):
+        calls.append(args)
+        if operation == "merge" or len(calls) == 2:
+            raise OSError("disk is full")
+        return copy(*args, **kwargs)
+
+    monkeypatch.setattr(coord, "_copy_session", broken)
+    try:
+        with pytest.raises(OSError, match="disk is full"):
+            if operation == "merge":
+                coord.merge_session_stores([source], targets[0])
+            else:
+                coord.split_session_store(source, targets)
+        assert _contents(source, "alice") == ["kept"]
+        assert not any(path.exists() for path in targets)
+        assert not any(map(_refused, targets))
+    finally:
+        source.close(update_status=False)
+
+
+async def test_a_merge_that_fails_after_its_copy_drops_the_merged_file(
+    tmp_path, monkeypatch
+):
+    async with _engine(tmp_path, "alice", "bob") as engine:
+        before = _files(tmp_path)
+
+        def broken(*_args):
+            raise OSError("disk is full")
+
+        monkeypatch.setattr(coord, "_refresh_graph_meta", broken)
+        with pytest.raises(OSError, match="disk is full"):
+            await engine.connect("alice", "bob", channel="ab")
+        assert _files(tmp_path) == before
+        for name in ("alice", "bob"):
+            assert _contents(_store(engine, name), name) == _history(name)
+
+
+def test_a_copy_that_cannot_be_marked_is_not_left_locked(tmp_path, monkeypatch):
+    path = tmp_path / "new.kohakutr"
+    monkeypatch.setattr(precopy, "FORMAT_VERSION", _Unwritable())
+    with pytest.raises(IoError, match="disk is full"):
+        precopy.new_store(path)
+    assert not _refused(path)

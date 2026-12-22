@@ -11,7 +11,7 @@ import asyncio
 import copy
 import os
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -42,10 +42,22 @@ _DONE = object()
 
 
 def new_store(path: str | Path) -> SessionStore:
-    """Open a store for copied events, marked with the format they are written in."""
-    store = SessionStore(path)
-    store.meta["format_version"] = FORMAT_VERSION
+    """Open a store for copied events as the only writer of its file.
+
+    It is marked with the format the events are written in.
+    """
+    store = SessionStore(path, writer_lock=True)
+    try:
+        store.meta["format_version"] = FORMAT_VERSION
+    except BaseException:
+        store.close(update_status=False)
+        raise
     return store
+
+
+def _is_unused(path: Path) -> bool:
+    """Whether no session file or artifact folder exists at ``path``."""
+    return not path.exists() and not artifacts_path(path).exists()
 
 
 def store_path_for(engine: "Terrarium", graph_id: str) -> Path | None:
@@ -76,6 +88,8 @@ class PreparedCopies:
 
     fresh: list[_Fresh] = field(default_factory=list)
     copies: list[SessionCopy] = field(default_factory=list)
+    # The files the change took, prepared or new.
+    claimed: list[_Fresh] = field(default_factory=list)
     # Stores the change replaced, closed off the loop afterwards.
     retired: list[Callable[[], None]] = field(default_factory=list)
     # The record keys the copies write under other names, by source graph.
@@ -95,11 +109,20 @@ class PreparedCopies:
             self.fresh.remove(item)
             made = {id(c.src): c.renames for c in self.copies if c.dst is item.store}
             if made == wanted:
+                self.claimed.append(item)
                 return item.store
             self.copies = [c for c in self.copies if c.dst is not item.store]
             _discard(item)
             break
-        return new_store(path)
+        item = _Fresh(Path(path), created=_is_unused(Path(path)))
+        item.store = new_store(path)
+        self.claimed.append(item)
+        return item.store
+
+    def abandon(self) -> None:
+        """Close and delete the files of a change that failed (blocking)."""
+        while self.claimed:
+            _discard(self.claimed.pop())
 
     def copy(
         self,
@@ -142,6 +165,8 @@ def _publish(item: _Fresh) -> SessionStore:
     if artifacts_path(partial).is_dir():
         os.replace(artifacts_path(partial), artifacts_path(item.path))
     os.replace(partial, item.path)
+    with suppress(OSError):
+        partial.with_name(f"{partial.name}.lock").unlink(missing_ok=True)
     return new_store(item.path)
 
 
@@ -256,7 +281,7 @@ async def _warm_fresh(
     path: Path,
     sources: dict[SessionStore, dict[str, str]],
 ) -> None:
-    created = not path.exists() and not artifacts_path(path).exists()
+    created = _is_unused(path)
     item = _Fresh(path, created=created)
     prepared.fresh.append(item)
     if not created:
