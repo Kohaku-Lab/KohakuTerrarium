@@ -3,7 +3,8 @@
  * total, quick starts from their configs, and view / resume. A row whose session
  * runs carries it as `live`, and resuming it opens that one. Re-reads when
  * `refreshKey` changes from one value to another (a session started or
- * ended); its first value after null is not a change. A session deleted
+ * ended); its first value after null is not a change. Another host or login
+ * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
  * again. Older replies are dropped.
  */
@@ -14,6 +15,7 @@ import { ElMessage } from "element-plus"
 import { quickStarts } from "@/components/lab/model/quickStarts"
 import { historyRow, resumeNode } from "@/components/shell/history/historyRows"
 import { useConversationsStore } from "@/stores/conversations"
+import { getRuntimeScope } from "@/stores/runtimeScope"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { sessionAPI } from "@/utils/api"
@@ -98,6 +100,11 @@ export function useRecentSessions(refreshKey) {
 
   watch(refreshKey, (next, prev) => {
     if (prev != null) load()
+  })
+  watch(getRuntimeScope, () => {
+    sessions.value = []
+    total.value = 0
+    load()
   })
   watch(
     () => deletes.completed,
