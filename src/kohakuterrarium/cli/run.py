@@ -444,7 +444,7 @@ async def _apply_cli_topology(
             print(f"Warning: --channel {ch_name} failed: {exc}")
             continue
         graph = engine.get_graph(graph_id)
-        for cid in sorted(graph.creature_ids):
+        for cid in graph.creature_ids:
             try:
                 topology.set_listen(engine._topology, cid, ch_name, listening=True)
                 topology.set_send(engine._topology, cid, ch_name, sending=True)
@@ -502,7 +502,7 @@ def _pick_focus_creature(engine: "Terrarium", graph_id: str) -> str:
     graph = engine.get_graph(graph_id)
     privileged: list[str] = []
     fallback: list[str] = []
-    for cid in sorted(graph.creature_ids):
+    for cid in graph.creature_ids:
         try:
             c = engine.get_creature(cid)
         except KeyError:

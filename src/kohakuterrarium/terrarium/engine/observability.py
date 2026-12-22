@@ -49,7 +49,7 @@ def status(engine: "Terrarium", creature: "Creature | str | None" = None) -> dic
         },
         "graphs": {
             graph_id: {
-                "creature_ids": sorted(graph.creature_ids),
+                "creature_ids": list(graph.creature_ids),
                 "channels": sorted(graph.channels),
             }
             for graph_id, graph in engine._topology.graphs.items()
