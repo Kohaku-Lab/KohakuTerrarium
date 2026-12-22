@@ -111,6 +111,7 @@ Once a server is connected, KohakuTerrarium surfaces its tools through **meta-to
 
 - `mcp_list`: discover connected servers and tools, search tools, or inspect one tool's parameters and server instructions.
 - `mcp_call`: call a specific MCP tool by name with args.
+- `mcp_list_resources` / `mcp_read_resource`: find and read a server's resources.
 - `mcp_connect` / `mcp_disconnect`: runtime connection management.
 
 By default (`mcp_tool_listing: compact`), the system prompt gets a bounded
@@ -149,6 +150,30 @@ Swap to `xml` or `native` via [`tool_format`](creatures.md) if preferred. The se
 
 You don't need to wire each MCP tool individually; the meta-tool approach keeps the controller's tool list compact.
 
+## Reading resources
+
+Some servers expose readable state and documents as MCP *resources* instead of
+tools, for example an editor's current selection. Give the creature both
+resource tools to reach them:
+
+```yaml
+tools:
+  - mcp_list
+  - mcp_call
+  - mcp_list_resources
+  - mcp_read_resource
+```
+
+- `mcp_list_resources(server="unity")` lists resource URIs with their
+  descriptions, paged with `offset` / `limit` like `mcp_list`. An entry marked
+  `(template)` has `{placeholders}` in its URI to fill in before reading.
+- `mcp_read_resource(server="unity", uri="mcpforunity://editor/selection")`
+  returns the content as text. Binary content is reported by type and size.
+
+Both ask the server on every call and use the session that `mcp_call` uses, so a
+tool call that selects an editor instance applies to later reads. For a server
+that provides no resources they return an error, and its tools keep working.
+
 ## Listing connected servers
 
 For a specific agent:
@@ -185,7 +210,10 @@ server marks the result as an error. `call_tool_result` takes the same
 arguments and returns the raw `mcp.types.CallToolResult` (structured content,
 images, the `isError` flag) for callers that want to render it themselves.
 Both raise `ValueError` when the server is not connected or does not list the
-tool. After `connect`, `MCPServerInfo.instructions` holds the instructions the
+tool. `list_resources(server)` returns a list of dicts (`uri`, `name`,
+`description`, `mime_type`, `template`) and `read_resource(server, uri)` returns
+text; they raise `ValueError` when the server is not connected or provides no
+resources. After `connect`, `MCPServerInfo.instructions` holds the instructions the
 server sent in its `initialize` result (an empty string when it sent none).
 `list_servers()` reports them as `instructions`. In a creature, the "Available
 MCP Tools" prompt section shows each server's instructions under its

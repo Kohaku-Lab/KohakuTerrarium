@@ -651,6 +651,8 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 - `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。
+- `mcp_list_resources`：列出某个 server 的资源与资源模板。
+- `mcp_read_resource`：在该 server 已打开的会话上按 URI 读取一个资源。
 - `mcp_connect`：连线到 config 里宣告的某个 server。
 - `mcp_disconnect`：切断连线。
 

@@ -805,6 +805,8 @@ Built-in MCP meta-tools (exposed when `mcp_servers` is configured):
 
 - `mcp_list`: bounded server overview, per-server tool summaries, keyword search, or one tool's parameters and server instructions.
 - `mcp_call`: invoke a tool on a specific server.
+- `mcp_list_resources`: list the resources and resource templates of one server.
+- `mcp_read_resource`: read one resource by URI on the server's open session.
 - `mcp_connect`: connect to a server declared in config.
 - `mcp_disconnect`: tear down a connection.
 

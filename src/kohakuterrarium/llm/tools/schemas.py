@@ -808,6 +808,44 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         },
         "required": ["server", "tool"],
     },
+    "mcp_list_resources": {
+        "type": "object",
+        "properties": {
+            "server": {
+                "type": "string",
+                "description": "MCP server name (see mcp_list).",
+            },
+            "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Pagination offset (default 0).",
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "Maximum items to return (default 10, max 50).",
+            },
+        },
+        "required": ["server"],
+    },
+    "mcp_read_resource": {
+        "type": "object",
+        "properties": {
+            "server": {
+                "type": "string",
+                "description": "MCP server name (see mcp_list).",
+            },
+            "uri": {
+                "type": "string",
+                "description": (
+                    "Resource URI from mcp_list_resources, with any template "
+                    "{placeholders} filled in."
+                ),
+            },
+        },
+        "required": ["server", "uri"],
+    },
     "mcp_connect": {
         "type": "object",
         "properties": {
