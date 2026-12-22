@@ -29,6 +29,7 @@ from kohakuterrarium.core.conversation.continuation import (
     persist_branch_view,
     require_no_active_compact,
     require_no_running_jobs,
+    require_switch_admissible,
     select_branch,
 )
 from kohakuterrarium.core.compact.branch import (
@@ -696,6 +697,33 @@ class AgentMessagesMixin:
                 return await select_branch(self, turn_index, branch_id)
             finally:
                 self._release_consumer_hold()
+
+    async def _switch_to_branch(self, path: dict[int, int]) -> None:
+        """Install and persist the history of ``path`` for the input that asked.
+
+        The caller has found the agent idle. Input arriving meanwhile stays
+        queued; a refusal or failure leaves the live history as it was.
+        """
+        async with self._get_message_mutation_lock():
+            self._ensure_no_claimed_input()
+            self._acquire_consumer_hold()
+            try:
+                await self._on_steady_history(partial(self._install_branch, path))
+            finally:
+                self._release_consumer_hold()
+
+    async def _install_branch(self, path: dict[int, int], *, in_place: bool) -> bool:
+        captured = PreparedHistorySource.capture(self)
+        if in_place:
+            source = _prepare_selected_branch(self, captured, path)
+        else:
+            source = await prepare_beside(
+                self, captured, _prepare_selected_branch, captured, path
+            )
+            require_switch_admissible(self, tolerate_queued_input=True)
+        persist_branch_view(self.session_store, self.config.name, path)
+        source.adopt(self, copy=False)
+        return True
 
     def _get_message_mutation_lock(self) -> asyncio.Lock:
         """Return the per-agent lock guarding destructive history mutations."""

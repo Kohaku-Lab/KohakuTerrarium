@@ -4,7 +4,9 @@ import importlib.util
 import json
 import os
 import socket
+import subprocess
 import sys
+import venv
 from pathlib import Path
 
 import pytest
@@ -17,12 +19,30 @@ dev = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(dev)
 
 
+def _checkout(folder: Path) -> Path:
+    """A source tree holding an empty ``kohakuterrarium`` package."""
+    package = folder / "src" / "kohakuterrarium"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    return folder
+
+
 def test_editable_checkout_is_required(tmp_path):
-    dev.check_source(Path(sys.executable), ROOT)
+    installed, other = _checkout(tmp_path / "installed"), _checkout(tmp_path / "other")
+    builder = venv.EnvBuilder(symlinks=os.name != "nt")
+    builder.create(tmp_path / "env")
+    python = Path(builder.ensure_directories(tmp_path / "env").env_exe)
+    with pytest.raises(ValueError, match="Cannot import kohakuterrarium"):
+        dev.check_source(python, installed)
+
+    where = "import sysconfig; print(sysconfig.get_path('purelib'))"
+    packages = Path(subprocess.check_output([python, "-c", where], text=True).strip())
+    (packages / "editable.pth").write_text(f"{installed / 'src'}\n", encoding="utf-8")
+    dev.check_source(python, installed)
     with pytest.raises(ValueError, match="expected editable source"):
-        dev.check_source(Path(sys.executable), tmp_path)
+        dev.check_source(python, other)
     with pytest.raises(ValueError, match="Python not found"):
-        dev.check_source(tmp_path / "missing", ROOT)
+        dev.check_source(tmp_path / "missing", installed)
 
 
 @pytest.mark.parametrize("ports", [(15173, 15173), (0, 18001), (15173, 65536)])

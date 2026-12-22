@@ -1,9 +1,14 @@
 """Store independent conversation checkpoints for diverging branch lineages."""
 
 import math
+from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
+
+_RECORDS = ":branch_snapshots"
+# State saved with a checkpoint under ``<agent>:<suffix>``, besides its counters.
+CHECKPOINT_STATE = ("snapshot_event_id", "snapshot_branch", "branch_snapshots")
 
 
 def _path(raw: Any) -> list[list[int]] | None:
@@ -51,10 +56,44 @@ def compact_state(manager: Any) -> dict:
     }
 
 
+def is_checkpoint_key(key: str) -> bool:
+    """Whether a state key belongs to some agent's checkpoints."""
+    return key.rpartition(":")[2] in CHECKPOINT_STATE and ":" in key
+
+
+def checkpointed_agents(state_keys: Iterable[str]) -> list[str]:
+    """The agents among ``state_keys`` whose checkpoints were ever recorded."""
+    return [key.removesuffix(_RECORDS) for key in state_keys if key.endswith(_RECORDS)]
+
+
+def records_checkpoints(store: Any, agent: str) -> bool:
+    """Whether checkpoints were ever recorded for ``agent``, though none may be left."""
+    return f"{agent}{_RECORDS}" in store.state
+
+
+def holds_checkpoints(store: Any, agent: str) -> bool:
+    """Whether a checkpoint of ``agent`` is saved, valid or not."""
+    return bool(store.state.get(f"{agent}{_RECORDS}"))
+
+
+def clear_checkpoints(store: Any, agent: str) -> None:
+    """Record that ``agent`` has no branch checkpoint."""
+    store.state[f"{agent}{_RECORDS}"] = []
+
+
+def forget_checkpoints(state: Any, conversation: Any, agent: str) -> None:
+    """Delete every checkpoint row of ``agent``, the latest conversation included."""
+    for suffix in CHECKPOINT_STATE:
+        if f"{agent}:{suffix}" in state:
+            state.delete(f"{agent}:{suffix}")
+    if agent in conversation:
+        conversation.delete(agent)
+
+
 def load_records(store: Any, agent: str) -> list[dict]:
     """Return detached, structurally valid branch checkpoints."""
     try:
-        raw = getattr(store, "state", {}).get(f"{agent}:branch_snapshots", [])
+        raw = getattr(store, "state", {}).get(f"{agent}{_RECORDS}", [])
     except (KeyError, TypeError, AttributeError):
         return []
     if not isinstance(raw, list):
@@ -163,12 +202,12 @@ def save_branch_snapshot(
         )
         store.state.update(
             {
-                f"{agent}:branch_snapshots": records,
+                f"{agent}{_RECORDS}": records,
                 **_checkpoint_marks(agent, branch, state),
             }
         )
     else:
-        store.state[f"{agent}:branch_snapshots"] = []
+        clear_checkpoints(store, agent)
         store.state.pop(f"{agent}:snapshot_branch", None)
     store.conversation[agent] = deepcopy(messages)
     store.state[f"{agent}:snapshot_event_id"] = watermark

@@ -11,6 +11,11 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.snapshot import (
+    checkpointed_agents,
+    clear_checkpoints,
+    is_checkpoint_key,
+)
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
@@ -472,19 +477,12 @@ def perform_fork(
             for k in _iter_keys(source.state)
             if k not in (MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY)
             and not is_digest_key(k)
-            and not k.endswith(
-                (
-                    ":snapshot_event_id",
-                    ":snapshot_branch",
-                    ":branch_snapshots",
-                    ":branch_view",
-                )
-            )
+            and not is_checkpoint_key(k)
+            and not k.endswith(":branch_view")
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
-        for key in _iter_keys(source.state):
-            if key.endswith(":branch_snapshots"):
-                dest.state[key] = []
+        for agent in checkpointed_agents(_iter_keys(source.state)):
+            clear_checkpoints(dest, agent)
         _copy_table(source.channels, dest.channels)
         _copy_table(source.subagents, dest.subagents)
         _copy_table(source.jobs, dest.jobs)

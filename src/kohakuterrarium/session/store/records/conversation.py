@@ -13,6 +13,7 @@ from kohakuterrarium.session.store.records.rollup import (
 from kohakuterrarium.session.store.records.snapshot import (
     SavedCheckpoint,
     branch_path,
+    clear_checkpoints,
     load_branch_snapshot,
     save_branch_snapshot,
 )
@@ -46,7 +47,7 @@ class ConversationRecordsMixin:
             self._resume_candidate = None
             self._resume_point = None
             self._saved_checkpoints.pop(agent, None)
-            self.state[f"{agent}:branch_snapshots"] = []
+            clear_checkpoints(self, agent)
             self.conversation[agent] = messages
 
     def save_branch_snapshot(
