@@ -1,13 +1,15 @@
 """WebSocket that tells a page when one of its lists changed.
 
 The page names the kinds it shows; the server reads them on a fixed beat with
-the same functions the HTTP routes use, for the same user, and sends the kinds
+the functions below the HTTP routes, for the same user, and sends the kinds
 whose answer differs. It carries no content: the page asks the normal route.
+Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
 
 Wire format:
 
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
-    server: {"type": "watching", "kinds": [...]}   accepted, changes are seen from here on
+    server: {"type": "watching", "kinds": [...]}   changes of these are seen from here on;
+                                                   sent again when a slow kind joins
     server: {"type": "changed",  "kinds": [...]}   at most once per beat
     server: {"type": "alive"}                      after ALIVE_SECONDS of silence
 """
@@ -16,7 +18,7 @@ import asyncio
 import hashlib
 import json
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,15 +29,14 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.routes.metrics import metrics_snapshot
-from kohakuterrarium.api.routes.persistence.open_sessions import list_open_sessions
-from kohakuterrarium.api.routes.persistence.projects import list_projects
-from kohakuterrarium.api.routes.runtime_graph import runtime_graph_snapshot
+from kohakuterrarium.api.routes.metrics import read_metrics
+from kohakuterrarium.api.routes.persistence.open_sessions import open_session_rows
+from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routes.sessions_v2.active import (
-    get_active_session,
-    list_active_sessions,
+    active_session_row,
+    active_session_rows,
 )
-from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, list_drives
+from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -44,6 +45,8 @@ router = APIRouter()
 
 BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
+# How long a beat waits for its readings; later ones count on the next beat.
+SETTLE_SECONDS = 0.5
 MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
 
@@ -57,22 +60,25 @@ class Caller:
     session_dir: Path
     principal: tuple
 
+    @property
+    def user_id(self) -> int | None:
+        return self.user.id if self.user is not None else None
+
     def service(self) -> TerrariumService:
         """The caller's service now; an account's engine can be replaced over time."""
         return get_service(self.websocket, self.user)
 
 
 async def _runtime_graph(caller: Caller, _: str) -> Any:
-    snapshot = await runtime_graph_snapshot(caller.service())
-    return snapshot.get("graphs")
+    return (await caller.service().runtime_graph_snapshot()).get("graphs")
 
 
 async def _active_sessions(caller: Caller, _: str) -> Any:
-    return await list_active_sessions(caller.service())
+    return await active_session_rows(caller.service())
 
 
 async def _open_sessions(caller: Caller, _: str) -> Any:
-    rows = await list_open_sessions(caller.session_dir, caller.service(), caller.user)
+    rows = await open_session_rows(caller.service(), caller.session_dir, caller.user_id)
     for row in rows:
         # The server clock of the answer, not part of the turn.
         (row.get("turn") or {}).pop("now", None)
@@ -80,30 +86,27 @@ async def _open_sessions(caller: Caller, _: str) -> Any:
 
 
 async def _session(caller: Caller, session_id: str) -> Any:
-    return await get_active_session(session_id, caller.service())
+    try:
+        return await active_session_row(caller.service(), session_id)
+    except KeyError:
+        return None
 
 
 async def _drives(caller: Caller, session_id: str) -> Any:
-    return await list_drives(
-        session_id,
-        status=None,
-        kind=None,
-        owner=None,
-        assignee=None,
-        mine=False,
-        include_terminal=True,
-        service=caller.service(),
-        principal=caller.principal,
+    return await drive_rows(
+        caller.service(), session_id, caller.principal, include_terminal=True
     )
 
 
 async def _metrics(caller: Caller, _: str) -> Any:
-    snapshot = await run_in_io_executor(metrics_snapshot, caller.service())
+    snapshot = await run_in_io_executor(read_metrics, caller.service())
     return {key: value for key, value in snapshot.items() if key != "uptime_s"}
 
 
 async def _projects(caller: Caller, _: str) -> Any:
-    return await list_projects(True, caller.session_dir, caller.service(), caller.user)
+    return await project_rows(
+        caller.service(), caller.session_dir, caller.user_id, include_hidden=True
+    )
 
 
 @dataclass(frozen=True)
@@ -170,6 +173,56 @@ async def _fingerprint(caller: Caller, name: str) -> str:
         return f"unread:{uuid.uuid4().hex}"
 
 
+class Watch:
+    """The kinds one socket watches: their last reading and the readings under way."""
+
+    def __init__(self, caller: Caller) -> None:
+        self._caller = caller
+        self._names: list[str] = []
+        self._seen: dict[str, str] = {}
+        self._reading: dict[str, asyncio.Task[str]] = {}
+
+    @property
+    def kinds(self) -> list[str]:
+        """The kinds whose changes are seen now."""
+        return [name for name in self._names if name in self._seen]
+
+    def choose(self, names: list[str]) -> None:
+        """Watch exactly ``names``; a kind that stays keeps its last reading."""
+        for name in self._reading.keys() - set(names):
+            self._reading.pop(name).cancel()
+        self._names = names
+        self._seen = {name: self._seen[name] for name in self.kinds}
+        self._read(name for name in names if name not in self._seen)
+
+    def beat(self, count: int) -> None:
+        """Read the kinds due on beat ``count``."""
+        self._read(name for name in self._names if not count % _split(name)[0].beats)
+
+    def _read(self, names: Iterable[str]) -> None:
+        for name in names:
+            if name not in self._reading:
+                self._reading[name] = asyncio.create_task(
+                    _fingerprint(self._caller, name)
+                )
+
+    async def settle(self) -> tuple[bool, list[str]]:
+        """Take the finished readings: whether a kind joined, and the kinds that changed."""
+        if self._reading:
+            await asyncio.wait(self._reading.values(), timeout=SETTLE_SECONDS)
+        joined, changed = False, []
+        for name in [name for name in self._names if name in self._reading]:
+            if not self._reading[name].done():
+                continue
+            current = self._reading.pop(name).result()
+            if name not in self._seen:
+                joined = True
+            elif current != self._seen[name]:
+                changed.append(name)
+            self._seen[name] = current
+        return joined, changed
+
+
 @router.websocket("/ws/changes")
 async def changes(
     websocket: WebSocket,
@@ -182,13 +235,15 @@ async def changes(
     caller = Caller(websocket, user, session_dir, principal)
     messages: asyncio.Queue[str | None] = asyncio.Queue()
     reader = asyncio.create_task(_read(websocket, messages))
+    watch = Watch(caller)
     try:
-        await _run(websocket, caller, messages)
+        await _run(websocket, watch, messages)
     except (WebSocketDisconnect, RuntimeError):
         # ``RuntimeError``: a send after the client left.
         pass
     finally:
         reader.cancel()
+        watch.choose([])
 
 
 async def _read(websocket: WebSocket, messages: asyncio.Queue[str | None]) -> None:
@@ -202,47 +257,40 @@ async def _read(websocket: WebSocket, messages: asyncio.Queue[str | None]) -> No
 
 
 async def _run(
-    websocket: WebSocket, caller: Caller, messages: asyncio.Queue[str | None]
+    websocket: WebSocket, watch: Watch, messages: asyncio.Queue[str | None]
 ) -> None:
     """Answer watch requests and report changes, beat by beat, until the client leaves."""
     loop = asyncio.get_running_loop()
-    seen: dict[str, str] = {}
-    beat = 0
+    count = 0
     next_beat = loop.time() + BEAT_SECONDS
     last_sent = loop.time()
+
+    async def send(kind: str, **fields: Any) -> None:
+        nonlocal last_sent
+        await websocket.send_json({"type": kind, **fields})
+        last_sent = loop.time()
+
     while True:
         try:
             wait = max(0.0, next_beat - loop.time())
             message = await asyncio.wait_for(messages.get(), wait)
         except asyncio.TimeoutError:
-            pass
+            count += 1
+            next_beat = loop.time() + BEAT_SECONDS
+            watch.beat(count)
+            joined, changed = await watch.settle()
         else:
             if message is None:
                 return
-            wanted = _wanted(_parse(message))
-            seen = {
-                name: seen.get(name) or await _fingerprint(caller, name)
-                for name in wanted
-            }
-            await websocket.send_json({"type": "watching", "kinds": wanted})
-            last_sent = loop.time()
-            continue
-        beat += 1
-        changed = []
-        for name in seen:
-            if beat % _split(name)[0].beats:
-                continue
-            current = await _fingerprint(caller, name)
-            if current != seen[name]:
-                seen[name] = current
-                changed.append(name)
+            watch.choose(_wanted(_parse(message)))
+            _, changed = await watch.settle()
+            joined = True
+        if joined:
+            await send("watching", kinds=watch.kinds)
         if changed:
-            await websocket.send_json({"type": "changed", "kinds": changed})
-            last_sent = loop.time()
-        elif loop.time() - last_sent >= ALIVE_SECONDS:
-            await websocket.send_json({"type": "alive"})
-            last_sent = loop.time()
-        next_beat = loop.time() + BEAT_SECONDS
+            await send("changed", kinds=changed)
+        if loop.time() - last_sent >= ALIVE_SECONDS:
+            await send("alive")
 
 
 def _parse(text: str) -> Any:

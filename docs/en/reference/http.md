@@ -1084,7 +1084,8 @@ route again instead of polling it. No content is sent.
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
   `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
-- Outbound: `{type: "watching", kinds}` once the kinds are watched,
+- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  again when a list that was slow to read joins them,
   `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
   after 20 seconds without another frame.
 - The lists are read as the connected user, with the same access as the routes.

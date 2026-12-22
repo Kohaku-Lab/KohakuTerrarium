@@ -1,6 +1,8 @@
 """WS — /ws/changes says which lists changed, to the account they belong to."""
 
+import asyncio
 import time
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -29,10 +31,13 @@ class Lists:
     def __init__(self):
         self.values = {"slow": 0, "fast": 0}
         self.reads: list[str] = []
+        self.held: set[str] = set()
 
     def kind(self, name: str, **options) -> Kind:
         async def read(caller, session_id):
             self.reads.append(name)
+            while name in self.held:
+                await asyncio.sleep(0.01)
             value = self.values[f"{name}:{session_id}" if session_id else name]
             if isinstance(value, Exception):
                 raise value
@@ -152,6 +157,21 @@ class TestChanges:
             assert _watch(ws, "fast", "slow")["kinds"] == ["fast", "slow"]
             assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
 
+    def test_a_reading_that_hangs_holds_up_no_other_kind(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "SETTLE_SECONDS", 0.05)
+        monkeypatch.setattr(changes_mod, "ALIVE_SECONDS", 0.4)
+        lists.held.add("slow")
+        with client.websocket_connect(URL) as ws:
+            assert _watch(ws, "slow", "fast") == {"type": "watching", "kinds": ["fast"]}
+            lists.values["fast"] = 1
+            assert ws.receive_json() == {"type": "changed", "kinds": ["fast"]}
+            assert ws.receive_json() == {"type": "alive"}
+            assert lists.reads.count("slow") == 1
+            lists.held.clear()
+            assert ws.receive_json() == {"type": "watching", "kinds": ["slow", "fast"]}
+
 
 @pytest.fixture
 def accounts(tmp_path, monkeypatch):
@@ -184,15 +204,49 @@ def _signed_in(app, name) -> TestClient:
     return client
 
 
+def _creature(tmp_path) -> Path:
+    creature = tmp_path / "work" / "probe"
+    creature.mkdir(parents=True)
+    (creature / "config.yaml").write_text(
+        "name: probe\nsystem_prompt: hi\ninput: {type: none}\n"
+        "output: {type: stdout}\n",
+        encoding="utf-8",
+    )
+    return creature
+
+
+class TestEveryKind:
+    def test_a_quiet_healthy_server_reports_nothing(self, accounts, tmp_path):
+        creature = _creature(tmp_path)
+        with TestClient(accounts):
+            alice = _signed_in(accounts, "alice")
+            made = alice.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(creature), "pwd": str(creature.parent)},
+            )
+            assert made.status_code == 200, made.text
+            session_id = made.json()["session_id"]
+            names = [
+                f"{name}:{session_id}" if kind.of_session else name
+                for name, kind in changes_mod.KINDS.items()
+            ]
+            with alice.websocket_connect(URL) as ws:
+                watching = _watch(ws, *names)["kinds"]
+                # A list that cannot be read counts as changed on every beat.
+                heard = []
+                until = time.monotonic() + 10
+                while (frame := ws.receive_json())["type"] != "alive":
+                    watching = (
+                        frame["kinds"] if frame["type"] == "watching" else watching
+                    )
+                    heard.append(frame)
+                    assert time.monotonic() < until, heard[-5:]
+                assert watching == names
+
+
 class TestAccounts:
     def test_an_account_hears_only_about_its_own_lists(self, accounts, tmp_path):
-        creature = tmp_path / "work" / "probe"
-        creature.mkdir(parents=True)
-        (creature / "config.yaml").write_text(
-            "name: probe\nsystem_prompt: hi\ninput: {type: none}\n"
-            "output: {type: stdout}\n",
-            encoding="utf-8",
-        )
+        creature = _creature(tmp_path)
         kinds = ["active_sessions", "open_sessions", "runtime_graph"]
         with TestClient(accounts):
             alice, bob = _signed_in(accounts, "alice"), _signed_in(accounts, "bob")

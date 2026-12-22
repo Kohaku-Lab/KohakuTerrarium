@@ -197,7 +197,10 @@ same places as the marker above:
    KT_CONFIG_DIR point at tmp. A test that starts a KT **process** sets
    `KT_TEST_LLM_SCRIPT` to a `{"script": ["reply", ...]}` file: every `kt`
    entry and the server processes it starts then answer from that file and
-   cannot build a real provider, and an unusable file ends the process),
+   cannot build a real provider, and an unusable file ends the process.
+   The variable is about models only: a paid tool that calls a service
+   itself, such as web search or image generation, is not replaced, so
+   start the process without API keys in its environment),
    the filesystem (`tmp_path`), the network. **Never invent a method on a
    fake that the real class does not have**; that bakes a bug in as the
    expected behavior. Use the real engine, real `SessionStore`, real `InProcTransport`, real

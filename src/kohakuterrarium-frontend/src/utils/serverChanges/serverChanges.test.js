@@ -148,6 +148,25 @@ describe("a poller with the change feed", () => {
     expect(last().sent).toEqual([["projects", "metrics"]])
   })
 
+  it("keeps asking for a kind the server has not read yet, until it joins", async () => {
+    const [slow, quick] = [vi.fn(async () => true), vi.fn(async () => true)]
+    start("projects", slow)
+    start("metrics", quick)
+    await pass(0)
+    last().onopen()
+    last().say("watching", "metrics")
+    await pass(2 * BEAT)
+    slow.mockClear()
+    quick.mockClear()
+    await pass(2 * BEAT)
+    expect([slow, quick].map((ask) => ask.mock.calls.length)).toEqual([2, 0])
+    last().say("watching", "projects", "metrics")
+    await pass(BEAT)
+    slow.mockClear()
+    await pass(4 * BEAT)
+    expect([slow, quick].map((ask) => ask.mock.calls.length)).toEqual([0, 0])
+  })
+
   it("follows a kind that changes and reads the new one", async () => {
     let id = "a"
     const ask = vi.fn(async () => true)
