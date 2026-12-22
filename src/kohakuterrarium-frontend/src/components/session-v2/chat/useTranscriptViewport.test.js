@@ -481,8 +481,13 @@ describe("useTranscriptViewport width changes", () => {
     s.viewport.handlers.onViewportReady(el)
     await settle()
     el.scrollTop = 1500
+    for (let i = 0; i < 6; i += 1) await settle()
     resize(500)
     expect(el.scrollTop).toBe(2000)
+    // Rows above the view had a guessed height; the narrower ones are taller once drawn.
+    Object.defineProperty(el, "scrollHeight", { value: 2400, configurable: true })
+    await settle()
+    expect(el.scrollTop).toBe(2400)
     s.wrapper.unmount()
   })
 
