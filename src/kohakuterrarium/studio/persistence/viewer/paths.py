@@ -74,9 +74,10 @@ def resolve_session_path(session_name: str, session_dir: Path) -> Path | None:
     """Resolve a logical session name, preferring its highest version.
 
     Exact versioned and legacy names take precedence over unique normalized or
-    fuzzy matches. Unversioned files remain available as rollback companions.
+    fuzzy matches. Unversioned files remain available as rollback companions. A
+    name with a folder part names no session.
     """
-    if not session_dir.exists():
+    if not session_dir.exists() or Path(session_name).name != session_name:
         return None
 
     versions = sorted(
