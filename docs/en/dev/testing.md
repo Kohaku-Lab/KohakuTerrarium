@@ -62,7 +62,8 @@ terrarium, studio}` plus multi-node. e2e answers one question:
   scenario goes inside the existing journey via the
   [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
   fail-accumulator pattern, not a new top-level test.
-- **All three tiers run in CI** on the full OS × Python matrix.
+- **Unit and integration run in CI** on Linux, Windows and macOS
+  (Python 3.12+). The e2e tier runs locally only.
 
 ### Carve-outs
 
@@ -147,9 +148,9 @@ uv pip install -e ".[dev,browser-use]"
 playwright install chromium
 ```
 
-Without either they skip; any other launch failure fails. CI does not install
-Playwright, so there they skip and `browser/driver.py` is a coverage
-carve-out. The tests find Playwright's browser cache in the operator's real
+Without either they skip; any other launch failure fails. The CI job
+`test-browser` installs both and fails on a skip; the other CI jobs skip
+them, and `browser/driver.py` is a coverage carve-out. The tests find Playwright's browser cache in the operator's real
 home even though the suite redirects `HOME`; set `PLAYWRIGHT_BROWSERS_PATH`
 to use another cache, or `KT_CHROMIUM_PATH` (for the page-probe fixture) to
 use a specific binary.
