@@ -785,16 +785,26 @@ class TestWorkerSessionResume:
             """Wait until the controller holds each session as the worker does."""
             for graph_id in graph_ids:
                 store = engine._session_stores[graph_id]
-                manifest = json.loads(json.dumps(store.meta[MANIFEST_KEY]))
-                await wait_until(
-                    lambda: (
-                        (copy := app.state.session_mirror.store_for(graph_id))
-                        and told(copy) == told(store)
-                        and copy.meta.get(MANIFEST_KEY) == manifest
-                    ),
-                    timeout=20,
-                    what=f"mirror of {graph_id}",
-                )
+
+                def difference():
+                    copy = app.state.session_mirror.store_for(graph_id)
+                    ends = store.event_ends(), copy.event_ends()
+                    if ends[0] != ends[1]:
+                        return f"events: worker {ends[0]}, mirror {ends[1]}"
+                    here, there = told(store), told(copy)
+                    for name in here:
+                        for at, pair in enumerate(zip(here[name], there[name])):
+                            if pair[0] != pair[1]:
+                                return f"event {at} of {name}: {pair}"
+                    manifest = json.loads(json.dumps(store.meta[MANIFEST_KEY]))
+                    if copy.meta.get(MANIFEST_KEY) != manifest:
+                        return f"manifest: {manifest}, {copy.meta.get(MANIFEST_KEY)}"
+                    return ""
+
+                try:
+                    await wait_until(lambda: not difference(), timeout=20)
+                except AssertionError:
+                    pytest.fail(f"mirror of {graph_id} differs, {difference()}")
 
         async def resume(session_id):
             """Resume on the worker; return each member with its user turns."""
