@@ -8,7 +8,7 @@
         </button>
         <span v-if="!chips.length" class="h-11 flex items-center text-sm text-warm-500">{{ empty }}</span>
       </div>
-      <button type="button" class="h-11 px-2 shrink-0 rounded-lg text-sm font-medium whitespace-nowrap text-iolite dark:text-iolite-light" :disabled="disabled" :data-test="`${testId}-more`" @click="$emit('more')">{{ more }}</button>
+      <button v-if="more" type="button" class="h-11 px-2 shrink-0 rounded-lg text-sm font-medium whitespace-nowrap text-iolite dark:text-iolite-light" :disabled="disabled" :data-test="`${testId}-more`" @click="$emit('more')">{{ more }}</button>
     </div>
   </section>
 </template>
@@ -16,12 +16,12 @@
 <script setup>
 import { nextTick, ref, watch } from "vue"
 
-/** One choice as a line of chips that scrolls sideways, `{ key, label, icon }`, with the way to all of them at its end. */
+/** One choice as a line of chips that scrolls sideways, `{ key, label, icon }`, and `more` as the way to all of them at its end. */
 const props = defineProps({
   title: { type: String, required: true },
   chips: { type: Array, required: true },
   picked: { type: String, default: "" },
-  more: { type: String, required: true },
+  more: { type: String, default: "" },
   empty: { type: String, default: "" },
   disabled: { type: Boolean, default: false },
   testId: { type: String, required: true },

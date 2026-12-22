@@ -23,6 +23,7 @@ export const TOUCH_TABS = {
 export const TOUCH_PAGES = {
   job: page(() => import("./work/JobPage.vue")),
   drive: page(() => import("./drives/DrivePage.vue")),
+  newDrive: page(() => import("./drives/NewDrivePage.vue")),
   files: page(() => import("./files/FilesPage.vue")),
   diff: page(() => import("./files/DiffPage.vue")),
   canvas: page(() => import("./canvas/PearlPage.vue")),
