@@ -360,16 +360,23 @@ class KtuiShell(ShellInput):
         self.exit()
 
     async def _handle(self, ev: Event) -> None:
-        self.keys.pressed(ev)
-        if self.palette.handle(ev):
-            return
-        if self.forms.handle(ev) or self.ui_host.handle(ev):
-            return
-        if self.chrome.handle(ev):
-            return
-        match ev.kind:
-            case "submit" if self.composer is not None and ev.id == self.composer.id:
+        # what one key changes lands in one frame
+        with self.app.batch():
+            self.keys.pressed(ev)
+            taken = (
+                self.palette.handle(ev)
+                or self.forms.handle(ev)
+                or self.ui_host.handle(ev)
+                or self.chrome.handle(ev)
+            )
+            if not taken:
+                self._handle_own(ev)
+        if not taken and ev.kind == "submit" and self.composer is not None:
+            if ev.id == self.composer.id:
                 await self._submit(ev.value)
+
+    def _handle_own(self, ev: Event) -> None:
+        match ev.kind:
             case "change" if self.composer is not None and ev.id == self.composer.id:
                 self.composing.handle_change(ev.value)
             case "select" if self.active is not None and ev.id == self.active.id:
