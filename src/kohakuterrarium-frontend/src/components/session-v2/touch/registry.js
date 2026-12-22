@@ -1,6 +1,7 @@
 /**
  * What a phone draws in its own way: widgets whose sheet has a body of its own,
- * and side views that are whole pages, header included. All others are the ones
+ * and side views and session tabs that are whole pages, header included. All
+ * others are the ones
  * of `model/registry.js`.
  */
 
@@ -11,6 +12,10 @@ const lazy = (loader) => defineAsyncComponent(loader)
 export const TOUCH_WIDGETS = {
   jobs: lazy(() => import("./work/JobsList.vue")),
   drives: lazy(() => import("./drives/DriveList.vue")),
+}
+
+export const TOUCH_TABS = {
+  graph: lazy(() => import("./graph/GraphPage.vue")),
 }
 
 export const TOUCH_PAGES = {

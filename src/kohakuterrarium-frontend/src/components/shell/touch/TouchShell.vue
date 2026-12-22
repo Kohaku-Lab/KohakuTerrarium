@@ -51,6 +51,7 @@ const sessionTitle = useSessionTitle({
 })
 const title = computed(() => {
   if (root.value) return t(root.value.label)
+  if (tabs.activeId === "graph") return t("touch.lab.graph")
   return sessionTitle.label.value || (tabs.activeTab ? tabTitle(tabs.activeTab, t) : "Kohaku Terrarium")
 })
 const hasOwnHeader = computed(() => {
