@@ -336,6 +336,12 @@ class TestMultinodeJourney:
                     ),
                     match="please remove bravo",
                 ),
+                # One entry per reply: each answers once in a creature's life.
+                *(
+                    ScriptEntry(response=f"team {n} here", match=f"to team {n}")
+                    for n in ("one", "two")
+                    for _ in range(3)
+                ),
                 # Generic filler responses for the many unscripted turns.
                 ScriptEntry(response="a1"),
                 ScriptEntry(response="a2"),
@@ -2735,6 +2741,111 @@ async def _drive_journey(
             rr2.status_code == 200,
             f"{rr2.status_code} {rr2.text[:300]}",
         )
+
+    # === 29b3. the same recipe on two workers ======================
+    # Both teams run and answer side by side; one is stopped and resumed
+    # while the other works on.
+    async with bugs.step("29b3 same recipe on two workers"):
+
+        async def start_team(node: str) -> dict:
+            rr = await asyncio.wait_for(
+                host.http.post(
+                    "/api/sessions/active/terrarium",
+                    json={"config_path": str(recipe_path), "on_node": node},
+                ),
+                timeout=OP_TIMEOUT * 4,
+            )
+            assert rr.status_code == 200, f"{node}: {rr.status_code} {rr.text[:600]}"
+            return rr.json()
+
+        def ids_of(session: dict) -> dict[str, str]:
+            return {c["name"]: c["creature_id"] for c in session["creatures"]}
+
+        async def say(session: dict, message: str) -> tuple[str, set]:
+            """The reply of the team's intake, and who sent it."""
+            url = (
+                f"/ws/sessions/{session['session_id']}"
+                f"/creatures/{ids_of(session)['intake']}/chat"
+            )
+            async with host.api_ws(url) as ws:
+                text, frames = await _drain_chat(ws, message)
+            return text, {f.get("source") for f in frames if f.get("type") == "text"}
+
+        def heard(worker, session: dict) -> list[str]:
+            """What the user said to the team's intake, from its worker's file."""
+            store = worker.engine._session_stores[session["session_id"]]
+            return [
+                e["content"]
+                for e in store.get_events("intake")
+                if e.get("type") == "user_input"
+            ]
+
+        one, two = await start_team("w1"), await start_team("w2")
+        ids = [*ids_of(one).values(), *ids_of(two).values()]
+        bugs.check("29b3 every creature has its own id", len(set(ids)) == 4, str(ids))
+        replies = await asyncio.gather(
+            say(one, "to team one: hello"), say(two, "to team two: hello")
+        )
+        bugs.check(
+            "29b3 both teams answer at the same time",
+            replies
+            == [
+                ("team one here", {"intake"}),
+                ("team two here", {"intake"}),
+            ],
+            str(replies),
+        )
+        said = [heard(w1, one), heard(w2, two)]
+        bugs.check(
+            "29b3 each worker has only its own team's message",
+            said == [["to team one: hello"], ["to team two: hello"]],
+            str(said),
+        )
+
+        stopped = await asyncio.wait_for(
+            host.http.delete(f"/api/sessions/active/{two['session_id']}"),
+            timeout=OP_TIMEOUT,
+        )
+        assert stopped.status_code == 200, stopped.text
+        reply = await say(one, "to team one: still there?")
+        bugs.check(
+            "29b3 the other team works on after the stop",
+            reply == ("team one here", {"intake"}),
+            str(reply),
+        )
+        resumed = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/{two['session_id']}/resume", json={"on_node": "w2"}
+            ),
+            timeout=OP_TIMEOUT * 4,
+        )
+        assert resumed.status_code == 200, resumed.text
+        two = resumed.json()["session"]
+        ids = [*ids_of(one).values(), *ids_of(two).values()]
+        bugs.check("29b3 ids stay apart after resume", len(set(ids)) == 4, str(ids))
+        replies = await asyncio.gather(
+            say(one, "to team one: again"), say(two, "to team two: again")
+        )
+        bugs.check(
+            "29b3 both teams answer after the resume",
+            replies
+            == [
+                ("team one here", {"intake"}),
+                ("team two here", {"intake"}),
+            ],
+            str(replies),
+        )
+        said = heard(w2, two)
+        bugs.check(
+            "29b3 the resumed team goes on in its own conversation",
+            said == ["to team two: hello", "to team two: again"],
+            str(said),
+        )
+        for team in (one, two):
+            closed = await host.http.delete(
+                f"/api/sessions/active/{team['session_id']}"
+            )
+            assert closed.status_code == 200, closed.text
 
     # === 29c2. LLM-driven privileged tool: spawn charlie ============
     # Alpha (privileged) emits a ``group_add_node`` tool call when
