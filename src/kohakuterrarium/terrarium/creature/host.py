@@ -391,6 +391,14 @@ class Creature:
         return self.status in ("idle", "busy")
 
     @property
+    def input_finished(self) -> bool:
+        """Whether the configured input asked to exit and its last turn is over."""
+        task = self._input_task
+        if task is None or not task.done():
+            return False
+        return bool(getattr(self.agent.input, "exit_requested", False))
+
+    @property
     def stop_requested(self) -> bool:
         return self._stop_requested
 
