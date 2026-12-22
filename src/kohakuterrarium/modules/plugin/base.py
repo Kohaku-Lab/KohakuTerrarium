@@ -40,6 +40,8 @@ logger = get_logger(__name__)
 class PluginBlockError(Exception):
     """Block a tool or sub-agent call and expose the reason as its result."""
 
+    refused = True
+
 
 class PluginLockedError(ValueError):
     """A runtime request tried to disable or reconfigure a locked plugin."""

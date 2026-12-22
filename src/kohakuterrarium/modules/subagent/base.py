@@ -855,7 +855,9 @@ class SubAgent:
                 ):
                     discard_raw_output_file(result_metadata)
                 self._note_call(
-                    tool_call, "" if result.success else result.error or "failed"
+                    tool_call,
+                    "" if result.success else result.error or "failed",
+                    ran=not result_metadata.get("refused"),
                 )
                 if result.success:
                     text_output = normalized.text
