@@ -35,6 +35,10 @@ def test_dynamic_notice_fragments_are_escaped_without_losing_fixed_styles() -> N
 
     host.on_processing_error(HOSTILE_TEXT, HOSTILE_TEXT)
     host.on_background_result(HOSTILE_TEXT, HOSTILE_TEXT)
+    host.on_background_result("mixed", "read ×2 · bash ×1", 3)
+    assert "background 3 results delivered: read ×2 · bash ×1" in (
+        Text.from_markup(host.committer.markup.pop()).plain
+    )
     host.on_progress_event(None, None, {"label": HOSTILE_TEXT})
     host.on_notification_event({"title": HOSTILE_TEXT, "text": HOSTILE_TEXT})
 

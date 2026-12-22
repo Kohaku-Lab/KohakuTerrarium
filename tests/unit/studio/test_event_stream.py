@@ -394,10 +394,34 @@ class TestStreamOutputEmit:
         assert started["request_id"] == "regen-1"
         assert q.get_nowait()["type"] == "processing_end"
 
-    async def test_user_input_skipped(self, _stream):
+    async def test_user_input_without_an_identity_is_skipped(self, _stream):
         so, q, _log = _stream
         await so.emit(_evt("user_input", content="hi"))
         assert q.empty()
+
+    async def test_user_input_reaches_other_clients_but_not_its_sender(self):
+        own: set[str] = {"p1"}
+        sender_q, watcher_q = asyncio.Queue(), asyncio.Queue()
+        sender = StreamOutput("src", sender_q, [], own_inputs=own)
+        watcher = StreamOutput("src", watcher_q, [])
+        event = _evt(
+            "user_input",
+            content="hi",
+            payload={"pending_id": "p1", "turn_index": 3, "branch_id": 1},
+        )
+        await sender.emit(event)
+        await watcher.emit(event)
+        assert sender_q.empty() and own == set()
+        frame = watcher_q.get_nowait()
+        assert (frame["type"], frame["content"], frame["pending_id"]) == (
+            "user_input",
+            "hi",
+            "p1",
+        )
+        assert (frame["turn_index"], frame["branch_id"]) == (3, 1)
+        # Only the sender's first copy is dropped: a rerun of that turn shows.
+        await sender.emit(event)
+        assert sender_q.get_nowait()["pending_id"] == "p1"
 
     async def test_assistant_image_event(self, _stream):
         so, q, _log = _stream

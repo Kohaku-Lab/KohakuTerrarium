@@ -42,6 +42,25 @@ class _RecordingApp:
     def on_progress_event(self, event_id, update_target, payload) -> None:
         self.progress.append((event_id, update_target, payload))
 
+    def on_background_result(self, kind: str, label: str, count: int = 1) -> None:
+        self.background = (kind, label, count)
+
+
+def test_background_results_reach_the_app_as_tool_counts() -> None:
+    app = _RecordingApp()
+    output = RichCLIOutput(app)
+    labels = ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]"]
+
+    output.on_activity_with_metadata(
+        "background_result", "", {"labels": labels, "kind": "tool", "count": 3}
+    )
+    assert app.background == ("tool", "read ×2 · bash ×1", 3)
+
+    output.on_activity_with_metadata(
+        "background_result", "", {"label": "bash[6ebd80]", "kind": "tool"}
+    )
+    assert app.background == ("tool", "bash[6ebd80]", 1)
+
 
 def test_supersede_closes_the_bus_overlay() -> None:
     app = _RecordingApp()

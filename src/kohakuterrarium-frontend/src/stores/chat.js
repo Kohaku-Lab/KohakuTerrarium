@@ -49,6 +49,7 @@ import { useStatusStore } from "@/stores/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { createHistoryPageController } from "@/stores/historyPageController"
+import { backgroundResultFields } from "@/utils/backgroundResult"
 import { translate } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 import { conflictCodeText } from "@/utils/i18n/locales/messageActions"
@@ -1854,16 +1855,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       )
     } else if (t === "background_result") {
       cur = null
-      // A combined delivery banner carries `labels` (one per folded
-      // completion); older single-event frames carry only `label`.
       pushKeyed(
         {
           id: stableId("bgres_"),
           role: "bg_result",
-          label:
-            (Array.isArray(evt.labels) ? evt.labels.join(", ") : evt.label) || evt.job_id || "",
-          kind: evt.kind || "tool",
-          jobId: evt.job_id || "",
+          ...backgroundResultFields(evt),
           timestamp: "",
         },
         evt,
@@ -4493,15 +4489,10 @@ const _chatStoreOptions = {
       }
 
       if (at === "background_result") {
-        // Combined delivery banner: `labels` lists every folded
-        // completion; older single-event frames carry only `label`.
         msgs.push({
           id: "bgres_" + Date.now(),
           role: "bg_result",
-          label:
-            (Array.isArray(data.labels) ? data.labels.join(", ") : data.label) || data.job_id || "",
-          kind: data.kind || "tool",
-          jobId: data.job_id || "",
+          ...backgroundResultFields(data),
           timestamp: new Date().toISOString(),
         })
         return

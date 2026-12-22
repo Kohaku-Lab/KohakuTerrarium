@@ -496,6 +496,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "バックグラウンドツールの結果が届きました: {label}",
   "chat.bgResultSubagent": "バックグラウンドサブエージェントの結果が届きました: {label}",
+  "chat.bgResultMany": "バックグラウンドの結果が {count} 件届きました",
   "chat.processingRecovery": "KohakUwUing... (モデル接続を復旧中…)",
   "chat.processingRecoveryBg": "KohakUwUing... (モデル接続を復旧中… + バックグラウンド{n}件)",
   "chat.processingRetry": "KohakUwUing... (再試行を待機中…)",

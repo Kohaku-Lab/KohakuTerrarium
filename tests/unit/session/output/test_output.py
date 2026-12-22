@@ -1154,6 +1154,25 @@ class TestActivityHandlers:
         finally:
             store.close()
 
+    async def test_background_result_records_every_delivered_label(self, tmp_path):
+        store, out = _make(tmp_path)
+        try:
+            labels = ["bash[6ebd80]", "read[fbce44]"]
+            out.on_activity_with_metadata(
+                "background_result",
+                "",
+                {"job_id": "bash_6ebd80", "labels": labels, "label": ", ".join(labels)},
+            )
+            await out.drain()
+            store.flush()
+            [event] = [
+                e for e in store.get_events("alice") if e["type"] == "background_result"
+            ]
+            assert event["labels"] == labels
+            assert event["label"] == "bash[6ebd80], read[fbce44]"
+        finally:
+            store.close()
+
     async def test_unknown_activity_recorded_as_prefixed(self, tmp_path):
         store, out = _make(tmp_path)
         try:

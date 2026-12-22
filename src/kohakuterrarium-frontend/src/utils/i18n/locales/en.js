@@ -754,6 +754,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "background tool result delivered: {label}",
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
+  "chat.bgResultMany": "{count} background results delivered",
   "chat.processingRecovery": "KohakUwUing... (recovering model connection…)",
   "chat.processingRecoveryBg": "KohakUwUing... (recovering model connection… + {n} background)",
   "chat.processingRetry": "KohakUwUing... (waiting to retry…)",

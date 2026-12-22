@@ -1096,6 +1096,26 @@ class TestApiIntegration:
                 },
             },
         ]
+        # Two clients on one session: the second sees what the first sent,
+        # and the first is not shown its own message twice.
+        with (
+            client.websocket_connect(ws_url) as sender,
+            client.websocket_connect(ws_url) as watcher,
+        ):
+            sender.send_json({"type": "input", "content": "from the first client"})
+            sent_frames, seen_frames = [], []
+            for ws_end, frames, last in (
+                (sender, sent_frames, "idle"),
+                (watcher, seen_frames, "processing_end"),
+            ):
+                while not frames or frames[-1].get("type") != last:
+                    frames.append(ws_end.receive_json())
+            (echo,) = [f for f in sent_frames if f.get("type") == "user_input"]
+            (shared,) = [f for f in seen_frames if f.get("type") == "user_input"]
+            assert shared["content"] == echo["content"] == "from the first client"
+            assert shared["pending_id"] == echo["pending_id"]
+            assert shared["turn_index"] >= 1
+
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
             ws.receive_json()

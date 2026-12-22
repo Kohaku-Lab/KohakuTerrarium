@@ -709,6 +709,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "后台工具结果已送达：{label}",
   "chat.bgResultSubagent": "后台子代理结果已送达：{label}",
+  "chat.bgResultMany": "{count} 个后台结果已送达",
   "chat.processingRecovery": "KohakUwUing... (模型连接恢复中…)",
   "chat.processingRecoveryBg": "KohakUwUing... (模型连接恢复中… + {n} 个后台任务)",
   "chat.processingRetry": "KohakUwUing... (等待重试…)",
