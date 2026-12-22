@@ -12,8 +12,11 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
-FINISHED, SESSION = "finished", "session"
+FINISHED, MEDIA, SESSION = "finished", "pictures and sounds", "session"
 FINISHED_SHOWN = 20
+# of one conversation
+MEDIA_SHOWN = 12
+MEDIA_ICON = {"image": "▣", "video": "▶", "audio": "♪"}
 STATUS_TONE = {"ok": "success", "error": "error", "interrupted": "muted"}
 
 Groups = list[tuple[str, list[Entry]]]
@@ -27,6 +30,7 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
         (RUNNING, running(shell)),
         (GOALS, [_goal(d) for d in drives if d["status"] not in TERMINAL_STATUSES]),
         (FINISHED, finished(shell, over)),
+        (MEDIA, media(shell)),
         (SESSION, session(shell)),
     ]
     return [(title, entries) for title, entries in found if entries]
@@ -100,6 +104,25 @@ def _goal(drive: dict[str, Any]) -> Entry:
         action=f"drive:{drive['drive_id']}",
         icon="◇",
     )
+
+
+def media(shell: "KtuiShell") -> list[Entry]:
+    """The newest pictures, videos and sounds of each conversation."""
+    out = []
+    for cid, entry in shell.entries.items():
+        numbered = list(enumerate(entry.view.artifacts))
+        for i, (kind, url, name) in reversed(numbered[-MEDIA_SHOWN:]):
+            file = "" if url.startswith("data:") else url.rsplit("/", 1)[-1]
+            out.append(
+                Entry(
+                    name=one_line(name or file or kind, 60),
+                    about=entry.view.name,
+                    kind=kind,
+                    action=f"art:{cid}:{i}",
+                    icon=MEDIA_ICON.get(kind, "·"),
+                )
+            )
+    return out
 
 
 def session(shell: "KtuiShell") -> list[Entry]:

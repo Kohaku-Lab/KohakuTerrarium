@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.pages.work.detail import (
     Detail,
     Figures,
     Gone,
+    Media,
     Question,
     TraceDetail,
 )
@@ -45,7 +46,7 @@ class WorkPage:
         self.goals = Goals(shell)
         self.frame = ListDetail(shell)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
-        # facts:<creature>, or facts: for the session
+        # art:<creature>:<number>, facts:<creature>, or facts: for the session
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
@@ -159,6 +160,10 @@ class WorkPage:
                 job = entry.view.job(job_id)
                 if job is not None:
                     return JobDetail(shell, job, entry.view.name, cid)
+            case "art" if entry is not None and job_id.isdigit():
+                art = entry.view.artifacts
+                if int(job_id) < len(art):
+                    return Media(shell, art[int(job_id)], entry.view.media)
             case "drive":
                 row = self._drive(rest)
                 if row is not None:

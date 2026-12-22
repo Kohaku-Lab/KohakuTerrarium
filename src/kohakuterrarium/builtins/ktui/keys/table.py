@@ -334,7 +334,7 @@ KEYS = (
     ),
     Key(
         "↓",
-        "from the input: sub-agents, jobs, approvals",
+        "from the input: sub-agents, jobs, approvals (inline)",
         EVERYWHERE,
         hint=_when("what is running", lambda s: _empty(s) and s.active > 0),
     ),
@@ -392,8 +392,18 @@ KEYS = (
         hint=_can("scroll", "scroll"),
     ),
     Key("ctrl+home end", "top, bottom of the conversation", FULL_SCREEN),
-    Key("alt+r", "the list of chats", FULL_SCREEN, (("alt+r", "toggle_rail"),)),
-    Key("alt+s", "the activity panel", FULL_SCREEN, (("alt+s", "toggle_side"),)),
+    Key(
+        "alt+r",
+        "the list of chats, shown or not",
+        FULL_SCREEN,
+        (("alt+r", "toggle_rail"),),
+    ),
+    Key(
+        "alt+s",
+        "what runs: beside the chat from 160 columns, else Work",
+        FULL_SCREEN,
+        (("alt+s", "toggle_side"),),
+    ),
     Key("F6", "next area", FULL_SCREEN),
     Key("alt+←→", "width of the panel with the keys", FULL_SCREEN),
     Key(

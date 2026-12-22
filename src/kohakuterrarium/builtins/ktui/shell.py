@@ -28,6 +28,7 @@ from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
@@ -137,6 +138,7 @@ class KtuiShell(ShellInput):
             batch_size=0 if self.config.verbosity == "high" else BATCH_SIZE,
             ui=self._ui_context(creature),
             focused=cid == self.focus_id,
+            row=self.chrome.live,
         )
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
@@ -198,6 +200,8 @@ class KtuiShell(ShellInput):
             self.chrome.leave_channel()
         for cid in [c for c in self.entries if c not in alive]:
             entry = self.entries.pop(cid)
+            # its rows leave the shared live region with it
+            entry.view.set_focused(False)
             entry.view.doc.remove()
             self.app.notify(f"{entry.creature.name} left", "info")
         if self.focus_id not in self.entries and self.entries:
@@ -262,8 +266,10 @@ class KtuiShell(ShellInput):
     def turn_finished(self, view: CreatureView) -> None:
         self.attention.turn_done(view.name)
         if not view.focused:
-            where = "the rail" if self.mode == "fullscreen" else "↓"
+            where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
             self.app.notify(f"{view.name} finished · {where} to switch to it", "info")
+        elif self.chrome.page != CHAT:
+            self.app.notify(f"{view.name} finished", "info")
 
     # -- lifecycle ------------------------------------------------------
 
@@ -538,7 +544,8 @@ class KtuiShell(ShellInput):
             )
             if part
         )
-        segments = self.board.segments()
+        # full screen has the rail and the Work page for these
+        segments = self.board.segments() if self.mode == "inline" else []
         active = " · ".join(seg["label"] for seg in segments)
         if (left, right, active) == self._shown:
             return
@@ -548,7 +555,7 @@ class KtuiShell(ShellInput):
         hint = "  ←→ choose · enter opens · ↑ back to the input"
         if segments and self.active is None:
             self.active = self.app.bottom.add(
-                Button(segments=segments, focused_hint=hint), index=1
+                Button(segments=segments, focused_hint=hint), index=2
             )
             hidden = self.chrome.page != "chat" or self.palette.is_open
             self.active.update(hidden=hidden)

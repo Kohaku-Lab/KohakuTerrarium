@@ -1,13 +1,11 @@
-"""What the full-screen chrome shows, read from the shell: running tools, sub-agents, the
-graph, the scratchpad, open widgets, drives and status figures. Plain data (tree items, rows);
-``side.py`` and ``pages/`` draw it."""
+"""What the pages and the palette list, read from the shell: running tools, sub-agents, the
+graph and drives. Plain data (tree items, rows)."""
 
 import time
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
     project_view,
-    status_label,
 )
 from kohakuterrarium.builtins.ktui.channels import open_channels
 from kohakuterrarium.builtins.ktui.format import duration, one_line
@@ -23,8 +21,6 @@ logger = get_logger(__name__)
 
 # drives are read from the service at most this often (seconds)
 DRIVE_EVERY = 3.0
-# finished sub-agents listed beside the running ones
-FINISHED_SHOWN = 5
 
 
 def names(shell: "KtuiShell") -> dict[str, str]:
@@ -61,36 +57,18 @@ def jobs(shell: "KtuiShell") -> list[dict]:
     return out
 
 
-def subagents(shell: "KtuiShell") -> list[dict]:
-    """Running sub-agents, then the last few finished ones (enter: the trace)."""
-    running, done = _traces(shell)
-    return running + done[:FINISHED_SHOWN]
-
-
 def running_traces(shell: "KtuiShell") -> list[dict]:
-    return _traces(shell)[0]
-
-
-def _traces(shell: "KtuiShell") -> tuple[list[dict], list[dict]]:
-    running, done = [], []
-    for cid, entry in shell.entries.items():
-        for trace in reversed(list(entry.view.traces.items.values())):
-            item = {
-                "label": one_line(board_label(trace), 60),
-                "tone": "info" if trace.running else None,
-                "value": f"trace:{cid}:{trace.job_id}",
-            }
-            (running if trace.running else done).append(item)
-    return running, done
-
-
-def running_subagents(shell: "KtuiShell") -> int:
-    return sum(
-        1
-        for e in shell.entries.values()
-        for t in e.view.traces.items.values()
-        if t.running
-    )
+    """Running sub-agents, the newest of each creature first."""
+    return [
+        {
+            "label": one_line(board_label(trace), 60),
+            "tone": "info",
+            "value": f"trace:{cid}:{trace.job_id}",
+        }
+        for cid, entry in shell.entries.items()
+        for trace in reversed(list(entry.view.traces.items.values()))
+        if trace.running
+    ]
 
 
 def members(shell: "KtuiShell", channel: str) -> list[dict]:
@@ -181,20 +159,6 @@ def graph_tree(shell: "KtuiShell") -> list[dict]:
     ]
 
 
-def scratchpad(shell: "KtuiShell") -> list[dict]:
-    pad = getattr(shell.focused.agent, "scratchpad", None)
-    data = pad.to_dict() if pad is not None else {}
-    return [{"label": k, "value": one_line(str(v), 200)} for k, v in data.items()]
-
-
-def widgets(shell: "KtuiShell") -> list[dict]:
-    out = []
-    for key, opened in shell.tool_widgets.open.items():
-        title = getattr(opened.block, "title", None) or key
-        out.append({"label": str(title), "icon": "▣", "value": f"widget:{key}"})
-    return out
-
-
 class Drives:
     """The focused graph's drives, read from the service in the background (never more often
     than every few seconds); ``rows`` is what the last read found."""
@@ -236,36 +200,6 @@ class Drives:
         if (rows, error) != (self.rows, self.error):
             self.rows, self.error = rows, error
             on_change()
-
-    def items(self) -> list[dict]:
-        known = names(self.shell)
-        out = []
-        for r in self.rows:
-            assignee = str(r["assignee_creature_id"] or "")
-            out.append(
-                {
-                    "label": one_line(str(r["title"]), 40),
-                    "detail": status_label(str(r["status"])),
-                    "value": f"drive:{r['drive_id']}",
-                    "children": [
-                        {
-                            "label": f"{r['kind']} · {known.get(assignee, assignee or '—')}",
-                            "value": f"drive:{r['drive_id']}",
-                        }
-                    ]
-                    + (
-                        [
-                            {
-                                "label": one_line(str(r["status_reason"]), 60),
-                                "value": f"drive:{r['drive_id']}",
-                            }
-                        ]
-                        if r.get("status_reason")
-                        else []
-                    ),
-                }
-            )
-        return out
 
     def close(self) -> None:
         if self._task is not None:

@@ -27,14 +27,15 @@ class Entry:
     words: str = ""
 
 
-def row(entry: Entry, value: str, width: int, chosen: bool = False) -> dict:
-    """The entry as a list item filling ``width`` cells: the name, what it is (cut first when
-    room is short), the kind at the right end. ``chosen`` shows without colours too."""
-    name = _cut(
-        entry.name, max(MIN_NAME, width - MARKS - cell_len(entry.kind) - 2 * GAP)
-    )
+def row(
+    entry: Entry, value: str, width: int, chosen: bool = False, least: int = MIN_NAME
+) -> dict:
+    """The entry as a list item filling ``width`` cells: the name (at least ``least`` of it),
+    what it is (cut first when room is short), the kind at the right end. ``chosen`` shows
+    without colours too."""
+    name = _cut(entry.name, max(least, width - MARKS - cell_len(entry.kind) - GAP))
     room = width - MARKS - cell_len(name) - GAP
-    kind = entry.kind if cell_len(entry.kind) + GAP <= room else ""
+    kind = entry.kind if cell_len(entry.kind) <= room else ""
     about = _cut(entry.about, room - (cell_len(kind) + GAP if kind else 0))
     detail = about
     if kind:

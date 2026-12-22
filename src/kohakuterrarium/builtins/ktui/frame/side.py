@@ -1,122 +1,98 @@
-"""The right side panel of the Chat page.
-
-The panel shows only what has something in it, one section under another: the open
-channel's members, running tools (Jobs), sub-agents, drives, open tool widgets and the
-scratchpad. Enter or a click on a job, a sub-agent or a drive shows it on the Work page, on a
-member opens its chat, on a picture draws it in the panel (``side_detail.py``). With nothing to
-show the panel is hidden, and comes back when something starts.
+"""The third column of a wide terminal: the work that runs, each with its last calls. It keeps
+its width when nothing does. enter or a click shows the work on the Work page.
 """
 
+import time
 from typing import TYPE_CHECKING
 
-from kohakutui.ui import Node
+from kohakutui.ui import Node, Pane, Text, Tree
 
-import kohakuterrarium.builtins.ktui.frame.data as data
-from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
-from kohakuterrarium.builtins.ktui.frame.side_detail import SideDetail
+from kohakuterrarium.builtins.ktui.format import clock, one_line
+from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, SIDE
+from kohakuterrarium.builtins.ktui.trace import STATUS_ICON, Step, Trace
 
 if TYPE_CHECKING:
-    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
+    from kohakuterrarium.builtins.ktui.view_state import Job
 
-EMPTY = "Nothing running."
+NOTHING = "nothing runs"
+# the newest calls of a sub-agent
+CALLS = 8
 
 
 class Side:
     """The Chat page's right panel."""
 
-    def __init__(self, shell: "KtuiShell", drives: data.Drives):
+    def __init__(self, shell: "KtuiShell"):
         self.shell = shell
-        self.drives = drives
-        self.sections: Sections | None = None
         self.pane: Node | None = None
-        self.detail: SideDetail | None = None
-        # nothing to show: the pane is hidden (the chrome asks before showing it again);
-        # None until the first refresh decides
-        self.empty: bool | None = None
+        self.tree: Node | None = None
+        self._nothing: Node | None = None
+        self._drawn: list[dict] | None = None
 
-    def build(self, pane: Node) -> None:
-        self.pane = pane
-        self.sections = Sections(pane)
+    def build(self) -> None:
+        spec = Pane(side="right", min=MIN_WIDTH[SIDE], title="Running", hidden=True)
+        self.pane = self.shell.app.panels.add(spec)
+        self._nothing = self.pane.add(Text(NOTHING, tone="faint"))
+        self.tree = self.pane.add(Tree(items=[]))
         self.refresh()
 
-    def open(self, item: str) -> None:
-        """Draws a picture, video or sound (``art:<creature>:<number>``)."""
-        if self.detail is None or self.detail.item != item:
-            self.close_detail()
-            self.detail = SideDetail(self.shell, item)
-        self.refresh()
+    def lay_out(self, column: dict | None) -> None:
+        """Its width and whether it is folded; none while it is not shown."""
+        if column is not None:
+            self.pane.update(hidden=False, **column)
+        else:
+            self.pane.update(hidden=True)
 
-    def close_detail(self) -> None:
-        self.detail = None
-
-    def lists(self) -> set[int]:
-        """Ids of the section lists (their select events are the panel's)."""
-        return self.sections.trees() if self.sections else set()
-
-    def _content(self) -> list[Section]:
-        shell = self.shell
-        out: list[Section] = []
-        channel = shell.chrome.channel
-        if channel is not None:
-            who = data.members(shell, channel.name)
-            title = f"#{channel.name} · {len(who)} members"
-            if who:
-                out.append(("members", title, "tree", who))
-            else:
-                out.append(
-                    ("members", title, "text", "nobody listens or sends here yet")
-                )
-        jobs = data.jobs(shell)
-        if jobs:
-            out.append(("jobs", f"Jobs · {len(jobs)}", "tree", jobs))
-        agents = data.subagents(shell)
-        if agents:
-            running = data.running_subagents(shell)
-            count = f"{running} running" if running else str(len(agents))
-            out.append(("agents", f"Sub-agents · {count}", "tree", agents))
-        self.drives.poll(self.refresh)
-        drives = self.drives.items()
-        if drives:
-            drives = [
-                *drives,
-                {"label": "+ new goal", "value": "cfg:goal", "tone": "info"},
-            ]
-            out.append(("drives", f"Drives · {len(drives) - 1}", "tree", drives))
-        art = self._canvas()
-        if art:
-            out.append(("canvas", f"Canvas · {len(art)}", "tree", art))
-        widgets = data.widgets(shell)
-        if widgets:
-            out.append(("widgets", f"Widgets · {len(widgets)}", "tree", widgets))
-        pad = data.scratchpad(shell)
-        if pad:
-            out.append(("pad", f"Scratchpad · {len(pad)}", "kv", pad))
-        return out
-
-    def _canvas(self) -> list[dict]:
-        """The open conversation's pictures, videos and sounds, newest first."""
-        entry = self.shell.focused
-        icons = {"image": "🖼", "video": "▶", "audio": "♪"}
-        art = entry.view.artifacts
-        return [
-            {
-                "label": name or url.rsplit("/", 1)[-1][:40] or kind,
-                "icon": icons.get(kind, "·"),
-                "value": f"art:{entry.creature.creature_id}:{i}",
-            }
-            for i, (kind, url, name) in reversed(list(enumerate(art)))
-        ][:12]
+    def owns(self, node_id: int) -> bool:
+        return self.tree is not None and self.tree.id == node_id
 
     def refresh(self) -> None:
-        if self.sections is None:
+        items = self._items()
+        if items == self._drawn:
             return
-        try:
-            content = self.detail.sections() if self.detail else self._content()
-        except Exception:  # the panel must never take the UI down
-            content = []
-        empty = not content
-        self.sections.show(content or [("empty", None, "text", EMPTY)])
-        if empty != self.empty:
-            self.empty = empty
-            if self.pane is not None and self.shell.chrome.page == "chat":
-                self.pane.update(hidden=empty)
+        self._drawn = items
+        self._nothing.update(hidden=bool(items))
+        self.tree.update(items=items, hidden=not items)
+
+    def _items(self) -> list[dict]:
+        """The oldest first, so what is read stays where it is."""
+        found = [
+            (job.started, cid, entry, job)
+            for cid, entry in self.shell.entries.items()
+            for job in entry.view.jobs.values()
+        ]
+        found.sort(key=lambda f: f[0])
+        return [self._item(cid, entry, job) for _, cid, entry, job in found]
+
+    def _item(self, cid: str, entry: "Entry", job: "Job") -> dict:
+        trace = entry.view.traces.get(job.job_id) if job.kind == "subagent" else None
+        kind = "job" if job.kind == "tool" else "trace"
+        value = f"{kind}:{cid}:{job.job_id}"
+        about = [clock(time.monotonic() - job.started), entry.view.name]
+        about.append("background" if job.background else "foreground")
+        inside = [{"label": " · ".join(about), "value": value, "tone": "muted"}]
+        inside += [_call(step, value) for step in _last(trace)]
+        return {
+            "label": job.name,
+            "detail": one_line(job.detail, 160),
+            "icon": "⚙" if kind == "job" else "◆",
+            "tone": "running",
+            "value": value,
+            "open": True,
+            "children": inside,
+        }
+
+
+def _last(trace: Trace | None) -> list[Step]:
+    return trace.steps[-CALLS:] if trace is not None else []
+
+
+def _call(step: Step, value: str) -> dict:
+    about = " · ".join(p for p in (step.detail, step.summary) if p)
+    return {
+        "label": step.tool,
+        "detail": one_line(about, 120) or None,
+        "icon": STATUS_ICON.get(step.status, "·"),
+        "value": value,
+    }

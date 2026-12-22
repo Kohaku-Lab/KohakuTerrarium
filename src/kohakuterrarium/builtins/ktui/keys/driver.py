@@ -67,7 +67,7 @@ class Keys:
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,
             queued=entry.view.queued_count,
-            active=len(shell.board.segments()),
+            active=len(shell.board.segments()) if shell.mode == "inline" else 0,
             can=chrome.pages.can(),
         )
 

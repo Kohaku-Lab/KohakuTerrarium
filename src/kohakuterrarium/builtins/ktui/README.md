@@ -10,25 +10,26 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | --- | --- |
 | `shell.py` | `KtuiShell`: the app, composer, active-items row, footer; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
-| `board.py` | `Board`: the list behind the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
+| `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
 | `settings.py` | `Settings`: what is set now (display, models, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `models.py` | `/model` picker items from KT presets, answers back to selectors |
 | `output.py` | `KtuiOutput`: a creature's default output; maps every KT output event to the view or the shell; reports the `kt.ui` renderer (not `kt.app`); `on_widget` takes kt.ui widgets and turns the legacy kinds back into their events |
 | `view.py` | `CreatureView`: one creature's document (a kohakutui document of its own), drawn focused or not; only the focused creature uses the live region |
-| `frame/chrome.py` | `Chrome`: full screen after the web's v2 session view: the page tabs on top (Chat, Graph, Work, Debug, Settings), the conversation rail (agents, channels) and the side panel on the Chat page; panel sizes saved in `ktui.json`; alt+1…5, alt+r / alt+s, ctrl+pgup / ctrl+pgdn |
-| `frame/data.py` | What the chrome shows, read from the shell: jobs, sub-agents, the graph, members, scratchpad, widgets, drives (read in the background) |
-| `frame/side.py` | `Side`: the Chat page's right panel, only the sections with content (members of the open channel, jobs, sub-agents, drives, canvas, widgets, scratchpad) |
-| `pages/sections.py` | `Sections`: the titled lists, figures and texts the pages and the side panel draw |
+| `frame/chrome.py` | `Chrome`: what full screen draws around the conversation: the page tabs on top, the rail, the third column and the live row; which page is shown and the way back |
+| `frame/rail.py` | `Rail`: creatures, channels and what runs, beside the chat, or as a row of tabs above the input |
+| `frame/live_row.py` | `LiveRow`: the row above the input that says what happens now |
+| `frame/data.py` | What the pages and the palette list, read from the shell: jobs, sub-agents, the graph, members, drives (read in the background) |
+| `frame/side.py` | `Side`: the third column of a wide terminal: the running work with its last calls |
+| `pages/sections.py` | `Sections`: the titled lists, figures and texts the pages draw |
 | `pages/pages.py` | `Pages`: Graph, Work, Debug and Settings, each a document shown where the chat is |
 | `pages/frame.py` | `ListDetail`: a page's list beside what it is on; below 100 columns one of them at a time |
-| `frame/widths.py` | Which widths have room for what |
+| `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `facts`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
-| `frame/side_detail.py` | A picture, video or sound drawn in the side panel |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
@@ -52,7 +53,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
-| `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds (the Canvas list), compaction and progress rows |
+| `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
 | `inline_ui.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
@@ -85,25 +86,29 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   tab or the rail switches; inline, the switched-to document's recent lines not yet in
   scrollback are written under a `── name ──` divider. Creatures that join the focus creature's graph
   while ktui runs are attached; ones removed from the engine are let go.
-- **Full screen** (ctrl+t, or `renderer: fullscreen`), after the web's v2 session view:
-  page tabs across the top (Chat, Graph, Work, Debug, Settings; alt+1…5). The
-  Chat page has the conversation rail on the left (agents with a status mark and unread
-  count, then the graph's channels: picking one shows its conversation, a channel's sends
-  as `human`) and a side panel on the right with only what has content (the channel's
-  members, jobs, sub-agents, drives, widgets, scratchpad). Graph, Work, Debug and Settings
-  take the whole page. A click on a panel's title collapses it, a click on its strip opens
-  it; drag a divider to resize; alt+r / alt+s toggle the rail / side panel, ctrl+pgup
-  / ctrl+pgdn step through the conversations, F6 moves the keys between the chat, the tabs,
-  the panels and the input (a click on the input or esc gives it the keys back). The input,
-  the spinner row and notices sit in the chat column. Panel sizes are remembered.
+- **Full screen** (ctrl+t, or `renderer: fullscreen`): page tabs across the top (Chat, Graph,
+  Work, Debug, Settings; alt+1…5); a page takes all of the screen below them. Beside the chat the
+  terminal's width alone decides what there is, so a turn that starts or ends moves nothing:
+  - below 100 columns the chat alone, with the other conversations as a row of tabs above the
+    input (when there is more than one);
+  - from 100 the rail on the left: creatures (● idle, ⚙ working, ! waits for you) and the graph's
+    channels, each with its unread count, then what runs. Choosing a conversation shows it (a
+    channel's sends as `human`), choosing work opens it on the Work page;
+  - from 160 a third column too: what runs, each with its last calls; it says so when nothing does.
+
+  The row above the input says what happens now and stays, empty, while nothing does. alt+r folds
+  the rail (or hides the tabs), alt+s the third column; without room for that one alt+s opens the
+  Work page. A click on a column's title folds it, on its strip opens it; drag a divider to resize.
+  Widths and folds are remembered. alt+↑↓ step through the conversations, F6 moves the keys between
+  the chat, the tabs, the columns and the input (a click on the input or esc gives it the keys back).
 - **Work** (alt+3): a list of what waits for an answer, what runs, the goals, what is finished
-  (sub-agents, and calls that ran in the background or a second and longer), then the creatures
-  and the session's totals. It opens on the first that needs you, else the first that runs;
+  (sub-agents, and calls that ran in the background or a second and longer), pictures and sounds of
+  the conversations, then the creatures (with their scratchpads) and the session's totals. It opens on the first that needs you, else the first that runs;
   ↑↓ move and the entry is shown beside the list: a question with everything it says, a call's
   command and output, a sub-agent's trace, a goal's progress. Output follows its newest line
   until you scroll up. A command whose output is not readable while it runs (in a sandbox, for
   one) says "output appears when it ends". Below 100 columns the list and the entry take turns:
-  enter goes in, esc comes out. A job, sub-agent or goal chosen in the side panel, the board or
+  enter goes in, esc comes out. A job, sub-agent or goal chosen beside the chat, in the board or
   the palette opens here, and esc returns to where it was chosen.
 - **Debug** (alt+4): four views on one row, ←→ between them: the log (attached to a server on this
   machine, its log file above it), what the session recorded for a creature, the parts of its
@@ -127,7 +132,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   under an "older turns not shown" mark: `/older` draws them, `/export` saves them all. Leaving
   from full screen writes nothing but the session's title and the command that resumes it (in
   a server: that attaches again). ctrl+o from inline is kohakutui's own and writes everything.
-- **Active row** (↓ from the input): one segment per kind (creatures, sub-agents, jobs,
+- **Active row** (inline, ↓ from the input): one segment per kind (sub-agents, jobs,
   queued, waiting); ←/→ choose, enter opens the board on that section (an approval directly).
 - **Approvals and questions** (from a creature, or ktui's own first-run offer) never take the
   keys. A notice above the input says what is asked and how much of it is not shown; typing,
@@ -197,7 +202,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `↑↓` | pick; in the input: what was sent before |
 | `←→` | change a choice |
 | `alt+↑↓` | the chat above, the chat below (ctrl+pgup, ctrl+pgdn) |
-| `↓` | from the input: sub-agents, jobs, approvals |
+| `↓` | from the input: sub-agents, jobs, approvals (inline) |
 | `ctrl+b` | jobs |
 | `ctrl+t` | full screen on, off |
 | `ctrl+o` | open every folded call |
@@ -226,8 +231,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+f` | find in the conversation |
 | `pgup pgdn` | scroll what is shown |
 | `ctrl+home end` | top, bottom of the conversation |
-| `alt+r` | the list of chats |
-| `alt+s` | the activity panel |
+| `alt+r` | the list of chats, shown or not |
+| `alt+s` | what runs: beside the chat from 160 columns, else Work |
 | `F6` | next area |
 | `alt+←→` | width of the panel with the keys |
 | `drag` | select and copy text (shift+drag: the terminal's way) |

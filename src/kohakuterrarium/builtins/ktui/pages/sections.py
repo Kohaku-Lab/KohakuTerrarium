@@ -1,4 +1,4 @@
-""":class:`Sections`: the titled lists, figures and texts the pages and the side panel draw."""
+""":class:`Sections`: the titled lists, figures and texts the pages draw."""
 
 from typing import Any
 

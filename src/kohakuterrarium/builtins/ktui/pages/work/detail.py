@@ -10,6 +10,7 @@ from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.pages.sections import Section, Sections
+from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
 from kohakuterrarium.builtins.ktui.trace import Trace, step_props
 
 if TYPE_CHECKING:
@@ -63,6 +64,20 @@ class Question(Detail):
         name = self.pending.view.name
         parts = [f"waiting {waited}", name] if name else [f"waiting {waited}"]
         return " · ".join(parts) + self.pending.deadline()
+
+
+class Media(Detail):
+    """A picture, or the file of a video or a sound to open elsewhere."""
+
+    def __init__(self, shell: "KtuiShell", art: tuple[str, str, str], place: Any):
+        super().__init__(shell)
+        kind, url, name = art
+        width = shell.size[0] - shell.chrome.pages.beside(shell.size[0]) - 6
+        self.doc.add(
+            image_cell(url, name, width=max(20, min(width, 96)), place=place)
+            if kind == "image"
+            else media_cell(url, name, kind, place)
+        )
 
 
 class TraceDetail(Detail):

@@ -1,63 +1,53 @@
-"""Full-screen chrome, after the web's v2 session view.
+"""What full screen draws around the conversation.
 
 * **Pages** (the tab strip on top): Chat · Graph · Work · Debug · Settings. Chat is the
   conversation; the others are whole pages (``pages/``).
-* **Conversation rail** (left, Chat only): agents, then channels, each with a status mark and
-  an unread count. Picking one shows its conversation; a channel's chat sends as ``human``.
-* **Side panel** (right, Chat only): what is going on, in sections (``side.py``).
+* **Rail** (``rail.py``): creatures, channels and what runs, left of the chat; in a narrow
+  terminal a row above the input. A channel's chat sends as ``human``.
+* **Third column** (``side.py``): the running work beside the chat of a wide terminal.
+* **Live row** (``live_row.py``): what happens now, above the input.
 
-The chrome exists in every mode but only full screen draws it, so inline is unchanged.
-Pane widths and collapsed state are saved in ``ktui.json``.
+The terminal's width alone decides which of them are there (``widths.py``), so the chat keeps its
+width whatever runs. All exist in every mode but only full screen draws them, so inline is
+unchanged. What the user makes of the columns' widths is saved in ``ktui.json``.
 """
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from kohakutui import Event
-from kohakutui.ui import Card, Node, Pane, TabStrip, Tree
+from kohakutui.ui import Card, Node, TabStrip
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
+from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
+from kohakuterrarium.builtins.ktui.frame.rail import Rail
+from kohakuterrarium.builtins.ktui.frame.side import Side
+from kohakuterrarium.builtins.ktui.frame.widths import (
+    RAIL,
+    SIDE,
+    is_narrow,
+    is_wide,
+    panel_columns,
+    panels,
+)
 from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
-from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, SIDE, Place, Stack
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.builtins.ktui.pages.debug.debug import DEBUG
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
-from kohakuterrarium.builtins.ktui.frame.side import Side
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 PAGE_TABS = (
-    ("chat", "Chat"),
+    (CHAT, "Chat"),
     ("graph", "Graph"),
     (WORK, "Work"),
     (DEBUG, "Debug"),
     (SETTINGS, "Settings"),
 )
-DEFAULT_WIDTH = {"rail": 22, "side": 34}
-MIN_WIDTH = {"rail": 14, "side": 20}
-# KohakuTUI folds panels to a strip, the right one first, before the chat gets narrower
-MIN_CHAT = 30
-
-
-def panel_columns(total: int, panels: dict[str, dict]) -> int:
-    """The columns ``panels`` ("rail" and "side", those shown) take of ``total``, as KohakuTUI
-    lays them out: a divider each, and a column of air on each side of the chat."""
-    taken = {
-        name: 1 if p["collapsed"] else 1 + _clamped(name, p["width"], total)
-        for name, p in panels.items()
-    }
-    for name in ("side", "rail"):
-        if name in taken and total - sum(taken.values()) - len(taken) < MIN_CHAT:
-            taken[name] = 1
-    return sum(taken.values()) + len(taken)
-
-
-def _clamped(name: str, width: int, total: int) -> int:
-    least = MIN_WIDTH[name]
-    return max(least, min(width, max(total // 2, least)))
 
 
 class Chrome:
@@ -65,46 +55,62 @@ class Chrome:
         self.shell = shell
         self.logs = LogTail()
         self.drives = data.Drives(shell)
-        self.side = Side(shell, self.drives)
+        self.rail = Rail(shell)
+        self.side = Side(shell)
+        self.live = LiveRow(shell.app)
         self.pages = Pages(shell, self.drives, self.logs)
         self.graph = GraphEdit(shell)
-        self.rail: Node | None = None
-        self.tree: Node | None = None
         self.tabs: Node | None = None
-        self.side_pane: Node | None = None
-        self.page = "chat"
+        self.page = CHAT
         self.stack = Stack()
         # channel conversations opened so far, and the one shown (None: a creature's)
         self.channels: dict[str, ChannelView] = {}
         self.channel: ChannelView | None = None
-        self._shown: tuple = ()
+        self._shown: list[dict] = []
+        self._laid: tuple | None = None
+        # the input box is on screen
+        self._typing = True
 
     # -- building -------------------------------------------------------
 
     def build(self) -> None:
-        app = self.shell.app
-        rail = Pane(
-            side="left", min=MIN_WIDTH["rail"], title="Chats", **self._saved("rail")
-        )
-        self.rail = app.panels.add(rail)
-        self.tree = self.rail.add(Tree(items=[]))
-        self.tabs = app.head.add(TabStrip(tabs=self._page_tabs(), active=0))
-        side = Pane(
-            side="right", min=MIN_WIDTH["side"], title="Activity", **self._saved("side")
-        )
-        self.side_pane = app.panels.add(side)
-        self.side.build(self.side_pane)
+        self.rail.build()
+        self.side.build()
+        self.tabs = self.shell.app.head.add(TabStrip(tabs=self._page_tabs(), active=0))
+        self.lay_out()
         self.refresh()
 
-    def _saved(self, name: str) -> dict:
-        saved = self.shell.config.panes.get(name, {})
-        width = saved.get("width") or DEFAULT_WIDTH[name]
-        return {"width": width, "collapsed": bool(saved.get("collapsed", False))}
+    # -- columns --------------------------------------------------------
+
+    def _panels(self, columns: int) -> dict[str, dict]:
+        return panels(columns, self.shell.config.panes)
 
     def beside_chat(self, columns: int) -> int:
         """The columns of ``columns`` the panels beside the chat take."""
-        shown = ["rail"] if self.side.empty else ["rail", "side"]
-        return panel_columns(columns, {name: self._saved(name) for name in shown})
+        return panel_columns(columns, self._panels(columns))
+
+    def lay_out(self) -> None:
+        """Shows what the terminal has room for around the chat; a page takes all of it."""
+        shell, columns = self.shell, self.shell.size[0]
+        here = self.page == CHAT
+        shown = self._panels(columns) if here else {}
+        folded = shell.config.panes.get(RAIL, {}).get("collapsed")
+        tabs = (
+            here
+            and self._typing
+            and shell.mode == "fullscreen"
+            and is_narrow(columns)
+            and not folded
+            and len(self.rail.conversations()) > 1
+        )
+        laid = (shown, tabs, here)
+        if laid == self._laid:
+            return
+        self._laid = laid
+        with shell.app.batch():
+            self.rail.lay_out(shown.get(RAIL), tabs)
+            self.side.lay_out(shown.get(SIDE))
+            self.live.show(here)
 
     def capture(self) -> None:
         """Stray prints, warnings and log records go to the Debug page (every mode)."""
@@ -117,29 +123,39 @@ class Chrome:
     # -- state ----------------------------------------------------------
 
     def refresh(self) -> None:
-        """Brings what is drawn up to date; inline nothing is, so nothing is done."""
+        """Brings what is drawn up to date (inline: nothing is)."""
         shell = self.shell
-        if self.tree is None or not shell.entries or shell.mode != "fullscreen":
+        full = shell.mode == "fullscreen"
+        if self.tabs is None or not shell.entries:
             return
-        items, tabs = self._rail_items(), self._page_tabs()
-        shown = (repr(items), repr(tabs))
-        if shown != self._shown:
-            self._shown = shown
-            self.tree.update(items=items)
+        running = sum(len(e.view.jobs) for e in shell.entries.values())
+        self.live.keep(full, f"{running} running" if full and running else "")
+        self.lay_out()
+        if not full:
+            return
+        tabs = self._page_tabs()
+        if tabs != self._shown:
+            self._shown = tabs
             self.tabs.update(tabs=tabs)
-        if self.page == "chat":
-            self.side.refresh()
-        else:
+        if self.page != CHAT:
             self.pages.refresh()
+            return
+        columns = shell.size[0]
+        rail = self._panels(columns).get(RAIL)
+        self.rail.refresh(columns, rail["width"] if rail else columns)
+        self.side.refresh()
 
     def _page_tabs(self) -> list[dict]:
-        unread = sum(e.view.unread for e in self.shell.entries.values())
+        shell, entries = self.shell, self.shell.entries
+        unread = sum(e.view.unread for e in entries.values())
         unread += sum(c.unread for c in self.channels.values())
+        # what the hidden live row would say
+        working = "⚙" if entries and shell.is_busy(shell.focused) else None
         warnings = self.logs.unseen
-        running = sum(len(e.view.jobs) for e in self.shell.entries.values())
+        running = sum(len(e.view.jobs) for e in entries.values())
         badges = {
             WORK: str(running) if running and self.page != WORK else None,
-            "chat": str(unread) if unread and self.page != "chat" else None,
+            CHAT: (str(unread) if unread else working) if self.page != CHAT else None,
             DEBUG: str(warnings) if warnings and self.page != DEBUG else None,
         }
         return [
@@ -147,80 +163,8 @@ class Chrome:
             for value, label in PAGE_TABS
         ]
 
-    def _status(self, entry: Any) -> tuple[str, str]:
-        shell = self.shell
-        if any(p.view is entry.view for p in shell.interactions.items):
-            return "!", "warn"
-        if shell.is_busy(entry):
-            return "⚙", "info"
-        return "●", "success"
-
-    def _rail_items(self) -> list[dict]:
-        shell = self.shell
-        agents = []
-        for cid, entry in shell.entries.items():
-            icon, tone = self._status(entry)
-            current = cid == shell.focus_id and self.channel is None
-            agents.append(
-                {
-                    "label": entry.view.name + ("  ◂" if current else ""),
-                    "value": f"creature:{cid}",
-                    "icon": icon,
-                    "tone": tone,
-                    "detail": str(entry.view.unread) if entry.view.unread else None,
-                }
-            )
-        agents.append(
-            {"label": "+ add", "value": "graph:add_creature", "tone": "muted"}
-        )
-        items = [
-            {
-                "label": f"agents  {len(agents) - 1}",
-                "value": "group:agents",
-                "open": True,
-                "children": agents,
-            }
-        ]
-        names = self._channel_names()
-        channels: list[dict] = []
-        for name in names:
-            tab = self.channels.get(name)
-            current = tab is not None and tab is self.channel
-            unread = tab.unread if tab else 0
-            channels.append(
-                {
-                    "label": f"#{name}" + ("  ◂" if current else ""),
-                    "value": f"channel:{name}",
-                    "tone": "info" if current else None,
-                    "detail": str(unread) if unread else None,
-                }
-            )
-        channels.append(
-            {"label": "+ add", "value": "graph:add_channel", "tone": "muted"}
-        )
-        items.append(
-            {
-                "label": f"channels  {len(channels) - 1}",
-                "value": "group:channels",
-                "open": True,
-                "children": channels,
-            }
-        )
-        return items
-
-    def _channel_names(self) -> list[str]:
-        entry = self.shell.entries.get(self.shell.focus_id)
-        return ChannelView.names(self.shell.engine, entry) if entry else []
-
     def conversations(self) -> list[str]:
-        """Rail order: agents, then channels."""
-        values = [f"creature:{cid}" for cid in self.shell.entries]
-        return values + [f"channel:{n}" for n in self._channel_names()]
-
-    def _current(self) -> str:
-        if self.channel is not None:
-            return f"channel:{self.channel.name}"
-        return f"creature:{self.shell.focus_id}"
+        return self.rail.conversations()
 
     # -- events ---------------------------------------------------------
 
@@ -236,13 +180,13 @@ class Chrome:
             if ev.kind == "select" and ev.value:
                 self.show_page(str(ev.value))
             return True
-        if self.tree is not None and ev.id == self.tree.id:
+        if self.rail.owns(ev.id) or self.side.owns(ev.id):
             if ev.kind == "select":
-                self.open(str(ev.value or ""))
+                self.choose(str(ev.value or ""))
             return True
         if self.pages.picked(ev):
             return True
-        if ev.id in self.side.lists() or ev.id in self.pages.trees():
+        if ev.id in self.pages.trees():
             if ev.kind == "select":
                 self.choose(str(ev.value or ""))
             return True
@@ -260,7 +204,7 @@ class Chrome:
         return True
 
     def _pane(self, ev: Event) -> bool:
-        for name, node in (("rail", self.rail), ("side", self.side_pane)):
+        for name, node in ((RAIL, self.rail.pane), (SIDE, self.side.pane)):
             if node is not None and ev.id == node.id:
                 self.shell.config.panes[name] = {
                     "width": int(ev.data.get("width", 0) or 0),
@@ -272,22 +216,20 @@ class Chrome:
         return False
 
     def choose(self, value: str) -> None:
-        """An entry picked in the side panel or on a page."""
+        """An entry picked beside the chat or on a page."""
         shell = self.shell
         kind, _, rest = value.partition(":")
         match kind:
-            case "job" | "trace" | "drive" | "ask" if shell.mode == "fullscreen":
+            case "job" | "trace" | "drive" | "ask" | "art" if (
+                shell.mode == "fullscreen"
+            ):
                 self.go(Place(page=WORK, area=DETAIL, item=value))
-            case "art":
-                self.go(Place(area=SIDE, item=value))
             case "job":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.job(cid, job_id))
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.trace(cid, job_id))
-            case "side":
-                self.back()
             case "graph":
                 shell.spawn(self.graph.act(rest))
             case "creature" | "channel":
@@ -303,20 +245,13 @@ class Chrome:
                 self.shell.focus(rest)
             case "channel":
                 self.show_channel(rest)
-            case "graph":
-                self.shell.spawn(self.graph.act(rest))
         self.refresh()
 
     # -- pages ----------------------------------------------------------
 
     def place(self) -> Place:
-        """Where the user is: a page, or the conversation with a detail beside it."""
-        if self.page != CHAT:
-            return self.pages.place()
-        folded = self._saved("side")["collapsed"]
-        if self.shell.mode != "fullscreen" or self.side.detail is None or folded:
-            return Place()
-        return Place(area=SIDE, item=self.side.detail.item)
+        """Where the user is: a page, or the conversation."""
+        return self.pages.place() if self.page != CHAT else Place()
 
     def show_page(self, page: str) -> None:
         """A page key or tab. Pages are full screen only (inline they would go to
@@ -341,12 +276,6 @@ class Chrome:
         if place.page != CHAT:
             self._show_page(place)
             return
-        if place.item:
-            self.side.open(place.item)
-            if self._saved("side")["collapsed"]:
-                self.action("toggle_side")
-        else:
-            self.side.close_detail()
         self._show_chat()
         self.refresh()
 
@@ -354,7 +283,6 @@ class Chrome:
         shell = self.shell
         values = [v for v, _ in PAGE_TABS]
         self.page = place.page
-        self._panes(hidden=True)
         # a page has no chat input (as the web's tabs): the input and its row hide
         self._chat_input(False)
         self.pages.show(place)
@@ -366,6 +294,7 @@ class Chrome:
         return self.page == WORK and self.pages.work.reads(item)
 
     def resized(self) -> None:
+        self.lay_out()
         self.pages.resized()
 
     def to_chat(self) -> None:
@@ -378,7 +307,6 @@ class Chrome:
         if self.page == CHAT:
             return
         self.page = CHAT
-        self._panes(hidden=False)
         self._chat_input(True)
         if self.tabs is not None:
             self.tabs.update(active=0)
@@ -412,18 +340,13 @@ class Chrome:
 
     def _chat_input(self, shown: bool) -> None:
         shell = self.shell
+        self._typing = shown
+        self.lay_out()
         for node in (shell.composer, shell.active, shell.footer):
             if node is not None:
                 node.update(hidden=not shown)
         if shown and shell.composer is not None:
             shell.composer.focus()
-
-    def _panes(self, hidden: bool) -> None:
-        if self.rail is not None:
-            self.rail.update(hidden=hidden)
-        if self.side_pane is not None:
-            # an empty side panel stays hidden on the Chat page too
-            self.side_pane.update(hidden=hidden or bool(self.side.empty))
 
     # -- channels -------------------------------------------------------
 
@@ -467,19 +390,18 @@ class Chrome:
     # -- keys -----------------------------------------------------------
 
     def action(self, name: str) -> None:
-        """``toggle_rail`` / ``toggle_side`` collapse or open a panel (saved),
-        ``page_<n>`` opens the n-th page, ``next_chat`` / ``prev_chat`` step through the
-        conversations in rail order."""
+        """``toggle_rail`` / ``toggle_side`` fold or open a column (saved); without room for the
+        third one the Work page has what it shows. ``page_<n>`` opens the n-th page,
+        ``next_chat`` / ``prev_chat`` step through the conversations in rail order."""
         match name:
+            case "toggle_side" if not is_wide(self.shell.size[0]):
+                self.show_page(WORK)
             case "toggle_rail" | "toggle_side":
-                pane = "rail" if name == "toggle_rail" else "side"
-                node = self.rail if pane == "rail" else self.side_pane
-                if node is None:
-                    return
-                saved = self.shell.config.panes.setdefault(pane, self._saved(pane))
+                pane = RAIL if name == "toggle_rail" else SIDE
+                saved = self.shell.config.panes.setdefault(pane, {})
                 saved["collapsed"] = not saved.get("collapsed", False)
-                node.update(collapsed=saved["collapsed"])
                 self.shell.config.save()
+                self.lay_out()
                 self.shell.refresh()
             case _ if name.startswith("page_"):
                 index = int(name.removeprefix("page_")) - 1
@@ -489,7 +411,7 @@ class Chrome:
                 values = self.conversations()
                 if not values:
                     return
-                current = self._current()
+                current = self.rail.current()
                 at = values.index(current) if current in values else 0
                 step = 1 if name == "next_chat" else -1
                 self.open(values[(at + step) % len(values)])

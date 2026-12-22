@@ -21,7 +21,6 @@ from kohakutui import App
 from kohakutui.ui import (
     Cell,
     Node,
-    Status,
     Text,
 )
 
@@ -31,6 +30,7 @@ from kohakuterrarium.builtins.ktui.format import (
     result_summary,
     tokens,
 )
+from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.inline_ui import ReplyStream
 from kohakuterrarium.builtins.ktui.ui_block import UiContext
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
@@ -51,7 +51,6 @@ from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
-STATUS_LABEL = "kohakUwUing"
 UNREAD_KINDS = {
     "user_message",
     "assistant_end",
@@ -81,6 +80,7 @@ class CreatureView(SubagentCells, NoticeCells):
         batch_size: int = BATCH_SIZE,
         ui: UiContext | None = None,
         focused: bool = True,
+        row: LiveRow | None = None,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -114,7 +114,8 @@ class CreatureView(SubagentCells, NoticeCells):
         self._children: dict[str, list[tuple[str, Node]]] = {}
         # calls already closed (cancelled, interrupted): their late end events are dropped
         self._closed: set[str] = set()
-        self._status: Node | None = None
+        # what it does now is said there while it is on screen
+        self._row = row or LiveRow(app)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._queued: dict[str, tuple[str, Node | None]] = {}
@@ -123,7 +124,7 @@ class CreatureView(SubagentCells, NoticeCells):
         self._sub_batch: dict[str, Node] = {}
         # node id → message, for the message actions; the turn of the newest user message
         self.messages: dict[int, Message] = {}
-        # pictures, videos and sounds of the conversation (the side panel's Canvas)
+        # pictures, videos and sounds of the conversation (listed on the Work page)
         self.artifacts: list[tuple[str, str, str]] = []
         # where its media files are (set by the shell for the creature's session)
         self.media: MediaPlace | None = None
@@ -239,10 +240,11 @@ class CreatureView(SubagentCells, NoticeCells):
 
     def _leave(self) -> None:
         # the document keeps everything, open cells included; only the live rows go
-        for node in (self._status, self._compacting, *self._progress.values()):
+        self._row.stop()
+        for node in (self._compacting, *self._progress.values()):
             if node is not None:
                 node.remove()
-        self._status = self._compacting = None
+        self._compacting = None
         self._progress.clear()
         for pending_id, (text, node) in list(self._queued.items()):
             if node is not None:
@@ -339,25 +341,20 @@ class CreatureView(SubagentCells, NoticeCells):
     # -- turn status ----------------------------------------------------
 
     def _status_on(self) -> None:
-        if self._status is None and self.focused:
-            self._status = self.app.live.add(
-                Status(label=STATUS_LABEL, tone="running"), index=0
-            )
+        if self.focused:
+            self._row.start()
 
     def _args_progress(self, name: str, chars: int) -> None:
-        if self._status is not None:
-            label = f"kohakUwUing · writing {name} · {tokens(chars)} chars"
-            self._status.update(label=label)
+        self._row.say(f"writing {name} · {tokens(chars)} chars")
 
     def _status_label(self) -> None:
-        if self._status is not None:
-            self._status.update(label=STATUS_LABEL)
+        if self.focused:
+            self._row.say()
 
     def _status_off(self) -> None:
         self._assistant_end()
-        if self._status is not None:
-            self._status.remove()
-            self._status = None
+        if self.focused:
+            self._row.stop()
 
     # -- queued input ---------------------------------------------------
 

@@ -106,6 +106,97 @@ def _printer(folder: Path) -> str:
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
 
 
+async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
+    """Full screen, a long conversation: the input box stays where it is before, during and
+    after a turn in every width; crossing a limit keeps the draft, what is read and the keys.
+    """
+
+    def box() -> tuple[int, int, int]:
+        rows = app.screen()
+        y = next((i for i, line in enumerate(rows) if "╭" in line), -1)
+        return y, rows[y].find("╭"), rows[y].find("╮")
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async def resize(columns: int) -> None:
+        app.inject({"resize": (columns, 30)})
+        await _until(lambda: shell.size[0] == columns, f"{columns} columns")
+        app.sync()
+
+    def said() -> str:
+        """The row above the input (above the tabs, where there are some)."""
+        rows, y = app.screen(), box()[0]
+        return rows[y - 1 - ("│ #review" in rows[y - 1])].rpartition("│ ")[2].strip()
+
+    out = shell.focused.output
+    for columns in (80, 99, 100, 120, 159, 160, 200):
+        await resize(columns)
+        before = box()
+        rail, tabs = "creatures" in screen(), "│ #review" in app.screen()[before[0] - 1]
+        assert (rail, tabs) == (columns >= 100, columns < 100), columns
+        assert ("nothing runs" in screen()) == (columns >= 160), columns
+        assert not said().replace("│", ""), "a row is kept free"
+        await out.on_processing_start()
+        md = {"job_id": f"w{columns}", "task": "look around", "background": True}
+        out.on_activity_with_metadata("subagent_start", "[agent_scout[1]] look", md)
+        shell.refresh()
+        await _until(lambda: "kohakUwUing · 1 running" in screen(), "both said")
+        assert box() == before and "1 running" in said(), (columns, "during")
+        assert ("▾ ◆ scout" in screen()) == (columns >= 160), columns
+        await out.on_processing_end()
+        shell.refresh()
+        await _until(lambda: "kohakUwUing" not in screen(), "the turn over")
+        assert box() == before and said().startswith("1 running"), columns
+        out.on_activity_with_metadata("subagent_done", "[agent_scout[1]] seen", md)
+        shell.refresh()
+        await _until(lambda: "1 running" not in screen(), "nothing runs")
+        assert box() == before and not said().replace("│", ""), (columns, "after")
+
+    def top() -> str:
+        return next(w for w in screen().split() if w.endswith(".") and w[:-1].isdigit())
+
+    await resize(120)
+    app.inject({"text": "half a thought"}, {"key": "pageup"}, {"key": "pageup"})
+    await _until(lambda: "half a thought" in screen(), "the draft")
+    await _until(lambda: "more · ctrl+end" in screen(), "further up")
+    await asyncio.sleep(0.1)
+    read = top()
+    for columns in (90, 170, 120):
+        await resize(columns)
+        assert "half a thought" in screen() and top() == read, columns
+    app.inject({"text": ", and the rest"}, {"key": "enter"})
+    await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
+    # the rail had the keys: without it they are the input's again
+    y = next(i for i, line in enumerate(app.screen()) if "● helper" in line)
+    app.inject({"click": (8, y)})
+    await asyncio.sleep(0.1)
+    await resize(90)
+    app.inject({"text": "typed"}, {"key": "left"}, {"text": "!"})
+    await _until(lambda: "> type!d" in screen(), "typed into the input")
+    app.inject({"key": "esc"})
+    await _until(lambda: "> type" not in screen(), "cleared")
+    # the tabs above the input switch, and alt+s goes to the Work page without the column
+    app.inject(
+        {"click": (app.screen()[box()[0] - 1].index("#review") + 1, box()[0] - 1)}
+    )
+    await _until(lambda: "you send as human" in screen(), "the channel")
+    app.inject({"key": "alt+up"})
+    await _until(lambda: "you send as human" not in screen(), "the creature")
+    view = shell.focused.view
+    view.render("media", "/files/clip.mp4", "the clip", "video")
+    app.inject({"key": "alt+s"})
+    await _until(lambda: shell.chrome.page == "work", "the Work page")
+    await _until(lambda: "▶ the clip" in screen(), "what the conversation shows")
+    shell.chrome.choose(f"art:{view.creature_id}:0")
+    await _until(lambda: "open it in a player" in screen(), "the clip")
+    app.inject({"key": "esc"})
+    await _until(lambda: "enter read" in screen(), "the list")
+    app.inject({"key": "esc"})
+    await _until(lambda: shell.chrome.page == "chat", "the chat")
+    await resize(100)
+
+
 async def _read_records(shell: KtuiShell, app: App) -> None:
     """The Debug page: a call with its result among the events, as text and as JSON, only the
     calls, then the log following its newest line. Ends in the conversation."""
@@ -871,10 +962,10 @@ class TestKtuiWorkflow:
             await engine.add_channel(helper.graph_id, "review", "review requests")
             await engine.add_channel(helper.graph_id, "helper", direct=True)
             app.inject({"key": "ctrl+t"})
-            await _until(lambda: "#review" in "\n".join(app.screen()), "the rail")
+            await _until(lambda: "# review" in "\n".join(app.screen()), "the rail")
             rows = app.screen()
             assert "Chat" in rows[0] and "Work" in rows[0], "the page tabs"
-            assert "#helper" not in "\n".join(rows), "a direct link is no channel"
+            assert "# helper" not in "\n".join(rows), "a direct link is no channel"
 
             def click(word: str) -> None:
                 rows = app.screen()
@@ -882,8 +973,8 @@ class TestKtuiWorkflow:
                 app.inject({"click": (rows[y].index(word), y)})
 
             # a channel picked in the rail: its chat, and typing sends to the channel
-            click("#review")
-            await _until(lambda: "#review  ◂" in "\n".join(app.screen()), "the channel")
+            click("# review")
+            await _until(lambda: "› # review" in "\n".join(app.screen()), "the channel")
             await _type(app, "please look")
             channel = engine.channel(helper.graph_id, "review")
             await _until(
@@ -983,6 +1074,8 @@ class TestKtuiWorkflow:
                 app.inject({"key": "enter"})
 
             # ctrl+k on a page: esc gives the keys back to the control that had them
+            await says("Your KT", "Plugins", "API keys")
+            await asyncio.sleep(0.2)
             before = app.screen_cells()
             app.inject({"key": "ctrl+k"})
             await _until(lambda: "/agents" in "\n".join(app.screen()), "the palette")
@@ -1068,7 +1161,7 @@ class TestKtuiWorkflow:
                 lambda: "/ commands" not in "\n".join(app.screen()), "no chat input"
             )
             app.inject({"key": "alt+1"})
-            await _until(lambda: "#review  ◂" in "\n".join(app.screen()), "chat again")
+            await _until(lambda: "› # review" in "\n".join(app.screen()), "chat again")
             assert "say something on #review" in "\n".join(app.screen())
             # the creature picked in the rail: its chat; the composer talks to it again
             click("helper")
@@ -1140,6 +1233,8 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "only in full screen" in "\n".join(app.screen()), "it drawn"
             )
+
+            await _same_place_whatever_runs(shell, app)
 
             # /resume: a session is found by words said in it, and takes this one's place
             sessions = tmp_path / "sessions"

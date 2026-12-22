@@ -15,7 +15,7 @@ class KeyState:
     # the palette is open; ``covered``: in place of the input box, not under it
     picking: bool = False
     covered: bool = False
-    # a page or the side panel's detail is open over the conversation
+    # a page is open over the conversation
     opened: bool = False
     draft: bool = False
     # a sent message is being edited in the input

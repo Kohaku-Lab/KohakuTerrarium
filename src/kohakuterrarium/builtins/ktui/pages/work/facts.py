@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import open_channels
-from kohakuterrarium.builtins.ktui.format import clock, tokens
+from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
 from kohakuterrarium.builtins.ktui.pages.sections import Section
 
 if TYPE_CHECKING:
@@ -33,6 +33,11 @@ def creature_sections(shell: "KtuiShell", cid: str) -> list[Section]:
     wired = _wiring(shell, cid)
     if wired:
         out.append(("channels", "Channels", "kv", _fields(wired)))
+    pad = getattr(entry.agent, "scratchpad", None)
+    kept = pad.to_dict() if pad is not None else {}
+    if kept:
+        rows = [(key, one_line(str(value), 200)) for key, value in kept.items()]
+        out.append(("pad", "Scratchpad", "kv", _fields(rows)))
     return out
 
 

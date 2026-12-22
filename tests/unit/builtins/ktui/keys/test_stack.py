@@ -1,8 +1,8 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.stack`."""
 
-from kohakuterrarium.builtins.ktui.keys.stack import BASE, SIDE, Place, Stack
+from kohakuterrarium.builtins.ktui.keys.stack import BASE, Place, Stack
 
-DETAIL = Place(area=SIDE, item="trace:a:1")
+DETAIL = Place(area="detail", item="trace:a:1")
 
 
 def test_a_page_opens_over_the_conversation_and_esc_returns():

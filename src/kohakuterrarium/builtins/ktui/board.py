@@ -1,4 +1,4 @@
-"""The board behind the active-items row (↓ from the input, ctrl+b, ``/agents``).
+"""The board (ctrl+b, ``/agents``; inline also ↓ from the input, the active-items row).
 
 A picker docked at the input with a section per kind: creatures, sub-agents (running and
 recently finished), jobs and approvals. Enter on a creature focuses it; on an approval it opens

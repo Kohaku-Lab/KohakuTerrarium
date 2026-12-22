@@ -1,7 +1,7 @@
 """Graph edits, as the web's Add dialog and graph editor: add a creature (an installed one or a
 config path) or a channel to the focused graph, connect or disconnect a channel between two
-creatures, remove a creature. Reached from the Graph page and the rail's ``+`` entries; each
-step is a docked picker or prompt.
+creatures, remove a creature. Reached from the Graph page; each step
+is a docked picker or prompt.
 """
 
 from typing import TYPE_CHECKING
