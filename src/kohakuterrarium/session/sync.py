@@ -380,7 +380,10 @@ class SessionMirrorWriter:
         """Return the mirror store for ``session_id``, opening it lazily.
 
         Cache hits refresh insertion order so active stores avoid LRU eviction.
+        Raises ``ValueError`` for a ``session_id`` that is not a file name.
         """
+        if not _is_file_name(session_id):
+            raise ValueError(f"not a session id: {session_id!r}")
         existing = self._stores.pop(session_id, None)
         if existing is not None:
             self._stores[session_id] = existing  # Refresh insertion order.
@@ -402,18 +405,21 @@ class SessionMirrorWriter:
         self._stores[session_id] = store
         return store
 
-    def _apply_meta(self, body: dict[str, Any]) -> None:
+    def _apply_meta(self, session_id: str, body: dict[str, Any], sender: str) -> None:
         """Initialise the mirror store's meta from the worker's snapshot.
 
         Worker metadata makes the mirror resumable. Per-key assignment preserves
-        mirror-only annotations absent from the source snapshot.
+        mirror-only annotations absent from the source snapshot. Which worker
+        the mirror belongs to is never taken from the snapshot.
         """
-        session_id = body.get("session_id")
         meta = body.get("meta")
-        if not isinstance(session_id, str) or not isinstance(meta, dict):
+        if not isinstance(meta, dict):
             return None
+        meta = {key: value for key, value in meta.items() if key != "on_node"}
         try:
             store = self.store_for(session_id)
+            if sender and session_id not in self._saved_paths:
+                store.meta.setdefault("on_node", sender)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: store_for failed for %s", session_id)
             return None
@@ -429,19 +435,29 @@ class SessionMirrorWriter:
                 )
         return None
 
-    def _withdraw(self, body: dict[str, Any]) -> None:
+    def _withdraw(self, session_id: str, body: dict[str, Any], sender: str) -> None:
         """Delete the mirror of a session that its worker deleted.
 
-        A saved file, and a mirror that holds anyone else's events, stays.
+        A saved file, a mirror that did not come from ``sender``, and one that
+        holds anyone else's events stay.
         """
-        session_id, names = body.get("session_id"), body.get("names")
-        if not isinstance(session_id, str) or not isinstance(names, list):
+        names = body.get("names")
+        if not isinstance(names, list):
             return
         path = self._mirror_dir / f"{session_id}.kohakutr"
         if session_id in self._saved_paths or not path.exists():
             return
         try:
             store = self.store_for(session_id)
+            home = store.meta.get("on_node")
+            if not sender or home != sender:
+                logger.warning(
+                    "session-sync mirror: %r may not withdraw %r of %r",
+                    sender,
+                    session_id,
+                    home,
+                )
+                return
             if not set(store.discover_agents_from_events()) <= set(names):
                 return
             self._stores.pop(session_id, None)
@@ -453,16 +469,24 @@ class SessionMirrorWriter:
 
     async def _dispatch(self, msg: AppMessage) -> None:
         body = msg.body or {}
-        if msg.type == "meta":
-            return self._apply_meta(body)
-        if msg.type == "withdraw":
-            return self._withdraw(body)
-        if msg.type != "event":
+        if msg.type not in ("meta", "event", "withdraw"):
             return None
         session_id = body.get("session_id")
+        if not _is_file_name(session_id):
+            logger.warning(
+                "session-sync mirror: %s from %r refused, bad session id %r",
+                msg.type,
+                msg.sender_node,
+                session_id,
+            )
+            return None
+        if msg.type == "meta":
+            return self._apply_meta(session_id, body, msg.sender_node)
+        if msg.type == "withdraw":
+            return self._withdraw(session_id, body, msg.sender_node)
         key = body.get("key")
         data = body.get("data") or {}
-        if not isinstance(session_id, str) or not isinstance(key, str):
+        if not isinstance(key, str):
             return None
         try:
             agent = _agent_from_key(key)
@@ -472,14 +496,23 @@ class SessionMirrorWriter:
             payload = {k: v for k, v in data.items() if k not in ("type",)}
             await store.run(store.append_event, agent, event_type, payload)
             # Stamp origin only after persistence; the first stamp wins.
-            source_node = getattr(msg, "sender_node", "") or body.get("node_id", "")
-            if source_node:
-                store.meta.setdefault("on_node", source_node)
+            if msg.sender_node:
+                store.meta.setdefault("on_node", msg.sender_node)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception(
                 "session-sync mirror: append failed for %s/%s", session_id, key
             )
         return None
+
+
+def _is_file_name(session_id: Any) -> bool:
+    """Whether a session id is one plain file name, without any path in it."""
+    return (
+        isinstance(session_id, str)
+        and session_id.strip() not in ("", ".", "..")
+        and all(char >= " " for char in session_id)
+        and not set(session_id) & set("/\\:")
+    )
 
 
 def _split_key(key: str) -> tuple[str, int]:

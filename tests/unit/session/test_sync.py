@@ -14,6 +14,7 @@ from kohakuterrarium.session.sync import (
     SessionEventTee,
     SessionMirrorWriter,
     _agent_from_key,
+    _is_file_name,
     _json_safe,
     withdraw_session,
 )
@@ -546,12 +547,12 @@ class TestSessionEventTee:
             store.close()
 
 
-def _message(type_, body):
+def _message(type_, body, sender="w1"):
     return AppMessage(
         namespace=NAMESPACE,
         type=type_,
         body=body,
-        sender_node="w1",
+        sender_node=sender,
         request_id=None,
         in_reply_to=None,
     )
@@ -683,37 +684,120 @@ class TestMirrorCatchesUp:
         tee.detach()
 
 
+def _event(session_id, name, content="hi"):
+    data = {"type": "note", "content": content}
+    return {"session_id": session_id, "key": f"{name}:e000000", "data": data}
+
+
 class TestWithdraw:
-    """A worker that deletes a session has its mirror deleted, and nothing else."""
+    """A worker that deletes a session has its own mirror deleted, nothing else."""
+
+    @pytest.fixture
+    def mirror(self, tmp_path):
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        yield mirror
+        mirror.close()
 
     @staticmethod
-    async def _ask(mirror, names):
+    async def _ask(mirror, names, sender="w1", session_id="s"):
         class Node:
             async def notify(self, *, to_node, namespace, type, body):
-                await mirror._dispatch(_message(type, body))
+                await mirror._dispatch(_message(type, body, sender))
 
-        await withdraw_session(Node(), "s", names)
+        await withdraw_session(Node(), session_id, names)
 
-    async def test_only_a_mirror_of_the_named_creatures_goes(self, tmp_path):
-        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
-        path = tmp_path / "mirror" / "s.kohakutr"
+    async def test_only_a_mirror_of_the_named_creatures_goes(self, mirror, tmp_path):
+        folder = tmp_path / "mirror"
         await self._ask(mirror, ["a"])
-        assert not path.exists()
-        mirror.store_for("s").append_event("a", "note", {})
-        mirror.store_for("s").append_event("guest", "note", {})
+        assert not list(folder.glob("s.kohakutr*"))
+        for name in ("a", "guest"):
+            await mirror._dispatch(_message("event", _event("s", name)))
         await self._ask(mirror, ["a"])
         assert mirror.store_for("s").get_events("guest")
         await self._ask(mirror, ["a", "guest"])
-        assert not list(path.parent.glob("s.kohakutr*"))
-        mirror.close()
+        assert not list(folder.glob("s.kohakutr*"))
 
-    async def test_a_saved_file_stays(self, tmp_path):
+    @pytest.mark.parametrize("empty", [True, False])
+    async def test_only_the_worker_it_came_from_can_withdraw_it(
+        self, mirror, tmp_path, empty
+    ):
+        copy = tmp_path / "mirror" / "s.kohakutr"
+        body = {"session_id": "s", "meta": {"agents": ["a"]}}
+        await mirror._dispatch(_message("meta", body, "w1"))
+        if not empty:
+            await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        # Claiming to be its home does not help.
+        claim = {"session_id": "s", "meta": {"on_node": "w2"}}
+        await mirror._dispatch(_message("meta", claim, "w2"))
+        await self._ask(mirror, ["a"], "w2")
+        assert copy.exists() and mirror.store_for("s").meta["on_node"] == "w1"
+        await self._ask(mirror, ["a"], "w1")
+        assert not copy.exists()
+
+    async def test_a_mirror_of_unknown_origin_stays(self, mirror, tmp_path):
+        mirror.store_for("s")
+        await self._ask(mirror, ["a"])
+        assert (tmp_path / "mirror" / "s.kohakutr").exists()
+
+    async def test_a_saved_file_stays(self, mirror, tmp_path):
         saved = tmp_path / "s.kohakutr"
         SessionStore(str(saved)).close()
-        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
         mirror.continue_in("s", saved)
+        body = {"session_id": "s", "meta": {"agents": ["a"]}}
+        await mirror._dispatch(_message("meta", body, "w1"))
+        # A resume that is undone must leave no trace of the worker in it.
+        assert mirror.store_for("s").meta.get("on_node") is None
         await self._ask(mirror, ["a"])
         assert saved.exists()
+
+
+class TestSessionIdsFromWorkers:
+    """A session id names a file in the mirror folder and never one elsewhere."""
+
+    @pytest.mark.parametrize(
+        "session_id",
+        ["/s", "C:s", "C:\\s", "\\\\host\\share\\s", "s\0", "s\n", " ", None, 7],
+    )
+    def test_names_that_are_no_file_names(self, session_id):
+        assert not _is_file_name(session_id)
+
+    @pytest.mark.parametrize("kind", ["meta", "event", "withdraw"])
+    @pytest.mark.parametrize(
+        "session_id", ["../s", "..\\s", "sub/s", "{here}/s", "s:stream", "", ".", ".."]
+    )
+    async def test_anything_but_a_file_name_is_refused(
+        self, tmp_path, caplog, kind, session_id
+    ):
+        session_id = session_id.format(here=tmp_path)
+        victim = tmp_path / "s.kohakutr"
+        store = SessionStore(str(victim))
+        store.append_event("a", "note", {"content": "mine"})
+        store.meta["on_node"] = "w1"
+        store.close(update_status=False)
+        (tmp_path / "mirror" / "sub").mkdir(parents=True)
+        before = {p: p.stat().st_size for p in tmp_path.rglob("*")}
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        body = _event(session_id, "a") | {"meta": {"title": "x"}, "names": ["a"]}
+        with caplog.at_level(logging.WARNING, "kohakuterrarium.session.sync"):
+            await mirror._dispatch(_message(kind, body))
+        assert "refused" in caplog.text
+        with pytest.raises(ValueError, match="session id"):
+            mirror.store_for(session_id)
+        mirror.close()
+        assert {p: p.stat().st_size for p in tmp_path.rglob("*")} == before
+
+    async def test_ordinary_names_are_accepted(self, tmp_path):
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path)
+        for session_id in (
+            "graph_1f",
+            "my notes.v2",
+            "生態瓶",
+            "a..b",
+            "\U0001f469\u200d\U0001f52c",
+        ):
+            await mirror._dispatch(_message("event", _event(session_id, "a")))
+            assert mirror.store_for(session_id).get_events("a")
+            assert (tmp_path / f"{session_id}.kohakutr").exists()
         mirror.close()
 
 
