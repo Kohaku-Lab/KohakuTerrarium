@@ -36,6 +36,10 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     resume_command,
 )
+from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+    reads_terminal,
+    replace_input,
+)
 
 logger = get_logger(__name__)
 
@@ -409,7 +413,8 @@ async def _apply_cli_topology(
     graph-wide; every creature in the graph (including the original)
     is wired as both listener and sender, matching what the user
     typically wants when assembling an ad-hoc review/peer setup from
-    the command line.
+    the command line. An added creature that would read the terminal gets no input: the
+    keyboard stays with the creature the run started with.
     """
     if not extra_creatures and not extra_channels:
         return
@@ -418,14 +423,18 @@ async def _apply_cli_topology(
 
     for cfg_path in extra_creatures:
         try:
-            await engine.add_creature(
+            added = await engine.add_creature(
                 cfg_path,
                 graph=graph_id,
                 pwd=pwd,
                 llm=llm,
                 is_privileged=False,
                 strict=False,
+                start=False,
             )
+            if reads_terminal(added.agent.input):
+                replace_input(added.agent)
+            await engine.start(added)
         except Exception as exc:
             logger.warning(
                 "kt run --add failed", config=cfg_path, error=str(exc), exc_info=True
