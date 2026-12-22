@@ -74,7 +74,11 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from tests.helpers import real_config_guard, resume_shadow  # noqa: E402
+from tests.helpers import (  # noqa: E402
+    real_config_guard,
+    resume_shadow,
+    windows_runs,
+)
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", ""}
@@ -287,6 +291,7 @@ def pytest_configure(config):
     suite still runs.  The pyproject default stays at ``thread`` so
     nothing changes for explicit ``--timeout-method`` overrides.
     """
+    windows_runs.install(config)
     if sys.platform != "win32":
         try:
             config.option.timeout_method = "signal"
