@@ -307,10 +307,21 @@ jobs:
           name: terminal-runtime-${{ matrix.plat }}
           path: dist/terminal/
 
+  # ── Gate: every build the release needs ────────────────────────────
+  # Every publishing job needs this one, so a build that failed or got no
+  # runner leaves nothing published.
+  release-ready:
+    needs: [meta, build-wheel, build-release-tree, build-terminal-runtime, build-desktop-tauri]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "every platform of ${VERSION} is built" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+
   # ── Aggregate sidecars into channel manifests ─────────────────────
   publish-channel-manifests:
     if: ${{ !inputs.dry_run }}
-    needs: [meta, build-release-tree, build-terminal-runtime]
+    needs: [meta, release-ready, build-docker]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -611,10 +622,12 @@ jobs:
           name: desktop-tauri-${{ matrix.plat_tag }}
           path: artifacts/
 
-  # ── Docker images (unchanged) ──────────────────────────────────────
+  # ── Docker images ──────────────────────────────────────────────────
+  # Built and pushed in one step, so this runs before the other publishing
+  # jobs: a failed image build stops them too.
   build-docker:
     if: ${{ !inputs.dry_run }}
-    needs: [meta, build-wheel]
+    needs: [meta, release-ready]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -694,10 +707,10 @@ jobs:
         run: |
           cosign sign --yes "${{ steps.tags.outputs.repo }}@${DIGEST}"
 
-  # ── PyPI publish (unchanged) ───────────────────────────────────────
+  # ── PyPI publish ───────────────────────────────────────────────────
   publish-pypi:
     if: ${{ !inputs.dry_run }}
-    needs: [meta, build-wheel]
+    needs: [meta, release-ready, build-docker]
     runs-on: ubuntu-latest
     environment: release
     steps:
@@ -714,7 +727,7 @@ jobs:
   # ── GitHub Release (release-tree tarballs + desktop installers) ──
   github-release:
     if: ${{ !inputs.dry_run }}
-    needs: [meta, build-wheel, build-release-tree, build-desktop-tauri, publish-channel-manifests]
+    needs: [meta, release-ready, publish-channel-manifests]
     runs-on: ubuntu-latest
     steps:
       # Checkout first: the action cleans its destination directory, which
