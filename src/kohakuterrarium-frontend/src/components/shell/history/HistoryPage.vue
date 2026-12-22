@@ -304,7 +304,7 @@ function onMore(cmd, r) {
   if (cmd === "resumeInspector") resume(r, "both")
   else if (cmd === "delete") remove(r)
   else if (cmd === "rename") relabel(renameSession(t, r.key, r.labelFrom === "title" ? r.label : ""))
-  else if (cmd === "editSummary") relabel(editSummary(t, r.key, r.summary))
+  else if (cmd === "editSummary") relabel(editSummary(t, r.key, r.summaryText))
   else if (cmd === "regenerate") relabel(regenerateSummary(t, r.key))
   else {
     buildTarget.value = r

@@ -4,7 +4,7 @@
       <div class="min-w-48 flex-1">
         <div class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="viewer-title">{{ displayName }}</div>
         <div class="text-[12px] text-warm-600 dark:text-warm-300" data-test="viewer-summary">
-          <span v-if="info.summary">{{ info.summary }}</span>
+          <span v-if="info.summary">{{ plainLine(info.summary) }}</span>
           <span v-else class="italic text-warm-400">{{ t("sessionViewer.overview.noSummary") }}</span>
           <span v-if="info.summary && info.summary_source" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${info.summary_source}`) }}</span>
         </div>
@@ -28,6 +28,7 @@ import { editSummary, regenerateSummary, renameSession } from "@/components/shel
 import { sessionAPI } from "@/utils/api"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/composables/useSavedSessionTitle"
 import { useI18n } from "@/utils/i18n"
+import { plainLine } from "@/utils/plainText"
 
 /**
  * What a saved session is: its name and one-line summary (both editable,

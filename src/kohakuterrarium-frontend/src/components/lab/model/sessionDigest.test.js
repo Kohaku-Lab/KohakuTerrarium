@@ -17,6 +17,7 @@ describe("session digest", () => {
     expect(
       sessionDigest({ summary: "  ", exchanges: [{ turn: 1, user: "Hi there", reply: "" }] }),
     ).toEqual({ summary: "", summaryFrom: "", title: "" })
+    expect(sessionDigest({ summary: "# Limiter **design**" }).summary).toBe("Limiter design")
     expect(sessionDigest(null)).toEqual({ summary: "", summaryFrom: "", title: "" })
   })
 
