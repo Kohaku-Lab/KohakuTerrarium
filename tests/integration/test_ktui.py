@@ -40,6 +40,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -1354,13 +1355,11 @@ class TestKtuiWorkflow:
         session.on_state = lambda level, text: app.notify(text, level)
         redrawn = []
 
-        async def redraw() -> None:
+        async def reconnected() -> None:
+            await redraw(session, shell)
             redrawn.append(True)
-            entry = shell.focused
-            entry.view.reset()
-            await entry.output.on_resume(await session.history(focus))
 
-        session.on_reconnect = redraw
+        session.on_reconnect = reconnected
         link = asyncio.create_task(session.run())
         run = asyncio.create_task(shell.run())
         screen = lambda: "\n".join(app.screen())  # noqa: E731
@@ -1431,6 +1430,12 @@ class TestKtuiWorkflow:
         await _until(lambda: "Find a setting" not in screen(), "the row")
         app.inject({"key": "space"})
         await _until(lambda: "[ ] repeat_guard" in screen(), "the plugin off")
+        # a connection lost while a page is shown: its transcript is redrawn behind the page
+        redrawn.clear()
+        await session.drop()
+        await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
+        await asyncio.sleep(0.3)
+        assert "[ ] repeat_guard" in screen() and "back again" not in screen()
         listed = await session.engine.remote_service.list_modules(focus.creature_id)
         assert not next(m for m in listed if m["name"] == "repeat_guard")["enabled"]
         before = focus.agent.pwd

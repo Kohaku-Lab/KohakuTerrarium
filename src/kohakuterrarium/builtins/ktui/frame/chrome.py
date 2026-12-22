@@ -249,6 +249,11 @@ class Chrome:
 
     # -- pages ----------------------------------------------------------
 
+    @property
+    def chatting(self) -> bool:
+        """A conversation is what is shown, not a page or a form in its place."""
+        return self.page == CHAT and not self.shell.forms.is_open
+
     def place(self) -> Place:
         """Where the user is: a page, or the conversation."""
         return self.pages.place() if self.page != CHAT else Place()

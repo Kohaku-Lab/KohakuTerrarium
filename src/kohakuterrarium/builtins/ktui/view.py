@@ -218,12 +218,15 @@ class CreatureView(SubagentCells, NoticeCells):
             cell.seal()
         self._lingering.clear()
 
-    def reset(self) -> None:
-        """A fresh, empty document in place of this one (a branch redrawn from history)."""
+    def reset(self, on_screen: bool = True) -> None:
+        """A fresh, empty document in place of this one (a branch redrawn from history).
+        ``on_screen``: False while a page or a form is where the conversation would be.
+        """
         old = self.doc
         self.doc = Transcript.create(self.app)
         if self.focused:
-            self.app.show_document(self.doc)
+            if on_screen:
+                self.app.show_document(self.doc)
             self.doc.set_printing(self._inline())
         old.remove()
         self._assistant = self._reply = None
