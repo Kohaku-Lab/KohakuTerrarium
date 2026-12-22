@@ -58,7 +58,20 @@ def test_an_unknown_private_argument_is_shown_but_call_bookkeeping_is_not():
     assert describe_args({"_tool_call_id": "c1", "_force": True}) == "_force: True"
 
 
-async def test_the_prompt_carries_the_whole_command():
+@pytest.mark.parametrize(
+    ("caller", "prompt", "always"),
+    [
+        ({}, "Allow tool: bash?", "Always allow"),
+        (
+            {"subagent": "helper"},
+            "Allow tool: bash? (sub-agent helper)",
+            "Always allow in this run",
+        ),
+    ],
+)
+async def test_the_prompt_names_who_asks_and_carries_the_whole_command(
+    caller, prompt, always
+):
     command = "python tool.py " + "--flag value " * 40 + "--delete-everything"
     seen = []
 
@@ -73,5 +86,8 @@ async def test_the_prompt_carries_the_whole_command():
     plugin = PermGatePlugin()
     await plugin.on_load(PluginContext(_host_agent=Host()))
     with pytest.raises(PluginBlockError):
-        await plugin.pre_tool_execute({"command": command}, tool_name="bash")
-    assert command in seen[0].payload["detail"]
+        await plugin.pre_tool_execute({"command": command}, tool_name="bash", **caller)
+    payload = seen[0].payload
+    assert payload["prompt"] == prompt
+    assert payload["detail"] == f"command: {command}"
+    assert payload["options"][1]["label"] == always

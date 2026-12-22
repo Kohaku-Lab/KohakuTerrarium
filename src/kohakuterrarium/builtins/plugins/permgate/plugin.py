@@ -36,6 +36,7 @@ class PermGatePlugin(BasePlugin):
     )
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
+    copied_to_subagents = False  # Only the parent has an output to ask on.
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -96,7 +97,7 @@ class PermGatePlugin(BasePlugin):
         self._context: PluginContext | None = None
 
     def fork_tool_policy(self) -> Callable[..., Any]:
-        """Gate a fork with live options and approvals private to that child."""
+        """Gate a sub-agent with live options and approvals private to its run."""
         approvals: set[str] = set()
 
         async def gate(args: dict, **kwargs: Any) -> None:
@@ -112,7 +113,7 @@ class PermGatePlugin(BasePlugin):
             host = parent_context.host_agent if parent_context is not None else None
             router = getattr(host, "output_router", None)
             if router is None:
-                raise PluginBlockError("permgate: fork approval output is unavailable")
+                raise PluginBlockError("permgate: approval output is unavailable")
             policy._context = PluginContext(
                 _host_agent=SimpleNamespace(output_router=router)
             )
@@ -156,6 +157,8 @@ class PermGatePlugin(BasePlugin):
             # Lifecycle races must not block tools before a host can render consent.
             return None
 
+        subagent = kwargs.get("subagent")
+        asker = f" (sub-agent {subagent})" if subagent else ""
         event_id = f"permgate_{uuid4().hex[:12]}"
         event = OutputEvent(
             type="confirm",
@@ -164,7 +167,7 @@ class PermGatePlugin(BasePlugin):
             id=event_id,
             timeout_s=self._timeout_s,
             payload={
-                "prompt": f"Allow tool: {tool_name}?",
+                "prompt": f"Allow tool: {tool_name}?{asker}",
                 "detail": describe_args(args),
                 "options": [
                     {
@@ -174,7 +177,9 @@ class PermGatePlugin(BasePlugin):
                     },
                     {
                         "id": "allow_session",
-                        "label": "Always allow",
+                        "label": (
+                            "Always allow in this run" if subagent else "Always allow"
+                        ),
                         "style": "secondary",
                     },
                     {

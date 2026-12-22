@@ -1,9 +1,10 @@
 """Multiplex cluster-worker attachments through one client websocket.
 
 A cluster must appear as one session even though creature routers and channel
-replicas are worker-local. One remote stream is opened per member worker; outbound
+replicas are worker-local. One remote stream is opened per member graph; outbound
 frames are merged with replicated channel messages deduplicated, while targeted
-input is sent to the worker that owns the named creature.
+input is sent to the worker that owns the named creature. Creatures of other
+sessions on the same workers take no part.
 """
 
 import asyncio
@@ -13,6 +14,7 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.laboratory.streams import RemoteStream
+from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -58,6 +60,14 @@ async def _forward_client_frame(
     return True
 
 
+async def _close_upstreams(upstreams: list[tuple[str, str, RemoteStream]]) -> None:
+    for _node_id, _sid, rs in upstreams:
+        try:
+            await rs.aclose()
+        except Exception:
+            logger.warning("cluster mux: aclose failed", exc_info=True)
+
+
 async def attach_io_cluster(
     websocket: WebSocket,
     service: "TerrariumService",
@@ -71,6 +81,9 @@ async def attach_io_cluster(
     the originating router recognizes the event ID. Outbound frames retain arrival
     order, and replicated channel messages are deduplicated by message ID or a stable
     content-derived fallback key.
+
+    Raises :class:`KeyError` when the cluster does not hold the URL-bound creature or
+    its worker cannot be reached.
     """
     members_fn = getattr(service, "_cluster_members_for", None)
     members: list[tuple[str, str]] = []
@@ -87,32 +100,22 @@ async def attach_io_cluster(
     target_routes: dict[str, tuple[str, str, RemoteStream]] = {}
     default_route: tuple[str, str, RemoteStream] | None = None
 
-    try:
-        all_creatures = await service.list_creatures()
-    except Exception:
-        all_creatures = ()
-    home_map: dict[str, str] = dict(getattr(service, "_home", {}) or {})
-    by_node: dict[str, list[Any]] = {}
-    for info in all_creatures:
-        node = home_map.get(info.creature_id, "_host")
-        by_node.setdefault(node, []).append(info)
+    by_graph: dict[str, list[Any]] = {sid: [] for _node_id, sid in members}
+    for info in await service.list_creatures():
+        if info.graph_id in by_graph:
+            by_graph[info.graph_id].append(info)
+    roster = [info for infos in by_graph.values() for info in infos]
+    bound = pick_creature(roster, bound_creature_id)
+    if bound is None:
+        raise KeyError(bound_creature_id)
 
     async def _open_upstream(node_id: str, member_sid: str) -> None:
         nonlocal default_route
-        worker_creatures = by_node.get(node_id, [])
-        if not worker_creatures:
+        member_creatures = by_graph[member_sid]
+        if not member_creatures:
             return
-        bound_local = None
-        for info in worker_creatures:
-            if (
-                getattr(info, "creature_id", None) == bound_creature_id
-                or getattr(info, "name", None) == bound_creature_id
-            ):
-                bound_local = info
-                break
-        if bound_local is None:
-            bound_local = worker_creatures[0]
-        cid = bound_local.creature_id
+        holds_bound = bound.graph_id == member_sid
+        cid = (bound if holds_bound else member_creatures[0]).creature_id
         rs = await RemoteStream.open(
             demux=service.demux,
             sender=service.host,
@@ -123,14 +126,7 @@ async def attach_io_cluster(
             body={"creature_id": cid, "session_id": member_sid},
         )
         upstreams.append((node_id, member_sid, rs))
-        for info in worker_creatures:
-            target_routes[info.creature_id] = (node_id, member_sid, rs)
-            if getattr(info, "name", None):
-                target_routes[info.name] = (node_id, member_sid, rs)
-        if (
-            bound_local.creature_id == bound_creature_id
-            or bound_local.name == bound_creature_id
-        ):
+        if holds_bound:
             default_route = (node_id, member_sid, rs)
         setup = (rs.start_response or {}).get("setup")
         if isinstance(setup, dict):
@@ -139,14 +135,25 @@ async def attach_io_cluster(
             except asyncio.QueueFull:
                 logger.debug("cluster mux: setup queue full")
 
-    await asyncio.gather(
+    results = await asyncio.gather(
         *(_open_upstream(node_id, sid) for node_id, sid in members),
         return_exceptions=True,
     )
-    if not upstreams:
-        raise KeyError(primary_sid)
+    for (node_id, _sid), result in zip(members, results):
+        if isinstance(result, Exception):
+            logger.warning(
+                "cluster mux: upstream failed to open", node=node_id, error=str(result)
+            )
     if default_route is None:
-        default_route = upstreams[0]
+        await _close_upstreams(upstreams)
+        raise KeyError(bound_creature_id)
+
+    opened = {route[1]: route for route in upstreams}
+    for info in roster:
+        for label in {info.creature_id, info.name, *earlier_names(info)} - {"", None}:
+            target = pick_creature(roster, label)
+            if target is not None and target.graph_id in opened:
+                target_routes[label] = opened[target.graph_id]
 
     seen_msg_ids: set[str] = set()
 
@@ -263,11 +270,7 @@ async def attach_io_cluster(
         fwd_task.cancel()
         for t in pump_tasks:
             t.cancel()
-        for _node_id, _sid, rs in upstreams:
-            try:
-                await rs.aclose()
-            except Exception:
-                logger.warning("cluster mux: aclose failed", exc_info=True)
+        await _close_upstreams(upstreams)
 
 
 __all__ = ["attach_io_cluster"]

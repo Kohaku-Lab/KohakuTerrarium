@@ -12,6 +12,7 @@ import pytest
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.jobs.job import JobState, JobType
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.modules.subagent.result import SubAgentResult
@@ -107,7 +108,7 @@ class TestSpawn:
         assert status.job_type is JobType.SUBAGENT
 
     async def test_post_hook_updates_persisted_canonical_metadata(self, tmp_path):
-        class _Plugins:
+        class _Plugins(PluginManager):
             async def run_pre_hooks(self, hook, result, **kwargs):
                 assert hook == "post_subagent_run"
                 return SubAgentResult(

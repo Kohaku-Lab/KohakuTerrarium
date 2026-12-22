@@ -32,10 +32,12 @@ a port bound, a snapshot field).
 """
 
 import json
+import logging
 import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import httpx
@@ -52,6 +54,8 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.serving.events import ChannelEvent, OutputEvent
+from kohakuterrarium.serving import loop_watchdog
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
 from kohakuterrarium.serving.process_metrics import (
     ProcessMetrics,
     get_aggregator,
@@ -69,6 +73,43 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.
 # ---------------------------------------------------------------------------
+
+
+class _StallLog(logging.Handler):
+    """Collects what is logged and tells when a record names the blocking tool."""
+
+    def __init__(self):
+        super().__init__()
+        self.text = ""
+        self.named = threading.Event()
+
+    def emit(self, record):
+        self.text += str(vars(record))
+        if "test_serving.py" in self.text and "_execute" in self.text:
+            self.named.set()
+
+
+class _BlockingTool(BaseTool):
+    """Direct tool that holds the event loop until the log names it."""
+
+    def __init__(self):
+        super().__init__()
+        self.log = _StallLog()
+
+    @property
+    def tool_name(self) -> str:
+        return "blocking"
+
+    @property
+    def description(self) -> str:
+        return "Block the loop"
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.DIRECT
+
+    async def _execute(self, args, **kwargs) -> ToolResult:
+        return ToolResult(output=f"named: {self.log.named.wait(20)}")
 
 
 class _EchoTool(BaseTool):
@@ -381,6 +422,36 @@ class TestServingIntegration:
         llm_hist = snap2["histograms"]["llm_response_ms"]["unknown|unknown"]
         assert llm_hist["5m"]["n"] == 3
         assert llm_hist["5m"]["p50_ms"] >= 0.0
+
+        # --- 4. A tool that never awaits holds every session's loop. The
+        # watchdog the server runs names it in the log while it still runs.
+        blocking = _BlockingTool()
+        agent = _make_agent(
+            scripted_llm,
+            tmp_path / "blocked",
+            script=[
+                ScriptEntry("[/blocking]secret-argument[blocking/]", match="block"),
+                ScriptEntry("block handled", match="named: True"),
+            ],
+        )
+        agent.registry.register_tool(blocking)
+        agent.executor.register_tool(blocking)
+        loop_watchdog.logger.addHandler(blocking.log)
+        watchdog = LoopWatchdog(WatchdogSettings(threshold=0.05, log_every=0))
+        watchdog.start()
+        try:
+            async with Terrarium() as engine:
+                await engine.add_creature(
+                    Creature(creature_id="blocked", name="blocked", agent=agent)
+                )
+                out3 = await _drain_chat(
+                    engine.get_creature("blocked"), "now block the loop"
+                )
+        finally:
+            watchdog.stop()
+            loop_watchdog.logger.removeHandler(blocking.log)
+        assert "block handled" in out3
+        assert "secret-argument" not in blocking.log.text
 
     async def test_metrics_capture_tool_failure_and_error_double_count(
         self, scripted_llm, fresh_metrics, tmp_path

@@ -39,6 +39,7 @@ class AgentSessionMixin:
         self.session_store: Any = None
         self._session_output: Any = None
         self._session_attach_notice: asyncio.Task | None = None
+        self._announced_store: Any = None
         self._resume_events: list[dict] | None = None
         self._resume_events_loader: Callable[[], list[dict]] | None = None
         self._system_prompt_override: str | None = None
@@ -161,6 +162,7 @@ class AgentSessionMixin:
         if self.compact_manager:
             self.compact_manager._session_store = store
         if store is None:
+            self._announced_store = None
             return
         sync_pinned_with_store(self, store)
         if self.compact_manager:
@@ -212,9 +214,10 @@ class AgentSessionMixin:
         logger.debug("Session store attached", agent=self.config.name)
 
     def _announce_session_attach(self) -> None:
-        """Tell plugins a store was attached, when a loop is there to run them."""
+        """Tell plugins once per attached store, when a loop is there to run them."""
         plugins = getattr(self, "plugins", None)
-        if not plugins or self.session_store is None:
+        store = self.session_store
+        if not plugins or store is None or store is self._announced_store:
             return
         try:
             loop = asyncio.get_running_loop()
@@ -222,6 +225,7 @@ class AgentSessionMixin:
             return
         task = loop.create_task(plugins.notify("on_session_attach"))
         self._session_attach_notice = task
+        self._announced_store = store
 
     def save_scratchpad(self) -> None:
         """Persist the scratchpad now instead of waiting for the next turn end."""

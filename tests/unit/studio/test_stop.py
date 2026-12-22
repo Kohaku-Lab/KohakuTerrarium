@@ -533,6 +533,58 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
     ]
 
 
+async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
+    class _Host:
+        refuse = True
+
+        async def request(self, *, to_node, type, **_kwargs):
+            if type == "unload" and to_node == "worker-2" and self.refuse:
+                raise RuntimeError("worker-2 is gone")
+            return {"ok": True}
+
+    stopped = frozenset({("worker-1", "a"), ("worker-2", "b")})
+    other = frozenset({("worker-1", "c"), ("worker-2", "d")})
+
+    class _Service:
+        _host = _Host()
+        _cluster_links = {stopped, other}
+        _cluster_link_refs = {stopped: 2, other: 1}
+        _cross_subs = {
+            ("worker-2", "worker-1", "a", "chat"): 1,
+            ("worker-2", "worker-1", "c", "chat"): 1,
+        }
+
+        def list_graphs(self):
+            return []
+
+    service = _Service()
+    meta = {
+        sid: {
+            "on_node": node,
+            "creature_id": f"{sid}-1",
+            "remote_session_path": f"{sid}.kohakutr",
+        }
+        for node, sid in (*stopped, *other)
+    }
+
+    async def _stop():
+        await stop.stop_session(
+            service, "b", meta=meta, session_stores={}, mirror_dir=tmp_path
+        )
+
+    # A retry after a half-finished stop still has to find both members.
+    with pytest.raises(RuntimeError, match="worker-2 is gone"):
+        await _stop()
+    assert service._cluster_links == {stopped, other}
+
+    _Host.refuse = False
+    await _stop()
+    assert set(meta) == {"c", "d"}
+    assert service._cluster_links == {other}
+    assert service._cluster_link_refs == {other: 1}
+    assert service._cross_subs == {("worker-2", "worker-1", "c", "chat"): 1}
+
+
 @pytest.mark.parametrize("entry", [None, {}, {"on_node": ""}])
 async def test_remote_unload_validates_all_targets_before_requests(entry):
     class Host:

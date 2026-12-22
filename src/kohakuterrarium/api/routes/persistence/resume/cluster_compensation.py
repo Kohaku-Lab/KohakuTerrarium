@@ -10,6 +10,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     rollback_remote_workspace_meta,
 )
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 
 _MISSING = object()
 
@@ -105,14 +106,7 @@ async def rollback_cluster_resume(
     links = getattr(service, "_cluster_links", None)
     resumed_ids = {new_sid for new_sid, _new_meta, _node in resumed.values()}
     if isinstance(links, set):
-        for link in list(links):
-            if any(
-                isinstance(endpoint, tuple)
-                and len(endpoint) == 2
-                and endpoint[1] in resumed_ids
-                for endpoint in link
-            ):
-                links.discard(link)
+        forget_graphs(service, resumed_ids)
     elif isinstance(links, dict):
         for new_sid, _new_meta, _node in resumed.values():
             links.pop(new_sid, None)

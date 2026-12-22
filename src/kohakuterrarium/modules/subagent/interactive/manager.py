@@ -3,6 +3,7 @@
 from typing import Any, Callable
 
 from kohakuterrarium.modules.subagent.base import SubAgent
+from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
 from kohakuterrarium.modules.subagent.interactive.interactive import (
     InteractiveOutput,
     InteractiveSubAgent,
@@ -48,6 +49,7 @@ class InteractiveManagerMixin:
             tool_format=effective_tool_format,
         )
 
+        agent._fork_policy = ForkToolPolicy(self._parent_plugins, name)
         if self._parent_executor:
             agent._build_tool_context = self._parent_executor._build_tool_context
 

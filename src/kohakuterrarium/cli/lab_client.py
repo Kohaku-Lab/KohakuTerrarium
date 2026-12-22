@@ -44,6 +44,7 @@ from kohakuterrarium.llm.codex.auth import (
     clear_codex_resolver,
     register_codex_resolver,
 )
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium import Terrarium
@@ -266,6 +267,8 @@ async def _run_worker(args: argparse.Namespace) -> None:
         loop.add_signal_handler(signal.SIGTERM, _on_signal_posix)
         loop.add_signal_handler(signal.SIGINT, _on_signal_posix)
 
+    watchdog = LoopWatchdog()
+    watchdog.start()
     await client.start()
     # ``name`` is reserved by LogRecord, so structured context uses client_name.
     logger.info("lab-client connected", client_name=args.name, host=args.host)
@@ -292,6 +295,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             pass
         await client.stop()
         await engine.shutdown()
+        watchdog.stop()
 
 
 __all__ = ["add_lab_client_subparser", "lab_client_cli"]

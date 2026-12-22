@@ -635,12 +635,14 @@ def replay_conversation(
             job_id = evt.get("call_id", "") or evt.get("job_id", "")
             content = evt.get("output", "") or ""
             final_state = str(evt.get("final_state", "")).lower()
+            prefix = f"Error: {evt['error']}" if evt.get("error") else ""
             if (
                 evt.get("cancelled")
                 or evt.get("interrupted")
                 or final_state in {"cancelled", "interrupted"}
             ):
                 prefix = f"[Tool {job_id} cancelled]"
+            if prefix:
                 if isinstance(content, list):
                     content = [{"type": "text", "text": prefix}, *content]
                 else:

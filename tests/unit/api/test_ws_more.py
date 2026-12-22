@@ -140,14 +140,14 @@ class TestWsPtyRemote:
     async def test_remote_creature_routed(self, monkeypatch):
         t = await TestTerrariumBuilder().build()
         svc = LocalTerrariumService(t)
-        # Has get_creature_info returning a non-None info → goes through
+        # The service lists the creature but holds none itself → goes through
         # the remote path; but service has no `_resolve_home` so _resolve
         # returns "_host" → endpoint sends "home unresolved" error.
 
-        async def _info(cid):
-            return SimpleNamespace(creature_id=cid)
+        async def _roster():
+            return [SimpleNamespace(creature_id="cid", name="cid", graph_id="sid")]
 
-        svc.get_creature_info = _info
+        svc.list_creatures = _roster
         try:
             app = _app([ws_pty.router], service=svc)
             with TestClient(app) as client:
@@ -167,8 +167,8 @@ class TestWsPtyRemote:
         svc = LocalTerrariumService(t)
         proxy_calls = []
 
-        async def _info(cid):
-            return SimpleNamespace(creature_id=cid)
+        async def _roster():
+            return [SimpleNamespace(creature_id="cid", name="cid", graph_id="sid")]
 
         async def _resolve(cid):
             return "worker-1"
@@ -177,7 +177,7 @@ class TestWsPtyRemote:
             proxy_calls.append(kw)
             raise RuntimeError("proxy crashed")
 
-        svc.get_creature_info = _info
+        svc.list_creatures = _roster
         svc._resolve_home = _resolve
         svc.host = "HOST"
         svc.demux = "DEMUX"

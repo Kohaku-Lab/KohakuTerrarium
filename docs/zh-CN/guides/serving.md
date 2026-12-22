@@ -106,6 +106,25 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 完整端点列表请看：[参考 / HTTP API](../reference/http.md)。
 
+## 服务器停止响应时
+
+服务器里的所有会话共用一个事件循环，所以一段不让出控制权的代码会卡住所有会话。服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）会监视自己的事件循环。循环超过 500 毫秒没有响应时，会向 `~/.kohakuterrarium/logs/kt.log` 和服务器的 stderr（`kt serve logs`）写一条警告：
+
+```
+Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
+```
+
+- `loop_stack`：循环卡在哪里，最后一项是正在运行的代码。
+- `busy_threads`：其他正在运行的线程。它们大量占用 CPU 时会拖慢循环。
+- `gc_pause_ms`：卡顿期间最长的一次垃圾回收。
+- `stalls_not_logged`：上一条日志之后没有记录的卡顿次数。
+
+持续的卡顿每 10 秒再记录一次，`Event loop responds again` 给出总时长。`Event loop did not respond for a while` 表示监视线程也被停住了：垃圾回收、一直占用解释器锁的 C 代码调用，或者机器曾经休眠。此时造成卡顿的代码可能已经执行完了。
+
+日志只包含文件名、行号、函数名、线程名和时长，不包含消息、参数或密钥。报告服务器卡死的问题时，请附上这些日志。
+
+`KT_LOOP_STALL_MS` 设置阈值（`0` 表示关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两条日志之间的最短间隔。监视约占用一个 CPU 核心的 0.2%。
+
 ## 疑难排解
 
 - **`kt web` 打印 "frontend not built"**。 请先做上面的 build，或用 `kt web --dev` 并另外跑 `vite dev`。

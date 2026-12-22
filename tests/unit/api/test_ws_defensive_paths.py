@@ -9,6 +9,8 @@ those nested handlers actually execute — the documented contract is
 returning normally.
 """
 
+from types import SimpleNamespace
+
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.ws import files as files_mod
@@ -196,8 +198,8 @@ class TestFilesWsDefensive:
 
 
 class TestPtyWsDefensive:
-    async def test_get_creature_info_exception_then_not_found(self, monkeypatch):
-        # find_creature fails, get_creature_info ALSO raises → info=None
+    async def test_creature_listing_exception_then_not_found(self, monkeypatch):
+        # find_creature fails, list_creatures ALSO raises → info=None
         # path → "not found" error frame + close.
         def _no_creature(e, s, c):
             raise KeyError("missing")
@@ -206,7 +208,7 @@ class TestPtyWsDefensive:
         monkeypatch.setattr(pty_mod, "host_engine_or_none", lambda svc: object())
 
         class _Svc:
-            async def get_creature_info(self, cid):
+            async def list_creatures(self):
                 raise RuntimeError("registry down")
 
         ws = _FlakyWebSocket()
@@ -267,8 +269,8 @@ class TestPtyWsDefensive:
             host = "HOST"
             demux = "DEMUX"
 
-            async def get_creature_info(self, cid):
-                return object()
+            async def list_creatures(self):
+                return [SimpleNamespace(creature_id="cid", name="cid", graph_id="sid")]
 
         ws = _FlakyWebSocket()
         # proxy raises WebSocketDisconnect → swallowed, endpoint returns.
@@ -295,8 +297,8 @@ class TestPtyWsDefensive:
             host = "HOST"
             demux = "DEMUX"
 
-            async def get_creature_info(self, cid):
-                return object()
+            async def list_creatures(self):
+                return [SimpleNamespace(creature_id="cid", name="cid", graph_id="sid")]
 
         # proxy raises; close() also raises → inner handler swallows.
         ws = _FlakyWebSocket(close_fails=True)
