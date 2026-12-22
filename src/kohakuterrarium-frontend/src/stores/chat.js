@@ -3623,6 +3623,14 @@ const _chatStoreOptions = {
       this._checkJobTimer()
     },
 
+    /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
+     *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
+    noteWork(tab, jobs) {
+      if (tab in this.processingByTab) return
+      this.processingByTab[tab] = true
+      this._reconcileRunningJobs(tab, jobs)
+    },
+
     /** Restore running jobs from replay result. A fetch-driven load
      *  passes ``fetchedAt`` so stale tab-owned jobs the fresh history no
      *  longer lists are pruned (reconnect after a missed terminal). */
