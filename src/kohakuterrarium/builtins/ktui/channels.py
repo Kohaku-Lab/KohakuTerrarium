@@ -9,8 +9,9 @@ import asyncio
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Cell, Markdown, Node
+from kohakutui.ui import Cell, Markdown, Text
 
+from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -55,7 +56,7 @@ class ChannelView:
         self.graph_id = shell.focused.creature.graph_id
         self.focused = False
         self.unread = 0
-        self.doc: Node = shell.app.add_document()
+        self.doc = Transcript.create(shell.app)
         self._seen: set[str] = set()
         # subscribed before the history is read, so nothing falls between (dupes are dropped)
         events = shell.engine.subscribe(
@@ -150,6 +151,29 @@ class ChannelView:
             self.shell.app.notify(f"#{self.name} is gone", "warning")
             return
         await channel.send(ChannelMessage(sender=HUMAN, content=text))
+
+    def shown(self, shown: bool) -> None:
+        """The channel's document is on screen from now on, or no longer."""
+        self.focused = shown
+        inline = self.shell.mode == "inline"
+        if shown:
+            self.unread = 0
+            if inline:
+                self.catch_up()
+            self.shell.app.show_document(self.doc, f"── #{self.name} ──")
+        self.doc.set_printing(shown and inline)
+
+    def catch_up(self) -> None:
+        """Before the document is shown inline: only the last messages scrollback lacks stay."""
+        self.doc.trim((), self._older)
+
+    def _older(self, turns: int, index: int) -> None:
+        text = "older messages not shown · the channel's history keeps them"
+        self.doc.add_mark(
+            Cell(role="system", icon="↑", children=[Text(text, tone="muted")]),
+            turns,
+            index,
+        ).seal()
 
     def close(self) -> None:
         if self._task is not None:

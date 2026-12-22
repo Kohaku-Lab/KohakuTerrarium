@@ -25,7 +25,7 @@ LOCAL_COMMANDS = [
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "the keys (also ? or F1)"},
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
-    {"name": "older", "desc": "load the older turns of a resumed session"},
+    {"name": "older", "desc": "load the older turns not shown"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {"name": "rename", "desc": "title this session: /rename <title>"},
     {
@@ -126,7 +126,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
                 await shell.config_edit.login(provider)
             return
         case "older":
-            shell.messages.load_older(entry)
+            await shell.messages.load_older(entry)
             return
         case "rename":
             await shell.sessions.rename(args)

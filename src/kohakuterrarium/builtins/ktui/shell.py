@@ -56,6 +56,7 @@ BINDINGS = {
     "ctrl+x": "unqueue",
     "alt+v": "paste_image",
     "f1": "help",
+    "ctrl+t": "toggle_mode",
     # full screen: show or hide the conversation rail and the side panel, pick a page,
     # step through the conversations
     "alt+r": "toggle_rail",
@@ -145,6 +146,7 @@ class KtuiShell(ShellInput):
         )
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
+        view.saved = store is not None
         remote = getattr(self.engine, "keeps_running", False)
         view.media = MediaPlace(
             session_path=None if remote else getattr(store, "path", None),
@@ -304,12 +306,23 @@ class KtuiShell(ShellInput):
             self.tool_widgets.close_all()
             self.detach_all()
             self.attention.close()
+            if self.mode == "fullscreen":
+                # stopping writes what the shown document holds: an empty one, so nothing
+                self.app.show_document(self.app.transcript)
             self.app.stop()
             # last: until the terminal is given back, stray output still goes to the Logs tab
             self.chrome.close()
 
     def exit(self) -> None:
         self._done.set()
+
+    def set_mode(self, mode: str) -> None:
+        """Full screen or inline; going inline writes the recent part of the conversation."""
+        with self.app.batch():
+            if mode == "inline" and self.mode == "fullscreen":
+                self.chrome.to_chat()
+                (self.chrome.channel or self.focused.view).catch_up()
+            self.app.set_mode(mode)
 
     def _mount(self) -> None:
         app = self.app
@@ -380,6 +393,8 @@ class KtuiShell(ShellInput):
                 if self.mode == "inline":
                     # pages are full screen only: inline is always the conversation
                     self.chrome.to_chat()
+                if self.chrome.channel is not None:
+                    self.chrome.channel.doc.set_printing(self.mode == "inline")
                 for entry in self.entries.values():
                     entry.view.mode_changed(self.mode == "inline")
                 # the chrome is kept up to date only while drawn
@@ -413,6 +428,8 @@ class KtuiShell(ShellInput):
                 self.composing.paste_image()
             case "help":
                 self.spawn(self.show_help())
+            case "toggle_mode":
+                self.set_mode("inline" if self.mode == "fullscreen" else "fullscreen")
             case "toggle_rail" | "toggle_side" | "next_chat" | "prev_chat":
                 self.chrome.action(name)
             case _ if name.startswith("page_"):

@@ -354,21 +354,19 @@ class Chrome:
         if tab is self.channel:
             return
         if self.channel is not None:
-            self.channel.focused = False
+            self.channel.shown(False)
         else:
             # the creature keeps working unseen: its unread count and notices run
             shell.focused.view.set_focused(False)
         self.channel = tab
-        tab.focused = True
-        tab.unread = 0
-        shell.app.show_document(tab.doc, f"── #{name} ──")
+        tab.shown(True)
         shell.refresh()
 
     def leave_channel(self) -> bool:
         """Stops showing the channel (the caller shows a creature); False when none was."""
         if self.channel is None:
             return False
-        self.channel.focused = False
+        self.channel.shown(False)
         self.channel = None
         return True
 

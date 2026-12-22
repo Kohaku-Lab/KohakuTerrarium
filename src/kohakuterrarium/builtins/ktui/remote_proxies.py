@@ -242,6 +242,9 @@ class RemoteAgent:
             if creature.agent is self:
                 await self.session.history(creature)
 
+    async def export(self, fmt: str) -> str:
+        return await self.session.export(self.config.name, fmt)
+
     def get_system_prompt(self) -> str:
         if not self.system_prompt:
             raise NotAttachedLocally()

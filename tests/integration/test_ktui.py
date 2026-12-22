@@ -10,6 +10,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 import pytest
@@ -668,7 +669,53 @@ class TestKtuiWorkflow:
             )
             assert KtuiConfig.load(saved).panes["rail"]["width"] == divider + 6
 
+            # engine commands work on the creatures of this process
+            await _type(app, "/channels")
+            await _until(
+                lambda: "helper: no channels" in "\n".join(app.screen()), "/channels"
+            )
+            await _type(app, "/stop")
+            await _until(lambda: not helper.is_running, "helper stopped")
+            await _type(app, "/start")
+            await _until(lambda: helper.is_running, "helper started again")
+
+            # a long conversation in full screen: going inline writes its recent part under
+            # a mark that says where the rest is, and leaving full screen writes nothing
+            view = shell.focused.view
+            view.saved = True
+            for i in range(100):
+                view.render("user_message", f"question {i}.")
+                view.render("text", f"answer {i}.")
+                view.render("assistant_end")
+            app.inject({"key": "ctrl+t"})
+            await _until(lambda: "answer 99." in _seen(app), "the recent part inline")
+            written = _seen(app)
+            assert "older turns not shown" in written and "/older" in written
+            assert "question 98." in written and "question 50." not in written
+            app.inject({"key": "ctrl+t"})
+            await _until(lambda: shell.mode == "fullscreen", "full screen again")
+            view.render("user_message", "only in full screen")
+            await _until(
+                lambda: "only in full screen" in "\n".join(app.screen()), "it drawn"
+            )
+
             await _type(app, "/exit")
+            await asyncio.wait_for(run, 10)
+            assert "only in full screen" not in _seen(app)
+
+            # the next run starts with what was typed in this one
+            again = App(backend="test", size=(100, 30), interrupt="event")
+            shell = KtuiShell(engine, "root", KtuiConfig(renderer="inline"), app=again)
+            shell.attach(root)
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: shell.composer is not None, "the composer again")
+            again.inject({"key": "up"})
+            await _until(
+                lambda: any("> /start" in line for line in again.screen()),
+                "the last prompt of the run before",
+            )
+            again.inject({"key": "ctrl+u"})
+            await _type(again, "/exit")
             await asyncio.wait_for(run, 10)
 
     @pytest.mark.timeout(120)
@@ -730,13 +777,13 @@ class TestKtuiWorkflow:
                 json={"config_path": str(creature)},
                 timeout=30,
             ).json()
-            asyncio.run(self._attached(url, created["session_id"]))
+            asyncio.run(self._attached(url, created["session_id"], tmp_path))
         finally:
             server.should_exit = True
             thread.join(10)
             set_service(None)
 
-    async def _attached(self, url: str, session_id: str) -> None:
+    async def _attached(self, url: str, session_id: str, tmp_path: Path) -> None:
         app = App(backend="test", size=(100, 30), interrupt="event", mode="fullscreen")
         session = RemoteSession(url, session_id)
         await session.open()
@@ -787,6 +834,14 @@ class TestKtuiWorkflow:
 
         await _type(app, "/help")
         await _until(lambda: "TUI shortcuts" in screen(), "a command run in the server")
+
+        # /export writes the whole conversation, read from the server: the chosen version
+        saved = tmp_path / "attached.md"
+        await _type(app, f"/export md {saved}")
+        await _until(saved.exists, "the exported file")
+        body = saved.read_text(encoding="utf-8")
+        assert "served answer" in body and "you said blue" in body
+        assert "served again" not in body
 
         await session.drop()
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
