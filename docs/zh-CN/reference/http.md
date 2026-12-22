@@ -640,6 +640,46 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Body：`FileMkdir` (`path`)。
 - Response：`{"success": true}`。
 
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
+
+列出 creature 工作目录中与最近一次提交不同的文件，不论是否已暂存，也包含新文件。
+在运行该 creature 的机器上读取；不会改动仓库，也不会执行仓库配置里指定的任何程序。
+
+Query 参数：`root` (选用)：`repos` 中的另一个仓库。
+
+```json
+{
+  "working_dir": "/work", "root": "/work",
+  "base": {"commit": "1a2b…", "branch": "main"}, "reason": null,
+  "files": [{"path": "src/a.py", "status": "modified", "kind": "file",
+             "added": 3, "removed": 1, "binary": false}],
+  "truncated": false,
+  "repos": [{"root": "/work", "kind": "main", "branch": "main"}]
+}
+```
+
+- `status`：`added`、`deleted`、`modified`、`renamed` (附 `old_path`) 或 `conflicted`。
+  `kind`：`file`、`symlink` 或 `submodule`。
+- 二进制文件与超过 5 MB 的文件，`added` / `removed` 为 `null`。
+- `mode_changed: true`：文件模式有变。`readable: false`：文件名不是有效文字，无法用 `diff` 查询。
+- `repos` 也列出关联的 worktree、submodule 与嵌套仓库 (`kind`：`main`、`worktree`、`submodule`、`nested`)。
+- 没有可比较的对象时，`base` 为 `null`，`reason` 为 `not_a_repository`、`no_git`、
+  `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
+- 错误：`root` 在工作区之外 → `400`；未知 creature → `404`。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
+
+逐行列出单个文件的改动。
+
+Query 参数：`path` (必填，相对于 `root`)、`old_path` (重命名前的名称)、`root`、
+`context` (默认 `3`：改动前后保留的未改动行数)。
+
+Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "binary", "truncated", "hunks"}`。
+每个 hunk 为 `{"old_start", "old_lines", "new_start", "new_lines", "header", "lines"}`，每行为
+`{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行号。
+行上还可能有 `cr` (以 CRLF 结尾)、`no_newline` (文件末尾没有换行) 或 `cut` (超过 2000 个字符)。
+最多返回 5000 行，`truncated` 表示有省略。没有改动的文件 `status` 为 `null`。`reason` 还可能是 `too_large`。
+
 ---
 
 ## 配置

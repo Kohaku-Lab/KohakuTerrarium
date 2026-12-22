@@ -72,6 +72,7 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
 from tests.helpers.fake_drives import FakeDrives
+from tests.helpers.git_tree import Tree
 from tests.helpers.kt_biome import find_kt_biome_source
 from tests.helpers.pet_archive import pet_archive
 from tests.helpers.resume_metadata_contention import resume_with_metadata_contention
@@ -1381,6 +1382,36 @@ class TestApiIntegration:
             json={"path": str(creature_dir)},
         )
         assert resp.status_code == 404
+        # --- what changed where the creature works, read-only ------------
+        project = Tree(tmp_path / "project")
+        project.commit(**{"src/a.py": "one\ntwo\n"})
+        resp = client.put(f"{base}/working-dir", json={"path": str(project.root)})
+        assert resp.status_code == 200
+        assert client.get(f"{base}/changes").json()["files"] == []
+        project.write("src/a.py", "one\n2\n")
+        project.write("src/new.py", "x\n")
+        changes = client.get(f"{base}/changes").json()
+        assert changes["base"]["branch"] == "main"
+        assert {(r["path"], r["status"]) for r in changes["files"]} == {
+            ("src/a.py", "modified"),
+            ("src/new.py", "added"),
+        }
+        diff = client.get(f"{base}/diff", params={"path": "src/a.py"}).json()
+        assert [
+            (x["kind"], x["old"], x["new"], x["text"])
+            for x in diff["hunks"][0]["lines"]
+        ] == [
+            ("context", 1, 1, "one"),
+            ("removed", 2, None, "two"),
+            ("added", None, 2, "2"),
+        ]
+        for query in ({"path": "../x"}, {"path": "a", "root": str(tmp_path)}):
+            assert client.get(f"{base}/diff", params=query).status_code == 400
+        ghost = f"/api/sessions/{session_id}/creatures/ghost"
+        assert client.get(f"{ghost}/changes").status_code == 404
+        resp = client.put(f"{base}/working-dir", json={"path": str(creature_dir)})
+        assert resp.status_code == 200
+        # env / triggers / system-prompt on an unknown creature → 404.
         # env / triggers / system-prompt on an unknown creature → 404.
         assert (
             client.get(f"/api/sessions/{session_id}/creatures/ghost/env").status_code

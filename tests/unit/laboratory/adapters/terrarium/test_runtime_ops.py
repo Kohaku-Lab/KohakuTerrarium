@@ -13,12 +13,12 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import ConflictError
-
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.git_tree import Tree
 
 
 class _FakeNode:
@@ -601,6 +601,30 @@ class TestStateOps:
                 _msg("get_working_dir", {"creature_id": "alice"})
             )
             assert got == {"working_dir": target}
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_workspace_changes_and_diff_read_the_agents_folder(self, tmp_path):
+        tree = Tree(tmp_path / "project")
+        tree.commit(**{"a.txt": "one\n"})
+        tree.write("b.txt", "one\n")
+        (tree.root / "a.txt").unlink()
+        adapter = await _make_adapter()
+        try:
+            agent = adapter._engine.get_creature("alice").agent
+            agent.executor = SimpleNamespace(_working_dir=str(tree.root))
+            who = {"creature_id": "alice"}
+            listed = await adapter._dispatch(_msg("workspace_changes", who))
+            row = listed["files"][0]
+            assert (row["path"], row["old_path"]) == ("b.txt", "a.txt")
+            asked = {**who, "path": "b.txt", "old_path": "a.txt", "context": 1}
+            asked["root"] = listed["root"]
+            diff = await adapter._dispatch(_msg("workspace_diff", asked))
+            assert (diff["status"], diff["hunks"]) == ("renamed", [])
+            refused = await adapter._dispatch(
+                _msg("workspace_changes", {**who, "root": str(tmp_path)})
+            )
+            assert refused["error"]["kind"] == "invalid"
         finally:
             await adapter._engine.shutdown()
 
