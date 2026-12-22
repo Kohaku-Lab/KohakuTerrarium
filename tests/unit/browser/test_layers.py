@@ -16,6 +16,7 @@ PREFIX = "kohakuterrarium.browser"
 
 RUNTIME = {
     "access",
+    "dial",
     "downloads",
     "dialogs",
     "driver",
