@@ -108,6 +108,17 @@ unambiguously; otherwise both histories remain separate. A writable open records
 the result in `meta["joined_names"]` and copies the newest state to the first
 name; a read-only open computes the same view and writes nothing.
 
+## Conversation checkpoints
+
+`save_branch_snapshot` rewrites the agent's checkpoints and the latest
+conversation. A caller that passes `content_sequence(agent)` as `sequence` lets
+the store recognise a state it has already written: the messages, branch and
+compact counters are equal and nothing but hook timing was recorded for the
+agent since. Such a save updates only the small marks. The record of what was
+written lives in memory and is dropped by any other checkpoint write. Code that
+writes checkpoint rows directly, such as the copy of one store into another,
+calls `checkpoints_replaced()`.
+
 ## Clean continuation points
 
 `records/resume_point.py` stages metadata for the current ordinary text checkpoint.

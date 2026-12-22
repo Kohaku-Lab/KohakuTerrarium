@@ -130,6 +130,7 @@ class RecordCopy:
             ("other tables", lambda: _copy_tables(*where, names)),
             ("artifacts", self._artifacts.finish),
         )
+        dst.checkpoints_replaced()
         for what, copy in parts:
             try:
                 copy()

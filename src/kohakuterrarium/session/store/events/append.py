@@ -17,6 +17,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+HOOK_TIMING = "plugin_hook_timing"
+
 
 class EventAppendMixin:
     """Assign event ids and keys, buffer rows for persistence, notify subscribers."""
@@ -60,6 +62,8 @@ class EventAppendMixin:
         self._event_keys = EventKeyIndex()
         self._branch_maxima = BranchIndex()
         self._event_seq: dict[str, int] = {}
+        # Per namespace, the sequence after its last event other than hook timing.
+        self._content_seq: dict[str, int] = {}
         # ``None`` until a read-only store is first asked for its maximum.
         self._global_event_id: int | None = 0
         # Subscribers observe events once they are buffered for persistence.
@@ -86,10 +90,16 @@ class EventAppendMixin:
         """The sequence number the agent's next event gets."""
         return self._event_seq.get(agent, 0)
 
-    def _next_event_seq(self, agent: str) -> int:
+    def content_sequence(self, agent: str) -> int:
+        """Moves with every event this store appends for the agent but hook timing."""
+        return self._content_seq.get(agent, 0)
+
+    def _next_event_seq(self, agent: str, event_type: str) -> int:
         """Get and increment the event sequence counter for an agent."""
         seq = self._event_seq.get(agent, 0)
         self._event_seq[agent] = seq + 1
+        if event_type != HOOK_TIMING:
+            self._content_seq[agent] = seq + 1
         return seq
 
     @property
@@ -208,7 +218,7 @@ class EventAppendMixin:
     def prepare_workspace_move(self, agent: str, data: dict) -> tuple[str, dict]:
         """Allocate a workspace history event without writing or publishing it."""
         with self._flush.lock:
-            seq = self._next_event_seq(agent)
+            seq = self._next_event_seq(agent, "workspace_moved")
             event_id = self._next_global_event_id()
             self._reserve_through(event_id)
             return f"{agent}:e{seq:06d}", {
@@ -237,7 +247,7 @@ class EventAppendMixin:
         parent_branch_path: list[tuple[int, int]] | None,
     ) -> tuple[str, int]:
         """Assign the key and id, then buffer the event row and its FTS row."""
-        seq = self._next_event_seq(agent)
+        seq = self._next_event_seq(agent, event_type)
         key = f"{agent}:e{seq:06d}"
         # Mirrors preserve source event identifiers for consistent cross-node cursors.
         preset_eid = data.get("event_id")

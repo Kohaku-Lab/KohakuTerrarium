@@ -12,11 +12,12 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.terrarium.creature.naming import is_renamed, record_key
 from kohakuterrarium.terrarium.graph.topology import is_legacy_direct_channel
 
 if TYPE_CHECKING:
-    from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 MANIFEST_KEY = "live_graph_manifest"
@@ -447,9 +448,17 @@ def _store_path(store: Any) -> str:
     return str(getattr(store, "_path", "<session>"))
 
 
+def _stored_manifest(store: Any) -> Mapping[str, Any]:
+    """The part of the store's metadata that holds the manifest."""
+    if isinstance(store, SessionStore):
+        rows = read_values(store.meta, [MANIFEST_KEY], what="meta key")
+        return store.joined.meta(dict(rows))
+    return store.load_meta() if hasattr(store, "load_meta") else store.meta
+
+
 def _raw_from_store(store: Any) -> tuple[bool, object]:
     try:
-        meta = store.load_meta() if hasattr(store, "load_meta") else store.meta
+        meta = _stored_manifest(store)
         # A stored None is the checkpoint tombstone ("manifest invalidated,
         # fall back to legacy resume"), not a manifest.
         if MANIFEST_KEY not in meta or meta[MANIFEST_KEY] is None:
