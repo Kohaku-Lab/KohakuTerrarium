@@ -137,16 +137,15 @@ class WidgetRegistry:
                     del self._records[wid]
 
     def has_waiter(self) -> bool:
-        return self.first_waiting() is not None
+        return bool(self.waiting())
 
-    def first_waiting(self) -> WidgetRecord | None:
-        """The oldest open widget whose sender waits for one message."""
-        waiting = (
+    def waiting(self) -> list[WidgetRecord]:
+        """The open widgets whose sender waits for one message, oldest first."""
+        return [
             record
             for record in self._records.copy().values()
             if not record.closed and any(c.once for c in record.consumers)
-        )
-        return next(waiting, None)
+        ]
 
     def __contains__(self, widget_id: object) -> bool:
         return widget_id in self._records
@@ -295,16 +294,19 @@ class WidgetService(LegacyWidgetsMixin):
             or self.registry.has_waiter()
         )
 
-    def pending_question(self) -> dict[str, str] | None:
-        """The oldest question that waits for the user, in short, or ``None``."""
-        for event_id, reply in self.pending_replies.copy().items():
-            record = self.registry.get(event_id)
-            if not reply.done() and record is not None:
-                return summarize_question(event_id, record.spec, record.title)
-        record = self.registry.first_waiting()
-        if record is None:
-            return None
-        return summarize_question(record.widget_id, record.spec, record.title)
+    def pending_question(self) -> dict[str, Any] | None:
+        """The oldest question that waits for the user, in short, with the
+        ``count`` of all that wait, or ``None``."""
+        replies = self.pending_replies.copy().items()
+        ids = [event_id for event_id, reply in replies if not reply.done()]
+        ids += [record.widget_id for record in self.registry.waiting()]
+        ids = list(dict.fromkeys(ids))
+        for widget_id in ids:
+            record = self.registry.get(widget_id)
+            if record is not None:
+                question = summarize_question(widget_id, record.spec, record.title)
+                return {**question, "count": len(ids)}
+        return None
 
     async def open(
         self,

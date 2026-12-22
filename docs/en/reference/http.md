@@ -433,7 +433,8 @@ the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
 from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
 `subagent` (empty when it is not a tool approval), and `text`, the first line of
-the call or of the question, at most 200 characters.
+the call or of the question, at most 200 characters. It is the oldest open
+question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 

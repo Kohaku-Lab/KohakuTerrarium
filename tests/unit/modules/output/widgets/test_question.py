@@ -45,7 +45,7 @@ class TestSummarizeQuestion:
 
 
 @pytest.mark.asyncio
-async def test_a_router_gives_its_oldest_open_question():
+async def test_a_router_gives_its_oldest_open_question_and_how_many_there_are():
     router = OutputRouter(OutputRecorder())
     assert router.widgets.pending_question() is None
     waits = []
@@ -55,10 +55,12 @@ async def test_a_router_gives_its_oldest_open_question():
         )
         waits.append(asyncio.create_task(router.emit_and_wait(event)))
         await asyncio.sleep(0)
-    assert router.widgets.pending_question()["text"] == "first?"
+    oldest = router.widgets.pending_question()
+    assert (oldest["text"], oldest["count"]) == ("first?", 2)
     waits[0].cancel()
     await asyncio.gather(waits[0], return_exceptions=True)
-    assert router.widgets.pending_question()["id"] == "second"
+    oldest = router.widgets.pending_question()
+    assert (oldest["id"], oldest["count"]) == ("second", 1)
     waits[1].cancel()
     await asyncio.gather(waits[1], return_exceptions=True)
     assert router.widgets.pending_question() is None

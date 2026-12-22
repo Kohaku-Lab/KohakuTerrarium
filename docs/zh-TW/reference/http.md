@@ -385,7 +385,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
-最多 200 個字元）。
+最多 200 個字元）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
 
 ### `DELETE /api/sessions/{session_name}`
 

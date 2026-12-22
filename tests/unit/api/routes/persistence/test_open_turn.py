@@ -250,7 +250,7 @@ async def test_a_row_names_who_waits_while_another_creature_works(engine, tmp_pa
         service = LocalTerrariumService(engine)
         (row,) = await list_open_sessions(tmp_path, service, None)
         assert row["waiting"] == ["asks"]
-        asked = {"id": "question", "tool": "bash", "subagent": ""}
+        asked = {"id": "question", "tool": "bash", "subagent": "", "count": 1}
         assert row["asks"] == [{"creature": "asks", **asked, "text": "rm -rf build"}]
         turn = row["turn"]
         assert "ask" not in turn

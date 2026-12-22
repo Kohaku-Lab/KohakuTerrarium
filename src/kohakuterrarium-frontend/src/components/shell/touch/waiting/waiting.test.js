@@ -1,4 +1,4 @@
-import { flushPromises } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -14,7 +14,9 @@ import { useChatStore } from "@/stores/chat"
 import { useConversationsStore } from "@/stores/conversations"
 
 import { approvalOf, askOf, callText, pathEnd, promptSummary, waitLine } from "./approval"
-import { isOpenPrompt, waitingItems } from "./model"
+import { isOpenPrompt, openCount, waitingItems } from "./model"
+import WaitingPill from "./WaitingPill.vue"
+import WaitingRow from "./WaitingRow.vue"
 import { _resetWaitingForTests, useWaiting } from "./useWaiting"
 
 const OPTIONS = [{ id: "allow_once" }, { id: "allow_session" }, { id: "deny" }]
@@ -133,6 +135,16 @@ describe("what waits", () => {
     expect(at(11)).toHaveLength(1)
   })
 
+  it("counts every open question of a session that is not open here", () => {
+    const rows = [
+      { ...row("g1", ["lead", "coder"]), asks: [{ creature: "coder", text: "Which?", count: 3 }] },
+      row("g2", ["solo"]),
+    ]
+    const items = waitingItems({ targets: [{ scope: "s", tab: "root" }], rows, chatOf })
+    expect(items).toHaveLength(3)
+    expect(openCount(items)).toBe(1 + 3 + 1)
+  })
+
   it("counts only questions that can still be answered", () => {
     expect(isOpenPrompt(ask("e", []))).toBe(true)
     for (const end of ["replied", "superseded", "timedOut"]) {
@@ -147,6 +159,18 @@ describe("the shared list", () => {
     setActivePinia(createPinia())
     clearAttentionRegistry()
     _resetWaitingForTests()
+  })
+
+  it("shows every question in the pill, and in a row how many more there are", () => {
+    const asks = [{ creature: "coder", id: "e", tool: "bash", subagent: "", text: "ls", count: 3 }]
+    useConversationsStore().rows = [
+      { runtime_id: "g9", is_live: true, waiting: ["coder", "solo"], asks, _receivedAt: 5 },
+    ]
+    expect(mount(WaitingPill).text()).toContain("4")
+    const more = useWaiting().items.value.map((item) =>
+      mount(WaitingRow, { props: { item } }).find("[data-test='waiting-more']"),
+    )
+    expect(more.map((m) => m.exists() && m.text())).toEqual(["+2", false])
   })
   afterEach(() => {
     _resetWaitingForTests()

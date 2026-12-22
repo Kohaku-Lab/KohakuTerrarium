@@ -7,6 +7,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { openCount } from "@/components/shell/touch/waiting/model"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useI18n } from "@/utils/i18n"
 
@@ -15,5 +16,5 @@ const props = defineProps({ except: { type: Function, default: null } })
 
 const { t } = useI18n()
 const waiting = useWaiting()
-const count = computed(() => waiting.items.value.filter((item) => !props.except?.(item)).length)
+const count = computed(() => openCount(waiting.items.value.filter((item) => !props.except?.(item))))
 </script>

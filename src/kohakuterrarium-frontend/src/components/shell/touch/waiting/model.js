@@ -31,6 +31,10 @@ export function promptsOf(chat, scope, tab) {
     .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, message }))
 }
 
+/** How many questions wait in all: an item known only from the server can stand for several. */
+export const openCount = (items) =>
+  items.reduce((sum, item) => sum + ((!item.message && item.asked?.count) || 1), 0)
+
 /**
  * Everything that waits: the questions of `targets` (`[{scope, tab}]`, read
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
