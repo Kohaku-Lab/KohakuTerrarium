@@ -16,7 +16,7 @@ from kohakuterrarium.packages.install import (
     update_package,
 )
 from kohakuterrarium.packages.locations import packages_dir as _locations_packages_dir
-from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 
@@ -129,12 +129,15 @@ def update_all_packages_op() -> tuple[int, list[str], int, int]:
 
 
 def load_agent_info(agent_path: str) -> tuple[int, dict | str]:
-    """Load summary metadata and sibling files for a creature directory.
+    """Load summary metadata and sibling files for a creature folder or ``@pkg`` ref.
 
     The result uses a CLI-style ``(return_code, payload)`` tuple so callers can
     render either the structured success value or an error string.
     """
-    path = Path(agent_path)
+    try:
+        path = resolve_any_path(agent_path)
+    except (FileNotFoundError, ValueError) as e:
+        return 1, str(e)
     if not path.exists():
         return 1, f"Agent path not found: {agent_path}"
 

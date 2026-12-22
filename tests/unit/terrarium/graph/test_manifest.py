@@ -282,7 +282,7 @@ class TestGraphManifest:
             assert profile is not None
             assert profile_to_identifier(profile) == selector
 
-    def test_round_trip_and_canonical_sort(self):
+    def test_round_trip_keeps_creature_order_and_sorts_the_rest(self):
         raw = _raw_manifest(
             creatures=[
                 _creature_row("creature_b", "bob"),
@@ -299,8 +299,8 @@ class TestGraphManifest:
         payload = manifest_to_dict(parse_manifest(raw))
 
         assert [row["creature_id"] for row in payload["creatures"]] == [
-            "creature_a",
             "creature_b",
+            "creature_a",
         ]
         assert [row["name"] for row in payload["channels"]] == ["alpha", "zeta"]
         assert payload["listen"] == [
@@ -308,8 +308,8 @@ class TestGraphManifest:
             ["creature_b", "zeta"],
         ]
         assert manifest_to_dict(parse_manifest(payload)) == payload
-        assert payload["creatures"][0]["config_name"] == "alice-config"
-        assert payload["creatures"][0]["config_ref"] == "@pkg/alice"
+        assert payload["creatures"][1]["config_name"] == "alice-config"
+        assert payload["creatures"][1]["config_ref"] == "@pkg/alice"
 
     def test_direct_flag_round_trips_and_is_only_written_when_set(self):
         raw = _raw_manifest(

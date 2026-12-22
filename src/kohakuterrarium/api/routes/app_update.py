@@ -9,8 +9,16 @@ import asyncio
 import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 
+from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
 from kohakuterrarium.launcher import settings as _launcher_settings
 from kohakuterrarium.launcher.feeds import (
@@ -73,7 +81,7 @@ async def get_settings(request: Request) -> dict[str, Any]:
     return _launcher_settings.to_public_dict(_launcher_settings.load())
 
 
-@router.put("/settings")
+@router.put("/settings", dependencies=[Depends(require_operator)])
 async def put_settings(request: Request, body: dict[str, Any]) -> dict[str, Any]:
     """Validate, persist, and return public launcher settings."""
     _wrapper_mode_only(request)
@@ -163,7 +171,7 @@ def _update_available(cfg, latest: str | None) -> bool:
     return bool(cfg.pinned_version) or is_newer(target, active.version)
 
 
-@router.post("/update")
+@router.post("/update", dependencies=[Depends(require_operator)])
 async def post_update(request: Request) -> dict[str, Any]:
     """Validate update eligibility and return the progress WebSocket path."""
     _wrapper_mode_only(request)
@@ -176,7 +184,7 @@ async def post_update(request: Request) -> dict[str, Any]:
     return {"websocket": "/ws/app/update"}
 
 
-@router.post("/rollback")
+@router.post("/rollback", dependencies=[Depends(require_operator)])
 async def post_rollback(request: Request) -> dict[str, Any]:
     """Roll a launcher-managed installation back to its previous pointer."""
     _wrapper_mode_only(request)
@@ -259,7 +267,7 @@ async def _stream_update(ws: WebSocket) -> None:
     await ws.send_text(json.dumps(terminal))
 
 
-@ws_router.websocket(_WS_PATH)
+@ws_router.websocket(_WS_PATH, dependencies=[Depends(require_operator)])
 async def ws_update(ws: WebSocket) -> None:
     """Stream an eligible launcher update or close with a mode-specific refusal."""
     lab_mode = getattr(ws.app.state, "lab_mode", "standalone")

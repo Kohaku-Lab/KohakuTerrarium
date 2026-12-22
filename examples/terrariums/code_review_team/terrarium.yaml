@@ -7,7 +7,7 @@
 # Topology: loop with gate (reviewer approves → tester, or rejects → developer)
 #
 # Usage:
-#   kt run examples/terrariums/code_review_team/
+#   kt run examples/terrariums/code_review_team/ --mode tui
 
 terrarium:
   name: code_review_team

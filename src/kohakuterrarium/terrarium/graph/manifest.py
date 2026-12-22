@@ -12,11 +12,12 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.terrarium.creature.naming import is_renamed, record_key
 from kohakuterrarium.terrarium.graph.topology import is_legacy_direct_channel
 
 if TYPE_CHECKING:
-    from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 MANIFEST_KEY = "live_graph_manifest"
@@ -255,7 +256,7 @@ def _validate_edges(
 
 
 def parse_manifest(raw: object) -> GraphManifest:
-    """Validate raw metadata and return a canonically ordered manifest."""
+    """Validate raw metadata; creatures keep their order, the rest is sorted."""
     data = _mapping(raw, "root")
     kind = _required(data, "kind")
     if kind != MANIFEST_KIND:
@@ -273,13 +274,7 @@ def parse_manifest(raw: object) -> GraphManifest:
     if not creature_values:
         raise _error("at least one creature is required", "creatures")
     creatures = tuple(
-        sorted(
-            (
-                _parse_creature(value, index)
-                for index, value in enumerate(creature_values)
-            ),
-            key=lambda creature: creature.creature_id,
-        )
+        _parse_creature(value, index) for index, value in enumerate(creature_values)
     )
     creature_names = {creature.name for creature in creatures}
     channels = tuple(
@@ -447,9 +442,17 @@ def _store_path(store: Any) -> str:
     return str(getattr(store, "_path", "<session>"))
 
 
+def _stored_manifest(store: Any) -> Mapping[str, Any]:
+    """The part of the store's metadata that holds the manifest."""
+    if isinstance(store, SessionStore):
+        rows = read_values(store.meta, [MANIFEST_KEY], what="meta key")
+        return store.joined.meta(dict(rows))
+    return store.load_meta() if hasattr(store, "load_meta") else store.meta
+
+
 def _raw_from_store(store: Any) -> tuple[bool, object]:
     try:
-        meta = store.load_meta() if hasattr(store, "load_meta") else store.meta
+        meta = _stored_manifest(store)
         # A stored None is the checkpoint tombstone ("manifest invalidated,
         # fall back to legacy resume"), not a manifest.
         if MANIFEST_KEY not in meta or meta[MANIFEST_KEY] is None:

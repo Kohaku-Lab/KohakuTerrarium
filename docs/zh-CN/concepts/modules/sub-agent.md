@@ -49,7 +49,7 @@ tags:
 
 运行时预算由统一的 `budget` 插件执行，并通过 `plugins[].options` 配置 `turn_budget`、`tool_call_budget` 以及可选的 `walltime_budget`。自动压缩单独通过 `auto-compact` 插件包启用（它展开为 `compact.auto`）。旧式共享 iteration budget 在派生时解析：`budget_allocation` 优先，否则 `budget_inherit: true` 会在存在父级预算时复用同一个预算对象。
 
-内建子 Agent（位于 `kt-biome` + framework）：`worker`、`plan`、`explore`、`critic`、`response`、`research`、`summarize`、`memory_read`、`memory_write`、`coordinator`。
+内置的任务型子 Agent：`explore` 与 `critic`；`fork` 默认启用，从父 Agent 上下文的快照开始。服务型 preset：`response`、`summarize`、`memory_read`、`memory_write`。
 
 ## 因此你可以做什么
 

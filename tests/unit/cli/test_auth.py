@@ -37,4 +37,6 @@ class TestPackageBackendLogin:
 
     def test_unknown_provider(self, kt_home, capsys):
         assert login_cli("ghost") == 1
-        assert "Unknown provider" in capsys.readouterr().out
+        out = capsys.readouterr().out
+        assert "Unknown provider: ghost" in out
+        assert "codex" in out and "openai" in out

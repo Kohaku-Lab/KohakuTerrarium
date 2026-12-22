@@ -1,7 +1,7 @@
 """Preparing the history before a rerun beside the event loop.
 
 Real agents with ``ScriptedLLM``. ``_Preparation`` stops the worker thread that
-prepares the prefix, so what a test does meanwhile lands inside that window.
+prepares the history, so what a test does meanwhile lands inside that window.
 """
 
 import asyncio
@@ -27,15 +27,16 @@ WAIT = 20.0
 class _Preparation:
     """Run ``meanwhile`` on the loop during each preparation on a worker."""
 
-    def __init__(self, monkeypatch, meanwhile=None) -> None:
+    def __init__(
+        self, monkeypatch, meanwhile=None, step="prepare_raw_prefix_for_target"
+    ) -> None:
         self.beside = 0
         self.in_place = 0
-        self._prepare = raw_history.prepare_raw_prefix_for_target
+        self._prepare = getattr(messages, step)
         self._meanwhile = meanwhile
         self._loop = asyncio.get_running_loop()
         self._loop_thread = threading.get_ident()
-        monkeypatch.setattr(raw_history, "prepare_raw_prefix_for_target", self._run)
-        monkeypatch.setattr(messages, "prepare_raw_prefix_for_target", self._run)
+        monkeypatch.setattr(messages, step, self._run)
 
     def _run(self, *args, **kwargs):
         if threading.get_ident() == self._loop_thread:
@@ -180,6 +181,104 @@ async def test_a_compaction_that_starts_meanwhile_refuses_the_rerun(agent, monke
     # The creature still answers: nothing holds its input back.
     await asyncio.wait_for(agent.inject_input("NEXT"), WAIT)
     assert _request(agent)[-1] == ("user", "NEXT")
+
+
+def _no_log_read_on_the_loop(monkeypatch, agent) -> None:
+    read = agent.session_store.get_events
+    loop_thread = threading.get_ident()
+
+    def guarded(*args, **kwargs):
+        assert threading.get_ident() != loop_thread, "the loop read the whole log"
+        return read(*args, **kwargs)
+
+    monkeypatch.setattr(agent.session_store, "get_events", guarded)
+
+
+@pytest.mark.parametrize("branch_view", [None, {1: 1, 2: 1}])
+async def test_a_turn_number_reruns_without_a_log_read_on_the_loop(
+    agent, monkeypatch, branch_view
+):
+    preparation = _Preparation(monkeypatch, step="_reload_branch_view")
+    _no_log_read_on_the_loop(monkeypatch, agent)
+    await asyncio.wait_for(
+        agent.regenerate_last_response(turn_index=2, branch_view=branch_view), WAIT
+    )
+    assert (preparation.beside, preparation.in_place) == (int(bool(branch_view)), 0)
+    assert _request(agent)[1:] == [
+        ("user", "FIRST"),
+        ("assistant", "A"),
+        ("user", "SECOND"),
+    ]
+    assert (agent._turn_index, agent._branch_id) == (2, 2)
+
+
+async def test_a_branch_view_edit_reruns_the_selected_branch(agent, monkeypatch):
+    await asyncio.wait_for(
+        agent.edit_and_rerun(-1, "OTHER", turn_index=1, user_position=0), WAIT
+    )
+
+    async def meanwhile(attempt):
+        if attempt == 1:
+            _note(agent)
+
+    preparation = _Preparation(monkeypatch, meanwhile, step="_reload_branch_view")
+    _no_log_read_on_the_loop(monkeypatch, agent)
+    await asyncio.wait_for(
+        agent.edit_and_rerun(-1, "EDITED", turn_index=2, branch_view={1: 1, 2: 1}), WAIT
+    )
+    assert (preparation.beside, preparation.in_place) == (2, 0)
+    assert _request(agent)[1:] == [
+        ("user", "FIRST"),
+        ("assistant", "A"),
+        ("user", "EDITED"),
+    ]
+    assert (agent._turn_index, agent._branch_id) == (2, 2)
+    assert agent._parent_branch_path == [(1, 1)]
+
+
+async def test_a_late_result_is_read_beside_the_loop(agent, monkeypatch):
+    def record(kind, turn, path, **extra):
+        agent.session_store.append_event(
+            NAME,
+            kind,
+            {"name": "read", "call_id": "job1", **extra},
+            turn_index=turn,
+            branch_id=1,
+            parent_branch_path=path,
+        )
+
+    conversation = agent.controller.conversation
+    call = {
+        "id": "provider1",
+        "type": "function",
+        "function": {"name": "read", "arguments": "{}"},
+    }
+    conversation.append("assistant", "", tool_calls=[call])
+    conversation.append(
+        "tool",
+        "pending",
+        tool_call_id="provider1",
+        name="read",
+        metadata={"job_id": "job1", "tool_result_phase": "pending"},
+    )
+    record("tool_call", 2, [(1, 1)], tool_call_id="provider1", args={})
+    await asyncio.wait_for(agent.inject_input("THIRD"), WAIT)
+    record("tool_result", 3, [(1, 1), (2, 1)], output="settled")
+    preparation = _Preparation(monkeypatch, step="prepare_mutation_prefix")
+    _no_log_read_on_the_loop(monkeypatch, agent)
+    await asyncio.wait_for(agent.regenerate_last_response(), WAIT)
+    assert (preparation.beside, preparation.in_place) == (1, 0)
+    contents = [content for _, content in _request(agent)]
+    assert "settled" in contents and "pending" not in contents
+
+
+async def test_a_target_without_a_store_is_refused_by_name(agent, monkeypatch):
+    selector = _selector(agent)
+    monkeypatch.setattr(agent, "session_store", None)
+    with pytest.raises(ValueError, match="raw persisted history is unavailable"):
+        await asyncio.wait_for(
+            agent.edit_and_rerun(-1, "x", turn_index=1, target=selector), WAIT
+        )
 
 
 async def test_the_target_text_is_found_without_reading_the_log(agent, monkeypatch):

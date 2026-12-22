@@ -19,7 +19,7 @@
 
 ---
 
-## 跑起來看看 (60 秒)
+## 跑起來看看
 
 ```bash
 # 安裝（不需要 Python）
@@ -126,7 +126,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](docs/en/guides/terminal-commands.md)。
 
-目前提供 Linux x64 / arm64（需要 glibc 2.34 以上：Debian 12、Ubuntu 22.04、RHEL 9 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
+目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 
 要把 KohakuTerrarium 當 Python 函式庫用，或已經有自己管理的環境？用 pip 安裝（建議 Python 3.12 以上；CI 驗證 3.12+，3.10 與 3.11 屬於 best-effort 支援）：
 
@@ -172,7 +172,7 @@ kt model default codex/gpt-6-sol
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # 單一生物
-kt terrarium run @kt-biome/terrariums/swe_team  # 多代理團隊
+kt run @kt-biome/terrariums/swe_team --mode tui # 多代理團隊
 kt serve start                                  # 網頁 dashboard
 kt app                                          # 原生桌面
 kt doctor                                       # 檢查環境設定
@@ -496,7 +496,7 @@ kt update --all
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -637,7 +637,7 @@ Codex OAuth、OpenAI/OpenRouter 式提供者、原生 Anthropic、Google Gemini�
 先跑 `kt doctor`，它會一次檢查提供者認證、profile 解析與設定有效性。然後再確認網路連線與 API 金鑰。
 
 **怎麼除錯 agent 行為？**
-用 `kt run --verbose` 看詳細 log。用 `kt resume` 恢復或檢視先前的工作、用 `kt search` 搜尋、用 `SessionReader` 重播，或在網頁 / 桌面 UI 用 Studio 的工作階段檢視器。
+用 `kt run --log-level DEBUG` 看詳細 log。用 `kt resume` 恢復或檢視先前的工作、用 `kt search` 搜尋、用 `SessionReader` 重播，或在網頁 / 桌面 UI 用 Studio 的工作階段檢視器。
 
 **哪裡可以求助？**
 - QQ 群：1097666427

@@ -14,7 +14,7 @@ serves all three deployment commands so the precedence is consistent.
 
 Roles:
 
-- ``"host"``   — ``kt serve --mode lab-host``
+- ``"host"``   — ``kt serve start --mode lab-host``
 - ``"client"`` — ``kt lab-client``
 - ``"all"``    — ``kt-aio``
 

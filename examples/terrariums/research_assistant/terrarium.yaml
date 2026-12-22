@@ -7,7 +7,7 @@
 #   coordinator manages the flow and decides when enough research is done
 #
 # Usage:
-#   kt run examples/terrariums/research_assistant/
+#   kt run examples/terrariums/research_assistant/ --mode tui
 
 terrarium:
   name: research_assistant

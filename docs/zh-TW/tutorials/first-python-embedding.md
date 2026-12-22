@@ -182,7 +182,7 @@ asyncio.run(main())
 ```
 
 引擎可以托管任意數量的生物
-([`examples/code/batch_grading.py`](../../../examples/code/batch_grading.py)
+([`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)
 裡的[批次模式](../guides/programmatic-usage.md#標準批次模式)
 用 semaphore 控制、每個繳交資料夾一隻生物)。離開
 `async with` 區塊會停止所有生物、關閉引擎建立的每個 session

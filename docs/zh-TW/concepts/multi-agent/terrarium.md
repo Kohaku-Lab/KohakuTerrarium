@@ -171,7 +171,7 @@ terrarium:
 
 把接線用在**確定性的 pipeline 邊**（「下一步一定要交給 runner」）。把頻道留給接線無法表達的條件式 / 廣播 / 觀察情境。兩者可以在同一個生態瓶裡自然組合：kt-biome 的 `auto_research` 與 `deep_research` 生態瓶正是這樣做的。
 
-接線的設定形狀與混合模式，請見 [生態瓶指南](../../guides/terrariums.md#output-wiring)。
+接線的設定形狀與混合模式，請見 [生態瓶指南](../../guides/terrariums.md#輸出接線)。
 
 ## 說實話，我們的定位
 
@@ -179,7 +179,7 @@ terrarium:
 
 當工作流本質上就是多生物協作，而且你希望生物保持可攜時，就用它。當任務比較自然地在一隻生物內部拆解時，就用子代理（縱向）：對多數「我需要上下文隔離」的直覺來說，縱向通常更簡單。兩種都合理；框架不替你做決定。
 
-至於我們正在探索的完整改進方向（UI 中接線事件的呈現、條件式接線、內容模式、接線熱插拔），請參見 [ROADMAP](../../../ROADMAP.md)。
+至於我們正在探索的完整改進方向（UI 中接線事件的呈現、條件式接線、內容模式、接線熱插拔），請參見 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 不要被它框住
 
@@ -193,4 +193,4 @@ terrarium:
 - [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md)：
   合併 / 分裂記帳的實作細節。
 - [頻道](../modules/channel.md)：生態瓶所由之構成的原語。
-- [ROADMAP](../../../ROADMAP.md)：生態瓶接下來的方向。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：生態瓶接下來的方向。

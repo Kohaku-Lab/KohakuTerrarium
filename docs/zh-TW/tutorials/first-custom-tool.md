@@ -159,7 +159,7 @@ controller 應該會以 `text="hello world foo bar"` 呼叫 `wordcount`，並顯
 
 `BaseTool` 預設是 `BACKGROUND`。當這個預設不正確時，請覆寫 `execution_mode`（就像範例那樣）。純計算、耗時低於 100ms 的工具應該設為 `DIRECT`。
 
-執行管線位於[工具概念：我們如何實作](../concepts/modules/tool.md#how-we-implement-it)。串流在解析到結束區塊後就會立即啟動工具；多個 `DIRECT` 工具會透過 `asyncio.gather` 並行執行。
+執行管線位於[工具概念：我們如何實作](../concepts/modules/tool.md#我們怎麼實作它)。串流在解析到結束區塊後就會立即啟動工具；多個 `DIRECT` 工具會透過 `asyncio.gather` 並行執行。
 
 ## 步驟 6：用 ScriptedLLM 測試它（選用）
 

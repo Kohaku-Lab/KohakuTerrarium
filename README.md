@@ -19,7 +19,7 @@
 
 ---
 
-## See it run (60 seconds)
+## See it run
 
 ```bash
 # install (no Python needed)
@@ -128,7 +128,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](docs/en/guides/terminal-commands.md).
 
-Builds exist for Linux x64 / arm64 (glibc 2.34 or newer: Debian 12, Ubuntu 22.04, RHEL 9 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
+Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
 Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
 
@@ -174,7 +174,7 @@ Supports Codex OAuth, OpenRouter/OpenAI, native Anthropic, Google Gemini, Kimi C
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # single creature
-kt terrarium run @kt-biome/terrariums/swe_team  # multi-agent team
+kt run @kt-biome/terrariums/swe_team --mode tui # multi-agent team
 kt serve start                                  # web dashboard
 kt app                                          # native desktop
 kt doctor                                       # check your setup
@@ -502,7 +502,7 @@ Run installed configs with package references, and use them from Python:
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -643,7 +643,7 @@ Use Terrarium recipes / channels / output wiring for horizontal teams. Use `comp
 Run `kt doctor` first. It checks provider auth, profile resolution, and config validity in one shot. Then check network connectivity and API key validity.
 
 **How do I debug agent behavior?**
-Use `kt run --verbose` for detailed logs. Resume or inspect prior work with `kt resume`, search it with `kt search`, replay it with `SessionReader`, or use the Studio session viewer in the web/desktop UI.
+Use `kt run --log-level DEBUG` for detailed logs. Resume or inspect prior work with `kt resume`, search it with `kt search`, replay it with `SessionReader`, or use the Studio session viewer in the web/desktop UI.
 
 **Where can I get help?**
 - QQ Group: 1097666427

@@ -2,6 +2,7 @@
 
 import math
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -135,11 +136,15 @@ def save_branch_snapshot(
     watermark: int,
     compact_state: dict | None = None,
     preserve_other_paths: bool = False,
-) -> None:
-    """Write one coherent checkpoint and maintain the legacy latest mirrors."""
+) -> list[dict]:
+    """Write one coherent checkpoint and maintain the legacy latest mirrors.
+
+    Returns the detached messages it wrote.
+    """
     store._resume_candidate = None
     store._resume_point = None
     path = branch_path(branch)
+    saved = deepcopy(messages)
     if path and type(watermark) is int and watermark >= 0:
         records = [
             record
@@ -150,7 +155,7 @@ def save_branch_snapshot(
         records.append(
             {
                 "path": path,
-                "messages": deepcopy(messages),
+                "messages": saved,
                 "watermark": watermark,
                 "compact_state": deepcopy(state),
                 "context_cutoff_event_id": branch.get("context_cutoff_event_id", 0),
@@ -159,9 +164,7 @@ def save_branch_snapshot(
         store.state.update(
             {
                 f"{agent}:branch_snapshots": records,
-                f"{agent}:snapshot_branch": deepcopy(branch),
-                f"{agent}:compact_count": state["compact_count"],
-                f"{agent}:last_compact_time": state["last_compact_time"],
+                **_checkpoint_marks(agent, branch, state),
             }
         )
     else:
@@ -169,6 +172,47 @@ def save_branch_snapshot(
         store.state.pop(f"{agent}:snapshot_branch", None)
     store.conversation[agent] = deepcopy(messages)
     store.state[f"{agent}:snapshot_event_id"] = watermark
+    return saved
+
+
+def _checkpoint_marks(agent: str, branch: dict, state: dict) -> dict[str, Any]:
+    return {
+        f"{agent}:snapshot_branch": deepcopy(branch),
+        f"{agent}:compact_count": state["compact_count"],
+        f"{agent}:last_compact_time": state["last_compact_time"],
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class SavedCheckpoint:
+    """What one agent's saved checkpoint holds, and how far its log had come."""
+
+    messages: list[dict]
+    branch: dict
+    compact_state: dict
+    sequence: int
+
+    def holds(
+        self, messages: list[dict], branch: dict | None, state: dict | None, seq: int
+    ) -> bool:
+        """Whether saving this state again would write the same conversation."""
+        return (
+            self.sequence == seq
+            and self.branch == branch
+            and self.compact_state == state
+            and self.messages == messages
+        )
+
+    def renew(self, store: Any, agent: str, watermark: int) -> None:
+        """Mark the saved checkpoint as taken at ``watermark``."""
+        store._resume_candidate = None
+        store._resume_point = None
+        store.state.update(
+            {
+                **_checkpoint_marks(agent, self.branch, self.compact_state),
+                f"{agent}:snapshot_event_id": watermark,
+            }
+        )
 
 
 def save_agent_snapshot(

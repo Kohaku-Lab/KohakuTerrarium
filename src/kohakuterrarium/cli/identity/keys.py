@@ -6,6 +6,7 @@ from kohakuterrarium.cli.config.prompts import confirm as _confirm
 from kohakuterrarium.studio.identity.api_keys import (
     KEYS_FILE_PATH,
     get_existing_key,
+    key_provider_names,
     list_keys_for_cli,
     remove_key,
     set_key,
@@ -19,6 +20,12 @@ def _prompt_for_key(prompt: str) -> str | None:
     except (EOFError, KeyboardInterrupt):
         print("\nCancelled")
         return None
+
+
+def _unknown_provider(provider: str) -> int:
+    print(f"Unknown provider: {provider}")
+    print(f"Known providers: {', '.join(key_provider_names())}")
+    return 1
 
 
 def list_cli() -> int:
@@ -45,8 +52,7 @@ def set_cli(provider: str, value: str | None) -> int:
     try:
         set_key(provider, key)
     except LookupError:
-        print(f"Unknown provider: {provider}")
-        return 1
+        return _unknown_provider(provider)
     except ValueError as e:
         print(str(e))
         return 1
@@ -65,8 +71,7 @@ def delete_cli(provider: str) -> int:
         print(str(exc))
         return 1
     except LookupError:
-        print(f"Unknown provider: {provider}")
-        return 1
+        return _unknown_provider(provider)
     print(f"Deleted stored key for: {provider}")
     return 0
 

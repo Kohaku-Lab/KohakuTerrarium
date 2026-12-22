@@ -169,6 +169,42 @@ class TestRemoveCreature:
         assert s.graph_count() == 2
 
 
+class TestCreatureOrder:
+    IDS = ["z", "m", "a", "k", "b"]
+
+    def _graph(self, ids=None):
+        s = TopologyState()
+        ids = ids or self.IDS
+        gid = add_creature(s, ids[0])
+        for cid in ids[1:]:
+            add_creature(s, cid, graph_id=gid)
+        return s, gid
+
+    def test_members_stay_in_the_order_they_joined(self):
+        s, gid = self._graph()
+        assert list(s.graphs[gid].creature_ids) == self.IDS
+        enroll_members(s, gid)
+        remove_creature(s, "m")
+        add_creature(s, "m", graph_id=gid)
+        assert list(s.graphs[gid].creature_ids) == ["z", "a", "k", "b", "m"]
+
+    def test_a_merge_puts_the_joining_graph_after_the_first(self):
+        s, gid = self._graph(["z", "m"])
+        other = add_creature(s, "k")
+        add_creature(s, "a", graph_id=other)
+        _merge_graphs(s, gid, other)
+        assert list(s.graphs[gid].creature_ids) == ["z", "m", "k", "a"]
+
+    def test_a_split_keeps_the_order_on_each_side(self):
+        s, gid = self._graph()
+        for pair in (("b", "z"), ("z", "a"), ("k", "m")):
+            connect(s, *pair, channel="-".join(pair))
+        delta = remove_channel(s, gid, add_channel(s, gid, "spare").name)
+        assert delta.kind == "split"
+        sides = [list(s.graphs[g].creature_ids) for g in delta.new_graph_ids]
+        assert sides == [["z", "a", "b"], ["m", "k"]]
+
+
 # ── parent links ─────────────────────────────────────────────────
 
 

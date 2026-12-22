@@ -250,6 +250,7 @@ async def _resume_reserved_manifest(
             schedule_drive_reconcile(engine, creature)
         workspace_persisted = True
         store.meta["pwd"] = _legacy_pwd_projection(manifest)
+        await _checkpoint.save_beside(engine, manifest.graph_id)
         if not await _checkpoint.checkpoint(engine, manifest.graph_id):
             raise SessionNotResumableError(
                 "Workspace resume checkpoint did not persist a valid graph manifest"

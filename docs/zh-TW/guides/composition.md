@@ -225,4 +225,4 @@ pipeline = (
 - [程式化使用](programmatic-usage.md)：底層的 `Agent` / `Terrarium` / `Creature` API。
 - [概念 / 組合代數](../concepts/python-native/composition-algebra.md)：設計理路。
 - [參考 / Python API](../reference/python.md#compose)：匯出符號與運算子簽名。
-- [`examples/code/`](../../../examples/code/)：`review_loop.py`、`ensemble_voting.py`、`debate_arena.py`、`smart_router.py`、`pipeline_transforms.py`。
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：`review_loop.py`、`ensemble_voting.py`、`debate_arena.py`、`smart_router.py`、`pipeline_transforms.py`。

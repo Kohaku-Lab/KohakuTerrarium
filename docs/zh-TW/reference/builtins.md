@@ -365,7 +365,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 驗證 (`KIMI_CODE_API_KEY`)。 |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 驗證 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
 
-標準的 backend type 是 `openai`、`anthropic` 與 `codex`。舊的 `codex-oauth` backend type 值在讀取時會默默遷移 (見 [configuration 參考](configuration.md#llm-profiles-kohakuterrariumllm_profilesyaml))。
+標準的 backend type 是 `openai`、`anthropic` 與 `codex`。舊的 `codex-oauth` backend type 值在讀取時會默默遷移 (見 [configuration 參考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
 
 其他供應商若暴露 OpenAI-compatible `/chat/completions` API，請設 `backend_type: openai`；若暴露 Anthropic-compatible `/v1/messages` API，請設 `backend_type: anthropic`。
 
@@ -521,7 +521,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 每個 preset 的 token window (`max_context` / `max_output`) 會因 preset 而異，確切值請看 `src/kohakuterrarium/llm/presets/catalog.py`，或執行 `kt config llm show <name>`。`controller.max_tokens` 會覆寫 `max_output`；要調壓縮時的 window，請設 `compact.max_tokens`。
 
-內建 preset 合併時也會把安裝套件貢獻的 `llm_presets` 一併納入；見 [configuration.md：Package manifest](configuration.md#package-manifest-kohakuyaml)。
+內建 preset 合併時也會把安裝套件貢獻的 `llm_presets` 一併納入；見 [configuration.md：Package manifest](configuration.md#套件-manifest-kohakuyaml)。
 
 ## Variation groups
 
@@ -660,7 +660,7 @@ Python 介面：`kohakuterrarium.mcp` 的 `MCPServerConfig`、`MCPClientManager`
 
 ## Extension
 
-套件的 `kohaku.yaml` 可以貢獻 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets`、`python_dependencies`。`kt extension list` 會做 inventory。Python 模組依 `module:class` 參照解析；config 透過 `@pkg/path` 解析。見 [configuration.md：Package manifest](configuration.md#package-manifest-kohakuyaml)。
+套件的 `kohaku.yaml` 可以貢獻 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets`、`python_dependencies`。`kt extension list` 會做 inventory。Python 模組依 `module:class` 參照解析；config 透過 `@pkg/path` 解析。見 [configuration.md：Package manifest](configuration.md#套件-manifest-kohakuyaml)。
 
 ---
 

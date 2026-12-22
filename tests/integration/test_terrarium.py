@@ -1253,9 +1253,13 @@ class TestTerrariumIntegration:
 
         async with Terrarium(session_dir=restart_dir) as before_restart:
             workers = []
-            for name in ("reader", "writer"):
+            # Ids sort against the order in which the creatures are added.
+            for name, cid in (("reader", "z_reader"), ("writer", "a_writer")):
                 worker = await before_restart.add_creature(
-                    _agent_config(name, tmp_path), start=True, io="headless"
+                    _agent_config(name, tmp_path),
+                    start=True,
+                    io="headless",
+                    creature_id=cid,
                 )
                 workers.append(worker)
                 original_paths.append(
@@ -1280,7 +1284,9 @@ class TestTerrariumIntegration:
             workers[1].agent.session_store.state["plugin:workflow:progress:legacy"] = 99
             connected = await before_restart.connect(*workers, channel="team")
             current_path = before_restart._session_stores[connected.graph_id].path
-            expected_ids = {worker.creature_id for worker in workers}
+            expected_ids = [worker.creature_id for worker in workers]
+            merged_graph = before_restart.get_graph(connected.graph_id)
+            assert list(merged_graph.creature_ids) == expected_ids
             for worker in workers:
                 assert (
                     plugin_context(worker).get_state("count")
@@ -1291,9 +1297,11 @@ class TestTerrariumIntegration:
             assert resolve_resume_path(old_path) == Path(current_path)
             restored = await Terrarium.resume(old_path)
             async with restored:
-                assert {
+                assert [
                     c.creature_id for c in restored.list_creatures()
-                } == expected_ids
+                ] == expected_ids
+                resumed_graph = restored.get_graph(connected.graph_id)
+                assert list(resumed_graph.creature_ids) == expected_ids
                 for worker in restored.list_creatures():
                     assert _dialogue(worker) == expected_histories[worker.config.name]
                     assert worker.agent._turn_index == 2
@@ -1397,6 +1405,7 @@ class TestTerrariumIntegration:
             assert plugin_context(writer).get_state("count") == 90
             assert plugin_context(writer).get_state("stale") is None
         async with await Terrarium.resume(reunited_path) as cold:
+            assert [m.name for m in cold.list_creatures()] == ["reader", "writer"]
             for member in cold.list_creatures():
                 assert _dialogue(member) == compacted_histories[member.name]
                 assert member.agent.session.scratchpad.get("owner") == member.name
@@ -1630,7 +1639,7 @@ class TestTerrariumIntegration:
         snap = await service.status_snapshot()
         assert snap["running"] is True
         assert set(snap["creatures"]) == {"host", "helper"}
-        assert snap["graphs"][gid]["creature_ids"] == ["helper", "host"]
+        assert snap["graphs"][gid]["creature_ids"] == ["host", "helper"]
         assert snap["graphs"][gid]["channels"] == ["relay"]
 
         # stop_creature pauses the helper without removing it — it stays

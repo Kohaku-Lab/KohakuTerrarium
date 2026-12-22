@@ -74,7 +74,8 @@ dependencies = [
     "ddgs>=9.0.0",
     # PDF reading; stripped on Android by postcreate.py (no Chaquopy wheel,
     # consumers lazy-import so absence degrades gracefully).
-    "pymupdf>=1.24.0",
+    # 2.x adds onnxruntime, networkx and a layout model that KT does not use.
+    "pymupdf>=1.24.3,<2",
     # >=11 floor for Chaquopy (Android) compat; the Image API we use is stable.
     "Pillow>=11.0.0",
     # MCP 2.x removed APIs used by the current client integration.
@@ -179,6 +180,7 @@ dev = [
     "pytest-timeout>=2.3.0",
     "pytest-xdist>=3.8.0",
     "keyring>=25.0.0",
+    "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
     "httpx2>=2.0.0",
     "black>=26.3.0",

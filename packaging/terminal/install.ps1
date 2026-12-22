@@ -35,6 +35,7 @@ function Install-KohakuTerrarium {
         throw "KohakuTerrarium ships for 64-bit x86 Windows only (this is $arch)."
     }
     $platform = "win-x64"
+    $KtRecord = "archive.sha256"  # in the runtime: the checksum of the archive it came from
 
     $home_dir = if ($env:KT_CONFIG_DIR) { $env:KT_CONFIG_DIR } else {
         Join-Path $env:USERPROFILE ".kohakuterrarium"
@@ -49,35 +50,41 @@ function Install-KohakuTerrarium {
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
     New-Item -ItemType Directory -Path $staging | Out-Null
     try {
-        Write-Host "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
-        $archive = Join-Path $staging $name
-        Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $archive
         $sums = (Invoke-WebRequest -UseBasicParsing -Uri "$base/$name.sha256").Content
         if ($sums -is [byte[]]) { $sums = [System.Text.Encoding]::UTF8.GetString($sums) }
         $wanted = ($sums.Trim() -split "\s+")[0].ToLower()
-        # .NET directly: Get-FileHash is missing where PSModulePath points elsewhere
-        $stream = [System.IO.File]::OpenRead($archive)
-        try {
-            $bytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)
-        } finally { $stream.Dispose() }
-        $actual = -join ($bytes | ForEach-Object { $_.ToString("x2") })
-        if ($actual -ne $wanted) {
-            throw "checksum mismatch for $name (expected $wanted, got $actual)"
-        }
-        Expand-Archive -Path $archive -DestinationPath $staging
-        $fresh = Join-Path $staging "kt-runtime"
+        if (Test-KtRuntime $terminal $wanted) {
+            Write-Host "The KohakuTerrarium runtime is already in place."
+        } else {
+            Write-Host "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
+            $archive = Join-Path $staging $name
+            Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $archive
+            # .NET directly: Get-FileHash is missing where PSModulePath points elsewhere
+            $stream = [System.IO.File]::OpenRead($archive)
+            try {
+                $bytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)
+            } finally { $stream.Dispose() }
+            $actual = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+            if ($actual -ne $wanted) {
+                throw "checksum mismatch for $name (expected $wanted, got $actual)"
+            }
+            Write-Host "Unpacking..."
+            $fresh = Join-Path $staging "kt-runtime"
+            Expand-KtArchive $archive $staging
+            [System.IO.File]::WriteAllText((Join-Path $fresh $KtRecord), $wanted)
 
-        $old = Join-Path $runtime "terminal.old"
-        if (Test-Path $old) { Remove-Item -Recurse -Force $old }
-        $had = Test-Path $terminal
-        if ($had) { Rename-Item $terminal "terminal.old" }
-        try {
-            Move-Item $fresh $terminal
-        } catch {
-            if ($had) { Rename-Item $old "terminal" }  # the previous runtime stays
-            throw
+            $old = Join-Path $runtime "terminal.old"
+            if (Test-Path $old) { Remove-Item -Recurse -Force $old }
+            $had = Test-Path $terminal
+            if ($had) { Rename-Item $terminal "terminal.old" }
+            try {
+                Move-Item $fresh $terminal
+            } catch {
+                if ($had) { Rename-Item $old "terminal" }  # the previous runtime stays
+                throw
+            }
+            if ($had) { Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue }
         }
-        if ($had) { Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue }
     } finally {
         Remove-Item -Recurse -Force $staging -ErrorAction SilentlyContinue
     }
@@ -117,6 +124,32 @@ function Install-KohakuTerrarium {
     Write-Host ""
     Write-Host "KohakuTerrarium is installed. Start with:  kt-ui"
     Write-Host "(open a new terminal if 'kt-ui' is not found yet)"
+}
+
+# Whether the runtime at $dir came from the archive with checksum $wanted and starts.
+function Test-KtRuntime([string] $dir, [string] $wanted) {
+    $record = Join-Path $dir $KtRecord
+    $python = Join-Path $dir "python\python.exe"
+    if (-not (Test-Path $record) -or -not (Test-Path $python)) { return $false }
+    if ([System.IO.File]::ReadAllText($record).Trim() -ne $wanted) { return $false }
+    $code = "import sys; sys.path.insert(0, sys.argv[1]); import kohakuterrarium.launcher"
+    try {
+        & $python -s -c $code (Join-Path $dir "bootstrap") 2>&1 | Out-Null
+        return $LASTEXITCODE -eq 0
+    } catch { return $false }
+}
+
+# Expand-Archive takes minutes on thousands of small files.
+function Expand-KtArchive([string] $archive, [string] $dir) {
+    $tar = Join-Path $env:SystemRoot "System32\tar.exe"  # by path: another tar may not read zip
+    if (Test-Path $tar) {
+        & $tar -xf $archive -C $dir
+        if ($LASTEXITCODE -eq 0) { return }
+        $partial = Join-Path $dir "kt-runtime"
+        if (Test-Path $partial) { Remove-Item -Recurse -Force $partial }
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($archive, $dir)
 }
 
 function Add-UserPath([string] $dir) {

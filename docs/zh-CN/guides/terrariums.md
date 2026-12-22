@@ -17,7 +17,7 @@ tags:
 
 相关概念：[Terrarium 概念](../concepts/multi-agent/terrarium.md)、[特权节点](../concepts/multi-agent/privileged-node.md)、[动态图](../concepts/multi-agent/dynamic-graph.md)、[频道](../concepts/modules/channel.md)。
 
-我们把Terrarium当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的四个Terrarium 把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](../../ROADMAP.md)。
+我们把Terrarium当作横向多代理协作的 **提案架构**：这些零件凑得起来 (接线 + 频道 + 热插拔 + 观察 + 向 root 回报 lifecycle)，kt-biome 的四个Terrarium 把它们完整跑过一轮。还在摸索的是惯用写法；看下面的 [如实定位](#如实定位) 与 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 设置结构
 
@@ -102,12 +102,12 @@ async with Terrarium(
 
 每只 Creature的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉Creature自己 listen 哪些频道、可以送到哪些。
 
-`send_message` 工具会自动加上去；Creature用 `channel` 与 `content` 参数调用它。默认 bracket 格式长这样：
+`send_message` 工具会自动加上去；Creature用 `channel` 与 `message` 参数调用它。默认 bracket 格式长这样：
 
 ```
 [/send_message]
 @@channel=review
-@@content=...
+@@message=...
 [send_message/]
 ```
 
@@ -116,25 +116,17 @@ Creature如果用 `tool_format: xml` 或 `native`，调用的样子不一样、�
 ## 跑Terrarium
 
 ```bash
-kt terrarium run @kt-biome/terrariums/swe_team
+kt run @kt-biome/terrariums/swe_team --mode tui
 ```
 
-旗标：
+`kt run` 能接 Creature 的地方也能接 recipe：含 `terrarium.yaml` 的文件夹、recipe 文件本身，或包引用。
 
-- `--mode tui|cli|plain` (默认 `tui`)
-- `--seed "Fix the auth bug."`：往 seed 频道注入一则启动消息
-- `--seed-channel tasks`：指定哪条频道收 seed
-- `--observe tasks review status` / `--no-observe`：频道观察
-- `--llm <profile>`：覆盖每只 Creature的 LLM
+- `--mode tui|cli|ktui`：界面。要看到整个团队并与它对话就指定一个。不给 `--mode` 时，只有在终端里、且没有任何成员带触发器或启动提示，输入的文字才会交给 root；由 Discord bot 或计时器唤醒的团队不需要终端
+- `--llm <profile>`：覆盖每只 Creature 的 LLM
 - `--session <path>` / `--no-session`：持久化
+- `--add <creature>` / `--channel <name>`：这次运行时给 recipe 的图多加成员与频道
 
-TUI 模式会有多 tab 介面：root (有的话)、每只 Creature、被观察的频道。CLI 模式会把第一只 Creature (或 root) 挂到 RichCLI 上。
-
-只看Terrarium信息不执行：
-
-```bash
-kt terrarium info @kt-biome/terrariums/swe_team
-```
+`--mode tui` 会为每只 Creature 开一个标签页（先开 root，没有 root 就是第一只 Creature），也为每条频道开一个 `#channel` 标签页。频道标签页实时显示流量；你在那里输入的内容会以 `human` 的身份发送到该频道，没有 root 的团队就是这样拿到第一个任务。`/channels` 会列出当前 Creature 监听与可发送的频道。`--mode cli` 把 root（或第一只 Creature）挂到行内 CLI。
 
 ## 特权节点（`root:`）模式
 
@@ -177,7 +169,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-跨图的 `connect()` 会合并两个图：environment 取联集，挂著的 session store 合并成一份（`parent_session_ids` 记下血缘），新的 listener 会被注入 `ChannelTrigger`。`disconnect()` 可能把图拆回两边、并把 parent session 复制到两侧。参考 [`examples/code/terrarium_hotplug.py`](../../examples/code/terrarium_hotplug.py)。
+跨图的 `connect()` 会合并两个图：environment 取联集，挂著的 session store 合并成一份（`parent_session_ids` 记下血缘），新的 listener 会被注入 `ChannelTrigger`。`disconnect()` 可能把图拆回两边、并把 parent session 复制到两侧。参考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 频道接线、组消息和 output wiring 等路由操作只会在调用者当前的逻辑图内解析目标。请优先使用精确的运行时 Creature ID；显示名或配置名只有在图内唯一时才会被接受，歧义、过期或属于其他图的目标都会被拒绝。这些操作不会隐式合并彼此断开的图；请先用精确端点调用 `connect()`。
 
@@ -187,15 +179,16 @@ async with Terrarium() as engine:
 
 ## 观察模式 (debug 用)
 
-`ChannelObserver` 是任何频道上的非破坏性观察点。跟一般消费者不一样，observer 读消息不会跟 queue 消费者竞争。Dashboard 底下用这个；写程式的话：
+频道观察是对频道流量的非破坏性旁听：observer 读消息，但不会跟 queue 消费者竞争。写程序时可以订阅引擎的事件流，只留频道消息：
 
 ```python
-sub = runtime.observer.observe("tasks")
-async for msg in sub:
-    print(f"[tasks] {msg.sender}: {msg.content}")
+from kohakuterrarium import EventFilter, EventKind
+
+async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-`kt terrarium run` 的 `--observe` 会对清单上的频道挂 observer，在 TUI 里串流出来。
+Dashboard 以 attach policy 的形式提供同样的观察，不会消费底下的频道消息。
 
 ## 程序化Terrarium
 
@@ -215,7 +208,7 @@ async def main():
 asyncio.run(main())
 ```
 
-更多写法 (事件订阅、热插拔、独立 + recipe 共存) 看 [程序化使用指南](programmatic-usage.md)，以及 [`examples/code/`](../../examples/code/) 里可执行的脚本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多写法 (事件订阅、热插拔、独立 + recipe 共存) 看 [程序化使用指南](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 里可执行的脚本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
 
 新代码请用 `Terrarium`。
 
@@ -237,7 +230,7 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
     can_send: [team_chat]
 ```
 
-完整字段结构在 [reference / configuration 的 output wiring 一节](../reference/configuration.md#output-wiring)。重点属性：
+完整字段结构在 [reference / configuration 的 output wiring 一节](../reference/configuration.md#输出接线)。重点属性：
 
 - **`to: <creature-name>`** 指同一个 Terrarium 里的另一只 Creature。
 - **`to: root`** 是魔术字符串目标，解析为配方 `root:` 关键字指定的特权节点。做 lifecycle ping 很好用；即使 root 没在 listen 任何频道，也能看到这个事件。
@@ -268,7 +261,7 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
 
 两种合作机制已经能涵盖今天大多数团队：频道 (工具 + 触发器，自愿) 与输出接线 (框架层、自动)。kt-biome 的Terrarium 把两个都跑过：确定性 pipeline 边用接线，条件式分支与 team-chat 流量用频道。
 
-还在摸索的是惯用写法。Observer 面板与 TUI 对接线事件的呈现，比对频道流量薄。条件式边还是得走频道，因为接线不能分支；要不要加个小小的 `when:` filter，我们想通过实际使用慢慢弄清楚，而不是先设计出来。内容模式 (`last_round` 与 `all_rounds` 与 summary) 之后或许对想把草稿推理一起带著走的 pipeline 有用；目前不确定。开放问题整组在 [ROADMAP](../../ROADMAP.md)。
+还在摸索的是惯用写法。Observer 面板与 TUI 对接线事件的呈现，比对频道流量薄。条件式边还是得走频道，因为接线不能分支；要不要加个小小的 `when:` filter，我们想通过实际使用慢慢弄清楚，而不是先设计出来。内容模式 (`last_round` 与 `all_rounds` 与 summary) 之后或许对想把草稿推理一起带著走的 pipeline 有用；目前不确定。开放问题整组在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 当一个 parent 可以自己拆解的时候， **子代理** (单一Creature内的垂直派工) 更单纯：对大多数「我只是想要 context 隔离」的直觉来说，这才是比较简单的答案。只有当你真的想要不同Creature各自合作、而且希望这些Creature还能保持可以独立执行的 config 时，才伸手去碰Terrarium。
 
@@ -277,8 +270,8 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
 - **团队卡住、没人传消息**。 最常见原因：寄件方靠 `send_message`，但 LLM 忘记调用。两种解：
  - 对确定性 pipeline 边加 `output_wiring:`，框架不会忘。
  - 条件式边必须留在频道的话，就加强寄件方 prompt 对该频道的提醒。
- 用 `--observe` 即时看频道流量。
-- **Creature 没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (`kt terrarium info` 会打印接线)。
+ 打开 `#channel` 标签页（`--mode tui`）或 web UI 的频道视图，即时看频道流量。
+- **Creature 没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (在它的标签页输入 `/channels` 会打印接线)。
 - **Root 看不到 Creature 在做什么**。 两条路：把 `report_to_root` 加进该 Creature 的 `can_send` (走频道)；或把 `{to: root, with_content: false}` 加进它的 `output_wiring` (走框架层 lifecycle ping；就算 Creature 不调用 `send_message` 也会触发)。
 - **接线目标没有收到内容**。 确认目标 Creature 在同一个 Terrarium、且正在跑。接线以 Creature 名称 (或魔术字符串 `root`) 解析；不存在或停掉的目标会被 log 下来然后跳过。
 - **Creature 很多的时候启动很慢**。 每只 Creature 各自起自己的 LLM provider 与 trigger manager；启动时间大致随 Creature 数线性增加。

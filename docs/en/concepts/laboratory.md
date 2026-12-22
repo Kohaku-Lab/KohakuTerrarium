@@ -17,7 +17,7 @@ its entire job is to make the rest of the framework *not notice* that
 the network is there.
 
 This document covers the design end-to-end. For day-to-day operator
-tasks (running `kt serve --mode lab-host`, adding workers, picking
+tasks (running `kt serve start --mode lab-host`, adding workers, picking
 node-targeted credentials) see the [Laboratory guide](../guides/laboratory.md).
 
 ## Two hierarchies, one mental model
@@ -110,7 +110,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
    reinvent message boundaries on top of a byte stream.
 
 WebSocket is not load-bearing on the design: the
-[transport layer](#l1-transport) is a small Protocol that
+[transport layer](#four-layers) is a small Protocol that
 `InProcTransport` also implements (used by every test). Swapping in
 QUIC or a Unix socket would mean writing a new `_internal/transport_*.py`.
 
@@ -551,7 +551,7 @@ fold happens in two places:
 | Term | Meaning |
 |------|---------|
 | **Lab / Laboratory** | the `kohakuterrarium.laboratory` package; the network layer. |
-| **Host** | the process running `kt serve --mode lab-host`. Owns Studio + `HostEngine`. May also host agents via a coordination engine. |
+| **Host** | the process running `kt serve start --mode lab-host`. Owns Studio + `HostEngine`. May also host agents via a coordination engine. |
 | **Worker** | a process running `kt lab-client`. Hosts creatures, exposes them over Lab adapters. |
 | **Node** | a host or a worker; anyone speaking the Lab protocol. Addressed by `node_id` (`_host` or the client's `--name`). |
 | **Adapter** | a class implementing one or more APP namespaces (e.g. `TerrariumRuntimeAdapter` serves the `terrarium.runtime` namespace). |

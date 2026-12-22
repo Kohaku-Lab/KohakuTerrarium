@@ -71,7 +71,7 @@ kt serve stop --timeout 30
 kt serve restart                # 先 stop 再 start
 ```
 
-狀態檔：
+狀態檔（設定了 `KT_CONFIG_DIR` 時位於該目錄下；`--home-dir` 只移動伺服器的資料，不移動這些檔案）：
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
@@ -95,7 +95,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 - SSH session 常常斷線：用 `kt serve start` 跑著，再透過 `ssh -L 8001:localhost:8001` 重連。
 - 遠端機器上，你不想一直保留一個開著的終端機。
 - 長期監控型 agent，不該因為終端機消失就被殺掉。
-- 多個使用者要連同一個實例（可綁 `--host 0.0.0.0`，但請搭配有驗證的 reverse proxy；API 本身沒有內建 auth）。
+- 多個使用者要連同一個實例（請先開啟登入，見[身份驗證](authentication.md)，再綁 `--host 0.0.0.0`）。
 
 ## API 本身
 
@@ -131,7 +131,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **`kt serve status` 顯示 `stale`。** 通常是被 `kill -9` 後留下的 stale PID 檔。再跑一次 `kt serve start`（它會清理），或手動刪除 `~/.kohakuterrarium/run/web.*`。
 - **兩個實例在搶 port 8001。** `kt web` 會自動遞增；`kt serve` 若設定的 port 被占用則會失敗。請改用 `--port`。
 - **`kt web` 沒有自動開瀏覽器。** 它只會印出 URL，請自己打開。
-- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請用 `--host 0.0.0.0` 重啟，並放在 proxy 後面。
+- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行命令。
 - **`kt app` 一開就崩。** 如果缺少 `pywebview`，請重新安裝/升級 `kohakuterrarium`；否則可退回用 `kt web`。
 
 ## 延伸閱讀
@@ -139,4 +139,4 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - [前端版面](frontend-layout.md)：UI 裡有哪些 panel 與 preset。
 - [參考 / HTTP API](../reference/http.md)：REST + WebSocket 端點。
 - [參考 / CLI](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的旗標。
-- [ROADMAP](../../ROADMAP.md)：規劃中的 daemon 驅動工作流程。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：規劃中的 daemon 驅動工作流程。

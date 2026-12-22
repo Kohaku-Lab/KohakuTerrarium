@@ -1,14 +1,18 @@
 """``kt run --task``: one creature, one turn, then exit."""
 
 import io
+import logging
 
 import pytest
 import yaml
 
+from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.cli import _main as cli_main
 from kohakuterrarium.cli import run
 from kohakuterrarium.core.turn import TurnResult
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 def _creature_dir(root, name="worker", input_type="none", output_type="none"):
@@ -39,6 +43,12 @@ class _Agent:
     async def run(self, content, **kwargs):
         self.calls.append((content, kwargs))
         return self.result
+
+
+class _RefusingLLM(ScriptedLLM):
+    async def chat(self, *_args, **_kwargs):
+        raise RuntimeError("401: wrong key")
+        yield ""
 
 
 class TestRunTask:
@@ -230,3 +240,36 @@ class TestTaskArguments:
         args = self._parse("--task-file", str(tmp_path / "missing.md"))
         assert cli_main._dispatch_run(args) == 2
         assert "cannot read the task" in capsys.readouterr().err
+
+    @pytest.mark.parametrize("fails", [False, True])
+    def test_the_session_is_finished_before_its_store_closes(
+        self, tmp_path, capsys, monkeypatch, caplog, fails
+    ):
+        if fails:
+
+            monkeypatch.setattr(
+                agent_init, "create_llm_provider", lambda *_args: _RefusingLLM()
+            )
+        session = tmp_path / "task.kohakutr"
+        logging.getLogger("kohakuterrarium").addHandler(caplog.handler)
+        try:
+            code = run.run_agent_cli(
+                str(_creature_dir(tmp_path)),
+                "INFO",
+                session=str(session),
+                task="hi",
+                log_stderr="off",
+            )
+        finally:
+            logging.getLogger("kohakuterrarium").removeHandler(caplog.handler)
+        assert code == int(fails)
+        noise = [
+            r for r in caplog.records if "closed" in r.getMessage() + str(r.__dict__)
+        ]
+        warnings = [r.getMessage() for r in noise if r.levelno >= logging.WARNING]
+        assert warnings == []
+        store = SessionStore(session)
+        try:
+            assert store.load_meta()["status"] == "paused"
+        finally:
+            store.close()

@@ -364,7 +364,7 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 验证 (`KIMI_CODE_API_KEY`)。 |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 验证 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
 
-规范 backend type 值是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值会在读取时默默迁移 (见 [配置参考](configuration.md#llm-profiles-kohakuterrariumllm_profilesyaml))。
+规范 backend type 值是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值会在读取时默默迁移 (见 [配置参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
 
 使用者定义的 provider 若暴露 OpenAI-compatible `/chat/completions` API，请用 `backend_type: openai`；若暴露 Anthropic-compatible `/v1/messages` API，请用 `backend_type: anthropic`。
 

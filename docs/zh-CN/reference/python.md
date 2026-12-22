@@ -710,5 +710,5 @@ await agent.stop()
 - 参考：[cli](cli.md)、[http](http.md)、
   [configuration](configuration.md)、[builtins](builtins.md)、
   [plugin-hooks](plugin-hooks.md)。
-- 可运行脚本：[`examples/code/`](../../../examples/code/)：
+- 可运行脚本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：
   `batch_grading.py` 是批处理的范式示例。

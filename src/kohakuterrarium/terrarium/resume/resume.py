@@ -430,6 +430,7 @@ async def _resume_agent_into_engine(
             workspace_publish_started = True
             store.meta["pwd"] = effective_pwd
         workspace_publish_started = True
+        await _checkpoint.save_beside(engine, creature.graph_id)
         if not await _checkpoint.checkpoint(engine, creature.graph_id):
             raise SessionNotResumableError(
                 "Workspace resume checkpoint did not persist a valid graph manifest"
@@ -635,6 +636,7 @@ async def _resume_terrarium_body(
             store.meta["pwd"] = pwd
         if sid in engine._topology.graphs:
             workspace_publish_started = True
+            await _checkpoint.save_beside(engine, sid)
             if not await _checkpoint.checkpoint(engine, sid):
                 raise SessionNotResumableError(
                     "Workspace resume checkpoint did not persist a valid graph manifest"

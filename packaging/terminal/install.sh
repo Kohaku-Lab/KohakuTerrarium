@@ -20,6 +20,10 @@
 
 set -eu
 
+RECORD=archive.sha256  # in the runtime: the checksum of the archive it came from
+MIN_GLIBC=2.28  # GLIBC_FLOOR in scripts/build_release_tree.py
+USE_PIP="With Python 3.10 or newer, use instead:  python3 -m pip install --user kohakuterrarium"
+
 say() { printf '%s\n' "$*"; }
 fail() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
@@ -46,8 +50,28 @@ detect_platform() {
     esac
     case "$os-$arch" in
         linux-x64|linux-arm64|macos-arm64) printf '%s' "$os-$arch" ;;
-        *) fail "no KohakuTerrarium build for $os-$arch (pip install kohakuterrarium instead)" ;;
+        *) fail "no KohakuTerrarium build for $os-$arch. $USE_PIP" ;;
     esac
+}
+
+# The builds need glibc $MIN_GLIBC; a system whose C library cannot be told is let through.
+check_libc() {
+    libc="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
+    case "$libc" in
+        "glibc "*) found="${libc#glibc }" ;;
+        *)
+            case "$(ldd --version 2>&1 || true)" in
+                *musl*) fail "this system uses musl instead of glibc (Alpine and similar), which the builds do not run on. $USE_PIP" ;;
+            esac
+            return 0 ;;
+    esac
+    major="${found%%.*}"
+    minor="${found#*.}"
+    minor="${minor%%[!0-9]*}"
+    case "$major$minor" in ''|*[!0-9]*) return 0 ;; esac
+    if [ "$major" -lt "${MIN_GLIBC%.*}" ] || { [ "$major" -eq "${MIN_GLIBC%.*}" ] && [ "$minor" -lt "${MIN_GLIBC#*.}" ]; }; then
+        fail "this system has glibc $found, the builds need $MIN_GLIBC or newer (Debian 10, Ubuntu 20.04, RHEL 8 or later). $USE_PIP"
+    fi
 }
 
 fetch() {
@@ -68,6 +92,45 @@ sha256() {
     else
         fail "needs sha256sum or shasum"
     fi
+}
+
+# The command that puts ~/.local/bin on the PATH of the user's shell for good.
+path_command() {
+    case "${SHELL:-}" in
+        */fish) printf '%s' 'fish_add_path ~/.local/bin'; return ;;
+        */zsh) file=.zshrc ;;
+        */bash) if [ "$(uname -s)" = Darwin ]; then file=.bash_profile; else file=.bashrc; fi ;;
+        *) file=.profile ;;
+    esac
+    printf '%s' "echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/$file"
+}
+
+# Whether the runtime in place came from the archive with checksum $1 and starts.
+runtime_is() {
+    [ "$(cat "$terminal/$RECORD" 2>/dev/null || true)" = "$1" ] || return 1
+    PYTHONPATH="$terminal/bootstrap" PYTHONNOUSERSITE=1 "$terminal/python/bin/python3" \
+        -c "import kohakuterrarium.launcher" </dev/null >/dev/null 2>&1
+}
+
+install_runtime() {
+    say "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
+    fetch "$base/$name" "$staging/$name" || fail "could not download $base/$name"
+    actual="$(sha256 "$staging/$name")"
+    [ "$wanted" = "$actual" ] || fail "checksum mismatch for $name (expected $wanted, got $actual)"
+    tar -xzf "$staging/$name" -C "$staging"
+    printf '%s\n' "$wanted" > "$staging/kt-runtime/$RECORD"
+
+    rm -rf "$runtime/terminal.old"
+    had=0
+    if [ -d "$terminal" ]; then
+        mv "$terminal" "$runtime/terminal.old"
+        had=1
+    fi
+    if ! mv "$staging/kt-runtime" "$terminal"; then
+        [ "$had" = 1 ] && mv "$runtime/terminal.old" "$terminal"  # the previous one stays
+        fail "could not put the runtime in place"
+    fi
+    rm -rf "$runtime/terminal.old"
 }
 
 main() {
@@ -91,6 +154,7 @@ main() {
     base="${base:-https://github.com/$repo/releases/download/manifests-$channel}"
     base="${base%/}"
     platform="$(detect_platform)"
+    case "$platform" in linux-*) check_libc ;; esac
 
     home_dir="${KT_CONFIG_DIR:-$HOME/.kohakuterrarium}"
     runtime="$home_dir/runtime"
@@ -104,25 +168,14 @@ main() {
     trap 'rm -rf "$staging"' EXIT
     trap 'rm -rf "$staging"; exit 130' INT TERM
 
-    say "Downloading the KohakuTerrarium runtime ($channel, $platform)..."
-    fetch "$base/$name" "$staging/$name" || fail "could not download $base/$name"
-    fetch "$base/$name.sha256" "$staging/$name.sha256" || fail "could not download the checksum"
+    fetch "$base/$name.sha256" "$staging/$name.sha256" \
+        || fail "could not download $base/$name.sha256"
     wanted="$(cut -d' ' -f1 < "$staging/$name.sha256")"
-    actual="$(sha256 "$staging/$name")"
-    [ "$wanted" = "$actual" ] || fail "checksum mismatch for $name (expected $wanted, got $actual)"
-    tar -xzf "$staging/$name" -C "$staging"
-
-    rm -rf "$runtime/terminal.old"
-    had=0
-    if [ -d "$terminal" ]; then
-        mv "$terminal" "$runtime/terminal.old"
-        had=1
+    if runtime_is "$wanted"; then
+        say "The KohakuTerrarium runtime is already in place."
+    else
+        install_runtime
     fi
-    if ! mv "$staging/kt-runtime" "$terminal"; then
-        [ "$had" = 1 ] && mv "$runtime/terminal.old" "$terminal"  # the previous one stays
-        fail "could not put the runtime in place"
-    fi
-    rm -rf "$runtime/terminal.old"
 
     python="$terminal/python/bin/python3"
     bootstrap="$terminal/bootstrap"
@@ -138,11 +191,23 @@ main() {
         "$python" -m kohakuterrarium.launcher --install --channel "$channel" \
             </dev/null || fail "the release did not install (see above)"
     fi
-    "$python" -m kohakuterrarium.launcher shims install </dev/null \
-        || fail "the kt commands were not created"
+    if ! shims="$("$python" -m kohakuterrarium.launcher shims install </dev/null)"; then
+        say "$shims"
+        fail "the kt commands were not created"
+    fi
+    say "$shims" | sed '/^$/,$d'  # the advice on PATH after the blank line is given below
 
+    bin="$HOME/.local/bin"
     say ""
-    say "KohakuTerrarium is installed. Start with:  kt-ui"
+    say "KohakuTerrarium is installed."
+    case ":$PATH:" in
+        *":$bin:"*) say "Start with:  kt-ui" ;;
+        *)
+            say "Start it now with:"
+            say "    $bin/kt-ui"
+            say "To type just kt-ui, run this once and open a new terminal:"
+            say "    $(path_command)" ;;
+    esac
 }
 
 main "$@"
