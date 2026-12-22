@@ -12,6 +12,7 @@ from kohakuterrarium.errors import (
 
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
+from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.successor import (
     publish_successors,
     save_idle_branches,
@@ -98,10 +99,18 @@ async def save_beside(engine: "Terrarium", graph_id: str) -> None:
 
 async def checkpoint(engine: "Terrarium", graph_id: str) -> bool:
     """Persist one graph manifest when the graph owns a live session."""
-    dirty = dirty_graphs(engine)
     if _suppression.get(engine, 0):
-        dirty.add(graph_id)
+        dirty_graphs(engine).add(graph_id)
         return False
+    try:
+        return await _save(engine, graph_id)
+    finally:
+        if isinstance(engine._session_stores, ObservingSessionStores):
+            engine._session_stores.announce_save(graph_id)
+
+
+async def _save(engine: "Terrarium", graph_id: str) -> bool:
+    dirty = dirty_graphs(engine)
     store = engine._session_stores.get(graph_id)
     graph = engine._topology.graphs.get(graph_id)
     if store is None:

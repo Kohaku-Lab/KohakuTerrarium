@@ -141,6 +141,8 @@ class Terrarium:
         self._retired_stores: list[Callable[[], None]] = []
         # Unfinished copies of an earlier run are removed from the session dir once.
         self._session_dir_swept = False
+        # Where splits put new session files when there is no session dir.
+        self._split_dir: Path | None = None
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None

@@ -2,7 +2,9 @@
 
 import asyncio
 import contextlib
+import os
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,8 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.session.files import partial_path
+from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
 
 
@@ -333,6 +337,53 @@ class TestStartAfterAttach:
                 said = [e.get("content") for e in store.get_events("guest")]
                 assert "was here" in said
             attacher.close_all()
+
+
+async def test_both_sides_of_a_split_keep_recording(tmp_path):
+    """A worker engine has no session dir; the member that leaves gets a file."""
+    left = partial_path(tmp_path / "graph_1.kohakutr")
+    left.write_bytes(b"x")
+    os.utime(left, (time.time() - 3600,) * 2)
+    async with Terrarium() as engine:
+        attacher = WorkerSessionAttacher(engine, _FakeNotifier(), session_dir=tmp_path)
+        pair = []
+        for name in ("one", "two"):
+            pair.append(
+                await engine.add_creature(
+                    AgentConfig(name=name),
+                    graph=pair[0].graph_id if pair else None,
+                    llm=ScriptedLLM(["ok"] * 4),
+                    session=False,
+                    io="headless",
+                )
+            )
+            await attacher.attach(pair[-1].creature_id)
+        # What a crash left behind goes with the first session.
+        assert not left.exists()
+        shared = pair[0].agent.session_store
+        await engine.connect(*pair, channel="team")
+        for creature in pair:
+            assert (await creature.run("together", timeout=5)).ok
+        await engine.disconnect(*pair)
+        for creature in pair:
+            assert (await creature.run("apart", timeout=5)).ok
+        stores = {c.name: c.agent.session_store for c in pair}
+        assert shared in stores.values() and len(set(stores.values())) == 2
+        for creature in pair:
+            store = stores[creature.name]
+            assert engine._session_stores[creature.graph_id] is store
+            assert Path(store.path) == tmp_path / f"{creature.graph_id}.kohakutr"
+            said = {
+                name: [
+                    e["content"]
+                    for e in store.get_events(name)
+                    if e["type"] == "user_message"
+                ]
+                for name in ("one", "two")
+            }
+            other = "two" if creature.name == "one" else "one"
+            assert said == {creature.name: ["together", "apart"], other: ["together"]}
+        attacher.close_all()
 
 
 class _Registrar(_FakeNotifier):

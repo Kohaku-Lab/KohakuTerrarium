@@ -246,6 +246,8 @@ At the moment the worker attaches the store, it also installs a
 3. Pumps every event over an APP message on namespace
    `terrarium.session.sync` (type `meta` for the snapshot, type
    `event` for each append), addressed to the host.
+4. Sends the `meta` keys that changed after each graph checkpoint, so
+   members and channels added later come back on resume.
 
 The host runs a **`SessionMirrorWriter`** that receives those
 messages and writes them into a **mirror store** under its own session
@@ -262,11 +264,20 @@ through ten thousand events doesn't round-trip per page.
 - The tee uses a per-session outbound asyncio queue. Events are
   delivered in append order to the host. If the link drops, the
   pump retries with bounded backoff; events are buffered, not
-  lost.
+  lost. Events the queue has no room for are read from the worker's
+  file and sent before newer ones.
+- When graphs on a worker merge or split, the tee first sends what the
+  new session file holds and the mirror does not, so the mirror of
+  every resulting graph has the whole history.
 - The mirror writer applies meta keys first (so `config_path` /
   `config_snapshot` land before any event), then appends events as
   they arrive. Per-key writes are isolated: a single failing key
   doesn't abort the rest.
+- A session resumed from a saved file outside the mirror folder is
+  mirrored into that same file. `mirror/continued.json` lists these
+  files, so this also holds after the host restarts.
+- When a start fails and the worker deletes the new session file, it
+  asks the host to delete the mirror too.
 - The host's mirror file is best-effort. The worker's local file is
   always the source of truth for resume.
 
