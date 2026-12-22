@@ -52,6 +52,7 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { baseName } from "@/components/session-v2/model/workspace/languageOf"
 import CodeFileView from "@/components/session-v2/side/file/CodeFileView.vue"
 import { useDensity } from "@/composables/useDensity"
+import { copyText } from "@/public/chat/clipboard"
 import { provideFileLinks } from "@/public/chat/fileLinks"
 import { useEditorStore } from "@/stores/editor"
 import { useI18n } from "@/utils/i18n"
@@ -167,14 +168,14 @@ provideFileMedia(
 )
 provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
 
-function copyPath() {
-  navigator.clipboard
-    ?.writeText(fullPath.value)
-    .then(() => {
-      copied.value = true
-      setTimeout(() => (copied.value = false), 1200)
-    })
-    .catch(() => {})
+async function copyPath() {
+  try {
+    await copyText(fullPath.value)
+  } catch {
+    return
+  }
+  copied.value = true
+  setTimeout(() => (copied.value = false), 1200)
 }
 
 async function download() {

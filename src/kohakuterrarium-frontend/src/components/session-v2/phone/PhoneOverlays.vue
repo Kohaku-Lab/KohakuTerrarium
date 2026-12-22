@@ -11,7 +11,7 @@
 
   <Teleport v-if="side" to="body">
     <div class="kt-v2 fixed inset-0 z-[1900]" data-test="phone-side">
-      <PhonePage :title="sideTitle" :icon="SIDE_ICONS[side.kind] || ''" :back-label="t('phone.back')" :scroll="false" @back="ctx.closeSide()">
+      <PhonePage :title="sideTitle" :icon="SIDE_ICONS[side.kind] || ''" :back-label="t('phone.back')" :scroll="false" @back="backFromSide">
         <component :is="WIDGETS[side.payload.id]" v-if="side.kind === 'widget' && WIDGETS[side.payload.id]" mode="side" class="flex-1 min-h-0" />
         <component :is="dockPanelComponent(side.payload.id)" v-else-if="side.kind === 'widget' && dockPanelComponent(side.payload.id)" class="flex-1 min-h-0" />
         <component :is="SIDES[side.kind]" v-else-if="SIDES[side.kind]" :payload="side.payload" class="flex-1 min-h-0" />
@@ -64,6 +64,12 @@ const ctx = useSessionV2()
 const t = useV2T()
 const sheet = computed(() => ctx.sheet.value)
 const side = computed(() => ctx.side.value)
+/** Back to the side view this one was opened from, else to the tab below. */
+function backFromSide() {
+  const from = side.value?.payload?.back
+  if (from) ctx.openSide(from.kind, from.payload)
+  else ctx.closeSide()
+}
 const sideTitle = computed(() => {
   const { kind, payload } = side.value || {}
   if (kind === "widget") return dockPanelTitle(payload.id, () => t(`widget.${payload.id}.title`))

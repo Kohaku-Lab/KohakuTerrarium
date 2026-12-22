@@ -81,6 +81,22 @@ async function open(payload) {
 }
 
 describe("FileSide", () => {
+  it("copies the path on a plain-HTTP address, where the page has no clipboard API", async () => {
+    files["src/a.py"] = "a = 1\n"
+    vi.stubGlobal("navigator", { ...globalThis.navigator, clipboard: undefined })
+    let copied = ""
+    document.execCommand = vi.fn(() => {
+      copied = document.activeElement.value
+      return true
+    })
+    await open({ path: "src/a.py" })
+    await wrapper.get("[data-test=file-copy]").trigger("click")
+    await flushPromises()
+    delete document.execCommand
+    expect(copied).toBe("/w/src/a.py")
+    expect(wrapper.find("[data-test=file-copy] .i-carbon-checkmark").exists()).toBe(true)
+  })
+
   it("reads as the creature and marks the line range", async () => {
     files["src/a.py"] = "a = 1\nb = '<b>'\nc = 3\n"
     await open({ path: "src/a.py", line: 2, endLine: 9 })
