@@ -32,6 +32,7 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -1979,6 +1980,54 @@ class TestTerrariumIntegration:
         # an unknown module type is rejected.
         with pytest.raises(ValueError):
             await service.get_module_options("scout", "bogus_type", "x")
+
+        # --- a second team, started by a member's declared input ---------
+        # The hook hands in one message; its reply travels the output edge.
+        (tmp_path / "hook.py").write_text(
+            "from kohakuterrarium.core.events import create_user_input_event\n"
+            "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
+            "class Hook(BaseInputModule):\n"
+            "    async def get_input(self):\n"
+            "        self.exit_requested = True\n"
+            "        return create_user_input_event('a webhook call')\n",
+            encoding="utf-8",
+        )
+        hook = {"type": "custom", "module": "./hook.py", "class": "Hook"}
+        patched_llm.set_script("intake", ["filed by intake"])
+        hooked = await engine.apply_recipe(
+            TerrariumConfig(
+                name="hooked-team",
+                creatures=[
+                    CreatureConfig(
+                        name="intake",
+                        config_data={
+                            **_cfg("intake"),
+                            "input": hook,
+                            "output_wiring": ["filer"],
+                        },
+                        base_dir=tmp_path,
+                    ),
+                    CreatureConfig(
+                        name="filer",
+                        config_data={**_cfg("filer"), "input": {"type": "cli"}},
+                        base_dir=tmp_path,
+                    ),
+                ],
+                channels=[],
+            )
+        )
+        filer = engine.get_creature("filer").agent
+        for _ in range(200):
+            if filer.llm.call_log:
+                break
+            await asyncio.sleep(0.02)
+        assert "filed by intake" in str(filer.llm.call_log[0])
+        assert "a webhook call" in str(
+            engine.get_creature("intake").agent.llm.call_log[0]
+        )
+        assert type(filer.input) is NoneInput
+        for member in sorted(hooked.creature_ids):
+            await engine.remove_creature(member)
 
         # --- runtime-graph prompt block ----------------------------------
         # ``RuntimeGraphPrompt.refresh_creature`` splices a live

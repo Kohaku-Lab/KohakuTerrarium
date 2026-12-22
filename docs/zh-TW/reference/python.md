@@ -271,7 +271,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 生物的 CRUD：
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io="config", strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路徑 / `@pkg/...` 參照、`AgentConfig`、`CreatureConfig`，
     或一個已建好的 `Creature` (對已建好的生物傳建構期 kwargs 會拋錯)。
   - `session`：持久化控制：傳路徑就在那個檔案建立 store；
@@ -280,8 +280,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
     跟隨引擎 (autosession / 圖既有的 store / 不持久化)。
   - `is_privileged`：授予 `group_*` 圖變更工具
     (只升不降；不會把已建好的生物降權)。
-  - `llm` / `io` / `strict` / `tools` / `plugins`：契約同
-    `Agent.build`。
+  - `io`：路徑或 `AgentConfig` 預設為 `"config"` (執行宣告的輸入與輸出)，
+    `CreatureConfig` 預設為 `"none"`，傳 `io="config"` 才使用它宣告的輸入。
+  - `llm` / `strict` / `tools` / `plugins`：契約同 `Agent.build`。
   - `name`：生成時的顯示名稱覆寫。
 - `await engine.remove_creature(creature)`：停止 + 移除；可能觸發圖的自動分割。
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
@@ -306,7 +307,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 配方與恢復進引擎：
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None) -> GraphTopology`：
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`：
+  `io` 取 `"config"` (每隻生物宣告的輸入都會執行，讀終端機的除外)、
+  `"none"` 或 `"headless"`，意義同 `add_creature`。
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   terrarium 型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：

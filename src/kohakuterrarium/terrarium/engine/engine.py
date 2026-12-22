@@ -330,7 +330,7 @@ class Terrarium:
         start: bool = True,
         is_privileged: bool = False,
         parent_creature_id: str | None = None,
-        io: str = "config",
+        io: str | None = None,
         strict: bool = True,
         session: bool | str | Path | SessionStore | None = None,
         name: str | None = None,
@@ -342,7 +342,7 @@ class Terrarium:
         """Build and insert one creature into the engine.
 
         ``fallback_llm`` selects the model when neither ``llm`` nor the
-        config does.
+        config does. ``io`` is described at :func:`build_creature`.
         """
         return await _engine_creature_add.add_creature(
             self,

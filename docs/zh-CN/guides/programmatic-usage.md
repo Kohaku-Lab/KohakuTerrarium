@@ -150,7 +150,8 @@ agent.add_subagent(subagent_cfg)
 
 `io=` 决定配置里的 I/O 启动多少：`"config"`（按声明）、`"none"`
 （禁用输入）、`"headless"`（禁用输入且静音默认输出，批处理默认值，
-这样 N 个并发 Agent 不会在控制台里交错刷屏）。
+这样 N 个并发 Agent 不会在控制台里交错刷屏）。在 recipe 里，`"config"`
+不启动读终端的输入。
 
 ## 引擎：`Terrarium`
 

@@ -320,6 +320,7 @@ class TerrariumRuntimeAdapter:
                     strict=bool(msg.body.get("strict", True)),
                     start=bool(msg.body.get("start", True)),
                     session=True if persist else False,
+                    io="none",
                 )
                 creatures = [
                     pack_creature_info(creature_to_info(creature))

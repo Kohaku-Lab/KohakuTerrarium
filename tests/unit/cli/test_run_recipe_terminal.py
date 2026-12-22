@@ -157,3 +157,28 @@ async def test_a_creature_configured_without_input_gets_only_the_hint(
     assert await _run(path, seconds=1.5) is None
     assert keyboard.readers == []
     assert "add --mode tui to talk to it" in capsys.readouterr().err
+
+
+async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(
+    tmp_path, keyboard, terminal, capsys
+):
+    """A webhook or a chat bot starts the team, so the keyboard is not needed."""
+    terminal()
+    declared = {"type": "custom", "module": "./hook.py", "class": "Hook"}
+    path = _recipe(tmp_path / "r", root={}, worker={"input": declared})
+    (tmp_path / "r" / "hook.py").write_text(
+        "from kohakuterrarium.core.events import create_user_input_event\n"
+        "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
+        "class Hook(BaseInputModule):\n"
+        "    sent = False\n\n"
+        "    async def get_input(self):\n"
+        "        if self.sent:\n"
+        "            await self._stopped.wait()\n"
+        "        self.sent = True\n"
+        "        return create_user_input_event('ping')\n",
+        encoding="utf-8",
+    )
+    assert await _run(path, seconds=5) is None
+    out = capsys.readouterr()
+    assert "OK" in out.out and keyboard.readers == []
+    assert "--mode" not in out.err

@@ -257,8 +257,8 @@ class TestStartTerrarium:
         cfg = TerrariumConfig(name="test-terra", creatures=[], channels=[])
         seen_apply_kwargs: dict = {}
 
-        async def _apply(c, pwd=None, llm=None, strict=True, session=None, start=True):
-            seen_apply_kwargs.update(strict=strict, session=session)
+        async def _apply(c, **kwargs):
+            seen_apply_kwargs.update(kwargs)
             return SimpleNamespace(graph_id="g-new", creature_ids=set())
 
         engine.apply_recipe = _apply
@@ -277,6 +277,7 @@ class TestStartTerrarium:
             # this call or the same ``<gid>.kohakutr`` gets a second
             # live handle (leak; Windows file lock on saved delete).
             assert seen_apply_kwargs["session"] is False
+            assert seen_apply_kwargs["io"] == "none"
         finally:
             await engine.shutdown()
 
