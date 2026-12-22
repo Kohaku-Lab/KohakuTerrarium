@@ -324,6 +324,28 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         job_id = await self.spawn(event.name, task, background=True)
         return job_id, is_background
 
+    def fail_start(self, name: str, error: str) -> str:
+        """Record a call that could not start as a finished, failed job."""
+        job_id = generate_job_id(f"agent_{name}")
+        result = SubAgentResult(success=False, error=error)
+        result.metadata["subagent"] = name
+        self._results[job_id] = result
+        self.job_store.register(
+            JobStatus(
+                job_id=job_id,
+                job_type=JobType.SUBAGENT,
+                type_name=name,
+                state=JobState.ERROR,
+                error=error,
+            )
+        )
+        self._tasks[job_id] = asyncio.create_task(self._finished(result))
+        return job_id
+
+    @staticmethod
+    async def _finished(result: SubAgentResult) -> SubAgentResult:
+        return result
+
     def _update_persisted_result(self, job_id: str, result: SubAgentResult) -> None:
         """Keep canonical persisted metadata aligned with transformed results."""
         store = self._session_store
