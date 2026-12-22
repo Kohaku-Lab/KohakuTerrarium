@@ -3,6 +3,7 @@ import {
   getHybridPrefSync,
   readLocalPref,
   setHybridPref,
+  writeLocalPref,
 } from "@/utils/uiPrefs"
 
 export const MIN_UI_ZOOM = 0.6
@@ -47,10 +48,11 @@ export const useThemeStore = defineStore("theme", {
   },
 
   actions: {
-    /** Switch light / dark; from then on the choice is kept instead of the system's. */
+    /** Switch light / dark; from then on the choice is kept instead of the system's. A phone keeps its own. */
     toggle() {
       this.dark = !this.dark
-      setHybridPref("theme", this.dark ? "dark" : "light")
+      const save = this._isMobile ? writeLocalPref : setHybridPref
+      save("theme", this.dark ? "dark" : "light")
       this.apply()
     },
 

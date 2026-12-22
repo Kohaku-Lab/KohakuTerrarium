@@ -4,7 +4,7 @@
        tree both retired in this release; bookmarks to the old URLs
        are caught by the router guard in main.js and rewritten to
        canonical equivalents. -->
-  <div class="h-full overflow-hidden bg-warm-50 dark:bg-warm-950">
+  <div class="kt-app overflow-hidden bg-warm-50 dark:bg-warm-950" :class="{ 'kt-app--phone': isCompact }">
     <AuthGate>
       <MacroShell />
     </AuthGate>
@@ -52,6 +52,7 @@ import { useDensity } from "@/composables/useDensity"
 import { useDesktopCommands } from "@/composables/useDesktopCommands"
 import { useDesktopMenu } from "@/composables/useDesktopMenu"
 import { useKeepAwake } from "@/composables/useKeepAwake"
+import { useSoftKeyboard } from "@/composables/useSoftKeyboard"
 import { useWindowChrome } from "@/composables/useWindowChrome"
 import { useDesktopTrayItems } from "@/composables/useDesktopTrayItems"
 import { useDesktopTrayMenu } from "@/composables/useDesktopTrayMenu"
@@ -107,6 +108,7 @@ const instances = useInstancesStore()
 instances.fetchAll()
 
 useKeyboardShortcuts()
+useSoftKeyboard()
 useDesktopSummon()
 useDesktopPopout()
 useDesktopCommands()

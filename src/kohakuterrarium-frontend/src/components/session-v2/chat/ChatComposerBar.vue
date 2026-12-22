@@ -1,7 +1,7 @@
 <template>
-  <div class="flex flex-col gap-1.5">
+  <div class="kt-tap flex flex-col gap-1.5">
     <div v-if="queue.length" class="flex flex-col gap-1.5">
-      <div v-for="qm in visibleQueue" :key="qm.id" class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
+      <div v-for="qm in visibleQueue" :key="qm.id" class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
         <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
         <template v-if="editingId === qm.eventId">
           <input v-model="editText" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 text-sm text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEdit(qm)" @keydown.esc.stop.prevent="editingId = null" />

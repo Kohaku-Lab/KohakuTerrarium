@@ -1,6 +1,12 @@
 import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { nextTick, ref } from "vue"
+
+const keyboardOpen = ref(false)
+vi.mock("@/composables/useSoftKeyboard", () => ({
+  useSoftKeyboard: () => ({ isOpen: keyboardOpen }),
+}))
 
 vi.mock("@/composables/useDensity", () => ({
   useDensity: () => ({ isCompact: { value: true }, isExpansive: { value: false } }),
@@ -80,4 +86,14 @@ describe("phone Status agents", () => {
     await row.trigger("click")
     expect(ctx.sheet.value).toEqual({ kind: "agent", payload: { name: "lead" } })
   })
+})
+
+it("gives the tab bar's room to the page while the keyboard is up", async () => {
+  const { wrapper } = mountInSession(TabSwitcher, { props: { bottom: true } })
+  const bar = () => wrapper.find("nav").element.style.display
+  expect(bar()).toBe("")
+  keyboardOpen.value = true
+  await nextTick()
+  expect(bar()).toBe("none")
+  keyboardOpen.value = false
 })

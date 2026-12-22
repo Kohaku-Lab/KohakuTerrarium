@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas relative h-full flex flex-col overflow-hidden" data-test="lab-phone">
+  <div class="kt-tap kt-v2 kt-v2-canvas relative h-full flex flex-col overflow-hidden" data-test="lab-phone">
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <template v-if="sessions.length">

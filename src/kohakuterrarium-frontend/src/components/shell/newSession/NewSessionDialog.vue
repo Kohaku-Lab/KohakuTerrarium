@@ -1,6 +1,6 @@
 <template>
-  <div class="kt-v2 fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-test="new-session" @pointerdown.self="close">
-    <section class="kt-v2-float kt-v2-edge w-[min(860px,100%)] h-[min(640px,100%)] rounded-2xl border shadow-2xl grid grid-cols-[190px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('lab.new.title')">
+  <div class="kt-v2 fixed inset-0 z-50 flex items-center justify-center bg-black/40 kt-safe [--kt-safe-pad:1rem]" data-test="new-session" @pointerdown.self="close">
+    <section class="kt-tap kt-v2-float kt-v2-edge w-[min(860px,100%)] h-[min(640px,100%)] rounded-2xl border shadow-2xl grid grid-cols-[190px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('lab.new.title')">
       <nav class="kt-v2-panel kt-v2-edge border-r max-sm:border-r-0 max-sm:border-b flex sm:flex-col gap-1 p-3">
         <h2 class="px-2 pb-2 text-sm font-semibold text-warm-800 dark:text-warm-100 max-sm:hidden">{{ t("lab.new.title") }}</h2>
         <button v-for="m in MODES" :key="m.id" type="button" class="text-left px-2.5 py-2 rounded-lg flex items-start gap-2.5 max-sm:flex-1" :class="mode === m.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800'" :disabled="starting" :data-test="`new-mode-${m.id}`" @click="setMode(m.id)">
@@ -32,21 +32,22 @@
           </div>
           <LocalPathField v-model="configPath" :label="t(mode === 'creature' ? 'lab.new.localConfig' : 'lab.new.localRecipe')" :placeholder="mode === 'creature' ? '/path/to/creature-folder · @pkg/creatures/name' : '/path/to/terrarium-folder · @pkg/terrariums/name'" :browse-label="t('lab.new.browse')" test-id="new-config-path" />
 
-          <div v-if="!silent" class="flex items-center gap-2 text-xs">
+          <div v-if="!silent" class="flex flex-wrap items-center gap-2 text-xs">
             <span class="text-warm-500">{{ t("lab.new.openAfter") }}</span>
             <div class="kt-v2-edge flex rounded-lg border overflow-hidden" role="radiogroup">
-              <button v-for="o in OPEN_MODES" :key="o" type="button" role="radio" :aria-checked="attachMode === o" class="h-7 px-3" :class="attachMode === o ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`new-open-${o}`" @click="attachMode = o">{{ t(`lab.new.open.${o}`) }}</button>
+              <button v-for="o in OPEN_MODES" :key="o" type="button" role="radio" :aria-checked="attachMode === o" class="h-7 px-3 whitespace-nowrap" :class="attachMode === o ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`new-open-${o}`" @click="attachMode = o">{{ t(`lab.new.open.${o}`) }}</button>
             </div>
           </div>
         </fieldset>
 
         <footer class="kt-v2-line shrink-0 border-t px-5 py-3 flex flex-col gap-2">
           <div v-if="error" class="text-xs text-coral" role="alert" data-test="new-error">{{ error }}</div>
-          <div class="flex items-center gap-2">
-            <button type="button" class="text-xs text-iolite dark:text-iolite-light hover:underline" data-test="new-history" @click="openHistory">{{ t("lab.new.resumeInstead") }}</button>
-            <span class="flex-1" />
-            <button type="button" class="h-8 px-4 rounded-lg text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="starting" @click="close">{{ t("lab.new.cancel") }}</button>
-            <button type="button" class="h-8 px-4 rounded-lg text-sm bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="text-xs whitespace-nowrap text-iolite dark:text-iolite-light hover:underline" data-test="new-history" @click="openHistory">{{ t("lab.new.resumeInstead") }}</button>
+            <span class="flex items-center gap-2 ml-auto">
+              <button type="button" class="h-8 px-4 rounded-lg text-sm text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="starting" @click="close">{{ t("lab.new.cancel") }}</button>
+              <button type="button" class="h-8 px-4 rounded-lg text-sm bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
+            </span>
           </div>
         </footer>
       </div>

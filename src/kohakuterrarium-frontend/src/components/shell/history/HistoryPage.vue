@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
       <header class="flex items-center gap-3 flex-wrap">
         <h1 class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
@@ -71,7 +71,7 @@
                 <span v-if="r.config" class="font-mono shrink-0">{{ r.config }}</span>
                 <span v-if="r.agents" class="shrink-0">{{ r.config ? "· " : "" }}{{ t("sessions.agentCount", { count: r.agents }) }}</span>
                 <span v-if="r.turns" class="shrink-0">{{ r.config || r.agents ? "· " : "" }}{{ t("lab.history.turns", { n: r.turns }) }}</span>
-                <button v-if="r.projectName" type="button" class="kt-v2-edge min-w-0 max-w-48 flex items-center gap-1 px-1.5 rounded border hover:border-iolite/50 hover:text-iolite" :title="r.pwd || r.projectName" data-test="history-project-chip" @click="project = r.projectId">
+                <button v-if="r.projectName" type="button" class="kt-tap-around kt-v2-edge min-w-0 max-w-48 flex items-center gap-1 px-1.5 rounded border hover:border-iolite/50 hover:text-iolite" :title="r.pwd || r.projectName" data-test="history-project-chip" @click="project = r.projectId">
                   <span class="i-carbon-folder shrink-0" /><span class="truncate">{{ r.projectName }}</span>
                 </button>
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ r.config || r.agents || r.turns ? "· " : "" }}{{ r.pwdName }}</span>
@@ -82,7 +82,7 @@
               <button type="button" :class="GHOST" data-test="history-view" @click="view(r)">
                 <span class="i-carbon-view" /><span class="max-sm:hidden">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(cmd) => onMore(cmd, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
@@ -143,7 +143,7 @@ import { useI18n } from "@/utils/i18n"
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 const PAGE = 30
-const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:opacity-50"
+const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral",

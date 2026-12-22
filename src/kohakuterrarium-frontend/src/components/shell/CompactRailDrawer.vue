@@ -9,7 +9,7 @@
            actually activates, which covers the "user picked a tab"
            case without unmounting modal-spawning rail items (e.g.
            "+ Creature") before their modal has a chance to render. -->
-      <div class="relative h-full w-72 max-w-[85vw] bg-warm-50 dark:bg-warm-950 shadow-xl">
+      <div class="kt-tap relative h-full w-[calc(18rem+env(safe-area-inset-left))] max-w-[85vw] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] bg-warm-50 dark:bg-warm-950 shadow-xl">
         <RailPane :collapsible="false" />
       </div>
     </div>

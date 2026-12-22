@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isCompact" class="kt-v2-canvas h-full flex flex-col min-h-0" data-settings-layout>
+  <div v-if="isCompact" class="kt-tap kt-v2-canvas h-full flex flex-col min-h-0" data-settings-layout>
     <PhonePage v-if="!showList && current" :title="sectionLabel(current)" :icon="current.icon" :back-label="t('common.back')" :scroll="current.width !== 'fill'" test-id="settings-page" @back="showList = true">
       <slot />
     </PhonePage>

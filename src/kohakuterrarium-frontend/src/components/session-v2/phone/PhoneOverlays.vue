@@ -10,7 +10,7 @@
   </AppSheet>
 
   <Teleport v-if="side" to="body">
-    <div class="kt-v2 fixed inset-0 z-[1900]" data-test="phone-side">
+    <div class="kt-v2 kt-touch-page kt-v2-canvas z-[1900]" data-test="phone-side">
       <PhonePage :title="sideTitle" :icon="SIDE_ICONS[side.kind] || ''" :back-label="t('phone.back')" :scroll="false" @back="ctx.closeSide()">
         <component :is="WIDGETS[side.payload.id]" v-if="side.kind === 'widget' && WIDGETS[side.payload.id]" mode="side" class="flex-1 min-h-0" />
         <component :is="dockPanelComponent(side.payload.id)" v-else-if="side.kind === 'widget' && dockPanelComponent(side.payload.id)" class="flex-1 min-h-0" />

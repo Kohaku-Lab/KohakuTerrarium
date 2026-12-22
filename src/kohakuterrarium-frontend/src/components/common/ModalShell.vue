@@ -1,6 +1,6 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="$emit('close')">
-    <div class="bg-warm-50 dark:bg-warm-950 rounded-lg shadow-xl border border-warm-200 dark:border-warm-700 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 kt-safe [--kt-safe-pad:1rem]" @click.self="$emit('close')">
+    <div class="bg-warm-50 dark:bg-warm-950 rounded-lg shadow-xl border border-warm-200 dark:border-warm-700 w-full max-w-2xl max-h-[min(90vh,100%)] flex flex-col overflow-hidden">
       <header class="flex items-center justify-between px-4 py-3 border-b border-warm-200 dark:border-warm-700">
         <h3 class="text-sm font-medium text-warm-800 dark:text-warm-200">
           <slot name="title" />
