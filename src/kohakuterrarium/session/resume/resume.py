@@ -46,6 +46,7 @@ from kohakuterrarium.session.resume.build import (
     build_conversation as _build_conversation,
 )
 from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
+from kohakuterrarium.session.resume.skills import restore_skill_toggles
 from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
@@ -364,7 +365,7 @@ def _reapply_options(agent: Any, agent_name: str, attribute: str) -> None:
 
 
 def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
-    """Restore identity, conversation, branch state, scratchpad, and pending work."""
+    """Restore identity, conversation, branch, scratchpad, skills and pending work."""
     align_agent_name(agent, agent_name)
     prepared = prepare_clean_checkpoint(agent, store, agent_name)
     clean_checkpoint = prepared is not None
@@ -456,6 +457,7 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
             agent.session.scratchpad.set(k, v)
             visible_count += 1
         logger.info("Scratchpad restored", agent=agent_name, keys=visible_count)
+    restore_skill_toggles(agent, pad_data)
 
     _reapply_options(agent, agent_name, "native_tool_options")
     _reapply_options(agent, agent_name, "tool_options")

@@ -163,3 +163,30 @@ async def test_live_reads_follow_accepted_writes_off_loop(
         release.set()
         await reading
         await asyncio.to_thread(other.close)
+
+
+async def test_follow_up_event_pages_do_not_copy_the_live_conversation(
+    store, monkeypatch
+):
+    _events(store, ["c0", "c1", "c2", "c3", "c4"])
+    service = LocalTerrariumService(_fake_engine(store))
+    taken = []
+    original = history_service._chat_snapshot
+
+    def counting(agent):
+        taken.append(agent)
+        return original(agent)
+
+    monkeypatch.setattr(history_service, "_chat_snapshot", counting)
+    first = await service.chat_history_page("ag", stream="events", limit=2)
+    assert len(taken) == 1
+    hp = first["history_page"]
+    older = await service.chat_history_page(
+        "ag", stream="events", limit=2, before=hp["before"], history_id=hp["history_id"]
+    )
+    assert [item["content"] for item in older["events"]] == ["c1", "c2"]
+    assert len(taken) == 1
+    # A snapshot page always reads the live conversation, cursor or not.
+    snap = await service.chat_history_page("ag", stream="snapshot", limit=1)
+    assert [item["content"] for item in snap["messages"]] == ["snap"]
+    assert len(taken) == 2

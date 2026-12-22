@@ -6,6 +6,7 @@ contributes only the generic contract; a snapshot swap refreshes without
 duplicating.
 """
 
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.terrarium.drive.prompt import DriveRuntimePromptPlugin
 from kohakuterrarium.terrarium.drive.registration.registration import (
@@ -94,3 +95,18 @@ def test_none_snapshot_still_yields_generic_contract():
     text = plugin.get_prompt_content(_ctx())
     assert text is not None and "Drive runtime" in text
     assert "Drive kind:" not in text
+
+
+async def test_a_user_input_event_runs_the_user_turn_callback():
+    plugin = DriveRuntimePromptPlugin()
+    calls: list[str] = []
+
+    async def note() -> None:
+        calls.append("user turn")
+
+    await plugin.on_event(TriggerEvent(type="user_input", content="hi"))
+    plugin.set_user_turn_callback(note)
+    await plugin.on_event(TriggerEvent(type="drive_ready", content="go"))
+    assert calls == []
+    await plugin.on_event(TriggerEvent(type="user_input", content="hi"))
+    assert calls == ["user turn"]

@@ -243,6 +243,19 @@ class TestBuildToolSchemas:
             not in by_name["my_custom_tool"].parameters["properties"]
         )
 
+    def test_background_jobs_off_withdraws_run_in_background_everywhere(self):
+        reg = Registry()
+        reg.register_tool(_BashTool())
+        reg.register_subagent("explore", _FakeSubAgent())
+        on = {s.name: s for s in build_tool_schemas(reg)}
+        off = {s.name: s for s in build_tool_schemas(reg, background_jobs=False)}
+        for name in ("bash", "explore"):
+            assert "run_in_background" in on[name].parameters["properties"]
+            assert "run_in_background" not in off[name].parameters["properties"]
+        assert "command" in off["bash"].parameters["properties"]
+        assert off["explore"].parameters["required"] == ["task"]
+        assert list(off["explore"].parameters["properties"]) == ["task"]
+
     def test_brief_mode_strips_parameter_prose_but_keeps_shape(self):
         # A native schema without parameters is uncallable, so brief drops
         # only the description strings.

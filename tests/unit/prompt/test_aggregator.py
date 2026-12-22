@@ -318,6 +318,18 @@ class TestExecutionModelGate:
         assert "start the same way" not in section
         assert SUBAGENT_DISPATCH not in section and ISOLATION not in section
 
+    def test_background_jobs_off_says_nothing_about_background_work(self):
+        reg = _registry(_background_tool("bash", "Shell"), subagents=["explore"])
+        on = _execution_model(aggregate_system_prompt("base", reg))
+        off = _execution_model(
+            aggregate_system_prompt("base", reg, background_jobs=False)
+        )
+        for part in (SUBAGENT_DISPATCH, BACKGROUND_WORK, DAEMON):
+            assert part in on and part not in off
+        assert "run_in_background" in on and "run_in_background" not in off
+        for kept in (RESULTS, ISOLATION, NATIVE_DISCIPLINE):
+            assert kept in off
+
     def test_both_render_the_canonical_block(self):
         reg = _registry(_background_tool("bash", "Shell"), subagents=["explore"])
         section = _execution_model(aggregate_system_prompt("base", reg))

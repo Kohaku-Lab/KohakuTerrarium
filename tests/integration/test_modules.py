@@ -42,6 +42,8 @@ from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.kt_ui.markup import check_block
 from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
+from kohakuterrarium.builtins.plugins.persistent.hint import INSTRUCTIONS
+from kohakuterrarium.builtins.plugins.persistent.plugin import WAKE_CONTEXT_KEY
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.plugins.sandbox.confine import confinement_backend
 from kohakuterrarium.builtins.plugins.sandbox import roots
@@ -540,7 +542,7 @@ def make_agent(llm_box, tmp_path):
                 named_outputs=named_outputs or {},
             ),
         )
-        agent = Agent(cfg)
+        agent = Agent(cfg, pwd=str(tmp_path))
         recorder = OutputRecorder()
         agent.output_router.default_output = recorder
         agent._recorder = recorder
@@ -3023,6 +3025,179 @@ class TestModulesIntegration:
             assert any(
                 r["kind"] == "goal" for r in await service.list_drive_registrations()
             )
+
+    async def test_persistent_mode_keeps_the_agent_on_its_task(
+        self, make_agent, tmp_path
+    ):
+        """plugin + user_command + tool + turn protocols: the default-on
+        ``persistent`` plugin carries a task across turns once the user
+        switches the mode on.
+
+        Full workflow: fresh agent, mode off, no prompt section and no
+        ``wake_later`` → ``/persistent on`` adds both → the model schedules a
+        wake and ends its turn → the wake opens a turn carrying the runtime
+        hint → that turn ends with nothing pending, so the agent is asked
+        once whether it is finished → it says so and nothing else runs →
+        an interrupted turn pauses a pending wake until the user's next
+        message → the agent stops with a wake pending and a second agent
+        attaches the same session after it started: the mode comes back and
+        the overdue wake fires → ``/persistent off`` removes the section and
+        the tool. Only the LLM is scripted."""
+        agent = make_agent(
+            script=[
+                ScriptEntry(
+                    "[/wake_later]@@seconds=0.05\n@@note=check the build\n"
+                    "[wake_later/]",
+                    match="ship the release",
+                ),
+                ScriptEntry("waiting for the build", match="Wake scheduled for"),
+                ScriptEntry("build is green", match="a wake you scheduled is due"),
+                ScriptEntry("Finished: shipped.", match="say so in one line"),
+                ScriptEntry(
+                    "[/wake_later]@@seconds=0.05\n@@note=second look\n[wake_later/]",
+                    match="one more pass",
+                ),
+                ScriptEntry(
+                    "thinking slowly", match="Wake scheduled for", delay_per_chunk=5
+                ),
+                ScriptEntry("back on it", match="carry on"),
+                ScriptEntry("second look done", match="second look"),
+                ScriptEntry("Finished again.", match="say so in one line"),
+                ScriptEntry(
+                    "[/wake_later]@@seconds=0.3\n@@note=after the restart\n"
+                    "[wake_later/]",
+                    match="before you go",
+                ),
+                ScriptEntry("see you after the restart", match="Wake scheduled for"),
+            ]
+        )
+        store = SessionStore(str(tmp_path / "persistent.kohakutr"))
+        agent.attach_session_store(store)
+        await agent.start()
+        try:
+            plugin = agent.plugins.get_plugin("persistent")
+            assert agent.plugins.is_enabled("persistent") is True
+            assert plugin.state.on is False
+            assert "## Persistent mode" not in agent.get_system_prompt()
+            assert "wake_later" not in agent.get_system_prompt()
+
+            turns: list = []
+            ended = asyncio.Event()
+            original_end = plugin.on_turn_end
+
+            async def _watch(event, interrupted):
+                await original_end(event, interrupted)
+                turns.append((event, interrupted))
+                ended.set()
+
+            plugin.on_turn_end = _watch
+
+            async def _turn_end():
+                await asyncio.wait_for(ended.wait(), timeout=10)
+                ended.clear()
+                return turns[-1]
+
+            await agent.inject_input("/persistent on")
+            assert plugin.state.on is True and agent.llm.call_count == 0
+            prompt = agent.get_system_prompt()
+            assert INSTRUCTIONS in prompt and "wake_later" in prompt
+
+            await agent.inject_input("ship the release")
+            first, interrupted = await _turn_end()
+            assert first.type == EventType.USER_INPUT and interrupted is False
+
+            woke, _ = await _turn_end()
+            assert woke.context[WAKE_CONTEXT_KEY] == "wake"
+            assert '"check the build"' in woke.content
+            assert "In persistent mode for: " in woke.content
+            assert "Pending wakes: none" in woke.content
+
+            asked, _ = await _turn_end()
+            assert asked.context[WAKE_CONTEXT_KEY] == "confirm"
+            last = agent.controller.conversation.get_last_assistant_message()
+            assert last.get_text_content() == "Finished: shipped."
+            settled = agent.llm.call_count
+            await asyncio.sleep(0.3)
+            assert agent.llm.call_count == settled == 4
+            assert plugin.state.check_kind == "" and plugin.state.wakes == []
+
+            # An interrupted turn pauses its pending wake until the user returns.
+            # The interrupt lands in the slow reply that follows the scheduling call.
+            running = asyncio.create_task(agent.inject_input("one more pass"))
+            for _ in range(1000):
+                if agent.llm.call_count == settled + 2:
+                    break
+                await asyncio.sleep(0.01)
+            assert agent.llm.call_count == settled + 2
+            assert [wake.note for wake in plugin.state.wakes] == ["second look"]
+            agent.interrupt()
+            _, interrupted = await _turn_end()
+            await running
+            assert interrupted is True and plugin.state.paused is True
+            paused_at = agent.llm.call_count
+            await asyncio.sleep(0.3)
+            assert agent.llm.call_count == paused_at
+            assert len(plugin.state.wakes) == 1
+
+            await agent.inject_input("carry on")
+            await _turn_end()
+            assert plugin.state.paused is False
+            late, _ = await _turn_end()
+            assert late.context[WAKE_CONTEXT_KEY] == "wake"
+            assert 'overdue): "second look"' in late.content
+            again, _ = await _turn_end()
+            assert again.context[WAKE_CONTEXT_KEY] == "confirm"
+
+            await agent.inject_input("before you go")
+            await _turn_end()
+            assert [wake.note for wake in plugin.state.wakes] == ["after the restart"]
+        finally:
+            await agent.stop()
+        await asyncio.sleep(0.35)
+
+        resumed = make_agent(
+            script=[
+                ScriptEntry("restart went fine", match="after the restart"),
+                ScriptEntry("Finished for good.", match="say so in one line"),
+            ]
+        )
+        await resumed.start()
+        try:
+            plugin = resumed.plugins.get_plugin("persistent")
+            assert plugin.state.on is False
+            assert "## Persistent mode" not in resumed.get_system_prompt()
+            woken: list = []
+            done = asyncio.Event()
+            original_end = plugin.on_turn_end
+
+            async def _watch_resumed(event, interrupted):
+                await original_end(event, interrupted)
+                woken.append(event)
+                done.set()
+
+            plugin.on_turn_end = _watch_resumed
+            resumed.attach_session_store(store)
+            await resumed._session_attach_notice
+            assert INSTRUCTIONS in resumed.get_system_prompt()
+            assert plugin.state.on is True
+
+            await asyncio.wait_for(done.wait(), timeout=10)
+            assert woken[0].context[WAKE_CONTEXT_KEY] == "wake"
+            assert 'overdue): "after the restart"' in woken[0].content
+            done.clear()
+            await asyncio.wait_for(done.wait(), timeout=10)
+            assert woken[1].context[WAKE_CONTEXT_KEY] == "confirm"
+
+            await resumed.inject_input("/persistent off")
+            assert plugin.state.on is False
+            assert "## Persistent mode" not in resumed.get_system_prompt()
+            assert "wake_later" not in resumed.get_system_prompt()
+            quiet = resumed.llm.call_count
+            await asyncio.sleep(0.2)
+            assert resumed.llm.call_count == quiet
+        finally:
+            await resumed.stop()
+            store.close()
 
     async def test_ui_declarative_plugin_teaches_inline_ui(self, make_agent):
         """plugin + prompt + output protocols — the built-in ``ui.declarative``

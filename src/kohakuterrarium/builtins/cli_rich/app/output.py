@@ -179,7 +179,7 @@ class AppOutputMixin:
     def on_background_result(self, kind: str, label: str, count: int = 1) -> None:
         """Commit a background-result delivery notice to scrollback."""
         self._flush_assistant_message()
-        noun = "result" if count == 1 else "results"
+        noun = "result" if count == 1 else f"{count} results"
         prefix = f"{escape(kind)} " if kind and kind != "mixed" else ""
         self.committer.text(
             f"[cyan]⟲ background {prefix}{noun} delivered: {escape(label)}[/cyan]"

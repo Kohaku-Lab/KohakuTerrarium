@@ -1116,14 +1116,16 @@ class NativeScript(ScriptedLLM):
 
 class TestThroughTheAgent:
     async def test_prompt_block_and_tools_follow_the_plugin_both_ways(self, tmp_path):
-        bare = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        bare = await kt.Agent.build(
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), pwd=str(tmp_path)
+        )
         assert not bare.plugins.is_enabled("browser"), "catalog entry stays off"
         assert "## Browser pages" not in bare.get_system_prompt()
         assert "page_content" not in bare.get_system_prompt()
         assert not [n for n in bare.registry.list_tools() if n.startswith("browser_")]
         plugin, driver = scripted_plugin()
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin]
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin], pwd=str(tmp_path)
         )
         await agent.start()
         try:
@@ -1146,7 +1148,7 @@ class TestThroughTheAgent:
     ):
         plugin, driver = scripted_plugin()
         agent = await kt.Agent.build(
-            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin]
+            _cfg(tmp_path), llm=ScriptedLLM(["x"]), plugins=[plugin], pwd=str(tmp_path)
         )
         await agent.start()
         try:
@@ -1185,7 +1187,9 @@ class TestThroughTheAgent:
             [("browser_snapshot", {}), ("browser_act", {"actions": value})]
         )
         plugin, driver = scripted_plugin()
-        agent = await kt.Agent.build(_cfg(tmp_path), llm=llm, plugins=[plugin])
+        agent = await kt.Agent.build(
+            _cfg(tmp_path), llm=llm, plugins=[plugin], pwd=str(tmp_path)
+        )
         await agent.start()
         try:
             await agent.run("fill the name")
@@ -1208,7 +1212,7 @@ class TestThroughTheAgent:
         )
         plugin, driver = scripted_plugin()
         agent = await kt.Agent.build(
-            _cfg(tmp_path, "bracket"), llm=llm, plugins=[plugin]
+            _cfg(tmp_path, "bracket"), llm=llm, plugins=[plugin], pwd=str(tmp_path)
         )
         await agent.start()
         try:

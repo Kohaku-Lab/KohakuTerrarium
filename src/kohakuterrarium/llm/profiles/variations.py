@@ -28,6 +28,13 @@ _ALLOWED_VARIATION_ROOTS: set[str] = {
 # Bare shorthand is retained until the preset's groups can disambiguate it.
 _SHORTHAND_SELECTION_KEY = "__option__"
 
+# Options no longer offered, as (provider, group, option) -> the option a saved
+# selection now means; empty falls back to the preset's own default.
+_RETIRED_OPTIONS: dict[tuple[str, str, str], str] = {
+    ("codex", "reasoning", "ultra"): "max",
+    ("codex", "reasoning", "persistent"): "",
+}
+
 
 def parse_variation_selector(selector: str) -> tuple[str, dict[str, str]]:
     """Parse a preset selector and retain unqualified shorthand for later resolution."""
@@ -139,7 +146,14 @@ def normalize_variation_selections(
             for group_name, options in groups.items()
             if shorthand in (options or {})
         ]
-        if not matching_groups and (
+        retired_groups = [
+            group
+            for provider, group, option in _RETIRED_OPTIONS
+            if (provider, option) == (preset.provider, shorthand) and group in groups
+        ]
+        if not matching_groups and retired_groups:
+            selections.setdefault(retired_groups[0], shorthand)
+        elif not matching_groups and (
             shorthand in preset.context_aliases
             or context_size_or_none(shorthand) is not None
         ):
@@ -170,6 +184,12 @@ def normalize_variation_selections(
                 f"Unknown variation group '{group_name}' for preset '{preset.name}'"
             )
         group_options = groups[group_name] or {}
+        retired = (preset.provider, group_name, option_name)
+        if option_name not in group_options and retired in _RETIRED_OPTIONS:
+            replacement = _RETIRED_OPTIONS[retired]
+            if replacement in group_options:
+                normalized[group_name] = replacement
+            continue
         if option_name not in group_options:
             raise ValueError(
                 f"Unknown variation option '{option_name}' in group '{group_name}' "

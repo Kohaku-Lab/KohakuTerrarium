@@ -20,6 +20,7 @@ the agent from the ``config_path`` in meta and re-injects state;
 import asyncio
 import copy
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -58,6 +59,7 @@ from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
 from kohakuterrarium.session.session import Session
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
@@ -239,6 +241,15 @@ def _write_agent_config(
     return str(config_dir)
 
 
+def _install_kt_skill(name: str) -> None:
+    """Add a user skill under the root that every discovery setting keeps."""
+    folder = Path.home() / ".kohakuterrarium/skills" / name
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {name}\n---\nbody", encoding="utf-8"
+    )
+
+
 def _new_store(path, *, config_path: str, agents: list[str]) -> SessionStore:
     """Create + init a store the way ``studio/sessions/lifecycle.py`` does."""
     store = SessionStore(str(path))
@@ -282,7 +293,9 @@ class TestSessionIntegration:
             "---\nname: previous-source\ndescription: example\n---\nbody",
             encoding="utf-8",
         )
-        agent = Agent.from_path(config_path)
+        for name in ("muted", "tuned"):
+            _install_kt_skill(name)
+        agent = Agent.from_path(config_path, pwd=str(tmp_path))
         assert "previous-source" in agent.skills.names()
         assert "`previous-source`" in agent.get_system_prompt()
         echo = _EchoTool()
@@ -379,6 +392,7 @@ class TestSessionIntegration:
             # and the snapshot covers every activity event above.
             agent.session.scratchpad.set("project", "terrarium")
             agent.compact_manager._compact_count = 3
+            agent.skills.disable("muted")
             await agent._process_event(create_user_input_event("remember the project"))
 
             # Widgets: a web client says hello, a widget opens, a waiter
@@ -478,6 +492,13 @@ class TestSessionIntegration:
             # Turning a tool off is saved to the store at once.
             assert agent.set_tool_enabled("echo", False) is True
             assert store.state["scribe:disabled_tools"] == '["echo"]'
+            # A skill toggle is persisted immediately, without another turn.
+            assert agent.skills.disable("previous-source") is True
+            await agent._session_output.drain()
+            toggled = json.loads(
+                store.load_scratchpad("scribe")[SCRATCHPAD_ENABLED_KEY]
+            )
+            assert toggled["previous-source"] is False
         finally:
             await agent.stop()
 
@@ -884,6 +905,16 @@ class TestSessionIntegration:
         )
         resumed_agent, resumed_store = resume_agent(session_path)
         assert "previous-source" not in resumed_agent.skills.names()
+        # The skill switched off stays off, in the registry and in the prompt,
+        # and switching another one afterwards does not bring it back.
+        assert resumed_agent.skills.get("muted").enabled is False
+        assert resumed_agent.skills.get("tuned").enabled is True
+        assert "- `tuned`" in resumed_agent.get_system_prompt()
+        assert "- `muted`" not in resumed_agent.get_system_prompt()
+        resumed_agent.skills.disable("tuned")
+        assert json.loads(
+            resumed_agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY)
+        ) == {"muted": False, "previous-source": False, "tuned": False}
         # The saved tool switch is applied before the agent runs anything.
         assert resumed_agent.disabled_tools == frozenset({"echo"})
         # ``resume_agent`` returns the agent un-started (the caller runs
@@ -919,6 +950,10 @@ class TestSessionIntegration:
             )
             # Scratchpad restored exactly.
             assert resumed_agent.session.scratchpad.get("project") == "terrarium"
+            restored_toggle = json.loads(
+                resumed_agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY)
+            )
+            assert restored_toggle["previous-source"] is False
             # Inline UI state came back from the recorded rows, and the
             # resumed agent still accepts edits for the same block.
             inline = resumed_agent.output_router.inline_ui
@@ -2301,6 +2336,8 @@ class TestSessionIntegration:
         """
         config_dir = tmp_path / "creature"
         config_path = _write_agent_config(config_dir, name="brancher")
+        for name in ("muted", "steady", "tuned"):
+            _install_kt_skill(name)
         session_path = tmp_path / "brancher.kohakutr.v2"
 
         store = _new_store(session_path, config_path=config_path, agents=["brancher"])
@@ -2424,12 +2461,32 @@ class TestSessionIntegration:
         finally:
             resumed_store.close()
 
+        # Skill toggles saved with the turn come back on resume; the restored
+        # prompt itself is left as saved.
+        patched_llm["script"] = ["Noted."]
         cold_again, cold_store = resume_agent(session_path)
         try:
             assert cold_again.controller.conversation.to_messages() == continued
             assert cold_again._turn_index == 4
+            await cold_again.start()
+            cold_again.update_system_prompt("Text added while running.")
+            cold_again.skills.disable("muted")
+            cold_again.skills.disable("tuned")
+            await cold_again._process_event(create_user_input_event("note it"))
+            toggled = cold_again.controller.conversation.to_messages()
+            assert toggled[0]["content"].endswith("Text added while running.")
+            await cold_again.stop()
         finally:
             cold_store.close()
+
+        skills_off, skills_store = resume_agent(session_path)
+        try:
+            assert skills_off.controller.conversation.to_messages() == toggled
+            assert skills_off.skills.get("muted").enabled is False
+            assert skills_off.skills.get("steady").enabled is True
+            assert skills_off.skills.get("tuned").enabled is False
+        finally:
+            skills_store.close()
 
         forked_agent, forked_store = resume_agent(fork_path)
         try:

@@ -162,6 +162,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Like --task, reading the input from PATH (``-`` = stdin).",
     )
     run_parser.add_argument(
+        "--task-foreground",
+        action="store_true",
+        help=(
+            "Run every tool and sub-agent call of the task in the foreground; "
+            "the model is not offered background execution."
+        ),
+    )
+    run_parser.add_argument(
         "--task-timeout",
         type=float,
         default=None,
@@ -599,6 +607,7 @@ def _dispatch_run(args: argparse.Namespace) -> int:
         extra_channels=list(getattr(args, "add_channels", None) or []),
         task=task,
         task_timeout=getattr(args, "task_timeout", None),
+        task_foreground=bool(getattr(args, "task_foreground", False)),
     )
     # ktui's /resume picked a session to continue with
     following = take_next_session()

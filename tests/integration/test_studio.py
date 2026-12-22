@@ -1173,6 +1173,8 @@ class TestStudioIntegration:
                 run_state.stop_reason(run_state.read_lifecycle(gone_ro))
                 == run_state.STOP_USER
             )
+            # Stopping the session is not the user stopping its creature.
+            assert run_state.classify(run_state.read_run(gone_ro, "gone")) == "idle"
         finally:
             gone_ro.close(update_status=False)
 
@@ -1289,6 +1291,25 @@ class TestStudioIntegration:
                 gone_store.close(update_status=False)
             found = studio.persistence.list(search="abandoned")
             assert [Path(r["filename"]).name for r in found] == [Path(gone_path).name]
+
+            # A session the user stopped comes back running when resumed; a
+            # creature stopped on its own inside it stays stopped.
+            back = await studio.persistence.resume(gone_path)
+            back_cid = back.creatures[0]["creature_id"]
+            assert studio.engine.get_creature(back_cid).is_running is True
+            await studio.service.stop_creature(back_cid)
+            await studio.sessions.stop(back.session_id)
+            again = await studio.persistence.resume(gone_path)
+            again_cid = again.creatures[0]["creature_id"]
+            assert studio.engine.get_creature(again_cid).is_running is False
+            # Starting it by hand is remembered, even with no turn run since.
+            await studio.service.start_creature(again_cid)
+            assert studio.engine.get_creature(again_cid).is_running is True
+            await studio.sessions.stop(again.session_id)
+            started = await studio.persistence.resume(gone_path)
+            started_cid = started.creatures[0]["creature_id"]
+            assert studio.engine.get_creature(started_cid).is_running is True
+            await studio.sessions.stop(started.session_id)
 
             pair_sid = by_name[pair_name]["session_id"]
             running = {
@@ -1414,10 +1435,12 @@ class TestStudioIntegration:
             assert any(p["name"] == "sandbox" for p in plugins)
             assert any(p["name"] == "goal" and p["enabled"] for p in plugins)
             assert any(p["name"] == "drive_runtime" and p["enabled"] for p in plugins)
-            # The UI plugins and repeat_guard are on by default; policy plugins are off.
+            # The UI plugins, repeat_guard and persistent are on by default;
+            # policy plugins are off.
             on_by_default = {
                 "goal",
                 "drive_runtime",
+                "persistent",
                 "repeat_guard",
                 "ui.apps",
                 "ui.declarative",

@@ -55,6 +55,10 @@ class _Clock:
 class _FakeAgentState:
     def __init__(self):
         self._pending_mid_turn_inputs: list = []
+        self.held_event_types: list[str] = []
+
+    def holds_event_type(self, prefix: str) -> bool:
+        return any(kind.startswith(prefix) for kind in self.held_event_types)
 
     @property
     def has_pending_mid_turn_inputs(self) -> bool:
@@ -261,6 +265,87 @@ class TestEngineSink:
         creature.agent._pending_mid_turn_inputs.append(object())
         assert sink.has_queued_foreign_work("worker") is True
         assert sink.has_queued_foreign_work("ghost") is False
+
+
+class _RecordingManager:
+    """Records the order of the calls a user turn makes on a graph manager."""
+
+    def __init__(self, settles_after: int = 1):
+        self.calls: list[tuple[str, str]] = []
+        self.dispatcher = self
+        self._polls_left = settles_after
+
+    async def wait_settled(self, assignee: str, *, timeout: float) -> bool:
+        self.calls.append(("wait_settled", assignee))
+        self._polls_left -= 1
+        return self._polls_left <= 0
+
+    async def resume_user_interrupted(self, creature_id: str) -> tuple[str, ...]:
+        self.calls.append(("resume", creature_id))
+        return ()
+
+
+class TestUserTurn:
+    def _runtime(self, creature, *, settles_after: int = 1):
+        engine = _FakeEngine()
+        engine._creatures[creature.creature_id] = creature
+        runtime = build_drive_runtime(
+            engine, DriveRuntimeConfig(enabled=True), default_registrations(), None
+        )
+        manager = _RecordingManager(settles_after)
+        runtime._manager_for_creature = lambda creature_id: manager
+        return runtime, manager
+
+    def test_holds_delivery_reads_the_agents_drive_events(self):
+        engine = _FakeEngine()
+        creature = _FakeCreature("worker")
+        engine._creatures["worker"] = creature
+        sink = _EngineDriveSink(engine)
+        assert sink.holds_delivery("worker") is False
+        creature.agent.held_event_types.append("drive_ready")
+        assert sink.holds_delivery("worker") is True
+        assert sink.holds_delivery("ghost") is False
+
+    async def test_a_user_turn_waits_for_the_settlement_then_resumes(self):
+        runtime, manager = self._runtime(_FakeCreature("worker"))
+        await runtime.on_user_turn("worker")
+        assert manager.calls == [("wait_settled", "worker"), ("resume", "worker")]
+
+    async def test_a_user_turn_polls_until_the_delivery_settles(self):
+        runtime, manager = self._runtime(_FakeCreature("worker"), settles_after=3)
+        await runtime.on_user_turn("worker")
+        assert manager.calls == [("wait_settled", "worker")] * 3 + [
+            ("resume", "worker")
+        ]
+
+    async def test_a_user_turn_stops_waiting_once_the_creature_holds_the_delivery(
+        self,
+    ):
+        creature = _FakeCreature("worker")
+        runtime, manager = self._runtime(creature, settles_after=99)
+        original = manager.wait_settled
+
+        async def queue_then_wait(assignee, *, timeout):
+            creature.agent.held_event_types.append("drive_ready")
+            return await original(assignee, timeout=timeout)
+
+        manager.wait_settled = queue_then_wait
+        await runtime.on_user_turn("worker")
+        assert manager.calls == [("wait_settled", "worker"), ("resume", "worker")]
+
+    async def test_a_user_turn_does_not_wait_on_a_delivery_still_held(self):
+        creature = _FakeCreature("worker")
+        creature.agent.held_event_types.append("drive_ready")
+        runtime, manager = self._runtime(creature)
+        await runtime.on_user_turn("worker")
+        assert manager.calls == [("resume", "worker")]
+
+    async def test_a_user_turn_on_an_unknown_creature_does_nothing(self):
+        engine = _FakeEngine()
+        runtime = build_drive_runtime(
+            engine, DriveRuntimeConfig(enabled=True), default_registrations(), None
+        )
+        await runtime.on_user_turn("ghost")
 
 
 class TestSettlementMapping:

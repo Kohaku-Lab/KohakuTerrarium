@@ -28,17 +28,14 @@ def test_current_codex_preset_preserves_model_and_composes_variations(model):
     assert "none" not in preset["variation_groups"]["reasoning"]
 
 
-def test_luna_does_not_inherit_sol_ultra():
-    assert set(PRESETS["gpt-6-luna"]["variation_groups"]["reasoning"]) == {
-        "low",
-        "medium",
-        "high",
-        "xhigh",
-        "max",
-    }
-    for model in ("gpt-6.1-sol", "gpt-6-sol", "gpt-6-astra"):
-        assert PRESETS[model]["variation_groups"]["reasoning"]["ultra"] == {
-            "reasoning_effort": "ultra"
+def test_no_family_preset_offers_a_codex_client_mode():
+    for model in ("gpt-6-luna", "gpt-6.1-sol", "gpt-6-sol", "gpt-6-astra"):
+        assert set(PRESETS[model]["variation_groups"]["reasoning"]) == {
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
         }
 
 
@@ -75,12 +72,11 @@ def test_newest_codex_presets_follow_the_catalog(model, effort, sibling):
         "high",
         "xhigh",
         "max",
-        "ultra",
     ]
     patched = apply_variation_groups(
-        preset, groups, {"reasoning": "ultra", "speed": "fast", "context": "872k"}
+        preset, groups, {"reasoning": "max", "speed": "fast", "context": "872k"}
     )
-    assert patched["reasoning_effort"] == "ultra"
+    assert patched["reasoning_effort"] == "max"
     assert patched["service_tier"] == "priority"
     assert patched["max_context"] == 872000
 

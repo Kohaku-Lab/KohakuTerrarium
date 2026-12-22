@@ -17,6 +17,7 @@ from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.types import ExternalInput
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -180,6 +181,10 @@ class ExternalTurnMixin:
             if inputs:
                 try:
                     await self.steer(inputs)
+                except asyncio.CancelledError:
+                    for envelope in claimed:
+                        self._close_reply_capture(envelope.capture)
+                    raise
                 except Exception as exc:
                     inbox.put_front(claimed)
                     logger.warning(
@@ -196,11 +201,16 @@ class ExternalTurnMixin:
         if active_run is not None:
             active_run.extend(claimed)
         captures = getattr(self, "_active_event_captures", None)
-        for envelope in claimed:
-            if envelope.capture is not None and captures is not None:
-                captures.append(envelope.capture)
-                self.output_router.add_secondary(envelope.capture)
         events = [env.event for env in claimed]
+        for envelope in claimed:
+            capture = envelope.capture
+            if capture is None or captures is None:
+                continue
+            if isinstance(capture, ReplyCapture):
+                self._attach_claimed_capture(capture)
+            elif capture not in captures:
+                captures.append(capture)
+                self.output_router.add_secondary(capture)
         self._emit_batch_background_banner(events)
         self._mirror_user_message(self.controller, events)
         for event in events:

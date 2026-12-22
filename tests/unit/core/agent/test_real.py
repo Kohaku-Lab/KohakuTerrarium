@@ -17,6 +17,8 @@ and using a `OutputRecorder` as the default output module.
 """
 
 import asyncio
+import json
+from contextlib import closing
 from unittest.mock import Mock
 
 import pytest
@@ -38,6 +40,9 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import TurnCapture
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.builtins.inputs.none import NoneInput
@@ -646,6 +651,23 @@ class TestAgentAccessors:
         assert agent.has_pending_mid_turn_inputs is True
         agent._event_inbox.drain_all()
         assert agent.has_pending_mid_turn_inputs is False
+
+    async def test_holds_event_type_covers_the_inbox_and_the_running_turn(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.event_inbox import EventEnvelope
+
+        agent = make_agent()
+        queued = EventEnvelope(TriggerEvent(type="drive_ready", content="go"))
+        assert agent.holds_event_type("drive_") is False
+        agent._event_inbox.put(queued)
+        assert agent.holds_event_type("drive_") is True
+        assert agent.holds_event_type("user_") is False
+        agent._event_inbox.drain_all()
+        agent._active_event_run = [queued]
+        assert agent.holds_event_type("drive_") is True
+        agent._active_event_run = None
+        assert agent.holds_event_type("drive_") is False
 
 
 class _TurnInputProbeTool(BaseTool):
@@ -1465,6 +1487,66 @@ class TestAttachSessionStore:
         assert agent.session_store is store
         # Second attach with same store doesn't duplicate.
         agent.attach_session_store(store)
+
+    async def test_attach_tells_plugins_once_a_loop_runs(self, make_agent, tmp_path):
+        class _Attached(BasePlugin):
+            name = "attached"
+            stores: list = []
+
+            async def on_session_attach(self):
+                self.stores.append(self.host.session_store)
+
+        agent = make_agent()
+        plugin = _Attached()
+        plugin.host = agent
+        agent.plugins.register(plugin)
+        assert agent._session_attach_notice is None
+        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
+            agent.attach_session_store(store)
+            await agent._session_attach_notice
+            assert plugin.stores == [store]
+            # Detaching announces nothing.
+            agent._session_attach_notice = None
+            agent.attach_session_store(None)
+            assert agent._session_attach_notice is None
+
+    async def test_skill_toggle_without_session_store_is_safe(self, make_agent):
+        agent = make_agent()
+        agent.skills.add(Skill("alpha", "", ""))
+        assert agent._session_output is None
+        assert agent.skills.disable("alpha") is True
+        saved = json.loads(agent.session.scratchpad.get(SCRATCHPAD_ENABLED_KEY))
+        assert saved == {"alpha": False}
+        agent.save_scratchpad()
+
+    async def test_skill_toggle_persists_without_another_turn(
+        self, make_agent, tmp_path
+    ):
+        path = tmp_path / "sess.kohakutr.v2"
+        store = SessionStore(str(path))
+        store.init_meta(
+            session_id="s1",
+            config_type="agent",
+            config_path="x",
+            pwd=str(tmp_path),
+            agents=["test_agent"],
+        )
+        agent = make_agent()
+        agent.attach_session_store(store)
+        agent.skills.add(Skill("alpha", "", ""))
+        assert agent.skills.disable("alpha") is True
+        await agent._session_output.drain()
+        saved = json.loads(store.load_scratchpad("test_agent")[SCRATCHPAD_ENABLED_KEY])
+        assert saved == {"alpha": False}
+        store.close()
+        reopened = SessionStore(str(path))
+        try:
+            saved = json.loads(
+                reopened.load_scratchpad("test_agent")[SCRATCHPAD_ENABLED_KEY]
+            )
+            assert saved == {"alpha": False}
+        finally:
+            reopened.close()
 
 
 # ── tools as background mode ─────────────────────────────────────

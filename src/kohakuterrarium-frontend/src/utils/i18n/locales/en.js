@@ -754,6 +754,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "background tool result delivered: {label}",
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
+  "chat.bgResultMany": "{count} background results delivered",
   "chat.processingRecovery": "KohakUwUing... (recovering model connection…)",
   "chat.processingRecoveryBg": "KohakUwUing... (recovering model connection… + {n} background)",
   "chat.processingRetry": "KohakUwUing... (waiting to retry…)",
@@ -1236,8 +1237,8 @@ export default {
   "studio.picker.roots": "Roots",
   "studio.picker.chooseRoot": "Choose a root directory",
   "studio.picker.allowedRoots": "Allowed roots",
-  "studio.picker.useThisFolder": "Use this folder",
   "studio.picker.selectHighlighted": "Select highlighted folder",
+  "studio.picker.loading": "Loading folders…",
   "studio.picker.noRoots": "No roots available.",
   "studio.picker.noSubdirs": "No subdirectories here.",
 

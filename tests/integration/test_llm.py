@@ -938,8 +938,9 @@ class TestLlmIntegration:
                 e for e in list_all() if e["provider"] == "codex" and e["name"] == model
             )
             assert entry["model"] == model
-        with pytest.raises(ValueError, match="ultra"):
-            resolve_controller_llm({}, llm="codex/gpt-6-luna@reasoning=ultra")
+        # ``ultra`` is a retired Codex client mode: a saved selection means max.
+        retired = resolve_controller_llm({}, llm="codex/gpt-6-luna@reasoning=ultra")
+        assert retired.reasoning_effort == "max"
         with pytest.raises(ValueError, match="none"):
             resolve_controller_llm({}, llm="codex/gpt-6.1-sol@reasoning=none")
 

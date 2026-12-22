@@ -7,6 +7,7 @@ a fresh agent reports no injection until installed.
 
 import kohakuterrarium as kt
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.terrarium.drive.injection import (
     has_drive_injection,
     install_drive_runtime,
@@ -47,6 +48,10 @@ class _FakeRuntime:
 
     def __init__(self, snapshot):
         self.snapshot = snapshot
+        self.user_turns: list[str] = []
+
+    async def on_user_turn(self, creature_id: str) -> None:
+        self.user_turns.append(creature_id)
 
 
 def _cfg(tmp_path, name="injc"):
@@ -163,5 +168,23 @@ async def test_privileged_agent_gets_group_drive(tmp_path):
         await install_drive_runtime(agent, rt)
         await install_drive_runtime(agent, rt)  # idempotent
         assert agent.registry.list_tools().count("group_drive") == 1
+    finally:
+        await agent.stop()
+
+
+async def test_install_with_a_creature_id_reports_user_turns(tmp_path):
+    agent = await _agent(tmp_path)
+    try:
+        runtime = _FakeRuntime(
+            EnabledRegistrySnapshot.build([GenericDriveRegistration()])
+        )
+        await install_drive_runtime(agent, runtime)
+        plugin = agent.plugins.get_plugin("drive_runtime")
+        await plugin.on_event(TriggerEvent(type="user_input", content="hi"))
+        assert runtime.user_turns == []
+
+        await install_drive_runtime(agent, runtime, creature_id="worker")
+        await plugin.on_event(TriggerEvent(type="user_input", content="hi"))
+        assert runtime.user_turns == ["worker"]
     finally:
         await agent.stop()

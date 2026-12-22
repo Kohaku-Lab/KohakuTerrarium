@@ -126,6 +126,27 @@ def test_tracker_beats_at_most_every_interval_and_only_inside_a_turn(
     assert rs.read_run(store, "alice")["state"] == rs.STOPPED
 
 
+def test_starting_again_clears_a_stopped_record_and_nothing_else(store):
+    tracker = rs.RunTracker(store, "alice", lambda fn, *a, **k: fn(*a, **k))
+    tracker.started()
+    assert rs.read_run(store, "alice") is None
+    tracker.turn_started(turn_id=1)
+    tracker.started()
+    # A turn cut off by a crash must still read as interrupted after a start.
+    assert rs.read_run(store, "alice")["state"] == rs.STARTED
+    tracker.stopped()
+    assert rs.classify(rs.read_run(store, "alice")) == rs.STOPPED
+    tracker.started()
+    assert rs.classify(rs.read_run(store, "alice")) == rs.IDLE
+    rs.write_run(store, "alice", rs.STOPPED)
+    rs.freeze(store)
+    try:
+        assert rs.clear_stopped(store, "alice") is None
+        assert rs.read_run(store, "alice")["state"] == rs.STOPPED
+    finally:
+        rs.thaw(store)
+
+
 async def test_session_output_brackets_turns_and_stops(store):
     out = SessionOutput("alice", store, _Agent(turn=3))
     await out.on_processing_start()

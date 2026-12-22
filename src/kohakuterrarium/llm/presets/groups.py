@@ -21,12 +21,9 @@ _GPT56_REASONING_GROUP: dict[str, dict[str, Any]] = {
     "max": {"reasoning_effort": "max"},
 }
 
-# GPT-6 adds ultra on top — a real wire value (Codex's ``ReasoningEffort``
-# serializes it) that also triggers server-side task delegation.
-_GPT6_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    **_GPT56_REASONING_GROUP,
-    "ultra": {"reasoning_effort": "ultra"},
-}
+# GPT-6 shares the 5.6 scale. Codex's catalog also lists ultra and persistent,
+# which are client modes: its client sends another effort plus instructions.
+_GPT6_REASONING_GROUP: dict[str, dict[str, Any]] = dict(_GPT56_REASONING_GROUP)
 
 # Full Codex window for the 5.6 / GPT-6 line, recorded as ``context_window``.
 # Codex's catalog reports 872k because it subtracts the 128k output reservation,
@@ -149,6 +146,12 @@ _ANTHROPIC_EFFORT_47_GROUP: dict[str, dict[str, Any]] = {
     "high": {"extra_body.output_config.effort": "high"},
     "xhigh": {"extra_body.output_config.effort": "xhigh"},
     "max": {"extra_body.output_config.effort": "max"},
+}
+
+# Lifetime of the prompt cache the native Anthropic provider asks for.
+_ANTHROPIC_CACHE_GROUP: dict[str, dict[str, Any]] = {
+    "5m": {"extra_body.prompt_cache_ttl": "5m"},
+    "1h": {"extra_body.prompt_cache_ttl": "1h"},
 }
 
 # Gemini OpenAI-compat reads ``google`` only nested in a body-level

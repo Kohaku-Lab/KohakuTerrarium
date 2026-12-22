@@ -52,7 +52,7 @@ class ProjectHeaderPlugin(BasePlugin):
 
 prompt 聚合器會依 priority 收集這些貢獻，放進 system prompt 的「外掛貢獻」位置，同時適用於父代理與子代理。框架自己的區段（工具清單、工具指引、skills、group 區塊、執行模型）是框架區塊而不是外掛，請見 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-執行期外掛也可以實作 `get_tool_visibility(context) -> ToolVisibility | None`，按請求裁切暴露給模型的原生工具目錄（`allowed_tools` / `allowed_subagents`，`None` 表示不限制）。
+執行期外掛也可以實作 `get_tool_visibility(context) -> ToolVisibility | None`，按請求裁切暴露給模型的原生工具目錄（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隱藏指定名稱的工具，其他工具不受影響）。
 
 除了外掛以外，工具本身也可以透過 `prompt_contribution()` 貢獻短的 prompt 指引，彙整進 `## Tool guidance` 區段。
 

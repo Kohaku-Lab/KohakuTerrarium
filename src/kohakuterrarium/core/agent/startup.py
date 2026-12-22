@@ -53,6 +53,9 @@ class AgentStartupMixin:
         self._paused = False
         self._stopped = False
         self._shutdown_event.clear()
+        session_output = getattr(self, "_session_output", None)
+        if session_output is not None:
+            session_output.mark_running()
         # Fresh run: the startup trigger has not settled yet.
         self._startup_settled.clear()
 
@@ -69,6 +72,7 @@ class AgentStartupMixin:
         # The single event consumer starts last: events queued while the
         # modules above were loading are processed with every module ready.
         self._consumer_resume.set()
+        self._consumer_quiescent.set()
         self._consumer_task = asyncio.create_task(
             self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
         )

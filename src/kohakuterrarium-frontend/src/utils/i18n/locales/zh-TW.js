@@ -642,6 +642,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "背景工具結果已送達：{label}",
   "chat.bgResultSubagent": "背景子代理結果已送達：{label}",
+  "chat.bgResultMany": "{count} 個背景結果已送達",
   "chat.processingRecovery": "KohakUwUing... (模型連線恢復中…)",
   "chat.processingRecoveryBg": "KohakUwUing... (模型連線恢復中… + {n} 個背景任務)",
   "chat.processingRetry": "KohakUwUing... (等待重試…)",
@@ -1083,8 +1084,8 @@ export default {
   "studio.picker.roots": "根目錄",
   "studio.picker.chooseRoot": "選擇根目錄",
   "studio.picker.allowedRoots": "允許的根目錄",
-  "studio.picker.useThisFolder": "使用此資料夾",
   "studio.picker.selectHighlighted": "使用已選取資料夾",
+  "studio.picker.loading": "正在讀取資料夾…",
   "studio.picker.noRoots": "無可用根目錄。",
   "studio.picker.noSubdirs": "此處沒有子目錄。",
 

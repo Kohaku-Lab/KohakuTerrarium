@@ -442,6 +442,11 @@ def _construct_agent_config(
         system_prompt_file=config_data.get("system_prompt_file"),
         prompt_context_files=config_data.get("prompt_context_files", {}),
         tool_doc_mode=resolve_tool_doc_mode(controller_data, config_data),
+        background_jobs=bool(
+            controller_data.get(
+                "background_jobs", config_data.get("background_jobs", True)
+            )
+        ),
         mcp_tool_listing=resolve_mcp_tool_listing(controller_data, config_data),
         include_tools_in_prompt=controller_data.get(
             "include_tools_in_prompt", config_data.get("include_tools_in_prompt", True)

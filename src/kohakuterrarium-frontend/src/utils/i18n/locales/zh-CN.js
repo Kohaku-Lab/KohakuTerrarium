@@ -709,6 +709,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "后台工具结果已送达：{label}",
   "chat.bgResultSubagent": "后台子代理结果已送达：{label}",
+  "chat.bgResultMany": "{count} 个后台结果已送达",
   "chat.processingRecovery": "KohakUwUing... (模型连接恢复中…)",
   "chat.processingRecoveryBg": "KohakUwUing... (模型连接恢复中… + {n} 个后台任务)",
   "chat.processingRetry": "KohakUwUing... (等待重试…)",
@@ -1152,8 +1153,8 @@ export default {
   "studio.picker.roots": "根目录",
   "studio.picker.chooseRoot": "选择根目录",
   "studio.picker.allowedRoots": "允许的根目录",
-  "studio.picker.useThisFolder": "使用此文件夹",
   "studio.picker.selectHighlighted": "使用已选中的文件夹",
+  "studio.picker.loading": "正在读取文件夹…",
   "studio.picker.noRoots": "没有可用根目录。",
   "studio.picker.noSubdirs": "这里没有子目录。",
 

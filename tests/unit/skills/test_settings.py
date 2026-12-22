@@ -55,10 +55,14 @@ async def test_initial_index_and_discovery_failure(settings, tmp_path):
     (root / "SKILL.md").write_text(
         "---\nname: first-index\ndescription: sample\n---\nbody", encoding="utf-8"
     )
-    agent = await Agent.build(tmp_path, llm=ScriptedLLM([]), io="headless")
+    agent = await Agent.build(
+        tmp_path, llm=ScriptedLLM([]), io="headless", pwd=str(tmp_path)
+    )
     assert "`first-index`" in agent.get_system_prompt()
     settings.write_text("skill_discovery: {default: {user: [typo]}}", encoding="utf-8")
-    rebuilt = await Agent.build(tmp_path, llm=ScriptedLLM([]), io="headless")
+    rebuilt = await Agent.build(
+        tmp_path, llm=ScriptedLLM([]), io="headless", pwd=str(tmp_path)
+    )
     assert rebuilt.skills.names() == []
     assert "first-index" not in rebuilt.get_system_prompt()
 
@@ -145,7 +149,8 @@ def test_disabled_roots_preserve_package_and_creature_skills(settings, tmp_path)
         ]
 
 
-async def test_catalog_default_and_saved_toggle(settings):
+async def test_catalog_default_and_saved_toggle(settings, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     root = Path.home() / ".agents/skills/external"
     root.mkdir(parents=True)
     (root / "SKILL.md").write_text(

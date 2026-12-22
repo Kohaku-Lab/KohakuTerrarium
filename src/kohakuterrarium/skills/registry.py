@@ -7,7 +7,7 @@ enable and disable choices across restarts.
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,11 +58,20 @@ class Skill:
 
 
 class SkillRegistry:
-    """Manage per-agent skills with last-wins registration and persisted toggles."""
+    """Manage per-agent skills with last-wins registration and persisted toggles.
 
-    def __init__(self, scratchpad: "Scratchpad | None" = None) -> None:
+    ``on_toggle`` runs after every ``enable`` / ``disable`` that found its skill.
+    """
+
+    def __init__(
+        self,
+        scratchpad: "Scratchpad | None" = None,
+        *,
+        on_toggle: Callable[[], None] | None = None,
+    ) -> None:
         self._skills: dict[str, Skill] = {}
         self._scratchpad = scratchpad
+        self._on_toggle = on_toggle
         self._restored: set[str] = set()
 
     def add(self, skill: Skill) -> None:
@@ -75,7 +84,7 @@ class SkillRegistry:
                 prior_origin=prior.origin,
                 new_origin=skill.origin,
             )
-        self._apply_persisted_state(skill)
+        self._apply_saved_state(skill, self._saved_states())
         self._skills[skill.name] = skill
 
     def add_many(self, skills: list[Skill]) -> None:
@@ -107,7 +116,7 @@ class SkillRegistry:
         if skill is None:
             return False
         skill.enabled = True
-        self._persist_state()
+        self._save_toggle(skill)
         logger.info("Skill enabled", skill_name=name)
         return True
 
@@ -116,38 +125,58 @@ class SkillRegistry:
         if skill is None:
             return False
         skill.enabled = False
-        self._persist_state()
+        self._save_toggle(skill)
         logger.info("Skill disabled", skill_name=name)
         return True
 
-    def set_scratchpad(self, scratchpad: "Scratchpad | None") -> None:
-        """Bind persistence storage and replay overrides onto registered skills."""
-        self._scratchpad = scratchpad
-        for skill in self._skills.values():
-            self._apply_persisted_state(skill)
+    def set_scratchpad(self, scratchpad: "Scratchpad | None") -> bool:
+        """Bind persistence storage and replay its toggles onto registered skills.
 
-    def _apply_persisted_state(self, skill: Skill) -> None:
-        """Apply a persisted enabled override when one exists."""
+        Returns whether ``scratchpad`` held any usable toggles.
+        """
+        self._scratchpad = scratchpad
+        states = self._saved_states()
+        for skill in self._skills.values():
+            self._apply_saved_state(skill, states)
+        return bool(states)
+
+    def _saved_states(self) -> dict[str, bool]:
+        """Return the saved ``{skill name: enabled}`` map; empty when unusable."""
         if self._scratchpad is None:
-            return
+            return {}
         raw = self._scratchpad.get(SCRATCHPAD_ENABLED_KEY)
         if not raw:
-            return
+            return {}
         try:
-            persisted = json.loads(raw)
-        except (TypeError, ValueError):
+            states = json.loads(raw)
+        except (TypeError, ValueError, RecursionError):
+            states = None
+        if not isinstance(states, dict):
             logger.warning(
                 "Corrupt skills-enabled scratchpad payload; ignoring",
                 key=SCRATCHPAD_ENABLED_KEY,
             )
-            return
-        if not isinstance(persisted, dict):
-            return
-        if skill.name in persisted:
-            skill.enabled = bool(persisted[skill.name])
+            return {}
+        valid = {name: on for name, on in states.items() if isinstance(on, bool)}
+        dropped = sorted(
+            name for name, on in states.items() if not isinstance(on, bool)
+        )
+        if dropped:
+            logger.warning(
+                "Ignoring non-boolean skills-enabled entries: %s",
+                ", ".join(dropped),
+                key=SCRATCHPAD_ENABLED_KEY,
+            )
+        return valid
 
-    def _persist_state(self) -> None:
-        if self._scratchpad is None:
-            return
-        payload = {name: s.enabled for name, s in self._skills.items()}
-        self._scratchpad.set(SCRATCHPAD_ENABLED_KEY, json.dumps(payload))
+    @staticmethod
+    def _apply_saved_state(skill: Skill, states: dict[str, bool]) -> None:
+        skill.enabled = states.get(skill.name, skill.enabled)
+
+    def _save_toggle(self, skill: Skill) -> None:
+        """Record one toggle, leaving skills never toggled to their defaults."""
+        if self._scratchpad is not None:
+            states = {**self._saved_states(), skill.name: skill.enabled}
+            self._scratchpad.set(SCRATCHPAD_ENABLED_KEY, json.dumps(states))
+        if self._on_toggle is not None:
+            self._on_toggle()

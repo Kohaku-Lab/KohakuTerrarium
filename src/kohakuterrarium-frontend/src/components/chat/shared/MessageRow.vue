@@ -10,10 +10,21 @@
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 
   <!-- Background result delivered -->
-  <div v-else-if="message.role === 'bg_result'" class="flex items-center gap-2 py-0.5">
-    <div class="flex-1 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
-    <span class="text-xs text-iolite/80 dark:text-iolite-light/80 shrink-0"> <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
-    <div class="flex-1 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
+  <div v-else-if="message.role === 'bg_result'" class="py-0.5 min-w-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
+      <span v-if="bgResultLabels.length <= 1" class="text-xs text-iolite/80 dark:text-iolite-light/80 min-w-0 break-words text-center"> <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
+      <button v-else type="button" data-test="bg-result-toggle" :aria-expanded="!!expandedTools['bgres_' + message.id]" class="text-xs text-iolite/80 dark:text-iolite-light/80 min-w-0 text-center bg-transparent border-none p-0 cursor-pointer select-none" @click="toggleTool('bgres_' + message.id)">
+        <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ t("chat.bgResultMany", { count: bgResultLabels.length }) }}
+        <span v-for="group in bgResultGroups.shown" :key="group.name" class="ml-1.5 whitespace-nowrap">{{ group.name }} ×{{ group.count }}</span>
+        <span v-if="bgResultGroups.more" class="ml-1.5 whitespace-nowrap">+{{ bgResultGroups.more }}</span>
+        <span class="i-carbon-chevron-down text-[10px] ml-1 transition-transform" :class="{ 'rotate-180': expandedTools['bgres_' + message.id] }" />
+      </button>
+      <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
+    </div>
+    <div v-if="bgResultLabels.length > 1 && expandedTools['bgres_' + message.id]" data-test="bg-result-list" class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-0.5 text-xs font-mono text-iolite/70 dark:text-iolite-light/70">
+      <span v-for="(label, index) in bgResultLabels" :key="index" class="break-all">{{ label }}</span>
+    </div>
   </div>
 
   <!-- Trigger fired (expandable if has message content) -->
@@ -244,6 +255,7 @@ import ActionButtons from "@/ext/ActionButtons.vue"
 import MessageDecorators from "@/ext/MessageDecorators.vue"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
+import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/utils/backgroundResult"
 import { GEM } from "@/utils/colors"
 import { useI18n } from "@/utils/i18n"
 
@@ -285,6 +297,15 @@ const props = defineProps({
 })
 
 const expandedTools = reactive({})
+
+const bgResultLabels = computed(() => (props.message.role === "bg_result" ? deliveryLabels(props.message) : []))
+const bgResultGroups = computed(() => {
+  const groups = props.message.groups || deliveryGroups(bgResultLabels.value)
+  return {
+    shown: groups.slice(0, MAX_BANNER_GROUPS),
+    more: Math.max(groups.length - MAX_BANNER_GROUPS, 0),
+  }
+})
 const errorExpanded = ref(false)
 
 const errorFirstLine = computed(() => {

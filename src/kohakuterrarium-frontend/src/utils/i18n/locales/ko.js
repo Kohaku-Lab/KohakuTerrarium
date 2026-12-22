@@ -490,6 +490,7 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
   "chat.bgResultSubagent": "백그라운드 서브에이전트 결과 도착: {label}",
+  "chat.bgResultMany": "백그라운드 결과 {count}건 도착",
   "chat.processingRecovery": "KohakUwUing... (모델 연결 복구 중…)",
   "chat.processingRecoveryBg": "KohakUwUing... (모델 연결 복구 중… + 백그라운드 {n}개)",
   "chat.processingRetry": "KohakUwUing... (재시도 대기 중…)",
@@ -948,8 +949,8 @@ export default {
   "studio.picker.roots": "루트",
   "studio.picker.chooseRoot": "루트 디렉터리 선택",
   "studio.picker.allowedRoots": "허용된 루트",
-  "studio.picker.useThisFolder": "이 폴더 사용",
   "studio.picker.selectHighlighted": "선택된 폴더 사용",
+  "studio.picker.loading": "폴더 불러오는 중…",
   "studio.picker.noRoots": "사용 가능한 루트가 없습니다.",
   "studio.picker.noSubdirs": "여기에는 하위 디렉터리가 없습니다.",
 

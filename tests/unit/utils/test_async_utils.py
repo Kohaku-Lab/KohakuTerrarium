@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.utils.async_utils`."""
 
 import asyncio
+import threading
 
 import pytest
 
@@ -12,6 +13,7 @@ from kohakuterrarium.utils.async_utils import (
     gather_with_concurrency,
     retry_async,
     run_with_timeout,
+    start_in_daemon_thread,
     to_thread,
 )
 
@@ -408,3 +410,42 @@ class TestToThread:
 
         with pytest.raises(ValueError, match="from thread"):
             await to_thread(boom)
+
+
+# ── start_in_daemon_thread ───────────────────────────────────────────
+
+
+class TestStartInDaemonThread:
+    async def test_returns_value_or_raises_like_the_call(self):
+        assert await asyncio.wrap_future(start_in_daemon_thread(divmod, 7, 2)) == (3, 1)
+        with pytest.raises(ValueError, match="invalid literal"):
+            await asyncio.wrap_future(start_in_daemon_thread(int, "x"))
+
+    async def test_stuck_calls_hold_no_shared_worker_and_no_exit(self):
+        release = threading.Event()
+        threads = []
+
+        def stuck() -> str:
+            threads.append(threading.current_thread())
+            release.wait(30)
+            return "freed"
+
+        # More stuck calls than the default executor has workers.
+        calls = [start_in_daemon_thread(stuck) for _ in range(40)]
+        try:
+            assert await asyncio.wait_for(to_thread(int, "5"), timeout=20) == 5
+            assert not any(call.done() for call in calls)
+            assert threads and all(thread.daemon for thread in threads)
+        finally:
+            release.set()
+        assert [call.result(timeout=20) for call in calls] == ["freed"] * 40
+
+    async def test_giving_up_on_the_result_leaves_the_call_running(self):
+        release = threading.Event()
+        call = start_in_daemon_thread(release.wait, 30)
+        waiting = asyncio.wrap_future(call)
+        waiting.cancel()
+        await asyncio.sleep(0)
+        assert not call.done()
+        release.set()
+        assert call.result(timeout=20) is True

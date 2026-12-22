@@ -175,9 +175,9 @@ class SubAgent:
         if self.plugins is None:
             return schemas
         visibility = self.plugins.collect_tool_visibility()
-        if visibility is None or visibility.allowed_tools is None:
+        if visibility is None:
             return schemas
-        return [schema for schema in schemas if schema.name in visibility.allowed_tools]
+        return [schema for schema in schemas if visibility.allows_tool(schema.name)]
 
     def _build_system_prompt(self) -> str:
         """Build complete system prompt through the shared aggregator."""
