@@ -586,6 +586,9 @@ class TestAuthIntegration:
                 WebSocketTransport(),
             )
             anonymous.portal.call(worker.start)
+            engine, attacher = anonymous.portal.call(
+                _run_creatures_on, worker, tmp_path / "w1"
+            )
             try:
                 assert "w1" in lab_host.alive_clients()
                 assert single_host_refusal.status_code == 401
@@ -626,30 +629,33 @@ class TestAuthIntegration:
                 # ── 17. Who started a session decides who has it listed ──
                 cookies = dict(anonymous.cookies)
                 anonymous.cookies.clear()
-                _lists_name_who_started(anonymous, host, worker, tmp_path)
+                _lists_name_who_started(anonymous, host, engine, tmp_path)
                 anonymous.cookies.update(cookies)
             finally:
+                anonymous.portal.call(engine.shutdown)
+                attacher.close_all()
                 anonymous.portal.call(worker.stop)
-            # A bare connector answers no graph queries, so this waits for it to go.
             with anonymous.websocket_connect(
                 f"/ws/runtime/graph?token={new_token}"
             ) as graph:
                 assert graph.receive_json()["type"] == "subscribed"
 
 
-def _lists_name_who_started(client, host, worker, config):
-    """Start, fork and merge sessions on ``worker`` as alice and carol."""
+async def _run_creatures_on(worker, session_dir):
+    """Give a connected worker an engine, as ``kt lab-client`` does."""
+    engine = Terrarium()
+    attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
+    TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
+    TerrariumSessionAdapter(engine, worker)
+    TerrariumBroadcastAdapter(engine, worker)
+    return engine, attacher
+
+
+def _lists_name_who_started(client, host, engine, config):
+    """Start, fork and merge sessions on the worker of ``engine`` as two users."""
     recipe = config.parent / f"{config.name}-creature"
     recipe.mkdir()
     (recipe / "config.yaml").write_text("name: solo\n", encoding="utf-8")
-
-    async def attach_worker():
-        engine = Terrarium()
-        attacher = WorkerSessionAttacher(engine, worker, session_dir=config / "w1")
-        TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
-        TerrariumSessionAdapter(engine, worker)
-        TerrariumBroadcastAdapter(engine, worker)
-        return engine, attacher
 
     def login(name, password):
         body = {"username": name, "password": password}
@@ -673,50 +679,45 @@ def _lists_name_who_started(client, host, worker, config):
         found = listed(headers)
         assert set(names) <= found and not set(absent) & found, found
 
-    engine, attacher = client.portal.call(attach_worker)
-    try:
-        people = {
-            "alice": login("alice", "x"),
-            "carol": login("carol", "x"),
-            "operator": login("operator", "ops-pw"),
-        }
-        before = {name: listed(headers) for name, headers in people.items()}
-        started = {}
-        for name in ("alice", "carol"):
-            r = client.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(recipe), "on_node": "w1", "name": name},
-                headers=people[name],
-            )
-            assert r.status_code == 200, r.text
-            sid = started[name] = r.json()["session_id"]
-            [creature] = [c for c in engine.list_creatures() if c.graph_id == sid]
-            client.portal.call(creature.run, "hello")
-        hers, theirs = started["alice"], started["carol"]
-        eventually(people["alice"], [hers], [theirs])
-        eventually(people["carol"], [theirs], [hers])
-        eventually(people["operator"], [hers, theirs])
-        opened = client.get(f"/api/sessions/{hers}/history", headers=people["carol"])
-        assert opened.status_code == 200, opened.text
-
-        forked = client.post(
-            f"/api/sessions/{hers}/fork",
-            json={"at_event_id": 1, "name": "copy"},
-            headers=people["carol"],
+    people = {
+        "alice": login("alice", "x"),
+        "carol": login("carol", "x"),
+        "operator": login("operator", "ops-pw"),
+    }
+    before = {name: listed(headers) for name, headers in people.items()}
+    started = {}
+    for name in ("alice", "carol"):
+        r = client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(recipe), "on_node": "w1", "name": name},
+            headers=people[name],
         )
-        assert forked.status_code == 201, forked.text
-        eventually(people["alice"], [hers, f"{hers}-copy"])
-        assert listed(people["carol"]) - before["carol"] == {theirs}
+        assert r.status_code == 200, r.text
+        sid = started[name] = r.json()["session_id"]
+        [creature] = [c for c in engine.list_creatures() if c.graph_id == sid]
+        client.portal.call(creature.run, "hello")
+    hers, theirs = started["alice"], started["carol"]
+    eventually(people["alice"], [hers], [theirs])
+    eventually(people["carol"], [theirs], [hers])
+    eventually(people["operator"], [hers, theirs])
+    opened = client.get(f"/api/sessions/{hers}/history", headers=people["carol"])
+    assert opened.status_code == 200, opened.text
 
-        pair = [c.creature_id for c in engine.list_creatures()]
-        client.portal.call(partial(engine.connect, *pair, channel="team"))
-        [graph] = engine.list_graphs()
-        eventually(people["alice"], [graph.graph_id])
-        eventually(people["carol"], [graph.graph_id])
-        eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
-    finally:
-        client.portal.call(engine.shutdown)
-        attacher.close_all()
+    forked = client.post(
+        f"/api/sessions/{hers}/fork",
+        json={"at_event_id": 1, "name": "copy"},
+        headers=people["carol"],
+    )
+    assert forked.status_code == 201, forked.text
+    eventually(people["alice"], [hers, f"{hers}-copy"])
+    assert listed(people["carol"]) - before["carol"] == {theirs}
+
+    pair = [c.creature_id for c in engine.list_creatures()]
+    client.portal.call(partial(engine.connect, *pair, channel="team"))
+    [graph] = engine.list_graphs()
+    eventually(people["alice"], [graph.graph_id])
+    eventually(people["carol"], [graph.graph_id])
+    eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
 
 
 class _FastSleepAsyncio:
