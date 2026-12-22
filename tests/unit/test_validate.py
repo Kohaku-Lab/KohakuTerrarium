@@ -17,6 +17,7 @@ from kohakuterrarium.errors import (
     PackageNotInstalledError,
 )
 from kohakuterrarium.cli.doctor import doctor_cli
+from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -236,3 +237,32 @@ class TestBoundBackends:
         out = capsys.readouterr().out
         assert rc == 0, out
         assert "harness ready" in out
+
+
+@pytest.mark.real_llm_provider
+class TestSubscriptionSignIn:
+    """A subscription model nobody signed in to does not pass."""
+
+    @pytest.fixture
+    def signed_in(self, monkeypatch):
+        def set_tokens(tokens):
+            monkeypatch.setattr(
+                CodexTokens, "load", classmethod(lambda cls, path=None: tokens)
+            )
+
+        set_tokens(None)
+        return set_tokens
+
+    def test_llm_and_creature_need_the_login(self, signed_in, tmp_path, capsys):
+        folder = _write_creature(tmp_path)
+        with pytest.raises(LLMNotConfiguredError, match="Not signed in to Codex"):
+            validate.llm("codex/gpt-6-astra")
+        with pytest.raises(LLMNotConfiguredError, match="Not signed in to Codex"):
+            validate.creature(folder, llm_binding="codex/gpt-6-astra")
+        assert doctor_cli(llm="codex/gpt-6-astra") == 1
+        assert "kt login codex" in capsys.readouterr().out
+
+        signed_in(CodexTokens(access_token="t", refresh_token="r", expires_at=9e9))
+        assert validate.llm("codex/gpt-6-astra").startswith("codex/")
+        assert doctor_cli(llm="codex/gpt-6-astra") == 0
+        assert "not contacted: --ping" in capsys.readouterr().out

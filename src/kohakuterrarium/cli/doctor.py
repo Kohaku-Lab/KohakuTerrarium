@@ -89,9 +89,10 @@ def doctor_cli(
 
     selector = llm or get_default_model() or None
     if selector or llm is None:
+        untested = "" if ping else "  (not contacted: --ping makes a real request)"
         resolved = run(
             f"llm resolves ({selector or 'default'})",
-            lambda: validate.llm(selector),
+            lambda: validate.llm(selector) + untested,
         )
         backend_type = _package_backend_type(selector) if resolved else ""
         if backend_type:

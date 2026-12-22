@@ -71,7 +71,7 @@ kt serve stop --timeout 30
 kt serve restart                # stop then start
 ```
 
-State files:
+State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server's data, not these):
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
@@ -95,7 +95,7 @@ Frontend HMR hits the daemon API, daemon outlives the terminal, you get both.
 - SSH session keeps disconnecting: work in `kt serve start` + reconnect with `ssh -L 8001:localhost:8001`.
 - Remote machine you don't always want to keep a terminal open on.
 - Long-lived monitoring agent that should never be killed by a lost terminal.
-- Multiple users connecting to the same instance (bind `--host 0.0.0.0`, but use a reverse proxy with auth; the API has no built-in auth).
+- Multiple users connecting to the same instance (turn a login on first, see [Authentication](authentication.md), then bind `--host 0.0.0.0`).
 
 ## The API itself
 
@@ -131,7 +131,7 @@ Records contain file names, line numbers, function names, thread names and durat
 - **`kt serve status` says `stale`.** Stale PID file from a kill -9. Run `kt serve start` again (it cleans) or remove `~/.kohakuterrarium/run/web.*`.
 - **Two instances fighting for port 8001.** `kt web` auto-increments; `kt serve` fails if the configured port is taken. Use `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
-- **Can't reach daemon from another host.** You bound to `127.0.0.1`. Re-start with `--host 0.0.0.0` and front it with a proxy.
+- **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.
 - **`kt app` crashes immediately.** If `pywebview` is missing, reinstall/upgrade `kohakuterrarium`; otherwise fall back to `kt web`.
 
 ## See also

@@ -185,7 +185,7 @@ subagents:
 - 問題出現在父代理自己的問題出現的地方，並寫明是哪個子代理：`Allow tool: write? (sub-agent worker)`。
 - 使用者已在父代理上選了「Always allow」的工具不會再問。在子代理的問題上選「Always allow in this run」只對那一次執行有效，不影響父代理或其他子代理。
 - 背景子代理等待回答時，父代理繼續工作。沒人回答時，它會一直等到 `timeout_s` 到期（該呼叫被拒絕）、它自己的 `timeout` 結束執行，或工作被停止。沒有人能回答的環境請設定 `timeout_s` 或 `allowlist`。
-- `default_plugins` 裡的 `permgate` 只留在父代理；子代理遵循父代理的那一個，不會得到自己的副本。
+- `default_plugins` 裡的 `permgate` 只留在父代理；子代理遵循父代理的那一個，不會得到自己的副本。寫在子代理自己 `plugins:` 裡的 `permgate` 沒有人可問：它會拒絕所有受管的工具，子代理啟動時日誌會說明。請改設在父代理上。
 
 如果提問期間父代理的策略或其選項有變動，該呼叫會被阻擋，可以重試。自訂外掛用 `inherit_fork_policy = True` 加入，見[子代理的授權策略](../reference/plugin-hooks.md#子代理的授權策略)。這些是針對已知工具的授權檢查，不是能約束任意自訂工具程式碼的作業系統沙箱。
 

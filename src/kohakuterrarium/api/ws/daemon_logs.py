@@ -26,6 +26,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 
+from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,7 +43,6 @@ _LEVEL_ORDER = {
     "CRITICAL": 50,
 }
 
-_DEFAULT_LOG_PATH = Path.home() / ".kohakuterrarium" / "run" / "web.log"
 _LEVEL_REGEX = re.compile(r"\[(DEBUG|INFO|WARNING|WARN|ERROR|CRITICAL)\]")
 
 
@@ -147,8 +147,8 @@ async def ws_daemon_logs(ws: WebSocket) -> None:
     min_level = _LEVEL_ORDER.get(level_name, 20)
 
     # The fixed path prevents clients from using this endpoint to read arbitrary
-    # files; tests may replace the module constant without exposing a query input.
-    path = _DEFAULT_LOG_PATH
+    # files.
+    path = server_run_dir() / "web.log"
 
     async def send_line(line: str) -> None:
         """Send a line when it satisfies the requested severity threshold."""

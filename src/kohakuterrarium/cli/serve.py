@@ -14,13 +14,24 @@ from kohakuterrarium.cli._config_layers import (
 )
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.serving.web import run_web_server
+from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging
 
-RUN_DIR = Path.home() / ".kohakuterrarium" / "run"
-PID_PATH = RUN_DIR / "web.pid"
-STATE_PATH = RUN_DIR / "web.json"
-LOG_PATH = RUN_DIR / "web.log"
+
+def pid_path() -> Path:
+    """The background server's process id file."""
+    return server_run_dir() / "web.pid"
+
+
+def state_path() -> Path:
+    """The background server's address, version and start options."""
+    return server_run_dir() / "web.json"
+
+
+def log_path() -> Path:
+    """The background server's output."""
+    return server_run_dir() / "web.log"
 
 
 def _utc_now_iso() -> str:
@@ -65,10 +76,10 @@ def _is_pid_alive(pid: int) -> bool:
 
 def _load_state() -> dict:
     """Load daemon state, returning an empty mapping on invalid data."""
-    if not STATE_PATH.exists():
+    if not state_path().exists():
         return {}
     try:
-        with open(STATE_PATH, encoding="utf-8") as f:
+        with open(state_path(), encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
     except Exception:
@@ -77,14 +88,14 @@ def _load_state() -> dict:
 
 def _save_state(data: dict) -> None:
     """Persist daemon state as JSON."""
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    with open(STATE_PATH, "w", encoding="utf-8") as f:
+    server_run_dir().mkdir(parents=True, exist_ok=True)
+    with open(state_path(), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
 
 
 def _remove_runtime_files() -> None:
     """Remove daemon PID and state files."""
-    for path in (PID_PATH, STATE_PATH):
+    for path in (pid_path(), state_path()):
         try:
             path.unlink()
         except FileNotFoundError:
@@ -119,13 +130,13 @@ def _write_started_state(
             "started_at": _utc_now_iso(),
             "cwd": str(Path.cwd()),
             "python": sys.executable,
-            "log_path": str(LOG_PATH),
+            "log_path": str(log_path()),
             "version": get_package_version(),
             "git_commit": git.get("short_commit", "") or git.get("summary", ""),
         }
     )
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    PID_PATH.write_text(str(pid), encoding="utf-8")
+    server_run_dir().mkdir(parents=True, exist_ok=True)
+    pid_path().write_text(str(pid), encoding="utf-8")
 
 
 def _spawn_server_process(
@@ -140,8 +151,8 @@ def _spawn_server_process(
     idle_exit: float | None = None,
 ) -> int:
     """Spawn a detached web-server subprocess and return its PID."""
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    log_file = open(LOG_PATH, "a", encoding="utf-8")  # noqa: SIM115
+    server_run_dir().mkdir(parents=True, exist_ok=True)
+    log_file = open(log_path(), "a", encoding="utf-8")  # noqa: SIM115
     cmd = [
         *python_command(),
         "-m",
@@ -152,7 +163,7 @@ def _spawn_server_process(
         "--port",
         str(port),
         "--state-path",
-        str(STATE_PATH),
+        str(state_path()),
     ]
     if dev:
         cmd.append("--dev")
@@ -264,12 +275,22 @@ def _apply_host_layered_config(args: argparse.Namespace) -> None:
         args.no_resume = True
 
 
+def _print_notes(state: dict) -> None:
+    """Print what the running server says about who can reach it."""
+    for note in state.get("notes") or []:
+        print(f"  {note}")
+
+
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
     _apply_host_layered_config(args)
     # Set the config home before spawning so the child inherits it.
     if getattr(args, "home_dir", ""):
+        run_dir = server_run_dir()
         os.environ["KT_CONFIG_DIR"] = args.home_dir
+        if server_run_dir() != run_dir:
+            # Later commands look for this server where this command would.
+            os.environ["KT_SERVER_RUN_DIR"] = str(run_dir)
     if getattr(args, "no_resume", False):
         os.environ["KT_AUTO_RESUME"] = "0"
     if getattr(args, "foreground", False):
@@ -300,7 +321,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
             )
         print(f"  pid:  {runtime['pid']}")
         print(f"  url:  {state.get('url', '')}")
-        print(f"  log:  {state.get('log_path', LOG_PATH)}")
+        print(f"  log:  {state.get('log_path', log_path())}")
         return 0
 
     if runtime["pid"] and not runtime["alive"]:
@@ -325,7 +346,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
     status = _wait_until_bound(pid)
     if status == "dead":
         print("Failed to start KohakuTerrarium web daemon — subprocess exited.")
-        print(f"Check log: {LOG_PATH}")
+        print(f"Check log: {log_path()}")
         _remove_runtime_files()
         return 1
 
@@ -335,14 +356,15 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         print("KohakuTerrarium web daemon starting (still booting)")
         print(f"  pid:  {pid}")
         print(f"  url:  {state.get('url', '') or f'http://{args.host}:{args.port}'}")
-        print(f"  log:  {LOG_PATH}")
+        print(f"  log:  {log_path()}")
         print("  note: run 'kt serve status' in a few seconds to confirm.")
         return 0
 
     print("KohakuTerrarium web daemon started")
     print(f"  pid:  {pid}")
     print(f"  url:  {state.get('url', '')}")
-    print(f"  log:  {LOG_PATH}")
+    print(f"  log:  {log_path()}")
+    _print_notes(state)
     return 0
 
 
@@ -401,7 +423,7 @@ def serve_status_cli() -> int:
     pid = runtime["pid"]
     if not pid:
         print("KohakuTerrarium web daemon: stopped")
-        print(f"  log: {LOG_PATH}")
+        print(f"  log: {log_path()}")
         return 0
 
     if not runtime["alive"]:
@@ -409,7 +431,7 @@ def serve_status_cli() -> int:
         print(f"  previous pid: {pid}")
         if state.get("url"):
             print(f"  url:          {state['url']}")
-        print(f"  log:          {state.get('log_path', LOG_PATH)}")
+        print(f"  log:          {state.get('log_path', log_path())}")
         return 1
 
     print("KohakuTerrarium web daemon: running")
@@ -422,17 +444,18 @@ def serve_status_cli() -> int:
         print(f"  version:      {state['version']}")
     if state.get("git_commit"):
         print(f"  git commit:   {state['git_commit']}")
-    print(f"  log:          {state.get('log_path', LOG_PATH)}")
+    print(f"  log:          {state.get('log_path', log_path())}")
+    _print_notes(state)
     return 0
 
 
 def serve_logs_cli(args: argparse.Namespace) -> int:
     """Print or follow the managed daemon log."""
-    if not LOG_PATH.exists():
-        print(f"Log file not found: {LOG_PATH}")
+    if not log_path().exists():
+        print(f"Log file not found: {log_path()}")
         return 1
-    print(f"Log file: {LOG_PATH}")
-    with open(LOG_PATH, encoding="utf-8", errors="replace") as f:
+    print(f"Log file: {log_path()}")
+    with open(log_path(), encoding="utf-8", errors="replace") as f:
         if args.follow:
             while True:
                 line = f.readline()

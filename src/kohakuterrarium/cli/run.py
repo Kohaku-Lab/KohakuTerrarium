@@ -389,7 +389,6 @@ async def _run(
                         f"  {resume_command(io_mode)} {Path(store.path).stem}",
                         file=notes,
                     )
-                store.close()
         return 0
 
 
