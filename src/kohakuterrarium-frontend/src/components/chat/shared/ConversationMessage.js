@@ -322,10 +322,11 @@ export default defineComponent({
             : null,
         ])
       } else if (role === "error") {
-        content = h("section", { class: "kt-conversation-banner is-error" }, [
-          h("strong", message.errorType || "Processing Error"),
-          h("pre", message.content || ""),
-        ])
+        content = h(
+          "section",
+          { class: ["kt-conversation-banner", message.stopped ? "is-stopped" : "is-error"] },
+          [h("strong", message.errorType || "Processing Error"), h("pre", message.content || "")],
+        )
       } else if (role === "channel") {
         const channelContent = message.contentParts?.length
           ? h(

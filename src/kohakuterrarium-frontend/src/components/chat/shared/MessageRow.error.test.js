@@ -2,6 +2,8 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { _replayEvents, useChatStore } from "@/stores/chat"
+
 import ChatMessage from "../ChatMessage.vue"
 
 const row = (content) =>
@@ -15,6 +17,37 @@ const row = (content) =>
 
 describe("an error in the chat", () => {
   beforeEach(() => setActivePinia(createPinia()))
+
+  it("is amber for a turn that was stopped and red for one that failed, live and from history", () => {
+    const ends = [
+      { error_type: "Stopped", error: "the same call was refused 10 times", stopped: true },
+      { error_type: "Stopped", error: "a provider error of that name" },
+    ]
+    const chat = useChatStore()
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [] }
+    for (const end of ends)
+      chat._onMessage({
+        type: "activity",
+        activity_type: "processing_error",
+        source: "main",
+        ...end,
+      })
+    const replayed = _replayEvents(
+      [],
+      ends.map((end, i) => ({ type: "processing_error", event_id: i + 1, ...end })),
+    ).messages
+    for (const messages of [chat.messagesByTab.main, replayed]) {
+      const errors = messages.filter((m) => m.role === "error")
+      const tones = errors.map((message) =>
+        mount(ChatMessage, { props: { message, messageIdx: 0, tabId: "main" } })
+          .get(".kt-conversation-banner")
+          .classes(),
+      )
+      expect(tones.map((c) => c.includes("is-stopped"))).toEqual([true, false])
+      expect(tones.map((c) => c.includes("is-error"))).toEqual([false, true])
+    }
+  })
 
   it("is a plain row when the row says all of it", async () => {
     for (const content of ["the same call was refused 10 times (bash)", "one line\n", ""]) {
