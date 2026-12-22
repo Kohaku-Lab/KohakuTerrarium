@@ -21,9 +21,11 @@ def earlier_names(info: "CreatureInfo") -> tuple[str, ...]:
 
 
 def pick_creature(
-    creatures: "Iterable[CreatureInfo]", name_or_id: str
+    creatures: "Iterable[CreatureInfo]", name_or_id: str, *, one_session: bool = True
 ) -> "CreatureInfo | None":
-    """Match by id, then shown name, then earlier name, then the ``root`` alias.
+    """Match by id, then shown name, then earlier name or id, then ``root``.
+
+    The id of an earlier run counts only when ``creatures`` are ``one_session``.
 
     An id that was also its creature's name means the one creature now shown
     under that name.
@@ -39,6 +41,10 @@ def pick_creature(
         return shown[0]
     if len(earlier) == 1:
         return earlier[0]
+    if one_session and not earlier:
+        had = [i for i in roster if name_or_id in getattr(i, "former_ids", ())]
+        if len(had) == 1:
+            return had[0]
     if name_or_id == "root":
         for info in roster:
             if info.is_privileged:
@@ -62,6 +68,7 @@ async def find_session_creature(
             if scope is None or candidate.graph_id in scope
         ),
         name_or_id,
+        one_session=scope is not None,
     )
 
 

@@ -149,7 +149,9 @@ def _stub_agent_control(creature):
     adapter's control ops can be exercised without a live LLM agent.
     """
     state = {"interrupted": False}
-    running = [SimpleNamespace(to_dict=lambda: {"id": "j1", "kind": "tool"})]
+    running = [
+        SimpleNamespace(job_id="j1", to_dict=lambda: {"id": "j1", "kind": "tool"})
+    ]
 
     async def _ex_cancel(jid):
         return jid == "exec-job"

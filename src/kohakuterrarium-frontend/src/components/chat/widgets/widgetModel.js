@@ -3,7 +3,7 @@
  *
  * A ``role: "widget"`` message is a generic widget; a ``role: "ui_event"``
  * message is one of the legacy kinds and maps to ``kt.<kind>`` with its old
- * payload as the spec and its answered / superseded / timed-out flags as
+ * payload as the spec and its answered / superseded / timed-out / cancelled flags as
  * ``resolution``.
  */
 
@@ -27,11 +27,23 @@ export function legacyKindOf(renderer) {
   return LEGACY_KINDS.includes(kind) ? kind : null
 }
 
+const ENDINGS = ["replied", "superseded", "timedOut", "cancelled"]
+
+/** Whether a chat message is a question that still waits for its answer. */
+export function isOpenQuestion(message) {
+  return (
+    message.role === "ui_event" &&
+    message.interactive === true &&
+    !ENDINGS.some((flag) => message[flag] === true)
+  )
+}
+
 export function widgetFromLegacyMessage(message) {
   const resolution = {
     replied: message.replied === true,
     superseded: message.superseded === true,
     timedOut: message.timedOut === true,
+    cancelled: message.cancelled === true,
     repliedActionId: message.repliedActionId || "",
     repliedValues: message.repliedValues || null,
   }
@@ -44,10 +56,8 @@ export function widgetFromLegacyMessage(message) {
     state: {},
     surface: "chat",
     interactive: message.interactive === true,
-    awaiting:
-      message.interactive === true &&
-      !(resolution.replied || resolution.superseded || resolution.timedOut),
-    closed: resolution.replied || resolution.superseded || resolution.timedOut,
+    awaiting: message.interactive === true && !ENDINGS.some((flag) => resolution[flag]),
+    closed: ENDINGS.some((flag) => resolution[flag]),
     fallback: "",
     resolution,
   }

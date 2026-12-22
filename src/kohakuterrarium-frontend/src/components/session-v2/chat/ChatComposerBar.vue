@@ -54,6 +54,7 @@
 import { computed, nextTick, ref } from "vue"
 
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
+import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/components/session-v2/chat/ComposerModelPicker.vue"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
@@ -100,7 +101,7 @@ const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.v
 
 const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []
-  return list.filter((m) => m.role === "ui_event" && m.interactive && !m.replied && !m.superseded && !m.timedOut)
+  return list.filter(isOpenQuestion)
 })
 // Shown only while there is a draft that would not answer them.
 const pendingCount = computed(() => (inputText.value ? pending.value.length : 0))

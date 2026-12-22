@@ -10,6 +10,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { useDriveText } from "@/composables/useDriveText"
 import { TONE_CHIP } from "@/utils/driveStatus"
 
 const props = defineProps({
@@ -21,14 +22,16 @@ const props = defineProps({
 
 defineEmits(["badge-click"])
 
+const { t } = useDriveText()
+
 const badges = computed(() => {
   const c = props.counts || {}
   const all = [
-    { key: "active", label: "active", count: c.active || 0, icon: "i-carbon-play-filled-alt", chip: TONE_CHIP.good },
-    { key: "blocked", label: "blocked", count: c.blocked || 0, icon: "i-carbon-warning-alt", chip: TONE_CHIP.bad },
-    { key: "waiting", label: "waiting", count: c.waiting || 0, icon: "i-carbon-time", chip: TONE_CHIP.info },
-    { key: "paused", label: "paused", count: c.paused || 0, icon: "i-carbon-pause-filled", chip: TONE_CHIP.warn },
-    { key: "deadLetter", label: "dead-letter", count: c.deadLetter || 0, icon: "i-carbon-warning-square", chip: TONE_CHIP.bad },
+    { key: "active", label: t("count.active"), count: c.active || 0, icon: "i-carbon-play-filled-alt", chip: TONE_CHIP.good },
+    { key: "blocked", label: t("count.blocked"), count: c.blocked || 0, icon: "i-carbon-warning-alt", chip: TONE_CHIP.bad },
+    { key: "waiting", label: t("count.waiting"), count: c.waiting || 0, icon: "i-carbon-time", chip: TONE_CHIP.info },
+    { key: "paused", label: t("count.paused"), count: c.paused || 0, icon: "i-carbon-pause-filled", chip: TONE_CHIP.warn },
+    { key: "deadLetter", label: t("count.deadLetter"), count: c.deadLetter || 0, icon: "i-carbon-warning-square", chip: TONE_CHIP.bad },
   ]
   return props.hideZero ? all.filter((b) => b.count > 0) : all
 })

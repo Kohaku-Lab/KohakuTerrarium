@@ -333,7 +333,9 @@ A *terrarium* (multi-creature graph) can span workers via cross-node
 channels. Recipe files don't (yet) include per-creature node
 targeting. Studio's **Run on** selector (or `apply_recipe(...,
 on_node="worker-1")`) deploys the complete recipe to one connected
-worker, which also owns its session persistence. To split one
+worker, which also owns its session persistence. The same recipe can run
+on several workers: a creature id is in use on one worker at a time, so the
+second team gets numbered ids (`coder_2`). To split one
 terrarium across multiple workers, build the topology imperatively:
 
 ```python

@@ -81,6 +81,28 @@ export function creatureStatus(c) {
   return c?.running === false || c?.status === "stopped" ? "stopped" : "running"
 }
 
+/** Whether the creature of chat tab `key` streams or has a tool or sub-agent running. */
+export function isCreatureBusy(chat, key) {
+  return (
+    !!chat?.processingByTab?.[key] ||
+    Object.values(chat?.runningJobs || {}).some((job) => job?.tab === key)
+  )
+}
+
+/** Whether any creature of the session works or has a job running. */
+export function isSessionBusy(chat) {
+  return (
+    Object.values(chat?.processingByTab || {}).some(Boolean) ||
+    Object.keys(chat?.runningJobs || {}).length > 0
+  )
+}
+
+/** "stopped", "processing" or "idle", for the mark of a creature or session with this status. */
+export function creatureState(status, busy) {
+  if (status === "stopped") return "stopped"
+  return busy ? "processing" : "idle"
+}
+
 /**
  * Dock items with content right now, in display order. `facts`:
  * {drives, jobs, artifacts} — counts, shown past zero — plus optional

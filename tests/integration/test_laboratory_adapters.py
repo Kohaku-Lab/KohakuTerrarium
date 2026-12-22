@@ -45,6 +45,7 @@ from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.sessions import lifecycle
 
@@ -603,7 +604,8 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
         TerrariumSessionAdapter(engine, client, session_attacher=attacher)
-        TerrariumFilesAdapter(engine, client)
+        files = TerrariumFilesAdapter(engine, client)
+        StudioDeployAdapter(engine, client, files_adapter=files)
         TerrariumBroadcastAdapter(engine, client)
         await _wait_joined(host, name)
         service.add_remote(name)
@@ -750,6 +752,91 @@ class TestWorkerSessionResume:
                     assert (await own.run(told[-1], timeout=5)).ok
                 assert saved()[sid][0] == told
             assert set(saved()) == {*pair, sid}
+
+    async def test_teams_of_one_recipe_run_and_resume_on_two_workers(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        """No creature id is used on two workers, so each request finds its own."""
+        async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
+            await self._same_recipe_twice(cluster, tmp_path, monkeypatch)
+
+    async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
+        service, workers = cluster.service, cluster.workers
+        folder = tmp_path / "team"
+        folder.mkdir()
+        recipe = folder / "team.yaml"
+        recipe.write_text(
+            "terrarium:\n  name: team\n  creatures:\n"
+            "    - {name: coder, system_prompt: x}\n"
+            "    - {name: tester, system_prompt: x}\n"
+        )
+
+        async def start(node):
+            session = await lifecycle.start_terrarium(
+                service, config_path=str(recipe), on_node=node
+            )
+            return session.session_id
+
+        async def coder(session_id):
+            info = await find_session_creature(service, session_id, "coder")
+            return info.creature_id
+
+        async def told(session_id, node):
+            """Say something by id through the controller; read it on ``node``."""
+            creature_id = await coder(session_id)
+            await service.inject_input(creature_id, f"to {session_id}")
+            engine = workers[node][1]
+            await wait_until(
+                lambda: (
+                    f"to {session_id}"
+                    in _users(engine._session_stores[session_id].get_events("coder"))
+                ),
+                timeout=5,
+                what="the message at its worker",
+            )
+            return creature_id
+
+        async def resume(session_id, node):
+            transport = httpx.ASGITransport(app=cluster.app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                resumed = await http.post(
+                    f"/sessions/{session_id}/resume", json={"on_node": node}
+                )
+            assert resumed.status_code == 200, resumed.text
+            creatures = resumed.json()["session"]["creatures"]
+            return {c["creature_id"] for c in creatures}
+
+        # An id that is free again stays, also on another worker.
+        moved = await start("w1")
+        await lifecycle.stop_session(service, moved)
+        assert await resume(moved, "w2") == {"coder", "tester"}
+        await lifecycle.stop_session(service, moved)
+
+        first, second = await start("w1"), await start("w2")
+        assert await told(first, "w1") == "coder"
+        assert await told(second, "w2") == "coder_2"
+
+        await lifecycle.stop_session(service, first)
+        third = await start("w1")
+        assert await told(third, "w1") == "coder"
+        assert await resume(first, "w2") == {"coder_3", "tester_3"}
+        assert await told(first, "w2") == "coder_3"
+        assert await told(second, "w2") == "coder_2"
+        assert await told(third, "w1") == "coder"
+
+        # A worker that does not know the list still refuses a clash and works on.
+        ids = workers["w2"][1]._recipe_identities
+        monkeypatch.setattr(ids, "avoid", lambda _ids: None)
+        ids.elsewhere = frozenset()
+        for session_id in (first, second):
+            await lifecycle.stop_session(service, session_id)
+        with pytest.raises(ValueError, match="creature_id collision"):
+            await start("w2")
+        assert workers["w2"][1].list_graphs() == []
+        assert await resume(first, "w2") == {"coder_3", "tester_3"}
+        assert await told(first, "w2") == "coder_3"
 
     @pytest.mark.parametrize("autosession", [False, True])
     async def test_a_session_changed_on_a_worker_comes_back_whole(

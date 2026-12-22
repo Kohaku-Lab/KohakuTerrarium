@@ -19,14 +19,13 @@
             <span class="relative w-7 h-7 flex items-center justify-center text-[11px] font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
               <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
               <template v-else>{{ labelOf(o).slice(0, 1) }}</template>
-              <span v-if="o.kind === 'creature'" class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full flex items-center justify-center"><span v-if="isBusy(o)" class="i-carbon-circle-dash animate-spin text-[9px] text-aquamarine" /><StatusDot v-else :status="o.status" /></span>
+              <span v-if="o.kind === 'creature'" class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-2.5 h-2.5 rounded-full flex items-center justify-center"><CreatureMark :state="stateOf(o)" class="text-[9px]" /></span>
               <span v-if="unread(o)" class="absolute -right-0.5 -top-0.5 w-2 h-2 rounded-full bg-amber" />
             </span>
           </template>
           <template v-else>
             <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine">#</span>
-            <span v-else-if="isBusy(o)" class="w-3 i-carbon-circle-dash animate-spin text-aquamarine" />
-            <span v-else class="w-3 flex justify-center"><StatusDot :status="o.status" /></span>
+            <span v-else class="w-3 shrink-0 flex justify-center"><CreatureMark :state="stateOf(o)" /></span>
             <InlineName v-if="o.kind === 'creature'" class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
             <InlineName v-else class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
             <span v-if="o.privileged" class="i-carbon-security text-iolite/80 shrink-0" />
@@ -44,10 +43,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
-import StatusDot from "@/components/common/StatusDot.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { conversationOptions } from "@/components/session-v2/model/sessionModel"
+import { conversationOptions, creatureState, isCreatureBusy } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
@@ -119,6 +118,6 @@ function badgeTone(o) {
 }
 // Busy while streaming or while the turn waits on this agent's own background
 // jobs; untagged jobs belong to no single agent in the rail.
-const isBusy = (o) => !!chat.processingByTab[o.key] || Object.values(chat.runningJobs || {}).some((j) => j.tab === o.key)
+const stateOf = (o) => creatureState(o.status, isCreatureBusy(chat, o.key))
 const unread = (o) => !!chat.unreadCounts[o.key] && o.key !== chat.activeTab
 </script>

@@ -8,6 +8,10 @@ from kohakuterrarium.terrarium.service.service import CreatureInfo
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 
 
+async def _no_creatures():
+    return ()
+
+
 class TestStartRemoteTerrarium:
     async def test_duplicate_dangerous_names_keep_persistence_worker_owned(
         self, tmp_path, monkeypatch
@@ -129,6 +133,8 @@ class TestStartRemoteTerrarium:
         service = SimpleNamespace(
             host=object(),
             _home={"worker-1": "other-node"},
+            _creature_name_cache={"worker-1": {("graph-0", "other-node", "worker-1")}},
+            list_creatures=_no_creatures,
             connected_nodes=lambda: ("worker-node",),
             service_for=lambda node: remote,
         )

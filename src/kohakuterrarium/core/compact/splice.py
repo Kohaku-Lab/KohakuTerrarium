@@ -4,14 +4,47 @@ Split out of :mod:`compact` to keep that module under the file-size
 guard.
 """
 
+import asyncio
+from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime
+from operator import is_
 from typing import Any
 
-from kohakuterrarium.core.conversation.elide import (
-    estimate_message_tokens,
-    estimate_messages_tokens,
-)
+from kohakuterrarium.core.conversation.elide import estimate_message_tokens
 from kohakuterrarium.llm.message import create_message
+
+_COPY_SLICE = 256  # messages copied before the event loop gets its turn
+
+
+@dataclass(frozen=True)
+class CompactPlan:
+    """The boundary chosen for a conversation, and the messages it was chosen from."""
+
+    conversation: Any
+    messages: list
+    boundary: int
+
+    def holds(self, conversation: Any, messages: list) -> bool:
+        """Whether ``conversation`` still consists of the very same messages."""
+        return (
+            conversation is self.conversation
+            and len(messages) == len(self.messages)
+            and all(map(is_, messages, self.messages))
+        )
+
+
+async def detached_copies(messages: list) -> list:
+    """Copy ``messages`` while the event loop goes on.
+
+    A message edited meanwhile is copied before or after its edit;
+    :func:`same_content` tells afterwards whether the copies are still true.
+    """
+    copies: list = []
+    for start in range(0, len(messages), _COPY_SLICE):
+        copies += deepcopy(messages[start : start + _COPY_SLICE])
+        await asyncio.sleep(0)
+    return copies
 
 
 def same_content(messages: list, captured: list) -> bool:
@@ -21,8 +54,17 @@ def same_content(messages: list, captured: list) -> bool:
     which a turn keeps updating, does not.
     """
     return len(messages) == len(captured) and all(
-        live.to_dict() == copy.to_dict() for live, copy in zip(messages, captured)
+        map(_says_the_same, messages, captured)
     )
+
+
+def _says_the_same(live: Any, copy: Any) -> bool:
+    fields, copied = vars(live), vars(copy)
+    # Equal fields make an equal request; only a difference needs the wire form.
+    return all(
+        name == "metadata" or value == copied.get(name)
+        for name, value in fields.items()
+    ) or (live.to_dict() == copy.to_dict())
 
 
 def splice_conversation(
@@ -138,28 +180,26 @@ def select_compact_boundary(
     if target_tokens is None:
         return boundary
 
-    estimated_history = estimate_messages_tokens(messages)
+    sizes = [estimate_message_tokens(msg) for msg in messages]
+    estimated_history = sum(sizes)
     fixed_tokens = max(0, prompt_tokens - estimated_history)
     if fixed_tokens + summary_tokens >= target_tokens:
         return boundary
     live_budget = max(1, target_tokens - fixed_tokens - summary_tokens)
     # The splice re-attaches the newest user message that a cut leaves behind.
     reattached = [0, 0]
-    for msg in messages[1:]:
-        user = is_real_user_message(msg)
-        reattached.append(estimate_message_tokens(msg) if user else reattached[-1])
-    live_tokens = estimate_message_tokens(messages[0]) + sum(
-        estimate_message_tokens(msg) for msg in messages[boundary:]
-    )
+    for msg, size in zip(messages[1:], sizes[1:]):
+        reattached.append(size if is_real_user_message(msg) else reattached[-1])
+    live_tokens = sizes[0] + sum(sizes[boundary:])
     if (latest_user_index(messages) or boundary) < boundary:
         live_tokens += reattached[boundary]
     if live_tokens <= live_budget:
         return boundary
 
-    suffix_tokens = estimate_message_tokens(messages[0])
+    suffix_tokens = sizes[0]
     token_boundary = n
     for index in range(n - 1, 0, -1):
-        suffix_tokens += estimate_message_tokens(messages[index])
+        suffix_tokens += sizes[index]
         if suffix_tokens > live_budget:
             break
         if suffix_tokens + reattached[index] <= live_budget:

@@ -60,6 +60,13 @@ async def resolve_creature_id(
     matches = named or [
         info.creature_id for info in creatures if name_or_id in earlier_names(info)
     ]
+    # An id of an earlier run means a creature only within its own session.
+    if not matches and session_id:
+        matches = [
+            info.creature_id
+            for info in creatures
+            if name_or_id in getattr(info, "former_ids", ())
+        ]
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:

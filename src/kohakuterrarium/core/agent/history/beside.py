@@ -44,5 +44,23 @@ async def prepare_beside(
     return prepared
 
 
+async def look_up_beside(
+    agent: Any, captured: PreparedHistorySource, look_up: Callable[[], _T]
+) -> _T:
+    """Run ``look_up``, which reads the agent's log index, on the store's thread.
+
+    Raises :class:`HistoryMovedError` as :func:`prepare_beside` does.
+    """
+    store, name = agent.session_store, agent.config.name
+    if store is None:
+        return look_up()
+    sequence = await store.run(store.event_sequence, name)
+    found = await store.run(look_up)
+    reached = await store.run(store.event_sequence, name)
+    if reached != sequence or not captured.is_current(agent):
+        raise HistoryMovedError(name)
+    return found
+
+
 def _read_events(reader: Any, name: str) -> list[dict]:
     return list(reader.get_events(name))

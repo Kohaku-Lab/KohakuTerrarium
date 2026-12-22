@@ -20,7 +20,10 @@ vi.mock("@/stores/hosts", async () => {
   const hosts = reactive({ activeHostId: null })
   return { useHostsStore: () => hosts }
 })
-vi.mock("@/stores/locale", () => ({ useLocaleStore: () => ({ locale: "en" }) }))
+vi.mock("@/stores/locale", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useLocaleStore: () => ({ locale: "en" }),
+}))
 vi.mock("@/utils/api", () => {
   const switchCreatureModel = vi.fn()
   return { __api: { switchCreatureModel }, terrariumAPI: { switchCreatureModel } }

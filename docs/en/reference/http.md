@@ -497,7 +497,8 @@ tools such as `image_gen`.
 
 A module is a runtime-configurable part of a live creature: a plugin, a
 provider-native tool (`native_tool`), or an ordinary tool (`tool`).
-`{creature_id}` accepts the creature id or its display name.
+`{creature_id}` accepts the creature id, its display name, or an id the creature
+had before its session was resumed.
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 

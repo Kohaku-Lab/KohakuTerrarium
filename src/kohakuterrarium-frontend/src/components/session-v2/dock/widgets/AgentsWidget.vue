@@ -3,12 +3,11 @@
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
     <div v-if="!creatures.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.agents.empty") }}</div>
     <div v-for="c in creatures" :key="c.creature_id || c.name" class="group flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === keyOf(c) ? 'bg-iolite/5' : ''">
-      <StatusDot :status="creatureStatus(c)" />
+      <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="creatureState(creatureStatus(c), isCreatureBusy(ctx.chat, keyOf(c)))" /></span>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-1.5 text-[13px] text-warm-800 dark:text-warm-100 min-w-0">
           <InlineName class="truncate font-medium" :value="c.name" :disabled="!ctx.canRenameCreature(c)" :rename="(name) => ctx.renameCreature(c, name)" />
           <span v-if="isPrivileged(c)" class="i-carbon-security text-iolite text-xs shrink-0" :title="t('privileged')" />
-          <span v-if="busy(c)" class="i-carbon-circle-dash animate-spin text-aquamarine text-xs shrink-0" :title="t('widget.busy')" />
           <SiteChip v-if="mode === 'side'" :node-id="c.home_node || '_host'" />
         </div>
         <div class="text-[11px] text-warm-500 truncate font-mono">{{ creatureModel(c) || t("widget.noModel") }}</div>
@@ -24,11 +23,11 @@
 import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
-import StatusDot from "@/components/common/StatusDot.vue"
 import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { creatureStatus, isPrivileged } from "@/components/session-v2/model/sessionModel"
+import { creatureState, creatureStatus, isCreatureBusy, isPrivileged } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { creatureModel } from "@/components/session-v2/model/widgets/widgetData"
 import { terrariumAPI } from "@/utils/api"
@@ -44,10 +43,6 @@ const error = ref("")
 const creatures = computed(() => [...(ctx.instance.value?.creatures || [])].sort((a, b) => Number(isPrivileged(b)) - Number(isPrivileged(a))))
 
 const keyOf = (c) => tabKeyFor(c.name, ctx.chat._rootSourceName)
-
-function busy(c) {
-  return !!ctx.chat.processingByTab?.[keyOf(c)]
-}
 
 function openChat(c) {
   ctx.chat.openTab(keyOf(c))

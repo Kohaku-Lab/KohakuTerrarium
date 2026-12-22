@@ -214,6 +214,12 @@ def resolve_local_graph_target(
         if target in creature_name_aliases(creature)
     )
     if not candidate_ids:
+        candidate_ids = tuple(
+            cid
+            for cid, creature in members.items()
+            if target in getattr(creature, "former_ids", ())
+        )
+    if not candidate_ids:
         raise TargetNotFoundError(caller_id, target, graph_id)
     if len(candidate_ids) > 1:
         raise AmbiguousTargetError(caller_id, target, graph_id, candidate_ids)

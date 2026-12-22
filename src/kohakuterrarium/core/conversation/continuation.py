@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.history.message_history import (
     reload_conversation_under_branch_view,
 )
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
+from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.errors import (
     AgentNotRunningError,
     ConflictError,
@@ -135,17 +136,6 @@ def _history_mutation_in_flight(agent: Any) -> bool:
     return mutation_lock is not None and mutation_lock.locked()
 
 
-def _running_jobs(agent: Any) -> list[Any]:
-    jobs: list[Any] = []
-    executor = getattr(agent, "executor", None)
-    if executor is not None and hasattr(executor, "get_running_jobs"):
-        jobs.extend(executor.get_running_jobs() or [])
-    manager = getattr(agent, "subagent_manager", None)
-    if manager is not None and hasattr(manager, "get_running_jobs"):
-        jobs.extend(manager.get_running_jobs() or [])
-    return jobs
-
-
 def compact_in_flight(agent: Any) -> bool:
     """Whether a compaction round currently owns the conversation."""
     manager = getattr(agent, "compact_manager", None)
@@ -177,7 +167,7 @@ def require_no_running_jobs(agent: Any) -> None:
     promoted = any(
         handle.promoted for handle in getattr(agent, "_active_handles", {}).values()
     )
-    jobs = _running_jobs(agent)
+    jobs = running_jobs(agent)
     if jobs or promoted:
         raise HistoryMutationConflictError(
             "Cannot continue a selected branch while a tool or background job is running",

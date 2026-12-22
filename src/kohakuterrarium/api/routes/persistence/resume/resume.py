@@ -61,6 +61,7 @@ from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.studio.persistence.resume import resume_session as studio_resume
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
+from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
 from kohakuterrarium.terrarium.resume.workspace import (
     WorkspaceResumeError,
     plan_workspace_resume,
@@ -460,6 +461,7 @@ async def _resume_session(
         pwd_override=req.pwd,
         workspace_overrides=req.workspace_overrides,
         image_repair_confirmation=req.image_repair_confirmation,
+        taken_ids=await ids_elsewhere(service, on_node),
     )
     try:
         mirror_snapshot = await asyncio.to_thread(

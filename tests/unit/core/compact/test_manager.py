@@ -1206,6 +1206,39 @@ class TestSpliceSafety:
         assert seen == [(old, {"old"}), (new, {"new"})]
         assert mgr._compact_count == 1
 
+    async def test_a_store_replaced_while_copying_never_gets_mixed_ids(
+        self, monkeypatch
+    ):
+        conv = _build_conversation(n_user=10)
+        for message in conv.get_messages():
+            message.metadata["event_id"] = "old"
+        old, new = _Store(), _Store()
+        seen = []
+        capture = compact_module.capture_compact_metadata
+        copy = splice_module.deepcopy
+
+        async def recorded_capture(store, name, agent, messages, *rest):
+            seen.append((store, {m.metadata["event_id"] for m in messages}))
+            return await capture(store, name, agent, messages, *rest)
+
+        def copy_during_a_handoff(messages):
+            copies = copy(messages)
+            for message in conv.get_messages():
+                message.metadata["event_id"] = "new"
+            mgr._session_store = new
+            return copies
+
+        monkeypatch.setattr(splice_module, "_COPY_SLICE", 2)
+        monkeypatch.setattr(splice_module, "deepcopy", copy_during_a_handoff)
+        monkeypatch.setattr(
+            compact_module, "capture_compact_metadata", recorded_capture
+        )
+        mgr = _build_mgr(conversation=conv, llm=_LLM(["S"]), router=_Router())
+        mgr._session_store = old
+        await mgr._run_compact()
+        assert seen == [(old, {"old", "new"}), (new, {"new"})]
+        assert mgr._compact_count == 1
+
     async def test_metadata_a_turn_updates_does_not_stop_the_splice(self):
         conv = _build_conversation(n_user=10)
 

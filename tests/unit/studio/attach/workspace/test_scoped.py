@@ -17,13 +17,16 @@ windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 
 
 class Engine:
-    """The two engine lookups a creature is found by."""
+    """The engine lookups a creature is found by."""
 
     def __init__(self, *creatures):
         self.creatures = {c.creature_id: c for c in creatures}
 
     def get_creature(self, cid):
         return self.creatures[cid]
+
+    def list_creatures(self):
+        return list(self.creatures.values())
 
     def list_graphs(self):
         ids: dict[str, list[str]] = {}
@@ -196,6 +199,12 @@ class TestRefusals:
         assert await code_of(world, "key.txt", "bob", "g1") == "not_running"
         assert await code_of(world, "key.txt", "ghost", "g1") == "not_running"
         assert await code_of(world, "key.txt", "nowhere", "g1") == "missing"
+
+    async def test_an_id_of_an_earlier_run_counts_in_its_own_session_only(self, world):
+        world.engine.get_creature("alice_1").former_ids = ("alice_0",)
+        read = await scoped.read_file(world.engine, "g1", "alice_0", "src/a b.py")
+        assert read["content"].strip() == "x = 1"
+        assert await code_of(world, "src/a b.py", "alice_0", "g2") == "not_running"
 
     async def test_remote_creature_never_reads_the_host_disk(self, world):
         cluster = SimpleNamespace(engine=world.engine, connected_nodes=lambda: [])
