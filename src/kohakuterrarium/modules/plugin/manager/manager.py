@@ -20,6 +20,7 @@ from kohakuterrarium.modules.plugin.dispatch import (
     call_method as _call_method,
     has_override as _has_override,
 )
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.docs import PluginDocsMixin
 from kohakuterrarium.modules.plugin.manager.commands import (
     PluginCommandRefreshMixin,
@@ -585,6 +586,30 @@ class PluginManager(
                 )
             finally:
                 self._emit_hook_timing(callback_name, plugin, start, blocked=False)
+
+    async def call_ended(self, call: CallEnd) -> StopTurn | None:
+        """Tell every plugin about a finished call; the first stop counts."""
+        stop: StopTurn | None = None
+        for plugin in self._applicable_plugins():
+            if not _has_override(plugin, "on_call_end"):
+                continue
+            start = time.perf_counter()
+            try:
+                answer = await _call_method(plugin, "on_call_end", call)
+            except Exception as e:
+                logger.warning(
+                    "Plugin callback failed",
+                    plugin_name=getattr(plugin, "name", "?"),
+                    callback="on_call_end",
+                    error=str(e),
+                    exc_info=True,
+                )
+                continue
+            finally:
+                self._emit_hook_timing("on_call_end", plugin, start, blocked=False)
+            if stop is None and isinstance(answer, StopTurn):
+                stop = answer
+        return stop
 
     async def should_proceed(self, callback_name: str, **kwargs: Any) -> bool:
         """Return false when any applicable plugin explicitly vetoes an action."""

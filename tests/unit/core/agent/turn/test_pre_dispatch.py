@@ -3,30 +3,17 @@
 import types
 from pathlib import Path
 
+import pytest
 
 from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
 )
+from kohakuterrarium.core.tools.dispatch import ToolDispatchBlocked
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 
 # ── stubs ────────────────────────────────────────────────────────
-
-
-class _StubController:
-    def __init__(self, tool_format="bracket"):
-        self.events: list = []
-        self.appended_messages: list = []
-        self.config = types.SimpleNamespace(tool_format=tool_format)
-        self.conversation = types.SimpleNamespace(
-            append=lambda *args, **kwargs: self.appended_messages.append(
-                {"args": args, "kwargs": kwargs}
-            )
-        )
-
-    def push_event_sync(self, event):
-        self.events.append(event)
 
 
 class _StubPluginManager:
@@ -82,23 +69,20 @@ def _agent(*, plugins=None, registry_tools=None):
 class TestRunPreToolDispatch:
     async def test_no_plugins_passthrough(self):
         evt = ToolCallEvent(name="bash", args={}, raw="")
-        c = _StubController()
-        result = await run_pre_tool_dispatch(_agent(plugins=None), evt, c)
+        result = await run_pre_tool_dispatch(_agent(plugins=None), evt)
         assert result is evt
 
     async def test_empty_plugin_manager(self):
         evt = ToolCallEvent(name="bash", args={}, raw="")
-        c = _StubController()
         mgr = _StubPluginManager(plugins=[])
         mgr._plugins = []  # falsy → returns evt verbatim
-        result = await run_pre_tool_dispatch(_agent(plugins=mgr), evt, c)
+        result = await run_pre_tool_dispatch(_agent(plugins=mgr), evt)
         assert result is evt
 
     async def test_no_overriding_plugins(self):
         evt = ToolCallEvent(name="bash", args={}, raw="")
-        c = _StubController()
         mgr = _StubPluginManager(plugins=[_NoOpPlugin()])
-        result = await run_pre_tool_dispatch(_agent(plugins=mgr), evt, c)
+        result = await run_pre_tool_dispatch(_agent(plugins=mgr), evt)
         assert result is evt
 
     async def test_plugin_rewrites_event(self):
@@ -106,42 +90,20 @@ class TestRunPreToolDispatch:
         rewritten = ToolCallEvent(name="bash", args={"command": "ls -la"}, raw="")
         plug = _PrePlugin("rewriter", replacement=rewritten)
         mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController()
         a = _agent(plugins=mgr, registry_tools=["bash"])
-        result = await run_pre_tool_dispatch(a, original, c)
+        result = await run_pre_tool_dispatch(a, original)
         assert result is rewritten
 
-    async def test_block_synthesises_tool_result(self):
-        evt = ToolCallEvent(name="bash", args={"command": "rm -rf /"}, raw="")
-        plug = _PrePlugin("guard", raises=PluginBlockError("dangerous"))
-        mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController()
-        a = _agent(plugins=mgr, registry_tools=["bash"])
-        result = await run_pre_tool_dispatch(a, evt, c)
-        assert result is None
-        # Synthetic tool_complete event injected.
-        assert len(c.events) == 1
-        injected = c.events[0]
-        assert "guard" in injected.content
-        assert "dangerous" in injected.content
-
-    async def test_block_native_mode_appends_tool_message(self):
+    async def test_a_veto_names_the_plugin_the_reason_and_the_call(self):
         evt = ToolCallEvent(
-            name="bash",
-            args={"command": "rm", "_tool_call_id": "call_42"},
-            raw="",
+            name="bash", args={"command": "rm", "_tool_call_id": "call_42"}, raw=""
         )
-        plug = _PrePlugin("guard", raises=PluginBlockError("nope"))
-        mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController(tool_format="native")
-        a = _agent(plugins=mgr, registry_tools=["bash"])
-        result = await run_pre_tool_dispatch(a, evt, c)
-        assert result is None
-        # Tool message appended to conversation.
-        assert c.appended_messages
-        msg = c.appended_messages[0]
-        assert msg["args"] == ("tool", "[guard] nope")
-        assert msg["kwargs"]["tool_call_id"] == "call_42"
+        plug = _PrePlugin("guard", raises=PluginBlockError("dangerous"))
+        a = _agent(plugins=_StubPluginManager(plugins=[plug]), registry_tools=["bash"])
+        with pytest.raises(ToolDispatchBlocked, match="dangerous") as block:
+            await run_pre_tool_dispatch(a, evt)
+        assert block.value.plugin_name == "guard"
+        assert block.value.event is evt
 
     async def test_plugin_exception_skipped(self):
         evt = ToolCallEvent(name="bash", args={}, raw="")
@@ -150,9 +112,8 @@ class TestRunPreToolDispatch:
             "ok", replacement=ToolCallEvent(name="bash", args={"x": 1}, raw="")
         )
         mgr = _StubPluginManager(plugins=[plug, ok])
-        c = _StubController()
         a = _agent(plugins=mgr, registry_tools=["bash"])
-        result = await run_pre_tool_dispatch(a, evt, c)
+        result = await run_pre_tool_dispatch(a, evt)
         # Flaky's exception swallowed; ok still ran.
         assert result.args == {"x": 1}
 
@@ -160,9 +121,8 @@ class TestRunPreToolDispatch:
         evt = ToolCallEvent(name="bash", args={}, raw="")
         plug = _PrePlugin("weird", replacement="not an event")  # bogus type
         mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController()
         a = _agent(plugins=mgr, registry_tools=["bash"])
-        result = await run_pre_tool_dispatch(a, evt, c)
+        result = await run_pre_tool_dispatch(a, evt)
         # Bogus return ignored — original event survives.
         assert result is evt
 
@@ -171,12 +131,9 @@ class TestRunPreToolDispatch:
         new_evt = ToolCallEvent(name="ghost_tool", args={}, raw="")
         plug = _PrePlugin("renamer", replacement=new_evt)
         mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController()
         a = _agent(plugins=mgr, registry_tools=["bash"])  # ghost_tool not present
-        result = await run_pre_tool_dispatch(a, evt, c)
-        assert result is None
-        # Veto produced a synthesised result.
-        assert c.events
+        with pytest.raises(ToolDispatchBlocked, match="ghost_tool"):
+            await run_pre_tool_dispatch(a, evt)
 
     async def test_none_return_does_not_overwrite_current(self):
         # When plugin returns None, the event is left as-is, so the
@@ -184,9 +141,8 @@ class TestRunPreToolDispatch:
         evt = ToolCallEvent(name="bash", args={}, raw="")
         plug = _PrePlugin("nop", replacement=None)
         mgr = _StubPluginManager(plugins=[plug])
-        c = _StubController()
         a = _agent(plugins=mgr, registry_tools=["bash"])
-        result = await run_pre_tool_dispatch(a, evt, c)
+        result = await run_pre_tool_dispatch(a, evt)
         assert result is evt
 
 
@@ -196,30 +152,26 @@ class TestRunPreToolDispatch:
 class TestRunPreSubagentDispatch:
     async def test_no_plugins_passthrough(self):
         evt = SubAgentCallEvent(name="explore", args={"task": "do it"}, raw="")
-        c = _StubController()
-        result = await run_pre_subagent_dispatch(_agent(plugins=None), evt, c)
+        result = await run_pre_subagent_dispatch(_agent(plugins=None), evt)
         assert result is evt
 
     async def test_empty_plugins_passthrough(self):
         evt = SubAgentCallEvent(name="explore", args={"task": "do it"}, raw="")
-        c = _StubController()
         mgr = _StubPluginManager(plugins=[])
         mgr._plugins = []
-        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt, c)
+        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt)
         assert result is evt
 
     async def test_task_unchanged_returns_original(self):
         evt = SubAgentCallEvent(name="explore", args={"task": "do it"}, raw="")
         mgr = _StubPluginManager(prehook_result="do it")  # unchanged
-        c = _StubController()
-        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt, c)
+        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt)
         assert result is evt
 
     async def test_task_rewritten(self):
         evt = SubAgentCallEvent(name="explore", args={"task": "old"}, raw="")
         mgr = _StubPluginManager(prehook_result="new task")
-        c = _StubController()
-        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt, c)
+        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt)
         # New event with updated task.
         assert result is not evt
         assert result.args["task"] == "new task"
@@ -227,20 +179,13 @@ class TestRunPreSubagentDispatch:
     async def test_content_field_rewritten(self):
         evt = SubAgentCallEvent(name="explore", args={"content": "old"}, raw="")
         mgr = _StubPluginManager(prehook_result="new content")
-        c = _StubController()
-        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt, c)
+        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt)
         # ``task`` not present originally and ``content`` is — rewrite goes to content.
         assert result.args["content"] == "new content"
         assert "task" not in result.args
 
-    async def test_block_synthesises_subagent_result(self):
+    async def test_a_veto_is_raised_with_its_reason(self):
         evt = SubAgentCallEvent(name="explore", args={"task": "x"}, raw="")
         mgr = _StubPluginManager(prehook_raise=PluginBlockError("policy violation"))
-        c = _StubController()
-        result = await run_pre_subagent_dispatch(_agent(plugins=mgr), evt, c)
-        assert result is None
-        # Synthetic event injected.
-        assert c.events
-        injected = c.events[0]
-        assert "explore" in injected.content
-        assert "policy violation" in injected.content
+        with pytest.raises(PluginBlockError, match="policy violation"):
+            await run_pre_subagent_dispatch(_agent(plugins=mgr), evt)

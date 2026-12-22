@@ -2870,13 +2870,9 @@ class TestPluginVeto:
         try:
             await agent._process_event(create_user_input_event("hi"))
             assert tool.calls == []
-            queue = agent.controller._event_queue
-            queued = []
-            while not queue.empty():
-                queued.append(queue.get_nowait())
-            assert [(e.type, e.content) for e in queued] == [
-                ("tool_complete", "[veto] vetoed by policy")
-            ]
+            assert not agent.controller.has_pending_events()
+            assert agent.llm.call_count == 2
+            assert "[veto] vetoed by policy" in str(agent.llm.call_log[1][-1])
         finally:
             await agent.stop()
 
@@ -4302,11 +4298,14 @@ class TestDispatchSubAgentEventDirect:
         mgr.register(_VetoSA())
         agent.plugins = mgr
         evt = SubAgentCallEvent(name="explore", args={"task": "x"}, raw="")
+        handles = {}
         await agent.start()
         try:
             await agent._dispatch_subagent_event(
-                evt, agent.controller, {}, [], {}, False
+                evt, agent.controller, handles, [], {}, False
             )
+            (handle,) = handles.values()
+            assert (await handle.wait()).error == "blocked"
         finally:
             await agent.stop()
 

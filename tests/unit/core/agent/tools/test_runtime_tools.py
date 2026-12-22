@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.tools.runtime_tools import (
     AgentRuntimeToolsMixin,
@@ -59,10 +60,11 @@ class _Mgr:
 
 
 def _make_mixin(*, running=True, notify_meta=None):
-    class _Agent(AgentRuntimeToolsMixin, AgentEventLoopMixin):
+    class _Agent(AgentRuntimeToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         pass
 
     a = _Agent()
+    a._init_call_ends_state()
     a._direct_job_meta = dict(notify_meta or {})
     a._bg_controller_notify = {}
     a.output_router = _Router()
