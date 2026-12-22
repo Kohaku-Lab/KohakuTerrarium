@@ -61,7 +61,7 @@ class SessionEventTee:
         self._meta: dict[str, Any] = {}
         # Per namespace, the sequence after the last event the mirror got.
         self._held = store.event_ends() if held is None else dict(held)
-        # Whether the store holds events that will not come through the queue.
+        # Whether the store holds events the mirror lacks from the start.
         self._behind = held is not None
         # Per namespace, where reading from the store ended, and what it lacked.
         self._read_to: dict[str, int] = {}
@@ -88,6 +88,8 @@ class SessionEventTee:
         if self._loop is None:
             self._loop = asyncio.get_running_loop()
         self.send_meta()
+        if self._behind:
+            self._enqueue(("missed", {}), "missed")
         self._store.subscribe(self._on_event)
         self._pump_task = self._loop.create_task(self._pump())
         self._attached = True
@@ -139,22 +141,22 @@ class SessionEventTee:
         """Enqueue a wire item on-loop.
 
         When the queue is full, every queued event is left to be read from the
-        store instead.
+        store instead, before any newer one.
         """
         if self._queue.full():
             logger.debug("session-sync: queue full at %r, reading the store", key)
             waiting = [self._queue.get_nowait() for _ in range(self._queue.qsize())]
             for kept in (one for one in waiting if one[0] == "meta"):
                 self._queue.put_nowait(kept)
-            self._behind = True
+            self._queue.put_nowait(("missed", {}))
             if item[0] == "event":
                 return
         self._queue.put_nowait(item)
 
     async def _pump(self) -> None:
         while True:
-            if self._behind:
-                self._behind = False
+            wire_type, body = await self._queue.get()
+            if wire_type == "missed":
                 try:
                     await self._send_missed()
                 except Exception:
@@ -162,8 +164,7 @@ class SessionEventTee:
                         "session-sync: the mirror of %r misses earlier events",
                         self._session_id,
                     )
-            wire_type, body = await self._queue.get()
-            if wire_type == "event":
+            elif wire_type == "event":
                 if self._was_read(body["key"]):
                     continue
                 await self._send(wire_type, body)
