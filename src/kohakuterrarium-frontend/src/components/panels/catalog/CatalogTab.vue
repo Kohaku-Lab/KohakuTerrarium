@@ -9,7 +9,7 @@
         </button>
       </div>
 
-      <div class="relative flex-1 min-w-[12rem]">
+      <div class="relative flex-1 min-w-[12rem] max-sm:basis-full">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search text-[12px] text-warm-400 pointer-events-none" aria-hidden="true" />
         <input v-model="query" type="search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
       </div>
