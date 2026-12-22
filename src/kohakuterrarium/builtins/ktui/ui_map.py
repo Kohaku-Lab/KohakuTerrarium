@@ -28,6 +28,7 @@ from kohakutui.ui import (
 
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate
 from kohakuterrarium.builtins.kt_ui.fallback import format_cell, node_text
+from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
 from kohakuterrarium.builtins.ktui.ui_controls import HANDLERS as CONTROL_HANDLERS
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell
@@ -137,6 +138,8 @@ def _each(parent: Node, node: dict, scope: dict) -> None:
         entries = []
     if not isinstance(entries, list):
         return
+    if (node.get("child") or {}).get("type") == LEFT_OUT:
+        entries = entries[:1]
     name = node.get("as", "item")
     for index, item in enumerate(entries[:MAX_EACH]):
         mount(parent, node.get("child"), {**scope, name: item, "index": index})
@@ -402,6 +405,14 @@ def _quiz(parent: Node, node: dict, scope: dict) -> None:
         box.add(Markdown(source=text(node["explain"], scope)))
 
 
+def _left_out(parent: Node, node: dict, scope: dict) -> None:
+    """A component that is wrong, once it is complete: while it streams it may be cut off."""
+    if parent.ui is None or parent.ui.block.closed:
+        row = parent.add(Columns(gap=1, pack=True))
+        row.add(Text("▲", tone="attention"))
+        row.add(Text(f"{node['what']} left out: {node['why']}", tone="muted"))
+
+
 def _fallback(parent: Node, node: dict, scope: dict) -> None:
     shown = node_text(node, scope)
     if shown:
@@ -456,6 +467,7 @@ HANDLERS: dict[str, Callable[[Node, dict, dict], None]] = {
     "quiz": _quiz,
     "image": _image,
     "gallery": _gallery,
+    LEFT_OUT: _left_out,
     **CONTROL_HANDLERS,
 }
 # drawn as text: html (no app frames in a terminal)

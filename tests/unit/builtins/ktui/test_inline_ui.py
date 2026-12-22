@@ -99,14 +99,41 @@ class TestReplyStream:
 
     def test_a_streaming_block_shows_what_arrived_and_a_broken_one_says_why(self, app):
         reply = _reply(app)
-        reply.feed('<ui>\n<stat label="Users">42</stat>\n<kv fields={[{label: "a"')
+        reply.feed(
+            '<ui>\n<nope/>\n<stat label="Users">42</stat>\n<kv fields={[{label: "a"'
+        )
         screen = _live(app)
         assert "Users  42" in screen and "building UI" in screen, screen
-        reply.feed(", value: 1}]}/>\n<nope/>\n</ui>")
+        assert "left out" not in screen, "it may still be cut off"
+        reply.feed(", value: 1}]}/>\n</ui>")
         reply.close()
         screen = _live(app)
-        assert "UI block could not be shown" in screen, screen
-        assert "building UI" not in screen
+        assert "▲ nope left out: there is no such component" in screen, screen
+        assert "Users  42" in screen and "building UI" not in screen, screen
+
+    def test_malformed_markup_rejects_the_block(self, app):
+        reply = _reply(app)
+        reply.feed("<ui>\n<card><text>x</card>\n</ui>\n\nafter")
+        reply.close()
+        screen = _live(app)
+        assert "UI block could not be shown: mismatched" in screen, screen
+        assert "after" in screen
+
+    def test_one_wrong_prop_of_any_component_leaves_the_rest(self):
+        app = App(backend="test", size=(90, 200), interrupt="event").start()
+        try:
+            wrong = "\n".join(f'<{name} nonsense="1"></{name}>' for name in COMPONENTS)
+            reply = _reply(app)
+            reply.feed(f"<ui>\n<text>first</text>\n{wrong}\n<text>last</text>\n")
+            reply.feed('<each items="[1, 2]"><badge tone="odd">x</badge></each>\n</ui>')
+            reply.close()
+            screen = _live(app)
+            assert "first" in screen and "last" in screen, screen
+            for name in COMPONENTS:
+                assert f"▲ {name} left out: it has no “nonsense”" in screen, name
+            assert screen.count("tone cannot be “odd”") == 1, "once, not per entry"
+        finally:
+            app.stop()
 
     def test_ui_markup_in_a_code_fence_stays_text(self, app):
         reply = _reply(app)

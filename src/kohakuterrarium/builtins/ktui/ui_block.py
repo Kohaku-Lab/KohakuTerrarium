@@ -22,12 +22,8 @@ from kohakutui.ui import Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
 from kohakuterrarium.builtins.kt_ui.markup import MarkupError, convert_block
-from kohakuterrarium.builtins.kt_ui.spec import (
-    SpecError,
-    ValidatedSpec,
-    build_scope,
-    validate_spec,
-)
+from kohakuterrarium.builtins.kt_ui.salvage import salvage_spec
+from kohakuterrarium.builtins.kt_ui.spec import SpecError, ValidatedSpec, build_scope
 from kohakuterrarium.builtins.ktui.ui_map import mount
 from kohakuterrarium.builtins.ktui.ui_slot import Slot
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
@@ -185,7 +181,7 @@ class BlockView:
             return  # redraw once per completed line while streaming
         self.lines = lines
         try:
-            self.validated = validate_spec(convert_block(source))
+            self.validated = salvage_spec(convert_block(source))
         except (MarkupError, SpecError) as error:
             self.validated = None
             self._draw_text(
