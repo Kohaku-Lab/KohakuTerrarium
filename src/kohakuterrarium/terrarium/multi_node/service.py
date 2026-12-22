@@ -32,6 +32,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from kohakuterrarium.errors import ChannelRenameError
+from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
@@ -127,6 +128,8 @@ class MultiNodeTerrariumService(
         self._host = host
         self._coordination_engine = coordination_engine
         self._demux = StreamDemux(host)
+        # Per worker, why it did not answer the last creature list.
+        self._unanswered: dict[str, str] = {}
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
@@ -260,6 +263,10 @@ class MultiNodeTerrariumService(
         """
         return tuple(self._remotes.keys())
 
+    def unanswered_nodes(self) -> dict[str, str]:
+        """Connected workers that did not answer the last creature list, and why."""
+        return dict(self._unanswered)
+
     def service_for(self, node_id: str) -> TerrariumService:
         """Resolve a connected worker's service.
 
@@ -326,8 +333,11 @@ class MultiNodeTerrariumService(
 
     async def get_graph(self, graph_id: str) -> GraphTopology | None:
         # Ask each connected worker — the host hosts no graphs.
-        for svc in self._remotes.values():
-            g = await svc.get_graph(graph_id)
+        for svc in list(self._remotes.values()):
+            try:
+                g = await svc.get_graph(graph_id)
+            except ServiceNotAvailableError:
+                continue
             if g is not None:
                 return g
         return None

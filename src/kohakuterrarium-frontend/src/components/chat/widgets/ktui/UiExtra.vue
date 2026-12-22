@@ -79,13 +79,15 @@ let instances = 0
 import { getActivePinia } from "pinia"
 import { computed, ref } from "vue"
 import { ElButton, ElMessageBox } from "element-plus"
-import katex from "katex"
+// The same file markdown math uses, so one copy is loaded.
+import katex from "katex/dist/katex.js"
 
 import { translate, useI18n } from "@/utils/i18n"
 
 import AppFrame from "../app/AppFrame.vue"
 import { copyText } from "../../../../public/chat/clipboard.js"
 import { findWidgetRenderer } from "../../../../ext/widgets.js"
+import { BUILTIN_KEY } from "../builtin.js"
 import { useKtUi } from "./context.js"
 import { toDisplay, truthy } from "./expr.js"
 import { normalizeOptions, resolve, resolveText } from "./runtime.js"
@@ -144,7 +146,10 @@ const type = computed(() => props.node.type)
 const ui = computed(() => ctx.uiState?.(props.path) || {})
 const streaming = computed(() => ctx.streaming === true)
 // The host's ``kt.app`` renderer draws the frame, so a host without app frames shows its stand-in.
-const appFrame = computed(() => findWidgetRenderer("kt.app")?.component || AppFrame)
+const appFrame = computed(() => {
+  const entry = findWidgetRenderer("kt.app")
+  return !entry || entry.key === BUILTIN_KEY ? AppFrame : entry.component
+})
 const htmlSource = computed(() => (typeof props.node.source === "string" ? props.node.source : ""))
 const fixedHeight = computed(() => num(props.node.height, null))
 const mathDisplay = computed(() => flagValue(props.node.display))

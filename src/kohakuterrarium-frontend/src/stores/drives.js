@@ -210,7 +210,7 @@ const _drivesOptions = {
      * reconciles that keep mutations visible promptly.
      */
     async reconcile() {
-      if (!this.sessionId) return
+      if (!this.sessionId) return false
       if (this._reconcileInflight) {
         this._reconcileTrailing = true
         return this._reconcileInflight
@@ -229,6 +229,7 @@ const _drivesOptions = {
       return task
     },
 
+    /** Read the records again; `false` when they were not replaced. */
     async _reconcileNow() {
       const gen = this._loadGen
       const sid = this.sessionId
@@ -236,7 +237,7 @@ const _drivesOptions = {
         const data = await drivesAPI.list(sid, this._queryFilters())
         // A load/session switch happened mid-flight — this refetch is for a
         // session that is no longer current; never let it clobber the new view.
-        if (gen !== this._loadGen || sid !== this.sessionId) return
+        if (gen !== this._loadGen || sid !== this.sessionId) return false
         const items = Array.isArray(data) ? data : data.drives || data.items || []
         const seen = new Set()
         for (const view of items) {
@@ -247,9 +248,11 @@ const _drivesOptions = {
         for (const id of [...this.order]) {
           if (!seen.has(id)) this._remove(id)
         }
+        return true
       } catch (err) {
-        if (gen !== this._loadGen || sid !== this.sessionId) return
+        if (gen !== this._loadGen || sid !== this.sessionId) return false
         this.error = errInfo(err).detail
+        return false
       }
     },
 

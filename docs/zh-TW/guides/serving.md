@@ -75,11 +75,13 @@ kt serve restart                # 先 stop 再 start
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
-~/.kohakuterrarium/run/web.json   # url、host、port、started_at、git commit、version
+~/.kohakuterrarium/run/web.json   # 程序識別、url、host、port、started_at、git commit、version
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果 PID 檔存在，但程序已不存在，`kt serve status` 會回報 `stale`。你可以手動刪除 `rm ~/.kohakuterrarium/run/web.*`，或讓 `kt serve start` 自動清理。
+如果這些檔案是已經結束的 server 留下的 (例如當機或重新開機之後)，`kt serve status` 會回報 `stale`。`kt serve start`、`stop` 與 `restart` 會清理它們。
+
+這時系統可能已經把舊的 process id 分配給別的程式。`kt serve` 會比對程序的建立時間，不會結束不是自己 server 的程式。無法判斷時，`status` 會回報 `unknown`，`stop`、`start` 與 `restart` 則不動那個程序，只印出它的 id 與手動結束它的指令。
 
 ### Dev daemon
 
@@ -128,7 +130,8 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ## 疑難排解
 
 - **`kt web` 印出 "frontend not built"。** 請先做上面的 build，或用 `kt web --dev` 並另外跑 `vite dev`。
-- **`kt serve status` 顯示 `stale`。** 通常是被 `kill -9` 後留下的 stale PID 檔。再跑一次 `kt serve start`（它會清理），或手動刪除 `~/.kohakuterrarium/run/web.*`。
+- **`kt serve status` 顯示 `stale`。** server 沒有清理就結束了 (當機、`kill -9`、重新開機)。再跑一次 `kt serve start`，它會刪除舊檔案。
+- **`kt serve status` 顯示 `unknown`。** 記錄的 process id 正在使用中，但 `kt serve` 無法判斷那是不是它的 server。照印出的訊息處理：是 server 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
 - **兩個實例在搶 port 8001。** `kt web` 會自動遞增；`kt serve` 若設定的 port 被占用則會失敗。請改用 `--port`。
 - **`kt web` 沒有自動開瀏覽器。** 它只會印出 URL，請自己打開。
 - **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行命令。

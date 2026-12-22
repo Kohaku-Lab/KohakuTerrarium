@@ -100,7 +100,11 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         return None
 
     def register(self, config: SubAgentConfig) -> None:
-        """Register a config, warning about tools that may be added later."""
+        """Make a sub-agent spawnable here and callable by the parent's model.
+
+        A config of the same name is replaced. Tools the parent lacks are
+        warned about, since they may be added later.
+        """
         missing_tools = [
             t for t in config.tools if self.parent_registry.get_tool(t) is None
         ]
@@ -112,11 +116,17 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
             )
 
         self._configs[config.name] = config
+        self.parent_registry.register_subagent(config.name, config)
         logger.debug(
             "Registered sub-agent",
             subagent_name=config.name,
             tools=config.tools,
         )
+
+    def unregister(self, name: str) -> bool:
+        """Withdraw a sub-agent; running jobs finish. Report whether it was there."""
+        self.parent_registry.unregister_subagent(name)
+        return self._configs.pop(name, None) is not None
 
     def get_config(self, name: str) -> SubAgentConfig | None:
         """Get sub-agent config by name."""

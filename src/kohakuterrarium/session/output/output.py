@@ -53,6 +53,9 @@ class SessionOutput(
     saves the conversation snapshot and agent state.
     """
 
+    # A record of the questions, not a place to answer them.
+    supports_interactive: bool = False
+
     def __init__(
         self,
         agent_name: str,

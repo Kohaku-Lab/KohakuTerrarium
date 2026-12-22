@@ -43,6 +43,9 @@ RESUME_MOUNT_TIMEOUT = 10.0
 class TUIOutput(TUIKtUiMixin, BaseOutputModule):
     """Render streamed output, activities, history, and interactive events in Textual."""
 
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
+
     def __init__(self, session_key: str | None = None, **options: Any):
         super().__init__()
         self._session_key = session_key

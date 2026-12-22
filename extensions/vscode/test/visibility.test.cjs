@@ -70,7 +70,7 @@ test('visibility interval pauses, catches up once on resume, and cleans up idemp
     let calls = 0
     const controller = createVisibilityInterval(() => calls++, 250)
 
-    assert.deepEqual(Object.keys(controller).sort(), ['isRunning', 'start', 'stop'])
+    assert.deepEqual(Object.keys(controller).sort(), ['isRunning', 'run', 'start', 'stop'])
     controller.start()
     controller.start()
     assert.equal(controller.isRunning(), true)

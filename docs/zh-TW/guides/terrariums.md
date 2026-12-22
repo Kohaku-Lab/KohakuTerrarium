@@ -54,6 +54,24 @@ terrarium:
 
 欄位參考：[reference/configuration](../reference/configuration.md)。
 
+### 生物的輸入
+
+recipe 裡的生物使用自己設定宣告的 `input`，不論是繼承來的還是自己寫的，因此
+webhook 或聊天機器人可以啟動整個團隊。讀終端機的輸入（`cli`、`tui` 或沒有宣告）
+不啟動：一個終端機無法服務整個團隊，由 `kt run` 決定誰接收你輸入的文字（見
+[CLI 參考](../reference/cli.md)的 `--mode`）。Studio 與 `kt serve` 啟動的工作階段，
+以及恢復的工作階段，不執行宣告的輸入，訊息來自連線的用戶端。
+
+如果生物自帶輸入，而你只想把牠當普通成員，就在 recipe 裡去掉這個輸入：
+
+```yaml
+creatures:
+  - name: triage
+    base_config: ./creatures/webhook_bot
+    no_inherit: [input]
+    input: { type: none }
+```
+
 ## recipe 只管圖結構
 
 recipe 描述的是 **結構**：哪些生物存在、哪些頻道存在、接哪些邊。它從不

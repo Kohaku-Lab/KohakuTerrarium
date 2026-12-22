@@ -1,6 +1,8 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
- * surface: the code editor, diagrams, graph layout or the terminal.
+ * surface (a session, the code editor, diagrams, graphs, the terminal),
+ * loads more than the first screen is allowed, or does not end its
+ * stylesheets with the utility classes, which must win over component styles.
  * Follows static imports from the entry script, so a chunk pulled in by
  * another startup chunk is found too.
  *
@@ -11,7 +13,18 @@ import { readFileSync, statSync } from "node:fs"
 import { dirname, join, posix } from "node:path"
 import { fileURLToPath } from "node:url"
 
-const LAZY = ["monaco-editor", "mermaid", "elk", "xterm", "vditor"]
+const LAZY = [
+  "monaco-editor",
+  "mermaid",
+  "elk",
+  "xterm",
+  "vditor",
+  "highlight",
+  "vue-flow",
+  "session",
+  "views",
+]
+export const MAX_STARTUP_KB = 2300
 const STATIC_IMPORT =
   /(?:^|[;}\s])(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 
@@ -40,6 +53,13 @@ export function lazyAtStartup(assets) {
   return assets.filter((file) => LAZY.some((name) => posix.basename(file).startsWith(name)))
 }
 
+/** Whether the utility classes come after every other stylesheet of the page. */
+export function utilitiesLast(dist) {
+  const html = readFileSync(join(dist, "index.html"), "utf8")
+  const sheets = [...html.matchAll(/href="\/assets\/([^"]+\.css)"/g)].map((m) => m[1])
+  return sheets.length > 0 && sheets.at(-1).startsWith("utilities-")
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const here = dirname(fileURLToPath(import.meta.url))
   const dist = process.argv[2] || join(here, "../../kohakuterrarium/web_dist")
@@ -48,6 +68,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const bytes = assets.reduce((sum, file) => sum + statSync(join(dist, file)).size, 0)
   if (wrong.length) {
     console.error(`startup loads lazy chunks:\n  ${wrong.join("\n  ")}`)
+    process.exit(1)
+  }
+  if (!utilitiesLast(dist)) {
+    console.error("index.html does not load the utilities stylesheet last")
+    process.exit(1)
+  }
+  if (bytes > MAX_STARTUP_KB * 1024) {
+    console.error(`startup loads ${Math.round(bytes / 1024)} KB, more than ${MAX_STARTUP_KB} KB`)
     process.exit(1)
   }
   console.log(`startup assets: ${assets.length} files, ${Math.round(bytes / 1024)} KB`)

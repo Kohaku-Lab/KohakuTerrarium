@@ -13,10 +13,18 @@ from kohakuterrarium.cli._config_layers import (
     load_layered_config,
 )
 from kohakuterrarium.cli.version import get_git_info, get_package_version
+from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.serving.web import run_web_server
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging
+from kohakuterrarium.utils.process_identity import (
+    Match,
+    created_at,
+    identity,
+    is_running,
+    match,
+)
 
 
 def pid_path() -> Path:
@@ -34,44 +42,14 @@ def log_path() -> Path:
     return server_run_dir() / "web.log"
 
 
+def loopback_url(url: str) -> str:
+    """A server bound to every interface is reached on this machine's loopback."""
+    return url.replace("://0.0.0.0", "://127.0.0.1").replace("://:::", "://[::1]:")
+
+
 def _utc_now_iso() -> str:
     """Return the current UTC time in ISO format."""
     return datetime.now(timezone.utc).isoformat()
-
-
-def _is_pid_alive(pid: int) -> bool:
-    """Return whether a process id is currently alive."""
-    if pid <= 0:
-        return False
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            from ctypes import wintypes
-
-            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-            STILL_ACTIVE = 259
-            handle = ctypes.windll.kernel32.OpenProcess(
-                PROCESS_QUERY_LIMITED_INFORMATION, False, pid
-            )
-            if not handle:
-                return False
-            try:
-                exit_code = wintypes.DWORD()
-                ok = ctypes.windll.kernel32.GetExitCodeProcess(
-                    handle, ctypes.byref(exit_code)
-                )
-                if not ok:
-                    return False
-                return exit_code.value == STILL_ACTIVE
-            finally:
-                ctypes.windll.kernel32.CloseHandle(handle)
-        except Exception:
-            return False
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
 
 
 def _load_state() -> dict:
@@ -103,15 +81,42 @@ def _remove_runtime_files() -> None:
 
 
 def _current_runtime() -> dict:
-    """Return saved daemon state with its current liveness."""
+    """Return saved daemon state and what its process id names now."""
     state = _load_state()
     pid = int(state.get("pid", 0) or 0)
-    alive = _is_pid_alive(pid)
+    found = _find_server(state, pid)
     return {
         "state": state,
         "pid": pid,
-        "alive": alive,
+        "found": found,
+        "alive": found is Match.SAME,
     }
+
+
+def _find_server(state: dict, pid: int) -> Match:
+    """Tell whether ``pid`` is still the server that ``state`` describes."""
+    try:
+        started_at = datetime.fromisoformat(str(state.get("started_at", "")))
+    except ValueError:
+        started_at = None
+    return match(pid, state.get("process"), started_at)
+
+
+def explain_mismatch(pid: int, found: Match) -> str:
+    """Say what became of a recorded server whose process id names something else."""
+    created = created_at(pid)
+    since = f" (started {created.astimezone():%Y-%m-%d %H:%M:%S})" if created else ""
+    if found is Match.OTHER:
+        return (
+            f"The server that was recorded has ended; its process id {pid} now belongs "
+            f"to another process{since}, which is left alone."
+        )
+    by_hand = f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
+    return (
+        f"Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
+        f"is left alone. If it is, end it with: {by_hand}\n"
+        f"If it is not, delete {state_path()}"
+    )
 
 
 def _write_started_state(
@@ -122,6 +127,7 @@ def _write_started_state(
     _save_state(
         {
             "pid": pid,
+            "process": identity(pid),
             "host": host,
             "port": port,
             "url": f"http://{host}:{port}",
@@ -198,10 +204,10 @@ def _wait_until_alive(pid: int, timeout: float = 3.0) -> bool:
     """Wait briefly for a subprocess to become observable."""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        if _is_pid_alive(pid):
+        if is_running(pid):
             return True
         time.sleep(0.1)
-    return _is_pid_alive(pid)
+    return is_running(pid)
 
 
 def _wait_until_bound(pid: int, timeout: float = 30.0) -> str:
@@ -222,12 +228,12 @@ def _wait_until_bound(pid: int, timeout: float = 30.0) -> str:
     """
     deadline = time.time() + timeout
     while time.time() < deadline:
-        if not _is_pid_alive(pid):
+        if not is_running(pid):
             return "dead"
         if _load_state().get("bound"):
             return "bound"
         time.sleep(0.1)
-    if not _is_pid_alive(pid):
+    if not is_running(pid):
         return "dead"
     if _load_state().get("bound"):
         return "bound"
@@ -313,6 +319,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
     runtime = _current_runtime()
     if runtime["alive"]:
         state = runtime["state"]
+        require_scripted_server(loopback_url(str(state.get("url", ""))))
         print("KohakuTerrarium web daemon is already running")
         if state.get("idle_exit"):
             print(
@@ -324,7 +331,12 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         print(f"  log:  {state.get('log_path', log_path())}")
         return 0
 
-    if runtime["pid"] and not runtime["alive"]:
+    if runtime["found"] is Match.UNKNOWN:
+        print(explain_mismatch(runtime["pid"], runtime["found"]))
+        return 1
+    if runtime["found"] is Match.OTHER:
+        print(explain_mismatch(runtime["pid"], runtime["found"]))
+    if runtime["pid"]:
         _remove_runtime_files()
 
     pid = _spawn_server_process(
@@ -372,7 +384,12 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
     """Stop the managed web daemon, escalating after a timeout."""
     runtime = _current_runtime()
     pid = runtime["pid"]
-    if not pid or not runtime["alive"]:
+    if runtime["found"] is Match.UNKNOWN:
+        print(explain_mismatch(pid, runtime["found"]))
+        return 1
+    if not runtime["alive"]:
+        if runtime["found"] is Match.OTHER:
+            print(explain_mismatch(pid, runtime["found"]))
         _remove_runtime_files()
         print("KohakuTerrarium web daemon is not running.")
         return 0
@@ -394,7 +411,7 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
 
     deadline = time.time() + float(args.timeout)
     while time.time() < deadline:
-        if not _is_pid_alive(pid):
+        if _find_server(runtime["state"], pid).ended:
             _remove_runtime_files()
             print(f"Stopped daemon pid {pid}.")
             return 0
@@ -407,7 +424,7 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
         pass
 
     time.sleep(0.2)
-    if not _is_pid_alive(pid):
+    if _find_server(runtime["state"], pid).ended:
         _remove_runtime_files()
         print(f"Stopped daemon pid {pid}.")
         return 0
@@ -427,8 +444,11 @@ def serve_status_cli() -> int:
         return 0
 
     if not runtime["alive"]:
-        print("KohakuTerrarium web daemon: stale state")
+        ended = runtime["found"].ended
+        print(f"KohakuTerrarium web daemon: {'stale state' if ended else 'unknown'}")
         print(f"  previous pid: {pid}")
+        if runtime["found"] is not Match.GONE:
+            print(f"  {explain_mismatch(pid, runtime['found'])}")
         if state.get("url"):
             print(f"  url:          {state['url']}")
         print(f"  log:          {state.get('log_path', log_path())}")

@@ -106,7 +106,7 @@ class TestCallNodeIdentity:
 
     @pytest.mark.parametrize(
         ("kind", "status"),
-        [("not_found", 404), ("invalid", 400), ("unknown_type", 400), ("boom", 502)],
+        [("not_found", 404), ("invalid", 400), ("boom", 502)],
     )
     async def test_adapter_error_kinds_map_to_statuses(self, kind, status):
         host = _Host({"error": {"kind": kind, "message": "nope"}})

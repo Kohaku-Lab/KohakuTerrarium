@@ -84,11 +84,11 @@ export function actorLabel(actor) {
   return identity || "—"
 }
 
-export function relativeTime(iso) {
+export function relativeTime(iso, now = Date.now()) {
   if (!iso) return ""
   const t = Date.parse(iso)
   if (Number.isNaN(t)) return ""
-  const diffMs = Date.now() - t
+  const diffMs = now - t
   const abs = Math.abs(diffMs)
   const mins = Math.round(abs / 60000)
   if (mins < 1) return "just now"

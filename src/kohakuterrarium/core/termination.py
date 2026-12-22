@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import WaitGroup, WorkClock
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.scratchpad import Scratchpad
@@ -39,7 +40,7 @@ class TerminationConfig:
 
     max_turns: int = 0
     max_tokens: int = 0
-    max_duration: float = 0
+    max_duration: float = 0  # seconds, without waits for a person's answer
     idle_timeout: float = 0
     keywords: list[str] = field(default_factory=list)
 
@@ -58,6 +59,15 @@ class TerminationChecker:
         # Agent-supplied references keep checker evaluation independent of Agent.
         self._scratchpad_ref: "Scratchpad | None" = None
         self._recent_tool_results: list[Any] = []
+        self._clock = WorkClock()
+        self._waits: WaitGroup | None = None
+
+    def attach_waits(self, waits: WaitGroup) -> None:
+        """Leave the time ``waits`` is paused out of the elapsed time."""
+        if self._waits is not None:
+            self._waits.leave(self._clock)
+        self._waits = waits
+        waits.join(self._clock)
 
     def attach_plugins(self, manager: "PluginManager | None") -> None:
         """Wire a PluginManager so plugin-supplied checkers vote."""
@@ -76,6 +86,12 @@ class TerminationChecker:
     def start(self) -> None:
         """Reset counters and begin timing a new agent run."""
         self._start_time = time.monotonic()
+        waits, self._waits = self._waits, None
+        if waits is not None:
+            waits.leave(self._clock)
+        self._clock = WorkClock()
+        if waits is not None:
+            self.attach_waits(waits)
         self._last_activity = self._start_time
         self._turn_count = 0
         self._terminated = False
@@ -110,7 +126,7 @@ class TerminationChecker:
             return True
 
         if self.config.max_duration > 0:
-            elapsed = now - self._start_time
+            elapsed = self.elapsed
             if elapsed >= self.config.max_duration:
                 self._terminated = True
                 self._reason = f"Max duration reached ({elapsed:.1f}s)"
@@ -167,7 +183,7 @@ class TerminationChecker:
 
         ctx = TerminationContext(
             turn_count=self._turn_count,
-            elapsed=now - self._start_time if self._start_time else 0.0,
+            elapsed=self.elapsed,
             idle_time=now - self._last_activity if self._last_activity else 0.0,
             last_output=last_output,
             scratchpad=self._scratchpad_ref,
@@ -214,10 +230,10 @@ class TerminationChecker:
 
     @property
     def elapsed(self) -> float:
-        """Return elapsed seconds since tracking started."""
+        """Seconds since tracking started, without waits for a person's answer."""
         if self._start_time == 0:
             return 0.0
-        return time.monotonic() - self._start_time
+        return self._clock.spent
 
     @property
     def is_active(self) -> bool:

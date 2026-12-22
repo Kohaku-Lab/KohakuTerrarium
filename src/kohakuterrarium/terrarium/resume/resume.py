@@ -548,7 +548,7 @@ async def _resume_terrarium_body(
         session=False,
         start=False,
         created_ids=created,
-        **({"io": io} if io == "headless" else {}),
+        io=io,
     )
     sid = graph.graph_id
     if llm is not None:

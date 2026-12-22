@@ -7,18 +7,20 @@ import App from "./App.vue"
 
 import { startUiExtensions } from "@/ext/loader"
 import { startMainNavigation } from "@/ext/mainNavigation"
-import OverlayWindowApp from "@/ext/OverlayWindowApp.vue"
 import { registerHud } from "@/ext/hud"
 import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlayWindows"
 import { installSharedModules } from "@/ext/shared"
 import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
 import { registerBuiltinPanels } from "@/stores/layoutPanels"
-import { useLocaleStore } from "@/stores/locale"
+import { loadPreferredLocale, useLocaleStore } from "@/stores/locale"
+import { tabKindRegistry } from "@/stores/tabKindRegistry"
 import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
-import PopoutApp from "@/components/shell/PopoutApp.vue"
+import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
+import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
+import { loadView, prefetchViews } from "@/utils/lazyView"
 import { popoutScopeFromSearch } from "@/utils/popout"
 import { returnPopoutWindow } from "@/utils/hostBridge"
 import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
@@ -72,22 +74,35 @@ router.beforeEach((to) => {
 })
 
 async function bootstrap() {
+  const overlayKey = overlayKeyFromSearch(location.search)
+  const popoutScope = popoutScopeFromSearch(location.search)
+  const secondary = Boolean(overlayKey || popoutScope)
+  registerBuiltinTabKinds()
+  // The tab this window opens on starts loading now, not once the shell is up.
+  if (!secondary) loadView(tabKindRegistry.get(restoredTabKind())?.component).catch(() => {})
   // Bounded wait: prefs from the backend are nice-to-have at first
   // paint (theme/zoom without flash), but a slow or dead backend
   // must never block app mount. The fetch keeps running past the
   // timeout and fills the cache when it lands.
-  await ensureUIPrefsLoaded({ timeoutMs: 2500 })
+  const prefs = ensureUIPrefsLoaded({ timeoutMs: 2500 })
+  const [root] = await Promise.all([
+    overlayKey
+      ? import("@/ext/OverlayWindowApp.vue")
+      : popoutScope
+        ? import("@/components/shell/PopoutApp.vue")
+        : { default: App },
+    prefs,
+    loadPreferredLocale(),
+  ])
+  // The preferences may name another language than this browser remembered.
+  await loadPreferredLocale()
   initializeAttentionPrefs()
 
   const pinia = createPinia()
-  const overlayKey = overlayKeyFromSearch(location.search)
-  const popoutScope = popoutScopeFromSearch(location.search)
-  const secondary = Boolean(overlayKey || popoutScope)
-  const app = overlayKey
-    ? createApp(OverlayWindowApp, { overlayKey })
-    : popoutScope
-      ? createApp(PopoutApp, { scope: popoutScope })
-      : createApp(App)
+  const app = createApp(
+    root.default,
+    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : undefined,
+  )
 
   app.use(pinia)
   app.use(router)
@@ -119,6 +134,7 @@ async function bootstrap() {
   if (!secondary) {
     startMainNavigation()
     startOverlayWindows()
+    prefetchViews()
   }
 }
 

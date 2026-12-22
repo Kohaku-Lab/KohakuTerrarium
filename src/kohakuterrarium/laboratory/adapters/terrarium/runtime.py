@@ -146,7 +146,9 @@ class TerrariumRuntimeAdapter:
             if start:
                 await self._engine.start(creature.creature_id)
         except BaseException:
-            self._session_attacher.detach(creature.creature_id)
+            graph = self._engine._topology.graphs.get(creature.graph_id)
+            if graph is not None and graph.creature_ids == {creature.creature_id}:
+                self._session_attacher.discard_graph(creature.graph_id)
             if creature.creature_id in self._engine:
                 await self._engine.remove_creature(creature.creature_id, split=False)
             names = [record_key(creature)]
@@ -321,6 +323,7 @@ class TerrariumRuntimeAdapter:
                     strict=bool(msg.body.get("strict", True)),
                     start=bool(msg.body.get("start", True)),
                     session=True if persist else False,
+                    io="none",
                 )
                 creatures = [
                     pack_creature_info(creature_to_info(creature))
@@ -387,9 +390,6 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 # Validate routing before mutation so inner failures cannot trigger a retry.
                 self._require_hosted(cid)
-                # Detach event forwarding before removal while retaining resumable storage.
-                if self._session_attacher is not None:
-                    self._session_attacher.detach(cid)
                 await self._engine.remove_creature(cid)
                 return {}
 

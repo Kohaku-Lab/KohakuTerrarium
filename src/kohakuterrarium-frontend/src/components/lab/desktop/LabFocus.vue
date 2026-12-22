@@ -20,7 +20,7 @@
 
 <script setup>
 import { statusStyle } from "@/components/graph/graphTheme"
-import GraphSurface from "@/components/graph/GraphSurface.vue"
+import { GraphSurface } from "@/components/graph/lazyGraphSurface"
 import { useI18n } from "@/utils/i18n"
 
 /** Inside one session, in place of the bench: the other running sessions as a chip strip, then that session's live graph. */

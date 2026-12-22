@@ -152,7 +152,8 @@ Runtime extension (each refreshes the live system prompt):
 - `agent.add_tool(tool, origin=None)`: registry + executor + prompt in one call; idempotent on `tool_name` (a re-add replaces the tool and its origin). `origin` is a `ToolOrigin` and defaults to `runtime`.
 - `agent.set_tool_enabled(name, enabled) -> bool`: turn a tool off or on for this agent (hidden from the model, refused when called, saved with the session); returns whether the state changed. An unregistered name raises `NotFoundError`. Read with `agent.is_tool_enabled(name)` and `agent.disabled_tools`.
 - `await agent.add_plugin(plugin, *, enabled=True)`: fires the plugin's `on_load` even when added after `start()`.
-- `agent.add_subagent(config)`: register a `SubAgentConfig`.
+- `agent.add_subagent(config)`: register a `SubAgentConfig`; the model can call it from the next turn. A config of the same name is replaced.
+- `agent.remove_subagent(name) -> bool`: withdraw a sub-agent; its running jobs finish. Returns whether it was registered.
 - `agent.refresh_system_prompt()`: recompute the aggregated prompt by hand.
 
 Other runtime controls:
@@ -273,6 +274,7 @@ Semantics worth knowing:
   `result.status` yourself.
 - `timeout=` actually **interrupts** the turn (the controller loop is
   cancelled and unwound); it does not abandon a still-burning turn.
+  Time spent on a question somebody can answer does not count.
 - `run_stream` never raises mid-iteration: errors surface as
   `Activity(kind="processing_error")` and in the final
   `TurnEnded(result)`.
@@ -314,7 +316,7 @@ Construction:
 
 Creature CRUD:
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io="config", strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`: path / `@pkg/...` ref, `AgentConfig`, `CreatureConfig`,
     or a pre-built `Creature` (build-time kwargs raise on a pre-built one).
   - `session`: persistence control: a path mints a store at exactly
@@ -324,8 +326,10 @@ Creature CRUD:
     graph's existing store / nothing).
   - `is_privileged`: grants the `group_*` graph-mutation tool surface
     (elevate-only; never demotes a pre-built creature).
-  - `llm` / `io` / `strict` / `tools` / `plugins`: same contract as
-    `Agent.build`.
+  - `io`: by default `"config"` (the declared input and output run) for a path
+    or an `AgentConfig`, and `"none"` for a `CreatureConfig`, which then uses its
+    declared input only with `io="config"`.
+  - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
   - `name`: spawn-time display-name override.
 - `await engine.remove_creature(creature)`: stop + remove; may auto-split the graph.
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
@@ -352,7 +356,9 @@ listener receives every send):
 
 Recipes and resume-into:
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None) -> GraphTopology`:
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`:
+  `io` is `"config"` (each creature's declared input runs, except one that
+  reads the terminal), `"none"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:

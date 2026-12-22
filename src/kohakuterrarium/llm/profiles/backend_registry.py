@@ -21,6 +21,7 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.llm.scripted_model import scripted_models
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.slots import iter_package_llm_backend_entries
 from kohakuterrarium.packages.walk import packages_fingerprint
@@ -292,7 +293,13 @@ def _import_class(
 
 
 def bound_backend(backend_type: str) -> PackageBackendDescriptor | None:
-    """The descriptor when ``backend_type`` is bound to a creature class, else ``None``."""
+    """The descriptor when ``backend_type`` is bound to a creature class, else ``None``.
+
+    While scripted models are required no backend is bound, so no external
+    agent starts.
+    """
+    if scripted_models():
+        return None
     try:
         descriptor = package_backend(backend_type)
     except ConfigError:
@@ -313,7 +320,7 @@ def locked_backends() -> dict[str, PackageBackendDescriptor]:
 
 def any_bound_backend() -> bool:
     """Whether any installed package binds a backend to a creature class."""
-    return any(d.is_bound for d in _scan()[0].values())
+    return not scripted_models() and any(d.is_bound for d in _scan()[0].values())
 
 
 def ensure_unbound(backend_type: str, purpose: str = "a model") -> None:

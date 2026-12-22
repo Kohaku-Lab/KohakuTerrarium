@@ -153,6 +153,7 @@ agent.add_subagent(subagent_cfg)
 `io=` 決定設定裡的 I/O 啟動多少：`"config"` (依宣告)、
 `"none"` (停用輸入)、`"headless"` (停用輸入且靜音預設輸出；
 批次任務的預設，N 個並行 agent 才不會在你的 console 上交錯輸出)。
+在 recipe 裡，`"config"` 不啟動讀終端機的輸入。
 
 ## 引擎：`Terrarium`
 
