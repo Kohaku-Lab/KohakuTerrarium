@@ -38,9 +38,9 @@ from kohakuterrarium.terrarium.session.merge_keys import (
 from kohakuterrarium.terrarium.session.precopy import (
     PreparedCopies,
     same_file,
+    split_paths_for,
     store_path_for,
 )
-from kohakuterrarium.terrarium.session.observers import announce_store
 from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
@@ -495,8 +495,6 @@ def apply_merge(
     except BaseException:
         prepared.abandon()
         raise
-    if engine._session_stores.get(keep_gid) is kept:
-        announce_store(engine, keep_gid)
     engine._session_stores[keep_gid] = kept
     for gid in drop_gids:
         engine._session_stores.pop(gid, None)
@@ -536,7 +534,7 @@ def apply_split(
     owned = getattr(engine, "_owned_sessions", None)
     parent_owned = owned is not None and parent_gid in owned
     _flush_graph_outputs(engine, [parent])
-    new_paths = [store_path_for(engine, gid) for gid in delta.new_graph_ids]
+    new_paths = split_paths_for(engine, parent, delta.new_graph_ids)
     if any(p is None for p in new_paths):
         # No session_dir — keep the parent on the largest new graph
         # (the kept one, which by topology convention is

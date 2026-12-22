@@ -243,14 +243,15 @@ def prepare_raw_prefix_for_target(
         metadata = raw_message.get("metadata")
         if isinstance(metadata, dict):
             message.metadata = deepcopy(metadata)
-    if not any(message.role == "system" for message in persisted_messages):
+    current_system = [
+        deepcopy(message)
+        for message in current_conversation.get_messages()
+        if message.role == "system"
+    ]
+    if current_system:
         persisted_messages = [
-            *(
-                deepcopy(message)
-                for message in current_conversation.get_messages()
-                if message.role == "system"
-            ),
-            *persisted_messages,
+            *current_system,
+            *(message for message in persisted_messages if message.role != "system"),
         ]
     conversation = Conversation(current_conversation.config)
     for message in persisted_messages:

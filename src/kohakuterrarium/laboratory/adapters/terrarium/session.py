@@ -24,7 +24,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
-from kohakuterrarium.terrarium.session.observers import announce_store
+from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.resume.workspace import (
     preflight_session_workspaces,
@@ -214,7 +214,9 @@ class TerrariumSessionAdapter:
         if not session_id or not owner:
             raise ValueError("session_id and owner are required")
         owners = add_owners(self._resolve_store(session_id), [owner])
-        announce_store(self._engine, session_id)
+        stores = self._engine._session_stores
+        if isinstance(stores, ObservingSessionStores):
+            stores.announce_save(session_id)
         return {"ok": True, "owners": owners}
 
     async def _op_unload(self, body: dict[str, Any]) -> dict[str, Any]:

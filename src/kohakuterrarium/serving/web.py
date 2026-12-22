@@ -249,6 +249,14 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     return lines
 
 
+def server_address_lines(app, host: str, port: int) -> list[str]:
+    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it."""
+    auth = app.state.auth_config
+    return _address_lines(
+        host, port, auth.host_token_enabled or auth.multi_user == "required"
+    )
+
+
 def run_web_server(
     host: str = "127.0.0.1",
     port: int = 8001,
@@ -329,10 +337,7 @@ def run_web_server(
         logger.error("Port allocation failed", error=str(e))
         sys.exit(1)
 
-    auth = app.state.auth_config
-    url, *notes = _address_lines(
-        host, port, auth.host_token_enabled or auth.multi_user == "required"
-    )
+    url, *notes = server_address_lines(app, host, port)
     _publish_actual_port(state_path, host, port, notes)
 
     if dev:

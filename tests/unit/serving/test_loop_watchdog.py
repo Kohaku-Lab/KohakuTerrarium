@@ -1,13 +1,14 @@
 """Unit tests for :mod:`kohakuterrarium.serving.loop_watchdog`.
 
-A planted stall holds the loop until the watchdog has logged it, so no test
-depends on how fast the machine is.
+A planted stall holds the loop until the watchdog has logged it. Tests that plant
+a finished stall use a threshold of ``WAIT``, so the machine adds none of its own.
 """
 
 import asyncio
 import gc
 import logging
 import threading
+import time
 
 import pytest
 
@@ -66,6 +67,16 @@ async def watch():
     yield start
     for watchdog in started:
         watchdog.stop()
+    for watcher in _watchers():
+        await asyncio.to_thread(watcher.join, WAIT)
+
+
+async def _until(condition):
+    """Let the loop run until ``condition`` holds."""
+    deadline = time.monotonic() + WAIT
+    while not condition():
+        assert time.monotonic() < deadline, "the watchdog did not get there"
+        await asyncio.sleep(0.005)
 
 
 def _tool_that_blocks(records, api_key, count=1):
@@ -112,35 +123,53 @@ class TestLoopWatchdog:
     async def test_stalls_soon_after_a_logged_one_are_only_counted(
         self, watch, records
     ):
-        watchdog = watch(log_every=3600)
-        await asyncio.sleep(0)
-        _tool_that_blocks(records, "k")
-        await asyncio.to_thread(records.wait_for, OVER)
+        watchdog = watch(threshold=WAIT, log_every=3600)
+        watchdog._missed = 5.0
+        await asyncio.to_thread(records.wait_for, MISSED)
         for count in (1, 2):
             watchdog._missed = 5.0
-            while watchdog._unlogged < count:
-                await asyncio.sleep(0.005)
-        assert len(records.seen) == 2
+            await _until(lambda: watchdog._unlogged == count)
+        assert len(records.seen) == 1
         watchdog._next_log = 0.0
-        watchdog._missed = 5.0
-        record = await asyncio.to_thread(records.wait_for, MISSED)
-        assert (record.stalled_ms, record.stalls_not_logged) == (5000, 2)
+        watchdog._missed = 6.0
+        record = await asyncio.to_thread(records.wait_for, MISSED, 2)
+        assert (record.stalled_ms, record.stalls_not_logged) == (6000, 2)
         assert watchdog._unlogged == 0
+
+    async def test_a_stall_that_ends_while_another_is_being_logged_is_kept(
+        self, watch, records, monkeypatch
+    ):
+        watchdog = watch()
+        warn = loop_watchdog.logger.warning
+
+        def slow_warning(message, **fields):
+            warn(message, **fields)
+            if message == OVER and not records.named(MISSED):
+                watchdog._missed = 7.0
+
+        monkeypatch.setattr(loop_watchdog.logger, "warning", slow_warning)
+        await asyncio.sleep(0)
+        _tool_that_blocks(records, "k")
+        await _until(
+            lambda: any(getattr(r, "stalled_ms", 0) == 7000 for r in records.seen)
+        )
 
     async def test_a_stall_that_held_the_watching_thread_names_busy_threads(
         self, watch, records
     ):
         """Code that keeps the interpreter lock also keeps the watcher from running."""
-        watchdog = watch()
-        stop = threading.Event()
+        watchdog = watch(threshold=WAIT)
+        running, stop = threading.Event(), threading.Event()
 
         def crunch():
+            running.set()
             while not stop.is_set():
                 sum(range(50))
 
         thread = threading.Thread(target=crunch, name="cruncher")
         thread.start()
         try:
+            await asyncio.to_thread(running.wait, WAIT)
             watchdog._missed = 1.5
             record = await asyncio.to_thread(records.wait_for, MISSED)
         finally:

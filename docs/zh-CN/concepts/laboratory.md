@@ -238,6 +238,8 @@ KohakuVault 的 SQLite 文件），就在托管它的那个工作节点上。
 3. 把每一个事件作为一条 `terrarium.session.sync` 命名空间下
    的 APP 消息（snapshot 用 type `meta`，每次 append 用 type
    `event`）发送给主机。
+4. 每次图检查点之后，发送有变化的 `meta` 键，这样之后加入的成
+   员和频道在 resume 时也会回来。
 
 主机运行一个 **`SessionMirrorWriter`**，接收这些消息并把它们
 写入它自己 session 目录下的一个 **mirror store**
@@ -253,11 +255,19 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 
 - Tee 使用一个每 session 一份的 outbound asyncio 队列。事件按
   append 顺序投递到主机。如果链接掉了，pump 会有界回退重试，
-  事件被缓冲，不会丢失。
+  事件被缓冲，不会丢失。队列放不下的事件会从工作节点的文件里
+  读出，并先于更新的事件发送。
+- 工作节点上的图合并或拆分时，tee 会先发送新 session 文件里有
+  而镜像里没有的内容，所以每个结果图的镜像都有完整历史。
 - 镜像写入器会先 apply meta 键（这样 `config_path` /
   `config_snapshot` 会先于任何事件落地），再随到达顺序追加事
   件。每个 key 的写入是独立的：单个失败的 key 不会中止其他
   写入。
+- 从镜像目录之外的已保存文件 resume 的 session，会继续镜像到同
+  一个文件。`mirror/continued.json` 记录了这些文件，所以主机重启
+  之后也是如此。
+- 启动失败、工作节点删除了新的 session 文件时，它会请主机也删除
+  对应的镜像。
 - 主机的镜像文件是 best-effort 的。工作节点本地文件始终是
   resume 的真理来源。
 

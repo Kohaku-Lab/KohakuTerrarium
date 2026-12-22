@@ -31,6 +31,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestSerialLock -n 0
 `pytest` is configured in `pyproject.toml` with `asyncio_mode = "auto"`
 (no `@pytest.mark.asyncio` needed) and a per-test timeout.
 
+On Windows a test over its time limit ends its whole process. Under xdist the
+failure then reads `Timed out after 60 s: <test>` with the place where every
+thread waited; `worker 'gwN' crashed` means that the process ended for another
+reason.
+
 ### Parallel runs
 
 Every run is parallel through pytest-xdist (`addopts = "-n auto --dist
@@ -55,6 +60,10 @@ What keeps tests independent across workers:
   the Chromium probe tests in `tests/unit/browser/test_hidden.py`),
   and the whole e2e tier (`e2e`, added automatically). Everything else is
   distributed per test.
+- On Windows every event loop uses two of the machine's 16,000 temporary TCP
+  ports. `tests/helpers/windows_runs.py` closes them so that they are free at
+  once; otherwise several runs together use them all up, and a new loop waits
+  for ever.
 - "The event loop was not blocked" is witnessed by
   `tests/helpers/loop_witness.py` (the loop runs a callback while the
   operation is in flight), never by wall-clock gaps. Ordering and

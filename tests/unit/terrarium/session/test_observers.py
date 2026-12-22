@@ -3,7 +3,6 @@
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.session.observers import (
     ObservingSessionStores,
-    announce_store,
     observe_session_stores,
 )
 
@@ -47,6 +46,3 @@ async def test_observe_wraps_an_engine_once_and_keeps_its_stores():
     assert len(first._listeners) == 2
     engine._session_stores["new"] = object()
     assert (heard_a, heard_b) == (["new"], ["new"])
-    announce_store(engine, "existing")
-    announce_store(engine, "unknown")
-    assert (heard_a, heard_b) == (["new", "existing"], ["new", "existing"])

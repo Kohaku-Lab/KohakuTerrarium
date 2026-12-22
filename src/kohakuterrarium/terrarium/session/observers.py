@@ -3,8 +3,8 @@
 ``engine._session_stores`` is replaced by :class:`ObservingSessionStores`,
 which calls each listener ``(graph_id, store)`` whenever a graph gets a store
 it did not hold before or a different store than it held (graph merges and
-splits re-key stores this way), or when a merge changed the metadata of the store
-it keeps (:func:`announce_store`). Higher tiers (the Lab worker, Studio's
+splits re-key stores this way). ``saved`` listeners are called the same way
+after each graph checkpoint. Higher tiers (the Lab worker, Studio's
 live-session list) subscribe without the engine knowing about them.
 """
 
@@ -23,34 +23,32 @@ class ObservingSessionStores(dict):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._listeners: list[StoreListener] = []
+        self._save_listeners: list[StoreListener] = []
 
     def __setitem__(self, key, value) -> None:
         changed = self.get(key) is not value
         super().__setitem__(key, value)
         if changed:
-            self.announce(key)
+            self._call(self._listeners, key, value)
 
-    def announce(self, key) -> None:
-        """Call every listener for the store of graph ``key``."""
-        value = self[key]
-        for listener in list(self._listeners):
+    def announce_save(self, key: str) -> None:
+        """Tell the ``saved`` listeners that the graph was checkpointed."""
+        if key in self:
+            self._call(self._save_listeners, key, self[key])
+
+    @staticmethod
+    def _call(listeners: list[StoreListener], key: str, value: Any) -> None:
+        for listener in list(listeners):
             try:
                 listener(key, value)
             except Exception:  # noqa: BLE001 - one listener must not break registration
                 logger.exception("session-store listener failed for %r", key)
 
 
-def announce_store(engine: Any, graph_id: str) -> None:
-    """Tell listeners that a graph keeps its store but the metadata changed."""
-    stores = getattr(engine, "_session_stores", None)
-    if isinstance(stores, ObservingSessionStores) and graph_id in stores:
-        stores.announce(graph_id)
-
-
 def observe_session_stores(
-    engine: Any, listener: StoreListener
+    engine: Any, listener: StoreListener, *, saved: StoreListener | None = None
 ) -> ObservingSessionStores:
-    """Subscribe ``listener`` to ``engine``'s stores; idempotent per listener."""
+    """Subscribe the listeners to ``engine``'s stores; idempotent per listener."""
     existing = getattr(engine, "_session_stores", None)
     if isinstance(existing, ObservingSessionStores):
         observing = existing
@@ -59,4 +57,6 @@ def observe_session_stores(
         engine._session_stores = observing
     if listener not in observing._listeners:
         observing._listeners.append(listener)
+    if saved is not None and saved not in observing._save_listeners:
+        observing._save_listeners.append(saved)
     return observing
