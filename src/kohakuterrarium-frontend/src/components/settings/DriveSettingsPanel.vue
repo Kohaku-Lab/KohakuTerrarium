@@ -164,16 +164,18 @@
       </div>
 
       <!-- Footer actions -->
-      <div class="card flex items-center gap-2 sticky bottom-0 px-3 py-2">
+      <div class="card flex flex-wrap items-center justify-end gap-2 sticky bottom-0 px-3 py-2" data-test="drive-settings-actions">
         <span v-if="store.dirty" class="text-[11px] text-amber-shadow dark:text-amber-light flex items-center gap-1"> <span class="w-1.5 h-1.5 rounded-full bg-amber" /> {{ t("settings.drive.unsavedChanges") }} </span>
         <span v-else class="text-[11px] text-warm-400">
           {{ t("settings.drive.saved") }} <span class="font-mono">rev {{ shortRev(store.savedRevision) }}</span>
         </span>
         <span class="flex-1" />
-        <el-button size="small" :disabled="!store.dirty || store.validating" :loading="store.validating" @click="onValidate">{{ t("settings.drive.validate") }}</el-button>
-        <el-button size="small" :disabled="!store.dirty" text @click="store.reset()">{{ t("settings.drive.discard") }}</el-button>
-        <el-button size="small" type="primary" :disabled="!store.canSave || store.saving" :loading="store.saving" @click="onSave">{{ t("settings.drive.save") }}</el-button>
-        <el-button size="small" type="success" plain :disabled="store.applying" :loading="store.applying" :title="store.dirty ? t('settings.drive.saveFirstTitle') : ''" @click="onApply">{{ t("settings.drive.apply") }}</el-button>
+        <div class="flex flex-wrap justify-end gap-2 [&>.el-button]:!ml-0">
+          <el-button size="small" :disabled="!store.dirty || store.validating" :loading="store.validating" @click="onValidate">{{ t("settings.drive.validate") }}</el-button>
+          <el-button size="small" :disabled="!store.dirty" text @click="store.reset()">{{ t("settings.drive.discard") }}</el-button>
+          <el-button size="small" type="primary" :disabled="!store.canSave || store.saving" :loading="store.saving" @click="onSave">{{ t("settings.drive.save") }}</el-button>
+          <el-button size="small" type="success" plain :disabled="store.applying" :loading="store.applying" :title="store.dirty ? t('settings.drive.saveFirstTitle') : ''" @click="onApply">{{ t("settings.drive.apply") }}</el-button>
+        </div>
       </div>
     </template>
   </div>
