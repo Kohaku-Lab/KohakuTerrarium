@@ -409,7 +409,7 @@ async def attach_for_recipe(
 def _graph_names(engine: "Terrarium", graph_id: str) -> list[str]:
     return [
         record_key(engine.get_creature(cid))
-        for cid in sorted(engine.get_graph(graph_id).creature_ids)
+        for cid in engine.get_graph(graph_id).creature_ids
         if cid in engine._creatures
     ]
 
