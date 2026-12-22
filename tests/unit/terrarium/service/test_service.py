@@ -14,6 +14,7 @@ import threading
 import pytest
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -150,6 +151,37 @@ class TestReadOperations:
                 result = await executor.wait_for(job_id, timeout=2)
             assert result.output == "finished"
             assert await service.list_jobs(creature.creature_id) == []
+
+    async def test_list_jobs_names_a_running_subagent_once(self, tmp_path):
+        class GatedLLM(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                entered.set()
+                await release.wait()
+                yield "seen"
+
+        entered, release = asyncio.Event(), asyncio.Event()
+        config = tmp_path / "config.yaml"
+        config.write_text("name: jobs\ninput: {type: none}\noutput: {type: none}\n")
+        async with Terrarium() as engine:
+            creature = await engine.add_creature(
+                str(config), llm=GatedLLM(), session=False, io="headless"
+            )
+            creature.agent.add_subagent(
+                SubAgentConfig(name="viewer", description="Looks.", tools=[])
+            )
+            manager = creature.agent.subagent_manager
+            job_id = await manager.spawn("viewer", "look")
+            try:
+                await asyncio.wait_for(entered.wait(), timeout=5)
+                jobs = await LocalTerrariumService(engine).list_jobs(
+                    creature.creature_id
+                )
+                assert [(j["job_id"], j["job_type"]) for j in jobs] == [
+                    (job_id, "subagent")
+                ]
+            finally:
+                release.set()
+                await manager.wait_for(job_id, timeout=5)
 
     async def test_node_id_default(self):
         svc = await _make_empty_service()

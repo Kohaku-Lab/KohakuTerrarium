@@ -39,7 +39,7 @@ def find_creature(service: "TerrariumService", session_id: str, name_or_id: str)
     frontend often sends display names (``alice``, ``root``) because
     those are what users + tab labels see.  This helper tries the
     engine's exact-id lookup first, then matches ``creature.name`` within the
-    given session, then a name the creature had earlier, and finally — when the
+    given session, then a name or id the creature had earlier, and finally — when the
     caller asks for the literal string ``"root"`` — falls back to the
     creature flagged ``is_privileged=True`` in the target session.
 
@@ -84,6 +84,12 @@ def find_creature(service: "TerrariumService", session_id: str, name_or_id: str)
     # A client that has not seen a rename still addresses the earlier name.
     if len(earlier) == 1:
         return earlier[0]
+    # An id of an earlier run means a creature only within its own session.
+    if not earlier and session_id != "_":
+        members = [c for c in engine.list_creatures() if c.creature_id in candidates]
+        had = [c for c in members if name_or_id in getattr(c, "former_ids", ())]
+        if len(had) == 1:
+            return had[0]
 
     # The UI uses ``root`` as a stable alias. If several privileged creatures
     # share a graph, prefer the conventional ID, then the display name, then ID order.

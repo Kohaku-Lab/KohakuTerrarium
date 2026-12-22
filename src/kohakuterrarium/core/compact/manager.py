@@ -2,7 +2,6 @@
 
 import asyncio
 import time
-from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +13,8 @@ from kohakuterrarium.core.compact.branch import (
     persist_compacted_async,
 )
 from kohakuterrarium.core.compact.splice import (
+    CompactPlan,
+    detached_copies,
     latest_user_index,
     select_compact_boundary,
     splice_conversation,
@@ -33,6 +34,7 @@ from kohakuterrarium.core.jobs.single_flight import (
 )
 from kohakuterrarium.core.token_ledger import reset_context_tokens
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.utils.async_utils import let_loop_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -138,17 +140,22 @@ class CompactManager:
         """
         limit = self.config.max_tokens
         host = self._controller
-        if not self.config.enabled or host is None or request_tokens(host) <= limit:
+        if not self.config.enabled or host is None:
+            return
+        size = request_tokens(host)
+        if size <= limit:
             return
         # Summarizing cannot help a context whose fixed part alone is too large.
         if mandatory_tokens(host) > limit or time.monotonic() < self._next_fit_attempt:
             return
+        await let_loop_run()
         if self.is_compacting:
             await self.wait_for_current()
-            if request_tokens(host) <= limit:
+            size = request_tokens(host)
+            if size <= limit:
                 return
         # Usage of an earlier request says nothing about a history edited since.
-        self._fit_tokens = request_tokens(host)
+        self._fit_tokens = size
         try:
             if self.trigger_compact():
                 await self.wait_for_current()
@@ -209,7 +216,8 @@ class CompactManager:
         # for the early-return path; we check here too so we can emit a
         # clean ``compact_skipped`` without flipping the compacting flag
         # or misleadingly showing a "compacting..." banner.
-        messages = self._controller.conversation.get_messages()
+        conversation = self._controller.conversation
+        messages = conversation.get_messages()
         boundary = self._compact_boundary(messages)
         if boundary <= 1:
             if self._output_router:
@@ -284,7 +292,9 @@ class CompactManager:
             )
 
         self._last_skip_reason = ""
-        self._compact_task = asyncio.create_task(self._run_compact(lease))
+        self._compact_task = asyncio.create_task(
+            self._run_compact(lease, CompactPlan(conversation, messages, boundary))
+        )
         self._compact_task.add_done_callback(
             lambda task: self._finalize_cancelled_task(task, lease)
         )
@@ -324,7 +334,9 @@ class CompactManager:
             if self._compact_task is task:
                 self._compact_task = None
 
-    async def _run_compact(self, lease: SingleFlightLease | None = None) -> None:
+    async def _run_compact(
+        self, lease: SingleFlightLease | None = None, plan: CompactPlan | None = None
+    ) -> None:
         """Background compaction task."""
         if lease is None:
             lease = self._dispatch.try_acquire()
@@ -339,10 +351,15 @@ class CompactManager:
         abort_reason = "aborted"
         self._splicing = False
         try:
+            await let_loop_run()
             conversation = self._controller.conversation
             messages = conversation.get_messages()
 
-            boundary = self._compact_boundary(messages)
+            boundary = (
+                plan.boundary
+                if plan is not None and plan.holds(conversation, messages)
+                else self._compact_boundary(messages)
+            )
             preferred_boundary = select_compact_boundary(
                 messages, self.config.keep_recent_turns
             )
@@ -372,10 +389,7 @@ class CompactManager:
                 return
 
             # What the summary covers is fixed here, while the turn goes on.
-            captured = deepcopy(compact_messages)
-            metadata = await self._capture_metadata(
-                compact_messages, captured, live_turn_count
-            )
+            captured, metadata = await self._capture(compact_messages, live_turn_count)
             text = await asyncio.to_thread(summary_input, captured)
             source_path = (
                 {tuple(pair) for pair in metadata["compact_source_path"]}
@@ -576,16 +590,15 @@ class CompactManager:
                 self._active_lease = None
                 self._compact_task = None
 
-    async def _capture_metadata(
-        self, messages: list, captured: list, live_turn_count: int
-    ) -> dict:
-        """Capture the event coverage of ``captured``, the copies of ``messages``.
+    async def _capture(self, messages: list, live_turn_count: int) -> tuple[list, dict]:
+        """Detached copies of ``messages`` and the event coverage of those copies.
 
         A store replaced meanwhile numbers the events differently, in the live
         messages too, so the capture repeats from those against the new one.
         """
         while True:
             store = self._session_store
+            captured = await detached_copies(messages)
             try:
                 metadata = await capture_compact_metadata(
                     store,
@@ -601,8 +614,7 @@ class CompactManager:
             else:
                 if store is self._session_store:
                     self._pending_metadata = metadata
-                    return metadata
-            captured = deepcopy(messages)
+                    return captured, metadata
 
     def _compact_boundary(self, messages: list) -> int:
         usage = getattr(self._controller, "_last_usage", {}) or {}

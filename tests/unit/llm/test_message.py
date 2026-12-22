@@ -573,6 +573,24 @@ class TestDeepCopy:
         assert message.unlisted == [1]
         assert copied.metadata["a"] is copied.metadata["b"]
 
+    def test_a_value_that_holds_itself_is_copied(self):
+        loop: dict = {"items": []}
+        loop["items"].append(loop)
+        copied = deepcopy(Message(role="user", content="hi", metadata=loop)).metadata
+        assert copied is not loop
+        assert copied["items"][0] is copied
+
+    def test_other_kinds_of_values_are_detached(self):
+        class Tagged(dict):
+            pass
+
+        kept = {"tagged": Tagged(ids=[1]), "pair": ([1], "x")}
+        copied = deepcopy(Message(role="user", content="hi", metadata=kept)).metadata
+        assert type(copied["tagged"]) is Tagged
+        copied["tagged"]["ids"].append(2)
+        copied["pair"][0].append(2)
+        assert kept == {"tagged": {"ids": [1]}, "pair": ([1], "x")}
+
     def test_a_message_listed_twice_is_copied_once(self):
         message = UserMessage(content="hi")
         first, second = deepcopy([message, message])

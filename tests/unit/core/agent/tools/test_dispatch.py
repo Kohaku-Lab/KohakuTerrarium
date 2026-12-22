@@ -1449,7 +1449,7 @@ class TestStartToolAsync:
         agent.executor = Executor()
         evt = ToolCallEvent(name="ghost", args={}, raw="")
         job_id, task, is_direct = await agent._start_tool_async(evt)
-        assert job_id == "error_ghost"
+        assert job_id.startswith("ghost_")
         assert is_direct is True
         result = await task
         assert result.error

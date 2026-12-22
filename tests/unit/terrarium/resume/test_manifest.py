@@ -9,7 +9,11 @@ import pytest
 from kohakuterrarium.core.config.load import AgentConfig, build_agent_config
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.errors import GraphManifestError, SessionNotResumableError
+from kohakuterrarium.errors import (
+    GraphManifestError,
+    SessionLockedError,
+    SessionNotResumableError,
+)
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.resume import resume as resume_mod
@@ -223,7 +227,7 @@ class TestManifestResume:
         finally:
             await engine.shutdown()
 
-    async def test_manifest_ids_are_reserved_before_restore_io(
+    async def test_one_file_is_never_restored_twice_at_the_same_time(
         self, monkeypatch, tmp_path
     ):
         manifest_data = _manifest()
@@ -255,7 +259,8 @@ class TestManifestResume:
             )
         )
         await first_started.wait()
-        with pytest.raises(ValueError, match="already exists"):
+        assert engine._recipe_identities._reserved == {"alice_id"}
+        with pytest.raises(SessionLockedError, match="open in this process"):
             await manifest_resume_mod.resume_manifest_into_engine(
                 engine,
                 path,

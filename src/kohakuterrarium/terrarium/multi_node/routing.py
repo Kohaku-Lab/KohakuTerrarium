@@ -170,6 +170,19 @@ def _note_unanswered(
     service._unanswered[node_id] = str(exc) or type(exc).__name__
 
 
+async def ids_elsewhere(service: object, node_id: str) -> set[str]:
+    """Creature ids in use on connected nodes other than ``node_id``.
+
+    A node that does not answer counts with what it reported last.
+    """
+    cache = getattr(service, "_creature_name_cache", None)
+    if cache is None:
+        return set()
+    await service.list_creatures()
+    found = (entry for entries in cache.values() for entry in entries)
+    return {creature_id for _graph, node, creature_id in found if node != node_id}
+
+
 async def resolve_home(
     service: "MultiNodeTerrariumService", creature_id: str
 ) -> str | None:

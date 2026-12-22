@@ -440,6 +440,18 @@ class TestGraphManifest:
             parse_manifest(_raw_manifest(creatures=[row]))
         assert raised.value.field == "creatures[0].config_snapshot"
 
+    def test_former_ids_are_optional_and_round_trip(self):
+        plain = manifest_to_dict(parse_manifest(_raw_manifest()))
+        assert "former_ids" not in plain["creatures"][0]
+        row = {**_creature_row(), "former_ids": ["a", "b"]}
+        parsed = parse_manifest(_raw_manifest(creatures=[row], listen=[], send=[]))
+        assert parsed.creatures[0].former_ids == ("a", "b")
+        assert manifest_to_dict(parsed)["creatures"][0]["former_ids"] == ["a", "b"]
+        for wrong in ("a", [3], [""]):
+            with pytest.raises(GraphManifestError) as raised:
+                parse_manifest(_raw_manifest(creatures=[{**row, "former_ids": wrong}]))
+            assert raised.value.field == "creatures[0].former_ids"
+
     def test_display_name_is_optional_and_round_trips(self):
         plain = manifest_to_dict(parse_manifest(_raw_manifest()))
         assert "display_name" not in plain["creatures"][0]
