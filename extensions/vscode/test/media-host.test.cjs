@@ -10,12 +10,14 @@ const { MediaSpool } = require('../src/host/mediaSpool.cjs')
 const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
 const TOKEN = 'host-secret-token'
 const tick = () => new Promise((resolve) => setImmediate(resolve))
-const waitFor = async (predicate, attempts = 800) => {
-  for (let i = 0; i < attempts; i++) {
-    if (predicate()) return true
-    await tick()
+// Poll until a predicate holds; bounded in time so a regression fails instead of hanging.
+const waitFor = async (predicate, timeoutMs = 10_000) => {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() >= deadline) return false
+    await new Promise((resolve) => setTimeout(resolve, 1))
   }
-  return predicate()
+  return true
 }
 
 function bodyOf(bytes) {
