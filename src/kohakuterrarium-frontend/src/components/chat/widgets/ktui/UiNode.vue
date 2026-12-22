@@ -112,7 +112,7 @@
       <div v-if="each.error" class="ktui-note" :title="each.error">⚠ {{ each.error }}</div>
       <UiNode v-for="(item, i) in each.items" :key="i" :node="node.child" :scope="{ ...scope, [node.as || 'item']: item, index: i }" :path="`${path}.child[${i}]`" />
     </template>
-    <div v-else class="ktui-note">unsupported component: {{ type }}</div>
+    <div v-else class="ktui-note">{{ t("chat.inlineUi.unknownComponent", { name: type }) }}</div>
   </template>
 </template>
 
@@ -136,8 +136,11 @@ import UiSparkline from "./UiSparkline.vue"
 import UiSteps from "./UiSteps.vue"
 import UiTable from "./UiTable.vue"
 import UiTreeList from "./UiTreeList.vue"
+import { useSharedT } from "@/utils/i18n/sharedT"
 
 defineOptions({ name: "UiNode" })
+
+const t = useSharedT()
 
 const props = defineProps({
   node: { type: Object, required: true },

@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import SubagentConversationPanel from "./SubagentConversationPanel.vue"
 import { sessionAPI, terrariumAPI } from "@/utils/api"
 
-vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/utils/i18n", () => ({
+  useI18n: () => ({ t: (key) => key }),
+  translate: (_locale, key) => key,
+}))
 
 describe("SubagentConversationPanel Markdown links", () => {
   it("passes the Dashboard origin to transcript Markdown", async () => {
@@ -515,7 +518,7 @@ describe("SubagentConversationPanel assistant parity", () => {
     ])
 
     const text = wrapper.text()
-    expect(text).toContain("Thinking")
+    expect(text).toContain("chat.row.thinking")
     expect(text).toContain("PRIVATE_THOUGHT")
     expect(text).toContain("the answer")
     expect(text.indexOf("PRIVATE_THOUGHT")).toBeLessThan(text.indexOf("the answer"))
@@ -527,7 +530,7 @@ describe("SubagentConversationPanel assistant parity", () => {
     ])
 
     const text = wrapper.text()
-    expect(text).toContain("Thinking")
+    expect(text).toContain("chat.row.thinking")
     expect(text).toContain("LEGACY_THOUGHT")
     expect(text.indexOf("LEGACY_THOUGHT")).toBeLessThan(text.indexOf("the answer"))
   })

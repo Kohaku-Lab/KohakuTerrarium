@@ -10,7 +10,7 @@
           {{ t.body }}
         </div>
       </div>
-      <button class="text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 shrink-0" title="Dismiss" @click="notifications.dismiss(t.id)">
+      <button class="text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 shrink-0" :title="i18n.t('toast.dismiss')" @click="notifications.dismiss(t.id)">
         <div class="i-carbon-close text-[11px]" />
       </button>
     </div>
@@ -19,8 +19,10 @@
 
 <script setup>
 import { useNotificationsStore } from "@/stores/notifications"
+import { useI18n } from "@/utils/i18n"
 
 const notifications = useNotificationsStore()
+const i18n = useI18n()
 
 function levelBorder(l) {
   return (

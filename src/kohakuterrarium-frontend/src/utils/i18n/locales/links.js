@@ -30,4 +30,28 @@ export default {
     "chat.link.sandboxOpenFailed":
       "無法開啟此檔案。僅能開啟 /mnt/data 中已存在的 HTML、PDF、圖片、文字、Markdown、CSV 與 JSON 檔案。",
   },
+  ja: {
+    "chat.link.openFailed": "リンクを開けませんでした",
+    "chat.link.unavailable": "リンクを使えません",
+    "chat.link.sandboxDesktopOnly":
+      "このファイルはエージェントのローカルサンドボックスにあります。デスクトップアプリから開いてください。",
+    "chat.link.sandboxOpenFailed":
+      "このファイルを開けませんでした。開けるのは、/mnt/data にある HTML、PDF、画像、テキスト、Markdown、CSV、JSON のファイルだけです。",
+  },
+  ko: {
+    "chat.link.openFailed": "링크를 열지 못했습니다",
+    "chat.link.unavailable": "링크를 사용할 수 없습니다",
+    "chat.link.sandboxDesktopOnly":
+      "이 파일은 에이전트의 로컬 샌드박스에 있습니다. 데스크톱 앱에서 여세요.",
+    "chat.link.sandboxOpenFailed":
+      "이 파일을 열지 못했습니다. /mnt/data에 있는 HTML, PDF, 이미지, 텍스트, Markdown, CSV, JSON 파일만 열 수 있습니다.",
+  },
+  de: {
+    "chat.link.openFailed": "Der Link ließ sich nicht öffnen",
+    "chat.link.unavailable": "Link nicht verfügbar",
+    "chat.link.sandboxDesktopOnly":
+      "Diese Datei liegt in der lokalen Sandbox des Agenten. Öffne sie in der Desktop-App.",
+    "chat.link.sandboxOpenFailed":
+      "Diese Datei ließ sich nicht öffnen. Öffnen lassen sich nur vorhandene HTML-, PDF-, Bild-, Text-, Markdown-, CSV- und JSON-Dateien in /mnt/data.",
+  },
 }

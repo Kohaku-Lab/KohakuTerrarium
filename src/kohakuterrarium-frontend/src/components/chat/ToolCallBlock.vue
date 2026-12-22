@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${tc.kind === 'subagent' ? 'Sub-agent' : 'Tool'} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1.5 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1.5 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono shrink-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
@@ -11,10 +11,10 @@
           ><span v-if="piece.file && openFile" role="link" tabindex="0" class="hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
           ><template v-else>{{ piece.text }}</template></template
         >
-        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · model: {{ tc.llm_name || tc.model }}</span>
+        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: tc.llm_name || tc.model }) }}</span>
       </span>
       <span v-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
-      <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" title="Move to background — agent continues working" aria-label="Move task to background" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
+      <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
@@ -49,20 +49,20 @@
             <MarkdownRenderer v-else :content="tc.result" :origin="markdownOrigin" />
           </div>
         </div>
-        <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">(interrupted)</div>
-        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">(running...)</div>
+        <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
+        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ t("chat.call.running") }}</div>
         <!-- Sub-agent stats bar (solid dark strip) -->
         <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex gap-3">
           <template v-if="tc.status === 'running'">
-            <span v-if="tc.children?.length">{{ tc.children.length }} tool calls</span>
-            <span v-if="tc.total_tokens">{{ tc.total_tokens.toLocaleString() }} tokens</span>
-            <span v-if="tc.prompt_tokens">({{ tc.prompt_tokens.toLocaleString() }} in / {{ (tc.completion_tokens || 0).toLocaleString() }} out)</span>
+            <span v-if="tc.children?.length">{{ t("chat.call.toolCalls", { count: tc.children.length }) }}</span>
+            <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
+            <span v-if="tc.prompt_tokens">{{ t("chat.call.inOut", { in: tc.prompt_tokens.toLocaleString(), out: (tc.completion_tokens || 0).toLocaleString() }) }}</span>
             <span v-if="elapsed">{{ elapsed }}</span>
           </template>
           <template v-else>
-            <span v-if="tc.turns">{{ tc.turns }} turns</span>
-            <span v-if="tc.total_tokens">{{ tc.total_tokens.toLocaleString() }} tokens</span>
-            <span v-if="tc.prompt_tokens">({{ tc.prompt_tokens.toLocaleString() }} in / {{ (tc.completion_tokens || 0).toLocaleString() }} out)</span>
+            <span v-if="tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
+            <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
+            <span v-if="tc.prompt_tokens">{{ t("chat.call.inOut", { in: tc.prompt_tokens.toLocaleString(), out: (tc.completion_tokens || 0).toLocaleString() }) }}</span>
             <span v-if="tc.duration">{{ tc.duration.toFixed(1) }}s</span>
           </template>
         </div>
@@ -98,11 +98,11 @@
             </div>
           </template>
           <template v-else>
-            {{ tc.result || "(no output)" }}
+            {{ tc.result || t("chat.call.noOutput") }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
-          Output truncated<span v-if="tc.resultMeta.omitted_text_bytes"> · {{ tc.resultMeta.omitted_text_bytes.toLocaleString() }} bytes omitted</span>
+          {{ t("chat.call.truncated") }}<span v-if="tc.resultMeta.omitted_text_bytes"> · {{ t("chat.call.omitted", { count: tc.resultMeta.omitted_text_bytes.toLocaleString() }) }}</span>
         </div>
         <div v-if="artifactLinks.length" class="px-3 py-1.5 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 font-mono">
           <div class="text-warm-400 mb-0.5">{{ t("chat.tool.savedArtifacts") }}</div>

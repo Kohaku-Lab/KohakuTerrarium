@@ -1,4 +1,4 @@
-/** The Library and the drive pages speak every language the app ships. */
+/** The Library, the drive pages and the parts of a conversation speak every language the app ships. */
 
 import { mount } from "@vue/test-utils"
 import ElementPlus from "element-plus"
@@ -12,11 +12,27 @@ vi.mock("@/utils/api", () => ({
   packagesAPI: { list: vi.fn(async () => []) },
   registryAPI: {},
   extensionsAPI: { list: vi.fn(async () => []) },
+  configAPI: {},
+  sessionAPI: {},
+  settingsAPI: {},
+  statsAPI: {},
+  terrariumAPI: {},
 }))
 vi.mock("@/utils/marketplaceApi", () => ({
   marketplaceAPI: { listPackages: vi.fn(async () => ({ packages: [] })) },
 }))
 
+import ToolCallBlock from "@/components/chat/ToolCallBlock.vue"
+import FilePreviewBody from "@/components/chat/toolBodies/FilePreviewBody.vue"
+import AskTextRenderer from "@/components/chat/widgets/legacy/AskTextRenderer.vue"
+import ConfirmRenderer from "@/components/chat/widgets/legacy/ConfirmRenderer.vue"
+import NotificationRenderer from "@/components/chat/widgets/legacy/NotificationRenderer.vue"
+import ProgressRenderer from "@/components/chat/widgets/legacy/ProgressRenderer.vue"
+import SelectionRenderer from "@/components/chat/widgets/legacy/SelectionRenderer.vue"
+import WidgetBlock from "@/components/chat/widgets/WidgetBlock.vue"
+import WidgetSurfaceList from "@/components/chat/widgets/WidgetSurfaceList.vue"
+import InlineUiBlock from "@/components/chat/widgets/ktui/InlineUiBlock.vue"
+import ConversationMessage from "@/components/chat/shared/ConversationMessage.js"
 import DriveCountBadges from "@/components/drives/DriveCountBadges.vue"
 import DriveDetail from "@/components/drives/DriveDetail.vue"
 import DriveEditor from "@/components/drives/DriveEditor.vue"
@@ -27,6 +43,10 @@ import InstallConfirmModal from "@/components/panels/catalog/InstallConfirmModal
 import InstallFromSourceModal from "@/components/panels/catalog/InstallFromSourceModal.vue"
 import InstalledPackagesAccordion from "@/components/panels/catalog/InstalledPackagesAccordion.vue"
 import SourceListSettings from "@/components/panels/catalog/SourceListSettings.vue"
+import QrScanner from "@/components/host-picker/QrScanner.vue"
+import NewTabMenu from "@/components/shell/NewTabMenu.vue"
+import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
+import StatsTab from "@/components/shell/tabs/StatsTab.vue"
 import { SUPPORTED_LOCALES, useLocaleStore } from "@/stores/locale"
 
 const SOURCES = import.meta.glob(
@@ -81,6 +101,10 @@ const allowedActions =
 const pkg = { name: "@@", tags: ["official"], versions: [{ tag: "v1" }], tools: ["@@"], path: "@@" }
 const deliveries = [{ delivery_id: "x", state: "dead_letter", attempt: 1, reason: "retry" }]
 const flags = { deadLetter: true }
+const host = { send() {}, setState() {} }
+const widget = (spec, more = {}) => ({ widget: { id: "w", renderer: "@@", spec, ...more }, host })
+const run = { kind: "subagent", name: "@@", model: "@@", tools_used: ["@@"], children: [] }
+const tokens = { turns: 2, total_tokens: 1200, prompt_tokens: 1000, completion_tokens: 200 }
 const PAGES = [
   [
     DriveDetail,
@@ -98,11 +122,38 @@ const PAGES = [
     InstalledPackagesAccordion,
     { packages: [pkg], updatingSet: new Set(), marketplaceByName: () => null },
   ],
+  [ToolCallBlock, { tc: { ...run, ...tokens, status: "interrupted" }, expanded: true }],
+  [ToolCallBlock, { tc: { ...run, ...tokens, status: "running" }, expanded: true }],
+  [
+    ToolCallBlock,
+    {
+      tc: { kind: "tool", name: "@@", resultMeta: { truncated: true, omitted_text_bytes: 9 } },
+      expanded: true,
+    },
+  ],
+  [FilePreviewBody, { call: { resultMeta: { canvas_preview: { file_path: "@@" } } } }],
+  [AskTextRenderer, widget({})],
+  [ConfirmRenderer, widget({ options: [] })],
+  [NotificationRenderer, widget({ level: "warning" })],
+  [ProgressRenderer, widget({ indeterminate: true })],
+  [SelectionRenderer, widget({ multi: true, options: [] })],
+  [SelectionRenderer, widget({ options: [] })],
+  [WidgetBlock, widget({}, { closed: true })],
+  [WidgetSurfaceList, { store: { messagesByTab: {} } }],
+  [InlineUiBlock, { source: "", closed: false, streaming: true }],
+  [ConversationMessage, { message: { role: "clear", messagesCleared: 3 } }],
+  [ConversationMessage, { message: { role: "compact", round: 2, messagesCompacted: 4 } }],
+  [ConversationMessage, { message: { role: "compact", status: "running" } }],
+  [ConversationMessage, { message: { role: "compact", status: "skipped" } }],
+  [QrScanner, {}],
+  [NewTabMenu, {}],
+  [ConfirmStopDialog, { instance: { id: "1", config_name: "@@", type: "@@" } }],
+  [StatsTab, { tab: {} }],
 ]
 // What stays as it is in every language: addresses, file names, fixed values.
-const ADDRESSES = /https?:\S+|registry\.yaml|\/path\/to\/pack|@[\w/.-]+|v1\b|\.link/g
+const ADDRESSES = /(?:https?|ktconnect):\S+|registry\.yaml|\/path\/to\/pack|@[\w/.-]+|v1\b|\.link/g
 const NAMES = new Set(
-  "git URL JSON UI Drives LLM root manual continue_when_ready self_propose user_confirm verifier goal d1"
+  "git URL URI JSON UI Drives LLM MCP API QR KT KohakuTerrarium ktconnect sub root manual continue_when_ready self_propose user_confirm verifier goal d1"
     .replaceAll("_", " ")
     .split(" "),
 )
@@ -111,7 +162,7 @@ const ElDialog = {
   template: `<div>{{ title }}<slot /><slot name="footer" /></div>`,
 }
 
-it.each(PAGES.map(([page, props]) => [page.__name, page, props]))(
+it.each(PAGES.map(([page, props]) => [page.__name || page.name, page, props]))(
   "%s shows no English in Korean",
   (_name, page, props) => {
     setActivePinia(createPinia())

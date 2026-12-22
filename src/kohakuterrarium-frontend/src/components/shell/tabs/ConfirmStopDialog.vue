@@ -1,16 +1,15 @@
 <template>
   <ModalShell @close="$emit('close')">
-    <template #title>Stop instance</template>
+    <template #title>{{ t("stopDialog.title") }}</template>
     <p class="text-sm text-warm-700 dark:text-warm-300">
-      Stop
-      <span class="font-medium">{{ instance.config_name }}</span>
-      ({{ instance.type }})? Active connections will be closed.
+      {{ question.before }}<span class="font-medium">{{ instance.config_name }}</span
+      >{{ question.after }}
     </p>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <button class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">Cancel</button>
+        <button class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("common.cancel") }}</button>
         <button class="btn-primary text-xs px-3 py-1.5 bg-coral hover:bg-coral-shadow" :disabled="stopping" @click="onStop">
-          {{ stopping ? "Stopping…" : "Stop" }}
+          {{ stopping ? t("stopDialog.stopping") : t("common.stop") }}
         </button>
       </div>
     </template>
@@ -18,15 +17,19 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { computed, ref } from "vue"
 
 import ModalShell from "@/components/common/ModalShell.vue"
 import { stopRuntime } from "@/stores/runtimeLifecycle"
 import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
+import { around } from "@/utils/i18n/around"
 
 const props = defineProps({ instance: { type: Object, required: true } })
 const emit = defineEmits(["close", "stopped"])
 
+const { t } = useI18n()
+const question = computed(() => around((key, params) => t(key, { ...params, type: props.instance.type }), "stopDialog.question"))
 const tabs = useTabsStore()
 const stopping = ref(false)
 

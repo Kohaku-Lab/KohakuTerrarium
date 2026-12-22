@@ -6,7 +6,8 @@
  */
 
 import { mount } from "@vue/test-utils"
-import { describe, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import QrScanner from "./QrScanner.vue"
 
@@ -15,6 +16,8 @@ function parseFromComponent(uri) {
   const fn = wrapper.vm.parseKtConnect
   return fn(uri)
 }
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe("parseKtConnect", () => {
   it("decodes a well-formed http URI", () => {

@@ -7,7 +7,7 @@
         <span class="flex-1" />
         <label v-if="cluster.showPickers" class="flex items-center gap-2 text-xs text-warm-500">
           {{ t("lab.history.resumeOn") }}
-          <el-select v-model="resumeOn" size="small" class="!w-40" data-test="history-resume-on">
+          <el-select v-model="resumeOn" :placeholder="t('lab.history.lastRan')" size="small" class="!w-40" data-test="history-resume-on">
             <el-option value="" :label="t('lab.history.lastRan')" />
             <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="s.isHost ? t('cluster.site.host') : s.nodeId" />
           </el-select>
@@ -23,7 +23,7 @@
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden text-xs" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
-        <el-select v-model="project" size="small" class="!w-44" :aria-label="t('lab.history.project')" data-test="history-project">
+        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />

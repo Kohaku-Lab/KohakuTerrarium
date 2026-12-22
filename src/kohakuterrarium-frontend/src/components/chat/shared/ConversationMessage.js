@@ -26,12 +26,12 @@ function renderedText(renderer, content, breaks = false, options = null) {
   return renderer ? renderer(content, breaks, options) : plainText(content)
 }
 
-function compactLabel(message) {
-  if (message.status === "running") return "Compacting context..."
+function compactLabel(t, message) {
+  if (message.status === "running") return t("chat.row.compacting")
   if (message.status === "skipped") {
-    return `Compaction skipped${message.reason ? ` (${message.reason})` : ""}`
+    return `${t("chat.row.compactSkipped")}${message.reason ? ` (${message.reason})` : ""}`
   }
-  return `Context Compacted (round ${message.round || "?"})`
+  return t("chat.row.compacted", { round: message.round || "?" })
 }
 
 let compactSummaryId = 0
@@ -147,7 +147,7 @@ export default defineComponent({
                 },
                 [
                   h("span", [
-                    "Thinking",
+                    t("chat.row.thinking"),
                     part.source
                       ? h("span", { class: "reasoning-source" }, ` · ${part.source}`)
                       : null,
@@ -187,7 +187,7 @@ export default defineComponent({
         // resolver (browser direct URL or Host-spooled webview URI).
         content = h(MediaImage, {
           src: part.image_url.url,
-          alt: part.meta?.source_name || "generated image",
+          alt: part.meta?.source_name || t("chat.row.generatedImage"),
           name: part.meta?.source_name || part.file?.name || "",
         })
       } else if (!content && part.type === "file") {
@@ -271,7 +271,7 @@ export default defineComponent({
         content = h("div", { class: "kt-conversation-divider" }, [
           h(
             "span",
-            `Context Cleared${message.messagesCleared ? ` — ${message.messagesCleared} messages` : ""}`,
+            `${t("chat.row.cleared")}${message.messagesCleared ? ` — ${t("chat.row.messagesCleared", { count: message.messagesCleared })}` : ""}`,
           ),
         ])
       } else if (role === "compact") {
@@ -293,12 +293,12 @@ export default defineComponent({
               message.status === "running"
                 ? h("span", { class: "kt-conversation-compact__status", "aria-hidden": "true" })
                 : null,
-              h("strong", { class: "kt-conversation-compact__label" }, compactLabel(message)),
+              h("strong", { class: "kt-conversation-compact__label" }, compactLabel(t, message)),
               message.messagesCompacted
                 ? h(
                     "span",
                     { class: "kt-conversation-compact__metadata" },
-                    `${message.messagesCompacted} messages summarized`,
+                    t("chat.row.messagesCompacted", { count: message.messagesCompacted }),
                   )
                 : null,
               h("span", { class: "kt-conversation-compact__spacer" }),

@@ -53,6 +53,17 @@ export default {
     "overlays.pet.unavailable": "請選擇可用的寵物",
   },
   ja: {
+    "overlays.section.title": "オーバーレイ",
+    "overlays.description":
+      "オーバーレイは、アプリの上に浮かぶ小さなウィンドウです。ここで隠せます。位置と大きさは記憶されます。",
+    "overlays.resetPosition": "位置を戻す",
+    "overlays.showOnDesktop": "このウィンドウの外、デスクトップに表示",
+    "overlays.retryDesktop": "デスクトップ表示を再試行",
+    "overlays.empty": "オーバーレイを持つ拡張機能はインストールされていません。",
+    "overlays.desktopConfirmTitle": "デスクトップに表示",
+    "overlays.desktopConfirm":
+      "{pkg} の「{label}」が、常に手前に出る専用のウィンドウをデスクトップに表示します。このアプリが後ろにあるときも表示されたままになります。許可しますか？",
+
     "overlays.pet.title": "ペット",
     "overlays.pet.type": "ペットの種類",
     "overlays.pet.show": "ペットを表示",
@@ -61,6 +72,17 @@ export default {
     "overlays.pet.unavailable": "利用可能なペットを選択",
   },
   de: {
+    "overlays.section.title": "Overlays",
+    "overlays.description":
+      "Overlays sind kleine Fenster, die über der App schweben. Hier kannst du sie ausblenden; Position und Größe bleiben gespeichert.",
+    "overlays.resetPosition": "Position zurücksetzen",
+    "overlays.showOnDesktop": "Auf dem Desktop zeigen, außerhalb dieses Fensters",
+    "overlays.retryDesktop": "Desktop erneut versuchen",
+    "overlays.empty": "Keine installierte Erweiterung bringt ein Overlay mit.",
+    "overlays.desktopConfirmTitle": "Auf dem Desktop zeigen",
+    "overlays.desktopConfirm":
+      "„{label}“ aus {pkg} zeigt auf deinem Desktop ein eigenes Fenster, das immer im Vordergrund liegt und auch sichtbar bleibt, wenn diese App im Hintergrund ist. Erlauben?",
+
     "overlays.pet.title": "Haustier",
     "overlays.pet.type": "Haustiertyp",
     "overlays.pet.show": "Haustier anzeigen",
@@ -69,6 +91,17 @@ export default {
     "overlays.pet.unavailable": "Verfügbares Haustier auswählen",
   },
   ko: {
+    "overlays.section.title": "오버레이",
+    "overlays.description":
+      "오버레이는 앱 위에 떠 있는 작은 창입니다. 여기서 숨길 수 있으며 위치와 크기는 기억됩니다.",
+    "overlays.resetPosition": "위치 초기화",
+    "overlays.showOnDesktop": "이 창 밖, 바탕 화면에 표시",
+    "overlays.retryDesktop": "바탕 화면 표시 다시 시도",
+    "overlays.empty": "오버레이를 제공하는 확장이 설치되어 있지 않습니다.",
+    "overlays.desktopConfirmTitle": "바탕 화면에 표시",
+    "overlays.desktopConfirm":
+      '{pkg}의 "{label}"이(가) 바탕 화면에 항상 위에 있는 창을 띄우며, 이 앱이 뒤에 있을 때도 계속 보일 수 있습니다. 허용할까요?',
+
     "overlays.pet.title": "펫",
     "overlays.pet.type": "펫 종류",
     "overlays.pet.show": "펫 표시",

@@ -69,7 +69,7 @@ it.each([false, true])(
     })
     expect(wrapper.text()).toContain("side answer")
     expect(wrapper.text()).toContain("From root · captured context")
-    expect(wrapper.text()).toContain("Captured turn 4 · branch 2")
+    expect(wrapper.text()).toContain("chat.side.captured")
     expect(wrapper.text()).not.toContain("parent private question")
     expect(wrapper.text()).not.toContain("private policy")
     expect(wrapper.text()).toContain("/btw --open job")

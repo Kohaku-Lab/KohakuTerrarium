@@ -73,7 +73,8 @@ describe("i18n helpers", () => {
 
   it("supports german translations and english fallback for missing german keys", () => {
     expect(translate("de", "common.settings")).toBe("Einstellungen")
-    expect(translate("de", "chat.sendMessage")).toBe("Send message")
+    expect(translate("de", "chat.sendMessage")).toBe("Nachricht senden")
+    expect(translate("de", "sessionViewer.tabs.trace")).toBe("Trace")
   })
 
   it("uses stable locale display names for the language selector", () => {
@@ -158,7 +159,7 @@ describe("i18n helpers", () => {
         "generic",
         "Opaque-spec drive with manual terminal proposals.",
       ),
-    ).toBe("不透明规格的 Drive，需手动提交终态提议。")
+    ).toBe("不透明规格的驱动，需手动提交终态提议。")
     expect(
       translateDriveRegistrationDescription("zh-TW", "goal", "Durable objective pursuit policy."),
     ).toBe("持久目標推進策略。")
