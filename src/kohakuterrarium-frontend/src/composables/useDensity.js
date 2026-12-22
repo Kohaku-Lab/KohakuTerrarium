@@ -13,7 +13,8 @@
  *   768..1279px        → regular
  *   ≥ 1280px           → expansive
  *
- * Override is persisted to the hybrid pref `kt-density-override`. The
+ * The override belongs to this browser only (`kt.density.override`): a
+ * phone pinned to the desktop layout leaves other devices alone. The
  * sentinel value `auto` means "follow the viewport"; any other valid
  * density pins the value.
  *
@@ -23,12 +24,12 @@
 
 import { computed, ref } from "vue"
 
-import { getHybridPrefSync, removeHybridPref, setHybridPref } from "@/utils/uiPrefs"
+import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 const COMPACT_MAX = 768 // < 768 → compact
 const REGULAR_MAX = 1280 // 768..1279 → regular; ≥ 1280 → expansive
 
-const OVERRIDE_KEY = "kt-density-override"
+const OVERRIDE_KEY = "kt.density.override"
 const VALID_DENSITIES = ["compact", "regular", "expansive"]
 const VALID_OVERRIDES = ["auto", ...VALID_DENSITIES]
 
@@ -45,7 +46,7 @@ function deriveViewportDensity(width) {
 }
 
 function readStoredOverride() {
-  const raw = getHybridPrefSync(OVERRIDE_KEY, "auto")
+  const raw = readLocalPref(OVERRIDE_KEY)
   return VALID_OVERRIDES.includes(raw) ? raw : "auto"
 }
 
@@ -87,8 +88,7 @@ function setOverride(value) {
   if (!VALID_OVERRIDES.includes(value)) return
   _initialize()
   _override.value = value
-  if (value === "auto") removeHybridPref(OVERRIDE_KEY)
-  else setHybridPref(OVERRIDE_KEY, value)
+  writeLocalPref(OVERRIDE_KEY, value === "auto" ? null : value)
 }
 
 export function useDensity() {
