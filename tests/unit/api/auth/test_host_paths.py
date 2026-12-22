@@ -247,7 +247,9 @@ class TestHostPaths:
 
 
 def _app(mode="required", **auth) -> FastAPI:
-    app = create_app(lab_mode="lab-host", lab_token="worker-token")
+    app = create_app(
+        lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="worker-token"
+    )
     app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
     return app
 
