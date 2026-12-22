@@ -31,7 +31,6 @@ from kohakuterrarium.llm.anthropic.format import (
     looks_like_bearer_endpoint,
     mark_system_cache,
     mark_tail_cache,
-    model_accepts_sampling,
     normalise_started_block,
     ordered_blocks,
     prepare_messages,
@@ -44,6 +43,8 @@ from kohakuterrarium.llm.anthropic.images import (
     prepare_anthropic_images,
     prepare_anthropic_request,
 )
+from kohakuterrarium.llm.anthropic.models import fit_thinking, model_accepts_sampling
+from kohakuterrarium.llm.anthropic.outcome import ensure_usable
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -75,6 +76,8 @@ class AnthropicProvider(BaseLLMProvider):
 
     # The model whose replayed thinking blocks the API has refused.
     _stale_thinking_model: str | None = None
+    # The model whose configured thinking setting was last replaced.
+    _fitted_thinking_model: str | None = None
 
     def __init__(
         self,
@@ -328,6 +331,7 @@ class AnthropicProvider(BaseLLMProvider):
         stream = await self._open_client().messages.create(**create_kwargs)
         blocks: dict[int, dict[str, Any]] = {}
         stop_reason = ""
+        stop_details = None
         progress = ToolCallProgress()
 
         async for event in stream:
@@ -360,12 +364,20 @@ class AnthropicProvider(BaseLLMProvider):
             if event_type == "message_delta":
                 delta = getattr(event, "delta", None)
                 stop_reason = getattr(delta, "stop_reason", "") or stop_reason
+                stop_details = getattr(delta, "stop_details", None) or stop_details
                 usage = getattr(event, "usage", None)
                 if usage is not None:
                     self._last_usage = merge_usage(self._last_usage, usage)
                 continue
 
         content_blocks = ordered_blocks(blocks)
+        ensure_usable(
+            stop_reason,
+            stop_details,
+            content_blocks,
+            model=create_kwargs["model"],
+            max_tokens=create_kwargs["max_tokens"],
+        )
         self._last_tool_calls = tool_calls_from_blocks(content_blocks)
         if content_blocks:
             self._last_assistant_extra_fields = inject_anthropic_segments(
@@ -442,12 +454,19 @@ class AnthropicProvider(BaseLLMProvider):
         content_blocks = [
             block_to_dict(block) for block in getattr(response, "content", [])
         ]
+        self._last_usage = usage_to_dict(getattr(response, "usage", None))
+        ensure_usable(
+            getattr(response, "stop_reason", None),
+            getattr(response, "stop_details", None),
+            content_blocks,
+            model=create_kwargs["model"],
+            max_tokens=create_kwargs["max_tokens"],
+        )
         self._last_tool_calls = tool_calls_from_blocks(content_blocks)
         if content_blocks:
             self._last_assistant_extra_fields = inject_anthropic_segments(
                 {KT_CONTENT_KEY: content_blocks}, content_blocks
             )
-        self._last_usage = usage_to_dict(getattr(response, "usage", None))
         self._log_token_usage()
         text = "".join(
             str(block.get("text", ""))
@@ -484,6 +503,19 @@ class AnthropicProvider(BaseLLMProvider):
         if isinstance(messages, list):
             updated["messages"] = mark_tail_cache(messages, max(0, 4 - used), lifetime)
         return updated
+
+    def _apply_thinking(self, model: str, extra: dict[str, Any]) -> dict[str, Any]:
+        """Settings whose ``thinking`` the model accepts, reported once per model."""
+        fitted = fit_thinking(model, extra)
+        if fitted is not extra and self._fitted_thinking_model != model:
+            self._fitted_thinking_model = model
+            logger.warning(
+                "Thinking setting not accepted by the model; using adaptive thinking",
+                model=model,
+                configured=extra["thinking"].get("type"),
+                effort=(fitted.get("output_config") or {}).get("effort"),
+            )
+        return fitted
 
     def _apply_sampling(
         self, model: str, extra: dict[str, Any], call_kwargs: dict[str, Any]
@@ -540,6 +572,7 @@ class AnthropicProvider(BaseLLMProvider):
         cache_lifetime = merged_extra.get("prompt_cache_ttl")
         for key in list(INTERNAL_EXTRA_KEYS):
             merged_extra.pop(key, None)
+        merged_extra = self._apply_thinking(create_kwargs["model"], merged_extra)
         self._apply_sampling(create_kwargs["model"], merged_extra, kwargs)
         for key in list(ANTHROPIC_KNOWN_BODY_FIELDS):
             if key in merged_extra:

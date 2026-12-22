@@ -66,6 +66,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 - LLM:
   - `LLMError(KTError)`: provider construction or call failure.
   - `LLMNotConfiguredError(LLMError, ValueError)`: no usable LLM resolves (missing key, unknown profile).
+  - `UnusableResponseError(LLMError)`: the provider finished a response the turn cannot use (declined, schema never matched, or no answer within the output limit); carries `reason` and `category`.
 - Sessions:
   - `SessionError(KTError)`: persistence / resume failure.
   - `SessionNotResumableError(SessionError, ValueError)`: file exists but cannot be resumed.

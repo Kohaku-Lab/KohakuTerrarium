@@ -45,7 +45,7 @@ from PIL import Image
 from websockets import serve
 
 from kohakuterrarium import Terrarium
-from kohakuterrarium.errors import MediaReferenceError
+from kohakuterrarium.errors import MediaReferenceError, UnusableResponseError
 from kohakuterrarium.core.agent.turn.budget_recovery import apply_context_repair
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
@@ -2966,12 +2966,14 @@ class TestLlmIntegration:
 
     @pytest.mark.timeout(60)
     async def test_anthropic_sampling_parameters_workflow(self):
-        """Sampling settings reach the Anthropic wire only for models that accept them.
+        """Settings reach the Anthropic wire only for models that accept them.
 
         Real ``AnthropicProvider`` and SDK 1.x client over an in-memory ``httpx2``
         transport. The SDK no longer takes ``temperature``/``top_p``/``top_k`` as
         keyword arguments, so they must travel in ``extra_body``; models that
-        reject them must not receive them at all.
+        reject them must not receive them at all. Turned-off thinking becomes low
+        effort on a model that always thinks, and a request declined after a
+        complete tool call raises without that call.
         """
         history = [SystemMessage("s"), UserMessage("q")]
         sampling = {"top_p": 0.9, "top_k": 5, "custom_flag": True}
@@ -3008,8 +3010,11 @@ class TestLlmIntegration:
                 "claude-opus-4-7",
                 "claude-opus-4-8",
                 "claude-opus-5-5",
+                "claude-opus-5-6",
                 "claude-sonnet-5",
                 "claude-sonnet-5-5",
+                "claude-sonnet-5-6",
+                "claude-haiku-5-5",
                 "claude-fable-5-1",
             ):
                 body = await send(rejecting, stream=stream)
@@ -3018,6 +3023,34 @@ class TestLlmIntegration:
 
             other_vendor = await send("kimi-for-coding", stream=stream)
             assert (other_vendor["temperature"], other_vendor["top_p"]) == (0.7, 0.9)
+
+            wire: list[dict[str, Any]] = []
+            call = {"type": "tool_use", "id": "t1", "name": "bash", "input": {}}
+            thinking_off = anthropic_provider(
+                "claude-sonnet-5-5",
+                wire,
+                outcome={
+                    "stop_reason": "refusal",
+                    "stop_details": {"type": "refusal", "category": "bio"},
+                    "content": [call],
+                },
+                extra_body={"thinking": {"type": "between_tools"}},
+            )
+            for provider in (
+                thinking_off,
+                thinking_off.with_model("claude-sonnet-5-6"),
+            ):
+                with pytest.raises(UnusableResponseError, match="declined") as declined:
+                    if stream:
+                        [c async for c in provider.chat(history)]
+                    else:
+                        await provider.chat_complete(history)
+                assert declined.value.category == "bio"
+                assert provider.last_tool_calls == []
+            assert wire[0]["thinking"] == {"type": "between_tools"}
+            assert "output_config" not in wire[0]
+            assert wire[1]["thinking"] == {"type": "adaptive"}
+            assert wire[1]["output_config"] == {"effort": "low"}
 
     def test_api_key_storage_and_resolution_workflow(self):
         """Store + retrieve an API key, then assert the resolver override.

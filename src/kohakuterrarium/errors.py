@@ -158,6 +158,28 @@ class ResponseStreamError(LLMError):
         return {"code": self.code, "outcome": outcome, "retry_safety": "no_retry"}
 
 
+class UnusableResponseError(LLMError):
+    """The provider finished a response that holds nothing the turn may use.
+
+    ``reason`` is the provider's stop reason, and ``category`` the policy area of
+    a declined request when the provider names one.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: str,
+        category: str = "",
+        context_overflow: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.category = category
+        # The context window was full before the model wrote an answer.
+        self.context_overflow = context_overflow
+
+
 class MediaReferenceError(LLMError):
     """Required local media could not be prepared for a provider request."""
 

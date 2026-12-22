@@ -48,7 +48,9 @@ def thinking_types(body):
     ]
 
 
-def refusing_provider(wire, message=REFUSAL, always=False, **provider_kwargs):
+def refusing_provider(
+    wire, message=REFUSAL, always=False, model=MODEL, **provider_kwargs
+):
     """A provider whose API rejects replayed thinking unless told to drop it."""
 
     def refuse(request, body):
@@ -60,7 +62,7 @@ def refusing_provider(wire, message=REFUSAL, always=False, **provider_kwargs):
         )
         return message if always or (thinking_types(body) and not accepted) else None
 
-    return anthropic_provider(MODEL, refuse=refuse, **provider_kwargs)
+    return anthropic_provider(model, refuse=refuse, **provider_kwargs)
 
 
 async def send(provider, streaming):
@@ -110,10 +112,15 @@ class TestRefusedThinkingBinding:
         assert await send(provider, False) == ANSWER
         assert wire[1][1] == f"a-beta,{BETA}"
 
-    @pytest.mark.parametrize("mode", ["disabled", "between_tools"])
-    async def test_thinking_off_removes_the_replayed_blocks(self, mode):
+    @pytest.mark.parametrize(
+        ("model", "mode"),
+        [("claude-haiku-5-5", "disabled"), ("claude-sonnet-5-5", "between_tools")],
+    )
+    async def test_thinking_off_removes_the_replayed_blocks(self, model, mode):
         wire = []
-        provider = refusing_provider(wire, extra_body={"thinking": {"type": mode}})
+        provider = refusing_provider(
+            wire, model=model, extra_body={"thinking": {"type": mode}}
+        )
         assert await send(provider, True) == ANSWER
         body, beta = wire[1]
         assert body["thinking"] == {"type": mode} and beta == ""
