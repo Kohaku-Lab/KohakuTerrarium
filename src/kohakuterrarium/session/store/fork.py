@@ -24,6 +24,7 @@ from kohakuterrarium.session.store.events.counters import (
     MAX_EVENT_ID_KEY,
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
+from kohakuterrarium.session.store.joined.names import JOINED_KEY
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -488,6 +489,8 @@ def perform_fork(
         _copy_table(source.subagents, dest.subagents)
         _copy_table(source.jobs, dest.jobs)
         _copy_table(source.turn_rollup, dest.turn_rollup)
+        if source.joined and JOINED_KEY not in dest.meta:
+            dest.record_joined(source.joined)
 
         dest.flush()
 

@@ -8,6 +8,7 @@ from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
 )
+from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 
@@ -18,6 +19,8 @@ class StoreMetaMixin:
     # Owned by the handle part.
     _path: str
     meta: Any
+    # Owned by the joined part.
+    joined: JoinedNames
 
     def init_meta(
         self,
@@ -126,4 +129,4 @@ class StoreMetaMixin:
             if name not in known:
                 known.append(name)
         result["agents"] = known
-        return result
+        return self.joined.meta(result)
