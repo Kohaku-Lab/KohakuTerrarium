@@ -29,7 +29,7 @@
       </template>
       <div v-else-if="!bench.loading.value" class="py-10"><LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
 
-      <LabCap :title="t('lab.recent')" :count="recent.total.value || null">
+      <LabCap :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
       </LabCap>
       <p v-if="!saved.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>

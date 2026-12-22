@@ -1,7 +1,7 @@
 <template>
   <LabTouch v-if="isCompact" :bench="bench" :recent="recent" :actions="actions" @new="openNew" />
   <LabDesktop v-else :bench="bench" :recent="recent" :actions="actions" @new="openNew" />
-  <NewSessionDialog v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" @close="start = null" />
+  <NewSession v-if="start" :key="start.key" :mode="start.kind" :initial-config="start.configPath" @close="start = null" />
 </template>
 
 <script setup>
@@ -12,7 +12,7 @@ import { useRecentSessions } from "@/components/lab/composables/useRecentSession
 import { useSessionActions } from "@/components/lab/composables/useSessionActions"
 import LabDesktop from "@/components/lab/desktop/LabDesktop.vue"
 import LabTouch from "@/components/lab/touch/LabTouch.vue"
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
+import NewSession from "@/components/shell/newSession/NewSession.vue"
 import { useDensity } from "@/composables/useDensity"
 
 /**

@@ -119,6 +119,13 @@ describe("what waits", () => {
     ])
   })
 
+  it("has the server's words for a question whose conversation is not loaded", () => {
+    const targets = [{ scope: "s", tab: "coder" }]
+    const rows = [{ ...row("g1", ["coder"]), asks: [{ creature: "coder", text: "Which?" }] }]
+    const [item, ...more] = waitingItems({ targets, rows, chatOf })
+    expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
+  })
+
   it("drops a creature from a list that is older than its answer", () => {
     const at = (time) =>
       waitingItems({ targets: [], rows: [row("g1", ["lead"], time)], chatOf, settledAt: () => 10 })

@@ -36,9 +36,9 @@ vi.mock("@/components/graph/GraphSurface.vue", async () => ({
     </div>`,
   },
 }))
-vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
+vi.mock("@/components/shell/newSession/NewSession.vue", () => ({
   default: {
-    name: "NewSessionDialog",
+    name: "NewSession",
     props: ["mode", "initialConfig"],
     template: "<div data-test='new-dialog' :data-mode='mode' :data-config='initialConfig' />",
   },

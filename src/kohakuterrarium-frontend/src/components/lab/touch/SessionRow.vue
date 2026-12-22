@@ -5,11 +5,11 @@
       <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-headline">{{ digest?.summary || name }}</span>
       <span class="mt-px flex items-center gap-1.5 min-w-0 text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">
         <template v-if="digest?.summary"
-          ><span class="min-w-0 truncate shrink">{{ name }}</span
+          ><span class="min-w-0 truncate" :class="asks.length ? 'max-w-[40%] shrink-0' : 'shrink'">{{ name }}</span
           ><span>·</span></template
         >
         <template v-if="asks.length"
-          ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="min-w-0 truncate shrink-[0.3] font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ waitLine(asks[0], name, t) }}</span></template
+          ><span class="i-carbon-warning-alt text-amber shrink-0" /><span class="min-w-0 truncate font-medium text-amber-shadow dark:text-amber-light" data-test="lab-waits">{{ waitLine(asks[0], name, t) }}</span></template
         >
         <template v-else-if="busy"
           ><span class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" /><span class="min-w-0 truncate" data-test="lab-doing">{{ doing }}</span></template

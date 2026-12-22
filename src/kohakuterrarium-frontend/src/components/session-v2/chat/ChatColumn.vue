@@ -45,6 +45,7 @@ import { useTranscriptViewport } from "@/components/session-v2/chat/useTranscrip
 import { SenderFiles, provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { useFirstMessage } from "@/components/shell/newSession/firstMessage"
 import WaitsBelow from "@/components/session-v2/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/components/shell/touch/waiting/approval"
 import { isOpenPrompt } from "@/components/shell/touch/waiting/model"
@@ -86,6 +87,7 @@ watch(
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: ctx.column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
 const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: ctx.column.attachments, movePending, onSent: () => viewport.followAfterSend() })
+useFirstMessage({ chat, tabKey, composer })
 
 const columnEl = ref(null)
 const composerAreaEl = ref(null)

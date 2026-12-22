@@ -34,10 +34,14 @@ export function promptsOf(chat, scope, tab) {
 /**
  * Everything that waits: the questions of `targets` (`[{scope, tab}]`, read
  * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
+ * An item without its `message` has what the server says of it as `asked`.
  * A row read before `settledAt(waiterKey)` is out of date for that creature.
  */
 export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
   const items = []
+  const askedBy = (sessionId, who) =>
+    rows.find((row) => row.runtime_id === sessionId)?.asks?.find((ask) => ask.creature === who) ||
+    null
   for (const { scope, tab } of targets) {
     const chat = chatOf(scope)
     const prompts = promptsOf(chat, scope, tab)
@@ -45,7 +49,9 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
     else {
       const sessionId = chat?._instanceGraphId || scope
       const who = creatureNameFor(tab, chat?._rootSourceName)
-      items.push({ key: waiterKey(sessionId, who), sessionId, scope, tab, who, message: null })
+      const key = waiterKey(sessionId, who)
+      const asked = askedBy(sessionId, who)
+      items.push({ key, sessionId, scope, tab, who, message: null, asked })
     }
   }
   const known = new Set(items.map((item) => waiterKey(item.sessionId, item.who)))
@@ -53,16 +59,9 @@ export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
     for (const who of row.waiting || []) {
       const key = waiterKey(row.runtime_id, who)
       if (known.has(key) || row._receivedAt <= settledAt(key)) continue
-      const asked = (row.asks || []).find((ask) => ask.creature === who) || null
-      items.push({
-        key,
-        sessionId: row.runtime_id,
-        scope: null,
-        tab: null,
-        who,
-        message: null,
-        asked,
-      })
+      const sessionId = row.runtime_id
+      const asked = askedBy(sessionId, who)
+      items.push({ key, sessionId, scope: null, tab: null, who, message: null, asked })
     }
   }
   return items
