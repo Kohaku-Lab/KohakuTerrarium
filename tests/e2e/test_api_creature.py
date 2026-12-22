@@ -37,6 +37,7 @@ observable state at every milestone. The call sequence mirrors
 import io
 import os
 import sys
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing
 from pathlib import Path
@@ -1051,8 +1052,9 @@ class TestApiCreatureJourney:
         assert turns["turns"][0]["turn_index"] == 1
 
         # Viewer events endpoint (frontend: sessionAPI.getEvents) — the
-        # recorded event log carries the user_input for turn 1. Only the
-        # default-on ``persistent`` plugin's store-attach timing is outside it.
+        # recorded event log carries the user_input for turn 1. Outside it
+        # are only the creature's start, recorded because its session is attached
+        # first: the ``persistent`` plugin's two hooks and the session info.
         resp = client.get(
             f"/api/sessions/{saved_name}/events", params={"agent": "alice"}
         )
@@ -1060,11 +1062,15 @@ class TestApiCreatureJourney:
         ev_payload = resp.json()
         ev_types = {e.get("type") for e in ev_payload["events"]}
         assert "user_input" in ev_types
-        assert {
+        assert Counter(
             (e["type"], e.get("plugin"), e.get("hook"), e.get("turn_index"))
             for e in ev_payload["events"]
             if e.get("turn_index") != 1
-        } == {("plugin_hook_timing", "persistent", "on_session_attach", None)}
+        ) == {
+            ("plugin_hook_timing", "persistent", "on_session_attach", None): 1,
+            ("plugin_hook_timing", "persistent", "on_agent_start", None): 1,
+            ("activity:session_info", None, None, None): 1,
+        }
 
         # Inline UI: a reply with a <ui> block; one client moves its slider,
         # the other client sees it, a bad block is refused, and the state
