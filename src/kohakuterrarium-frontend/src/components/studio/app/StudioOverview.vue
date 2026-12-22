@@ -112,6 +112,7 @@ import { setAppMode } from "@/components/shell/rail/useAppMode"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, kindMeta, workspaceLabel, workspaceModules } from "@/components/studio/app/studioKinds"
 import { goStudio } from "@/components/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
+import { copyText } from "@/public/chat/clipboard"
 import { starterAPI } from "@/utils/studio/api"
 import { useI18n } from "@/utils/i18n"
 
@@ -133,7 +134,7 @@ const runRecipe = ref("")
 
 async function copy(text) {
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     ElMessage.success(t("studioApp.overview.copied", { ref: text }))
   } catch {
     /* the clipboard is unavailable */

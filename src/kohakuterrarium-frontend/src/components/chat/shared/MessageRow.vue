@@ -247,6 +247,7 @@ import WidgetBlock from "../widgets/WidgetBlock.vue"
 import { sayToChat } from "../widgets/ktui/sayMessage.js"
 import { makeWidgetHost } from "../widgets/widgetHost.js"
 import { widgetFromMessage } from "../widgets/widgetModel.js"
+import { copyText } from "../../../public/chat/clipboard.js"
 import MarkdownRenderer from "../../../public/chat/MarkdownRenderer.vue"
 import { MediaImage } from "../../../public/chat/MediaPreview.js"
 import { useMessageActions } from "../../../public/chat/messageActions.js"
@@ -266,7 +267,7 @@ const { t } = useI18n()
 // browser defaults, so the Dashboard leaves it uninstalled and the VS Code
 // webview installs the Host-backed implementations.
 const hostActions = useMessageActions()
-const writeClipboard = hostActions?.writeClipboard || ((text) => navigator.clipboard.writeText(text))
+const writeClipboard = hostActions?.writeClipboard || copyText
 const markdownOrigin = hostActions?.markdownOrigin ?? null
 const renderSiteChip = hostActions?.renderSiteChip || null
 const resolveHomeNode = hostActions?.resolveHomeNode || (() => "")

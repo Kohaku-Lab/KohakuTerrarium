@@ -83,6 +83,7 @@ import katex from "katex"
 import { translate, useI18n } from "@/utils/i18n"
 
 import AppFrame from "../app/AppFrame.vue"
+import { copyText } from "../../../../public/chat/clipboard.js"
 import { findWidgetRenderer } from "../../../../ext/widgets.js"
 import { useKtUi } from "./context.js"
 import { toDisplay, truthy } from "./expr.js"
@@ -230,16 +231,10 @@ async function openLink() {
 }
 
 async function copy() {
-  const value = copyValue.value
   try {
-    await globalThis.navigator.clipboard.writeText(value)
+    await copyText(copyValue.value)
   } catch {
-    const area = document.createElement("textarea")
-    area.value = value
-    document.body.appendChild(area)
-    area.select()
-    document.execCommand?.("copy")
-    area.remove()
+    return
   }
   copied.value = true
   setTimeout(() => (copied.value = false), COPIED_MS)
