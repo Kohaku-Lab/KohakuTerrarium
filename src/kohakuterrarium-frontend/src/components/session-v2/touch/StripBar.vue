@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap kt-strip kt-v2-chrome shrink-0 flex items-stretch min-w-0" :class="top ? 'kt-strip--top h-11 flex-[1.8]' : 'h-[46px]'" data-test="strip" @mousedown.prevent>
+  <div class="kt-tap kt-strip kt-v2-chrome shrink-0 flex items-stretch min-w-0" :class="top ? 'kt-strip--top h-11 flex-[1.8] mr-1.5' : 'h-[46px]'" data-test="strip" @mousedown.prevent>
     <button type="button" class="kt-strip-jar relative shrink-0 min-w-[58px] flex items-center gap-1.5 pl-3.5 pr-2.5 text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.session.inside')" data-test="strip-jar" @click="ctx.openSheet('inside')">
       <SessionJar small :creatures="creatures" :waiting="waiting" />
       <span v-if="jobCount" class="font-mono text-[13px] text-aquamarine-shadow dark:text-aquamarine-light" data-test="strip-jobs">{{ jobCount }}</span>
