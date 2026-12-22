@@ -13,6 +13,25 @@ import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
 // Backend the dev server proxies to; set KT_API_TARGET when the API runs on another port.
 const apiTarget = process.env.KT_API_TARGET || "http://127.0.0.1:8001"
 
+// The template compiler for UI extensions stays in its own lazy chunk.
+const notCompiler = (id) => !id.includes("vue/dist/vue.esm-bundler")
+
+// A module goes to the first matching group by priority, together with what it imports.
+// Vite's dynamic-import helper comes first: every entry uses it, so whichever
+// library chunk held it would load on every page.
+const CHUNK_GROUPS = [
+  { name: "preload-helper", test: (id) => id.includes("vite/preload-helper"), priority: 20 },
+  {
+    name: "vue-vendor",
+    test: (id) => notCompiler(id) && /node_modules\/(vue|pinia)/.test(id),
+    priority: 10,
+  },
+  { name: "highlight", test: /highlight\.js/ },
+  { name: "element-plus", test: /element-plus/ },
+  { name: "vue-flow", test: /vue-flow/ },
+  { name: "monaco-editor", test: /monaco-editor/ },
+]
+
 export default defineConfig({
   plugins: [
     VueRouter({
@@ -63,20 +82,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          // The template compiler for UI extensions stays in its own lazy chunk.
-          if (id.includes("vue/dist/vue.esm-bundler")) return undefined
-          if (id.includes("highlight.js")) return "highlight"
-          if (id.includes("element-plus")) return "element-plus"
-          if (id.includes("vue-flow")) return "vue-flow"
-          if (id.includes("monaco-editor")) return "monaco-editor"
-          if (
-            id.includes("node_modules/vue") ||
-            id.includes("node_modules/pinia") ||
-            id.includes("node_modules/vue-router")
-          )
-            return "vue-vendor"
-        },
+        advancedChunks: { groups: CHUNK_GROUPS },
       },
     },
   },
