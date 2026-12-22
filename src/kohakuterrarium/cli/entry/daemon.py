@@ -6,7 +6,7 @@ Leaving ktui (``/exit``) detaches and the session keeps working; ``kt-ui attach`
 launcher's running group) comes back to it, ``/stop`` there ends it.
 
 A server older than this install (an upgrade since it started) is restarted when it has no
-sessions; with sessions it is used as it is, and ktui says so.
+sessions; with sessions, or when it does not list them, it is used as it is and ktui says so.
 """
 
 import argparse
@@ -33,14 +33,15 @@ def _headers() -> dict[str, str]:
     return {"X-KT-Host-Token": token} if token else {}
 
 
-def _sessions(url: str) -> list:
+def _sessions(url: str) -> list | None:
+    """The server's running sessions, or None when it does not say (a refusal included)."""
     try:
         response = httpx.get(
             f"{url}/api/sessions/active", headers=_headers(), timeout=10
         )
-        return list(response.json()) if response.status_code < 400 else []
+        return list(response.json()) if response.status_code < 400 else None
     except (httpx.HTTPError, ValueError):
-        return []
+        return None
 
 
 def server_for_daemon() -> tuple[str, str | None]:
@@ -51,7 +52,7 @@ def server_for_daemon() -> tuple[str, str | None]:
     ours = get_package_version()
     if info["started"] or not version or version == ours:
         return url, None
-    if not _sessions(url):
+    if _sessions(url) == []:
         serve_stop_cli(argparse.Namespace(timeout=15))
         return ensure_server()["url"], None
     return url, (
