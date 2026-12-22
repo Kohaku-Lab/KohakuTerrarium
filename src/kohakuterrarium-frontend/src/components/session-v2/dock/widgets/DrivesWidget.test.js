@@ -77,6 +77,8 @@ describe("DrivesWidget", () => {
       ["__unassigned", ["Drive d2"]],
     ])
 
+    expect(wrapper.findAll(".drive-row")[1].text()).toContain("→ worker")
+
     const store = useDrivesStore("g1")
     store.setFilter("assignee", "c-worker")
     await flushPromises()

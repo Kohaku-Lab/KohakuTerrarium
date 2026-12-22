@@ -7,7 +7,7 @@
     </div>
     <div class="flex items-center gap-2 text-[11px] text-warm-500 dark:text-warm-400 min-w-0">
       <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
-      <span class="truncate">{{ actorLabel(record.owner) }} → {{ record.assignee_creature_id || t("unassigned") }}</span>
+      <span class="truncate">{{ actorLabel(record.owner) }} → {{ assigneeName || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
@@ -26,6 +26,8 @@ import { availabilityDisplay, statusDisplay, actorLabel, TONE_BORDER, TONE_CHIP,
 
 const props = defineProps({
   record: { type: Object, required: true },
+  // The assignee's display name, where the list knows its creatures; the id otherwise.
+  assigneeName: { type: String, default: "" },
   selected: { type: Boolean, default: false },
   flags: { type: Object, default: () => ({}) },
 })

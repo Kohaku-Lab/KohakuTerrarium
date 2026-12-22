@@ -10,7 +10,7 @@
           <span :class="group.key === UNASSIGNED ? 'i-carbon-unlink' : 'i-carbon-bot'" /><span class="flex-1 min-w-0 truncate">{{ group.name || dt("unassignedGroup") }}</span
           ><span class="font-mono font-normal">{{ group.rows.length }}</span>
         </h4>
-        <DriveSummaryRow v-for="r in group.rows" :key="r.drive_id" :record="r" :selected="isOpen(r)" :flags="store.deliveryFlags[r.drive_id]" @select="open" />
+        <DriveSummaryRow v-for="r in group.rows" :key="r.drive_id" :record="r" :assignee-name="names.get(r.assignee_creature_id)" :selected="isOpen(r)" :flags="store.deliveryFlags[r.drive_id]" @select="open" />
       </section>
     </div>
   </div>
@@ -43,6 +43,7 @@ const { store } = useSessionDrives(ctx)
 
 const pinned = computed(() => props.mode === "side")
 const creatures = computed(() => ctx.instance.value?.creatures || [])
+const names = computed(() => new Map(creatures.value.map((c) => [c.creature_id, c.name])))
 const filtered = computed(() => hasDriveFilters(store.filters))
 // The floating widget shows no filters, so it never hides a drive because of one.
 const rows = computed(() => (pinned.value ? store.list : allDrives(store)))
