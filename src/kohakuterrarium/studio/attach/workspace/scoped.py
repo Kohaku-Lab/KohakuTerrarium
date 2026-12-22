@@ -16,7 +16,7 @@ from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.attach.workspace.files import detect_language
-from kohakuterrarium.studio.sessions.find import find_creature
+from kohakuterrarium.studio.sessions.find import find_addressed
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -76,7 +76,7 @@ def _locate(service: "TerrariumService", session_id: str, creature_id: str):
             "This creature runs on another machine, so its files cannot be shown here.",
         )
     try:
-        return find_creature(engine, session_id, creature_id)
+        return find_addressed(engine, session_id, creature_id)
     except KeyError:
         raise WorkspaceFileError(
             "not_running", "Start this session to read files from its folder."

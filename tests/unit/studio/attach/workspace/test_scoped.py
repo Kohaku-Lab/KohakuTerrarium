@@ -10,12 +10,14 @@ import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import scoped
+from kohakuterrarium.terrarium.creature.naming import rename_creature
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 
 
 class Engine:
-    """The two engine lookups ``find_creature`` uses."""
+    """The two engine lookups a creature is found by."""
 
     def __init__(self, *creatures):
         self.creatures = {c.creature_id: c for c in creatures}
@@ -184,3 +186,24 @@ class TestRefusals:
             with pytest.raises(WorkspaceFileError) as caught:
                 await read(cluster, "g1", "alice", "src/a b.py")
             assert caught.value.code == "remote"
+
+
+@pytest.mark.asyncio
+async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
+    """Chat text under "sam" belongs to the creature shown as sam, whatever its id."""
+    engine = (
+        await TestTerrariumBuilder().with_creature("sam").with_creature("rex").build()
+    )
+    sam, rex = engine.get_creature("sam"), engine.get_creature("rex")
+    for member in (sam, rex):
+        folder = tmp_path / member.creature_id
+        folder.mkdir()
+        (folder / "who.txt").write_text(member.creature_id, encoding="utf-8")
+        member.agent.executor = SimpleNamespace(_working_dir=folder)
+    rename_creature(engine, sam, "max")
+    rename_creature(engine, rex, "sam")
+    for shown, owner in (("sam", "rex"), ("max", "sam")):
+        got = await scoped.read_file(engine, sam.graph_id, shown, "who.txt")
+        assert got["content"] == owner
+        raw = await scoped.read_file_raw(engine, sam.graph_id, shown, "who.txt")
+        assert raw[0] == owner.encode()
