@@ -1225,7 +1225,7 @@ export default {
     "touch.waiting.open": "{n} warten auf deine Entscheidung",
     "touch.waiting.title": "Wartet auf dich · {n}",
     "touch.waiting.goTo": "Sitzung öffnen",
-    "touch.ask.wantsToRun": "möchte ausführen:",
+    "touch.ask.wantsToRun": "will ausführen:",
     "touch.ask.asksYou": "fragt dich",
     "touch.ask.waits": "wartet auf dich",
     "touch.ask.collapse": "Vorerst einklappen",
