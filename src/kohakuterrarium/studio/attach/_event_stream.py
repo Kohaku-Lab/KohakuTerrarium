@@ -235,9 +235,19 @@ class StreamOutput(OutputModule):
             msg["turn_index"] = ti
         if bi is not None and "branch_id" not in msg:
             msg["branch_id"] = bi
+        if msg.get("type") in TRANSIENT_FRAMES:
+            self._q.put_nowait(msg)
+            return
+        self._stamp_position(msg)
         self._q.put_nowait(msg)
-        if msg.get("type") not in TRANSIENT_FRAMES:
-            self._log.append(msg)
+        self._log.append(msg)
+
+    def _stamp_position(self, msg: dict) -> None:
+        """Number a frame like the session log, so a viewer can join the two."""
+        output = getattr(self._agent, "_session_output", None)
+        position = getattr(output, "position", None)
+        if isinstance(position, int):
+            msg["log_position"] = position
 
     def put_open_text(self) -> None:
         """Send the text streamed before this viewer attached.
@@ -258,6 +268,7 @@ class StreamOutput(OutputModule):
             frame["turn_index"] = ti
         if bi is not None:
             frame["branch_id"] = bi
+        self._stamp_position(frame)
         self._q.put_nowait(frame)
 
     async def start(self) -> None:

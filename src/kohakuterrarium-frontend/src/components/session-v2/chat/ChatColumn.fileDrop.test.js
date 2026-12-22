@@ -46,7 +46,12 @@ beforeEach(() => {
     focused: ref(true),
     column: { actions: shallowRef(null), attachments: ref([]), scrollPositions: new Map() },
   }
-  state.viewport = { messages: ref([]), processing: ref(false), detach: vi.fn() }
+  state.viewport = {
+    messages: ref([]),
+    processing: ref(false),
+    detach: vi.fn(),
+    earlierState: ref(""),
+  }
   wrapper = shallowMount(ChatColumn)
   vi.spyOn(wrapper.element, "getBoundingClientRect").mockReturnValue({
     left: 0,

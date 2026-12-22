@@ -7176,28 +7176,30 @@ describe("chat store — drive-turn transcript marker", () => {
     expect(marker.driveId).toBe("goal-abc")
   })
 
-  it("history replay renders the persisted drive_turn activity the same way", () => {
-    const events = [
-      { type: "processing_start" },
-      {
-        type: "activity",
-        activity_type: "drive_turn",
-        drive_id: "goal-abc",
-        drive_kind: "goal",
-        delivery_reason: "activated",
-        objective: "ship the release",
-      },
-      { type: "text", content: "working on it" },
-      { type: "processing_end" },
-    ]
-    const { messages: replayed } = _replayEvents([], events)
-    const marker = replayed.find((m) => m.role === "trigger")
-    expect(marker).toBeTruthy()
-    expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
-    expect(marker.triggerContent).toBe("ship the release")
-    // The marker sits right after the turn shell processing_start opens.
-    expect(replayed.indexOf(marker)).toBe(1)
-  })
+  it.each([{ type: "activity", activity_type: "drive_turn" }, { type: "activity:drive_turn" }])(
+    "history replay renders the persisted $type of a drive turn the same way",
+    (stored) => {
+      const events = [
+        { type: "processing_start" },
+        {
+          ...stored,
+          drive_id: "goal-abc",
+          drive_kind: "goal",
+          delivery_reason: "activated",
+          objective: "ship the release",
+        },
+        { type: "text", content: "working on it" },
+        { type: "processing_end" },
+      ]
+      const { messages: replayed } = _replayEvents([], events)
+      const marker = replayed.find((m) => m.role === "trigger")
+      expect(marker).toBeTruthy()
+      expect(marker.content).toBe("drive turn: goal goal-abc (activated)")
+      expect(marker.triggerContent).toBe("ship the release")
+      // The marker sits right after the turn shell processing_start opens.
+      expect(replayed.indexOf(marker)).toBe(1)
+    },
+  )
 })
 
 describe("chat store — attention edge summaries", () => {

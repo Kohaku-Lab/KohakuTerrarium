@@ -86,6 +86,17 @@ class TestTextRouting:
         await router.route(TextEvent(text="raw output block text"))
         assert default.stream_text == ""
 
+    async def test_a_first_secondary_gets_output_before_the_others(self):
+        router = OutputRouter(OutputRecorder())
+        early, late = OutputRecorder(), OutputRecorder()
+        seen = []
+        for name, output in (("late", late), ("early", early)):
+            output.on_activity = lambda *_, name=name: seen.append(name)
+            output.on_activity_with_metadata = output.on_activity
+            router.add_secondary(output, first=name == "early")
+        router.notify_activity("tool_start", "[bash] ls")
+        assert seen == ["early", "late"]
+
     async def test_secondary_outputs_always_receive_text(self):
         # Secondaries (API stream / session log) get every chunk even when
         # the default output is suppressed inside a tool block.
