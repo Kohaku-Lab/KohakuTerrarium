@@ -232,7 +232,7 @@
   <!-- Widgets (renderer looked up in the widget registry) -->
   <template v-else-if="message.role === 'widget'">
     <WidgetBlock v-if="!canvasPearl" :widget="widgetView" :host="widgetHost" />
-    <PearlCard v-else-if="!canvasPearl.versions[0].recorded" :tab="messageTab" :pearl-id="canvasPearl.pearl_id" />
+    <PearlCard v-else-if="unrecordedVersion" :tab="messageTab" :pearl-id="canvasPearl.pearl_id" :version-id="unrecordedVersion.version_id" />
   </template>
 
   <PearlCard v-else-if="message.role === 'pearl'" :tab="messageTab" :pearl-id="message.pearlId" :version-id="message.versionId" :kind="message.kind" :title="message.title" :surface="message.surface" :change="message.change" />
@@ -405,12 +405,14 @@ function onUIEventReply({ actionId, values }) {
 // Widget transport: a renderer's messages and state go to the creature that
 // opened the widget, through the chat store.
 const widgetView = computed(() => (props.message.role === "widget" ? widgetFromMessage(props.message) : null))
-// An app on the canvas is shown by the cards of its versions; an older session has one card, for the app itself.
+// An app on the canvas is shown by the cards of its versions. The versions an older session
+// made without a card of their own share one, for the last of them.
 const pearlHost = usePearlHost()
 const canvasPearl = computed(() => {
   if (!pearlHost || props.message.role !== "widget" || widgetView.value.surface !== "canvas") return null
   return pearlHost.store.find(pearlHost.creatureOf(messageTab.value), props.message.eventId)
 })
+const unrecordedVersion = computed(() => canvasPearl.value?.versions.filter((version) => !version.recorded).pop() || null)
 const widgetHost = makeWidgetHost({
   store: chat,
   tab: () => messageTab.value,
