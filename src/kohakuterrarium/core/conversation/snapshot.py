@@ -135,18 +135,37 @@ def _prefix(
     )
 
 
+def _turn_openers(events: list[dict]) -> list[dict]:
+    """Every user message, plus the first event of each branch without one."""
+    seen = {
+        (event.get("turn_index"), event.get("branch_id"))
+        for event in events
+        if event.get("type") == "user_message"
+    }
+    openers = []
+    for event in events:
+        pair = (event.get("turn_index"), event.get("branch_id"))
+        if event.get("type") == "user_message" or pair not in seen:
+            openers.append(event)
+        seen.add(pair)
+    return openers
+
+
 def _boundary_turn(
     record: dict, events: list[dict], selected: dict[int, int], before_turn: int | None
 ) -> int | None:
+    """The last turn a context clear covers, when the view continues past it."""
     cutoff = record.get("context_cutoff_event_id", 0)
     path = dict(record["path"])
-    prior = [
+    openers = _turn_openers(events)
+    covered = [
         event
-        for event in events
-        if event.get("type") == "user_message"
-        and event.get("event_id", 0) <= cutoff
-        and path.get(event.get("turn_index")) == event.get("branch_id")
+        for event in openers
+        if event.get("event_id", 0) <= cutoff
+        and event.get("turn_index") in path
+        and path[event["turn_index"]] == event.get("branch_id")
     ]
+    prior = [e for e in covered if e.get("type") == "user_message"] or covered
     if (
         not cutoff
         or not prior
@@ -157,10 +176,10 @@ def _boundary_turn(
         return None
     targets = [
         event
-        for event in events
-        if event.get("type") == "user_message"
-        and selected.get(event.get("turn_index")) == event.get("branch_id")
-        and (before_turn is None or event.get("turn_index") == before_turn)
+        for event in openers
+        if event.get("turn_index") in selected
+        and selected[event["turn_index"]] == event.get("branch_id")
+        and (before_turn is None or event["turn_index"] == before_turn)
     ]
     if not (before_turn is None and path == selected) and not any(
         event.get("event_id", 0) > cutoff for event in targets

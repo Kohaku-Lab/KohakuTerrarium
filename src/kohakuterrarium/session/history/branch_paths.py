@@ -139,6 +139,23 @@ def _coerce_branch_view(branch_view: dict[int, int] | None) -> dict[int, int]:
     return selected
 
 
+def recorded_branch_path(
+    events: Iterable[dict[str, Any]], turn_index: int, branch_id: int
+) -> dict[int, int]:
+    """Return the branch of every turn on the path ending at a recorded branch."""
+    events_list = list(events)
+    parent_paths = index_parent_paths(events_list)
+    for evt in events_list:
+        if (evt.get("turn_index"), evt.get("branch_id")) != (turn_index, branch_id):
+            continue
+        path = parent_paths.get(evt.get("event_id"), ())
+        ancestors = {t: b for t, b in path if 0 < t < turn_index and b > 0}
+        return {**ancestors, turn_index: branch_id}
+    raise InvalidBranchViewError(
+        f"branch {branch_id} does not exist for turn {turn_index}"
+    )
+
+
 def resolve_branch_view_strict(
     events: Iterable[dict[str, Any]],
     branch_view: dict[int, int] | None,
@@ -172,13 +189,11 @@ def resolve_branch_view_strict(
         if candidate not in candidates.setdefault(pair[0], []):
             candidates[pair[0]].append(candidate)
 
-    # Turns opened by a trigger or a background result have no user message and a
-    # single branch; they are validated against recorded events and passed through.
-    userless = {turn for turn, _ in seen_pairs} - set(candidates)
-    passthrough = {t: b for t, b in requested.items() if t in userless}
-    requested = {t: b for t, b in requested.items() if t not in userless}
-    for pair in [*requested.items(), *passthrough.items()]:
-        if pair not in (pairs if pair[0] not in userless else seen_pairs):
+    # Branches opened by a trigger or a background result have no user message;
+    # they are validated against recorded events and passed through.
+    userless = seen_pairs - pairs
+    for pair in requested.items():
+        if pair not in pairs and pair not in userless:
             raise InvalidBranchViewError(
                 f"branch {pair[1]} does not exist for turn {pair[0]}"
             )
@@ -192,8 +207,6 @@ def resolve_branch_view_strict(
             continue
         visited.add(pair)
         for parent_turn, parent_branch in pair_paths.get(pair, ()):
-            if parent_turn in userless:
-                continue
             existing = constraints.get(parent_turn)
             if existing is not None and existing != parent_branch:
                 raise InvalidBranchViewError(
@@ -201,7 +214,7 @@ def resolve_branch_view_strict(
                     f"branch {existing} at turn {parent_turn}"
                 )
             parent_pair = (parent_turn, parent_branch)
-            if parent_pair not in pairs:
+            if parent_pair not in pairs and parent_pair not in userless:
                 raise InvalidBranchViewError(
                     f"branch {pair[1]} at turn {pair[0]} references missing "
                     f"branch {parent_branch} at turn {parent_turn}"
@@ -213,6 +226,8 @@ def resolve_branch_view_strict(
     selected = dict(constraints)
     for turn_index in sorted(candidates):
         required = selected.get(turn_index)
+        if (turn_index, required) in userless:
+            continue
         compatible = [
             branch_id
             for path, branch_id in candidates[turn_index]
@@ -226,12 +241,7 @@ def resolve_branch_view_strict(
         if compatible:
             selected[turn_index] = max(compatible)
     for pair in list(selected.items()):
-        for parent_turn, parent_branch in pair_paths.get(pair, ()):
-            if parent_turn not in userless:
-                continue
-            if passthrough.setdefault(parent_turn, parent_branch) != parent_branch:
-                raise InvalidBranchViewError(
-                    f"branch {passthrough[parent_turn]} at turn {parent_turn} is "
-                    f"incompatible with branch {pair[1]} at turn {pair[0]}"
-                )
-    return {**selected, **passthrough}
+        for parent_pair in pair_paths.get(pair, ()):
+            if parent_pair in userless:
+                selected.setdefault(*parent_pair)
+    return selected

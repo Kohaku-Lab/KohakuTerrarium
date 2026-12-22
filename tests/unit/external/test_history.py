@@ -37,6 +37,7 @@ class TestHistoryEdits:
                 creature.regenerate_last_response(),
                 creature.edit_and_rerun(0, "y"),
                 creature.rewind_to(0),
+                creature.select_branch(),
             ):
                 with pytest.raises(ExternalCreatureUnsupportedError) as info:
                     await call

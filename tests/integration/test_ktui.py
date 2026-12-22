@@ -775,6 +775,10 @@ class TestKtuiWorkflow:
         shell.messages.handle("msg:retry", replies[-1])
         await _until(lambda: "served again" in screen(), "the re-run")
         await _until(lambda: "version 2/2" in screen(), "the version mark")
+        # /branch typed by hand: the transcript shows the chosen version
+        await _type(app, "/branch 1 1")
+        await _until(lambda: "version 1/2" in screen(), "the first version")
+        assert "served answer" in screen() and "served again" not in screen()
 
         await _type(app, "ask me")
         await _until(lambda: "Favourite colour?" in screen(), "the question")
@@ -789,6 +793,7 @@ class TestKtuiWorkflow:
         await _until(
             lambda: "served answer" in screen() or "ask me" in screen(), "history"
         )
+        assert "served again" not in screen(), "the chosen version is kept"
         await _type(app, "here again")
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
 

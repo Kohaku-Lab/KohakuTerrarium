@@ -329,7 +329,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 | `/compact` | | 手動壓縮上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 將上一輪 assistant 回應作為 sibling branch 重新執行。 |
 | `/edit <message_index> <new content>` |（無）| 編輯過去的 user message，並從該點作為新 branch 重跑。 |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切換 regen/edit alternatives 的 live branch。 |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切換 regen/edit alternatives 的 live branch。新訊息與恢復工作階段都會接續所選分支。 |
 | `/fork [event_id] [--name name]` |（無）| 將目前 session 複製成新的 `.kohakutr` 檔案，用於探索替代路線。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 檢視或切換 plugin。 |
 | `/exit` | `/quit`, `/q` | 優雅離開。在 web 上可能需要 force 旗標。 |

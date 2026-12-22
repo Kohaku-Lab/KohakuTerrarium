@@ -12,7 +12,11 @@ Switching versions redraws the whole transcript on the chosen branch.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.replay import RESUME_TURNS, replay
+from kohakuterrarium.builtins.ktui.replay import (
+    RESUME_TURNS,
+    replay,
+    shown_branches,
+)
 from kohakuterrarium.session.history.replay import collect_branch_metadata
 from kohakuterrarium.utils.logging import get_logger
 
@@ -110,7 +114,7 @@ class MessageActions:
             entry,
             turn,
             agent.edit_and_rerun(
-                0, text, turn_index=turn, branch_view=_branch_view(agent) or None
+                0, text, turn_index=turn, branch_view=shown_branches(agent) or None
             ),
         )
         return True
@@ -122,20 +126,19 @@ class MessageActions:
             entry,
             turn,
             agent.regenerate_last_response(
-                turn_index=turn, branch_view=_branch_view(agent) or None
+                turn_index=turn, branch_view=shown_branches(agent) or None
             ),
         )
 
     async def switch(self, entry: "Entry", turn: int, step: int) -> None:
         agent = entry.agent
         events = _events(agent)
-        info = collect_branch_metadata(events, branch_view=_branch_view(agent)).get(
-            turn
-        )
+        shown = shown_branches(agent)
+        info = collect_branch_metadata(events, branch_view=shown).get(turn)
         branches = sorted((info or {}).get("branches") or [])
         if len(branches) < 2:
             return
-        current = _branch_view(agent).get(turn, info.get("latest_branch"))
+        current = shown.get(turn, info.get("latest_branch"))
         at = branches.index(current) if current in branches else len(branches) - 1
         target = branches[max(0, min(len(branches) - 1, at + step))]
         if target == current:
@@ -144,8 +147,12 @@ class MessageActions:
         if getattr(result, "error", None):
             self.shell.app.notify(str(result.error), "error")
             return
-        await _fresh(agent)
         self._redraw(entry)
+
+    def branch_selected(self, entry: "Entry") -> None:
+        """Full screen: the transcript again after a typed ``/branch``."""
+        if self.shell.mode == "fullscreen":
+            self._redraw(entry)
 
     def _redraw(
         self,
@@ -160,7 +167,7 @@ class MessageActions:
         replay(
             view,
             _events(entry.agent),
-            branch_view=_branch_view(entry.agent),
+            branch_view=shown_branches(entry.agent),
             until=until,
             dividers=False,
             last_turns=None if (everything or until) else RESUME_TURNS,
@@ -196,10 +203,6 @@ async def _fresh(agent: Any) -> None:
     refresh = getattr(agent, "refresh_events", None)
     if refresh is not None:
         await refresh()
-
-
-def _branch_view(agent: Any) -> dict[int, int]:
-    return dict(getattr(agent, "_branch_view", None) or {})
 
 
 def _events(agent: Any) -> list[dict]:
