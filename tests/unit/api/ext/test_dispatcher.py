@@ -105,7 +105,8 @@ def test_raw_api_requires_a_user_when_accounts_are_required(ui_package, l4_users
     assert client_a.get("/api/ext/alpha/hello").status_code == 200
     with TestClient(app) as anonymous:
         resp = anonymous.get("/api/ext/alpha/hello")
-        assert resp.status_code == 401 and resp.json()["error"] == "auth_required"
+        assert resp.status_code == 401
+        assert resp.json()["detail"]["error"] == "auth_required"
 
 
 def test_disabled_package_serves_nothing(ui_package, reset_service):

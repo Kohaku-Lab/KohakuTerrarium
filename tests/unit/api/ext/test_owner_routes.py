@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
+from starlette.testclient import WebSocketDenialResponse
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
@@ -200,10 +200,10 @@ def test_multi_user_isolates_user_a_from_user_b(l4_users):
             anonymous.post("/api/extensions/owner/state", json=_ref(alice)).status_code
             == 401
         )
-        with pytest.raises(WebSocketDisconnect) as info:
+        with pytest.raises(WebSocketDenialResponse) as info:
             with anonymous.websocket_connect("/ws/extensions/owner") as ws:
                 ws.receive_json()
-        assert info.value.code == 4401
+        assert info.value.status_code == 401
 
 
 def test_multi_user_refuses_context_blind_package_owners(ui_package, l4_users):

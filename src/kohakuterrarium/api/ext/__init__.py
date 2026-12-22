@@ -24,6 +24,7 @@ from starlette.requests import HTTPConnection
 from kohakuterrarium.api.auth.dependencies import (
     get_auth_config,
     get_optional_user,
+    refuse_anonymous,
     verify_admin_token,
 )
 from kohakuterrarium.api.auth.models import User
@@ -83,16 +84,7 @@ def require_user(
     user: User | None = Depends(get_optional_user),
 ) -> User | None:
     """Reject anonymous callers when the host requires user accounts."""
-    cfg = get_auth_config(conn)
-    if cfg.multi_user_enabled and cfg.multi_user == "required" and user is None:
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "error": "auth_required",
-                "message": "user authentication required",
-            },
-            headers={"X-Auth-Required": "user"},
-        )
+    refuse_anonymous(conn, user)
     return user
 
 
