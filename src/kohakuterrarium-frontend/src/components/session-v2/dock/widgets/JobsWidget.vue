@@ -18,21 +18,21 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed } from "vue"
 
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { jobOwnerTab, jobRows } from "@/components/session-v2/model/status/statusModel"
+import { jobRows } from "@/components/session-v2/model/status/statusModel"
+import { useStopJob } from "@/components/session-v2/model/status/useStopJob"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { elapsedLabel } from "@/components/session-v2/model/widgets/widgetData"
-import { terrariumAPI } from "@/utils/api"
 
 /** Running tools and sub-agents of the session with elapsed time; stop one, or open a sub-agent beside the chat. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const error = ref("")
+const { error, stop, ownerOf } = useStopJob(ctx)
 
 const rows = computed(() => jobRows(ctx.chat.runningJobs || {}))
 
@@ -42,23 +42,8 @@ function elapsed(j) {
   return elapsedLabel(j.startedAt)
 }
 
-async function stop(j) {
-  error.value = ""
-  try {
-    await terrariumAPI.stopCreatureTask(ctx.sessionId.value, ownerOf(j), j.id)
-    const job = ctx.chat.runningJobs?.[j.id]
-    if (job) job.cancelling = true
-  } catch (err) {
-    error.value = err?.response?.data?.detail || err?.message || String(err)
-  }
-}
-
 function view(j) {
   ctx.closeWidget()
   ctx.openSide("subagent", { parent: ownerOf(j), jobId: j.id, name: j.name, status: "running", live: true })
-}
-
-function ownerOf(j) {
-  return jobOwnerTab(j, ctx.chat.tabs, ctx.instance.value?.creatures)
 }
 </script>

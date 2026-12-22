@@ -7,11 +7,24 @@ vi.mock("@/composables/useDensity", () => ({ useDensity: () => ({ isCompact: { v
 vi.mock("@/components/session-v2/model/registry", () => {
   const view = (name) => ({ render: () => h("i", { "data-test": `view-${name}` }) })
   return {
-    WIDGETS: { jobs: view("jobs") },
+    WIDGETS: { usage: view("usage"), jobs: view("desktop-jobs") },
     SIDES: { file: view("file"), subagent: view("subagent") },
     TABS: { status: view("status") },
   }
 })
+vi.mock("@/components/session-v2/touch/registry", () => ({
+  TOUCH_WIDGETS: { jobs: { render: () => h("i", { "data-test": "view-jobs" }) } },
+  TOUCH_PAGES: {
+    job: {
+      props: ["payload"],
+      emits: ["back"],
+      render() {
+        const onClick = () => this.$emit("back")
+        return h("button", { "data-test": "own-page", onClick }, this.payload.id)
+      },
+    },
+  },
+}))
 vi.mock("@/components/session-v2/touch/InsideSheet.vue", async () => {
   const { default: AppSheet } = await import("@/components/common/sheet/AppSheet.vue")
   return { default: { render: () => h(AppSheet, { testId: "inside-sheet" }) } }
@@ -76,5 +89,24 @@ describe("TouchLayers", () => {
     await flushPromises()
     await wrapper.find("[data-test='sheet-close']").trigger("click")
     expect(ctx.layers.value).toEqual([])
+  })
+
+  it("draws a widget and a page of its own where the phone has one, else the shared one", async () => {
+    const { wrapper, ctx } = mountInSession(TouchLayers)
+    ctx.openWidget("jobs")
+    await flushPromises()
+    expect([has(wrapper, "view-jobs"), has(wrapper, "view-desktop-jobs")]).toEqual([true, false])
+    ctx.openSide("job", { id: "bash_1" })
+    await flushPromises()
+    expect([wrapper.find("[data-test='own-page']").text(), has(wrapper, "phone-side")]).toEqual([
+      "bash_1",
+      false,
+    ])
+    await wrapper.find("[data-test='own-page']").trigger("click")
+    expect([has(wrapper, "own-page"), has(wrapper, "view-jobs")]).toEqual([false, true])
+    ctx.closeSheet()
+    ctx.openWidget("usage")
+    await flushPromises()
+    expect(has(wrapper, "view-usage")).toBe(true)
   })
 })

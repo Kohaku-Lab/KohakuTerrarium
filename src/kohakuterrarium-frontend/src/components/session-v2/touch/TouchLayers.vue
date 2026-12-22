@@ -1,7 +1,8 @@
 <template>
   <LayerHost v-for="(layer, i) in ctx.layers.value" :key="layer.id" :z="BASE_Z + i" :depth="layer.trail?.length || 1">
     <Teleport v-if="layer.page" to="body">
-      <TouchPage :title="titleOf(layer)" :scroll="false" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">
+      <component :is="TOUCH_PAGES[layer.kind]" v-if="layer.page === 'side' && TOUCH_PAGES[layer.kind]" :payload="layer.payload" @back="ctx.closeSide()" />
+      <TouchPage v-else :title="titleOf(layer)" :scroll="false" :test-id="layer.page === 'side' ? 'phone-side' : `phone-tab-${layer.kind}`" @back="ctx.closeSide()">
         <component :is="pageOf(layer)" v-if="pageOf(layer)" v-bind="layer.page === 'side' ? { payload: layer.payload, mode: 'side' } : {}" class="flex-1 min-h-0" />
       </TouchPage>
     </Teleport>
@@ -10,7 +11,8 @@
       <ModelSheet v-else-if="shown(layer).kind === 'model'" :key="`model:${shown(layer).payload.agent || ''}`" :initial-agent="shown(layer).payload.agent || ''" />
       <PhoneAgentSheet v-else-if="shown(layer).kind === 'agent'" :key="`agent:${shown(layer).payload.name}`" :name="shown(layer).payload.name" />
       <AppSheet v-else full :title="widgetTitle(shown(layer).payload.id)" :close-label="t('close')" body-class="flex flex-col" :test-id="`phone-widget-${shown(layer).payload.id}`" :depth="layer.trail.length" @close="ctx.closeSheet()" @back="ctx.backSheet()">
-        <component :is="widgetOf(shown(layer).payload.id)" :key="shown(layer).payload.id" mode="side" class="flex-1 min-h-0" />
+        <component :is="TOUCH_WIDGETS[shown(layer).payload.id]" v-if="TOUCH_WIDGETS[shown(layer).payload.id]" class="flex-1 min-h-0" />
+        <component :is="widgetOf(shown(layer).payload.id)" v-else :key="shown(layer).payload.id" mode="side" class="flex-1 min-h-0" />
       </AppSheet>
     </template>
   </LayerHost>
@@ -33,8 +35,10 @@ import PhoneAgentSheet from "@/components/session-v2/phone/PhoneAgentSheet.vue"
 import InsideSheet from "@/components/session-v2/touch/InsideSheet.vue"
 import LayerHost from "@/components/session-v2/touch/LayerHost.vue"
 import ModelSheet from "@/components/session-v2/touch/pick/ModelSheet.vue"
+import { TOUCH_PAGES, TOUCH_WIDGETS } from "@/components/session-v2/touch/registry"
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
+import { useI18n } from "@/utils/i18n"
 
 /**
  * Everything a phone session shows over its chat, in the order it was opened:
@@ -48,10 +52,11 @@ const BASE_Z = 1900
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: tGlobal } = useI18n()
 
 const shown = (layer) => layer.trail[layer.trail.length - 1]
 const widgetOf = (id) => WIDGETS[id] || dockPanelComponent(id)
-const widgetTitle = (id) => dockPanelTitle(id, () => t(`widget.${id}.title`))
+const widgetTitle = (id) => (TOUCH_WIDGETS[id] ? tGlobal(`touch.session.${id}`) : dockPanelTitle(id, () => t(`widget.${id}.title`)))
 
 function pageOf({ page, kind, payload }) {
   if (page === "tab") return TABS[kind]

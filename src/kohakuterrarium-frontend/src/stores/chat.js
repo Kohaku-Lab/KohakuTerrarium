@@ -1323,6 +1323,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       tc.resultParts = payload.resultParts
       tc.resultMeta = payload.resultMeta
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
+      if (opts?.finalState === "cancelled") tc.stopped = true
       if (isInterrupted) {
         tc.status = "interrupted"
       } else if (opts?.error) {
@@ -3600,6 +3601,14 @@ const _chatStoreOptions = {
       this._checkJobTimer()
     },
 
+    /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
+     *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
+    noteWork(tab, jobs) {
+      if (tab in this.processingByTab) return
+      this.processingByTab[tab] = true
+      this._reconcileRunningJobs(tab, jobs)
+    },
+
     /** Restore running jobs from replay result. A fetch-driven load
      *  passes ``fetchedAt`` so stale tab-owned jobs the fresh history no
      *  longer lists are pruned (reconnect after a missed terminal). */
@@ -4787,6 +4796,7 @@ const _chatStoreOptions = {
           this._indexToolPart(source, tc, msgs)
         }
         tc.status = data.interrupted || data.final_state === "interrupted" ? "interrupted" : "error"
+        if (data.final_state === "cancelled") tc.stopped = true
         if (at === "subagent_error") {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""

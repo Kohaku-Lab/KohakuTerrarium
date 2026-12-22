@@ -1,0 +1,19 @@
+/**
+ * What a phone draws in its own way: widgets whose sheet has a body of its own,
+ * and side views that are whole pages, header included. All others are the ones
+ * of `model/registry.js`.
+ */
+
+import { defineAsyncComponent } from "vue"
+
+const lazy = (loader) => defineAsyncComponent(loader)
+
+export const TOUCH_WIDGETS = {
+  jobs: lazy(() => import("./work/JobsList.vue")),
+  drives: lazy(() => import("./drives/DriveList.vue")),
+}
+
+export const TOUCH_PAGES = {
+  job: lazy(() => import("./work/JobPage.vue")),
+  drive: lazy(() => import("./drives/DrivePage.vue")),
+}

@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-subagent">
-    <div class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line text-[11px] text-warm-500">
+    <div v-if="!bare" class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <span class="i-carbon-bot text-taaffeite" />
       <span class="font-mono truncate">{{ tabLabel(payload.parent || "root", ctx.chat._rootSourceName) }} / {{ payload.name || "?" }}</span>
       <span v-if="payload.live && running" class="px-1.5 rounded-full bg-aquamarine/15 text-aquamarine text-[10px]">{{ t("side.subagent.live") }}</span>
@@ -48,8 +48,9 @@ import { useI18n } from "@/utils/i18n"
  * One sub-agent run's full transcript beside the chat. `payload`: {parent,
  * jobId, name, run, status, live}. A live, running sub-agent refreshes
  * every 1.5 s (paused while the browser tab or the Chat tab is hidden).
+ * `bare` leaves out the title line, for a page that has its own.
  */
-const props = defineProps({ payload: { type: Object, default: () => ({}) } })
+const props = defineProps({ payload: { type: Object, default: () => ({}) }, bare: { type: Boolean, default: false } })
 
 const ctx = useSessionV2()
 const t = useV2T()

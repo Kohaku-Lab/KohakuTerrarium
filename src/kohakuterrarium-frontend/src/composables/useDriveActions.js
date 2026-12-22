@@ -76,6 +76,10 @@ export function useDriveActions(store, { sessionId = null } = {}) {
     return runAction(() => store.wake(store.selectedId), "Woken.")
   }
 
+  function assignTo(creatureId) {
+    return runAction(() => store.assign(store.selectedId, creatureId), "Assigned.")
+  }
+
   async function onAssign() {
     const id = store.selectedId
     try {
@@ -148,6 +152,7 @@ export function useDriveActions(store, { sessionId = null } = {}) {
     onSave,
     onTransition,
     onWake,
+    assignTo,
     onAssign,
     onUnassign,
     onTransferOwner,
