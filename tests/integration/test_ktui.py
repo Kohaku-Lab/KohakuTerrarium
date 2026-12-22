@@ -1521,6 +1521,12 @@ class TestKtuiWorkflow:
         await _until(lambda: "Find a setting" not in screen(), "the row")
         app.inject({"key": "space"})
         await _until(lambda: "[ ] repeat_guard" in screen(), "the plugin off")
+        # a connection lost while a page is shown: its transcript is redrawn behind the page
+        redrawn.clear()
+        await session.drop()
+        await _until(lambda: bool(redrawn) and session.connected, "reconnected again")
+        await asyncio.sleep(0.3)
+        assert "[ ] repeat_guard" in screen() and "back again" not in screen()
         listed = await session.engine.remote_service.list_modules(focus.creature_id)
         assert not next(m for m in listed if m["name"] == "repeat_guard")["enabled"]
         before = focus.agent.pwd
