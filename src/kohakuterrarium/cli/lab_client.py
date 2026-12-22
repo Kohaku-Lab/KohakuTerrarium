@@ -45,6 +45,7 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_resolver,
 )
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
+from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium import Terrarium
@@ -158,6 +159,7 @@ def lab_client_cli(args: argparse.Namespace) -> int:
         os.environ["KT_CONFIG_DIR"] = args.home_dir
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
+    tune_server_interpreter()
     set_level(args.log_level)
     enable_stderr_logging(args.log_level)
     try:

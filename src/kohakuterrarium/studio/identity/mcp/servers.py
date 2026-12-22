@@ -15,6 +15,7 @@ import yaml
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, parse_transport
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import write_private_text
 
 # Retain legacy display constants; live persistence resolves through
 # :func:`mcp_config_path` so configuration-directory changes remain visible.
@@ -41,9 +42,8 @@ def load_servers() -> list[dict[str, Any]]:
 def save_servers(servers: list[dict[str, Any]]) -> None:
     """Persist the global registry, creating its parent directory as needed."""
     path = mcp_config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        yaml.dump(servers, f, default_flow_style=False, sort_keys=False)
+    text = yaml.dump(servers, default_flow_style=False, sort_keys=False)
+    write_private_text(path, text)
 
 
 def upsert_server(server: dict[str, Any]) -> dict[str, Any]:

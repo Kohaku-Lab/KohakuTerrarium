@@ -16,6 +16,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
+| `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `file/guard.py`, `file/lock.py`, `file/path.py` | Read-before-write guard, file locks, filesystem path coercion |
 
 ## Dependencies

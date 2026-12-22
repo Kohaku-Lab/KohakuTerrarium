@@ -605,3 +605,22 @@ async def test_remote_unload_validates_all_targets_before_requests(entry):
     with pytest.raises(RuntimeError, match="missing.*(metadata|node)"):
         await stop._unload_remote_sessions(service, ["first", "missing"], meta)
     assert service._host.calls == []
+
+
+async def test_stopping_a_session_merged_into_another_is_not_found(tmp_path):
+    """The merged-away id names nothing any more; the surviving session runs on."""
+    engine = (
+        await TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
+    )
+    service = LocalTerrariumService(engine)
+    try:
+        kept = engine.get_creature("alice").graph_id
+        meta = lifecycle.meta_for(service)
+        meta[kept] = {"name": "alice"}
+        meta["graph_merged"] = {"name": "bob", "config_path": "/cfg"}
+        with pytest.raises(KeyError, match="graph_merged"):
+            await lifecycle.stop_session(service, "graph_merged")
+        assert set(meta) == {kept}
+        assert {c.creature_id for c in engine.list_creatures()} == {"alice", "bob"}
+    finally:
+        await engine.shutdown()

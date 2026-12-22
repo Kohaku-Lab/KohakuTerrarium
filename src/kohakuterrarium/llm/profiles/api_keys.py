@@ -11,6 +11,7 @@ import yaml
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -202,9 +203,7 @@ def _load_api_keys() -> dict[str, str]:
 
 def _write_file_keys(keys: dict[str, str]) -> None:
     path = _keys_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        yaml.dump(keys, f, default_flow_style=False)
+    write_private_text(path, yaml.dump(keys, default_flow_style=False))
 
 
 def _load_file_keys() -> dict[str, str]:
@@ -212,6 +211,7 @@ def _load_file_keys() -> dict[str, str]:
     path = _keys_path()
     if not path.exists():
         return {}
+    restrict_to_owner(path)
     try:
         with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f)

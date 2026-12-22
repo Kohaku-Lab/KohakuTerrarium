@@ -1,5 +1,7 @@
 """Bounded historical image repair and durable branch checkpoints."""
 
+import asyncio
+import json
 import threading
 from copy import deepcopy
 from pathlib import Path
@@ -24,6 +26,7 @@ from kohakuterrarium.session.resume.build import build_conversation
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.loop_witness import LoopWitness
 
 
 def image_message(url, turn=1, branch=1):
@@ -337,3 +340,18 @@ async def test_history_changed_during_the_scan_is_a_conflict(
         await repair_history_images(agent, token)
     assert scan_threads and scan_threads[0] != loop_thread
     assert agent.controller.conversation.snapshot_messages() == before
+
+
+async def test_confirmation_is_hashed_off_the_event_loop(history_agent, monkeypatch):
+    witness = LoopWitness(asyncio.get_running_loop())
+    dumps = json.dumps
+
+    def observed(*args, **kwargs):
+        if kwargs.get("sort_keys"):
+            witness.observe()
+        return dumps(*args, **kwargs)
+
+    monkeypatch.setattr(media.json, "dumps", observed)
+    found, token = await repair_history_images(history_agent)
+    assert len(found) == 1 and len(token) == 24
+    assert witness.never_blocked

@@ -2,6 +2,7 @@
 
 import pytest
 
+import kohakuterrarium.session.memory.blocks as blocks_module
 from kohakuterrarium.session.memory.blocks import (
     TOOL_RESULT_INDEX_CHARS,
     _content_to_text,
@@ -494,3 +495,46 @@ def test_view_extension_retains_incremental_projection_and_view_removal_rebuilds
     assert not extract_batch("alice", rows, cursor, branch_view={1: 1, 2: 1})[0]
     with pytest.raises(RebuildRequired):
         extract_batch("alice", rows, cursor)
+
+
+def test_a_long_tail_checks_a_shared_path_once(monkeypatch):
+    checked = []
+    original = blocks_module._coerce_path
+    monkeypatch.setattr(
+        blocks_module,
+        "_coerce_path",
+        lambda raw: checked.append(raw) or original(raw),
+    )
+    path = [[turn, 1] for turn in range(1, 100)]
+    first = {
+        "type": "user_input",
+        "content": "start",
+        "turn_index": 100,
+        "branch_id": 1,
+        "parent_branch_path": path,
+    }
+    _, cursor = extract_batch("alice", [first])
+    checked.clear()
+    rows = [first] + [
+        {**first, "type": "text_chunk", "content": f"c{i}"} for i in range(50)
+    ]
+    blocks, _ = extract_batch("alice", rows, cursor)
+    assert [block.content for block in blocks] == [f"c{i}" for i in range(50)]
+    assert len(checked) <= 2
+
+
+def test_a_shared_path_contradicted_by_a_later_turn_still_rebuilds():
+    """The path of turn 3 names branch 1 of turn 2; the log then records branch 2."""
+    path = [[2, 1]]
+    row = {"type": "text_chunk", "content": "x", "branch_id": 1}
+    first = {**row, "turn_index": 1, "parent_branch_path": []}
+    _, cursor = extract_batch("alice", [first])
+    tail = [
+        {**row, "turn_index": 2, "branch_id": 2, "parent_branch_path": path[:0]},
+        {**row, "turn_index": 3, "parent_branch_path": path},
+    ]
+    with pytest.raises(RebuildRequired):
+        extract_batch("alice", [first, *tail], cursor)
+    itself = [{**row, "turn_index": 2, "branch_id": 2, "parent_branch_path": path}] * 2
+    with pytest.raises(RebuildRequired):
+        extract_batch("alice", [first, *itself], cursor)
