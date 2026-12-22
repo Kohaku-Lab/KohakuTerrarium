@@ -4,11 +4,12 @@
  * others are the ones of `model/registry.js`.
  */
 
-import MissingPage from "@/components/session-v2/touch/MissingPage.vue"
+import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { lazyView } from "@/utils/lazyView"
 
 const lazy = (loader) => lazyView(loader, { prefetch: false })
-const page = (loader) => lazyView(loader, { prefetch: false, missing: MissingPage })
+const page = (loader) =>
+  lazyView(loader, { prefetch: false, frame: TouchPage, frameProps: { testId: "part-page" } })
 
 export const TOUCH_WIDGETS = {
   jobs: lazy(() => import("./work/JobsList.vue")),

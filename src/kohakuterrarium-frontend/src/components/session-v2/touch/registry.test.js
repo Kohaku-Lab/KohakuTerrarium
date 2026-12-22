@@ -20,12 +20,10 @@ it("shows a page that cannot load as a page, with a way back", async () => {
   const { wrapper, ctx } = mountInSession(TouchLayers)
   ctx.openSide("files")
   await vi.waitFor(() =>
-    expect(wrapper.find("[data-test='missing-page'] [data-test='missing-part']").exists()).toBe(
-      true,
-    ),
+    expect(wrapper.find("[data-test='part-page'] [data-test='missing-part']").exists()).toBe(true),
   )
   await wrapper.find("[data-test='touch-back']").trigger("click")
   await flushPromises()
   expect(ctx.side.value).toBeNull()
-  expect(wrapper.find("[data-test='missing-page']").exists()).toBe(false)
+  expect(wrapper.find("[data-test='part-page']").exists()).toBe(false)
 })
