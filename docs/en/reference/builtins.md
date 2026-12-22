@@ -214,11 +214,6 @@ Stateful.
 
 - Args: `question`.
 
-**`think`**: No-op; preserves reasoning as a tool event for the event
-log. Direct.
-
-- Args: `thought`.
-
 **`scratchpad`**: Session-scoped KV store. Shared across agents in a
 session.
 

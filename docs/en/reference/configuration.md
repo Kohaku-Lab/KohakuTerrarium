@@ -690,7 +690,7 @@ Start clean: drop inherited tools entirely.
 base_config: "@kt-biome/creatures/general"
 no_inherit: [tools]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 ```
 
 Replace the prompt entirely for a specialised persona:

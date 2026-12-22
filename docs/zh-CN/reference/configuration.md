@@ -402,7 +402,7 @@ tools:
 base_config: "@kt-biome/creatures/general"
 no_inherit: [tools]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 ```
 
 为特殊人格完全替换 prompt：

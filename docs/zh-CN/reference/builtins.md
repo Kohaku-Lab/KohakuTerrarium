@@ -158,10 +158,6 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`question`。
 
- **`think`**：不做任何事；只是把推理保留为工具事件，写进事件日志。直接执行。
-
-- 参数：`thought`。
-
  **`scratchpad`**：以 session 为范围的 KV 存储。由同一个 session 中的各 agent 共享。
 
 - 参数：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
@@ -256,16 +252,15 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 `src/kohakuterrarium/builtins/subagents/`。在 creature 配置中的 `subagents:`
 下面，以名称引用即可。
 
-所有内置子代理都会加载 `default_plugins: ["auto-compact"]`，并配置统一的 `budget` 插件作为最小运行时预算：turn 软/硬限制 `40/60`、工具调用软/硬限制 `75/100`，且没有 walltime 预算。
+内置的 `worker`、`plan`、`research`、`coordinator` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
+
+`explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
 | 名称 | 工具 | 用途 |
 |---|---|---|
-| `worker` | `read`, `write`, `bash`, `glob`, `grep`, `edit`, `multi_edit` | 修 bug、重构、执行验证。 |
-| `coordinator` | `send_message`, `scratchpad` | 拆解 → 分派 → 汇整。 |
-| `explore` | `glob`, `grep`, `read`, `tree`, `bash` | 只读探索。 |
-| `plan` | `explore` 的工具 + `think` | 只读规划。 |
-| `research` | `web_search`, `web_fetch`, `read`, `write`, `think`, `scratchpad` | 对外研究。 |
-| `critic` | `read`, `glob`, `grep`, `tree`, `bash` | 代码审查。 |
+| `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
+| `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
+| `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
 | `response` | `read` | 面向用户的文案产生器。通常设置为 `output_to: external`。 |
 | `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从 agent 记忆中回想内容。 |
 | `memory_write` | `tree`, `read`, `write` | 将发现持久化到记忆中。 |

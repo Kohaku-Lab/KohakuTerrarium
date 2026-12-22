@@ -161,10 +161,6 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 - 參數：`question`。
 
-**`think`**：不做任何事；只是把推理保留為工具事件，寫進事件日誌。直接執行。
-
-- 參數：`thought`。
-
 **`scratchpad`**：以 session 為範圍的 KV 儲存。由同一個 session 中的各 agent 共用。
 
 - 參數：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
@@ -258,16 +254,15 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 `src/kohakuterrarium/builtins/subagents/`。在 creature 設定中的 `subagents:`
 底下，以名稱引用即可。
 
-所有內建子代理都會載入 `default_plugins: ["auto-compact"]`，並設定統一的 `budget` 外掛作為最小執行期預算：turn 軟/硬限制 `40/60`、工具呼叫軟/硬限制 `75/100`，且沒有 walltime 預算。
+內建的 `worker`、`plan`、`research`、`coordinator` 已移除：舊設定引用它們時，會記一則警告並跳過，嚴格啟動也一樣。請更新 kt-biome 或該設定；自訂子代理仍可使用。
+
+`explore`、`critic` 與 `fork` 用 `budget` 外掛限制：模型呼叫軟/硬限制 `8/12`、工具呼叫 `24/40`，`max_turns: 14`，整次執行 `timeout: 600` 秒，且不自動壓縮。其餘內建子代理載入 `auto-compact`，turn 限制 `40/60`、工具呼叫 `75/100`。
 
 | 名稱 | 工具 | 用途 |
 |---|---|---|
-| `worker` | `read`, `write`, `bash`, `glob`, `grep`, `edit`, `multi_edit` | 修 bug、重構、執行驗證。 |
-| `coordinator` | `send_message`, `scratchpad` | 拆解 → 分派 → 彙整。 |
-| `explore` | `glob`, `grep`, `read`, `tree`, `bash` | 唯讀探索。 |
-| `plan` | `explore` 的工具 + `think` | 唯讀規劃。 |
-| `research` | `web_search`, `web_fetch`, `read`, `write`, `think`, `scratchpad` | 對外研究。 |
-| `critic` | `read`, `glob`, `grep`, `tree`, `bash` | 程式碼審查。 |
+| `explore` | `glob`, `grep`, `read`, `tree` | 範圍有限的工作區查詢，附上證據。 |
+| `critic` | `read`, `glob`, `grep`, `tree` | 範圍有限的獨立審查；不修改，也不跑測試套件。 |
+| `fork` | `read`, `glob`, `grep`, `tree` | 帶著父代理上下文快照的小型支線任務，預設啟用。不能寫入、不能用 shell、不能協調圖，也不能再往下委派。 |
 | `response` | `read` | 面向使用者的文案產生器。通常設為 `output_to: external`。 |
 | `memory_read` | 在 memory 資料夾上使用 `tree`、`read`、`grep` | 從 agent 記憶中回想內容。 |
 | `memory_write` | `tree`, `read`, `write` | 將發現持久化到記憶中。 |
