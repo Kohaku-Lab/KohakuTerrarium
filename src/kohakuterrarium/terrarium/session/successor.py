@@ -58,6 +58,12 @@ def stage_successor(engine, source, targets, *, kind="merge") -> None:
     completed.difference_update(ref["path"] for ref in refs)
 
 
+def awaits_successor(engine, store) -> bool:
+    """Whether ``store`` was replaced by another that is not yet durable."""
+    pending = getattr(engine, "_pending_session_successors", None) or ()
+    return any(source is store for source, _marker in pending)
+
+
 def _idle_checkpoint(engine, destination, creature_id: str) -> tuple | None:
     """``(name, branch view, checkpoint)`` of a creature between turns, else ``None``."""
     agent = engine._creatures[creature_id].agent

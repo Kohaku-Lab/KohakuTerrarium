@@ -54,6 +54,27 @@ terrarium:
 
 Field reference: [reference/configuration](../reference/configuration.md).
 
+### Inputs of the creatures
+
+A creature in a recipe uses the `input` its config declares, inherited or its
+own, so a webhook or a chat bot can start the team. An input that reads the
+terminal (`cli`, `tui`, or none declared) is left out: one terminal cannot serve
+a whole team, and `kt run` decides who takes what you type (see `--mode` in the
+[CLI reference](../reference/cli.md)). Sessions that Studio and `kt serve` start,
+and resumed sessions, run no declared input; their messages come from the
+connected clients.
+
+To use a creature with an input of its own as a plain member, take the input
+out in the recipe:
+
+```yaml
+creatures:
+  - name: triage
+    base_config: ./creatures/webhook_bot
+    no_inherit: [input]
+    input: { type: none }
+```
+
 ## Recipes stay graph-only
 
 A recipe describes **structure**: which creatures exist, which channels

@@ -45,6 +45,7 @@ from kohakuterrarium.terrarium.session.successor import stage_successor
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.attach.service import attached_outputs
 from kohakuterrarium.session.store.identity import new_conversation_id
+from kohakuterrarium.session.store.owners import OWNERS_KEY, add_owners, owners_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.naming import (
     is_renamed,
@@ -77,6 +78,7 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     "terrarium_channels",
     "terrarium_creatures",
     "viewer_default_agent",
+    OWNERS_KEY,
 )
 
 # Per source store, the id every copied event has in the new store.
@@ -193,6 +195,7 @@ def merge_session_stores(
             new_store,
             new_identity=False,
         )
+        _join_owners(new_store, old_stores)
     except Exception:
         logger.warning("merge: meta write failed", exc_info=True)
     logger.info(
@@ -201,6 +204,11 @@ def merge_session_stores(
         new_path=str(new_path),
     )
     return new_store
+
+
+def _join_owners(store: SessionStore, sources: list[SessionStore]) -> None:
+    """Give a merged session every owner of the sessions in it."""
+    add_owners(store, [name for source in sources for name in owners_of(source.meta)])
 
 
 def split_session_store(
@@ -345,11 +353,12 @@ def separate_merged_keys(engine: "Terrarium", delta: "TopologyDelta") -> KeyChan
             for alias in (record_key(creature), *creature.former_names):
                 pin_wiring(members, alias)
         for creature in members:
-            if creature.creature_id in changes.get(gid, {}).values():
+            new_key = changes.get(gid, {}).get(record_key(creature))
+            if new_key is not None:
                 output = getattr(creature.agent, "_session_output", None)
                 if output is not None:
                     output.flush_sync()
-                set_record_key(creature, creature.creature_id)
+                set_record_key(creature, new_key)
     return changes
 
 
@@ -470,6 +479,7 @@ def apply_merge(
             try:
                 kept.meta["parent_session_ids"] = parents
                 kept.meta["merged_at"] = time.time()
+                _join_owners(kept, old_stores)
             except Exception:
                 logger.warning("merge: meta write failed", exc_info=True)
             kept_owned = keep_gid in owned_source_gids
@@ -641,6 +651,7 @@ def _merge_into_existing_store(
         )
     destination.meta["parent_session_ids"] = sorted(parent_ids)
     destination.meta["merged_at"] = time.time()
+    _join_owners(destination, sources)
     destination.flush()
 
 

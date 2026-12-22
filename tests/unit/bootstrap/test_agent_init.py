@@ -337,9 +337,8 @@ class TestInitSubagents:
 
         captured = {}
 
-        def fake_init_subagents(config, mgr, registry, loader):
+        def fake_init_subagents(config, mgr, loader):
             captured["mgr"] = mgr
-            captured["registry"] = registry
 
         monkeypatch.setattr(ai_mod, "init_subagents", fake_init_subagents)
         registry = Registry()
@@ -359,7 +358,7 @@ class TestInitSubagents:
         assert fake.subagent_manager._parent_executor is executor
         assert fake.subagent_manager._capture_context == fake.capture_context
         assert fake.subagent_manager._parent_plugins is fake.plugins
-        assert captured["registry"] is registry
+        assert captured["mgr"].parent_registry is registry
 
 
 # ── _init_input / _init_output ──────────────────────────────────

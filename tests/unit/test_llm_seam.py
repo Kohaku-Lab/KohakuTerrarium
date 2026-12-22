@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.testing.llm_seam` and the suite guard."""
 
 import ast
+import asyncio
 import importlib
 import socket
 from pathlib import Path
@@ -121,6 +122,21 @@ class TestNetworkGuard:
             client.close()
         finally:
             server.close()
+
+    async def test_the_event_loop_is_blocked_too(self):
+        with pytest.raises(OSError, match="network is blocked"):
+            await asyncio.wait_for(asyncio.open_connection("203.0.113.1", 443), 1)
+
+    @pytest.mark.parametrize("port", [8001, 8100])
+    async def test_the_ports_of_a_real_server_are_refused(self, port):
+        """The operator's own server may be listening on KT's default ports."""
+        for host in ("127.0.0.1", "localhost"):
+            with pytest.raises(OSError, match="own KT server"):
+                socket.create_connection((host, port), timeout=1)
+            with pytest.raises(OSError, match="own KT server"):
+                await asyncio.wait_for(asyncio.open_connection(host, port), 5)
+        with socket.socket() as sock, pytest.raises(OSError, match="own KT server"):
+            sock.bind(("127.0.0.1", port))
 
     @pytest.mark.allow_network
     def test_marker_lifts_the_block(self):

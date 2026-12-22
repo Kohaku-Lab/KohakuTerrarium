@@ -16,6 +16,7 @@ Discipline rules — every test in any tier must follow these:
 These rules are how we earn the right to claim "covered."
 """
 
+import asyncio
 import ipaddress
 import os
 import subprocess
@@ -83,6 +84,8 @@ from tests.helpers.browser_site import enforce_browser  # noqa: E402
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", ""}
 _NETWORK_GUARD = {"blocked": False}
+# The HTTP and the lab port of a KT server started without options.
+_KT_DEFAULT_PORTS = (8001, 8100)
 
 
 def _is_loopback(host) -> bool:
@@ -100,17 +103,25 @@ def _is_loopback(host) -> bool:
 
 
 def _network_audit(event, args):
-    """Refuse non-loopback connects and lookups while a test blocks the network."""
+    """Refuse non-loopback connects and lookups, and the operator's own server,
+    while a test blocks the network."""
     if not _NETWORK_GUARD["blocked"]:
         return
-    if event == "socket.connect":
+    if event in ("socket.connect", "socket.bind"):
         address = args[1]
-        host = address[0] if isinstance(address, tuple) and address else None
+        if not isinstance(address, tuple) or len(address) < 2:
+            return
+        host, port = address[:2]
     elif event == "socket.getaddrinfo":
-        host = args[0]
+        host, port = args[0], None
     else:
         return
-    if not _is_loopback(host):
+    if port in _KT_DEFAULT_PORTS and _is_loopback(host):
+        raise OSError(
+            f"port {port} is refused in tests: the operator's own KT server may "
+            "use it; let the test bind port 0"
+        )
+    if event != "socket.bind" and not _is_loopback(host):
         raise OSError(
             f"network is blocked in tests (to {host!r}); "
             "mark the test @pytest.mark.allow_network if it must reach out"
@@ -119,7 +130,17 @@ def _network_audit(event, args):
 
 sys.addaudithook(_network_audit)
 
-_REAL_CONFIG_SNAPSHOT: dict[str, str | None] | None = None
+if sys.platform == "win32":
+    # Windows event loops connect without raising the audit event.
+    _proactor_connect = asyncio.IocpProactor.connect
+
+    def _proactor_connect_audited(self, conn, address):
+        _network_audit("socket.connect", (conn, address))
+        return _proactor_connect(self, conn, address)
+
+    asyncio.IocpProactor.connect = _proactor_connect_audited
+
+_REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 
 
 @pytest.hookimpl(tryfirst=True)

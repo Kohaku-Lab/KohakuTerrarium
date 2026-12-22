@@ -12,6 +12,8 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     NameConflictError,
+    RequestFailedError,
+    ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import (
@@ -95,13 +97,11 @@ class TestClientAppHandler:
             await client.stop()
             await host.stop()
 
-    async def test_unknown_namespace_silently_dropped(self):
+    async def test_unknown_namespace_is_refused(self):
         host = await _start_host(port=3)
         client = await _start_client(name="w-x", port=3)
         try:
-            # No handler for "ghost-ns" on the client → request times out
-            # because the worker has no extension to respond.
-            with pytest.raises(Exception):
+            with pytest.raises(ServiceNotAvailableError):
                 await host.request(
                     to_node="w-x",
                     namespace="ghost-ns",
@@ -112,7 +112,7 @@ class TestClientAppHandler:
             await client.stop()
             await host.stop()
 
-    async def test_handler_exception_swallowed_so_caller_times_out(self):
+    async def test_handler_exception_reaches_the_caller(self):
         host = await _start_host(port=4)
         client = await _start_client(name="w-bad", port=4)
         try:
@@ -122,7 +122,7 @@ class TestClientAppHandler:
 
             client.register_app_extension("api", handler)
             await asyncio.sleep(0.05)
-            with pytest.raises(Exception):
+            with pytest.raises(RequestFailedError):
                 await host.request(
                     to_node="w-bad",
                     namespace="api",

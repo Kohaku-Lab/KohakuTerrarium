@@ -29,7 +29,8 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     RequestAbortedError,
-    RequestTimeoutError,
+    RequestFailedError,
+    RequestRefusedError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
@@ -230,7 +231,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
     TerrariumOutputWireAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client)
+    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
     StudioCatalogAdapter(client)
     # Node-targeted Drive settings surface (Phase H) — harmless on a
     # Drive-disabled worker (apply/status report disabled).
@@ -1121,15 +1122,25 @@ class TestLaboratoryMultiNodeService:
 
             # ── R1-04: the host refuses to forward a control-plane APP envelope
             #    peer-to-peer. w2 tries to reach w1's studio.settings adapter
-            #    directly; the host drops it, so the request times out. ──
-            with pytest.raises((RequestTimeoutError, RequestAbortedError)):
-                await w2_client.request(
-                    to_node="w1",
-                    namespace="studio.settings",
-                    type="drive_status",
-                    body={},
-                    timeout=1.0,
-                )
+            #    directly; the host refuses. Requests that it may make end at
+            #    once too when the peer is gone or fails. ──
+            async def broken(_msg):
+                raise RuntimeError("boom")
+
+            w1_client.register_app_extension("user.app", broken)
+            for error, node, namespace in (
+                (RequestRefusedError, "w1", "studio.settings"),
+                (RequestAbortedError, "w-gone", "user.app"),
+                (RequestFailedError, "w1", "user.app"),
+            ):
+                with pytest.raises(error):
+                    await w2_client.request(
+                        to_node=node,
+                        namespace=namespace,
+                        type="drive_status",
+                        body={},
+                        timeout=5.0,
+                    )
 
             # ── cross-node assignment is refused (design §10.1) ──
             with pytest.raises(CrossNodeDriveNotSupportedError):

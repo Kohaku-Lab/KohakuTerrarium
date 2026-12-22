@@ -1,8 +1,8 @@
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useTabsStore } from "@/stores/tabs"
 import { useSessionRenameStore } from "@/stores/sessionRename"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
+import { createChangePoller } from "@/utils/serverChanges/poller"
 
 /**
  * Instances store — frontend's mirror of the engine's live sessions.
@@ -23,7 +23,7 @@ export const useInstancesStore = defineStore("instances", {
     /** @type {object | null} */
     current: null,
     loading: false,
-    /** @type {ReturnType<typeof createVisibilityInterval> | null} */
+    /** @type {ReturnType<typeof createChangePoller> | null} */
     _pollInterval: null,
     _subscribers: 0,
     _inflightFetch: null,
@@ -57,6 +57,7 @@ export const useInstancesStore = defineStore("instances", {
       return scope
     },
 
+    /** Read the running sessions; resolves to `false` when the list was not replaced. */
     async fetchAll() {
       const scope = this._syncHostScope()
       if (this._inflightFetch) return this._inflightFetch
@@ -73,7 +74,7 @@ export const useInstancesStore = defineStore("instances", {
             seq !== this._fetchSeq ||
             renameGeneration !== useSessionRenameStore().generation
           )
-            return
+            return false
           const previous = new Map(this.list.map((item) => [item.id, item]))
           if (this.current) previous.set(this.current.id, this.current)
           const refreshed = new Map([...previous].filter(([id, item]) => item !== before.get(id)))
@@ -87,8 +88,10 @@ export const useInstancesStore = defineStore("instances", {
           if (this.current) {
             this.current = this.list.find((item) => item.id === this.current.id) || null
           }
+          return true
         } catch (err) {
           console.error("Failed to fetch instances:", err)
+          return false
         } finally {
           if (this._inflightFetch === task) {
             this.loading = false
@@ -210,7 +213,7 @@ export const useInstancesStore = defineStore("instances", {
     startPolling() {
       this._subscribers++
       if (this._pollInterval === null) {
-        this._pollInterval = createVisibilityInterval(() => this.fetchAll(), 5000)
+        this._pollInterval = createChangePoller("active_sessions", () => this.fetchAll(), 5000)
         this._pollInterval.start()
       }
     },

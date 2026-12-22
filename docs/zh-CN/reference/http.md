@@ -430,7 +430,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 ### 运行中 creature 的模块
 
 模块是运行中 creature 可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其显示名称。
+`{creature_id}` 接受 creature id、其显示名称，或该生物在会话恢复之前用过的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -939,6 +939,17 @@ Terrarium的只读频道 feed。
 - `{"type": "ready", "root"}`：watcher 已启动。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隐藏 / 被忽略的目录 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 会被过滤。
 - `{"type": "error", "text"}`。
+
+### `WS /ws/changes`
+
+告知页面所显示的某个列表已变化，页面随后重新请求对应的普通路由，不必轮询。不发送任何内容。
+
+- 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不会出现在应答中。
+- 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
+- 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/logs`
 

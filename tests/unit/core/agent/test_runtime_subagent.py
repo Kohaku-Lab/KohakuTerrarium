@@ -1,0 +1,171 @@
+"""A sub-agent added to a built agent is as callable as one from its config."""
+
+import asyncio
+import json
+
+import pytest
+
+from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
+from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.session.resume.resume import resume_agent
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+VIEWER = SubAgentConfig(name="viewer", description="Looks at things.", tools=[])
+
+
+class _LLM(ScriptedLLM):
+    """Calls ``viewer`` for a ``call`` input in the agent's format; answers the rest."""
+
+    def __init__(self, native: bool) -> None:
+        super().__init__()
+        self.native = native
+        self.offered: list[str] = []
+        self.last_tool_calls: list[NativeToolCall] = []
+
+    async def chat(self, messages, **kwargs):
+        self.call_log.append(self._normalize_messages(messages))
+        last = str(self.call_log[-1][-1]["content"])
+        self.last_tool_calls = []
+        if last == "look":
+            yield "seen by viewer"
+            return
+        self.offered = [schema.name for schema in kwargs.get("tools") or []]
+        if last != "call":
+            yield "done"
+        elif self.native:
+            self.last_tool_calls = [
+                NativeToolCall(id="c1", name="viewer", arguments='{"task": "look"}')
+            ]
+            yield ""
+        else:
+            yield "[/viewer]look[viewer/]"
+
+    @property
+    def system(self) -> str:
+        return self.call_log[-1][0]["content"]
+
+
+def _agent(tmp_path, llm, **kwargs) -> Agent:
+    config = AgentConfig(
+        name="host",
+        tools=[],
+        plugins=[],
+        fork_enabled=False,
+        tool_format="native" if llm.native else "bracket",
+        **kwargs.pop("config", {}),
+    )
+    return Agent(config, llm=llm, pwd=str(tmp_path), **kwargs)
+
+
+async def _call(agent: Agent) -> str:
+    """Ask for the sub-agent; return the history once its result is delivered."""
+    assert (await agent.run("call", timeout=20)).ok
+    for _ in range(500):
+        seen = json.dumps(agent.controller.conversation.to_messages())
+        if "seen by viewer" in seen:
+            break
+        await asyncio.sleep(0.01)
+    return seen
+
+
+@pytest.mark.parametrize("native", [True, False])
+@pytest.mark.parametrize("source", ["config", "build", "runtime"])
+async def test_subagent_is_callable_wherever_it_came_from(tmp_path, native, source):
+    llm = _LLM(native)
+    item = SubAgentConfigItem(
+        name="viewer", type="custom", description=VIEWER.description
+    )
+    agent = _agent(
+        tmp_path,
+        llm,
+        config={"subagents": [item]} if source == "config" else {},
+        subagents=[VIEWER] if source == "build" else None,
+    )
+    async with agent:
+        if source == "runtime":
+            assert (await agent.run("hello", timeout=20)).ok
+            assert "viewer" not in llm.offered and "`viewer`" not in llm.system
+            agent.add_subagent(VIEWER)
+        seen = await _call(agent)
+        assert "seen by viewer" in seen
+        assert "not registered" not in seen
+        assert (await agent.run("hello", timeout=20)).ok
+        if native:
+            assert llm.offered.count("viewer") == 1
+        else:
+            assert llm.system.count("- `viewer`: Looks at things.") == 1
+
+
+@pytest.mark.parametrize("native", [True, False])
+async def test_removed_subagent_is_gone_from_the_next_turn(tmp_path, native):
+    llm = _LLM(native)
+    async with _agent(tmp_path, llm, subagents=[VIEWER]) as agent:
+        assert agent.subagents == ["viewer"]
+        assert agent.remove_subagent("viewer") is True
+        assert agent.remove_subagent("viewer") is False
+        assert agent.subagents == agent.registry.list_subagents() == []
+        assert (await agent.run("hello", timeout=20)).ok
+        assert "viewer" not in llm.offered and "viewer" not in llm.system
+        assert (await agent.run("call", timeout=20)).ok
+        assert agent.subagent_manager._jobs == {}
+
+
+async def test_same_name_replaces_and_survives_plugin_refreshes(tmp_path):
+    class Hides(BasePlugin):
+        name = "hides"
+
+    llm = _LLM(native=True)
+    async with _agent(tmp_path, llm, subagents=[VIEWER]) as agent:
+        other = SubAgentConfig(name="viewer", description="Second one.", tools=[])
+        agent.add_subagent(other)
+        await agent.add_plugin(Hides())
+        agent.refresh_plugin_tools()
+        agent.refresh_system_prompt()
+        assert agent.subagents == agent.registry.list_subagents() == ["viewer"]
+        assert agent.registry.get_subagent("viewer") is other
+        assert agent.subagent_manager.get_config("viewer") is other
+        assert (await agent.run("hello", timeout=20)).ok
+        assert llm.offered.count("viewer") == 1
+
+
+async def test_resumed_session_lists_a_re_added_subagent_once(tmp_path):
+    folder = tmp_path / "creature"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        "name: host\nsystem_prompt: Host.\ninput: {type: none}\n"
+        "tool_format: bracket\nfork_enabled: false\n"
+        "subagents: [{name: kept, type: custom, description: From config.}]\n",
+        encoding="utf-8",
+    )
+    path = str(tmp_path / "s.kohakutr")
+    store = SessionStore(path)
+    store.init_meta(
+        session_id="s",
+        config_type="agent",
+        config_path=str(folder),
+        pwd=str(tmp_path),
+        agents=["host"],
+    )
+    agent = await Agent.build(
+        folder, llm=_LLM(False), io="headless", pwd=str(tmp_path), subagents=[VIEWER]
+    )
+    agent.attach_session_store(store)
+    async with agent:
+        assert (await agent.run("hello", timeout=20)).ok
+    store.close()
+
+    llm = _LLM(native=False)
+    agent, store = resume_agent(path, llm=llm)
+    try:
+        async with agent:
+            assert agent.subagents == ["kept"]
+            agent.add_subagent(VIEWER)
+            assert "seen by viewer" in await _call(agent)
+            assert (await agent.run("hello", timeout=20)).ok
+            assert llm.system.count("- `viewer`") == llm.system.count("- `kept`") == 1
+    finally:
+        store.close()

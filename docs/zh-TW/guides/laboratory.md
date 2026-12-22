@@ -306,7 +306,9 @@ info = await service.add_creature(cfg, on_node="worker-gpu-1")
 Recipe 檔案（目前）不包含每隻生物的節點指定。Studio 的
 **Run on** 選擇器（或 `apply_recipe(..., on_node="worker-1")`）
 會把整份 recipe 部署到一個已連線的 worker，並由該 worker 持有
-session 持久化。若要讓一個 terrarium 橫跨多個 worker，請用
+session 持久化。同一份 recipe 可以在多個 worker 上執行：一個生物 id
+同一時間只在一個 worker 上使用，第二個團隊會得到帶編號的 id（`coder_2`）。
+若要讓一個 terrarium 橫跨多個 worker，請用
 命令式方式建構拓樸：
 
 ```python

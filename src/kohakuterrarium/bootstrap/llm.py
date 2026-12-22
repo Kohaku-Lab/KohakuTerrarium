@@ -24,6 +24,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     resolve_controller_llm,
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity
+from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.logging import get_logger
 
@@ -406,4 +407,11 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
         max_tokens=config.max_tokens,
         extra_body=config.extra_body or None,
         retry_policy=config.retry_policy,
+    )
+
+
+# Every other module imports the factories from here, so this covers all of them.
+if scripted_models():
+    create_llm_provider = create_llm_from_profile_name = _create_from_profile = (
+        scripted_factory()
     )

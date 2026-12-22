@@ -44,7 +44,7 @@
 import { ref } from "vue"
 
 import { statusStyle } from "@/components/graph/graphTheme"
-import GraphSurface from "@/components/graph/GraphSurface.vue"
+import { GraphSurface } from "@/components/graph/lazyGraphSurface"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
 import PhonePage from "@/components/session-v2/phone/PhonePage.vue"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"

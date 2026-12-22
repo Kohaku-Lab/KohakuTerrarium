@@ -1,5 +1,6 @@
 """Remote recipe operations for :class:`RemoteTerrariumService`."""
 
+from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -26,11 +27,13 @@ class RemoteRecipeServiceMixin:
         strict: bool = True,
         start: bool = True,
         persist: bool = False,
+        taken_ids: Collection[str] = (),
     ) -> tuple[GraphTopology, list[CreatureInfo]]:
         """Apply one complete recipe on this worker without cross-node splitting.
 
         Persistence is worker-owned so display names and controller-provided
-        paths can never select the session file.
+        paths can never select the session file. ``taken_ids`` are creature ids
+        in use on other nodes, which the worker then does not give out.
         """
         body = await self._checked_req(
             "apply_recipe",
@@ -41,6 +44,7 @@ class RemoteRecipeServiceMixin:
                 "strict": strict,
                 "start": start,
                 "persist": persist,
+                "taken_ids": sorted(taken_ids),
             },
         )
         graph = unpack_graph_topology(body["graph"])

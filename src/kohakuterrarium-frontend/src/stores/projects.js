@@ -9,7 +9,6 @@
 import { defineStore } from "pinia"
 import { ElMessage } from "element-plus"
 
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useLocaleStore } from "@/stores/locale"
 import { useInstancesStore } from "@/stores/instances"
 import { useConversationsStore } from "@/stores/conversations"
@@ -18,6 +17,7 @@ import { useTabsStore } from "@/stores/tabs"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { projectsAPI, sessionAPI } from "@/utils/api"
 import { translate } from "@/utils/i18n"
+import { createChangePoller } from "@/utils/serverChanges/poller"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
 
 const SESSION_PAGE_LIMIT = 500
@@ -126,12 +126,13 @@ export const useProjectsStore = defineStore("projects", {
     /**
      * Read the list; joins a read in flight unless `force`. Old replies are
      * dropped, and an unforced read waits out an edit still being sent.
+     * Resolves to `false` when the list was not replaced.
      */
     load({ force = false, retryRename = true } = {}) {
       this._syncScope()
-      if (this._sessionMove) return Promise.resolve()
+      if (this._sessionMove) return Promise.resolve(false)
       if (this._reordering) {
-        if (!force) return Promise.resolve()
+        if (!force) return Promise.resolve(false)
         if (!this._reorderRefresh) {
           let resolve
           const promise = new Promise((done) => {
@@ -141,7 +142,7 @@ export const useProjectsStore = defineStore("projects", {
         }
         return this._reorderRefresh.promise
       }
-      if (!force && this._editing > 0) return Promise.resolve()
+      if (!force && this._editing > 0) return Promise.resolve(false)
       if (this._inflight && !force) return this._inflight
       const generation = ++this._generation
       const renameGeneration = useSessionRenameStore().generation
@@ -151,18 +152,20 @@ export const useProjectsStore = defineStore("projects", {
       const task = Promise.resolve().then(async () => {
         try {
           const data = await projectsAPI.list({ includeHidden })
-          if (generation !== this._generation || scope !== this._scope) return
+          if (generation !== this._generation || scope !== this._scope) return false
           if (renameGeneration !== useSessionRenameStore().generation) {
             if (retryRename) return this.load({ force: true, retryRename: false })
-            return
+            return false
           }
           this.projects = Array.isArray(data?.projects) ? data.projects : []
           this.unassigned = { ...EMPTY_BUCKET, ...(data?.unassigned || {}) }
           this.loaded = true
           this.error = ""
           this._reconcileSessions()
+          return true
         } catch (err) {
           if (generation === this._generation) this.error = errorText(err)
+          return false
         } finally {
           if (this._inflight === task) {
             this._inflight = null
@@ -625,11 +628,11 @@ export const useProjectsStore = defineStore("projects", {
       this.projects = list
     },
 
-    /** Poll the list every 30 s while a sidebar shows it; counted per caller. */
+    /** Keep the list current while a sidebar shows it; counted per caller. */
     startPolling() {
       this._subscribers++
       if (this._poll) return
-      this._poll = createVisibilityInterval(() => this.load(), POLL_INTERVAL_MS, {
+      this._poll = createChangePoller("projects", () => this.load(), POLL_INTERVAL_MS, {
         immediate: true,
       })
       this._poll.start()

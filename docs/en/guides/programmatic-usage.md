@@ -188,7 +188,8 @@ agent.add_subagent(subagent_cfg)
 `io=` selects how much of the config's I/O boots: `"config"` (as
 declared), `"none"` (input suppressed), or `"headless"` (input
 suppressed AND default output silenced; the batch default, so N
-concurrent agents don't interleave on your console).
+concurrent agents don't interleave on your console). In a recipe,
+`"config"` leaves out the inputs that read the terminal.
 
 ## The engine: `Terrarium`
 

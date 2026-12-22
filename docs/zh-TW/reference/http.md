@@ -428,7 +428,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 ### 執行中 creature 的模組
 
 模組是執行中 creature 可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其顯示名稱。
+`{creature_id}` 接受 creature id、其顯示名稱，或該生物在工作階段恢復之前用過的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -937,6 +937,17 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "ready", "root"}`：watcher 已啟動。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隱藏 / 被忽略的資料夾 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 會被過濾。
 - `{"type": "error", "text"}`。
+
+### `WS /ws/changes`
+
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+
+- 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
+- 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
 ### `WS /ws/logs`
 

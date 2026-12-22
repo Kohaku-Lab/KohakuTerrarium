@@ -10,7 +10,11 @@ from functools import partial
 from typing import Any, TypeVar
 
 from kohakuterrarium.core.agent.lifecycle import wait_for_turn_completion
-from kohakuterrarium.core.agent.history.beside import HistoryMovedError, prepare_beside
+from kohakuterrarium.core.agent.history.beside import (
+    HistoryMovedError,
+    look_up_beside,
+    prepare_beside,
+)
 from kohakuterrarium.core.agent.history.message_history import (
     live_user_turns as _live_user_turns,
     max_branch_id_for_turn as _max_branch_id_for_turn,
@@ -233,10 +237,31 @@ class AgentMessagesMixin:
         if in_place:
             return prepare(self, *args, **kwargs)
         prepared = await prepare_beside(self, captured, prepare, *args, **kwargs)
-        # Input that arrived meanwhile waits behind the rerun.
+        self._ensure_still_admissible()
+        return prepared
+
+    def _ensure_still_admissible(self) -> None:
+        """Refuse a mutation overtaken while it prepared; new input waits behind it."""
         self._ensure_history_mutation_idle(tolerate_queued_input=True)
         self._ensure_rerun_available(allow_running_jobs=True)
-        return prepared
+
+    async def _recorded_content(
+        self,
+        captured: PreparedHistorySource,
+        in_place: bool,
+        source: PreparedHistorySource,
+    ) -> Any:
+        """The user content recorded for the last turn of ``source``."""
+        look_up = partial(
+            self._user_message_content_for_turn,
+            source.turn_index,
+            branch_view=source.view,
+        )
+        if in_place:
+            return look_up()
+        content = await look_up_beside(self, captured, look_up)
+        self._ensure_still_admissible()
+        return content
 
     async def _with_saved_results(
         self,
@@ -315,10 +340,8 @@ class AgentMessagesMixin:
         source, last_user = await self._with_saved_results(
             captured, in_place, source, last_user
         )
+        prev_content = await self._recorded_content(captured, in_place, source)
         next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
-        prev_content = self._user_message_content_for_turn(
-            source.turn_index, branch_view=source.view
-        )
         conv = source.adopt(self, copy=False)
         removed = conv.truncate_from(last_user + 1)
         self._branch_id = next_branch

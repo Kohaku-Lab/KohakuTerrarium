@@ -8,7 +8,7 @@
         <span class="text-warm-400">{{ t("delivery.attempt", { n: d.attempt }) }}</span>
         <span v-if="d.reason" class="text-warm-400">· {{ words.word("reason", d.reason) }}</span>
         <span class="flex-1" />
-        <span class="text-warm-400 font-mono">{{ words.ago(d.acknowledged_at || d.admitted_at || d.claimed_at || d.created_at) }}</span>
+        <span class="text-warm-400 font-mono">{{ ago(d.acknowledged_at || d.admitted_at || d.claimed_at || d.created_at) }}</span>
       </div>
       <div v-if="d.last_error" class="text-coral font-mono break-words">{{ d.last_error }}</div>
       <div v-if="d.state === 'dead_letter'" class="flex items-center gap-2">
@@ -25,6 +25,7 @@
 import { computed } from "vue"
 
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 
 const props = defineProps({
   deliveries: { type: Array, default: () => [] },
@@ -36,6 +37,8 @@ defineEmits(["replay"])
 
 const words = useDriveText()
 const { t } = words
+const now = useNow(10000)
+const ago = (time) => words.ago(time, now.value)
 
 // Newest first — created_at descending, falling back to insertion order.
 const ordered = computed(() =>

@@ -18,6 +18,6 @@ export function useDriveText() {
     word,
     status: (value) => word("status", value),
     availability: (value) => word("availability", value),
-    ago: (time) => relativeTime(time, locale.value),
+    ago: (time, now) => relativeTime(time, locale.value, now),
   }
 }

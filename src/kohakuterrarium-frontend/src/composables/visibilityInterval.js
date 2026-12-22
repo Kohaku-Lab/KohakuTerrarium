@@ -42,7 +42,8 @@
  * @param {object} [opts]
  * @param {boolean} [opts.immediate=false]
  *   If true, invoke `callback` immediately on start().
- * @returns {{ start: () => void, stop: () => void, isRunning: () => boolean }}
+ * @returns {{ start: () => void, stop: () => void, isRunning: () => boolean, run: () => void }}
+ *   `run` ticks now, outside the beat, unless hidden, stopped or still in flight.
  */
 export function createVisibilityInterval(callback, intervalMs, opts = {}) {
   const { immediate = false } = opts
@@ -117,5 +118,8 @@ export function createVisibilityInterval(callback, intervalMs, opts = {}) {
     start,
     stop,
     isRunning: () => started,
+    run: () => {
+      if (timer !== null) tick()
+    },
   }
 }

@@ -497,7 +497,8 @@ tools such as `image_gen`.
 
 A module is a runtime-configurable part of a live creature: a plugin, a
 provider-native tool (`native_tool`), or an ordinary tool (`tool`).
-`{creature_id}` accepts the creature id or its display name.
+`{creature_id}` accepts the creature id, its display name, or an id the creature
+had before its session was resumed.
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -1075,6 +1076,20 @@ Outbound:
   `node_modules`, `__pycache__`, `.venv`, `.mypy_cache`, …) are
   filtered.
 - `{"type": "error", "text"}`.
+
+### `WS /ws/changes`
+
+Says that one of the lists a page shows changed, so the page asks its normal
+route again instead of polling it. No content is sent.
+
+- Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
+  `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
+  `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  again when a list that was slow to read joins them,
+  `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
+  after 20 seconds without another frame.
+- The lists are read as the connected user, with the same access as the routes.
 
 ### `WS /ws/logs`
 

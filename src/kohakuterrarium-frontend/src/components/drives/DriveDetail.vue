@@ -62,16 +62,16 @@
           <dd class="text-warm-700 dark:text-warm-300">{{ availability ? words.availability(record.availability) : t("available") }}</dd>
           <template v-if="record.not_before">
             <dt class="text-warm-400">{{ t("field.notBefore") }}</dt>
-            <dd class="text-warm-700 dark:text-warm-300">{{ words.ago(record.not_before) }}</dd>
+            <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.not_before) }}</dd>
           </template>
           <template v-if="record.expires_at">
             <dt class="text-warm-400">{{ t("field.expires") }}</dt>
-            <dd class="text-warm-700 dark:text-warm-300">{{ words.ago(record.expires_at) }}</dd>
+            <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.expires_at) }}</dd>
           </template>
           <dt class="text-warm-400">{{ t("field.created") }}</dt>
-          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by) }} · {{ words.ago(record.created_at) }}</dd>
+          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by) }} · {{ ago(record.created_at) }}</dd>
           <dt class="text-warm-400">{{ t("field.updated") }}</dt>
-          <dd class="text-warm-700 dark:text-warm-300">{{ words.ago(record.updated_at) }}</dd>
+          <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.updated_at) }}</dd>
           <template v-if="record.dependency_ids?.length">
             <dt class="text-warm-400">{{ t("field.dependsOn") }}</dt>
             <dd class="text-warm-700 dark:text-warm-300 font-mono">{{ record.dependency_ids.join(", ") }}</dd>
@@ -112,7 +112,7 @@
             <span class="i-carbon-dot-mark text-iolite mt-0.5 shrink-0" />
             <div>
               <div class="text-warm-700 dark:text-warm-300">{{ p.summary }}</div>
-              <div class="text-[10px] text-warm-400">{{ actorLabel(p.actor) }} · {{ words.ago(p.created_at) }}</div>
+              <div class="text-[10px] text-warm-400">{{ actorLabel(p.actor) }} · {{ ago(p.created_at) }}</div>
             </div>
           </li>
         </ol>
@@ -132,7 +132,7 @@
             <span class="font-mono text-warm-500">{{ a.operation }}</span>
             <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ words.status(a.before_status) }} → {{ words.status(a.after_status) }}</span>
             <span class="flex-1" />
-            <span class="text-warm-400">{{ actorLabel(a.actor) }} · {{ words.ago(a.created_at) }}</span>
+            <span class="text-warm-400">{{ actorLabel(a.actor) }} · {{ ago(a.created_at) }}</span>
           </li>
         </ul>
       </section>
@@ -178,6 +178,7 @@ import { computed, ref, watch } from "vue"
 import DriveDeliveryList from "@/components/drives/DriveDeliveryList.vue"
 import DriveJsonBlock from "@/components/drives/DriveJsonBlock.vue"
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 import { availabilityDisplay, isAttention, statusDisplay, actorLabel, TONE_TEXT } from "@/utils/driveStatus"
 
 const props = defineProps({
@@ -197,6 +198,8 @@ const emit = defineEmits(["transition", "wake", "assign", "unassign", "transfer-
 
 const words = useDriveText()
 const { t } = words
+const now = useNow(10000)
+const ago = (time) => words.ago(time, now.value)
 const showSpec = ref(false)
 const progressText = ref("")
 
