@@ -13,10 +13,10 @@ from kohakutui.ui import Cell, Composer, Stack, Text
 from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
 from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
-from kohakuterrarium.builtins.ktui.inline_ui import ReplyStream
-from kohakuterrarium.builtins.ktui.ui_block import UiContext, UiHost
-from kohakuterrarium.builtins.ktui.ui_slot import Slot
-from kohakuterrarium.builtins.ktui.ui_map import FALLBACK_TYPES, HANDLERS
+from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
+from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.builtins.ktui.ui.slot import Slot
+from kohakuterrarium.builtins.ktui.ui.draw import FALLBACK_TYPES, HANDLERS
 
 REPLY = """Here is the plan.
 
@@ -79,7 +79,7 @@ class TestReplyStream:
             "  ● Invite",
             "  ○ Ship",
             "",
-            "  plan     │ Price",
+            "  plan     │  Price",
             "  ─────────┼───────",
             "  team     │ $29.00",
             "  business │ $49.00",
@@ -314,7 +314,7 @@ class TestInteractiveBlocks:
 
 
 FIXTURES = (
-    Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "kt_ui_markup.json"
+    Path(__file__).resolve().parents[5] / "tests" / "fixtures" / "kt_ui_markup.json"
 )
 # every component the reference examples do not cover, in one block each
 CATALOGUE = [

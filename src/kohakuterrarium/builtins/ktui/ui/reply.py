@@ -7,7 +7,7 @@ only start at a line start); each segment gets a view in the reply's cell, in or
 - Markdown streams into a ``Markdown(streaming=True)`` node as before. A line that may still
   turn out to open a block (``<ui``, ``<callout``, …) is held back until that is decided, so
   nothing is ever drawn as text and then taken back.
-- A ``<ui>`` block is a ``ui_block.BlockView``: validated and drawn through ``ui_map``. While
+- A ``<ui>`` block is a ``block.BlockView``: validated and drawn through ``draw``. While
   it streams it shows what has arrived plus "building UI…"; a block that fails shows the
   reason, as other terminals do (the ``ui.declarative`` plugin tells the model on its next
   call). Closed blocks with controls take input until they freeze (D26).
@@ -21,7 +21,7 @@ from kohakutui.ui import Markdown, Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
 from kohakuterrarium.builtins.kt_ui.markup_lex import IMPLICIT_COMPONENTS, split_message
-from kohakuterrarium.builtins.ktui.ui_block import BlockView, UiContext
+from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 
 # a line that opens a block, or may still grow into one
 _TAGS = ("ui", *IMPLICIT_COMPONENTS)

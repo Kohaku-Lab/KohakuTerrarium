@@ -3,7 +3,7 @@
 Each creature attached to the shell gets one :class:`KtuiOutput` as its default output. Chat
 events become :class:`CreatureView` calls; interactive events (``confirm``, ``ask_text``,
 ``selection``, replyable ``card``) go to the shell's shared :class:`Interactions` queue with the
-router that waits for their reply. Assistant text goes through ``inline_ui``, which draws
+router that waits for their reply. Assistant text goes through ``ui.reply``, which draws
 ``<ui>`` blocks; the class reports the ``kt.ui`` renderer so the model is taught them.
 """
 
@@ -62,7 +62,7 @@ class KtuiOutput(BaseOutputModule):
     # -- base contract --------------------------------------------------
 
     def ui_renderers(self) -> dict[str, int]:
-        """``kt.ui`` (inline ``<ui>`` blocks, drawn by ``inline_ui``); no ``kt.app``: ktui runs
+        """``kt.ui`` (inline ``<ui>`` blocks, drawn by ``ui``); no ``kt.app``: ktui runs
         no HTML apps, so the model is not offered ``show_app`` or ``html`` blocks."""
         return {"kt.ui": 1}
 

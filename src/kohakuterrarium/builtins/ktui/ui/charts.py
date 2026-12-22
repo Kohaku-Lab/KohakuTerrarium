@@ -7,8 +7,8 @@ from kohakutui.ui import Bars, Chart, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.fallback import node_text
 from kohakuterrarium.builtins.kt_ui.values import to_display
-from kohakuterrarium.builtins.ktui.ui_slot import Slot
-from kohakuterrarium.builtins.ktui.ui_values import items, text, value
+from kohakuterrarium.builtins.ktui.ui.slot import Slot
+from kohakuterrarium.builtins.ktui.ui.values import items, text, value
 
 # charts drawn as line plots, as bars, or (heatmap) as a shaded grid
 LINE_KINDS = ("line", "area", "scatter")

@@ -1,6 +1,6 @@
 """One inline ``<ui>`` block: validated, drawn, interactive while live, then frozen (D26).
 
-A block is drawn through a ``ui_slot.Slot``, so every redraw updates its nodes in place. It
+A block is drawn through a ``slot.Slot``, so every redraw updates its nodes in place. It
 takes input once it is closed and until it freezes: controls write its state (re-evaluating
 ``let`` values and redrawing), buttons send a message or set state. State is restored from and
 saved to the agent's ``InlineUiStates`` (``inline_ui_state`` events), keyed by the reply's
@@ -24,8 +24,8 @@ from kohakuterrarium.builtins.kt_ui.inline_state import block_hash
 from kohakuterrarium.builtins.kt_ui.markup import MarkupError, convert_block
 from kohakuterrarium.builtins.kt_ui.salvage import salvage_spec
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, ValidatedSpec, build_scope
-from kohakuterrarium.builtins.ktui.ui_map import mount
-from kohakuterrarium.builtins.ktui.ui_slot import Slot
+from kohakuterrarium.builtins.ktui.ui.draw import mount
+from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,7 +70,7 @@ class UiContext:
 
 
 class BlockUi:
-    """What ``ui_controls`` handlers use to read and write one block."""
+    """What ``controls`` handlers use to read and write one block."""
 
     def __init__(self, block: "BlockView"):
         self.block = block

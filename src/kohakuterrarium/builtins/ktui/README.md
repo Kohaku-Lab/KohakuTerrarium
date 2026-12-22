@@ -57,14 +57,14 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view_notices.py` | `NoticeCells`: notices, errors, cards, the older-turns mark, pictures / videos / sounds, compaction and progress rows |
 | `transcript.py` | `Transcript`: a conversation's document; knows what scrollback lacks and keeps its recent part when it is shown inline |
 | `view_subagents.py` | `SubagentCells`: foreground sub-agents as ◆ cells with their tool calls nested (mixed into the view) |
-| `inline_ui.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
-| `ui_block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
-| `ui_slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change |
-| `ui_map.py` | kt.ui spec nodes → kohakutui widgets (`mount`); layout, text, status, lists, tabs, compare, quiz, copy, images; html uses the `kt_ui.fallback` text |
-| `ui_controls.py` | Inputs (`Field`), buttons, forms and the timer: `message` is said as the user, a tool widget's `send` posts a widget message |
-| `ui_charts.py` | Charts: line kinds as `Chart`, bar / stacked / radar / pie / gauge as `Bars`, heatmap as a shaded grid |
-| `ui_values.py` | Prop values evaluated in a block's scope (templates, lists, numbers) |
-| `tool_widgets.py` | `ToolWidgets`: kt.ui widgets tools open (`widget` / `widget_state` / `widget_close`), drawn in the live region, frozen into the transcript on close |
+| `ui/reply.py` | `ReplyStream`: a streamed reply cut into Markdown and `<ui>` blocks (`kt_ui.markup_lex.split_message`); lines that may open a block are held back until decided |
+| `ui/block.py` | `BlockView`: one `<ui>` block or tool widget: state, `let` values, redraws, live → frozen, where state is saved (inline state or the widget service) |
+| `ui/slot.py` | `Slot`: redraws a block onto the nodes of the previous pass, so focus and scroll survive a state change |
+| `ui/draw.py` | kt.ui spec nodes → kohakutui widgets (`mount`); layout, text, status, lists, tabs, compare, quiz, copy, images; html uses the `kt_ui.fallback` text |
+| `ui/controls.py` | Inputs (`Field`), buttons, forms and the timer: `message` is said as the user, a tool widget's `send` posts a widget message |
+| `ui/charts.py` | Charts: line kinds as `Chart`, bar / stacked / radar / pie / gauge as `Bars`, heatmap as a shaded grid |
+| `ui/values.py` | Prop values evaluated in a block's scope (templates, lists, numbers) |
+| `ui/tool_widgets.py` | `ToolWidgets`: kt.ui widgets tools open (`widget` / `widget_state` / `widget_close`), drawn in the live region, frozen into the transcript on close |
 | `interactions.py` | `Interactions`: approvals and questions from all creatures: the notice above the input, F2 / alt+j, replies; `ask` for ktui's own questions |
 | `pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view_state.py` | The plain state beside a creature's document: usage, jobs, messages |

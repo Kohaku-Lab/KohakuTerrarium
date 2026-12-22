@@ -1,6 +1,6 @@
 """Keyed redraws of an inline ``<ui>`` block: nodes are updated in place, not rebuilt.
 
-``ui_map`` draws a block by calling ``slot.add(spec)`` the way it would call ``Node.add``.
+``draw`` draws a block by calling ``slot.add(spec)`` the way it would call ``Node.add``.
 A :class:`Slot` keeps the nodes it added last time, in order. On the next pass a node at the
 same position with the same kind is updated with the new props (so a focused control keeps
 its focus and caret while the numbers around it change); from the first child that differs,

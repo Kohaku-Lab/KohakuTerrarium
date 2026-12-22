@@ -1,7 +1,7 @@
 """kt.ui inputs, buttons and forms as kohakutui controls.
 
-Each handler draws into a ``ui_slot.Slot`` and talks to its block through ``slot.ui`` (an
-``inline_ui.BlockUi``): ``value(name)`` reads state, ``bind(node, name)`` makes a control
+Each handler draws into a ``slot.Slot`` and talks to its block through ``slot.ui`` (an
+``block.BlockUi``): ``value(name)`` reads state, ``bind(node, name)`` makes a control
 write it, ``on_select(node, callback)`` runs a button, ``live`` says whether the block takes
 input (closed and not frozen; a block still streaming or frozen draws its controls static).
 """
@@ -15,7 +15,7 @@ from kohakutui.ui import Button, Field, Stack, Text
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate, interpolate
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
 from kohakuterrarium.builtins.ktui.frame.look import FIELD
-from kohakuterrarium.builtins.ktui.ui_values import number, text, value
+from kohakuterrarium.builtins.ktui.ui.values import number, text, value
 
 CONTROLS = {
     "number": "number",

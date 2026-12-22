@@ -2,7 +2,7 @@
 
 ktui defines no ``on_widget``, so cards, questions and selections keep arriving as their
 legacy events (``interactions``); what comes here is a widget with ``renderer: kt.ui``. It is
-drawn with the same mapper as inline blocks (``ui_block.BlockView`` with a ``WidgetLink``):
+drawn with the same mapper as inline blocks (``block.BlockView`` with a ``WidgetLink``):
 buttons send named widget messages and state goes to the widget service, never to the user's
 chat. An open widget lives in the live region, so it never holds back scrollback; when the tool
 closes it, it freezes and moves into the transcript where it was.
@@ -14,7 +14,7 @@ from kohakutui.ui import Node, Stack, Text
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.ktui.transcript import Transcript
-from kohakuterrarium.builtins.ktui.ui_block import BlockView, UiContext, WidgetLink
+from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext, WidgetLink
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
 

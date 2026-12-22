@@ -31,8 +31,8 @@ from kohakuterrarium.builtins.ktui.format import (
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
-from kohakuterrarium.builtins.ktui.inline_ui import ReplyStream
-from kohakuterrarium.builtins.ktui.ui_block import UiContext
+from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
+from kohakuterrarium.builtins.ktui.ui.block import UiContext
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
 from kohakuterrarium.builtins.ktui.view_state import (

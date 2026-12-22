@@ -44,8 +44,8 @@ from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
-from kohakuterrarium.builtins.ktui.ui_block import UiContext, UiHost
-from kohakuterrarium.builtins.ktui.tool_widgets import ToolWidgets
+from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.utils.logging import get_logger
 

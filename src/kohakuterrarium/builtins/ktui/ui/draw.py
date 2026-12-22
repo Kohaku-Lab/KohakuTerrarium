@@ -1,8 +1,8 @@
 """kt.ui spec nodes → kohakutui nodes, for inline ``<ui>`` blocks.
 
-``mount(parent, node, scope)`` draws the node into ``parent`` (a ``ui_slot.Slot``, so a redraw
+``mount(parent, node, scope)`` draws the node into ``parent`` (a ``slot.Slot``, so a redraw
 updates the nodes in place) with every prop evaluated in ``scope`` (state plus computed
-values, see ``kt_ui.spec.build_scope``). Inputs, buttons and forms are in ``ui_controls``. A
+values, see ``kt_ui.spec.build_scope``). Inputs, buttons and forms are in ``controls``. A
 component without a mapping is drawn as its text fallback (``kt_ui.fallback``), so nothing the
 model writes is lost (D10).
 """
@@ -30,11 +30,11 @@ from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate
 from kohakuterrarium.builtins.kt_ui.fallback import format_cell, node_text
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
-from kohakuterrarium.builtins.ktui.ui_controls import HANDLERS as CONTROL_HANDLERS
+from kohakuterrarium.builtins.ktui.ui.controls import HANDLERS as CONTROL_HANDLERS
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell
-from kohakuterrarium.builtins.ktui.ui_charts import chart
-from kohakuterrarium.builtins.ktui.ui_values import items, text, value
-from kohakuterrarium.builtins.ktui.ui_slot import Slot
+from kohakuterrarium.builtins.ktui.ui.charts import chart
+from kohakuterrarium.builtins.ktui.ui.values import items, text, value
+from kohakuterrarium.builtins.ktui.ui.slot import Slot
 
 # the type of what handlers draw into
 Node = Slot

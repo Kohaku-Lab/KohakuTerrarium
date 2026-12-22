@@ -1,4 +1,4 @@
-"""Prop values of kt.ui spec nodes, evaluated in a block's scope (shared by the ui_* modules)."""
+"""Prop values of kt.ui spec nodes, evaluated in a block's scope (shared by this package)."""
 
 from typing import Any
 
