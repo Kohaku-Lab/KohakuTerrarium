@@ -425,6 +425,60 @@ def test_prepare_snapshot_cleared_exact_empty_accepted(store: SessionStore) -> N
     assert outcome["messages"] == []
 
 
+@pytest.mark.parametrize(("clear_at", "kept"), [(2, True), (3, False)])
+def test_clear_covers_only_a_background_turn_opened_after_it(
+    store: SessionStore, clear_at: int, kept: bool
+) -> None:
+    background = {
+        **_EVENTS[3],
+        "event_id": 3,
+        "content": "background",
+        "parent_branch_path": [[1, 1]],
+    }
+    events = [*copy.deepcopy(_EVENTS[:2]), background]
+    store.save_branch_snapshot(
+        "alice",
+        _EMPTY_SYSTEM,
+        branch={
+            "turn_index": 1,
+            "branch_id": 1,
+            "parent_branch_path": [],
+            "context_cutoff_event_id": clear_at,
+        },
+        watermark=clear_at,
+    )
+    outcome = _prepare(store, events, {1: 1, 2: 1})
+    if kept:
+        assert [m["content"] for m in outcome["messages"][1:]] == ["background"]
+        assert outcome["context_cutoff_event_id"] == clear_at
+    else:
+        assert outcome is None
+
+
+def test_clear_covers_a_history_without_user_messages(store: SessionStore) -> None:
+    background = {
+        **_EVENTS[3],
+        "event_id": 1,
+        "turn_index": 1,
+        "content": "background",
+        "parent_branch_path": [],
+    }
+    asked = {**_EVENTS[2], "event_id": 2, "parent_branch_path": [[1, 1]]}
+    store.save_branch_snapshot(
+        "alice",
+        _EMPTY_SYSTEM,
+        branch={
+            "turn_index": 1,
+            "branch_id": 1,
+            "parent_branch_path": [],
+            "context_cutoff_event_id": 1,
+        },
+        watermark=1,
+    )
+    outcome = _prepare(store, [background, asked], {1: 1, 2: 1})
+    assert [m["content"] for m in outcome["messages"][1:]] == [asked["content"]]
+
+
 def test_prepare_snapshot_cleared_foreign_message_rejected(store: SessionStore) -> None:
     foreign = _EMPTY_SYSTEM + [
         {
