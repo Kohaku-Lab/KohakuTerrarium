@@ -10,9 +10,13 @@ The one-line installers and what they download.
 
 ## How an install goes
 
-1. The installer downloads `kt-runtime-<platform>` from the channel's fixed release
+1. On Linux, `install.sh` first refuses a system without glibc 2.28 or newer (`MIN_GLIBC`,
+   the same as `GLIBC_FLOOR` in `scripts/build_release_tree.py`) and names the pip way.
+   The installer downloads `kt-runtime-<platform>` from the channel's fixed release
    (`manifests-<channel>`), checks its sha256, and unpacks it into
-   `~/.kohakuterrarium/runtime/terminal/` (`python/`, `bootstrap/`).
+   `~/.kohakuterrarium/runtime/terminal/` (`python/`, `bootstrap/`, and `archive.sha256`,
+   the checksum of the archive). When the published checksum is the recorded one and the
+   runtime starts, this step is skipped.
 2. It runs `python -m kohakuterrarium.launcher --install --channel <channel>`: the launcher
    reads the channel manifest, downloads the release tree for the platform, checks and
    activates it in `~/.kohakuterrarium/runtime/versions/` (shared with the desktop app),
