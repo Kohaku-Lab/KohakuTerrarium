@@ -8,7 +8,7 @@
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
           /></span>
           <span class="flex items-center gap-1.5 min-w-0 text-[12.5px] leading-4 text-warm-600 dark:text-warm-400"
-            ><span v-if="waiters.length" class="i-carbon-warning-alt text-amber shrink-0" /><span v-else class="w-[7px] h-[7px] rounded-full shrink-0" :class="statusStyle(state).dot" /><span class="truncate" data-test="touch-session-state">{{ line }}</span></span
+            ><span v-if="waiters.length" class="i-carbon-warning-alt text-amber shrink-0" /><CreatureMark v-else :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state">{{ line }}</span></span
           >
         </button>
       </template>
@@ -30,7 +30,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import { statusStyle } from "@/components/graph/graphTheme"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { conversationRows } from "@/components/session-v2/model/phone/phoneModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"

@@ -17,8 +17,7 @@
         <button v-for="row in tabs" :key="row.creature?.creature_id || row.key" type="button" role="tab" class="kt-strip-tab relative shrink-0 h-11 min-w-11 px-[13px] flex items-center gap-[7px] text-[14.5px] whitespace-nowrap select-none" :class="[row.active ? 'kt-strip-tab--on font-semibold text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400', row.waits && !row.active ? '!text-amber-shadow dark:!text-amber-light' : '']" :aria-selected="row.active" :data-test="`strip-tab-${row.key}`" @click="pick(row)" @contextmenu.prevent="about(row)" @pointerdown="onDown($event, row)" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
           <span v-if="row.kind === 'channel'" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
           <span v-else-if="row.waits" class="i-carbon-warning-alt text-[13px] text-amber" />
-          <span v-else-if="row.busy" class="i-carbon-circle-dash animate-spin text-[13px] text-aquamarine" />
-          <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(insideStatus(row.creature, row.busy)).dot" />
+          <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
           <span>{{ row.name }}</span>
           <span v-if="row.privileged" class="i-carbon-security text-[13px] text-iolite/80" />
           <span v-if="row.unread" class="px-1.5 rounded-full bg-amber-shadow text-white text-[11px] leading-[18px] font-bold">{{ row.unread }}</span>
@@ -34,9 +33,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 
-import { statusStyle } from "@/components/graph/graphTheme"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import SessionJar from "@/components/lab/touch/SessionJar.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { creatureState } from "@/components/session-v2/model/sessionModel"
 import { elapsedLabel } from "@/components/session-v2/model/widgets/widgetData"
 import { insideStatus } from "@/components/session-v2/touch/model/inside"
 import { hiddenMarks, newestJob, stripTabs } from "@/components/session-v2/touch/model/strip"

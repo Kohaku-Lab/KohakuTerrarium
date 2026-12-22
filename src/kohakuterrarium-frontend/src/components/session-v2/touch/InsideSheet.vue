@@ -17,8 +17,7 @@
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :data-test="`inside-creature-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 flex justify-center">
           <span v-if="row.waits" class="i-carbon-warning-alt text-amber" />
-          <span v-else-if="row.busy" class="i-carbon-circle-dash animate-spin text-aquamarine" />
-          <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(insideStatus(row.creature, row.busy)).dot" />
+          <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
         </span>
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
@@ -65,16 +64,17 @@
 import { computed, onBeforeUnmount, onMounted } from "vue"
 
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
-import { statusStyle } from "@/components/graph/graphTheme"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import { buildSessions } from "@/components/lab/model/labSessions"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
 import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { creatureState } from "@/components/session-v2/model/sessionModel"
 import { useUsage } from "@/components/session-v2/model/status/useUsage"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
-import { INSIDE_TOOLS, insideStatus } from "@/components/session-v2/touch/model/inside"
+import { INSIDE_TOOLS } from "@/components/session-v2/touch/model/inside"
 import { newestJob, stripTabs } from "@/components/session-v2/touch/model/strip"
 import { renameSession } from "@/components/shell/history/sessionLabelActions"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"

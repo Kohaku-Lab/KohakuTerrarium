@@ -86,7 +86,7 @@ describe("inside", () => {
   it("is stopped only when every creature is", () => {
     expect(sessionState([row(false, "stopped"), row(false)])).toBe("idle")
     expect(sessionState([row(false, "stopped")])).toBe("stopped")
-    expect(sessionState([row(false, "stopped"), row(true)])).toBe("busy")
+    expect(sessionState([row(false, "stopped"), row(true)])).toBe("processing")
     expect(sessionState([])).toBe("idle")
   })
 })

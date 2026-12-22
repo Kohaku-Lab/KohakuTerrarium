@@ -20,7 +20,7 @@ describe("StripBar", () => {
       "strip-tab-worker",
       "strip-tab-ch:tasks",
     ])
-    expect(tabs[0].text()).toBe("lead")
+    expect(tabs[0].text()).toContain("lead")
     expect(tabs[1].find(".i-carbon-warning-alt").exists()).toBe(true)
     expect(tabs[1].text()).toContain("3")
     await tabs[2].trigger("click")

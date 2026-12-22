@@ -8,10 +8,10 @@ export function insideStatus(creature, busy) {
   return busy ? "busy" : "idle"
 }
 
-/** The status of a whole session: busy while one of its creatures is, stopped when all are. */
+/** What a whole session does, for its `CreatureMark`: "processing" while one of its creatures is, stopped when all are. */
 export function sessionState(rows) {
   const creatures = rows.filter((row) => row.kind === "creature")
-  if (creatures.some((row) => row.busy)) return "busy"
+  if (creatures.some((row) => row.busy)) return "processing"
   return creatures.length && creatures.every((row) => row.status === "stopped") ? "stopped" : "idle"
 }
 
