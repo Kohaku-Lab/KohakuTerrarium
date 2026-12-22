@@ -108,7 +108,7 @@ class CreatureInfo:
     model: str = ""
     llm_name: str = ""
     config_name: str = ""
-    # Earlier names that still address the creature; not sent between nodes.
+    # Earlier names that still address the creature.
     former_names: tuple[str, ...] = ()
     # Running usage counters are telemetry, not identity: excluded from eq/hash.
     token_usage: dict[str, int] = field(default_factory=dict, compare=False)
