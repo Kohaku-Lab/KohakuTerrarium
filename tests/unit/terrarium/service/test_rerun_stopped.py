@@ -1,9 +1,11 @@
 """Editing or regenerating on a stopped creature starts it, as a message does."""
 
+import asyncio
+
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -97,6 +99,89 @@ async def test_rerun_waits_for_the_startup_turn(saved, on_busy):
     assert len(llm.call_log) == calls + 2
     assert _users(llm)[-1] == "changed"
     assert "two" not in _users(llm)
+
+
+async def _stopped(engine, creature):
+    await engine.stop(creature)
+
+
+async def _stopped_with_its_graph(engine, creature):
+    await engine.stop_graph(creature.graph_id)
+
+
+async def _killed(engine, creature):
+    await engine.stop(creature)
+    creature._killed = True
+
+
+async def _paused(engine, creature):
+    creature.pause()
+
+
+async def _paused_then_stopped(engine, creature):
+    creature.pause()
+    await engine.stop(creature)
+
+
+async def _shutting_down(engine, creature):
+    await engine.stop(creature)
+    engine._shutting_down = True
+
+
+@pytest.mark.parametrize(
+    "halt, woken",
+    [
+        (_stopped, True),
+        (_stopped_with_its_graph, True),
+        (_killed, True),
+        (_paused_then_stopped, True),
+        (_paused, False),
+        (_shutting_down, False),
+    ],
+)
+async def test_rerun_starts_what_a_message_starts(saved, halt, woken):
+    service, creature, _ = await saved()
+    engine, starts = service.engine, []
+    start = creature.start
+
+    async def counted(**kwargs):
+        starts.append(1)
+        await start(**kwargs)
+
+    await engine.start(creature)
+    await halt(engine, creature)
+    creature.start = counted
+    if woken:
+        await service.regenerate(creature.creature_id)
+    else:
+        with pytest.raises(ConflictError):
+            await service.regenerate(creature.creature_id)
+    by_rerun = len(starts)
+    await halt(engine, creature)
+    message = asyncio.create_task(service.inject_input(creature.creature_id, "hi"))
+    await asyncio.wait({message}, timeout=0.5)
+    assert (by_rerun, len(starts) - by_rerun) == ((1, 1) if woken else (0, 0))
+    message.cancel()
+    await asyncio.gather(message, return_exceptions=True)
+
+
+async def test_stop_during_the_startup_turn_refuses_the_rerun(saved):
+    service, creature, llm = await saved(startup_trigger={"prompt": "wake up"})
+    entered = asyncio.Event()
+
+    async def held(messages, **kwargs):
+        entered.set()
+        await asyncio.Event().wait()
+        yield ""
+
+    llm.chat = held
+    rerun = asyncio.create_task(service.regenerate(creature.creature_id))
+    await asyncio.wait_for(entered.wait(), 10)
+    await asyncio.wait_for(service.engine.stop(creature), 20)
+    with pytest.raises(HistoryMutationConflictError) as refused:
+        await asyncio.wait_for(rerun, 10)
+    assert refused.value.code == "not_running"
+    assert not creature.is_running
 
 
 async def test_an_engine_that_is_shutting_down_still_refuses(saved):

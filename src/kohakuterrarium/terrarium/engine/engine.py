@@ -34,6 +34,7 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.external.access import supports_history_edit
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
@@ -828,12 +829,18 @@ class Terrarium:
     async def wake_for_rerun(self, creature: CreatureRef) -> None:
         """Start a stopped ``creature`` so its history can be edited and run again.
 
-        Returns once its startup turn is over, which would refuse the edit. A
-        creature whose history belongs to an external harness is left stopped.
+        Returns once its startup turn is over, which would refuse the edit;
+        raises when it is stopped again before that. A creature whose history
+        belongs to an external harness is left stopped.
         """
         c = self._creature(creature)
         if supports_history_edit(c.agent) and await self.wake(c):
             await c.wait_restoration_ready()
+            if c.stop_requested:
+                raise HistoryMutationConflictError(
+                    "The agent stopped before the rerun could start",
+                    code="not_running",
+                )
 
     async def stop(self, creature: CreatureRef) -> None:
         """Stop a running creature without removing it from the graph."""
