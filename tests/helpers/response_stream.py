@@ -5,10 +5,12 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 class InterruptedResponseLLM(ScriptedLLM):
-    """Deliver one response before reporting an unconfirmed stream outcome."""
+    """Deliver one response, then raise ``error`` (an unconfirmed stream outcome)."""
+
+    error: Exception | None = None
 
     async def chat(self, messages, **kwargs):
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
         if self.last_user_message == "incomplete response":
-            raise ResponseStreamError()
+            raise self.error or ResponseStreamError()
