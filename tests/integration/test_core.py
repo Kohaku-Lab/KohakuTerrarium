@@ -1369,8 +1369,12 @@ async def _exercise_settled_media_history(tmp_path):
             ] == [("bg_media", "slowbg", "{}")]
             assert len(stored) == len(prepared) == 1
             assert stored[0]["name"] == prepared[0]["name"] == "slowbg"
-            assert stored[0]["content"] == expected
-            parts = prepared[0]["content"]
+            stored_parts, parts = stored[0]["content"], prepared[0]["content"]
+            if error:
+                failure = {"type": "text", "text": f"Error: {error}"}
+                assert stored_parts[0] == parts[0] == failure
+                stored_parts, parts = stored_parts[1:], parts[1:]
+            assert stored_parts == expected
             assert [part["type"] for part in parts] == [
                 "text",
                 "image_url",

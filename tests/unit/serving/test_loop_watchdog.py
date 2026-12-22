@@ -1,0 +1,229 @@
+"""Unit tests for :mod:`kohakuterrarium.serving.loop_watchdog`.
+
+A planted stall holds the loop until the watchdog has logged it, so no test
+depends on how fast the machine is.
+"""
+
+import asyncio
+import gc
+import logging
+import threading
+
+import pytest
+
+from kohakuterrarium.serving import loop_watchdog
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
+
+WAIT = 20
+RUNNING = "Event loop is not responding"
+MISSED = "Event loop did not respond for a while"
+OVER = "Event loop responds again"
+
+
+class _Records(logging.Handler):
+    """The watchdog's records, with a wait for the next one of a kind."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[logging.LogRecord] = []
+        self._changed = threading.Condition()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        with self._changed:
+            self.seen.append(record)
+            self._changed.notify_all()
+
+    def named(self, message: str) -> list[logging.LogRecord]:
+        return [r for r in self.seen if r.getMessage() == message]
+
+    def wait_for(self, message: str, count: int = 1) -> logging.LogRecord:
+        with self._changed:
+            done = lambda: len(self.named(message)) >= count  # noqa: E731
+            assert self._changed.wait_for(done, WAIT), [
+                r.getMessage() for r in self.seen
+            ]
+            return self.named(message)[count - 1]
+
+
+@pytest.fixture
+def records():
+    handler = _Records()
+    loop_watchdog.logger.addHandler(handler)
+    yield handler
+    loop_watchdog.logger.removeHandler(handler)
+
+
+@pytest.fixture
+async def watch():
+    started = []
+
+    def start(threshold=0.03, log_every=0.0):
+        watchdog = LoopWatchdog(WatchdogSettings(threshold, log_every))
+        watchdog.start()
+        started.append(watchdog)
+        return watchdog
+
+    yield start
+    for watchdog in started:
+        watchdog.stop()
+
+
+def _tool_that_blocks(records, api_key, count=1):
+    """Stand in for a tool that never awaits."""
+    return records.wait_for(RUNNING, count)
+
+
+def _watchers():
+    return [t for t in threading.enumerate() if t.name == "kt-watchdog"]
+
+
+class TestLoopWatchdog:
+    async def test_a_stall_is_logged_while_it_lasts_with_the_blocking_code(
+        self, watch, records
+    ):
+        watch()
+        await asyncio.sleep(0)
+        record = _tool_that_blocks(records, "sk-very-secret")
+        stack = record.loop_stack.split(" > ")
+        assert any(place.endswith(":_tool_that_blocks") for place in stack)
+        assert stack[-1].split(":")[0].endswith("threading.py")
+        assert record.levelno == logging.WARNING
+        assert record.stalled_ms >= 30
+        over = await asyncio.to_thread(records.wait_for, OVER)
+        assert over.stalled_ms >= record.stalled_ms
+        written = " ".join(str(vars(r)) for r in records.seen)
+        assert "sk-very-secret" not in written and "api_key" not in written
+
+    async def test_a_loop_that_responds_logs_nothing(self, watch, records):
+        watchdog = watch(threshold=WAIT)
+        for _ in range(3):
+            beat = watchdog._beat
+            watchdog._tick()
+            assert watchdog._beat > beat
+        await asyncio.sleep(0.05)
+        assert records.seen == []
+
+    async def test_a_long_stall_is_logged_again(self, watch, records):
+        watch()
+        await asyncio.sleep(0)
+        later = _tool_that_blocks(records, "k", count=3)
+        assert later.stalled_ms > records.named(RUNNING)[0].stalled_ms
+
+    async def test_stalls_soon_after_a_logged_one_are_only_counted(
+        self, watch, records
+    ):
+        watchdog = watch(log_every=3600)
+        await asyncio.sleep(0)
+        _tool_that_blocks(records, "k")
+        await asyncio.to_thread(records.wait_for, OVER)
+        for count in (1, 2):
+            watchdog._missed = 5.0
+            while watchdog._unlogged < count:
+                await asyncio.sleep(0.005)
+        assert len(records.seen) == 2
+        watchdog._next_log = 0.0
+        watchdog._missed = 5.0
+        record = await asyncio.to_thread(records.wait_for, MISSED)
+        assert (record.stalled_ms, record.stalls_not_logged) == (5000, 2)
+        assert watchdog._unlogged == 0
+
+    async def test_a_stall_that_held_the_watching_thread_names_busy_threads(
+        self, watch, records
+    ):
+        """Code that keeps the interpreter lock also keeps the watcher from running."""
+        watchdog = watch()
+        stop = threading.Event()
+
+        def crunch():
+            while not stop.is_set():
+                sum(range(50))
+
+        thread = threading.Thread(target=crunch, name="cruncher")
+        thread.start()
+        try:
+            watchdog._missed = 1.5
+            record = await asyncio.to_thread(records.wait_for, MISSED)
+        finally:
+            stop.set()
+            thread.join()
+        assert record.stalled_ms == 1500
+        assert "cruncher: test_loop_watchdog.py:" in record.busy_threads
+        assert not hasattr(record, "loop_stack")
+
+    async def test_a_collection_pause_is_reported(self, watch, records):
+        watchdog = watch(threshold=0.03)
+        await asyncio.sleep(0)
+        watchdog._on_gc("start", {})
+        records.wait_for(RUNNING)
+        watchdog._on_gc("stop", {})
+        records.wait_for(RUNNING, len(records.seen) + 2)
+        assert max(r.gc_pause_ms for r in records.named(RUNNING)) > 0
+
+    async def test_stop_leaves_nothing_behind(self, records):
+        before = list(gc.callbacks), len(_watchers())
+        watchdog = LoopWatchdog(WatchdogSettings(0.03, 0))
+        watchdog.stop()
+        watchdog = LoopWatchdog(WatchdogSettings(0.03, 0))
+        watchdog.start()
+        watchdog.start()
+        assert len(_watchers()) == before[1] + 1
+        assert len(gc.callbacks) == len(before[0]) + 1
+        watcher = _watchers()[-1]
+        watchdog.stop()
+        watchdog.stop()
+        await asyncio.to_thread(watcher.join, WAIT)
+        assert (list(gc.callbacks), len(_watchers())) == before
+
+    async def test_a_zero_threshold_turns_it_off(self):
+        before = list(gc.callbacks), len(_watchers())
+        LoopWatchdog(WatchdogSettings(threshold=0)).start()
+        assert (list(gc.callbacks), len(_watchers())) == before
+
+    def test_the_thread_ends_with_its_loop(self, records):
+        async def leave_running():
+            LoopWatchdog(WatchdogSettings(0.03, 0)).start()
+            return _watchers()[-1]
+
+        before = list(gc.callbacks)
+        watcher = asyncio.run(leave_running())
+        watcher.join(WAIT)
+        assert not watcher.is_alive()
+        assert gc.callbacks == before
+
+
+class TestSettings:
+    @pytest.mark.parametrize(
+        ("threshold", "every", "expected"),
+        [
+            ("", "", (0.5, 10)),
+            ("250", "2.5", (0.25, 2.5)),
+            ("0", "0", (0, 0)),
+            ("1", "", (0.02, 10)),
+            ("soon", "-3", (0.5, 10)),
+            ("inf", "nan", (0.5, 10)),
+        ],
+    )
+    def test_from_env(self, monkeypatch, threshold, every, expected):
+        monkeypatch.setenv("KT_LOOP_STALL_MS", threshold)
+        monkeypatch.setenv("KT_LOOP_STALL_LOG_SECONDS", every)
+        settings = WatchdogSettings.from_env()
+        assert (settings.threshold, settings.log_every) == expected
+
+
+@pytest.mark.parametrize(
+    ("path", "shown"),
+    [
+        ("C:\\Users\\someone\\env\\Lib\\site-packages\\pkg\\a.py", "pkg/a.py"),
+        (
+            "/home/someone/work/src/kohakuterrarium/core/b.py",
+            "kohakuterrarium/core/b.py",
+        ),
+        ("/usr/lib/python3.13/json/encoder.py", "python3.13/json/encoder.py"),
+        ("/home/someone/tools/custom.py", "custom.py"),
+        ("<string>", "<string>"),
+    ],
+)
+def test_a_position_never_names_the_folders_above_the_package(path, shown):
+    scope: dict = {"sys": __import__("sys")}
+    exec(compile("def here():\n    return sys._getframe()", path, "exec"), scope)
+    assert loop_watchdog._place(scope["here"]()) == f"{shown}:2:here"

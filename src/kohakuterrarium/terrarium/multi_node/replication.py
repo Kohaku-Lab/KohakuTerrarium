@@ -15,6 +15,7 @@ cluster-link and cross-subscription caches and uses its coordination adapter.
 """
 
 import asyncio
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.events import (
@@ -104,6 +105,19 @@ def drop_cluster_link(
         service._cluster_links.discard(link)
         return
     refs[link] = current - 1
+
+
+def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
+    """Drop every link and subscription record of graphs that are gone."""
+    gone = set(graph_ids)
+    links = getattr(service, "_cluster_links", None) or set()
+    refs = getattr(service, "_cluster_link_refs", None) or {}
+    for link in [k for k in {*links, *refs} if any(gid in gone for _node, gid in k)]:
+        links.discard(link)
+        refs.pop(link, None)
+    subs = getattr(service, "_cross_subs", None) or {}
+    for key in [k for k in subs if k[2] in gone]:
+        subs.pop(key)
 
 
 async def _graph_aliases(remote: Any, graph_id: str) -> dict[str, set[str]]:
@@ -238,6 +252,7 @@ async def cross_node_connect(
                 peer_node=sender_home,
                 graph_id=info_send.graph_id,
                 channel=chan_name,
+                target_graph_id=info_recv.graph_id,
             )
             record_cross_sub(
                 service, receiver_home, sender_home, info_send.graph_id, chan_name
@@ -302,6 +317,7 @@ async def cross_node_disconnect(
                 peer_node=sender_home,
                 graph_id=info_send.graph_id,
                 channel=chan_name,
+                target_graph_id=info_recv.graph_id,
             )
             drop_cross_sub(
                 service, receiver_home, sender_home, info_send.graph_id, chan_name
@@ -403,6 +419,7 @@ async def ensure_channel_replicated(
                 peer_node=source_node,
                 graph_id=source_graph,
                 channel=channel,
+                target_graph_id=target_graph,
             )
             record_cross_sub(service, target_node, source_node, source_graph, channel)
         except Exception:
@@ -416,6 +433,7 @@ async def ensure_channel_replicated(
                 peer_node=target_node,
                 graph_id=target_graph,
                 channel=channel,
+                target_graph_id=source_graph,
             )
             record_cross_sub(service, source_node, target_node, target_graph, channel)
         except Exception:
@@ -465,6 +483,7 @@ __all__ = [
     "drop_cross_sub",
     "ensure_channel_replicated",
     "find_channel_elsewhere",
+    "forget_graphs",
     "local_broadcast_adapter",
     "record_cluster_link",
     "record_cross_sub",

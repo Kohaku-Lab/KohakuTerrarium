@@ -462,7 +462,8 @@ def native_image_gen(monkeypatch):
         translate_image_gen_tool,
     )
 
-    tool_catalog.get_builtin_tool("bash")
+    # Importing the shipped tool registers it, so that has to come first.
+    tool_catalog.get_builtin_tool("image_gen")
     monkeypatch.setitem(tool_catalog._BUILTIN_TOOLS, "image_gen", NativeImageGenTool)
     monkeypatch.setattr(
         CodexOAuthProvider,
