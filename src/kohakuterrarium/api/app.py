@@ -10,7 +10,6 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
@@ -25,6 +24,7 @@ from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
@@ -939,7 +939,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     # Serve hashed build assets (JS, CSS, images)
     assets_dir = static_dir / "assets"
     if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+        app.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
 
     index_html = static_dir / "index.html"
     index_headers = {"Cache-Control": "no-cache"}
