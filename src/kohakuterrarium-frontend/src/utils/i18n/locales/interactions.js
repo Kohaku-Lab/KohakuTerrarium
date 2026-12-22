@@ -3,7 +3,8 @@ export default {
   en: {
     "interaction.scrollAll": "Scroll to read all of it",
     "interaction.runsIn": "Runs in {path}",
-    "interaction.cut": "Only the start of what the tool gets is shown: it is too long to show here.",
+    "interaction.cut":
+      "Only the start of what the tool gets is shown: it is too long to show here.",
     "interaction.answered": "answered",
     "interaction.answeredElsewhere": "answered elsewhere",
     "interaction.cancelled": "cancelled",
