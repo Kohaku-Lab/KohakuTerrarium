@@ -15,7 +15,7 @@
       <el-button type="primary" :disabled="!textValue.trim()" @click="onSubmit">Send</el-button>
       <el-button @click="host.send('cancel', {})">Cancel</el-button>
     </div>
-    <div v-else-if="repliedValues?.text" class="text-sm text-warm-500 italic px-1">→ {{ repliedValues.text }}</div>
+    <div v-else-if="repliedValues?.text" class="text-sm text-warm-500 italic px-1 whitespace-pre-wrap break-words" data-test="ui-event-answer">→ {{ repliedValues.text }}</div>
   </div>
 </template>
 

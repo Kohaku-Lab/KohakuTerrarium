@@ -13,7 +13,7 @@
     <div v-if="!isResolved" class="flex gap-2 flex-wrap">
       <el-button v-for="opt in spec.options || []" :key="opt.id" :type="confirmButtonType(opt.style)" :plain="opt.id !== (spec.default || '')" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
     </div>
-    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1">→ {{ repliedActionId }}</div>
+    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ optionLabel(spec.options, repliedActionId) }}</div>
   </div>
 </template>
 
@@ -21,7 +21,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { ElButton } from "element-plus"
 
-import { confirmButtonType, useResolution } from "./legacyShared.js"
+import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
 import { useI18n } from "../../../../utils/i18n"
 
 const props = defineProps({

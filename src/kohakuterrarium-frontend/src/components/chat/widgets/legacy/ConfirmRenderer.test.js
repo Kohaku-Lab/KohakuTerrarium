@@ -2,7 +2,10 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import AskTextRenderer from "./AskTextRenderer.vue"
+import CardRenderer from "./CardRenderer.vue"
 import ConfirmRenderer from "./ConfirmRenderer.vue"
+import SelectionRenderer from "./SelectionRenderer.vue"
 
 const OPTIONS = [
   { id: "allow_once", label: "Allow once" },
@@ -47,5 +50,43 @@ describe("ConfirmRenderer detail", () => {
     const w = show({ detail: "short" })
     await w.vm.$nextTick()
     expect(w.find('[data-test="confirm-detail-more"]').exists()).toBe(false)
+  })
+})
+
+describe("an answered prompt", () => {
+  const PICKS = [
+    { id: "a", label: "Postgres" },
+    { id: "b", label: "SQLite" },
+  ]
+  const answered = (component, spec, resolution) =>
+    mount(component, {
+      props: { widget: { spec, resolution: { replied: true, ...resolution } }, host: {} },
+    })
+
+  it.each([
+    [ConfirmRenderer, { options: OPTIONS }, { repliedActionId: "allow_once" }, "→ Allow once"],
+    [CardRenderer, { actions: OPTIONS }, { repliedActionId: "deny" }, "→ Deny"],
+    [SelectionRenderer, { options: PICKS }, { repliedValues: { selected: "b" } }, "→ SQLite"],
+    [
+      SelectionRenderer,
+      { options: PICKS, multi: true },
+      { repliedValues: { selected: ["a", "b"] } },
+      "→ Postgres, SQLite",
+    ],
+    [AskTextRenderer, {}, { repliedValues: { text: "eu-west" } }, "→ eu-west"],
+  ])("shows what was picked, in the option's words (%#)", (component, spec, resolution, text) => {
+    const w = answered(component, spec, resolution)
+    expect(w.get('[data-test="ui-event-answer"]').text()).toBe(text)
+    expect(w.text()).not.toContain("elsewhere")
+  })
+
+  it("shows an answer given on another screen as such, with the answer", () => {
+    const w = answered(
+      ConfirmRenderer,
+      { options: OPTIONS },
+      { replied: false, superseded: true, repliedActionId: "deny" },
+    )
+    expect(w.text()).toContain("answered elsewhere")
+    expect(w.get('[data-test="ui-event-answer"]').text()).toBe("→ Deny")
   })
 })

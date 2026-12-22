@@ -6,9 +6,17 @@
 import { computed } from "vue"
 
 import "./legacy.css"
+import { useI18n } from "../../../../utils/i18n"
 
-/** Reactive resolution flags of a legacy widget (answered / elsewhere / timed out). */
+/** The label of the option with this id, or the id when no option has it. */
+export function optionLabel(options, id) {
+  const option = (options || []).find((o) => o.id === id)
+  return option?.label || String(id ?? "")
+}
+
+/** Reactive resolution flags of a legacy widget (answered / elsewhere / timed out) and the answer given. */
 export function useResolution(props) {
+  const { t } = useI18n()
   const resolution = computed(() => props.widget.resolution || {})
   const isResolved = computed(
     () =>
@@ -17,9 +25,10 @@ export function useResolution(props) {
       resolution.value.timedOut === true,
   )
   const resolvedLabel = computed(() => {
-    if (resolution.value.timedOut) return "timed out"
-    if (resolution.value.superseded) return "answered elsewhere"
-    if (resolution.value.replied) return "answered"
+    if (resolution.value.timedOut) return t("interaction.timedOut")
+    if (resolution.value.repliedActionId === "cancel") return t("interaction.cancelled")
+    if (resolution.value.superseded) return t("interaction.answeredElsewhere")
+    if (resolution.value.replied) return t("interaction.answered")
     return ""
   })
   const repliedActionId = computed(() => resolution.value.repliedActionId || "")

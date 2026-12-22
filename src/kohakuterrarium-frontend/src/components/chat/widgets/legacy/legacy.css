@@ -14,6 +14,8 @@
   align-items: center;
   gap: 0.4rem;
   margin-bottom: 0.25rem;
+  /* Room for the minimize button in the corner. */
+  padding-right: 1.25rem;
 }
 /* What a prompt asks approval for, in full: wraps, and scrolls past its height. */
 .ui-event-detail {

@@ -36,7 +36,7 @@
         </el-button>
       </template>
     </div>
-    <div v-else-if="hasActions && repliedActionId" class="text-sm text-warm-500 italic px-1 mt-2">→ {{ repliedActionId }}</div>
+    <div v-else-if="hasActions && repliedActionId" class="text-sm text-warm-500 italic px-1 mt-2" data-test="ui-event-answer">→ {{ optionLabel(spec.actions, repliedActionId) }}</div>
   </div>
 </template>
 
@@ -44,7 +44,7 @@
 import { computed } from "vue"
 import { ElButton, ElLink } from "element-plus"
 
-import { confirmButtonType, useResolution } from "./legacyShared.js"
+import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
 import { resolvePlatformLink, shouldOpenThroughHost } from "../../../../public/chat/externalLinks.js"
 import MarkdownRenderer from "../../../../public/chat/MarkdownRenderer.vue"
 import { usePlatformLinkOpener } from "../../../../public/chat/platformLink.js"
