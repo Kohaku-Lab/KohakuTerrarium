@@ -1,8 +1,8 @@
 <template>
   <div class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
-      <header class="flex items-center gap-3 flex-wrap">
-        <h1 class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
+      <header v-if="!isCompact || cluster.showPickers" class="flex items-center gap-3 flex-wrap">
+        <h1 v-if="!isCompact" class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
         <span v-if="total" class="text-xs font-mono text-warm-500">{{ total }}</span>
         <span class="flex-1" />
         <label v-if="cluster.showPickers" class="flex items-center gap-2 text-xs text-warm-500">
@@ -12,7 +12,7 @@
             <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="s.isHost ? t('cluster.site.host') : s.nodeId" />
           </el-select>
         </label>
-        <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
+        <button v-if="!isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </header>
 
       <div class="flex items-center gap-2 flex-wrap">
@@ -31,6 +31,7 @@
         <button type="button" :class="[GHOST, grouped ? '!border-iolite text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
           <span class="i-carbon-folders" /><span class="max-sm:hidden">{{ t("lab.history.groupByProject") }}</span>
         </button>
+        <button v-if="isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </div>
 
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
@@ -124,6 +125,7 @@ import BuildEmbeddingsModal from "@/components/sessions/modals/BuildEmbeddingsMo
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
 import { groupByProject, historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { editSummary, regenerateSummary, renameSession } from "@/components/shell/history/sessionLabelActions"
+import { useDensity } from "@/composables/useDensity"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
@@ -155,6 +157,7 @@ const SORTS = [
 ]
 
 const { t } = useI18n()
+const { isCompact } = useDensity()
 const tabs = useTabsStore()
 const instances = useInstancesStore()
 const conversations = useConversationsStore()

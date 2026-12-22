@@ -146,7 +146,6 @@ export default {
     "lab.hero.title": "Start a session",
     "lab.hero.hint":
       "One creature, or a team of them talking on channels. A creature can grow its own team later.",
-    "lab.phone.creatures": "Creatures",
     "lab.history.openAll": "All history",
     "lab.stats.open": "Open stats",
     "lab.stats.saved": "saved",
@@ -291,7 +290,6 @@ export default {
     "lab.hero.title": "啟動一個工作階段",
     "lab.hero.hint":
       "一個 Creature，或一組透過頻道交談的 Creature。Creature 之後也能自行擴充團隊。",
-    "lab.phone.creatures": "Creature",
     "lab.history.openAll": "全部歷史",
     "lab.stats.open": "開啟統計",
     "lab.stats.saved": "已儲存",
@@ -436,7 +434,6 @@ export default {
     "lab.hero.title": "启动一个会话",
     "lab.hero.hint":
       "一个 Creature，或一组通过频道交谈的 Creature。Creature 之后也能自行扩充团队。",
-    "lab.phone.creatures": "Creature",
     "lab.history.openAll": "全部历史",
     "lab.stats.open": "打开统计",
     "lab.stats.saved": "已保存",

@@ -395,17 +395,6 @@ body {
   }
 }
 
-/* On a phone on its side the drawer scrolls as a whole. */
-@media (pointer: coarse) and (max-height: 480px) {
-  .kt-tap .kt-rail-pane {
-    overflow-y: auto;
-  }
-  .kt-tap .kt-rail-pane > .overflow-y-auto {
-    flex: none;
-    overflow: visible;
-  }
-}
-
 /* Safari on iPhone and iPad zooms into a field with smaller text. */
 @supports (-webkit-touch-callout: none) {
   .kt-tap :is(input, textarea, select) {

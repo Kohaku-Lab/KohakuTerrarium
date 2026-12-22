@@ -1,5 +1,5 @@
 <template>
-  <div class="relative h-full shrink-0" :class="collapsible ? '' : 'w-full'" :style="collapsible ? { width: (isCollapsed ? COLLAPSED_RAIL_WIDTH : width) + 'px' } : null">
+  <div class="relative h-full shrink-0" :style="{ width: (isCollapsed ? COLLAPSED_RAIL_WIDTH : width) + 'px' }">
     <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden" data-test="rail-collapsed">
       <button class="shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
         <BrandMark class="w-7 h-7 rounded-full" />
@@ -26,11 +26,11 @@
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
         <SitePopover :open="popoverOpen" @close="popoverOpen = false" />
         <button class="i-carbon-search w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.commandPalette')" @click="openPalette" />
-        <button v-if="collapsible" class="i-carbon-side-panel-close w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.collapse')" data-test="rail-collapse" @click="toggleCollapsed" />
+        <button class="i-carbon-side-panel-close w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.collapse')" data-test="rail-collapse" @click="toggleCollapsed" />
       </div>
-      <RailAppSwitch v-if="collapsible" class="shrink-0" />
+      <RailAppSwitch class="shrink-0" />
 
-      <div class="flex-1 min-h-0 overflow-y-auto flex flex-col" :class="collapsible ? 'mr-[12px]' : ''">
+      <div class="flex-1 min-h-0 overflow-y-auto flex flex-col mr-[12px]">
         <StudioRailNav v-if="inStudio" class="shrink-0" />
         <template v-else>
           <RailNav class="shrink-0" />
@@ -71,7 +71,7 @@
     <NewSessionDialog v-if="newOpen" @close="newOpen = false" />
 
     <!-- Drag handle — 4px column on the right edge for resize. -->
-    <div v-if="collapsible && !isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/50' : ''" :title="'Drag to resize · double-click to reset'" @pointerdown="startDrag" @dblclick="resetWidth" />
+    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/50' : ''" :title="'Drag to resize · double-click to reset'" @pointerdown="startDrag" @dblclick="resetWidth" />
   </div>
 </template>
 
@@ -99,9 +99,7 @@ import { railGroups } from "@/stores/tabKindRegistry"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 
-/** The shell's left rail. `collapsible: false` (the phone drawer) always shows the full rail at its container's width. */
-const props = defineProps({ collapsible: { type: Boolean, default: true } })
-
+/** The desktop shell's left rail, full or as a strip of icons. */
 const theme = useThemeStore()
 const locale = useLocaleStore()
 const palette = usePaletteStore()
@@ -111,10 +109,8 @@ const goTo = useGoToApp()
 const { appMode } = useAppMode()
 const { railView, setRailView } = useRailView()
 const { t } = useI18n()
-const { width, collapsed, dragging, startDrag, resetWidth, toggleCollapsed } = useRailWidth()
-const isCollapsed = computed(() => props.collapsible && collapsed.value)
-// The phone drawer (not collapsible) sits in the compact shell, which has no Studio surface.
-const inStudio = computed(() => props.collapsible && appMode.value === "studio")
+const { width, collapsed: isCollapsed, dragging, startDrag, resetWidth, toggleCollapsed } = useRailWidth()
+const inStudio = computed(() => appMode.value === "studio")
 const popoverOpen = ref(false)
 const newOpen = ref(false)
 // Registered rail groups (package UI extensions), below the built-in groups.

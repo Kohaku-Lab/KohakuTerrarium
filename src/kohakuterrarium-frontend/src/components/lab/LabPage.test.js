@@ -437,53 +437,58 @@ describe("LabPage on a desktop", () => {
 describe("LabPage on a phone", () => {
   beforeEach(() => useDensity().setOverride("compact"))
 
-  it("lists running and recent sessions as rows with one New session footer", async () => {
+  it("lists running and recent sessions as rows with one New session bar", async () => {
     const { w } = await mountLab()
     expect(w.find("[data-test='lab']").exists()).toBe(false)
-    const row = w.find("[data-test='lab-phone-session-g1']")
-    expect(row.find("[data-test='lab-phone-headline']").text()).toBe("About g1_saved")
+    const row = w.find("[data-test='lab-session-g1']")
+    expect(row.find("[data-test='lab-headline']").text()).toBe("About g1_saved")
     expect(row.text()).toContain("alpha")
-    expect(w.find("[data-test='lab-phone-recent-saved_ab12']").text()).toContain("Research notes")
+    expect(w.find("[data-test='lab-saved-saved_ab12']").text()).toContain("Research notes")
     await w.find("[data-test='lab-new']").trigger("click")
     expect(w.find("[data-test='new-dialog']").exists()).toBe(true)
     w.unmount()
     sessionApi.getExchanges.mockRejectedValue(new Error("gone"))
     const quiet = await mountLab({ graphs: [graph("g3", "gamma")] })
-    const bare = quiet.w.find("[data-test='lab-phone-session-g3']")
-    expect(bare.find("[data-test='lab-phone-headline']").text()).toBe("gamma")
-    expect(bare.text()).toContain("lab.session.noSummary")
+    const bare = quiet.w.find("[data-test='lab-session-g3']")
+    expect(bare.find("[data-test='lab-headline']").text()).toBe("gamma")
   })
 
-  it("opens a running session's chat straight from its row", async () => {
-    const tabs = useTabsStore()
-    const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
+  it("says who waits in a session, else what is being done", async () => {
+    const conversations = useConversationsStore()
+    const turn = { state: "running", creature: "g1-boss", job: "bash" }
+    conversations.rows = [
+      { id: "c", saved_name: "g1_saved", runtime_id: "g1", is_live: true, waiting: [], turn },
+    ]
     const { w } = await mountLab()
-    await w.find("[data-test='lab-phone-chat-g1']").trigger("click")
-    expect(openSurface).toHaveBeenCalledWith("g1", "chat", { config_name: "alpha" })
-    expect(w.find("[data-test='lab-phone-page']").exists()).toBe(false)
-  })
-
-  it("opens a session page with its creatures, its live graph and its chat, and goes back", async () => {
-    const tabs = useTabsStore()
-    const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
-    const { w } = await mountLab()
-    await w.find("[data-test='lab-phone-session-g1']").trigger("click")
-    const page = w.find("[data-test='lab-phone-page']")
-    expect(page.find("[data-test='lab-phone-summary']").text()).toBe("About g1_saved")
-    expect(page.text()).not.toContain("Why is CI red?")
-    await page.find("[data-test='lab-phone-quote-toggle']").trigger("click")
+    const row = () => w.find("[data-test='lab-session-g1']")
+    expect(row().find("[data-test='lab-doing']").text()).toContain("bash")
+    expect(row().find("[data-test='lab-waits']").exists()).toBe(false)
+    conversations.rows = [{ ...conversations.rows[0], waiting: ["g1-boss"] }]
     await flushPromises()
-    expect(page.find("[data-test='lab-phone-quote']").text()).toContain("Why is CI red?")
-    expect(page.find("[data-test='lab-mini-graph']").exists()).toBe(true)
-    expect(page.find("[data-test='lab-phone-creature-g1-boss']").text()).toContain("g1-boss")
-    await page.find("[data-test='lab-phone-graph']").trigger("click")
-    expect(w.find("[data-test='graph-surface']").attributes("data-session")).toBe("g1")
-    await w.find("[data-test='phone-page-back']").trigger("click")
-    expect(w.find("[data-test='graph-surface']").exists()).toBe(false)
-    await w.find("[data-test='lab-phone-open']").trigger("click")
+    expect(row().find("[data-test='lab-waits']").text()).toContain("g1-boss")
+    expect(row().find("[data-test='lab-doing']").exists()).toBe(false)
+  })
+
+  it("opens a session's chat from its row, and its details from a held row", async () => {
+    const tabs = useTabsStore()
+    const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
+    const { w } = await mountLab()
+    const row = w.find("[data-test='lab-session-g1']")
+    await row.trigger("click")
     expect(openSurface).toHaveBeenCalledWith("g1", "chat", { config_name: "alpha" })
-    await w.find("[data-test='phone-page-back']").trigger("click")
-    expect(w.find("[data-test='lab-phone-page']").exists()).toBe(false)
+    openSurface.mockClear()
+    await row.trigger("pointerdown")
+    await row.trigger("contextmenu")
+    await row.trigger("click")
+    expect(openSurface).not.toHaveBeenCalled()
+    const sheet = document.querySelector("[data-test='lab-session-sheet']")
+    expect(sheet.textContent).toContain("About g1_saved")
+    expect(sheet.textContent).not.toContain("Why is CI red?")
+    sheet.querySelector("[data-test='lab-sheet-quote']").click()
+    await flushPromises()
+    expect(sheet.textContent).toContain("Why is CI red?")
+    sheet.querySelector("[data-test='lab-sheet-open']").click()
+    expect(openSurface).toHaveBeenCalledWith("g1", "chat", { config_name: "alpha" })
   })
 
   it("resumes a recent session from its row button and views it from the row", async () => {
@@ -491,8 +496,8 @@ describe("LabPage on a phone", () => {
     const createSession = vi.spyOn(tabs, "createSession").mockResolvedValue("graph_9")
     const openTab = vi.spyOn(tabs, "openTab")
     const { w } = await mountLab()
-    const row = w.find("[data-test='lab-phone-recent-saved_ab12']")
-    await row.find("[data-test='lab-phone-resume']").trigger("click")
+    const row = w.find("[data-test='lab-saved-saved_ab12']")
+    await row.find("[data-test='lab-resume']").trigger("click")
     await flushPromises()
     expect(createSession).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "resume", sessionName: "saved_ab12", attachMode: "chat" }),
@@ -501,21 +506,11 @@ describe("LabPage on a phone", () => {
     expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:saved_ab12" }))
   })
 
-  it("opens a recent session that runs instead of resuming it", async () => {
+  it("does not list a session that runs a second time under the recent ones", async () => {
     useConversationsStore().rows = [
       { id: "c", saved_name: "saved_ab12", runtime_id: "g_live", is_live: true },
     ]
-    const tabs = useTabsStore()
-    const createSession = vi.spyOn(tabs, "createSession")
-    const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
     const { w } = await mountLab()
-    const button = w.find(
-      "[data-test='lab-phone-recent-saved_ab12'] [data-test='lab-phone-resume']",
-    )
-    expect(button.text()).toBe("common.open")
-    await button.trigger("click")
-    await flushPromises()
-    expect(openSurface).toHaveBeenCalledWith("g_live", "chat", expect.anything())
-    expect(createSession).not.toHaveBeenCalled()
+    expect(w.find("[data-test='lab-saved-saved_ab12']").exists()).toBe(false)
   })
 })

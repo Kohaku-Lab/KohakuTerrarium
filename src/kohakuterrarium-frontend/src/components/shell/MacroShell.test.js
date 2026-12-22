@@ -46,7 +46,6 @@ vi.mock("@/components/studio/app/rail/StudioRailNav.vue", () => ({
   default: { template: "<div data-test='studio-rail-stub' />" },
 }))
 
-import CompactHeader from "./CompactHeader.vue"
 import MacroShell from "./MacroShell.vue"
 import RailItem from "./RailItem.vue"
 import RailPane from "./RailPane.vue"
@@ -191,7 +190,7 @@ describe("MacroShell — Studio mode", () => {
 })
 
 describe("MacroShell — density branch", () => {
-  it("uses the same project rail in the compact drawer without the removed sections", async () => {
+  it("shows the touch shell without a rail on a phone", async () => {
     // Narrow viewport BEFORE the composable initializes.
     window.innerWidth = 600
     const { _resetDensityForTests } = await import("@/composables/useDensity")
@@ -204,11 +203,7 @@ describe("MacroShell — density branch", () => {
     await router.isReady()
     await flushPromises()
     expect(wrapper.findComponent(RailPane).exists()).toBe(false)
-    await wrapper.getComponent(CompactHeader).get("button").trigger("click")
-    await flushPromises()
-    const drawerRail = wrapper.getComponent(RailPane)
-    expect(drawerRail.find('[data-test="project-work"]').exists()).toBe(true)
-    expect(drawerRail.text()).not.toMatch(/Nothing running\.|No project/)
+    expect(wrapper.find('[data-test="touch-nav"]').exists()).toBe(true)
 
     // Restore for downstream tests.
     window.innerWidth = 1024

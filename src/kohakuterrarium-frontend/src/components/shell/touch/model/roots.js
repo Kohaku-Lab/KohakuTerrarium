@@ -1,0 +1,15 @@
+/** The main pages of the touch shell, in the order of its bottom bar. */
+export const ROOTS = Object.freeze([
+  { id: "dashboard", kind: "dashboard", label: "lab.rail.lab", icon: "i-carbon-home" },
+  {
+    id: "saved-sessions",
+    kind: "saved-sessions",
+    label: "lab.history.title",
+    icon: "i-carbon-recently-viewed",
+  },
+  { id: "catalog", kind: "catalog", label: "lab.library.title", icon: "i-carbon-catalog" },
+  { id: "settings", kind: "settings", label: "common.settings", icon: "i-carbon-settings" },
+])
+
+/** The main page with tab id `id`, or null. */
+export const rootOf = (id) => ROOTS.find((root) => root.id === id) || null

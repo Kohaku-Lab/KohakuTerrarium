@@ -122,6 +122,15 @@ export function setPages(next, show = onPage) {
   scheduleSync()
 }
 
+/** Go back one page, as the browser's Back would with nothing over the page. False when there is none behind. */
+export function backOnePage() {
+  if (!pages || pages.length < 2) return false
+  pages = pages.slice(0, -1)
+  onPage(pages[pages.length - 1])
+  scheduleSync()
+  return true
+}
+
 export const currentPages = () => pages && [...pages]
 
 export function _resetTouchHistoryForTests() {

@@ -24,7 +24,7 @@ import { tabKindRegistry } from "@/stores/tabKindRegistry"
 
 // Optional ``groupId``: when set, this content renders the active tab
 // of THAT tab-group (macro split layout). When omitted, it renders the
-// global focused-group active tab (CompactShell / legacy callers).
+// global focused-group active tab (the touch shell).
 const props = defineProps({
   groupId: { type: String, default: null },
 })

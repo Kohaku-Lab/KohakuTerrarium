@@ -1,0 +1,60 @@
+/**
+ * What waits for a decision of the user, over every running session. A session
+ * this window follows gives the question itself; of the others the server only
+ * tells who waits. Pure functions.
+ */
+
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+
+const PROMPTS = new Set(["confirm", "ask_text", "selection", "card"])
+
+/** Whether `message` is a question that still waits for its answer. */
+export function isOpenPrompt(message) {
+  return Boolean(
+    message?.role === "ui_event" &&
+    PROMPTS.has(message.uiEventType) &&
+    message.interactive &&
+    !message.replied &&
+    !message.superseded &&
+    !message.timedOut,
+  )
+}
+
+export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
+
+/** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, message }]`. */
+export function promptsOf(chat, scope, tab) {
+  const sessionId = chat?._instanceGraphId || scope
+  const who = creatureNameFor(tab, chat?._rootSourceName)
+  return (chat?.messagesByTab?.[tab] || [])
+    .filter(isOpenPrompt)
+    .map((message) => ({ key: message.eventId, sessionId, scope, tab, who, message }))
+}
+
+/**
+ * Everything that waits: the questions of `targets` (`[{scope, tab}]`, read
+ * from `chatOf(scope)`), then who waits in the other sessions of `rows`.
+ * A row read before `settledAt(waiterKey)` is out of date for that creature.
+ */
+export function waitingItems({ targets, rows, chatOf, settledAt = () => 0 }) {
+  const items = []
+  for (const { scope, tab } of targets) {
+    const chat = chatOf(scope)
+    const prompts = promptsOf(chat, scope, tab)
+    if (prompts.length) items.push(...prompts)
+    else {
+      const sessionId = chat?._instanceGraphId || scope
+      const who = creatureNameFor(tab, chat?._rootSourceName)
+      items.push({ key: waiterKey(sessionId, who), sessionId, scope, tab, who, message: null })
+    }
+  }
+  const known = new Set(items.map((item) => waiterKey(item.sessionId, item.who)))
+  for (const row of rows) {
+    for (const who of row.waiting || []) {
+      const key = waiterKey(row.runtime_id, who)
+      if (known.has(key) || row._receivedAt <= settledAt(key)) continue
+      items.push({ key, sessionId: row.runtime_id, scope: null, tab: null, who, message: null })
+    }
+  }
+  return items
+}

@@ -22,8 +22,8 @@ describe("PhoneOverlays side page", () => {
     const page = () => document.querySelector("[data-test=phone-side]") || wrapper.element
     const back = async () => {
       const button =
-        document.querySelector("[data-test=phone-page-back]") ||
-        wrapper.find("[data-test=phone-page-back]").element
+        document.querySelector("[data-test=touch-back]") ||
+        wrapper.find("[data-test=touch-back]").element
       button.click()
       await flushPromises()
     }

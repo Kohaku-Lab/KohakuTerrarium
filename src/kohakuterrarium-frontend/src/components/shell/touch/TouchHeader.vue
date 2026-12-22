@@ -1,0 +1,35 @@
+<template>
+  <header class="kt-v2 kt-tap kt-v2-chrome kt-v2-line shrink-0 min-h-12 flex items-center border-b px-1" :data-test="testId">
+    <button v-if="!root" type="button" class="w-11 h-12 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('common.back')" data-test="touch-back" @click="$emit('back')"><span class="i-carbon-chevron-left text-xl" /></button>
+    <slot name="title">
+      <div class="flex-1 min-w-0 flex flex-col justify-center px-1.5" :class="root ? 'pl-3' : ''">
+        <h1 class="truncate text-base leading-5 font-semibold text-warm-800 dark:text-warm-100" data-test="touch-title">{{ title }}</h1>
+        <p v-if="sub" class="truncate text-[12.5px] leading-4 text-warm-600 dark:text-warm-400">{{ sub }}</p>
+      </div>
+    </slot>
+    <slot name="actions" />
+    <WaitingPill v-if="pill" :except="pillExcept" />
+  </header>
+</template>
+
+<script setup>
+import WaitingPill from "@/components/shell/touch/waiting/WaitingPill.vue"
+import { useI18n } from "@/utils/i18n"
+
+/**
+ * The one header of a touch page: Back (not on a `root` page), what the page
+ * is, its actions, and how many decisions wait for the user anywhere.
+ * `pillExcept` leaves out the ones the page itself already shows.
+ */
+defineProps({
+  title: { type: String, default: "" },
+  sub: { type: String, default: "" },
+  root: { type: Boolean, default: false },
+  pill: { type: Boolean, default: true },
+  pillExcept: { type: Function, default: null },
+  testId: { type: String, default: "touch-header" },
+})
+defineEmits(["back"])
+
+const { t } = useI18n()
+</script>

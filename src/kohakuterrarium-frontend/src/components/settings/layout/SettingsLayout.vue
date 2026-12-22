@@ -1,8 +1,6 @@
 <template>
   <div v-if="isCompact" class="kt-tap kt-v2-canvas h-full flex flex-col min-h-0" data-settings-layout>
-    <PhonePage v-if="!showList && current" :title="sectionLabel(current)" :icon="current.icon" :back-label="t('common.back')" :scroll="current.width !== 'fill'" test-id="settings-page" @back="showList = true">
-      <slot />
-    </PhonePage>
+    <TouchPage v-if="!showList && current" :title="sectionLabel(current)" :scroll="current.width !== 'fill'" test-id="settings-page" @back="showList = true"><slot /></TouchPage>
     <nav v-else class="flex-1 min-h-0 overflow-y-auto" :aria-label="t('common.settings')" data-settings-nav>
       <div class="px-4 pt-3 pb-1">
         <el-input v-model="query" size="small" clearable :placeholder="t('settings.nav.search')" data-settings-search @keydown.esc="query = ''">
@@ -19,6 +17,7 @@
         </button>
       </template>
       <p v-if="!shown.length" class="px-4 py-6 text-center text-sm text-warm-400">{{ t("settings.nav.empty") }}</p>
+      <SettingsDevice v-if="device && !query" />
     </nav>
   </div>
 
@@ -44,7 +43,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue"
 
-import PhonePage from "@/components/session-v2/phone/PhonePage.vue"
+import SettingsDevice from "@/components/settings/layout/SettingsDevice.vue"
+import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { useDensity } from "@/composables/useDensity"
 import { consumeDirectOpen } from "@/stores/settingsNav"
 import { useI18n } from "@/utils/i18n"
@@ -53,6 +53,8 @@ const props = defineProps({
   groups: { type: Array, required: true },
   modelValue: { type: String, default: "" },
   revealRequest: { type: Number, default: 0 },
+  // On a phone, ends the list with the host this device is connected to and the admin page.
+  device: { type: Boolean, default: false },
 })
 const emit = defineEmits(["update:modelValue"])
 
