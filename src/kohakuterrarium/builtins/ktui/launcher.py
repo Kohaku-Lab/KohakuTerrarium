@@ -5,8 +5,9 @@
 * each catalog source: its creatures and terrariums, to start.
 
 :func:`launch` returns what was chosen as ``(verb, value)``: ``("attach", url|session_id)``,
-``("resume", path)``, ``("run", ref)``, or None when cancelled. :func:`pick_running` is the
-running-sessions part alone, for ``kt attach``.
+``("resume", path)``, ``("run", ref)``, ``("install", spec)`` when there is nothing to start yet,
+or None when cancelled. :func:`pick_running` is the running-sessions part alone, for
+``kt attach``.
 """
 
 import asyncio
@@ -31,6 +32,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 SEP = "|"
+# the package with ready creatures, offered when nothing is installed
+STARTER = "@kt-biome"
 
 
 def _running_items(url: str, sessions: list[dict]) -> list[dict]:
@@ -177,8 +180,7 @@ async def launch(
                 *runnables,
             ]
             if not items:
-                print("nothing to start: install a creature (`kt install @kt-biome`)")
-                return None
+                return ("install", STARTER)
             picked = await _picker(app, items, "kt-ui · start, resume or attach")
             if picked is None:
                 return None
