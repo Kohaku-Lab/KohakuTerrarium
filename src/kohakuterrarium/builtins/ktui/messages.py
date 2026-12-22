@@ -84,9 +84,7 @@ class MessageActions:
             shell.app.notify("this message cannot be re-run", "warning")
             return False
         if shell.is_busy(entry):
-            shell.app.notify(
-                "wait for the turn to finish (or esc to interrupt)", "warning"
-            )
+            shell.app.notify("wait for the turn to finish (ctrl+c stops it)", "warning")
             return False
         return True
 

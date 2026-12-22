@@ -46,7 +46,7 @@ from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 
-STATUS_LABEL = "kohakUwUing · esc to interrupt"
+STATUS_LABEL = "kohakUwUing"
 UNREAD_KINDS = {
     "user_message",
     "assistant_end",
@@ -187,10 +187,6 @@ class CreatureView(SubagentCells, NoticeCells):
         for gone in self.doc.trim(unfinished, self._older):
             self.messages.pop(gone, None)
 
-    @property
-    def has_live_blocks(self) -> bool:
-        return bool(self._lingering)
-
     def freeze_blocks(self) -> None:
         """Freezes the live <ui> blocks and closes their replies (they go to scrollback)."""
         for reply, cell in self._lingering:
@@ -327,7 +323,7 @@ class CreatureView(SubagentCells, NoticeCells):
 
     def _args_progress(self, name: str, chars: int) -> None:
         if self._status is not None:
-            label = f"kohakUwUing · writing {name} · {tokens(chars)} chars · esc to interrupt"
+            label = f"kohakUwUing · writing {name} · {tokens(chars)} chars"
             self._status.update(label=label)
 
     def _status_label(self) -> None:

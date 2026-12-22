@@ -178,7 +178,10 @@ class Interactions:
         beside the side panels, the question and the hints."""
         columns, lines = shutil.get_terminal_size((100, 30))
         if self.shell.mode == "fullscreen":
-            width, rows = columns - self.shell.chrome.beside_chat(), lines // 3 - 4
+            width, rows = (
+                columns - self.shell.chrome.beside_chat(columns),
+                lines // 3 - 4,
+            )
             width -= 4
         else:
             width, rows = columns - 6, lines // 2 - 4
@@ -240,7 +243,7 @@ class Interactions:
         answer: Any = SHOW_ALL
         try:
             while answer == SHOW_ALL:
-                answer = await self.app.run_dialog_async(pending.dialog(self._clipped))
+                answer = await self.shell.dialog(pending.dialog(self._clipped))
                 if answer == SHOW_ALL:
                     self._show_all(pending)
         finally:

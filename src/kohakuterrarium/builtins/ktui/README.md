@@ -34,8 +34,9 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
-| `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands, interrupts |
-| `shell_extras.py` | Key help and `Attention` (terminal title, notification and bell while the window is away) |
+| `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands |
+| `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect and redraw |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
@@ -130,11 +131,67 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   Opened output is a scroll box: the last 12 lines, the wheel scrolls it in full screen.
 - **Sub-agents**: the board lists running and the last 20 finished; enter opens the trace,
   which follows a running one (`s` stops it, `e` lists or groups its calls).
-- **Keys**: esc leaves a page or the side panel's detail, else interrupts; ctrl+c interrupts
-  or (twice when idle) exits, ctrl+b jobs, ctrl+t full screen, ctrl+o expanded view (ctrl+o
-  again goes back); in full screen ctrl+↑ walks foldable headers (↑↓, enter toggles), clicks
-  toggle, the pointer highlights what a click would open, and a drag selects text and copies
-  it (OSC 52; shift+drag uses the terminal's own selection).
+- **Key line**: the last line lists the keys that work now, from the same table that binds
+  them; when they do not fit, the first ones stay. On a page the first list or choice has the
+  keys at once.
+- **esc** is one step back: a dialog, a page or a detail beside the chat (to the page it was
+  opened from), an edit, the draft. Only when nothing of that is left does it stop the
+  creature, and only pressed twice: the first press shows `esc again stops <name>` for two
+  seconds, and any other key ends that (on KohakuTUI 0.2.0 ktui does not see arrows, tab and
+  the like, so those leave the two seconds running). A cleared draft comes back with ↑, in
+  this run only. Inline, esc with nothing to do also lets the live `<ui>` blocks go to
+  scrollback.
+- **ctrl+c** clears the draft, else stops the creature at once; with nothing to stop a second
+  one leaves. Three within a second each leave whatever is open, as KohakuTUI would end the
+  process then. A channel has no creature to stop.
+- **Selecting text** (full screen): a drag selects and copies on release; shift+drag is the
+  terminal's own selection (option+drag in iTerm2). With a KohakuTUI newer than 0.2.0 also: a
+  double-click takes a word or a path, a triple-click a line, ctrl+c copies the selection once
+  more and ends it, esc ends it, and a click acts when it is released.
+
+## Keys
+
+`keys/table.py` holds this table; binding, the key line and `?` read it too.
+
+| Key | Does |
+| --- | --- |
+| **Everywhere** | |
+| `tab` | next area, control or field |
+| `↑↓` | pick; in the input: what was sent before |
+| `←→` | change a choice |
+| `alt+↑↓` | the chat above, the chat below (ctrl+pgup, ctrl+pgdn) |
+| `↓` | from the input: sub-agents, jobs, approvals |
+| `ctrl+b` | jobs |
+| `ctrl+t` | full screen on, off |
+| `ctrl+o` | open every folded call |
+| `esc` | one step back; it also clears the draft (↑ returns it) |
+| `esc esc` | stop the creature you see |
+| `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
+| `F1` | these keys (? in an empty input, /keys) |
+| **Writing** | |
+| `enter` | send; while a turn runs: queue |
+| `ctrl+s` | send now, ahead of the running turn (ctrl+enter) |
+| `shift+enter` | new line (alt+enter, or \ then enter) |
+| `ctrl+x` | cancel the last queued message |
+| `/` | commands |
+| `@` | name a file (it is attached) or a creature |
+| `!` | run a shell command in the creature's folder |
+| `ctrl+r` | search what was sent before |
+| `ctrl+g` | write the message in $EDITOR |
+| `alt+v` | attach the picture on the clipboard (a file: /attach) |
+| **Approvals and questions** | |
+| `F2` | open what waits above the input |
+| `alt+j` | show the next one waiting |
+| **Full screen** | |
+| `alt+1 … 5` | Chat, Graph, Status, Debug, Settings |
+| `ctrl+↑` | pick a message, then its keys are on the last row |
+| `ctrl+f` | find in the conversation |
+| `ctrl+home end` | top, bottom of the conversation |
+| `alt+r` | the list of chats |
+| `alt+s` | the activity panel |
+| `F6` | next area |
+| `alt+←→` | width of the panel with the keys |
+| `drag` | select and copy text (shift+drag: the terminal's way) |
 
 ## Dependencies
 

@@ -47,6 +47,9 @@ class _Shell:
         self.composer.focus()
         self.interactions = Interactions(self)
 
+    async def dialog(self, spec):
+        return await self.app.run_dialog_async(spec)
+
     def refresh(self) -> None:
         pass
 
@@ -216,11 +219,11 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
     )
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
     # as wide as the chat is there, beside the rail
-    app = App(backend="test", size=(57, 24), interrupt="event")
+    app = App(backend="test", size=(56, 24), interrupt="event")
     app.start()
     try:
         shell = _Shell(app)
-        shell.mode, shell.beside_chat = "fullscreen", lambda: 23
+        shell.mode, shell.beside_chat = "fullscreen", lambda columns: 24
         prompt = "Allow tool: write? (sub-agent worker)"
         path = "path: C:/work/service/src/limiter/window.py"
         options = [

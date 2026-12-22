@@ -1,8 +1,7 @@
 """Forms: several fields filled at once (add or edit a provider, a model, an MCP server, a
 goal). Full screen draws a form as a page where the chat is: the fields one under another
-(tab or ↓ moves on, ←/→ changes a choice), then Save / Cancel; esc leaves a field and esc
-again cancels. Inline asks the
-fields one at a time at the input (enter keeps the shown value, esc cancels).
+(tab or ↓ moves on, ←/→ changes a choice), then Save / Cancel; esc cancels. Inline asks
+the fields one at a time at the input (enter keeps the shown value, esc cancels).
 
 A field is ``{"name", "label", "value", "control": "text" | "select", "options", "hint"}``.
 """
@@ -21,6 +20,11 @@ class Forms:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self._open: dict[str, Any] | None = None
+
+    @property
+    def is_open(self) -> bool:
+        """A form page has the keys."""
+        return self._open is not None
 
     async def ask(self, title: str, fields: list[dict]) -> dict | None:
         """The filled values (name → text), or None when cancelled."""
@@ -88,7 +92,7 @@ class Forms:
                 focused_hint="  ←→ choose · enter",
             )
         )
-        hint = "tab / ↓ next field · ←/→ change a choice · esc twice cancels"
+        hint = "tab / ↓ next field · ←/→ change a choice · esc cancels"
         doc.add(Text(hint, tone="faint"))
         done: asyncio.Future = asyncio.get_running_loop().create_future()
         self._open = {
@@ -98,6 +102,7 @@ class Forms:
             "done": done,
         }
         app.show_document(doc, top=True)
+        shell.refresh()
         if first is not None:
             first.focus()
         try:
@@ -108,6 +113,7 @@ class Forms:
             doc.remove()
             if shell.composer is not None:
                 shell.composer.focus()
+            shell.refresh()
 
     def handle(self, ev: Event) -> bool:
         """The open form's events; True when taken."""

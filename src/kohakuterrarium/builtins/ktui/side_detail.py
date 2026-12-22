@@ -35,12 +35,22 @@ ARTIFACT_WIDTH = 30
 
 
 class SideDetail:
-    """One open detail: ``trace`` / ``job`` (creature id, job id) or ``drive`` (drive id)."""
+    """One open detail, named by its entry's value: ``trace`` / ``job`` (creature id, job id),
+    ``art`` (creature id, its number) or ``drive`` (drive id)."""
 
-    def __init__(self, shell: "KtuiShell", kind: str, *ids: str):
+    def __init__(self, shell: "KtuiShell", item: str):
         self.shell = shell
+        self.item = item
+        kind, _, rest = item.partition(":")
         self.kind = kind
-        self.ids = ids
+        match kind:
+            case "drive":
+                self.ids = (rest,)
+            case "art":
+                self.ids = rest.rpartition(":")[::2]
+            case _:
+                self.ids = rest.partition(":")[::2]
+        ids = self.ids
         self.version = 0
         self._stop_listening: Any = None
         self._drive: dict | None = None

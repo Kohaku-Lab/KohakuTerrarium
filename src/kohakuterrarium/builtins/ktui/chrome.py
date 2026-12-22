@@ -18,6 +18,7 @@ from kohakutui.ui import Card, Node, Pane, TabStrip, Tree
 import kohakuterrarium.builtins.ktui.chrome_data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.graph_edit import GraphEdit
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT, SIDE, Place, Stack
 from kohakuterrarium.builtins.ktui.logtail import LogTail
 from kohakuterrarium.builtins.ktui.page_status import status_action
 from kohakuterrarium.builtins.ktui.pages import Pages
@@ -34,6 +35,27 @@ PAGE_TABS = (
     ("settings", "Settings"),
 )
 DEFAULT_WIDTH = {"rail": 22, "side": 34}
+MIN_WIDTH = {"rail": 14, "side": 20}
+# KohakuTUI folds panels to a strip, the right one first, before the chat gets narrower
+MIN_CHAT = 30
+
+
+def panel_columns(total: int, panels: dict[str, dict]) -> int:
+    """The columns ``panels`` ("rail" and "side", those shown) take of ``total``, as KohakuTUI
+    lays them out: a divider each, and a column of air on each side of the chat."""
+    taken = {
+        name: 1 if p["collapsed"] else 1 + _clamped(name, p["width"], total)
+        for name, p in panels.items()
+    }
+    for name in ("side", "rail"):
+        if name in taken and total - sum(taken.values()) - len(taken) < MIN_CHAT:
+            taken[name] = 1
+    return sum(taken.values()) + len(taken)
+
+
+def _clamped(name: str, width: int, total: int) -> int:
+    least = MIN_WIDTH[name]
+    return max(least, min(width, max(total // 2, least)))
 
 
 class Chrome:
@@ -49,6 +71,7 @@ class Chrome:
         self.tabs: Node | None = None
         self.side_pane: Node | None = None
         self.page = "chat"
+        self.stack = Stack()
         # channel conversations opened so far, and the one shown (None: a creature's)
         self.channels: dict[str, ChannelView] = {}
         self.channel: ChannelView | None = None
@@ -58,11 +81,15 @@ class Chrome:
 
     def build(self) -> None:
         app = self.shell.app
-        rail = Pane(side="left", min=14, title="Chats", **self._saved("rail"))
+        rail = Pane(
+            side="left", min=MIN_WIDTH["rail"], title="Chats", **self._saved("rail")
+        )
         self.rail = app.panels.add(rail)
         self.tree = self.rail.add(Tree(items=[]))
         self.tabs = app.head.add(TabStrip(tabs=self._page_tabs(), active=0))
-        side = Pane(side="right", min=20, title="Activity", **self._saved("side"))
+        side = Pane(
+            side="right", min=MIN_WIDTH["side"], title="Activity", **self._saved("side")
+        )
         self.side_pane = app.panels.add(side)
         self.side.build(self.side_pane)
         self.refresh()
@@ -72,13 +99,10 @@ class Chrome:
         width = saved.get("width") or DEFAULT_WIDTH[name]
         return {"width": width, "collapsed": bool(saved.get("collapsed", False))}
 
-    def beside_chat(self) -> int:
-        """The columns the panels beside the chat take, as they were last sized."""
-        rail, side = self._saved("rail"), self._saved("side")
-        taken = 2 if rail["collapsed"] else rail["width"] + 1
-        if not self.side.empty:
-            taken += 2 if side["collapsed"] else side["width"] + 1
-        return taken
+    def beside_chat(self, columns: int) -> int:
+        """The columns of ``columns`` the panels beside the chat take."""
+        shown = ["rail"] if self.side.empty else ["rail", "side"]
+        return panel_columns(columns, {name: self._saved(name) for name in shown})
 
     def capture(self) -> None:
         """Stray prints, warnings and log records go to the Debug page (every mode)."""
@@ -184,7 +208,7 @@ class Chrome:
         entry = self.shell.entries.get(self.shell.focus_id)
         return ChannelView.names(self.shell.engine, entry) if entry else []
 
-    def _conversations(self) -> list[str]:
+    def conversations(self) -> list[str]:
         """Rail order: agents, then channels."""
         values = [f"creature:{cid}" for cid in self.shell.entries]
         return values + [f"channel:{n}" for n in self._channel_names()]
@@ -229,6 +253,7 @@ class Chrome:
                     "collapsed": bool(ev.data.get("collapsed", False)),
                 }
                 self.shell.config.save()
+                self.shell.refresh()
                 return True
         return False
 
@@ -237,23 +262,14 @@ class Chrome:
         shell = self.shell
         kind, _, rest = value.partition(":")
         match kind:
-            case "job" | "trace" if shell.mode == "fullscreen":
-                cid, _, job_id = rest.partition(":")
-                self.side.open(kind, cid, job_id)
-                self.to_chat()
+            case "job" | "trace" | "art" | "drive" if shell.mode == "fullscreen":
+                self._go(self.stack.go(self.place(), Place(area=SIDE, item=value)))
             case "job":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.job(cid, job_id))
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.trace(cid, job_id))
-            case "art" if shell.mode == "fullscreen":
-                cid, _, index = rest.rpartition(":")
-                self.side.open("art", cid, index)
-                self.to_chat()
-            case "drive" if shell.mode == "fullscreen":
-                self.side.open("drive", rest)
-                self.to_chat()
             case "side":
                 self.side.act(rest)
             case "graph":
@@ -292,17 +308,46 @@ class Chrome:
 
     # -- pages ----------------------------------------------------------
 
+    def place(self) -> Place:
+        """Where the user is: a page, or the conversation with a detail beside it."""
+        if self.page != CHAT:
+            return Place(page=self.page)
+        folded = self._saved("side")["collapsed"]
+        if self.shell.mode != "fullscreen" or self.side.detail is None or folded:
+            return Place()
+        return Place(area=SIDE, item=self.side.detail.item)
+
     def show_page(self, page: str) -> None:
+        """A page key or tab. Pages are full screen only (inline they would go to
+        scrollback)."""
+        known = any(page == value for value, _ in PAGE_TABS)
+        if self.shell.mode == "fullscreen" and known and page != self.page:
+            self._go(self.stack.page(self.place(), page))
+
+    def back(self) -> bool:
+        """One step back towards the conversation; False when it is what is shown."""
+        place = self.stack.back(self.place())
+        if place is not None:
+            self._go(place)
+        return place is not None
+
+    def _go(self, place: Place) -> None:
+        """Shows ``place`` over the current conversation."""
+        if place.page != CHAT:
+            self._show_page(place.page)
+            return
+        if place.item:
+            self.side.open(place.item)
+            if self._saved("side")["collapsed"]:
+                self.action("toggle_side")
+        else:
+            self.side.close_detail()
+        self._show_chat()
+        self.refresh()
+
+    def _show_page(self, page: str) -> None:
         shell = self.shell
         values = [v for v, _ in PAGE_TABS]
-        if shell.mode != "fullscreen":
-            # pages are full screen only (a page shown inline would go to scrollback)
-            return
-        if page == "chat":
-            self.to_chat()
-            return
-        if page == self.page or page not in values:
-            return
         self.page = page
         self._panes(hidden=True)
         # a page has no chat input (as the web's tabs): the input and its row hide
@@ -310,13 +355,20 @@ class Chrome:
         # a page opens at its top; Debug follows its newest lines like a chat
         shell.app.show_document(self.pages.doc(page), top=page != "debug")
         self.tabs.update(active=values.index(page))
-        self.refresh()
+        first = self.pages.sections[page].first()
+        if first is not None:
+            first.focus()
+        shell.refresh()
 
     def to_chat(self) -> None:
-        """Back to the Chat page with the current conversation (no-op when there)."""
-        if self.page == "chat":
+        """The current conversation, as the place esc goes no further back from."""
+        self.stack.conversation()
+        self._show_chat()
+
+    def _show_chat(self) -> None:
+        if self.page == CHAT:
             return
-        self.page = "chat"
+        self.page = CHAT
         self.pages.shown = None
         self._panes(hidden=False)
         self._chat_input(True)
@@ -324,20 +376,7 @@ class Chrome:
             self.tabs.update(active=0)
         doc = self.channel.doc if self.channel else self.shell.focused.view.doc
         self.shell.app.show_document(doc)
-        self.refresh()
-
-    def close_opened(self) -> bool:
-        """Leaves what is open over the conversation, a page or the side panel's detail;
-        False when nothing is."""
-        if self.shell.mode != "fullscreen":
-            return False
-        if self.page != "chat":
-            self.to_chat()
-            return True
-        if self.side.detail is None or self._saved("side").get("collapsed", False):
-            return False
-        self.side.act("back")
-        return True
+        self.shell.refresh()
 
     def restore_document(self) -> None:
         """Shows what the current page shows again (after a form drawn in its place)."""
@@ -350,7 +389,7 @@ class Chrome:
 
     def _chat_input(self, shown: bool) -> None:
         shell = self.shell
-        for node in (shell.composer, shell.active):
+        for node in (shell.composer, shell.active, shell.footer):
             if node is not None:
                 node.update(hidden=not shown)
         if shown and shell.composer is not None:
@@ -418,12 +457,13 @@ class Chrome:
                 saved["collapsed"] = not saved.get("collapsed", False)
                 node.update(collapsed=saved["collapsed"])
                 self.shell.config.save()
+                self.shell.refresh()
             case _ if name.startswith("page_"):
                 index = int(name.removeprefix("page_")) - 1
                 if 0 <= index < len(PAGE_TABS):
                     self.show_page(PAGE_TABS[index][0])
             case "next_chat" | "prev_chat":
-                values = self._conversations()
+                values = self.conversations()
                 if not values:
                     return
                 current = self._current()

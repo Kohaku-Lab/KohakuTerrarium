@@ -1,0 +1,58 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.keys.line`."""
+
+from rich.cells import cell_len
+
+from kohakuterrarium.builtins.ktui.keys.line import key_line
+from kohakuterrarium.builtins.ktui.keys.state import KeyState
+
+
+def _line(width=200, **state):
+    return "|".join(key_line(KeyState(**state), width))
+
+
+def test_an_empty_input_offers_what_can_start_there():
+    line = _line(chats=3)
+    assert line == "alt+↑↓ switch chat   / commands   @ files|F1 keys"
+    assert "switch chat" not in _line(chats=1)
+
+
+def test_a_draft_offers_sending_and_clearing():
+    assert _line(draft=True, chats=3) == ("enter send   shift+enter new line|esc clear")
+    working = _line(draft=True, working="coder")
+    assert "enter queue   ctrl+s send now" in working
+    assert "stop" not in working, "esc clears the draft first"
+
+
+def test_stopping_is_offered_only_where_it_works():
+    assert "esc esc stop" in _line(working="coder")
+    for elsewhere in (
+        {"page": "graph", "opened": True},
+        {"opened": True},
+        {"dialog": True},
+        {"editing": True},
+        {},
+    ):
+        working = "" if elsewhere == {} else "coder"
+        assert "stop" not in _line(working=working, **elsewhere), elsewhere
+
+
+def test_a_page_and_a_dialog_name_their_own_keys():
+    page = _line(page="graph", opened=True, chats=3, waiting=1)
+    assert page.startswith("F2 answer   tab next   ↑↓ pick   enter open")
+    assert page.endswith("|esc back   F1 keys")
+    assert "/ commands" not in page and "switch chat" not in page
+    # a dialog lists its own keys; the page under it has none then
+    assert _line(page="graph", opened=True, dialog=True, waiting=2) == "|esc close"
+    assert _line(form=True, waiting=2) == "tab next field   ←→ change|esc cancel"
+
+
+def test_it_shows_whole_entries_and_keeps_the_way_back():
+    state = KeyState(page="settings", opened=True, waiting=2)
+    for width in range(30, 140):
+        left, right = key_line(state, width)
+        assert right.startswith("esc back")
+        assert cell_len(left) + cell_len(right) < width
+        assert cell_len(right) <= width // 2
+        whole, _ = key_line(state, 500)
+        assert whole.startswith(left)
+        assert whole[len(left) :][:3] in ("", "   "), "no entry is cut"

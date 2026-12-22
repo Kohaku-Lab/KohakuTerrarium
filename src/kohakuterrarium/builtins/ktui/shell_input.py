@@ -7,7 +7,7 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.shell_extras import key_help, run_shell
+from kohakuterrarium.builtins.ktui.shell_extras import run_shell
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry
@@ -39,7 +39,7 @@ class ShellInput:
             self.spawn(self.command(text))
             return
         if text == "?":
-            await self.show_help()
+            self.spawn(self.show_help())
             return
         if text.startswith("!") and len(text) > 1:
             self.spawn(run_shell(self, self.focused, text[1:].strip()))
@@ -85,11 +85,8 @@ class ShellInput:
         self.refresh()
 
     async def show_help(self) -> None:
-        """``?`` (or F1): the keys, as a note in the conversation."""
-        self.focused.view.render(
-            "markdown_notice", "keys", key_help(self.mode == "fullscreen"), False
-        )
-        self.refresh()
+        """``?``, F1 or ``/keys``: every key, in a list at the input."""
+        await self.keys.help()
 
     def _unqueue(self) -> None:
         entry = self.focused

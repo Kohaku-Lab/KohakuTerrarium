@@ -61,6 +61,13 @@ class TestPromptHistory:
         history.add("one")
         assert history.load() == []
 
+    def test_a_recalled_draft_is_the_newest_but_never_written(self, open_history):
+        history = open_history()
+        history.add("sent")
+        assert history.recall("typed by mistake") == ["sent", "typed by mistake"]
+        assert history.recall("typed by mistake") == ["sent", "typed by mistake"]
+        assert open_history().load() == ["sent"]
+
     @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
     def test_only_the_owner_can_read_the_file_and_its_rewritten_copy(
         self, open_history

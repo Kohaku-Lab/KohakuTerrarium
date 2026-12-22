@@ -27,6 +27,7 @@ class PromptHistory:
         name = re.sub(r"[^\w.-]+", "_", creature) or "creature"
         self.path = (root or config_dir() / "history") / f"ktui-{name}.jsonl"
         self._last: str | None = None
+        self._entries: list[str] = []
 
     def load(self) -> list[str]:
         """The newest entries, oldest first."""
@@ -43,6 +44,7 @@ class PromptHistory:
         if len(lines) > 2 * KEPT:
             self._rewrite(entries)
         self._last = entries[-1] if entries else None
+        self._entries = list(entries)
         return entries
 
     def add(self, text: str) -> None:
@@ -50,6 +52,7 @@ class PromptHistory:
         if not text.strip() or text == self._last or text.strip() in NOT_KEPT:
             return
         self._last = text
+        self._entries.append(text)
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with open(self.path, "a", encoding="utf-8", opener=_private) as f:
@@ -58,6 +61,12 @@ class PromptHistory:
             logger.warning(
                 "ktui history not saved", path=str(self.path), error=str(exc)
             )
+
+    def recall(self, text: str) -> list[str]:
+        """The entries with ``text`` as the newest, for this run only: never written."""
+        if not self._entries or self._entries[-1] != text:
+            self._entries.append(text)
+        return list(self._entries)
 
     def _rewrite(self, entries: list[str]) -> None:
         tmp = self.path.with_suffix(".tmp")

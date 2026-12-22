@@ -292,10 +292,30 @@ class TestKtuiWorkflow:
             assert "background result delivered · gate\n" in seen + "\n"
             assert "gate[" not in seen
 
-            # esc on the prompt (no dialog open) interrupts the running turn
+            # esc never stops at the first press: a draft goes first (↑ brings it back), then
+            # the last line says what a second one does, and another key takes that back
             gate.gate = asyncio.Event()
             await _type(app, "hold on")
             await _until(lambda: shell.focused.view.jobs, "the second gate call")
+            app.inject({"text": "half a thought"})
+            await _until(lambda: "esc clear" in "\n".join(app.screen()), "the draft")
+            app.inject({"key": "esc"})
+            await _until(lambda: "esc esc stop" in "\n".join(app.screen()), "cleared")
+            assert "half a thought" not in "\n".join(app.screen())
+            app.inject({"key": "up"})
+            await _until(
+                lambda: "half a thought" in "\n".join(app.screen()), "the draft again"
+            )
+            # down again: the empty input it was opened from
+            app.inject({"key": "down"}, {"text": "other"}, {"key": "ctrl+c"})
+            app.inject({"key": "esc"})
+            await _until(
+                lambda: "esc again stops solo" in "\n".join(app.screen()), "the warning"
+            )
+            app.inject({"text": "x"}, {"key": "backspace"}, {"key": "esc"})
+            await asyncio.sleep(0.2)
+            assert "esc again stops solo" in "\n".join(app.screen())
+            assert shell.is_busy(shell.focused) and "○ interrupted" not in _seen(app)
             app.inject({"key": "esc"})
             await _until(lambda: "○ interrupted" in _seen(app), "the interrupt")
             await _until(lambda: not shell.is_busy(shell.focused), "the idle prompt")
@@ -377,7 +397,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "enter"})
             assert (await asyncio.wait_for(second, 10)).action_id == "deny"
             await _until(lambda: "waiting" not in screen(), "the row cleared")
-            assert "fix 2 files y12211" in screen()
+            await _until(lambda: "fix 2 files y12211" in screen(), "the draft kept")
             app.inject(*[{"key": "backspace"}] * 20)
 
             # answered by another client (the web UI): the card and the waiting item go away
@@ -462,9 +482,7 @@ class TestKtuiWorkflow:
             # docked where the input box was, with a provider column; no mode switch
             await asyncio.sleep(0.2)
             screen = app.screen()
-            assert not any(
-                "message · / commands" in line for line in screen
-            ), "input replaced"
+            assert not any("message solo" in line for line in screen), "input replaced"
             assert any(" │ " in line and "openai" in line for line in screen), screen
             assert shell.mode == "inline"
             app.inject({"key": "esc"})
@@ -473,7 +491,7 @@ class TestKtuiWorkflow:
                 "the picker closed",
             )
             await _until(
-                lambda: any("message · / commands" in line for line in app.screen()),
+                lambda: any("message solo" in line for line in app.screen()),
                 "the input box back",
             )
             assert creature.agent.llm_identifier() == before
@@ -539,7 +557,7 @@ class TestKtuiWorkflow:
             assert "s stop" not in "\n".join(app.screen()), "nothing left to stop"
             app.inject({"key": "esc"})
             await _until(
-                lambda: any("message · / commands" in line for line in app.screen()),
+                lambda: any("message solo" in line for line in app.screen()),
                 "the input box back after the trace",
             )
             await _type(app, "/agents")
@@ -549,7 +567,7 @@ class TestKtuiWorkflow:
             )
             app.inject({"key": "esc"})
             await _until(
-                lambda: any("message · / commands" in line for line in app.screen()),
+                lambda: any("message solo" in line for line in app.screen()),
                 "the input box back after the board",
             )
 
@@ -584,7 +602,7 @@ class TestKtuiWorkflow:
                 assert provider in screen, screen
             app.inject({"key": "esc"})
             await _until(
-                lambda: "message · / commands" in "\n".join(app.screen()),
+                lambda: "message solo" in "\n".join(app.screen()),
                 "the input box after cancelling discovery",
             )
 
@@ -608,7 +626,7 @@ class TestKtuiWorkflow:
             app.inject({"key": "esc"})
             await _until(lambda: flows.count("ended") == 2, "the end of both")
             await _until(
-                lambda: "message · / commands" in "\n".join(app.screen()),
+                lambda: "message solo" in "\n".join(app.screen()),
                 "the input box after the sign-in",
             )
             await _type(app, "/login codex")
@@ -725,12 +743,13 @@ class TestKtuiWorkflow:
             )
             await tab_shows("settings", 3)
 
-            # esc leaves the page, then the side panel's detail, and only then interrupts
+            # esc leaves the page whichever control has the keys, then the side panel's
+            # detail; only then two of them interrupt
             stops = []
             with monkeypatch.context() as busy:
                 busy.setattr(shell, "is_busy", lambda entry: True)
                 busy.setattr(helper.agent, "interrupt", lambda: stops.append(1))
-                app.inject({"key": "esc"}, {"key": "esc"})
+                app.inject({"key": "esc"})
                 await _until(lambda: shell.chrome.page == "chat", "esc leaves the page")
                 shell.focused.output.on_activity_with_metadata(
                     "subagent_start",
@@ -743,9 +762,31 @@ class TestKtuiWorkflow:
                 await _until(
                     lambda: "‹ back" not in "\n".join(app.screen()), "the detail closed"
                 )
+                # a detail opened from a page: esc goes back to that page first
+                app.inject({"key": "alt+3"})
+                await _until(lambda: shell.chrome.page == "status", "the Status page")
+                shell.chrome.choose("trace:helper:sa-9")
+                await _until(lambda: shell.chrome.page == "chat", "the detail")
+                app.inject({"key": "esc"})
+                await _until(lambda: shell.chrome.page == "status", "Status again")
+                app.inject({"key": "esc"})
+                await _until(lambda: shell.chrome.page == "chat", "the chat again")
+                assert "‹ back" not in "\n".join(app.screen())
+                # a channel's chat has no creature to stop; the creature's own has
+                app.inject({"key": "esc"}, {"key": "esc"})
+                await asyncio.sleep(0.2)
+                assert not stops and "esc esc stop" not in "\n".join(app.screen())
+                shell.focus("helper")
+                app.inject({"key": "esc"})
+                await _until(
+                    lambda: "esc again stops helper" in "\n".join(app.screen()),
+                    "the warning",
+                )
                 assert not stops
                 app.inject({"key": "esc"})
                 await _until(lambda: stops, "the interrupt")
+                app.inject({"key": "ctrl+c"})
+                await _until(lambda: len(stops) == 2, "ctrl+c stops at once")
             shell.chrome.show_channel("review")
 
             # a page replaces the chat, its panels and its input; alt+1 is the chat again
@@ -759,7 +800,7 @@ class TestKtuiWorkflow:
             )
             app.inject({"key": "alt+1"})
             await _until(lambda: "#review  ◂" in "\n".join(app.screen()), "chat again")
-            assert "/ commands" in "\n".join(app.screen())
+            assert "say something on #review" in "\n".join(app.screen())
             # the creature picked in the rail: its chat; the composer talks to it again
             click("helper")
             await _until(lambda: "helper reply" in "\n".join(app.screen()), "back")

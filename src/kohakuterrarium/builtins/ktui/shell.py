@@ -10,6 +10,7 @@ context for ``needs_engine`` commands.
 """
 
 import asyncio
+import shutil
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
@@ -26,6 +27,7 @@ from kohakuterrarium.builtins.ktui.format import tokens
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.interactions import Interactions
+from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.page_settings import estimate
@@ -50,23 +52,6 @@ logger = get_logger(__name__)
 # a paste longer than this many lines shows as one "[Pasted text …]" token in the input
 FOLD_PASTE_LINES = 12
 
-BINDINGS = {
-    "ctrl+b": "jobs",
-    "f2": "answer",
-    "alt+j": "next_approval",
-    "ctrl+x": "unqueue",
-    "alt+v": "paste_image",
-    "f1": "help",
-    "ctrl+t": "toggle_mode",
-    # full screen: show or hide the conversation rail and the side panel, pick a page,
-    # step through the conversations
-    "alt+r": "toggle_rail",
-    "alt+s": "toggle_side",
-    "ctrl+pagedown": "next_chat",
-    "ctrl+pageup": "prev_chat",
-    **{f"alt+{n}": f"page_{n}" for n in range(1, 6)},
-}
-
 
 @dataclass
 class Entry:
@@ -89,7 +74,7 @@ def _cost(usage: Any) -> str:
 
 
 class KtuiShell(ShellInput):
-    """Runs until ``/exit``, a double ctrl+c on an idle prompt, or the app stopping."""
+    """Runs until ``/exit``, a second ctrl+c with nothing to stop, or the app stopping."""
 
     def __init__(
         self, engine: Any, focus_id: str, config: KtuiConfig, app: App | None = None
@@ -129,6 +114,10 @@ class KtuiShell(ShellInput):
         self._turns: set[asyncio.Task] = set()
         self._sending: dict[str, int] = {}
         self._picker_open = False
+        self.dialogs = 0  # open now
+        self.keys = Keys(self)
+        # columns and rows, as the app last reported them
+        self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
         self._done = asyncio.Event()
 
     # -- creatures ------------------------------------------------------
@@ -222,7 +211,7 @@ class KtuiShell(ShellInput):
         while True:
             await asyncio.sleep(1.0)
             if self.mode == "fullscreen":
-                self.chrome.refresh()
+                self.refresh()
 
     async def _watch_engine(self) -> None:
         """Re-syncs the creatures on every structural change of the engine."""
@@ -331,7 +320,7 @@ class KtuiShell(ShellInput):
         self.history = PromptHistory(self.focused.creature.name)
         self.composer = app.bottom.add(
             Composer(
-                placeholder="message · / commands · @ files and agents · ? keys",
+                placeholder=self.placeholder(),
                 boxed=True,
                 rich_submit=True,
                 triggers=["@"],
@@ -342,8 +331,7 @@ class KtuiShell(ShellInput):
             )
         )
         self.footer = app.bottom.add(Footer())
-        for chord, action in BINDINGS.items():
-            app.bind(chord, action)
+        self.keys.build()
         self.chrome.build()
         self._update_commands()
         self.refresh()
@@ -373,6 +361,7 @@ class KtuiShell(ShellInput):
         self.exit()
 
     async def _handle(self, ev: Event) -> None:
+        self.keys.pressed(ev)
         if self.forms.handle(ev) or self.ui_host.handle(ev):
             return
         if self.chrome.handle(ev):
@@ -387,9 +376,12 @@ class KtuiShell(ShellInput):
             case "action":
                 name = str(ev.data.get("name", ""))
                 if not self.messages.handle(name, ev.data.get("focus")):
-                    self._action(name)
+                    self.act(name)
             case "interrupt":
-                self._ctrl_c(int(ev.data.get("count", 1) or 1))
+                self.keys.ctrl_c(int(ev.data.get("count", 1) or 1))
+            case "ready" | "resize":
+                self.size = (int(ev.data["cols"]), int(ev.data["rows"]))
+                self.refresh()
             case "mode_changed":
                 self.mode = ev.data.get("mode", self.mode)
                 if self.mode == "inline":
@@ -407,20 +399,11 @@ class KtuiShell(ShellInput):
             case "error":
                 logger.debug("ktui engine error", message=ev.data.get("message"))
 
-    def _action(self, name: str) -> None:
+    def act(self, name: str) -> None:
+        """What a bound key does (the actions of the key table), and esc."""
         match name:
-            case "escape" if self.messages.cancel_edit():
-                pass
             case "escape":
-                view = self.focused.view
-                if self.chrome.close_opened():
-                    self.refresh()
-                elif self.is_busy(self.focused):
-                    self.focused.agent.interrupt()
-                elif view.has_live_blocks and self.mode == "inline":
-                    # idle: esc lets the live <ui> blocks go to scrollback (D26)
-                    view.freeze_blocks()
-                    self.refresh()
+                self.keys.escape()
             case "jobs":
                 self.spawn(self.board.open(jobs_only=True))
             case "answer":
@@ -440,15 +423,13 @@ class KtuiShell(ShellInput):
             case _ if name.startswith("page_"):
                 self.chrome.action(name)
 
-    def _ctrl_c(self, count: int) -> None:
-        if self.is_busy(self.focused):
-            self.focused.agent.interrupt()
-        elif count >= 2:
-            self.exit()
-        else:
-            self.app.notify("press ctrl+c again to exit", "info")
-
     # -- commands -------------------------------------------------------
+
+    def placeholder(self) -> str:
+        channel = self.chrome.channel
+        if channel is not None:
+            return f"say something on #{channel.name}"
+        return f"message {self.focused.view.name}"
 
     def _update_commands(self) -> None:
         if self.composer is not None:
@@ -470,9 +451,21 @@ class KtuiShell(ShellInput):
         spec.dock = "input"
         self._picker_open = True
         try:
-            return await self.app.run_dialog_async(spec, on_open=on_open)
+            return await self.dialog(spec, on_open)
         finally:
             self._picker_open = False
+
+    async def dialog(
+        self, spec: Component, on_open: Callable[[Node], Any] | None = None
+    ) -> Any:
+        """Opens a dialog and waits for its answer; the key line knows what is open."""
+        self.dialogs += 1
+        self.refresh()
+        try:
+            return await self.app.run_dialog_async(spec, on_open=on_open)
+        finally:
+            self.dialogs -= 1
+            self.refresh()
 
     # -- footer and active row ------------------------------------------
 
@@ -482,6 +475,7 @@ class KtuiShell(ShellInput):
             return
         self.composing.follow_conversation()
         self.chrome.refresh()
+        self.keys.refresh()
         self.attention.update()
         view = self.focused.view
         usage = view.usage
@@ -515,6 +509,7 @@ class KtuiShell(ShellInput):
             self.active = self.app.bottom.add(
                 Button(segments=segments, focused_hint=hint), index=1
             )
+            self.active.update(hidden=self.chrome.page != "chat")
         elif segments and self.active is not None:
             self.active.update(segments=segments)
         elif self.active is not None:

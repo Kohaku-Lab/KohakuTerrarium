@@ -64,7 +64,7 @@ async def stop_remote(shell: Any) -> None:
     """``/stop`` attached to a server: the session stops there (it stays saved), then ktui
     leaves; ``/exit`` would leave it running."""
     session = shell.engine.session
-    sure = await shell.app.run_dialog_async(
+    sure = await shell.dialog(
         Confirm(question=f"Stop {session.session_id} in the server, then leave?")
     )
     if not sure:
@@ -111,7 +111,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             shell.composing.attach(args)
             return
         case "keys":
-            await shell.show_help()
+            shell.spawn(shell.show_help())
             return
         case "resume" if not args.strip():
             await shell.sessions.resume()

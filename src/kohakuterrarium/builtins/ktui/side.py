@@ -78,6 +78,15 @@ class Sections:
     def trees(self) -> set[int]:
         return {s[3].id for s in self._shown if s[1] == "tree"}
 
+    def first(self) -> Node | None:
+        """The first list or field, where a page's keys start."""
+        for _, kind, _, body, (_, payload), _ in self._shown:
+            if kind == "tree":
+                return body
+            if kind == "fields" and payload:
+                return self._field_nodes[payload[0]["name"]]
+        return None
+
     def field_node(self, name: str) -> Node | None:
         return self._field_nodes.get(name)
 
@@ -163,10 +172,11 @@ class Side:
         self.sections = Sections(pane)
         self.refresh()
 
-    def open(self, kind: str, *ids: str) -> None:
-        """Shows a detail (``trace`` / ``job`` with creature and job id, ``drive`` with its id)."""
-        self.close_detail()
-        self.detail = SideDetail(self.shell, kind, *ids)
+    def open(self, item: str) -> None:
+        """Shows an entry's detail (its value: ``trace:<creature>:<job>``, ``drive:<id>``…)."""
+        if self.detail is None or self.detail.item != item:
+            self.close_detail()
+            self.detail = SideDetail(self.shell, item)
         self.refresh()
 
     def close_detail(self) -> None:
@@ -177,7 +187,7 @@ class Side:
     def act(self, what: str) -> None:
         """``side:<what>``: back to the lists, or the open detail's action."""
         if what == "back":
-            self.close_detail()
+            self.shell.chrome.back()
         elif self.detail is not None:
             self.detail.act(what)
         self.refresh()

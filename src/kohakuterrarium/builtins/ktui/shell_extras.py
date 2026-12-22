@@ -1,4 +1,4 @@
-"""Small shell features: ``!`` shell commands, the key help (``?`` / F1) and attention (the
+"""Small shell features: ``!`` shell commands and attention (the
 terminal title while working, a notification and a bell when a turn ends or an approval waits
 while the terminal is in the background)."""
 
@@ -14,38 +14,6 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 SHELL_TIMEOUT = 600.0
-
-KEYS_COMMON = """\
-- enter · shift+enter / alt+enter / `\\` enter — send · new line
-- ctrl+s (or ctrl+enter) — interrupt the turn and send now
-- ↑ ↓ · ctrl+r — history · search the history
-- esc — leave a page or an open detail, else interrupt
-- ctrl+c — interrupt · twice on an idle prompt: exit
-- `@` — complete files and agents; a file named with `@path` is attached
-- `!command` — run a shell command in the creature's folder
-- ctrl+g — edit the message in `$EDITOR`
-- alt+v · `/attach <path>` — attach the clipboard image · a file
-- ↓ from the input · ctrl+b — agents, sub-agents, jobs and approvals · jobs
-- F2 · alt+j — answer the approval or question shown above the input · show the next one
-- ctrl+x — cancel the last queued message
-- ctrl+t · ctrl+o — full screen on / off · open every folded call
-"""
-
-KEYS_FULLSCREEN = """\
-**full screen**
-- alt+1 … alt+5 — Chat · Graph · Status · Debug · Settings
-- alt+r · alt+s — the chats list · the activity panel (or click their titles)
-- ctrl+pgup / ctrl+pgdn — previous / next conversation
-- ctrl+↑ then ↑ ↓ (or a click) — pick a message: `c` copy, `e` edit, `r` retry, `[` `]` versions
-- ctrl+f — find in the conversation (↑ older, ↓ newer, esc)
-- ctrl+home / ctrl+end — top / bottom of the conversation
-- F6 · alt+← → — next area · resize the focused panel
-- drag — select text (copied on release)
-"""
-
-
-def key_help(fullscreen: bool) -> str:
-    return KEYS_COMMON + ("\n" + KEYS_FULLSCREEN if fullscreen else "")
 
 
 async def run_shell(shell: "KtuiShell", entry: "Entry", command: str) -> None:
