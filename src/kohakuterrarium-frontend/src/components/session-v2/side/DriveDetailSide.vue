@@ -1,14 +1,16 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-drive">
     <div v-if="!record" class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ store.loading ? t("side.drive.loading") : t("side.drive.missing") }}</div>
-    <DriveDetail v-else :record="record" :detail="store.selectedId === driveId ? store.detail : null" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" :pending-proposal="store.pendingProposals[driveId] || null" @transition="actions.onTransition" @wake="actions.onWake" @assign="actions.onAssign" @unassign="actions.onUnassign" @transfer-owner="actions.onTransferOwner" @report-progress="actions.onProgress" @propose-terminal="actions.onProposeTerminal" @verify-terminal="actions.onVerifyTerminal" @replay="actions.onReplay" />
+    <DriveDetail v-else :record="record" :detail="store.selectedId === driveId ? store.detail : null" :deliveries="store.deliveries[driveId] || []" :flags="store.deliveryFlags[driveId]" :allowed-actions="record.allowed_actions || []" :replaying="actions.replaying.value" :pending-proposal="store.pendingProposals[driveId] || null" @transition="actions.onTransition" @wake="actions.onWake" @assign="actions.onAssign" @unassign="actions.onUnassign" @transfer-owner="actions.onTransferOwner" @report-progress="actions.onProgress" @propose-terminal="actions.onProposeTerminal" @verify-terminal="actions.onVerifyTerminal" @replay="actions.onReplay" @edit="edit" />
+    <DriveEditor v-model="editing" mode="edit" :record="record" :conflict="store.conflict" :saving="actions.saving.value" @save="save" @load-server="store.dismissConflict()" />
   </div>
 </template>
 
 <script setup>
-import { computed, watch } from "vue"
+import { computed, ref, watch } from "vue"
 
 import DriveDetail from "@/components/drives/DriveDetail.vue"
+import DriveEditor from "@/components/drives/DriveEditor.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
@@ -24,6 +26,17 @@ const actions = useDriveActions(store, { sessionId: ctx.sessionId })
 
 const driveId = computed(() => props.payload.driveId || null)
 const record = computed(() => (driveId.value ? store.records[driveId.value] || null : null))
+
+const editing = ref(false)
+
+function edit() {
+  store.dismissConflict()
+  editing.value = true
+}
+
+async function save(change) {
+  if (await actions.onSave(change)) editing.value = false
+}
 
 // The store's selection drives which record the actions act on; a fresh load clears it, so select after loading.
 watch(
