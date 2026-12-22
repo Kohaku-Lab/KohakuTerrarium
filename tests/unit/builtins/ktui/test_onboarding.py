@@ -3,6 +3,8 @@
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 import kohakuterrarium.builtins.ktui.onboarding as mod
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 
@@ -16,6 +18,8 @@ class _Shell:
         self.focused = self
         self.interactions = self
         self.settings = self
+        self.sign_in = self
+        self.signed_in = True
         self.app = self
         self.answer = asyncio.get_running_loop().create_future()
         self.calls: list[str] = []
@@ -26,6 +30,10 @@ class _Shell:
             return await self.answer
         finally:
             self.calls.append("ended")
+
+    async def provider(self, name):
+        self.calls.append(f"sign in {name}")
+        return self.signed_in
 
     async def pick_model(self, entry):
         self.calls.append("pick_model")
@@ -42,6 +50,16 @@ async def test_the_offer_is_a_waiting_question_and_its_answer_is_acted_on():
     shell.answer.set_result("model")
     await asyncio.wait_for(task, 5)
     assert shell.calls[1:] == ["ended", "pick_model"]
+
+
+@pytest.mark.parametrize("choice,asks", [("codex", "sign in codex")])
+async def test_a_model_is_picked_only_once_there_are_credentials(choice, asks):
+    for signed_in, then in ((True, ["pick_model"]), (False, [])):
+        shell = _Shell()
+        shell.signed_in = signed_in
+        shell.answer.set_result(choice)
+        await asyncio.wait_for(mod.first_run(shell), 5)
+        assert shell.calls[1:] == ["ended", asks, *then]
 
 
 async def test_the_offer_goes_once_a_model_was_set_another_way(monkeypatch):

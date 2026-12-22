@@ -33,6 +33,7 @@ from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
+from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
@@ -113,6 +114,7 @@ class KtuiShell(ShellInput):
         self.sessions = Sessions(self)
         self.forms = Forms(self)
         self.config_edit = ConfigEdit(self)
+        self.sign_in = SignIn(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         self.attention = Attention(self)

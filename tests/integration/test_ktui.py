@@ -28,6 +28,7 @@ from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.llm.codex import auth as codex_auth
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -587,8 +588,34 @@ class TestKtuiWorkflow:
                 "the input box after cancelling discovery",
             )
 
-            await _type(app, "/exit")
+            # a sign-in: esc ends it, and leaving ktui during one does not wait for it
+            flows: list[str] = []
+
+            async def waits(*args, **kwargs):
+                flows.append("begun")
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    flows.append("ended")
+
+            monkeypatch.setattr(codex_auth, "_browser_flow", waits)
+            monkeypatch.setattr(codex_auth, "_device_code_flow", waits)
+            await _type(app, "/login codex")
+            await _until(
+                lambda: "Sign in to Codex" in "\n".join(app.screen()), "the sign-in"
+            )
+            await _until(lambda: flows == ["begun"] * 2, "both flows")
+            app.inject({"key": "esc"})
+            await _until(lambda: flows.count("ended") == 2, "the end of both")
+            await _until(
+                lambda: "message · / commands" in "\n".join(app.screen()),
+                "the input box after the sign-in",
+            )
+            await _type(app, "/login codex")
+            await _until(lambda: flows.count("begun") == 4, "the second sign-in")
+            shell.exit()
             await asyncio.wait_for(run, 10)
+            await _until(lambda: flows.count("ended") == 4, "its end")
             assert (
                 creature.agent.output_router.default_output is not shell.focused.output
             )

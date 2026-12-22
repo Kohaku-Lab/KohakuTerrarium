@@ -123,7 +123,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
                     "usage: /login <provider> (codex signs in in the browser)", "info"
                 )
             else:
-                await shell.config_edit.login(provider)
+                await shell.sign_in.provider(provider)
             return
         case "older":
             await shell.messages.load_older(entry)

@@ -67,8 +67,8 @@ async def first_run(shell: "KtuiShell") -> None:
     entry = shell.focused
     match choice:
         case "codex":
-            await shell.config_edit.login("codex")
-            await shell.settings.pick_model(entry)
+            if await shell.sign_in.provider("codex"):
+                await shell.settings.pick_model(entry)
         case "provider":
             await shell.config_edit.act("provider:")
             await shell.settings.pick_model(entry)

@@ -2,7 +2,7 @@
 same functions as ``kt config``, kt-cli's settings and the web settings page:
 
 * **Providers**: add (name, backend type, base URL, key variable), edit, delete (built-in
-  ones are read only); ``/login <provider>`` signs in (Codex OAuth, or the API key).
+  ones are read only); signing in is ``sign_in.py``.
 * **Models**: add or edit a preset (name, provider, model id, context and output sizes,
   temperature, reasoning effort), delete one of yours, make one the default.
 * **MCP servers**: add, edit, delete.
@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.cli.auth import login_cli
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.resolve import (
@@ -145,7 +144,7 @@ class ConfigEdit:
                 actions += [("edit", "edit"), ("delete", "delete")]
             choice = await self._menu(f"Provider {name}", actions)
             if choice == "login":
-                await self.login(name)
+                await shell.sign_in.provider(name)
                 return
             if choice == "delete":
                 if await shell.panel(Confirm(question=f"Delete provider {name}?")):
@@ -208,33 +207,6 @@ class ConfigEdit:
             preserve_api_dialect=True,
         )
         shell.app.notify(f"provider {new} saved", "success")
-
-    async def login(self, provider: str) -> None:
-        """Signs in to ``provider`` as ``kt login`` does, with the terminal given back for it."""
-        shell = self.shell
-        logs = shell.chrome.logs
-        logs.release()
-        try:
-            code = await asyncio.to_thread(self._login_blocking, provider)
-        finally:
-            logs.capture()
-        level = "success" if code == 0 else "warning"
-        shell.app.notify(
-            f"{provider}: {'signed in' if code == 0 else 'not signed in'}", level
-        )
-
-    def _login_blocking(self, provider: str) -> int:
-        app = self.shell.app
-        app.suspend()
-        try:
-            print(
-                f"\n— sign in to {provider} (ktui comes back when done) —\n", flush=True
-            )
-            return login_cli(provider)
-        except (EOFError, KeyboardInterrupt):
-            return 1
-        finally:
-            app.resume()
 
     # -- models ---------------------------------------------------------
 

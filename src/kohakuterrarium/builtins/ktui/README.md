@@ -28,7 +28,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `graph_edit.py` | Graph edits: add a creature or channel, connect, disconnect, remove |
 | `side_detail.py` | Detail views in the side panel: a sub-agent's live trace, a job, a drive and its actions |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |
-| `config_edit.py` | Providers, models, MCP servers and goals: add, edit, delete; `/login` |
+| `config_edit.py` | Providers, models, MCP servers and goals: add, edit, delete |
+| `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | `/resume` picker, `/rename`, `/export` |
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |

@@ -10,13 +10,13 @@ The same picker as ``/model``, docked at the input with a section column:
     mcp        MCP servers: edit, delete; "+ add an MCP server"
 
 Everything persists through the same functions as ``kt config`` and the web settings page
-(``config_edit.py`` holds the editors).
+(``config_edit.py`` holds the editors, ``sign_in.py`` asks for credentials).
 """
 
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import THEMES
-from kohakutui.ui import Picker, Prompt
+from kohakutui.ui import Picker
 
 from kohakuterrarium.builtins.ktui.config import LINKS, RENDERERS, VERBOSITY
 from kohakuterrarium.builtins.ktui.config_edit import (
@@ -28,7 +28,6 @@ from kohakuterrarium.builtins.ktui.models import model_id, model_items, selector
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
-    save_api_key,
 )
 from kohakuterrarium.llm.profiles.resolve import get_default_model, load_backends
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
@@ -216,9 +215,9 @@ class Settings:
             case "model":
                 await self._default_model()
             case "key":
-                await self._set_key(rest)
+                await shell.sign_in.key(rest)
             case "login":
-                await shell.config_edit.login(rest)
+                await shell.sign_in.provider(rest)
             case "info":
                 shell.app.notify(f"{rest}: {ELSEWHERE}", "info")
 
@@ -275,32 +274,6 @@ class Settings:
             shell.app.notify(f"default model not saved: {error}", "error")
             return
         shell.app.notify(f"default model: {identifier}", "success")
-
-    async def _set_key(self, provider: str) -> None:
-        shell = self.shell
-        spec = Prompt(
-            question=f"API key for {provider} · empty removes it",
-            placeholder="paste the key",
-            secret=True,
-        )
-        key = await shell.panel(spec)
-        if key is None:
-            return
-        try:
-            save_api_key(provider, key.strip())
-        except Exception as exc:
-            shell.app.notify(f"key not saved: {exc}", "error")
-            return
-        if key.strip():
-            shell.app.notify(f"{provider}: key saved", "success")
-        elif get_api_key(provider):
-            # the stored key is gone, but the environment still provides one
-            shell.app.notify(
-                f"{provider}: stored key removed · still set from the environment",
-                "warning",
-            )
-        else:
-            shell.app.notify(f"{provider}: key removed", "success")
 
     # -- /model, /theme, /renderer --------------------------------------
 
