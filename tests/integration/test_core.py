@@ -4335,10 +4335,14 @@ class TestCoreIntegration:
                         prefix(restored.controller.conversation.to_messages())
                         == selected
                     )
-                    assert [
+                    kept = [
                         dict(m.to_dict(), metadata=m.metadata)
                         for m in restored.controller.conversation.get_messages()
-                    ] == full_selected
+                    ]
+                    assert kept[0]["role"] == "system"
+                    assert kept[1:] == full_selected[1:]
+                    # The session ran in an engine; this agent has no drives.
+                    assert "## Drive runtime" not in kept[0]["content"]
                     assert restored._context_cutoff_event_id == saved_cutoff
                     assert (
                         restored._pending_resume_events
