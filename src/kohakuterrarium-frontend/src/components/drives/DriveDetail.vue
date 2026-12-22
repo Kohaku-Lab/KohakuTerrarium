@@ -60,16 +60,16 @@
           <dd class="text-warm-700 dark:text-warm-300">{{ record.availability || "available" }}</dd>
           <template v-if="record.not_before">
             <dt class="text-warm-400">Not before</dt>
-            <dd class="text-warm-700 dark:text-warm-300">{{ relativeTime(record.not_before) }}</dd>
+            <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.not_before) }}</dd>
           </template>
           <template v-if="record.expires_at">
             <dt class="text-warm-400">Expires</dt>
-            <dd class="text-warm-700 dark:text-warm-300">{{ relativeTime(record.expires_at) }}</dd>
+            <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.expires_at) }}</dd>
           </template>
           <dt class="text-warm-400">Created</dt>
-          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by) }} · {{ relativeTime(record.created_at) }}</dd>
+          <dd class="text-warm-700 dark:text-warm-300">{{ actorLabel(record.created_by) }} · {{ ago(record.created_at) }}</dd>
           <dt class="text-warm-400">Updated</dt>
-          <dd class="text-warm-700 dark:text-warm-300">{{ relativeTime(record.updated_at) }}</dd>
+          <dd class="text-warm-700 dark:text-warm-300">{{ ago(record.updated_at) }}</dd>
           <template v-if="record.dependency_ids?.length">
             <dt class="text-warm-400">Depends on</dt>
             <dd class="text-warm-700 dark:text-warm-300 font-mono">{{ record.dependency_ids.join(", ") }}</dd>
@@ -110,7 +110,7 @@
             <span class="i-carbon-dot-mark text-iolite mt-0.5 shrink-0" />
             <div>
               <div class="text-warm-700 dark:text-warm-300">{{ p.summary }}</div>
-              <div class="text-[10px] text-warm-400">{{ actorLabel(p.actor) }} · {{ relativeTime(p.created_at) }}</div>
+              <div class="text-[10px] text-warm-400">{{ actorLabel(p.actor) }} · {{ ago(p.created_at) }}</div>
             </div>
           </li>
         </ol>
@@ -130,7 +130,7 @@
             <span class="font-mono text-warm-500">{{ a.operation }}</span>
             <span v-if="a.before_status || a.after_status" class="text-warm-400">{{ a.before_status || "—" }} → {{ a.after_status || "—" }}</span>
             <span class="flex-1" />
-            <span class="text-warm-400">{{ actorLabel(a.actor) }} · {{ relativeTime(a.created_at) }}</span>
+            <span class="text-warm-400">{{ actorLabel(a.actor) }} · {{ ago(a.created_at) }}</span>
           </li>
         </ul>
       </section>
@@ -175,7 +175,11 @@ import { computed, ref, watch } from "vue"
 
 import DriveDeliveryList from "@/components/drives/DriveDeliveryList.vue"
 import DriveJsonBlock from "@/components/drives/DriveJsonBlock.vue"
+import { useNow } from "@/composables/useNow"
 import { availabilityDisplay, isAttention, statusDisplay, actorLabel, relativeTime, TONE_TEXT } from "@/utils/driveStatus"
+
+const now = useNow(10000)
+const ago = (iso) => relativeTime(iso, now.value)
 
 const props = defineProps({
   record: { type: Object, required: true },

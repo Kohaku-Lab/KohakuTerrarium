@@ -8,7 +8,7 @@
         <span class="text-warm-400">attempt {{ d.attempt }}</span>
         <span v-if="d.reason" class="text-warm-400">· {{ d.reason }}</span>
         <span class="flex-1" />
-        <span class="text-warm-400 font-mono">{{ relativeTime(d.acknowledged_at || d.admitted_at || d.claimed_at || d.created_at) }}</span>
+        <span class="text-warm-400 font-mono">{{ ago(d.acknowledged_at || d.admitted_at || d.claimed_at || d.created_at) }}</span>
       </div>
       <div v-if="d.last_error" class="text-coral font-mono break-words">{{ d.last_error }}</div>
       <div v-if="d.state === 'dead_letter'" class="flex items-center gap-2">
@@ -24,7 +24,11 @@
 <script setup>
 import { computed } from "vue"
 
+import { useNow } from "@/composables/useNow"
 import { relativeTime } from "@/utils/driveStatus"
+
+const now = useNow(10000)
+const ago = (iso) => relativeTime(iso, now.value)
 
 const props = defineProps({
   deliveries: { type: Array, default: () => [] },
