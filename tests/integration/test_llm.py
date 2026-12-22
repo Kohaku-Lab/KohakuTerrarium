@@ -137,6 +137,7 @@ from kohakuterrarium.llm.stream.segments import KT_ASSISTANT_SEGMENTS
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.anthropic_stream import ANSWER as ANTHROPIC_ANSWER
 from tests.helpers.anthropic_stream import anthropic_provider
+from tests.helpers.chat_answers import TOOL_CALL, chat_provider
 from tests.helpers.parallel_tool_stream import RECORDED_CALLS, parallel_tool_provider
 from tests.helpers.reasoning_stream import (
     ANSWER,
@@ -2963,6 +2964,48 @@ class TestLlmIntegration:
                 worker.agent.controller.conversation.append_message(message)
             assert (await worker.run("restored", timeout=10)).text == "PARALLEL_OK"
         assert len(parallel_requests) == 4
+
+        # A declined answer: its text stays, its tool call never runs, and the
+        # next turn of the same creature works.
+        declined_requests: list[dict[str, Any]] = []
+        declining = await chat_provider(
+            [
+                {
+                    "content": "Let me ",
+                    "tool_calls": [TOOL_CALL],
+                    "refusal": "It could cause harm.",
+                    "finish_reason": "content_filter",
+                    "native_finish_reason": "refusal",
+                },
+                {"content": "Fine.", "finish_reason": "stop"},
+            ],
+            declined_requests,
+        )
+        async with Terrarium(session_dir=tmp_path / "declined") as engine:
+            worker = await engine.add_creature(
+                AgentConfig(name="declined", tools=[ToolConfigItem(name="scratchpad")]),
+                llm=declining,
+                pwd=tmp_path,
+                io="headless",
+            )
+            declined = await worker.run("first", timeout=10, raise_on_error=False)
+            assert declined.status == "error" and declined.text == "Let me "
+            assert worker.agent.scratchpad.get("ran") is None
+            assert len(declined_requests) == 1
+            events = worker.agent.session_store.get_events("declined")
+            notice = next(e for e in events if e["type"] == "processing_error")
+            assert "It could cause harm." in notice["error"]
+            assert notice["response_outcome"]["reason"] == "content_filter"
+            assert (await worker.run("second", timeout=10)).text == "Fine."
+            assert [
+                (m["role"], m["content"], "tool_calls" in m)
+                for m in declined_requests[1]["messages"]
+                if m["role"] != "system"
+            ] == [
+                ("user", "first", False),
+                ("assistant", "Let me ", False),
+                ("user", "second", False),
+            ]
 
     @pytest.mark.timeout(60)
     async def test_anthropic_sampling_parameters_workflow(self):

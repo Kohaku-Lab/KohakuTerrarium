@@ -64,7 +64,7 @@ kt.packages       # package install / resolve facade (subpackage)
 - LLM：
   - `LLMError(KTError)`：提供商构建或调用失败。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM（缺 key、未知 profile）。
-  - `UnusableResponseError(LLMError)`：provider 返回了该轮无法使用的响应（被拒绝、始终不符合 schema，或在输出上限内没有写出回答）；带有 `reason` 与 `category`。
+  - `UnusableResponseError(LLMError)`：provider 拒绝了请求，或返回了该轮无法使用的响应（始终不符合 schema，或在输出上限内没有写出回答）；带有 `reason`、`category` 与 `keep_text`。
 - 会话：
   - `SessionError(KTError)`：持久化 / 恢复失败。
   - `SessionNotResumableError(SessionError, ValueError)`：文件存在但无法恢复。

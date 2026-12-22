@@ -1,0 +1,88 @@
+"""How one Chat Completions answer ended, and whether the turn may use it."""
+
+from typing import Any
+
+from kohakuterrarium.errors import LLMError
+from kohakuterrarium.llm.openai.helpers import delta_field
+from kohakuterrarium.llm.recovery.outcome import (
+    context_window_filled,
+    output_limit_reached,
+    provider_declined,
+)
+
+
+class ReportedStreamError(LLMError):
+    """An error that a provider reported inside an answer it had started."""
+
+    def __init__(self, error: Any) -> None:
+        self.body = error if isinstance(error, dict) else {}
+        message = self.body.get("message")
+        super().__init__(
+            str(message or "The provider stopped this answer with an error.")
+        )
+        code = self.body.get("code")
+        self.status_code = code if isinstance(code, int) else None
+
+
+class ChatOutcome:
+    """Collect the ending of an answer from its message, or from its chunks.
+
+    Only values that a provider documents have an effect; an unknown or missing
+    ``finish_reason`` leaves the answer as it is.
+    """
+
+    def __init__(self) -> None:
+        self._finish = ""
+        self._native = ""
+        self._refusal = ""
+        self._answered = False
+        self._error: Any = None
+
+    def consume(self, choice: Any, message: Any) -> None:
+        """Read one choice and its ``message`` or ``delta``."""
+        finish = delta_field(choice, "finish_reason")
+        if isinstance(finish, str) and finish and self._finish != "content_filter":
+            self._finish = finish
+            self._native = _native_reason(choice)
+            self._error = delta_field(choice, "error")
+        refusal = delta_field(message, "refusal")
+        if isinstance(refusal, str):
+            self._refusal += refusal
+        content = delta_field(message, "content")
+        text = content.strip() if isinstance(content, str) else content
+        if text or delta_field(message, "tool_calls"):
+            self._answered = True
+
+    def ensure_usable(self, model: str, max_tokens: int | None = None) -> None:
+        """Raise unless the turn may use the text and tool calls of the answer."""
+        if self._finish == "error":
+            raise ReportedStreamError(self._error)
+        if self._finish == "content_filter" or self._refusal.strip():
+            filtered = self._finish == "content_filter"
+            raise provider_declined(
+                model,
+                self._finish if filtered else "refusal",
+                detail=self._native if filtered else "",
+                explanation=self._refusal,
+            )
+        if self._finish != "length" or self._answered:
+            return
+        if self._native == "model_context_window_exceeded":
+            raise context_window_filled(model, self._native)
+        raise output_limit_reached(model, self._finish, max_tokens)
+
+
+def ensure_answered(response: Any) -> None:
+    """Raise the error that a non-streaming body holds in place of an answer."""
+    error = delta_field(response, "error")
+    if isinstance(error, dict) and error and not response.choices:
+        raise ReportedStreamError(error)
+
+
+def _native_reason(choice: Any) -> str:
+    """The upstream finish reason that OpenRouter and LiteLLM pass along."""
+    fields = delta_field(choice, "provider_specific_fields")
+    native = delta_field(choice, "native_finish_reason") or (
+        fields.get("native_finish_reason") if isinstance(fields, dict) else None
+    )
+    return native if isinstance(native, str) else ""

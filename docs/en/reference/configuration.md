@@ -215,11 +215,19 @@ the request to the model:
   `between_tools`); the effort becomes `low` unless `output_config.effort` is set.
   A preset sets it, so select `@reasoning=low` as well.
 
-A turn ends with `UnusableResponseError` when Claude's safeguards decline the
-request, when the output never matches a schema set through `extra_body`, or when
-the whole output limit went into thinking. None of the tool calls in such a
-response run. A declined request is usually declined again: edit the message or
-switch to another model.
+With any provider, a turn ends with `UnusableResponseError` when the model or a
+content filter declines the request, or when the whole output limit went into
+thinking. With Claude it also does when the output never matches a schema set
+through `extra_body`. None of the native tool calls in such a response run, and
+the request is not sent again. A declined request is usually declined again: edit
+the message or switch to another model. Except with the native Anthropic provider,
+text that arrived before the decision stays in the conversation. With a text
+`tool_format`, a call that was complete by then has already started.
+
+A request counts as declined only on a documented value: `finish_reason:
+content_filter`, a `refusal` message or part, a Responses status `incomplete` with
+reason `content_filter`, or a policy error code of OpenAI, Azure OpenAI or
+OpenRouter. An answer with an unknown `finish_reason` is used as it is.
 
 Missing local image files and unavailable session-artifact images are skipped
 when sending conversation history, including Responses HTTP and WebSocket

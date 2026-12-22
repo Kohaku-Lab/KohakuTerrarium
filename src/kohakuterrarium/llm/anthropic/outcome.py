@@ -4,6 +4,11 @@ from typing import Any
 
 from kohakuterrarium.errors import UnusableResponseError
 from kohakuterrarium.llm.anthropic.format import block_to_dict
+from kohakuterrarium.llm.recovery.outcome import (
+    context_window_filled,
+    declined_response,
+    output_limit_reached,
+)
 
 TRUNCATED = {"max_tokens", "model_context_window_exceeded"}
 
@@ -33,17 +38,8 @@ def ensure_usable(
     if stop_reason not in TRUNCATED or any(map(_answers, blocks)):
         return
     if stop_reason == "max_tokens":
-        message = (
-            f"{model} used its whole output limit of {max_tokens} tokens before it "
-            "wrote an answer. Raise that limit, or lower the reasoning effort."
-        )
-    else:
-        message = f"{model} filled its context window before it wrote an answer."
-    raise UnusableResponseError(
-        message,
-        reason=stop_reason,
-        context_overflow=stop_reason == "model_context_window_exceeded",
-    )
+        raise output_limit_reached(model, stop_reason, max_tokens)
+    raise context_window_filled(model, stop_reason)
 
 
 def _answers(block: dict[str, Any]) -> bool:
@@ -55,13 +51,10 @@ def _answers(block: dict[str, Any]) -> bool:
 
 def _declined(model: str, details: dict[str, Any]) -> UnusableResponseError:
     category = str(details.get("category") or "")
-    explanation = str(details.get("explanation") or "").strip()
-    message = f"The safeguards of {model} declined this request"
-    message += f" ({category})." if category else "."
-    if explanation:
-        message += f" {explanation}"
-    message += (
-        " The same request is usually declined again: edit the message, or switch "
-        "to another model."
+    return declined_response(
+        f"The safeguards of {model} declined this request",
+        reason="refusal",
+        label=category,
+        category=category,
+        explanation=str(details.get("explanation") or ""),
     )
-    return UnusableResponseError(message, reason="refusal", category=category)
