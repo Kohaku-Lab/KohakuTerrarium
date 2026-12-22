@@ -20,6 +20,7 @@ from kohakuterrarium.modules.tool.base import (
     ExecutionMode,
     ToolConfig,
     ToolResult,
+    refusal_metadata,
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
@@ -534,7 +535,8 @@ class ShellTool(BaseTool):
                 error=str(e),
                 metadata=_shell_metadata(
                     output_path, shell_type, resolved_exe, env, timeout
-                ),
+                )
+                | refusal_metadata(e),
             )
         finally:
             if output_handle is not None:

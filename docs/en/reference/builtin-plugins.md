@@ -339,7 +339,8 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
   sub-agent run has its own instance, so one agent's failures never block
   another agent that shares the same tool. A call that another plugin blocks
   (`sandbox`, `budget`, `permgate`) never runs, so it is not a failure; it
-  counts as a refusal. Counts are not saved with the session.
+  counts as a refusal. A command that `sandbox` refuses to start from inside
+  `bash` counts as both. Counts are not saved with the session.
 - **Refusal**: a tool or sub-agent call that was not run, because a plugin
   blocked it (this one included), the tool is unknown or turned off, or the
   sub-agent could not start. Refusals are counted per call, so two refused calls
