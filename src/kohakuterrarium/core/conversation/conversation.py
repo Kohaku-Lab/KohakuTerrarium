@@ -92,6 +92,12 @@ class Conversation:
         self._messages: MessageList = []
         self._metadata = ConversationMetadata()
         self._sealed = False
+        self._history_token = object()
+
+    @property
+    def history_token(self) -> object:
+        """Opaque runtime identity for history-derived caches, stable across appends and compaction."""
+        return self._history_token
 
     @property
     def sealed(self) -> bool:
@@ -348,6 +354,7 @@ class Conversation:
         index = max(index, leading_system)
         if index >= len(self._messages):
             return []
+        self._history_token = object()
         removed = self._messages[index:]
         self._messages = self._messages[:index]
         self._metadata.message_count = len(self._messages)
@@ -380,6 +387,7 @@ class Conversation:
             keep_system: If True, keep system messages
         """
         self.check_writable()
+        self._history_token = object()
         if keep_system:
             self._messages = [m for m in self._messages if m.role == "system"]
         else:
@@ -398,6 +406,7 @@ class Conversation:
         live conversation.
         """
         self.check_writable()
+        self._history_token = object()
         self._messages = other._messages
         self._metadata = other._metadata
 
