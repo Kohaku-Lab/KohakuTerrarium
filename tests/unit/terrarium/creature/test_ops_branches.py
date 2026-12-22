@@ -327,7 +327,7 @@ class TestCreaturesForGraphRootResolution:
     def _engine_with(self, creatures):
         graph = GraphTopology(
             graph_id="g1",
-            creature_ids=set(creatures.keys()),
+            creature_ids=list(creatures),
             channels={},
         )
         eng = _Engine(creatures=creatures, graphs={"g1": graph})
@@ -358,18 +358,19 @@ class TestCreaturesForGraphRootResolution:
         by_id = {c["creature_id"]: c for c in out}
         assert by_id["cid-a"]["is_root"] is True
 
-    def test_root_falls_back_to_lowest_sorted_privileged(self):
-        """With neither id nor name ``root``, the lowest-sorted
-        privileged id is annotated as root."""
+    def test_root_falls_back_to_the_first_privileged(self):
+        """With neither id nor name ``root``, the first
+        privileged creature of the graph is annotated as root."""
         a = _Creature(SimpleNamespace(), name="alpha", creature_id="cid-a")
         a.is_privileged = True
         b = _Creature(SimpleNamespace(), name="beta", creature_id="cid-b")
         b.is_privileged = True
         eng, graph = self._engine_with({"cid-b": b, "cid-a": a})
         out = co._creatures_for_graph(eng, graph)
-        by_id = {c["creature_id"]: c for c in out}
-        assert by_id["cid-a"]["is_root"] is True
-        assert by_id["cid-b"]["is_root"] is False
+        assert [(c["creature_id"], c["is_root"]) for c in out] == [
+            ("cid-b", True),
+            ("cid-a", False),
+        ]
 
     def test_skips_missing_creature(self):
         """A creature_id in graph membership but absent from

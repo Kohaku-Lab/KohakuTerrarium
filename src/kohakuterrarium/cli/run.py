@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from kohakuterrarium.cli.picker import pick_runnable
+from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
@@ -103,6 +104,8 @@ def run_agent_cli(
     background agents (Discord bot, webhook listener, custom polling
     input, etc.) depend on — overriding their IO with a TUI breaks
     them. Don't pass ``--mode`` and the engine just lets them run.
+    A recipe nothing wakes by itself lets a person at the terminal
+    talk to its root (see ``recipe_terminal``).
 
     ``task_foreground`` runs every tool and sub-agent call of the task in
     the foreground.
@@ -280,9 +283,24 @@ async def _run(
             cfg = load_terrarium_config(agent_path)
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
-            graph = await engine.apply_recipe(cfg, pwd=pwd, llm=llm, strict=False)
+            talk = io_mode is None and person_at_terminal()
+            member_ids: list[str] = []
+            graph = await engine.apply_recipe(
+                cfg,
+                pwd=pwd,
+                llm=llm,
+                strict=False,
+                start=not talk,
+                created_ids=member_ids,
+            )
             focus_creature_id = _pick_focus_creature(engine, graph.graph_id)
             graph_id = graph.graph_id
+            if talk:
+                members = [engine.get_creature(member) for member in member_ids]
+                focus = engine.get_creature(focus_creature_id)
+                let_person_talk(members, focus)
+                for member in members:
+                    await engine.start(member)
             if session is not None:
                 store = await _attach_session_store(
                     engine,
@@ -375,14 +393,17 @@ async def _run(
                 await run_engine_with_tui(engine, focus_creature_id, store)
             else:
                 # Configured I/O owns the lifecycle; keep the event loop alive
-                # until the creature stops or the process is interrupted.
+                # until the creature stops, a person leaves or Ctrl-C.
                 creature = engine.get_creature(focus_creature_id)
                 logger.info(
                     "kt run — creature using configured IO",
                     creature_id=focus_creature_id,
                     creature_name=creature.name,
                 )
+                at_terminal = person_at_terminal()
                 while creature.is_running:
+                    if at_terminal and creature.input_finished:
+                        break
                     await asyncio.sleep(1)
         finally:
             if store is not None:
@@ -392,7 +413,6 @@ async def _run(
                     title = str(store.meta.get("name") or "")
                     note = resume_note(io_mode, path, _session_dir(), title)
                     print(f"\n{note}", file=notes)
-                store.close()
         return 0
 
 
@@ -452,7 +472,7 @@ async def _apply_cli_topology(
             print(f"Warning: --channel {ch_name} failed: {exc}")
             continue
         graph = engine.get_graph(graph_id)
-        for cid in sorted(graph.creature_ids):
+        for cid in graph.creature_ids:
             try:
                 topology.set_listen(engine._topology, cid, ch_name, listening=True)
                 topology.set_send(engine._topology, cid, ch_name, sending=True)
@@ -510,7 +530,7 @@ def _pick_focus_creature(engine: "Terrarium", graph_id: str) -> str:
     graph = engine.get_graph(graph_id)
     privileged: list[str] = []
     fallback: list[str] = []
-    for cid in sorted(graph.creature_ids):
+    for cid in graph.creature_ids:
         try:
             c = engine.get_creature(cid)
         except KeyError:

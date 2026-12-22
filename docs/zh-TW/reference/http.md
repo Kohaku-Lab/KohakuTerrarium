@@ -15,12 +15,12 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ## Server 設定
 
-- 預設 host：`0.0.0.0`。
+- 預設 host：`kt web` 與 `kt serve` 為 `127.0.0.1`；`python -m kohakuterrarium.api.main` 為 `0.0.0.0` (所有網路介面)，沒有設定登入時會給出警告。
 - 預設 port：`8001` (`kt web` 底下被佔用會自動遞增)。
 - 覆寫：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆寫預設工作階段目錄。
 - CORS 全開：`allow_origins=["*"]`、所有方法、所有 header。
-- 沒有驗證。把這個 server 當成被信任的本機服務處理。
+- 預設不需要登入：能連到這個 server 的人都可以在它的電腦上執行指令。請看 [身份驗證](../guides/authentication.md)。
 - 版本字串：`0.1.0`。沒有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
@@ -648,6 +648,46 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Body：`FileMkdir` (`path`)。
 - Response：`{"success": true}`。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
+
+列出 creature 工作目錄中與最近一次提交不同的檔案，不論是否已暫存，也包含新檔案。
+在執行該 creature 的機器上讀取；不會改動儲存庫，也不會執行儲存庫設定裡指定的任何程式。
+
+Query 參數：`root` (選用)：`repos` 中的另一個儲存庫。
+
+```json
+{
+  "working_dir": "/work", "root": "/work",
+  "base": {"commit": "1a2b…", "branch": "main"}, "reason": null,
+  "files": [{"path": "src/a.py", "status": "modified", "kind": "file",
+             "added": 3, "removed": 1, "binary": false}],
+  "truncated": false,
+  "repos": [{"root": "/work", "kind": "main", "branch": "main"}]
+}
+```
+
+- `status`：`added`、`deleted`、`modified`、`renamed` (附 `old_path`) 或 `conflicted`。
+  `kind`：`file`、`symlink` 或 `submodule`。
+- 二進位檔與超過 5 MB 的檔案，`added` / `removed` 為 `null`。
+- `mode_changed: true`：檔案模式有變。`readable: false`：檔名不是有效文字，無法用 `diff` 查詢。
+- `repos` 也列出連結的 worktree、submodule 與巢狀儲存庫 (`kind`：`main`、`worktree`、`submodule`、`nested`)。
+- 沒有可比較的對象時，`base` 為 `null`，`reason` 為 `not_a_repository`、`no_git`、
+  `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
+- 錯誤：`root` 在工作區之外 → `400`；未知 creature → `404`。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
+
+逐行列出單一檔案的改動。
+
+Query 參數：`path` (必填，相對於 `root`)、`old_path` (重新命名前的名稱)、`root`、
+`context` (預設 `3`：改動前後保留的未改動行數)。
+
+Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "binary", "truncated", "hunks"}`。
+每個 hunk 為 `{"old_start", "old_lines", "new_start", "new_lines", "header", "lines"}`，每行為
+`{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行號。
+行上還可能有 `cr` (以 CRLF 結尾)、`no_newline` (檔案結尾沒有換行) 或 `cut` (超過 2000 個字元)。
+最多回傳 5000 行，`truncated` 表示有省略。沒有改動的檔案 `status` 為 `null`。`reason` 還可能是 `too_large`。
 
 ---
 

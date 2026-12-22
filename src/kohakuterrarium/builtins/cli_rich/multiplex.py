@@ -33,6 +33,9 @@ EventHandler = Callable[[str, str, dict[str, Any]], Awaitable[None]]
 class MultiplexedRichOutput(BaseOutputModule):
     """Forward output events with their originating creature identifier."""
 
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
+
     def __init__(
         self,
         handler: EventHandler,

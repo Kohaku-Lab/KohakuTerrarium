@@ -189,7 +189,7 @@ asyncio.run(main())
 
 The engine hosts any number of creatures (the
 [batch pattern](../guides/programmatic-usage.md#the-canonical-batch-pattern)
-in [`examples/code/batch_grading.py`](../../../examples/code/batch_grading.py)
+in [`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)
 runs one creature per submission folder on a semaphore). Leaving the
 `async with` block stops every creature and closes every session store
 the engine minted. `Terrarium(session_dir="runs/")` persists every

@@ -19,7 +19,9 @@ from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
+from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -42,7 +44,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
+    RequestEndedError,
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
@@ -201,6 +203,12 @@ async def lifespan(app: FastAPI):
     mirror_writer = None
 
     if lab_mode == "lab-host":
+        if app.state.auth_config.multi_user_enabled:
+            logger.warning(
+                "User accounts do not separate users in lab-host mode: every "
+                "signed-in user can see and control all sessions on this host",
+                multi_user=app.state.auth_config.multi_user,
+            )
         from kohakuterrarium.laboratory import HostConfig
         from kohakuterrarium.laboratory._internal.host import HostEngine
         from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -438,10 +446,10 @@ async def lab_transport_error_handler(
     request: Request, exc: TimeoutError
 ) -> JSONResponse:
     """Map Laboratory transport failures onto gateway statuses: a
-    worker that vanished mid-request is 502, a deadline expiry 504 —
+    request known to get no result is 502, a deadline expiry 504 —
     neither is an internal server error."""
     _ = request
-    status = 502 if isinstance(exc, RequestAbortedError) else 504
+    status = 502 if isinstance(exc, RequestEndedError) else 504
     return JSONResponse(
         status_code=status,
         content={"detail": str(exc) or type(exc).__name__},
@@ -539,7 +547,7 @@ def create_app(
     # Drive errors need 403/422/429 beyond the generic table; Starlette picks
     # the most specific handler by MRO, so this wins for every ``DriveError``.
     app.add_exception_handler(DriveError, drive_error_handler)
-    # RequestAbortedError subclasses RequestTimeoutError, so this one
+    # RequestEndedError subclasses RequestTimeoutError, so this one
     # registration covers both (Starlette dispatches by MRO).
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
@@ -554,6 +562,10 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    # Refuses paths of the host's own data (no-op without accounts). Innermost, so
+    # the login gate decides first whether the caller may ask at all.
+    app.add_middleware(HostPathMiddleware)
+
     # User-authenticated requests receive isolated Terrarium instances; other
     # modes bypass this pool. Each engine resolves a fresh immutable snapshot of
     # the operator's shared Drive policy.
@@ -563,11 +575,16 @@ def create_app(
         admin_resolver=user_is_admin,
     )
 
+    # L4 — login gate (no-op unless accounts are ``required``). It sits inside CORS,
+    # which answers preflights and lets pages of other origins read the refusal.
+    app.add_middleware(UserLoginMiddleware)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER],
     )
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).

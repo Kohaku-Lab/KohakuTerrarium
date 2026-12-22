@@ -148,6 +148,13 @@ OPERATIONS = {
         NAME, -1, "EDITED", turn_index=1, **kw
     ),
 }
+# The same calls on the agent itself, which nothing starts on demand.
+AGENT_OPERATIONS = {
+    "tail": lambda p: p.agent.regenerate_last_response(),
+    "turn": lambda p: p.agent.regenerate_last_response(turn_index=1),
+    "target": lambda p: p.agent.regenerate_last_response(target=p.selector(1)),
+    "edit": lambda p: p.agent.edit_and_rerun(-1, "EDITED", turn_index=1),
+}
 # What the rerun must show the model, and where it must land.
 RERUNS = {
     "tail": ([("user", "FIRST"), ("assistant", "A"), ("user", "SECOND")], (2, 2)),
@@ -667,10 +674,6 @@ async def _pause(probe):
     probe.agent.pause()
 
 
-async def _stop(probe):
-    await probe.agent.stop()
-
-
 async def _run_job(probe):
     job = JobStatus(job_id="tool_9", job_type=JobType.TOOL, type_name="bash")
     probe.agent.executor.get_running_jobs = lambda: [job]
@@ -683,7 +686,6 @@ async def _compact(probe):
 REFUSALS = {
     "input_queued": _queue_input,
     "paused": _pause,
-    "not_running": _stop,
     "jobs_running": _run_job,
     "compaction_running": _compact,
 }
@@ -702,6 +704,19 @@ class TestRefusals:
         assert refused.value.code == code
         assert probe.history() == before
         assert probe.agent._consumer_hold is None
+
+    @pytest.mark.parametrize("operation", sorted(AGENT_OPERATIONS))
+    async def test_stopped_agent_refuses_without_touching_history(
+        self, probe, operation
+    ):
+        await probe.agent.stop()
+        before = probe.history()
+        with pytest.raises(HistoryMutationConflictError) as refused:
+            await AGENT_OPERATIONS[operation](probe)
+        assert refused.value.code == "not_running"
+        assert probe.history() == before
+        assert probe.agent._consumer_hold is None
+        assert not probe.agent.is_running
 
     async def test_active_turn_refuses_and_still_finishes(self, probe):
         entered, release = asyncio.Event(), asyncio.Event()

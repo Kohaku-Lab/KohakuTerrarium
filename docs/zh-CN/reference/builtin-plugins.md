@@ -14,7 +14,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 和其他插件一样的 `plugins:` 区块来启用。
 
 关于框架 / 插件边界的设计意图，以及 sandbox 插件的逐步示范，请见
-[guides/plugins 的工作示例](../guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
+[guides/plugins 的工作示例（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
 
 | 名称 | Priority | Hooks | 实现 |
 |------|----------|-------|------|
@@ -173,7 +173,7 @@ plugins:
 |--------|------|------|------|
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合数上限。soft = 警告；hard = 阻挡。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 总工具呼叫数上限。 |
-| `walltime_budget` | `[soft, hard]` 秒 或 null | null | 墙钟秒数上限。 |
+| `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型调用所花秒数的上限；不含工具与等待审批的时间。 |
 | `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 单一子 agent 执行的回合数上限。 |
 | `inject_alert` | bool | true | 越过 soft 阈值时把警告注入下一则 system / user 讯息。 |
 
@@ -298,7 +298,7 @@ plugins:
 
 这个插件没有插件专属 options。请通过 host 的
 [`compact:` 配置块](configuration.md#压缩)配置 manager；SubAgent 的内联
-写法见 [SubAgent 指南](../guides/sub-agents.md#子代理自动压缩)。
+写法见 [SubAgent 指南](../guides/sub-agents.md#父代理预算与压缩)。
 
 ### 行为
 

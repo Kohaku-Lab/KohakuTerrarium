@@ -5,13 +5,13 @@ calls, and event-per-line JSONL. Every format is returned as text.
 """
 
 import html as _html_lib
-import json
 from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 
@@ -217,11 +217,12 @@ def _render_jsonl(store: SessionStore, session_name: str, agent: str | None) -> 
     meta = store.load_meta()
     agents = _agents_for(meta, agent)
     out: list[str] = []
+    encoder = RecordEncoder(ensure_ascii=False)
     for ag in agents:
         for evt in store.get_events(ag):
             payload = dict(evt)
             payload.setdefault("agent", ag)
-            out.append(json.dumps(payload, ensure_ascii=False))
+            out.append(encoder.encode(payload))
     return "\n".join(out) + ("\n" if out else "")
 
 

@@ -1,0 +1,184 @@
+"""``kt run`` without ``--mode``: who takes what a person types, and when it ends."""
+
+import asyncio
+import sys
+
+import pytest
+import yaml
+
+from kohakuterrarium.builtins.inputs.cli import CLIInput
+from kohakuterrarium.cli import run
+
+TIMER = [{"type": "timer", "options": {"interval": 3600}, "prompt": "tick"}]
+
+
+class _Keyboard:
+    """Typed lines, then the end of input."""
+
+    def __init__(self, *lines):
+        self.lines = list(lines)
+        self.readers = []
+
+    def read(self, module):
+        self.readers.append(module)
+        return self.lines.pop(0) if self.lines else None
+
+
+@pytest.fixture
+def keyboard(monkeypatch):
+    keys = _Keyboard("say hi")
+    monkeypatch.setattr(CLIInput, "_read_line", lambda self: keys.read(self))
+    return keys
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    def attach(attached=True, foreground=True):
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: attached, raising=False)
+        monkeypatch.setattr(sys.stdout, "isatty", lambda: attached, raising=False)
+        monkeypatch.setattr(
+            "kohakuterrarium.cli.recipe_terminal._in_foreground", lambda: foreground
+        )
+
+    return attach
+
+
+def _creature(name, **extra):
+    return {
+        "name": name,
+        "system_prompt": f"You are {name}.",
+        "llm_profile": "codex/gpt-6-astra",
+        "output": {"type": "stdout"},
+        **extra,
+    }
+
+
+def _recipe(folder, *, root=None, worker=None):
+    data = {"name": "team", "creatures": [_creature("worker", **(worker or {}))]}
+    if root is not None:
+        data["root"] = _creature("root", **root)
+    folder.mkdir()
+    (folder / "terrarium.yaml").write_text(
+        yaml.safe_dump({"terrarium": data}), encoding="utf-8"
+    )
+    return str(folder)
+
+
+async def _run(path, *, io_mode=None, seconds=20.0):
+    """Runs the recipe; None when it was still running after ``seconds``."""
+    coroutine = run._run(
+        path,
+        session=None,
+        llm=None,
+        io_mode=io_mode,
+        extra_creatures=[],
+        extra_channels=[],
+    )
+    try:
+        return await asyncio.wait_for(coroutine, seconds)
+    except asyncio.TimeoutError:
+        return None
+
+
+async def test_a_person_talks_to_the_root(tmp_path, keyboard, terminal, capsys):
+    terminal()
+    assert await _run(_recipe(tmp_path / "r", root={})) == 0
+    out = capsys.readouterr()
+    assert "OK" in out.out
+    assert "talking to root" in out.err and "--mode tui" in out.err
+    assert len(keyboard.readers) == 2 and len(set(map(id, keyboard.readers))) == 1
+
+
+@pytest.mark.parametrize("last", ["/exit", None])
+async def test_a_creature_run_ends_when_the_person_leaves(
+    tmp_path, keyboard, terminal, capsys, last
+):
+    terminal()
+    keyboard.lines.append(last)
+    folder = tmp_path / "solo"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        yaml.safe_dump(_creature("solo")), encoding="utf-8"
+    )
+    assert await _run(str(folder)) == 0
+    assert "OK" in capsys.readouterr().out
+
+
+async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
+    tmp_path, keyboard, terminal
+):
+    terminal(attached=False)
+    folder = tmp_path / "solo"
+    folder.mkdir()
+    (folder / "config.yaml").write_text(
+        yaml.safe_dump(_creature("solo", triggers=TIMER)), encoding="utf-8"
+    )
+    assert await _run(str(folder), seconds=3) is None
+    assert len(keyboard.readers) == 2
+
+
+@pytest.mark.parametrize(
+    ("root", "worker"),
+    [
+        ({}, {"triggers": TIMER}),
+        ({"triggers": TIMER}, {}),
+        ({}, {"startup_trigger": {"prompt": "begin"}}),
+    ],
+)
+async def test_a_recipe_something_wakes_runs_as_it_is(
+    tmp_path, keyboard, terminal, capsys, root, worker
+):
+    terminal()
+    path = _recipe(tmp_path / "r", root=root, worker=worker)
+    assert await _run(path, seconds=1.5) is None
+    assert keyboard.readers == []
+    assert "--mode" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("io_mode", "attached", "foreground"),
+    [("none", True, True), (None, False, True), (None, True, False)],
+)
+async def test_nothing_reads_without_a_person_or_when_told_not_to(
+    tmp_path, keyboard, terminal, capsys, io_mode, attached, foreground
+):
+    terminal(attached, foreground)
+    path = _recipe(tmp_path / "r", root={})
+    assert await _run(path, io_mode=io_mode, seconds=1.5) is None
+    assert keyboard.readers == []
+    assert "--mode" not in capsys.readouterr().err
+
+
+async def test_a_creature_configured_without_input_gets_only_the_hint(
+    tmp_path, keyboard, terminal, capsys
+):
+    terminal()
+    path = _recipe(tmp_path / "r", worker={"input": {"type": "none"}})
+    assert await _run(path, seconds=1.5) is None
+    assert keyboard.readers == []
+    assert "add --mode tui to talk to it" in capsys.readouterr().err
+
+
+async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(
+    tmp_path, keyboard, terminal, capsys
+):
+    """A webhook or a chat bot starts the team, so the keyboard is not needed."""
+    terminal()
+    declared = {"type": "custom", "module": "./hook.py", "class": "Hook"}
+    path = _recipe(tmp_path / "r", root={}, worker={"input": declared})
+    (tmp_path / "r" / "hook.py").write_text(
+        "from kohakuterrarium.core.events import create_user_input_event\n"
+        "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
+        "class Hook(BaseInputModule):\n"
+        "    sent = False\n\n"
+        "    async def get_input(self):\n"
+        "        if self.sent:\n"
+        "            await self._stopped.wait()\n"
+        "        self.sent = True\n"
+        "        return create_user_input_event('ping')\n",
+        encoding="utf-8",
+    )
+    assert await _run(path, seconds=5) is None
+    out = capsys.readouterr()
+    assert "OK" in out.out and keyboard.readers == []
+    assert "--mode" not in out.err

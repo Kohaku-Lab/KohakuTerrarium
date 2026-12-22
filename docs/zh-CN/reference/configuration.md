@@ -56,7 +56,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (对某路径的第一次尝试会被拒绝并给出警告，重试则放行)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要所配置的 LLM provider 支持结构化 tool calling。 |
-| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#Creature-config-里的-mcp-server)。 |
+| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
 | `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。见 [记忆](#记忆)。 |
@@ -323,7 +323,7 @@ output_wiring:
 |---|---|---|---|
 | `max_turns` | int | `0` | |
 | `max_tokens` | int | `0` | |
-| `max_duration` | float | `0` | 秒。 |
+| `max_duration` | float | `0` | 秒，不含等待人回答的时间。 |
 | `idle_timeout` | float | `0` | 无事件秒数。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
 
@@ -402,7 +402,7 @@ tools:
 base_config: "@kt-biome/creatures/general"
 no_inherit: [tools]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 ```
 
 为特殊人格完全替换 prompt：
@@ -818,6 +818,8 @@ anthropic: sk-ant-...
 ```
 
 解析顺序：存储的文件 → 环境变数 (`api_key_env`) → 空。
+
+在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有所有者能读写（权限 `0600`）；已有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户资料夹的访问规则。
 
 ---
 

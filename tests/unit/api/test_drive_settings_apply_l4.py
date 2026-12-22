@@ -25,6 +25,8 @@ from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 
 pytestmark = pytest.mark.timeout(30)
 
+OPERATOR = {"X-Admin-Token": "operator"}
+
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
@@ -46,7 +48,9 @@ def app(tmp_path, monkeypatch):
     app.state.engine_pool = EnginePool(
         max_active=8, drive_resolver=ds.resolve_drive_kwargs
     )
-    app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
+    app.state.auth_config = AuthConfig(
+        multi_user="optional", admin_token="operator", bcrypt_rounds=4
+    )
     app.include_router(settings_mod.router, prefix="/api/settings")
     yield app
     app.state.engine_pool.evict_all()
@@ -61,8 +65,8 @@ def test_apply_evicts_other_pooled_engines_and_reports_scope(app):
     pool.get_or_create(2)
 
     with TestClient(app, raise_server_exceptions=False) as client:
-        # An anonymous request (optional L4) applies against its own engine.
-        r = client.post("/api/settings/drives/apply")
+        # An operator without an account (optional L4) applies against its own engine.
+        r = client.post("/api/settings/drives/apply", headers=OPERATOR)
     assert r.status_code == 200, r.text
     body = r.json()
     # Honest cross-engine scope: the two other users were evicted for reload.
@@ -92,7 +96,7 @@ def test_restart_required_apply_evicts_nothing_and_claims_no_live_scope(app):
     )
 
     with TestClient(app, raise_server_exceptions=False) as client:
-        r = client.post("/api/settings/drives/apply")
+        r = client.post("/api/settings/drives/apply", headers=OPERATOR)
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["result"] == "restart_required"
@@ -115,7 +119,7 @@ def test_rejected_apply_evicts_nothing(app, monkeypatch):
     monkeypatch.setattr(ds, "resolve_runtime", _boom)
 
     with TestClient(app, raise_server_exceptions=False) as client:
-        r = client.post("/api/settings/drives/apply")
+        r = client.post("/api/settings/drives/apply", headers=OPERATOR)
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["result"] == "rejected"

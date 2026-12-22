@@ -22,12 +22,15 @@ For task-oriented use, see
 
 ## Server configuration
 
-- Default host: `0.0.0.0`.
+- Default host: `127.0.0.1` under `kt web` and `kt serve`; `0.0.0.0` (every
+  network interface) under `python -m kohakuterrarium.api.main`, which warns
+  when no login is set.
 - Default port: `8001` (auto-increments if busy under `kt web`).
 - Override via `python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`.
 - `KT_SESSION_DIR` overrides the default session directory.
 - CORS is wide open: `allow_origins=["*"]`, all methods, all headers.
-- No authentication. Treat the server as trusted-local.
+- No login by default: anyone who can reach the server can run commands on its
+  computer. See [Authentication](../guides/authentication.md).
 - Version string: `0.1.0`. No `/v1/` URL prefix.
 - FastAPI auto-docs: `/docs` (Swagger UI), `/redoc` (ReDoc).
 
@@ -736,6 +739,55 @@ Recursive mkdir.
 
 - Body: `FileMkdir` (`path`).
 - Response: `{"success": true}`.
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
+
+Files in the creature's working directory that differ from the last commit,
+staged or not, new files included. Read on the machine that runs the creature;
+nothing in the repository is changed, and no program its configuration names is
+run.
+
+Query params: `root` (optional): another repository from `repos`.
+
+```json
+{
+  "working_dir": "/work", "root": "/work",
+  "base": {"commit": "1a2b…", "branch": "main"}, "reason": null,
+  "files": [{"path": "src/a.py", "status": "modified", "kind": "file",
+             "added": 3, "removed": 1, "binary": false}],
+  "truncated": false,
+  "repos": [{"root": "/work", "kind": "main", "branch": "main"}]
+}
+```
+
+- `status`: `added`, `deleted`, `modified`, `renamed` (with `old_path`) or
+  `conflicted`. `kind`: `file`, `symlink` or `submodule`.
+- `added` / `removed` are `null` for binary files and files over 5 MB.
+- `mode_changed: true`: the file's mode changed. `readable: false`: the name is
+  not valid text, so `diff` cannot be asked for it.
+- `repos` also lists linked worktrees, submodules and nested repositories
+  (`kind`: `main`, `worktree`, `submodule`, `nested`).
+- When there is nothing to compare with, `base` is `null` and `reason` is
+  `not_a_repository`, `no_git`, `no_working_dir`, `timeout`, `unsupported` or
+  `failed`.
+- Errors: a `root` outside the workspace → `400`; unknown creature → `404`.
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
+
+One file's change, line by line.
+
+Query params: `path` (required, relative to `root`), `old_path` (a renamed
+file's earlier name), `root`, `context` (default `3`: unchanged lines around a
+change).
+
+Response: `{"path", "root", "reason", "status", "kind", "added", "removed",
+"binary", "truncated", "hunks"}`. A hunk is `{"old_start", "old_lines",
+"new_start", "new_lines", "header", "lines"}`, and a line
+`{"kind": "context"|"added"|"removed", "old", "new", "text"}`, where `old` and
+`new` are line numbers. A line may also carry `cr` (it ends in CRLF),
+`no_newline` (the file ends without one) or `cut` (over 2000 characters). At most
+5000 lines are sent; `truncated` says more were left out. `status` is `null` for
+a file without changes. `reason` can also be `too_large`.
 
 ---
 

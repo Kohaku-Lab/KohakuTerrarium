@@ -1,6 +1,6 @@
 # builtins/ktui/
 
-KohakuTerrarium's terminal front end on [kohakutui](../../../../../KohakuTUI): one shell for
+KohakuTerrarium's terminal front end on [kohakutui](https://github.com/KohakuBlueleaf/KohakuTUI): one shell for
 every creature of a running engine, rendered inline (scrollback), hybrid or full screen. Run it with `kt run <creature> --mode ktui` or
 `kt resume --mode ktui`; it will replace `kt-cli` / `kt-tui` once it reaches parity.
 

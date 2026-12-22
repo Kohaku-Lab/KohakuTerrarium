@@ -8,15 +8,17 @@ from kohakuterrarium.session.store.events.digest_store import (
 )
 from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
+from kohakuterrarium.session.store.records.snapshot import (
+    CHECKPOINT_STATE,
+    forget_checkpoints,
+)
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
 
 _VIEW = "branch_view"
 _TRIGGERS = "triggers"
-# Conversation checkpoints describe only the part recorded under their own name.
-_CHECKPOINTS = ("snapshot_event_id", "snapshot_branch", "branch_snapshots")
 
 
-def _retarget_trigger(trigger: Any, later: str, head: str) -> Any:
+def retarget_trigger(trigger: Any, later: str, head: str) -> Any:
     """A saved channel trigger as it would have been saved under ``head``."""
     if not isinstance(trigger, dict):
         return trigger
@@ -46,13 +48,14 @@ def carry_state(state: Any, conversation: Any, joined: JoinedNames) -> None:
         for name in joined.later_names()[head]:
             for key, value in read_prefix(state, f"{name}:", what="creature state"):
                 suffix = key_text(key)[len(name) + 1 :]
-                if suffix in _CHECKPOINTS or is_digest_key(key_text(key)):
+                # A checkpoint describes only what was recorded under its own name.
+                if suffix in CHECKPOINT_STATE or is_digest_key(key_text(key)):
                     continue
                 if suffix == _VIEW:
                     view.update(value if isinstance(value, dict) else {})
                     continue
                 if suffix == _TRIGGERS and isinstance(value, list):
-                    value = [_retarget_trigger(t, name, head) for t in value]
+                    value = [retarget_trigger(t, name, head) for t in value]
                 rows[f"{head}:{suffix}"] = value
             run = state.get(f"run:{name}")
             if run is not None:
@@ -68,9 +71,6 @@ def carry_state(state: Any, conversation: Any, joined: JoinedNames) -> None:
             # The head was written again after another name, so neither its
             # checkpoint nor its digest describes the joined rows.
             for key in map(key_text, scan_keys(state, f"{head}:")):
-                if key[len(head) + 1 :] in _CHECKPOINTS or key.startswith(
-                    digest_key(head)
-                ):
+                if key.startswith(digest_key(head)):
                     state.delete(key)
-            if head in conversation:
-                conversation.delete(head)
+            forget_checkpoints(state, conversation, head)

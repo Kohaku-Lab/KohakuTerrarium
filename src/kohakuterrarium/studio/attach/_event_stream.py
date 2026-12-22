@@ -130,6 +130,9 @@ class StreamOutput(OutputModule):
     their originating branch even if the viewer switches branches mid-turn.
     """
 
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
+
     def __init__(
         self,
         source: str,

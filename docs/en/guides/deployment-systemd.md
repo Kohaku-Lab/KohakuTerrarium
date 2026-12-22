@@ -85,14 +85,14 @@ HOST_TOKEN=$(sudo grep KT_HOST_TOKEN /etc/kohakuterrarium/host.env | cut -d= -f2
 
 # 3. Install two worker instances.
 sudo kt service install --client \
-  --home-dir-base /var/lib/kohakuterrarium/workers \
+  --home-dir /var/lib/kohakuterrarium/workers \
   --host-url ws://127.0.0.1:8100 \
   --host-token "$HOST_TOKEN" \
   --name worker-a
 sudo systemctl enable --now kohakuterrarium-client@worker-a.service
 
 sudo kt service install --client \
-  --home-dir-base /var/lib/kohakuterrarium/workers \
+  --home-dir /var/lib/kohakuterrarium/workers \
   --host-url ws://127.0.0.1:8100 \
   --host-token "$HOST_TOKEN" \
   --name worker-b
@@ -105,12 +105,12 @@ The installer writes:
 - `/etc/systemd/system/kohakuterrarium-client@.service` (template)
 - `/etc/kohakuterrarium/host.env`
 - `/etc/kohakuterrarium/client.env`: shared (URL + token)
-- `/etc/kohakuterrarium/client.worker-a.env`: per-instance
-- `/etc/kohakuterrarium/client.worker-b.env`: per-instance
 
-The shared `client.env` carries `KT_HOST_URL` + `KT_HOST_TOKEN`; the
-per-instance file carries `KT_CLIENT_NAME` and any worker-specific
-overrides.
+`client.env` carries `KT_HOST_URL` + `KT_HOST_TOKEN`. For `--client`,
+`--home-dir` is the parent folder: each worker's home is the folder
+below it with the worker's name. To override a variable for one worker,
+create `/etc/kohakuterrarium/client.<name>.env` yourself; the unit reads
+it when it exists.
 
 ### Shape 3: distributed (host on edge VPS, workers elsewhere)
 
@@ -160,13 +160,13 @@ your changes.
 
 ## Customising rendered units
 
-The installer accepts `--no-install` for dry-run rendering:
+With `--no-install` the installer writes the unit and its env file to
+the current directory and touches nothing else:
 
 ```bash
 kt service install --host --no-install \
   --home-dir /var/lib/kohakuterrarium \
-  --host-token TOKEN \
-  --output ./kohakuterrarium-host.service
+  --host-token TOKEN
 cat ./kohakuterrarium-host.service
 ```
 

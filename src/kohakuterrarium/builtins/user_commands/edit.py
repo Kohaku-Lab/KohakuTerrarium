@@ -47,5 +47,6 @@ class EditCommand(BaseUserCommand):
             return UserCommandResult(
                 error=f"Index {idx} out of range (conversation has {n} messages)"
             )
+        await context.wake_for_rerun()
         await context.agent.edit_and_rerun(idx, content)
         return UserCommandResult(output=f"Edited message {idx} and re-running...")

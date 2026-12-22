@@ -39,7 +39,7 @@ from kohakuterrarium.errors import (
 from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
+    RequestEndedError,
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory.streams import RemoteStream, StreamDemux
@@ -527,6 +527,33 @@ class RemoteTerrariumService(
         )
         return str(body.get("working_dir", new_path))
 
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]:
+        return await self._checked_req(
+            "workspace_changes", {"creature_id": creature_id, "root": root}
+        )
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]:
+        return await self._checked_req(
+            "workspace_diff",
+            {
+                "creature_id": creature_id,
+                "path": path,
+                "old_path": old_path,
+                "root": root,
+                "context": context,
+            },
+        )
+
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]:
         body = _maybe_raise(
             await self._req("native_tool_inventory", {"creature_id": creature_id})
@@ -706,10 +733,17 @@ class RemoteTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
         body = _maybe_raise(
             await self._req(
-                "wire_output", {"creature_id": creature_id, "target": target}
+                "wire_output",
+                {
+                    "creature_id": creature_id,
+                    "target": target,
+                    "cluster_target": cluster_target,
+                },
             )
         )
         return {"edge_id": str(body.get("edge_id", ""))}
@@ -993,13 +1027,13 @@ class RemoteTerrariumService(
         On deadline expiry the worker-side handler task keeps running
         and would commit the branch long after the caller saw the
         failure (and possibly retried) — best-effort interrupt the
-        creature so the orphaned mutation cannot land. A dead link
-        (``RequestAbortedError``) skips the interrupt: nothing to send
-        it over.
+        creature so the orphaned mutation cannot land. A request that
+        ended (``RequestEndedError``) skips the interrupt: nothing of it
+        runs there, or there is no link to send the interrupt over.
         """
         try:
             return await self._req(type_, body, timeout=TURN_REQUEST_TIMEOUT)
-        except RequestAbortedError:
+        except RequestEndedError:
             raise
         except RequestTimeoutError:
             creature_id = body.get("creature_id")

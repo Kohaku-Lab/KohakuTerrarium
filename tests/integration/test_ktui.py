@@ -652,6 +652,27 @@ class TestKtuiWorkflow:
             await _until(lambda: "F2 to answer" not in screen(), "the notice gone")
             assert shell.interactions.count == 0
 
+            # the job that asked was stopped: the card says so
+            gone = OutputEvent(
+                type="confirm",
+                interactive=True,
+                id="ask-gone",
+                payload={"prompt": "Allow tool: edit?", "options": []},
+            )
+            waiting = asyncio.create_task(router.emit_and_wait(gone))
+            await _until(
+                lambda: "Allow tool: edit?" in "\n".join(app.screen()), "the third card"
+            )
+            waiting.cancel()
+            await _until(
+                lambda: "Allow tool: edit? · cancelled" in _seen(app),
+                "the card of the stopped job closed",
+            )
+            await _until(
+                lambda: not any(l.startswith("│ Allow tool") for l in app.screen()),
+                "the third card gone from the screen",
+            )
+
             # a multi-select question: the default is ticked, space ticks more, enter answers
             # every ticked id in option order (one id, not a list, for single choice)
             options = [{"id": c, "label": c.title()} for c in ("red", "green", "blue")]

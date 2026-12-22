@@ -100,7 +100,9 @@ def has_interactive_responder(router: Any) -> bool:
     if default is not None and getattr(default, "supports_interactive", True):
         return True
     return any(
-        getattr(out, "on_supersede", None) is not None
+        getattr(
+            out, "supports_interactive", getattr(out, "on_supersede", None) is not None
+        )
         for out in getattr(router, "_secondary_outputs", [])
     )
 

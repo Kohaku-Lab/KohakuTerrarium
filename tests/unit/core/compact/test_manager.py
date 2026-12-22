@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.core.compact.manager`."""
 
 import asyncio
+import threading
 import types
 from typing import Any
 
@@ -10,6 +11,7 @@ import pytest
 from kohakuterrarium.errors import ConversationSealedError, HistoryMutationConflictError
 from kohakuterrarium.core.compact import manager as compact_module
 from kohakuterrarium.core.compact import splice as splice_module
+from kohakuterrarium.core.compact import text as compact_text
 from kohakuterrarium.core.compact.branch import (
     compact_rule_from_event,
     compute_replaced_range,
@@ -1146,9 +1148,80 @@ class TestSpliceSafety:
         final = [str(m.content) for m in conv.get_messages()]
         assert sum("I will run bash now" in c for c in final) == 1
 
+    async def test_an_edit_while_the_input_is_built_is_not_summarized(
+        self, monkeypatch
+    ):
+        conv = _build_conversation(n_user=10)
+        router, llm = _Router(), _LLM(["S"])
+        loop, loop_thread = asyncio.get_running_loop(), threading.get_ident()
+        build = compact_module.summary_input
+
+        async def edit():
+            conv._messages[1].content = "EDITED while capturing"
+            conv.append("user", "sent meanwhile")
+
+        def build_during_an_edit(messages):
+            assert threading.get_ident() != loop_thread
+            asyncio.run_coroutine_threadsafe(edit(), loop).result(10)
+            return build(messages)
+
+        monkeypatch.setattr(compact_module, "summary_input", build_during_an_edit)
+        mgr = _build_mgr(conversation=conv, llm=llm, router=router)
+        await mgr._run_compact()
+        [(request, _)] = llm.calls
+        assert "[user]: u0" in request[1]["content"]
+        assert "EDITED" not in request[1]["content"]
+        assert "sent meanwhile" not in request[1]["content"]
+        assert mgr._compact_count == 0
+        assert conv.get_messages()[1].content == "EDITED while capturing"
+        assert router.calls[-1][2]["reason"] == "conversation_changed"
+
+    @pytest.mark.parametrize("first_capture_fails", [False, True])
+    async def test_a_store_replaced_during_the_capture_is_read_with_its_own_ids(
+        self, monkeypatch, first_capture_fails
+    ):
+        conv = _build_conversation(n_user=10)
+        for message in conv.get_messages():
+            message.metadata["event_id"] = "old"
+        old, new = _Store(), _Store()
+        seen = []
+        capture = compact_module.capture_compact_metadata
+
+        async def capture_during_a_handoff(store, name, agent, messages, *rest):
+            seen.append((store, {m.metadata["event_id"] for m in messages}))
+            if len(seen) == 1:
+                for message in conv.get_messages():
+                    message.metadata["event_id"] = "new"
+                mgr._session_store = new
+                if first_capture_fails:
+                    raise RuntimeError("the old store closed")
+            return await capture(store, name, agent, messages, *rest)
+
+        monkeypatch.setattr(
+            compact_module, "capture_compact_metadata", capture_during_a_handoff
+        )
+        mgr = _build_mgr(conversation=conv, llm=_LLM(["S"]), router=_Router())
+        mgr._session_store = old
+        await mgr._run_compact()
+        assert seen == [(old, {"old"}), (new, {"new"})]
+        assert mgr._compact_count == 1
+
+    async def test_metadata_a_turn_updates_does_not_stop_the_splice(self):
+        conv = _build_conversation(n_user=10)
+
+        class _TaggingLLM(_LLM):
+            async def chat(self, messages, **kwargs):
+                conv._messages[1].metadata["event_id"] = 7
+                yield "S"
+
+        mgr = _build_mgr(conversation=conv, llm=_TaggingLLM(), router=_Router())
+        await mgr._run_compact()
+        assert mgr._compact_count == 1
+        assert "[Previous context summary" in conv.get_messages()[1].content
+
     async def test_inplace_prefix_edit_aborts_splice(self):
         # An edit that rewrites a summarized message IN PLACE keeps
-        # object identity — only a content fingerprint catches it.
+        # object identity — only a content comparison catches it.
         conv = _build_conversation(n_user=10)
         router = _Router()
 
@@ -1300,7 +1373,7 @@ class TestSpliceSafety:
         )
 
     async def test_inplace_tool_call_id_edit_aborts_splice(self, monkeypatch):
-        # The fingerprint must cover the CANONICAL message dict — a
+        # The check must cover the CANONICAL message dict — a
         # role=tool message's ``tool_call_id`` is provider-relevant but
         # absent from (role, content, tool_calls); mutating it in place
         # must still abort the splice.
@@ -1332,7 +1405,7 @@ class TestSpliceSafety:
             return format_messages_for_summary(messages)
 
         monkeypatch.setattr(
-            compact_module, "format_messages_for_summary", record_summary_input
+            compact_text, "format_messages_for_summary", record_summary_input
         )
         router = _Router()
 
@@ -2160,6 +2233,39 @@ class TestCurrentPathResilience:
 
 
 class TestTagSnapshotBranch:
+    async def test_checkpoint_covers_events_still_waiting_to_be_written(self, tmp_path):
+        """The conversation is ahead of the log while the store is busy."""
+        store = SessionStore(tmp_path / "busy.kohakutr")
+        writes_go_on = threading.Event()
+        agent = types.SimpleNamespace(
+            _turn_index=1, _branch_id=1, _parent_branch_path=[]
+        )
+
+        def record(event_type):
+            return store.submit(
+                store.append_event, "alice", event_type, {}, turn_index=1, branch_id=1
+            )
+
+        try:
+            record("user_message").result()
+            store.submit(writes_go_on.wait)
+            covered = record("assistant_round_start")
+            saved = asyncio.create_task(
+                persist_compacted_async(
+                    store, "alice", agent, _build_conversation(n_user=1), 1, 10.0
+                )
+            )
+            await asyncio.sleep(0)
+            later = record("text_chunk")
+            assert not saved.done()
+            writes_go_on.set()
+            await saved
+            checkpoint = store.load_branch_snapshot("alice", {1: 1})
+            assert checkpoint["watermark"] == covered.result()[1] < later.result()[1]
+        finally:
+            writes_go_on.set()
+            store.close()
+
     async def test_compact_checkpoint_captures_messages_path_and_watermark_before_store_wait(
         self, tmp_path, monkeypatch
     ):

@@ -26,6 +26,7 @@ import httpx
 
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -102,8 +103,8 @@ class CodexTokens:
     def save(self, path: Path | None = None) -> None:
         """Persist tokens to disk."""
         p = path or _default_token_path()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(
+        write_private_text(
+            p,
             json.dumps(
                 {
                     "access_token": self.access_token,
@@ -112,7 +113,7 @@ class CodexTokens:
                     "id_token": self.id_token,
                     "account_id": self.account_id,
                 }
-            )
+            ),
         )
         logger.debug("Tokens saved", path=str(p))
 
@@ -134,6 +135,8 @@ class CodexTokens:
             candidates = [_default_token_path(), codex_cli_token_path()]
         for p in candidates:
             if p and p.exists():
+                if p == _default_token_path():
+                    restrict_to_owner(p)
                 try:
                     data = json.loads(p.read_text())
                     tokens = cls._from_dict(data)

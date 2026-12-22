@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+import kohakuterrarium.session.history.assistant as assistant_module
 from kohakuterrarium.session.history.assistant import (
     project_assistant_rounds,
     replay_assistant_event,
@@ -679,3 +680,32 @@ class TestProjectAssistantRounds:
         large = _scan_count(64)
         assert small > 0
         assert large < small * 3
+
+
+def test_rounds_that_share_a_path_are_matched_without_walking_it(monkeypatch):
+    """Pairing a round reads its branch path only when the two ends differ."""
+    walked = []
+    original = assistant_module._lineage
+    monkeypatch.setattr(
+        assistant_module, "_lineage", lambda evt: walked.append(evt) or original(evt)
+    )
+    path = [[turn, 1] for turn in range(1, 400)]
+    rounds = []
+    for start in range(1, 60, 3):
+        common = {"turn_index": 400, "parent_branch_path": path}
+        rounds += [
+            _evt(start, "assistant_round_start", **common),
+            _evt(start + 1, "text_chunk", content=f"say {start}", **common),
+            _evt(
+                start + 2,
+                "assistant_message",
+                message=_message(content=f"say {start}"),
+                round_start_event_id=start,
+                **common,
+            ),
+        ]
+    projected = project_assistant_rounds(rounds)
+    assert walked == []
+    copied = [{**evt, "parent_branch_path": list(path)} for evt in rounds]
+    assert _ids(project_assistant_rounds(copied)) == _ids(projected)
+    assert walked != []

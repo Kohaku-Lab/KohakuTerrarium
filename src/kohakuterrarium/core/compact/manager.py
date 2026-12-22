@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,7 +15,6 @@ from kohakuterrarium.core.compact.branch import (
 )
 from kohakuterrarium.core.compact.splice import (
     latest_user_index,
-    prefix_fingerprint,
     select_compact_boundary,
     splice_conversation,
 )
@@ -22,11 +22,10 @@ from kohakuterrarium.core.compact.text import (
     COMPACT_PROMPT,
     EARLIER_SUMMARY_PREFIX,
     extract_message_text,
-    format_messages_for_summary,
     split_for_summary,
+    summary_input,
 )
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
-from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
@@ -83,6 +82,8 @@ class CompactManager:
         self._splicing = False
         self._last_compact_time: float = 0
         self._compact_count: int = 0
+        # Metadata of the running compaction; names events by id.
+        self._pending_metadata: dict | None = None
         self._last_summary_error: str = ""
         # Until then a context that compaction could not fit is sent as it is.
         self._next_fit_attempt: float = 0
@@ -370,21 +371,12 @@ class CompactManager:
                 terminal_sent = True
                 return
 
-            snapshot = capture_context(
-                conversation, before=boundary, provider_safe=False
+            # What the summary covers is fixed here, while the turn goes on.
+            captured = deepcopy(compact_messages)
+            metadata = await self._capture_metadata(
+                compact_messages, captured, live_turn_count
             )
-            summary_input = format_messages_for_summary(
-                snapshot.conversation().get_messages()[1:]
-            )
-            expected_fingerprint = prefix_fingerprint(compact_messages)
-            metadata = await capture_compact_metadata(
-                self._session_store,
-                self._agent_name,
-                self._agent,
-                compact_messages,
-                live_turn_count,
-                self._compact_count + 1,
-            )
+            text = await asyncio.to_thread(summary_input, captured)
             source_path = (
                 {tuple(pair) for pair in metadata["compact_source_path"]}
                 if metadata["compact_source_path"]
@@ -420,7 +412,7 @@ class CompactManager:
                     return
 
             # Call LLM to summarize
-            summary = await self._summarize(summary_input)
+            summary = await self._summarize(text)
 
             if not summary:
                 logger.warning(
@@ -473,7 +465,7 @@ class CompactManager:
                 boundary,
                 summary,
                 expected_last=compact_messages[-1],
-                expected_fingerprint=expected_fingerprint,
+                expected_content=captured,
                 retain_latest_user=boundary > preferred_boundary
                 or (latest_user_index(messages) or boundary) < boundary,
                 source_path=source_path,
@@ -579,9 +571,38 @@ class CompactManager:
                     pass
             self._dispatch.release(lease)
             self._splicing = False
+            self._pending_metadata = None
             if self._active_lease is lease:
                 self._active_lease = None
                 self._compact_task = None
+
+    async def _capture_metadata(
+        self, messages: list, captured: list, live_turn_count: int
+    ) -> dict:
+        """Capture the event coverage of ``captured``, the copies of ``messages``.
+
+        A store replaced meanwhile numbers the events differently, in the live
+        messages too, so the capture repeats from those against the new one.
+        """
+        while True:
+            store = self._session_store
+            try:
+                metadata = await capture_compact_metadata(
+                    store,
+                    self._agent_name,
+                    self._agent,
+                    captured,
+                    live_turn_count,
+                    self._compact_count + 1,
+                )
+            except Exception:
+                if store is self._session_store:
+                    raise
+            else:
+                if store is self._session_store:
+                    self._pending_metadata = metadata
+                    return metadata
+            captured = deepcopy(messages)
 
     def _compact_boundary(self, messages: list) -> int:
         usage = getattr(self._controller, "_last_usage", {}) or {}
@@ -669,7 +690,7 @@ class CompactManager:
         boundary: int,
         summary: str,
         expected_last: Any = None,
-        expected_fingerprint: tuple | None = None,
+        expected_content: list | None = None,
         retain_latest_user: bool = False,
         source_path: set[tuple[int, int]] | None = None,
         result_event_ids: set[int] | None = None,
@@ -681,7 +702,7 @@ class CompactManager:
             summary,
             self._compact_count + 1,
             expected_last=expected_last,
-            expected_fingerprint=expected_fingerprint,
+            expected_content=expected_content,
             retain_latest_user=retain_latest_user,
             source_path=source_path,
             result_event_ids=result_event_ids,

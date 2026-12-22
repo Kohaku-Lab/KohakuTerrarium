@@ -47,6 +47,9 @@ class SessionOutput(
     saves the conversation snapshot and agent state.
     """
 
+    # A record of the questions, not a place to answer them.
+    supports_interactive: bool = False
+
     def __init__(
         self,
         agent_name: str,
@@ -322,6 +325,26 @@ class SessionOutput(
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(exc), exc_info=True)
 
+    def rebind(
+        self,
+        store: Any,
+        event_id: Callable[[int], int | None] | None,
+        *,
+        prefix: str | None = None,
+    ) -> None:
+        """Continue every open round, run and counter in the copy of the session.
+
+        ``event_id`` gives the copy's id of a recorded event, ``prefix`` the
+        namespace when it changes. Call it after :meth:`flush_sync`, before the
+        previous store takes further writes.
+        """
+        self._store = store
+        if prefix is not None:
+            self._event_key_prefix = prefix
+        self._open_text.rebind(store, self._event_key_prefix)
+        self._run.rebind(store, self._event_key_prefix)
+        self._rebind_assistant_round(event_id)
+
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0
@@ -456,6 +479,10 @@ class SessionOutput(
             if messages is None:
                 events = self._store.get_events(self._event_key_prefix)
                 messages = replay_conversation(events, include_metadata=True)
+            sequence_of = getattr(self._store, "content_sequence", None)
+            sequence = (
+                sequence_of(self._event_key_prefix) if callable(sequence_of) else None
+            )
             try:
                 last_event_id = self._store.max_event_id(self._event_key_prefix)
             except AttributeError:
@@ -467,25 +494,24 @@ class SessionOutput(
                         last_event_id = eid
             saver = getattr(self._store, "save_branch_snapshot", None)
             if callable(saver):
+                position = {} if sequence is None else {"sequence": sequence}
                 saver(
                     self._event_key_prefix,
                     messages,
                     branch=branch_tag,
                     watermark=last_event_id,
                     compact_state=saved_compact_state,
+                    **position,
                 )
             else:
                 self._store.save_conversation(self._event_key_prefix, messages)
             try:
-                self._store.state[f"{self._event_key_prefix}:snapshot_event_id"] = (
-                    last_event_id
-                )
-                snapshot_saved = True
+                marks = {f"{self._event_key_prefix}:snapshot_event_id": last_event_id}
                 if branch_tag is not None:
-                    self._store.state[f"{self._event_key_prefix}:snapshot_branch"] = (
-                        branch_tag
-                    )
-                else:
+                    marks[f"{self._event_key_prefix}:snapshot_branch"] = branch_tag
+                self._store.state.update(marks)
+                snapshot_saved = True
+                if branch_tag is None:
                     # The snapshot was rewritten but the agent's branch state
                     # is missing/invalid; clear any stale tag from a prior
                     # run so resume does not trust a branch that no longer

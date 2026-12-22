@@ -13,6 +13,7 @@ import axios from "axios"
 
 import { useHostsStore } from "@/stores/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
+import { hostHeaders } from "@/utils/hostHeaders"
 import { wsUrl } from "@/utils/wsUrl"
 
 // Same dynamic-baseURL treatment as utils/api.js — the launcher-
@@ -35,10 +36,7 @@ api.interceptors.request.use((config) => {
   const apiPath = path.startsWith("/") ? `/api/app${path}` : `/api/app/${path}`
   if (active) {
     config.url = `${active.url}${apiPath}`
-    if (active.token && !(config.headers && config.headers.Authorization)) {
-      config.headers = config.headers || {}
-      config.headers.Authorization = `Bearer ${active.token}`
-    }
+    config.headers = Object.assign(config.headers || {}, hostHeaders(active))
   } else {
     config.url = apiPath
   }

@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from kohakuterrarium.bootstrap.io import create_input, create_output
 from kohakuterrarium.bootstrap.llm import coerce_llm_provider, create_llm_provider
+from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.bootstrap.subagents import init_subagents
 from kohakuterrarium.bootstrap.tools import init_tools
@@ -83,7 +84,7 @@ class AgentInitMixin:
             self.llm = coerce_llm_provider(llm_spec, self.config)
             return
         try:
-            self.llm = create_llm_provider(self.config, llm_spec)
+            self.llm = self._resolve_configured_llm()
         except (ValueError, RuntimeError) as exc:
             if getattr(self, "_strict", True):
                 # Strict builds reject model errors before creating an unusable agent.
@@ -93,6 +94,10 @@ class AgentInitMixin:
                 exc,
             )
             self.llm = DeferredLLMProvider(reason=str(exc))
+
+    def _resolve_configured_llm(self) -> LLMProvider:
+        """Build the provider the selector, the config or the default model names."""
+        return create_llm_provider(self.config, getattr(self, "_llm_spec", None))
 
     def _init_registry(self) -> None:
         """Register configured tools, remove unsupported native tools, then inject offered ones."""
@@ -282,7 +287,7 @@ class AgentInitMixin:
         self.subagent_manager._parent_plugins = self.plugins
         self.subagent_manager._capture_context = self.capture_context
 
-        init_subagents(self.config, self.subagent_manager, self.registry, self._loader)
+        init_subagents(self.config, self.subagent_manager, self._loader)
 
     def _resolve_tool_format(self) -> ToolCallFormat | None:
         """Resolve configured call syntax; native mode bypasses stream parsing."""

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
+from kohakuterrarium.api import session_folders as folders_mod
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import fork as fork_mod
 from kohakuterrarium.api.routes.persistence import history as history_mod
@@ -56,7 +57,9 @@ class _FakeEngine:
 
 class TestForkRoute:
     def test_session_missing(self, monkeypatch):
-        monkeypatch.setattr(fork_mod, "resolve_session_path_default", lambda n: None)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         client = TestClient(_app(fork_mod.router))
         resp = client.post(
             "/api/ghost/fork",
@@ -66,9 +69,9 @@ class TestForkRoute:
 
     def test_success(self, monkeypatch):
         monkeypatch.setattr(
-            fork_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
 
         async def fake_fork(path, **kwargs):
@@ -105,7 +108,7 @@ class TestForkRoute:
         def _bomb(*a, **k):
             raise AssertionError("live fork must not open the source session file")
 
-        monkeypatch.setattr(fork_mod, "resolve_session_path_default", _bomb)
+        monkeypatch.setattr(folders_mod, "resolve_session_path", _bomb)
         monkeypatch.setattr(fork_handler_mod, "SessionStore", _bomb)
 
         app = _app(fork_mod.router)
@@ -143,7 +146,7 @@ class TestForkRoute:
         def _bomb(*a, **k):
             raise AssertionError("live fork must not open the source session file")
 
-        monkeypatch.setattr(fork_mod, "resolve_session_path_default", _bomb)
+        monkeypatch.setattr(folders_mod, "resolve_session_path", _bomb)
         monkeypatch.setattr(fork_handler_mod, "SessionStore", _bomb)
         monkeypatch.setattr(fork_handler_mod, "find_fork_point", record_find)
 
@@ -178,8 +181,8 @@ class TestHistoryRoutes:
 
         monkeypatch.setattr(history_mod, "live_store_entry", lambda *_a, **_k: None)
         monkeypatch.setattr(
-            history_mod,
-            "resolve_session_path_default",
+            folders_mod,
+            "resolve_session_path",
             lambda _n: Path("/x/s.kohakutr"),
         )
         monkeypatch.setattr(history_mod, "_saved_history_page", fake_payload)
@@ -212,8 +215,8 @@ class TestHistoryRoutes:
     def test_zero_limit_is_rejected_as_unbounded(self, monkeypatch):
         monkeypatch.setattr(history_mod, "live_store_entry", lambda *_a, **_k: None)
         monkeypatch.setattr(
-            history_mod,
-            "resolve_session_path_default",
+            folders_mod,
+            "resolve_session_path",
             lambda _n: Path("/x/s.kohakutr"),
         )
         monkeypatch.setattr(
@@ -357,7 +360,9 @@ class TestHistoryRoutes:
         store = SessionStore(path)
         store.append_event("alice", "user_input", {"content": "hello"})
         store.close(update_status=False)
-        monkeypatch.setattr(history_mod, "resolve_session_path_default", lambda _: path)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda _, *_a, **_k: path
+        )
         client = TestClient(_app(history_mod.router))
         response = client.get(
             "/api/paged-validation/history/alice",
@@ -367,16 +372,18 @@ class TestHistoryRoutes:
         assert "limit" in response.json()["detail"]
 
     def test_index_missing(self, monkeypatch):
-        monkeypatch.setattr(history_mod, "resolve_session_path_default", lambda n: None)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         client = TestClient(_app(history_mod.router))
         resp = client.get("/api/ghost/history")
         assert resp.status_code == 404
 
     def test_index_success(self, monkeypatch):
         monkeypatch.setattr(
-            history_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
         monkeypatch.setattr(
             history_mod,
@@ -389,16 +396,18 @@ class TestHistoryRoutes:
         assert resp.json()["targets"] == ["a", "b"]
 
     def test_target_missing(self, monkeypatch):
-        monkeypatch.setattr(history_mod, "resolve_session_path_default", lambda n: None)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         client = TestClient(_app(history_mod.router))
         resp = client.get("/api/ghost/history/alice")
         assert resp.status_code == 404
 
     def test_target_success(self, monkeypatch):
         monkeypatch.setattr(
-            history_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
 
         def fake_page(path, target, **_k):
@@ -412,9 +421,9 @@ class TestHistoryRoutes:
 
     def test_target_unquoted(self, monkeypatch):
         monkeypatch.setattr(
-            history_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
 
         def fake_page(path, target, **_k):
@@ -430,9 +439,9 @@ class TestHistoryRoutes:
     def test_saved_target_page_does_not_thread_live_job_ids(self, monkeypatch):
         monkeypatch.setattr(history_mod, "live_store_entry", lambda svc, n: None)
         monkeypatch.setattr(
-            history_mod,
-            "resolve_session_path_default",
-            lambda n: Path("/x/s.kohakutr"),
+            folders_mod,
+            "resolve_session_path",
+            lambda n, *_a, **_k: Path("/x/s.kohakutr"),
         )
         captured = {}
 
@@ -496,7 +505,7 @@ class TestHistoryRoutes:
         def _bomb(*a, **k):
             raise AssertionError("live history must not open the session file")
 
-        monkeypatch.setattr(history_mod, "resolve_session_path_default", _bomb)
+        monkeypatch.setattr(folders_mod, "resolve_session_path", _bomb)
         monkeypatch.setattr(history_mod, "history_index_payload", _bomb, raising=False)
         monkeypatch.setattr(history_mod, "_saved_history_page", _bomb)
 

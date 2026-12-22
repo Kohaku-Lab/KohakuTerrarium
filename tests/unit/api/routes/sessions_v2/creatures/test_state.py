@@ -62,6 +62,14 @@ class _FakeService:
         self._maybe_raise("set_working_dir")
         return p
 
+    async def workspace_changes(self, cid, root):
+        self._maybe_raise("workspace_changes")
+        return {"root": root}
+
+    async def workspace_diff(self, cid, path, **options):
+        self._maybe_raise("workspace_diff")
+        return {"path": path, **options}
+
     async def native_tool_inventory(self, cid):
         self._maybe_raise("native_tool_inventory")
         return [{"name": "image_gen"}]
@@ -118,6 +126,18 @@ class TestReads:
         resp = client.get("/sess/creatures/alice/working-dir")
         assert resp.status_code == 200
         assert resp.json() == {"pwd": "/cwd"}
+
+    def test_changes_and_diff_pass_their_options(self):
+        base = "/sess/creatures/alice"
+        client = _client(_FakeService())
+        assert client.get(f"{base}/changes", params={"root": "/r"}).json() == {
+            "root": "/r"
+        }
+        asked = {"path": "a b", "old_path": "c", "root": "/r", "context": 7}
+        assert client.get(f"{base}/diff", params=asked).json() == asked
+        assert client.get(f"{base}/diff").status_code == 422
+        wrong = client.get(f"{base}/diff", params={"path": "a", "context": -1})
+        assert wrong.status_code == 422
 
     def test_get_native_tool_options(self):
         client = _client(_FakeService())
@@ -251,6 +271,15 @@ class TestVanishedCreature404s:
         svc = _FakeService(raise_on={"set_working_dir": KeyError("cid")})
         resp = _client(svc).put("/s/creatures/alice/working-dir", json={"path": "/x"})
         assert resp.status_code == 404
+
+    def test_changes_and_diff(self):
+        missing = KeyError("cid")
+        svc = _FakeService(
+            raise_on={"workspace_changes": missing, "workspace_diff": missing}
+        )
+        client = _client(svc)
+        assert client.get("/s/creatures/alice/changes").status_code == 404
+        assert client.get("/s/creatures/alice/diff?path=a").status_code == 404
 
     def test_get_native_tool_options(self):
         svc = _FakeService(raise_on={"native_tool_inventory": KeyError("cid")})

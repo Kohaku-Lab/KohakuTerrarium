@@ -44,6 +44,18 @@ def _provider_credentials(
     return credentials
 
 
+def key_provider_names() -> list[str]:
+    """Return the providers that are used with an API key."""
+    backends = load_backends()
+    by_login = {
+        name
+        for name, backend in backends.items()
+        if backend.backend_type == "grok-subscription"
+        or (backend.backend_type == "codex" and not backend.base_url)
+    }
+    return sorted(set(_provider_credentials(backends)) - by_login)
+
+
 def list_keys_payload() -> list[dict[str, Any]]:
     """Return the HTTP-facing API-key status for each configured provider."""
     masked = list_api_keys()

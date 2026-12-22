@@ -233,7 +233,7 @@ def _pick_focus(engine: Terrarium, graph_id: str) -> str:
     graph = engine.get_graph(graph_id)
     privileged: list[str] = []
     fallback: list[str] = []
-    for cid in sorted(graph.creature_ids):
+    for cid in graph.creature_ids:
         try:
             c = engine.get_creature(cid)
         except KeyError:

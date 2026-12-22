@@ -71,15 +71,17 @@ kt serve stop --timeout 30
 kt serve restart                # stop then start
 ```
 
-State files:
+State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server's data, not these):
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
-~/.kohakuterrarium/run/web.json   # url, host, port, started_at, git commit, version
+~/.kohakuterrarium/run/web.json   # process identity, url, host, port, started_at, git commit, version
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-`kt serve status` reports `stale` if the PID file exists but the process doesn't; remove with `rm ~/.kohakuterrarium/run/web.*` or let `kt serve start` clean it.
+`kt serve status` reports `stale` when these files are left over from a server that has ended, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
+
+The system may have given the old process id to another program by then. `kt serve` compares when the process was created and never ends a program that is not its server. When it cannot tell, `status` reports `unknown`, and `stop`, `start` and `restart` leave the process alone and print its id with the command that ends it.
 
 ### Dev daemon
 
@@ -95,7 +97,7 @@ Frontend HMR hits the daemon API, daemon outlives the terminal, you get both.
 - SSH session keeps disconnecting: work in `kt serve start` + reconnect with `ssh -L 8001:localhost:8001`.
 - Remote machine you don't always want to keep a terminal open on.
 - Long-lived monitoring agent that should never be killed by a lost terminal.
-- Multiple users connecting to the same instance (bind `--host 0.0.0.0`, but use a reverse proxy with auth; the API has no built-in auth).
+- Multiple users connecting to the same instance (turn a login on first, see [Authentication](authentication.md), then bind `--host 0.0.0.0`).
 
 ## The API itself
 
@@ -128,10 +130,11 @@ Records contain file names, line numbers, function names, thread names and durat
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.
-- **`kt serve status` says `stale`.** Stale PID file from a kill -9. Run `kt serve start` again (it cleans) or remove `~/.kohakuterrarium/run/web.*`.
+- **`kt serve status` says `stale`.** The server ended without cleaning up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
+- **`kt serve status` says `unknown`.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
 - **Two instances fighting for port 8001.** `kt web` auto-increments; `kt serve` fails if the configured port is taken. Use `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
-- **Can't reach daemon from another host.** You bound to `127.0.0.1`. Re-start with `--host 0.0.0.0` and front it with a proxy.
+- **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.
 - **`kt app` crashes immediately.** If `pywebview` is missing, reinstall/upgrade `kohakuterrarium`; otherwise fall back to `kt web`.
 
 ## See also
@@ -139,4 +142,4 @@ Records contain file names, line numbers, function names, thread names and durat
 - [Frontend Layout](frontend-layout.md): what panels and presets are available in the UI.
 - [Reference / HTTP API](../reference/http.md): REST + WebSocket endpoints.
 - [Reference / CLI](../reference/cli.md): `kt web`, `kt app`, `kt serve` flags.
-- [ROADMAP](../../ROADMAP.md): planned daemon-backed workflows.
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md): planned daemon-backed workflows.

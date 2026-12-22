@@ -144,7 +144,8 @@ except kt.errors.KTError as e:
 - `agent.add_tool(tool, origin=None)`：注册表 + 执行器 + 提示词一步到位；按 `tool_name` 幂等（重新加入会替换工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
 - `agent.set_tool_enabled(name, enabled) -> bool`：为此 agent 关闭或开启工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
 - `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后添加，也会触发插件的 `on_load`。
-- `agent.add_subagent(config)`：注册一个 `SubAgentConfig`。
+- `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一回合起即可调用。同名配置会被替换。
+- `agent.remove_subagent(name) -> bool`：移除一个子代理；运行中的任务会继续完成。返回该子代理先前是否已注册。
 - `agent.refresh_system_prompt()`：手动重算聚合提示词。
 
 其他运行时控制：
@@ -227,6 +228,7 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
   `result.status` 分支。
 - `timeout=` 会真正**中断**轮次（控制器循环被取消并收尾），
   不会丢下一个还在烧 token 的轮次不管。
+  等待有人能回答的问题的时间不计入。
 - `run_stream` 在迭代过程中绝不抛错：错误以
   `Activity(kind="processing_error")` 的形式出现，并体现在最后的
   `TurnEnded(result)` 里。
@@ -266,7 +268,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 生物 CRUD：
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io="config", strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路径 / `@pkg/...` 引用、`AgentConfig`、`CreatureConfig`，
     或一个预先构建好的 `Creature`（对预构建对象传构建期参数会抛错）。
   - `session`：持久化控制：传路径则在该文件创建存储；`True` 在默认
@@ -275,8 +277,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
     （autosession / 图已有的存储 / 无）。
   - `is_privileged`：授予 `group_*` 图变更工具
     （只升不降；不会撤销预构建生物已有的特权）。
-  - `llm` / `io` / `strict` / `tools` / `plugins`：与 `Agent.build`
-    的约定相同。
+  - `io`：路径或 `AgentConfig` 默认为 `"config"`（运行声明的输入与输出），
+    `CreatureConfig` 默认为 `"none"`，传 `io="config"` 才使用它声明的输入。
+  - `llm` / `strict` / `tools` / `plugins`：与 `Agent.build` 的约定相同。
   - `name`：生成时的显示名覆盖。
 - `await engine.remove_creature(creature)`：停止并移除；可能触发图的自动拆分。
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
@@ -301,7 +304,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 配方与恢复：
 
-- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None) -> GraphTopology`：
+- `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`：
+  `io` 取 `"config"`（每只生物声明的输入都会运行，读终端的除外）、
+  `"none"` 或 `"headless"`，含义同 `add_creature`。
   `session` 遵循 `add_creature` 的约定，但为整张图创建一个
   terrarium 类型的存储。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
@@ -710,5 +715,5 @@ await agent.stop()
 - 参考：[cli](cli.md)、[http](http.md)、
   [configuration](configuration.md)、[builtins](builtins.md)、
   [plugin-hooks](plugin-hooks.md)。
-- 可运行脚本：[`examples/code/`](../../../examples/code/)：
+- 可运行脚本：[`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：
   `batch_grading.py` 是批处理的范式示例。

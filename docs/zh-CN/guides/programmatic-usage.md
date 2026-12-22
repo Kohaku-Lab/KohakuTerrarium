@@ -66,7 +66,7 @@ async def main():
 asyncio.run(main())
 ```
 
-（完整脚本：[`examples/code/programmatic_chat.py`](../../../examples/code/programmatic_chat.py)。）
+（完整脚本：[`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py)。）
 
 `Agent.build` 接受配置文件夹路径、`@pkg/...` 包引用，或已加载的
 `AgentConfig`。它返回的 Agent **尚未启动**：`await agent.start()`
@@ -150,7 +150,8 @@ agent.add_subagent(subagent_cfg)
 
 `io=` 决定配置里的 I/O 启动多少：`"config"`（按声明）、`"none"`
 （禁用输入）、`"headless"`（禁用输入且静音默认输出，批处理默认值，
-这样 N 个并发 Agent 不会在控制台里交错刷屏）。
+这样 N 个并发 Agent 不会在控制台里交错刷屏）。在 recipe 里，`"config"`
+不启动读终端的输入。
 
 ## 引擎：`Terrarium`
 
@@ -160,7 +161,7 @@ agent.add_subagent(subagent_cfg)
 ### 批处理的范式写法
 
 一个共享引擎，每个工作文件夹一个生物，各有自己的 `pwd` 和会话文件
-（[`examples/code/batch_grading.py`](../../../examples/code/batch_grading.py)）：
+（[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)）：
 
 ```python
 import asyncio
@@ -222,7 +223,7 @@ async with Terrarium() as engine:
     # d.delta_kind == "split": two graphs again, history copied to each
 ```
 
-（完整脚本：[`examples/code/terrarium_hotplug.py`](../../../examples/code/terrarium_hotplug.py)。）
+（完整脚本：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。）
 
 引擎为图的活动状态提供公开访问器，不需要去抠私有 dict：
 
@@ -348,5 +349,5 @@ await agent.stop()
 - [会话](sessions.md)：持久化、恢复、`SessionReader`。
 - [包](packages.md)：`@pkg/...` 引用与 `packages.ensure`。
 - [参考 / Python API](../reference/python.md)：精确签名。
-- [`examples/code/`](../../../examples/code/)：各个模式的可运行脚本
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：各个模式的可运行脚本
   （`batch_grading.py` 是批处理任务的范例）。

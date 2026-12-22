@@ -74,7 +74,11 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from tests.helpers import real_config_guard, resume_shadow  # noqa: E402
+from tests.helpers import (  # noqa: E402
+    real_config_guard,
+    resume_shadow,
+    windows_runs,
+)
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", ""}
@@ -115,7 +119,7 @@ def _network_audit(event, args):
 
 sys.addaudithook(_network_audit)
 
-_REAL_CONFIG_SNAPSHOT: dict[str, str | None] | None = None
+_REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -287,6 +291,7 @@ def pytest_configure(config):
     suite still runs.  The pyproject default stays at ``thread`` so
     nothing changes for explicit ``--timeout-method`` overrides.
     """
+    windows_runs.install(config)
     if sys.platform != "win32":
         try:
             config.option.timeout_method = "signal"
@@ -340,6 +345,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # ``KT_CONFIG_DIR`` could itself point at the real config and
     # bypass the autouse intent.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
+    monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield
@@ -381,17 +387,12 @@ def _isolated_home(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_real_provider_login(monkeypatch):
-    """Make a test fail loudly instead of opening a real provider login.
-
-    A provider built without credentials falls back to the browser OAuth flow.
-    A test that exercises that path replaces ``oauth_login`` itself.
-    """
+    """Make a test fail loudly instead of opening a real provider login."""
 
     async def _refuse(*args, **kwargs):
         raise AssertionError("a test tried to start a real provider login")
 
     monkeypatch.setattr("kohakuterrarium.llm.codex.auth.oauth_login", _refuse)
-    monkeypatch.setattr("kohakuterrarium.llm.codex.provider.oauth_login", _refuse)
 
 
 @pytest.fixture(autouse=True)

@@ -14,8 +14,12 @@ Renders a structured panel and, when it has buttons, waits for the click.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | title | string | yes | Card heading |
+| subtitle | string | no | Smaller line under the title |
+| icon | string | no | Emoji before the title |
+| accent | string | no | `primary`, `info`, `success`, `warning`, `danger` or `neutral` |
 | body | string | no | Markdown body |
 | fields | array | no | `{label, value}` pairs |
+| footer | string | no | Small closing line |
 | actions | array | no | `{id, label, style?, url?}` buttons |
 | wait_for_reply | boolean | no | Defaults true when non-link actions exist |
 | timeout_s | number | no | Bound the wait |

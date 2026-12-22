@@ -17,6 +17,7 @@ import uvicorn
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
@@ -191,7 +192,9 @@ def start_uvicorn_with_port_fallback(
     ) from last_exc
 
 
-def _publish_actual_port(state_path: str | None, host: str, port: int) -> None:
+def _publish_actual_port(
+    state_path: str | None, host: str, port: int, notes: list[str] | None = None
+) -> None:
     """Publish the verified server address to an existing daemon state file.
 
     Direct invocations without a state path and missing state files are ignored.
@@ -207,12 +210,51 @@ def _publish_actual_port(state_path: str | None, host: str, port: int) -> None:
         if not isinstance(data, dict):
             return
         data["port"] = port
-        data["url"] = f"http://{host}:{port}"
+        data["url"] = _probe_url(host, port)
+        data["notes"] = notes or []
         data["bound"] = True
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
     except Exception:
         pass
+
+
+def _lan_address() -> str | None:
+    """Return the address other machines on this network reach this one at."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            # Connecting a datagram socket picks the outgoing interface; nothing is sent.
+            sock.connect(("192.0.2.1", 9))
+            address = sock.getsockname()[0]
+        except OSError:
+            return None
+    return None if address.startswith(("127.", "0.")) else address
+
+
+def _address_lines(host: str, port: int, protected: bool) -> list[str]:
+    """Return the URL of a server bound to ``host``, then notes on who can reach it."""
+    lines = [_probe_url(host, port)]
+    if host in ("127.0.0.1", "localhost", "::1"):
+        return lines
+    if host in ("", "0.0.0.0", "::"):
+        address = _lan_address()
+        if address:
+            lines.append(f"from other devices: http://{address}:{port}")
+    if not protected:
+        lines.append(
+            "WARNING: no login is set. Anyone who can reach this address can run "
+            "commands on this computer. See the authentication guide, or use "
+            "--host 127.0.0.1."
+        )
+    return lines
+
+
+def server_address_lines(app, host: str, port: int) -> list[str]:
+    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it."""
+    auth = app.state.auth_config
+    return _address_lines(
+        host, port, auth.host_token_enabled or auth.multi_user == "required"
+    )
 
 
 def run_web_server(
@@ -242,6 +284,7 @@ def run_web_server(
     # Daemon stderr is the user-facing service log, so mirror framework logs
     # there alongside uvicorn output. Reconfiguration is idempotent.
     enable_stderr_logging(log_level)
+    tune_server_interpreter()
     static_dir = None if dev else WEB_DIST_DIR
 
     if not dev and not (static_dir and static_dir.is_dir()):
@@ -294,16 +337,20 @@ def run_web_server(
         logger.error("Port allocation failed", error=str(e))
         sys.exit(1)
 
-    _publish_actual_port(state_path, host, port)
+    url, *notes = server_address_lines(app, host, port)
+    _publish_actual_port(state_path, host, port, notes)
 
     if dev:
-        print(f"API-only mode on http://{host}:{port}")
+        print(f"API-only mode on {url}")
         print(
             "Start vite dev server separately: "
             "npm run dev --prefix src/kohakuterrarium-frontend"
         )
     else:
-        print(f"KohakuTerrarium web UI: http://{host}:{port}")
+        print(f"KohakuTerrarium web UI: {url}")
+
+    for note in notes:
+        print(f"  {note}")
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
     announce_host_api(port)

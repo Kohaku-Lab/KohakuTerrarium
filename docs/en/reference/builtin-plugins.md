@@ -267,7 +267,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 |---|---|---|---|
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
-| `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on wall-clock seconds. |
+| `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 | `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |
 | `inject_alert` | bool | true | Inject a soft-limit alert into the next system / user message when the soft threshold is crossed. |
 
@@ -412,7 +412,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/compact/auto.py`.
 
 This plugin has no plugin-specific options. Configure its host manager through
 the [`compact:` block](configuration.md#compact); see the
-[sub-agent guide](../guides/sub-agents.md#auto-compaction-for-sub-agents) for the inline
+[sub-agent guide](../guides/sub-agents.md#parent-budgets-and-compaction) for the inline
 sub-agent form.
 
 ### Behaviour

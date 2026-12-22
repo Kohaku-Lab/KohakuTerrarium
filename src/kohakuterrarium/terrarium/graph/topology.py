@@ -11,6 +11,8 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
+from kohakuterrarium.utils.ordered_set import OrderedSet
+
 
 @dataclass(frozen=True)
 class ChannelInfo:
@@ -45,11 +47,11 @@ class GraphTopology:
 
     Pure data — no live agent references. ``creature_ids`` are opaque
     strings the engine assigns; they are unique across the whole engine,
-    not just this graph.
+    not just this graph, and stay in the order they joined the graph.
     """
 
     graph_id: str
-    creature_ids: set[str] = field(default_factory=set)
+    creature_ids: OrderedSet[str] = field(default_factory=OrderedSet)
     channels: dict[str, ChannelInfo] = field(default_factory=dict)
     # creature_id -> set of channel names they listen to
     listen_edges: dict[str, set[str]] = field(default_factory=dict)
@@ -61,6 +63,10 @@ class GraphTopology:
     member_groups: dict[str, str] = field(default_factory=dict)
     # Population cap for runtime spawning; 0 means unbounded.
     max_creatures: int = 0
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.creature_ids, OrderedSet):
+            self.creature_ids = OrderedSet(self.creature_ids)
 
     def has_creature(self, creature_id: str) -> bool:
         return creature_id in self.creature_ids
@@ -80,6 +86,8 @@ class TopologyState:
     graphs: dict[str, GraphTopology] = field(default_factory=dict)
     # creature_id -> graph_id
     creature_to_graph: dict[str, str] = field(default_factory=dict)
+    # Ids the next split gives its new graphs, before minting any.
+    reserved_graph_ids: list[str] = field(default_factory=list)
 
     def graph_of(self, creature_id: str) -> GraphTopology:
         gid = self.creature_to_graph.get(creature_id)
@@ -119,7 +127,7 @@ class TopologyDelta:
     old_graph_ids: list[str] = field(default_factory=list)
     new_graph_ids: list[str] = field(default_factory=list)
     affected_creatures: set[str] = field(default_factory=set)
-    old_creature_ids_by_graph: dict[str, set[str]] = field(default_factory=dict)
+    old_creature_ids_by_graph: dict[str, OrderedSet[str]] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -420,8 +428,8 @@ def disconnect(
 # ---------------------------------------------------------------------------
 
 
-def find_components(g: GraphTopology) -> list[set[str]]:
-    """Return the connected components of a graph as creature-id sets.
+def find_components(g: GraphTopology) -> list[OrderedSet[str]]:
+    """Return the connected components of a graph, members in graph order.
 
     Two creatures are connected when they share at least one channel
     (either side listening or sending), one is the other's parent, or
@@ -459,7 +467,7 @@ def find_components(g: GraphTopology) -> list[set[str]]:
                 ch2c[ch].add(cid)
 
     visited: set[str] = set()
-    components: list[set[str]] = []
+    components: list[OrderedSet[str]] = []
     for start in g.creature_ids:
         if start in visited:
             continue
@@ -475,7 +483,7 @@ def find_components(g: GraphTopology) -> list[set[str]]:
                 for nxt in ch2c.get(ch, ()):
                     if nxt not in visited:
                         q.append(nxt)
-        components.append(comp)
+        components.append(OrderedSet(c for c in g.creature_ids if c in comp))
     return components
 
 
@@ -497,6 +505,7 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
     """Merge graph ``b`` into graph ``a``.  Channel names must not
     collide between the two graphs (an engine-level invariant —
     callers prefix channel names with creature ids when in doubt).
+    ``b``'s creatures come after ``a``'s, each side in its own order.
     """
     ga = state.graphs[a]
     gb = state.graphs[b]
@@ -559,7 +568,7 @@ def _normalize_components(
     new_ids: list[str] = [original_id]
 
     # rewrite original graph to keep only the largest component
-    g.creature_ids = set(keep)
+    g.creature_ids = keep
     g.listen_edges = {cid: set(old_listen.get(cid, ())) for cid in keep}
     g.send_edges = {cid: set(old_send.get(cid, ())) for cid in keep}
     g.parent_links = {c: p for c, p in old_links.items() if c in keep}
@@ -569,14 +578,15 @@ def _normalize_components(
 
     # spawn new graphs for the other components
     for comp in components[1:]:
-        new_id = new_graph_id()
+        reserved = state.reserved_graph_ids
+        new_id = reserved.pop(0) if reserved else new_graph_id()
         comp_listen = {cid: set(old_listen.get(cid, ())) for cid in comp}
         comp_send = {cid: set(old_send.get(cid, ())) for cid in comp}
         comp_used = _channels_used_by(comp, comp_listen, comp_send)
         comp_channels = {n: info for n, info in old_channels.items() if n in comp_used}
         new_g = GraphTopology(
             graph_id=new_id,
-            creature_ids=set(comp),
+            creature_ids=comp,
             channels=comp_channels,
             listen_edges=comp_listen,
             send_edges=comp_send,
@@ -601,7 +611,7 @@ def _normalize_components(
 
 
 def _channels_used_by(
-    creatures: set[str],
+    creatures: OrderedSet[str],
     listen: dict[str, set[str]],
     send: dict[str, set[str]],
 ) -> set[str]:

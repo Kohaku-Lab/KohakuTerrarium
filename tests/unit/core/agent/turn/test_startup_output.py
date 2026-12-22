@@ -262,7 +262,6 @@ async def test_background_subagent_dispatched_by_startup_stays_startup_output(
     seen = len(await probe.events())
     probe.drain_frames()
     probe.llm.replies["BOOT"] = "[/explore]survey it[explore/]"
-    probe.llm.replies["[Tool batch completed]"] = "subagent follow-up"
     await probe.boot()
     await wait_until(lambda: "explored:done" in str(probe.llm.call_log[-1]))
     await probe.quiet()
@@ -272,7 +271,8 @@ async def test_background_subagent_dispatched_by_startup_stays_startup_output(
     }
     assert {e.get("turn_index") for e in woken} == {None, 0}
     assert {e.get("branch_id") for e in woken} == {None}
-    assert (None, None, "subagent follow-up") in await probe.texts()
+    turn, branch, follow_up = (await probe.texts())[-1]
+    assert (turn, branch) == (None, None) and follow_up.startswith("<[Tool")
 
 
 async def test_startup_job_outliving_the_next_user_turn_reports_to_it(make_probe):

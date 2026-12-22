@@ -66,7 +66,7 @@ async def main():
 asyncio.run(main())
 ```
 
-(完整腳本：[`examples/code/programmatic_chat.py`](../../../examples/code/programmatic_chat.py)。)
+(完整腳本：[`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py)。)
 
 `Agent.build` 接受設定資料夾路徑、`@pkg/...` 套件參照，或一個
 已載入的 `AgentConfig`。它回傳的 agent **尚未啟動**：
@@ -153,6 +153,7 @@ agent.add_subagent(subagent_cfg)
 `io=` 決定設定裡的 I/O 啟動多少：`"config"` (依宣告)、
 `"none"` (停用輸入)、`"headless"` (停用輸入且靜音預設輸出；
 批次任務的預設，N 個並行 agent 才不會在你的 console 上交錯輸出)。
+在 recipe 裡，`"config"` 不啟動讀終端機的輸入。
 
 ## 引擎：`Terrarium`
 
@@ -164,7 +165,7 @@ agent.add_subagent(subagent_cfg)
 
 一個共用引擎、每個工作資料夾一隻生物，各自有自己的
 `pwd` 和 session 檔
-([`examples/code/batch_grading.py`](../../../examples/code/batch_grading.py))：
+([`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py))：
 
 ```python
 import asyncio
@@ -228,7 +229,7 @@ async with Terrarium() as engine:
     # d.delta_kind == "split"：又變回兩張圖，歷史各複製一份
 ```
 
-(完整腳本：[`examples/code/terrarium_hotplug.py`](../../../examples/code/terrarium_hotplug.py)。)
+(完整腳本：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。)
 
 引擎為圖的即時狀態提供公開存取器，不用去戳私有 dict：
 
@@ -355,5 +356,5 @@ await agent.stop()
 - [工作階段](sessions.md)：持久化、恢復、`SessionReader`。
 - [套件](packages.md)：`@pkg/...` 參照與 `packages.ensure`。
 - [參考 / Python API](../reference/python.md)：精確簽名。
-- [`examples/code/`](../../../examples/code/)：每種模式的可執行
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：每種模式的可執行
   腳本 (`batch_grading.py` 是批次任務的標準範例)。

@@ -270,7 +270,7 @@ framework doesn't pick.
 
 For the full set of improvements we're exploring (UI surfacing of
 wiring events, conditional wiring, content modes, wiring hot-plug), see
-[the ROADMAP](../../../ROADMAP.md).
+[the ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
 ## Don't be bounded
 
@@ -290,4 +290,4 @@ across different runs; terrariums do not taint creatures.
 - [impl-notes / graph and sessions](../impl-notes/graph-and-sessions.md):
   how merge / split bookkeeping is implemented.
 - [Channel](../modules/channel.md): the primitive terrariums are made of.
-- [ROADMAP](../../../ROADMAP.md): where terrariums are going.
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md): where terrariums are going.

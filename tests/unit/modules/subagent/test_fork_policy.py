@@ -1,5 +1,6 @@
 """Every sub-agent keeps the parent's policy without sharing its plugin lifecycle."""
 
+import logging
 import asyncio
 from types import SimpleNamespace
 
@@ -480,3 +481,24 @@ async def test_interactive_child_obeys_the_parents_policy(tmp_path):
         await manager.stop_all_interactive()
     assert not target.exists()
     assert "sub-agent talker" in router.events[0].payload["prompt"]
+
+
+@pytest.mark.asyncio
+async def test_permgate_without_an_output_says_once_that_it_refuses(caplog):
+    child = SimpleNamespace(controller=object())
+    with_output = SimpleNamespace(output_router=ReplyRouter("deny"))
+    logger = logging.getLogger("kohakuterrarium")
+    logger.addHandler(caplog.handler)
+    try:
+        await PermGatePlugin().on_load(PluginContext(_host_agent=with_output))
+        assert caplog.records == []
+        gate = PermGatePlugin()
+        await gate.on_load(PluginContext(agent_name="worker", _host_agent=child))
+        for _ in range(2):
+            with pytest.raises(PluginBlockError):
+                await gate.pre_tool_execute({}, tool_name="read")
+    finally:
+        logger.removeHandler(caplog.handler)
+    (warning,) = caplog.records
+    assert warning.levelno == logging.WARNING
+    assert "set it on the parent" in warning.getMessage()

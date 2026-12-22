@@ -9,6 +9,7 @@ from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.modules.subagent.side import SideConversationMixin, side_title
+from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
 from kohakuterrarium.core.jobs.job import generate_job_id
 from kohakuterrarium.core.loader import ModuleLoader
@@ -99,7 +100,11 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         return None
 
     def register(self, config: SubAgentConfig) -> None:
-        """Register a config, warning about tools that may be added later."""
+        """Make a sub-agent spawnable here and callable by the parent's model.
+
+        A config of the same name is replaced. Tools the parent lacks are
+        warned about, since they may be added later.
+        """
         missing_tools = [
             t for t in config.tools if self.parent_registry.get_tool(t) is None
         ]
@@ -111,11 +116,17 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
             )
 
         self._configs[config.name] = config
+        self.parent_registry.register_subagent(config.name, config)
         logger.debug(
             "Registered sub-agent",
             subagent_name=config.name,
             tools=config.tools,
         )
+
+    def unregister(self, name: str) -> bool:
+        """Withdraw a sub-agent; running jobs finish. Report whether it was there."""
+        self.parent_registry.unregister_subagent(name)
+        return self._configs.pop(name, None) is not None
 
     def get_config(self, name: str) -> SubAgentConfig | None:
         """Get sub-agent config by name."""
@@ -366,6 +377,7 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
     ) -> SubAgentResult:
         """Run sub-agent and update status."""
         try:
+            await commit_records(self._session_store)
             result = await job.run(task)
             # Result-site hooks may transform output without mutating shared job methods.
             pm = (

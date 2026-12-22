@@ -38,7 +38,7 @@ async def add_creature(
     start: bool = True,
     is_privileged: bool = False,
     parent_creature_id: str | None = None,
-    io: str = "config",
+    io: str | None = None,
     strict: bool = True,
     session: bool | str | Path | SessionStore | None = None,
     name: str | None = None,
@@ -115,6 +115,7 @@ async def add_creature(
     _channels.bind_creature_to_environment(creature, graph_env)
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    _share_attendance(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     if register_basic is not None:
@@ -131,25 +132,36 @@ async def add_creature(
             graph_id=gid,
         )
     )
+    minted = None
     try:
+        minted = await _autosession.mint_for_new_creature(
+            engine, creature, config=config, session=session
+        )
+        if engine._creatures.get(creature.creature_id) is not creature:
+            raise KeyError(f"creature {creature.creature_id!r} was removed")
         if start:
             await creature.start()
+        minted, opened = None, minted
         await _autosession.attach_for_new_creature(
-            engine, creature, config=config, session=session
+            engine, creature, session=session, minted=opened
         )
         if start:
             engine._emit(
                 EngineEvent(
                     kind=EventKind.CREATURE_STARTED,
                     creature_id=creature.creature_id,
-                    graph_id=gid,
+                    graph_id=creature.graph_id,
                 )
             )
             if engine._drive_runtime is not None:
                 engine._drive_runtime.schedule_reconcile(creature)
-        await _checkpoint.checkpoint(engine, gid)
+        await _checkpoint.checkpoint(engine, creature.graph_id)
         return creature
     except BaseException:
+        if minted is not None:
+            await minted.discard()
+        if engine._creatures.get(creature.creature_id) is not creature:
+            raise
         cleanup = asyncio.create_task(engine.remove_creature(creature.creature_id))
         try:
             await asyncio.shield(cleanup)
@@ -159,6 +171,22 @@ async def add_creature(
         raise
 
 
+def _share_attendance(engine: "Terrarium", creature: Creature) -> None:
+    """A creature that joins a graph a person watches is watched too."""
+    router = getattr(creature.agent, "output_router", None)
+    if router is None:
+        return
+    for member_id in engine._topology.graphs[creature.graph_id].creature_ids:
+        member = engine._creatures.get(member_id)
+        if getattr(
+            getattr(getattr(member, "agent", None), "output_router", None),
+            "attended",
+            False,
+        ):
+            router.note_answer()
+            return
+
+
 def _prepare_creature(
     engine: "Terrarium",
     config: CreatureBuildInput | Creature,
@@ -166,7 +194,7 @@ def _prepare_creature(
     creature_id: str | None,
     llm: Any,
     pwd: str | None,
-    io: str,
+    io: str | None,
     strict: bool,
     name: str | None,
     tools: list[Any] | None,

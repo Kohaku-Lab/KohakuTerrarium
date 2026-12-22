@@ -1,7 +1,7 @@
 """Event identity, counters, buffering and subscription for ``SessionStore``."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
@@ -16,6 +16,8 @@ from kohakuterrarium.session.store.records.resume_point import appended_to_point
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+HOOK_TIMING = "plugin_hook_timing"
 
 
 class EventAppendMixin:
@@ -60,6 +62,8 @@ class EventAppendMixin:
         self._event_keys = EventKeyIndex()
         self._branch_maxima = BranchIndex()
         self._event_seq: dict[str, int] = {}
+        # Per namespace, the sequence after its last event other than hook timing.
+        self._content_seq: dict[str, int] = {}
         # ``None`` until a read-only store is first asked for its maximum.
         self._global_event_id: int | None = 0
         # Subscribers observe events once they are buffered for persistence.
@@ -82,10 +86,20 @@ class EventAppendMixin:
         if self._global_event_id is None and not self._readonly:
             self._global_event_id = scan_max_event_id(self.events)
 
-    def _next_event_seq(self, agent: str) -> int:
+    def event_sequence(self, agent: str) -> int:
+        """The sequence number the agent's next event gets."""
+        return self._event_seq.get(agent, 0)
+
+    def content_sequence(self, agent: str) -> int:
+        """Moves with every event this store appends for the agent but hook timing."""
+        return self._content_seq.get(agent, 0)
+
+    def _next_event_seq(self, agent: str, event_type: str) -> int:
         """Get and increment the event sequence counter for an agent."""
         seq = self._event_seq.get(agent, 0)
         self._event_seq[agent] = seq + 1
+        if event_type != HOOK_TIMING:
+            self._content_seq[agent] = seq + 1
         return seq
 
     @property
@@ -145,6 +159,54 @@ class EventAppendMixin:
         self._flush.appended()
         return key, event_id
 
+    def append_events(
+        self,
+        agent: str,
+        rows: Sequence[dict],
+        *,
+        translate: Callable[[dict], dict] = dict,
+        placed: Callable[[dict, int], None] | None = None,
+    ) -> int:
+        """Append events recorded in another log as one commit. Returns the count.
+
+        Each row keeps its fields and gets a new ``event_id``. ``translate``
+        returns the copy to store, and ``placed(row, event_id)`` is called
+        before the next row is translated, so later rows can refer to it.
+        """
+        if self._flush is None:
+            raise PermissionError(f"Session store is read-only: {self._path}")
+        written: list[tuple[str, dict]] = []
+        with self._flush.lock:
+            first = max(self.global_max_event_id, self._id_floor)
+            self._reserve_through(first + len(rows))
+            for row in rows:
+                data = translate(row)
+                data.pop("event_id", None)
+                key, event_id = self._buffer_event(
+                    agent,
+                    data.pop("type", "event"),
+                    data,
+                    turn_index=data.get("turn_index"),
+                    spawned_in_turn=None,
+                    branch_id=None,
+                    parent_branch_path=None,
+                )
+                written.append((key, data))
+                if placed is not None:
+                    placed(row, event_id)
+            self._flush.flush()
+        for key, data in written:
+            self.publish_event(key, data)
+        return len(written)
+
+    def event_ends(self) -> dict[str, int]:
+        """Commit buffered rows; return each namespace's next sequence number."""
+        if self._flush is None:
+            return dict(self._event_seq)
+        with self._flush.lock:
+            self._flush.flush()
+            return dict(self._event_seq)
+
     def publish_event(self, key: str, data: dict) -> None:
         """Notify subscribers of an event already written to the store."""
         for cb in tuple(self._event_subscribers):
@@ -156,7 +218,7 @@ class EventAppendMixin:
     def prepare_workspace_move(self, agent: str, data: dict) -> tuple[str, dict]:
         """Allocate a workspace history event without writing or publishing it."""
         with self._flush.lock:
-            seq = self._next_event_seq(agent)
+            seq = self._next_event_seq(agent, "workspace_moved")
             event_id = self._next_global_event_id()
             self._reserve_through(event_id)
             return f"{agent}:e{seq:06d}", {
@@ -185,7 +247,7 @@ class EventAppendMixin:
         parent_branch_path: list[tuple[int, int]] | None,
     ) -> tuple[str, int]:
         """Assign the key and id, then buffer the event row and its FTS row."""
-        seq = self._next_event_seq(agent)
+        seq = self._next_event_seq(agent, event_type)
         key = f"{agent}:e{seq:06d}"
         # Mirrors preserve source event identifiers for consistent cross-node cursors.
         preset_eid = data.get("event_id")

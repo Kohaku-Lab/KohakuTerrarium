@@ -1,5 +1,9 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.events.read`."""
 
+import pytest
+
+import kohakuterrarium.session.store.events.paths as paths_module
+import kohakuterrarium.session.store.events.read as read_module
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -56,3 +60,46 @@ def test_each_read_gets_its_own_shared_lists(tmp_path):
         assert first[0]["parent_branch_path"] is not second[0]["parent_branch_path"]
     finally:
         store.close()
+
+
+def test_a_run_of_events_with_one_path_freezes_it_once(tmp_path, monkeypatch):
+    long = [(turn, 1) for turn in range(1, 200)]
+    store = _reopened(tmp_path, [long] * 60 + [long[:3]] * 60)
+    frozen = []
+    original = paths_module.freeze_path
+
+    def counting(value):
+        frozen.append(len(value))
+        return original(value)
+
+    monkeypatch.setattr(paths_module, "freeze_path", counting)
+    monkeypatch.setattr(read_module, "freeze_path", counting)
+    try:
+        rows = store.get_event_fields("alice", ("content", "parent_branch_path"))
+        assert [row["content"] for row in rows] == [f"t{i}" for i in range(1, 121)]
+        assert rows[0]["parent_branch_path"] is rows[59]["parent_branch_path"]
+        assert rows[0]["parent_branch_path"] == tuple(long)
+        assert rows[60]["parent_branch_path"] == tuple(long[:3])
+        # One read hands a path over in a few chunks, never once per event.
+        assert len(frozen) <= 12
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        [],
+        [[1, 1], [2, 1]],
+        [[1, [2, 3]], 4],
+        [[], [1]],
+        [1, "a", None],
+        [[1, 1], (2, 1)],
+        [[{"a": 1}]],
+    ],
+)
+def test_freeze_path_turns_every_nested_list_into_a_tuple(value):
+    def frozen(item):
+        return tuple(frozen(x) for x in item) if isinstance(item, list) else item
+
+    assert paths_module.freeze_path(value) == frozen(value)

@@ -27,7 +27,10 @@ from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
 )
-from kohakuterrarium.session.store.records.snapshot import load_branch_snapshot
+from kohakuterrarium.session.store.records.snapshot import (
+    load_branch_snapshot,
+    records_checkpoints,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -68,7 +71,7 @@ def stage_resume_compact_state(
     try:
         if prepared is not None:
             compact = prepared["compact_state"]
-        elif f"{namespace}:branch_snapshots" in store.state:
+        elif records_checkpoints(store, namespace):
             matched = _matching_compact_snapshot(agent, store, namespace)
             compact = (
                 matched["compact_state"]
@@ -102,6 +105,25 @@ def stage_resume_compact_state(
     manager = getattr(agent, "compact_manager", None)
     if manager is not None:
         restore_resume_compact_state(manager, store, namespace)
+
+
+def stage_live_compact_state(agent: Any, store: Any, namespace: str) -> None:
+    """Keep the running manager's compact state when its store is replaced."""
+    manager = getattr(agent, "compact_manager", None)
+    conversation = getattr(getattr(agent, "controller", None), "conversation", None)
+    if manager is None or conversation is None:
+        return
+    agent._resume_compact_state = _ResumeCompactState(
+        ref(store),
+        namespace,
+        ref(conversation),
+        live_branch_path(agent),
+        load_persisted_branch_view(store, namespace),
+        getattr(agent, "_context_cutoff_event_id", 0),
+        manager._compact_count,
+        manager._last_compact_time,
+        ref(manager),
+    )
 
 
 def restore_resume_compact_state(
@@ -222,7 +244,7 @@ def restore_compact_state_from_session(
     if state is None:
         return
     try:
-        if f"{agent_name}:branch_snapshots" in state:
+        if records_checkpoints(session_store, agent_name):
             agent = manager._agent
             record = _matching_compact_snapshot(agent, session_store, agent_name)
             if record is None:

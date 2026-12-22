@@ -1,0 +1,407 @@
+"""An ordinary user cannot name the host's own data in any request.
+
+``TestHostPaths`` pins what counts as the same place on disk. ``TestEveryRoute``
+walks the routes ``create_app`` mounts and puts another user's folder into each
+parameter, so a new route that takes a path is covered as soon as it exists.
+"""
+
+import ctypes
+import os
+import re
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import fastapi.routing
+import pytest
+from fastapi import FastAPI, HTTPException, WebSocket, params
+from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.host_paths import (
+    _PATH_KEY_RE,
+    PROSE_KEYS,
+    HostPathMiddleware,
+    HostPaths,
+)
+from kohakuterrarium.api.auth.tokens import create_token
+from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.ws.files import _AllowedChanges
+from kohakuterrarium.packages import locations
+
+from tests.helpers.one_loop_client import one_loop_client
+
+ROUNDS = 4
+PASSED = 418
+WINDOWS = os.name == "nt"
+ANN, BEN = 1, 2
+
+
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    """A config folder with two users in it, next to an ordinary project."""
+    root = tmp_path / "host" / "config long name"
+    for folder in (
+        "users/1/sessions",
+        "users/2/sessions/s.artifacts",
+        "sessions",
+        "packages/pack/creatures",
+        "project/creatures",
+        "work/thing",
+    ):
+        (root / folder).mkdir(parents=True)
+    for file in ("config.toml", "api_keys.yaml", "users/2/sessions/s.kohakutr.v2"):
+        (root / file).write_text("secret", encoding="utf-8")
+    (tmp_path / "code").mkdir()
+    monkeypatch.setenv("KT_CONFIG_DIR", str(root))
+    monkeypatch.delenv("KT_AUTH_DB", raising=False)
+    monkeypatch.delenv("KT_SESSION_DIR", raising=False)
+    monkeypatch.setattr(locations, "PACKAGES_DIR", root / "packages")
+    monkeypatch.chdir(tmp_path)
+    _reset_migration_state_for_tests()
+    ensure_migrated()
+    with connection() as conn:
+        create_user(conn, "ann", "x", bcrypt_rounds=ROUNDS)
+        create_user(conn, "ben", "x", bcrypt_rounds=ROUNDS)
+        create_user(conn, "boss", "x", role="admin", bcrypt_rounds=ROUNDS)
+    yield SimpleNamespace(root=root, ben=root / "users" / "2", outside=tmp_path)
+    set_service(None)
+    _reset_migration_state_for_tests()
+
+
+def _short(path: Path) -> str:
+    buffer = ctypes.create_unicode_buffer(600)
+    ctypes.windll.kernel32.GetShortPathNameW(str(path), buffer, 600)
+    return buffer.value
+
+
+def _volume(path: Path) -> str:
+    buffer = ctypes.create_unicode_buffer(100)
+    ctypes.windll.kernel32.GetVolumeNameForVolumeMountPointW(path.anchor, buffer, 100)
+    return buffer.value + str(path)[len(path.anchor) :]
+
+
+def _junction(path: Path) -> str:
+    link = path.parents[3] / "junction"
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(path)], check=True)
+    return str(link)
+
+
+def _symlink(path: Path) -> str:
+    link = path.parents[3] / "symlink"
+    try:
+        link.symlink_to(path, target_is_directory=True)
+    except OSError:
+        pytest.skip("this account may not make symlinks")
+    return str(link)
+
+
+def _share(path: Path, host="localhost") -> str:
+    share = f"\\\\{host}\\{path.drive[0]}$\\{str(path)[3:]}"
+    if not os.path.exists(share):
+        pytest.skip("the drive has no administrative share")
+    return share
+
+
+FORMS = {
+    "plain": str,
+    "dots": lambda p: str(p / ".." / "2"),
+    "missing dots": lambda p: str(p.parent / "nobody" / ".." / "2"),
+    "trailing separator": lambda p: str(p) + os.sep,
+    "file url": lambda p: p.as_uri(),
+    "symlink": _symlink,
+}
+WINDOWS_FORMS = {
+    "upper case": lambda p: str(p).upper(),
+    "forward slashes": lambda p: p.as_posix(),
+    "short name": _short,
+    "junction": _junction,
+    "extended": lambda p: "\\\\?\\" + str(p),
+    "device": lambda p: "\\\\.\\" + str(p),
+    "volume": _volume,
+    "share": _share,
+    "share by address": lambda p: _share(p, "127.0.0.1"),
+    "extended share": lambda p: "\\\\?\\UNC" + _share(p)[1:],
+    "directory stream": lambda p: str(p) + "::$INDEX_ALLOCATION",
+    "trailing dot": lambda p: str(p) + ".",
+    "drive relative": lambda p: p.drive + os.path.relpath(p),
+}
+
+
+class TestHostPaths:
+    @pytest.mark.parametrize("form", FORMS | (WINDOWS_FORMS if WINDOWS else {}))
+    def test_every_spelling_of_another_users_folder_is_refused(self, host, form):
+        spelled = (FORMS | WINDOWS_FORMS)[form](host.ben)
+        paths = HostPaths(ANN)
+        assert paths.refuses(spelled)
+        # A file that does not exist yet has no identity of its own.
+        assert paths.refuses(f"{spelled}/new/file.txt", "write")
+        assert paths.names_refused_path({"pwd": spelled})
+        assert not HostPaths(BEN).refuses(spelled)
+
+    def test_the_rest_of_the_config_folder(self, host):
+        paths = HostPaths(ANN)
+        for name in (
+            "",
+            "config.toml",
+            "auth.db",
+            "api_keys.yaml",
+            "sessions",
+            "users",
+        ):
+            assert paths.refuses(host.root / name), name
+        for name in ("users/1", "users/1/sessions/x", "project/creatures/a", "work/b"):
+            assert not paths.refuses(host.root / name, "write"), name
+        package = host.root / "packages" / "pack"
+        assert not paths.refuses(package)
+        assert paths.refuses(package, "write") and paths.refuses(package, "whole")
+        assert HostPaths(None).refuses(host.root / "users" / "1")
+        assert not HostPaths(everything=True).refuses(host.root, "whole")
+
+    def test_moving_or_deleting_a_folder_above_is_refused(self, host):
+        paths = HostPaths(ANN)
+        for above in host.root.parents:
+            assert paths.refuses(above, "whole"), above
+            assert not paths.refuses(above, "read"), above
+        assert not paths.refuses(host.outside / "code", "whole")
+
+    def test_data_kept_outside_the_config_folder(self, host, monkeypatch):
+        kept = host.outside / "kept"
+        (kept / "sessions").mkdir(parents=True)
+        for name in ("auth.db", "auth.db-wal", "token", "note.txt"):
+            (kept / name).write_text("x", encoding="utf-8")
+        monkeypatch.setenv("KT_AUTH_DB", str(kept / "auth.db"))
+        monkeypatch.setenv("KT_SESSION_DIR", str(kept / "sessions"))
+        monkeypatch.setenv("KT_AUTH_ADMIN_TOKEN_FILE", str(kept / "token"))
+        paths = HostPaths(ANN)
+        for name in ("auth.db", "auth.db-wal", "auth.db-shm", "token", "sessions/a"):
+            assert paths.refuses(kept / name), name
+        assert paths.refuses(kept, "whole")
+        assert not paths.refuses(kept / "note.txt", "write")
+        os.link(kept / "auth.db", kept / "other name")
+        assert paths.refuses(kept / "other name")
+
+    def test_paths_are_found_inside_a_request(self, host, monkeypatch):
+        paths = HostPaths(ANN)
+        ben = str(host.ben)
+        for body in (
+            {"args": f"  {ben} "},
+            {"args": f'"{ben}"'},
+            {"members": {"a": [{"deep": ben}]}},
+            {"overrides": {ben: "x"}},
+            {"content": [{"image_url": {"url": host.ben.as_uri()}}]},
+            {"path": "@x/../host/config long name/users/2"},
+        ):
+            assert paths.names_refused_path(body), body
+        for body in (
+            {"content": ben, "text": ben},
+            {"url": "https://example.test/a", "image": "data:image/png;base64,AAAA"},
+            {"model": "vendor/model", "path": "@pack/creatures", "n": 3, "none": None},
+        ):
+            assert not paths.names_refused_path(body), body
+        # Names only count as paths where one of them exists.
+        monkeypatch.chdir(host.root)
+        assert paths.names_refused_path({"config_path": "sessions"})
+        assert not paths.names_refused_path({"name": "sessions", "path": "missing"})
+        assert paths.names_refused_path({"base": "../2"}, base=host.root / "users/1")
+
+    def test_urls(self, host):
+        paths = HostPaths(ANN)
+        assert not paths.refuses_url("/api/sessions/s/artifacts/image..1.png")
+        assert paths.refuses_url("/api/files/a/../b")
+        assert paths.refuses_url("/api/sessions/..\\users\\2\\sessions\\s/history")
+        if WINDOWS:
+            assert paths.refuses_url(f"/api/sessions/{host.ben}\\sessions\\s/history")
+
+    def test_listings_leave_refused_entries_out(self, host):
+        def node(path, *children):
+            return {"path": str(path), "children": list(children)}
+
+        tree = node(host.root.parent, node(host.root, node(host.ben)))
+        tree["children"].append(node(host.outside / "code"))
+        pruned = HostPaths(ANN).prune(tree)
+        assert [c["path"] for c in pruned["children"]] == [str(host.outside / "code")]
+
+    async def test_a_watcher_leaves_refused_changes_out(self, host):
+        sent = []
+
+        class _Socket:
+            async def send_json(self, data):
+                sent.append(data)
+
+        socket = _AllowedChanges(_Socket(), HostPaths(ANN))
+        hidden = {"abs_path": str(host.ben / "a")}
+        shown = {"abs_path": str(host.outside / "code" / "a")}
+        await socket.send_json({"type": "ready"})
+        await socket.send_json({"type": "change", "changes": [hidden]})
+        await socket.send_json({"type": "change", "changes": [hidden, shown]})
+        assert sent == [{"type": "ready"}, {"type": "change", "changes": [shown]}]
+
+
+def _app(mode="required", **auth) -> FastAPI:
+    app = create_app(lab_mode="lab-host", lab_token="worker-token")
+    app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
+    return app
+
+
+def _bearer(user_id: int) -> dict[str, str]:
+    with connection() as conn:
+        token, _row = create_token(conn, user_id, "test")
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _inputs(dependant) -> tuple[set[str], set[str], list[str]]:
+    """Names of the query and body parameters, and of body parts that are not JSON."""
+    query = {f.alias for f in dependant.query_params}
+    body: set[str] = set()
+    raw: list[str] = []
+    for field in dependant.body_params:
+        model = getattr(field.field_info, "annotation", None)
+        body |= set(getattr(model, "model_fields", None) or {field.name})
+        if isinstance(field.field_info, params.Form):
+            raw.append(field.name)
+    for inner in dependant.dependencies:
+        more = _inputs(inner)
+        query, body, raw = query | more[0], body | more[1], raw + more[2]
+    return query, body, raw
+
+
+def _routes(app) -> list[tuple[str, str, object]]:
+    """``(method, path template, dependant)`` of every API route and socket."""
+    found = []
+
+    def walk(routes, prefix):
+        for route in routes:
+            inner = getattr(route, "original_router", None)
+            if inner is not None:
+                walk(inner.routes, prefix + (route.include_context.prefix or ""))
+            elif hasattr(route, "dependant"):
+                for method in getattr(route, "methods", None) or {"WS"}:
+                    found.append((method, prefix + route.path, route.dependant))
+
+    walk(app.routes, "")
+    return [r for r in found if r[1].startswith(("/api/", "/ws/"))]
+
+
+@pytest.fixture
+def stop_before_handlers(monkeypatch):
+    """End every request once its dependencies ran, so no handler does anything."""
+    solve = fastapi.routing.solve_dependencies
+
+    async def solve_and_stop(**kwargs):
+        await solve(**kwargs)
+        raise HTTPException(PASSED)
+
+    monkeypatch.setattr(fastapi.routing, "solve_dependencies", solve_and_stop)
+
+
+def _refused(client, method, path, headers, query=None, body=None) -> bool:
+    """Whether the request was refused for a path it names."""
+    if method == "WS":
+        with pytest.raises(WebSocketDenialResponse) as denied:
+            with client.websocket_connect(
+                path, headers=headers, params=query or {}
+            ) as _socket:
+                pass
+        answer = denied.value
+    else:
+        answer = client.request(method, path, headers=headers, params=query, json=body)
+    if answer.status_code != 403:
+        return False
+    return answer.json()["detail"].get("error") == "host_path_refused"
+
+
+@pytest.mark.usefixtures("stop_before_handlers")
+class TestEveryRoute:
+    def test_no_parameter_takes_another_users_folder(self, host):
+        app = _app()
+        with one_loop_client(app, raise_server_exceptions=False) as client:
+            ann, boss = _bearer(ANN), _bearer(3)
+            ben = str(host.ben)
+            open_, asked = [], set()
+            for method, template, dependant in _routes(app):
+                path = re.sub(r"\{[^}]+\}", "x", template)
+                query, body, raw = _inputs(dependant)
+                assert raw == [], f"{template} takes a form, which nothing checks"
+                tries = [({name: ben}, None) for name in query]
+                tries += [(None, {name: ben}) for name in body - PROSE_KEYS]
+                for values, sent in tries:
+                    asked.add((method, template, *(values or sent)))
+                    if not _refused(client, method, path, ann, values, sent):
+                        open_.append((method, template, values or sent))
+                if "{" in template:
+                    stepping = re.sub(r"\{[^}]+\}", r"..%5Cusers%5C2", template)
+                    if not _refused(client, method, stepping, ann):
+                        open_.append((method, stepping))
+            assert open_ == []
+            # The walk must see the routes that are known to take paths.
+            assert {
+                ("GET", "/api/files/read", "path"),
+                ("POST", "/api/files/rename", "new_path"),
+                ("POST", "/api/sessions/active/creature", "pwd"),
+                ("POST", "/api/sessions/active/creature", "config_path"),
+                (
+                    "PUT",
+                    "/api/sessions/{session_id}/creatures/{creature_id}/working-dir",
+                )
+                + ("path",),
+                (
+                    "GET",
+                    "/api/sessions/{session_id}/creatures/{creature_id}/diff",
+                    "root",
+                ),
+                ("POST", "/api/projects", "path"),
+                ("POST", "/api/sessions/restore-state/retry", "path"),
+            } <= asked
+            for method, template, name in asked:
+                if _PATH_KEY_RE.search(name) and method != "WS":
+                    path = re.sub(r"\{[^}]+\}", "x", template)
+                    assert not _refused(
+                        client, method, path, boss, {name: ben}, {name: ben}
+                    )
+
+    def test_free_text_is_not_named_like_a_path(self):
+        assert [key for key in PROSE_KEYS if _PATH_KEY_RE.search(key)] == []
+
+    @pytest.mark.parametrize("mode", ["off", "optional", "required"])
+    def test_who_is_asked(self, host, mode):
+        client = TestClient(
+            _app(mode, admin_token="secret"), raise_server_exceptions=False
+        )
+        ask = ("GET", "/api/files/read")
+        query = {"path": str(host.ben)}
+        on = mode != "off"
+        assert _refused(client, *ask, _bearer(ANN), query) is on
+        assert _refused(client, *ask, _bearer(BEN), query) is False
+        assert _refused(client, *ask, {"X-Admin-Token": "secret"}, query) is False
+        wrong = _bearer(ANN) | {"X-Admin-Token": "wrong"}
+        assert _refused(client, *ask, wrong, query) is on
+        # Without a login only the login gate of ``required`` answers first.
+        assert _refused(client, *ask, {}, query) is (mode == "optional")
+
+
+def test_a_socket_answers_a_refused_frame_and_stays_open(host):
+    app = FastAPI()
+    app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=ROUNDS)
+    app.add_middleware(HostPathMiddleware)
+
+    @app.websocket("/ws/echo")
+    async def echo(websocket: WebSocket):
+        await websocket.accept()
+        await websocket.send_json(await websocket.receive_json())
+
+    image = {"type": "image_url", "image_url": {"url": host.ben.as_uri()}}
+    typed = {"type": "input", "data": str(host.ben)}
+    with TestClient(app).websocket_connect("/ws/echo", headers=_bearer(ANN)) as socket:
+        socket.send_json({"type": "input", "content": [image]})
+        assert socket.receive_json()["type"] == "error"
+        socket.send_json(typed)
+        assert socket.receive_json() == typed

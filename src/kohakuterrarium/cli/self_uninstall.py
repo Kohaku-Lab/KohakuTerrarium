@@ -18,7 +18,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from kohakuterrarium.cli.serve import STATE_PATH, serve_stop_cli
+from kohakuterrarium.cli.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
 from kohakuterrarium.cli.shims import shims_uninstall
 from kohakuterrarium.launcher.paths import config_home, runtime_dir
@@ -31,7 +31,7 @@ def _targets(purge: bool) -> list[Path]:
 def _server_from(targets: list[Path]) -> bool:
     """Whether the background server runs an interpreter inside ``targets``."""
     try:
-        state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        state = json.loads(state_path().read_text(encoding="utf-8"))
         python = Path(str(state.get("python", ""))).resolve()
     except (OSError, ValueError):
         return False
@@ -99,7 +99,11 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
             return 1
     if _server_from(targets):
         print("Stopping the background KT server running from this install...")
-        serve_stop_cli(argparse.Namespace(timeout=15))
+        if serve_stop_cli(argparse.Namespace(timeout=15)) != 0:
+            print(
+                "Nothing was removed. Run this command again once the server is gone."
+            )
+            return 1
     if os.name == "nt":
         shims = _our_shims()
         _remove_later([*shims, *targets])

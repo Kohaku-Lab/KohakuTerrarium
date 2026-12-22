@@ -87,7 +87,7 @@ Fire-and-forget 回呼（沒有回傳值、也無法修改內容）：
 
 `context.pin_message(key, role, content)` 會把一則訊息放在每次請求的 system prompt 之後；`role` 為 `"user"` 或 `"system"`，`content` 可以是字串或內容片段清單（可含圖片）。同一個 key 再次 pin 會原地取代，`context.unpin_message(key)` 移除它。
 
-固定訊息不在對話歷史裡：壓縮（compaction）不會摘要或丟棄它們，壓縮後的順序是 system prompt、固定訊息、摘要、近期回合；edit、regenerate、rewind、切換分支與 `/clear` 都會保留它們，這些操作使用的訊息索引也不計入它們；它們存在 session state 中，resume 與 fork 後各恢復一次；fork 出來的子代理與旁支對話會繼承它們。詳見英文文件 [plugins.md](../../en/guides/plugins.md#pinned-context)。
+固定訊息不在對話歷史裡：壓縮（compaction）不會摘要或丟棄它們，壓縮後的順序是 system prompt、固定訊息、摘要、近期回合；edit、regenerate、rewind、切換分支與 `/clear` 都會保留它們，這些操作使用的訊息索引也不計入它們；它們存在 session state 中，resume 與 fork 後各恢復一次；fork 出來的子代理與旁支對話會繼承它們。詳見英文文件 [plugins.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#pinned-context)。
 
 ## 範例：tool guard
 
@@ -298,7 +298,7 @@ assert any("Blocked" in act[1] for act in env.output.activities)
 
 ## 延伸閱讀
 
-- [examples/plugins/](../../examples/plugins/)：每種 hook 類型各有一個範例。
+- [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins)：每種 hook 類型各有一個範例。
 - [自訂模組](custom-modules.md)：撰寫外掛所包圍的那些模組。
 - [參考 / plugin hooks](../reference/plugin-hooks.md)：所有 hook 的完整 signature。
 - [概念 / plugin](../concepts/modules/plugin.md)：設計理由。

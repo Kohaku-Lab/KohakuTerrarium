@@ -23,9 +23,15 @@ Workflow exercised in one function:
     11. Old host token now 401s.
     12. Second user registers via invitation token.
     13. Each user's engine pool slot is distinct.
+    13d. No route that takes a path opens another account's folder, the
+        shared sessions or the server's settings; the user's own folder works.
     14. Logout drops the session; subsequent /me → 401.
     15. Two signed-in users each subscribe to package:virtual-pet and
         only receive their own library pushes.
+    16. The same accounts on a lab host: anonymous requests and sockets get the
+        single host's 401, a worker joins without an account, a user gets in.
+    17. Each user's saved list has the worker sessions they started, also after a
+        fork and a merge; the operator's has all.
 
 This is one regression-protection workflow against the four-layer
 composition; unit tier covers each cell independently.
@@ -34,11 +40,15 @@ composition; unit tier covers each cell independently.
 import asyncio
 import base64
 import time
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
 
+from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth import engine_pool as engine_pool_module
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import (
@@ -48,18 +58,43 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+    TerrariumBroadcastAdapter,
+)
+from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.laboratory.adapters.terrarium.session import (
+    TerrariumSessionAdapter,
+)
+from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.packages import locations as _pkg_locations
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.catalog.packages import scan as _packages_scan
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     uninstall_package_op,
 )
+from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.pet_archive import pet_archive
 
 _TEST_ROUNDS = 4
+
+
+@pytest.fixture
+def tmp_path(tmp_path):
+    """A folder of its own, so the folder above it is also this test's."""
+    inner = tmp_path / "host"
+    inner.mkdir()
+    return inner
 
 
 @pytest.fixture
@@ -74,8 +109,6 @@ def app(tmp_path, monkeypatch):
 
     # Use create_app so we exercise the production lifespan +
     # middleware + auth router wiring path.
-    from kohakuterrarium.api.app import create_app
-
     application = create_app()
     # Override the boot snapshot with the all-on configuration.
     application.state.auth_config = AuthConfig(
@@ -90,6 +123,147 @@ def app(tmp_path, monkeypatch):
     yield application
     set_service(None)
     _reset_migration_state_for_tests()
+
+
+def _paths_stay_inside_an_account(app, client, headers, me, other, config):
+    """Try every route that takes a path as user ``me`` on user ``other``'s folder."""
+    theirs, mine = config / "users" / str(other), config / "users" / str(me)
+    for folder in (theirs, mine):
+        art = folder / "sessions" / f"s{folder.name}.artifacts"
+        art.mkdir(parents=True)
+        (art / "a.png").write_bytes(b"png")
+        (folder / "notes.txt").write_text("secret", encoding="utf-8")
+        (folder / "agent").mkdir()
+        (folder / "agent" / "config.yaml").write_text("name: x\n", encoding="utf-8")
+    shared = config / "sessions" / "shared.artifacts"
+    shared.mkdir(parents=True)
+    (shared / "a.png").write_bytes(b"png")
+    (config / "config.toml").write_text("secret", encoding="utf-8")
+    code = Tree(config.parent / f"{config.name}-code")
+    code.commit(**{"a.txt": "one\n"})
+    code.write("a.txt", "one\ntwo\n")
+
+    def snapshot():
+        return {p: p.stat().st_size for p in sorted(theirs.rglob("*"))}
+
+    def ask(method, path, **values):
+        return client.request(method, path, headers=headers, **values)
+
+    def refused(method, path, **values):
+        answer = ask(method, path, **values)
+        assert answer.status_code == 403, (path, values, answer.text)
+        assert answer.json()["detail"]["error"] == "host_path_refused", path
+
+    before = snapshot()
+    engine = app.state.engine_pool.get_or_create(me)
+    agent = _FakeAgent("mine")
+    agent.executor = SimpleNamespace(_working_dir=str(code.root))
+    creature = Creature(creature_id="mine", name="mine", agent=agent)
+    client.portal.call(engine.add_creature, creature)
+    sid = creature.graph_id
+    at = f"/api/sessions/{sid}/creatures/mine"
+
+    files = "/api/files"
+    for target in (theirs, theirs / "notes.txt", config / "config.toml", shared):
+        for route in ("read", "raw", "browse"):
+            refused("GET", f"{files}/{route}", params={"path": str(target)})
+        refused("GET", f"{files}/tree", params={"root": str(target)})
+        new = {"path": str(target / "new")}
+        refused("POST", f"{files}/write", json=new | {"content": "x"})
+        refused("POST", f"{files}/mkdir", json=new)
+        refused("POST", f"{files}/delete", json={"path": str(target)})
+        out = {"old_path": str(target), "new_path": str(mine / "taken")}
+        into = {"old_path": str(mine / "notes.txt"), "new_path": str(target / "n")}
+        refused("POST", f"{files}/rename", json=out)
+        refused("POST", f"{files}/rename", json=into)
+    for above in (config, config.parent):
+        refused("POST", f"{files}/delete", json={"path": str(above)})
+        moved = {"old_path": str(above), "new_path": str(above) + "-moved"}
+        refused("POST", f"{files}/rename", json=moved)
+
+    source, folder = str(theirs / "agent"), str(theirs)
+    active = "/api/sessions/active"
+    for kind in ("creature", "terrarium", "agents", "terrariums"):
+        refused("POST", f"{active}/{kind}", json={"config_path": source})
+        started = {"config_path": str(mine / "agent"), "pwd": folder}
+        refused("POST", f"{active}/{kind}", json=started)
+    added = {"name": "x", "config_path": source}
+    refused("POST", f"{active}/{sid}/creatures", json=added)
+    inline = {"name": "x", "config_yaml": f"base_config: '{source}'\n"}
+    refused("POST", f"{active}/{sid}/creatures", json=inline)
+    refused("POST", f"{active}/{sid}/recipes", json={"config_path": source})
+    refused("PUT", f"{at}/working-dir", json={"path": folder})
+    refused("POST", f"{at}/command", json={"command": "workspace", "args": folder})
+    refused("GET", f"{at}/changes", params={"root": folder})
+    refused("GET", f"{at}/diff", params={"root": folder, "path": "notes.txt"})
+    for base in ("/api/sessions", "/api/persistence/resume"):
+        refused("POST", f"{base}/s{me}/resume", json={"pwd": folder})
+        moves = {"workspace_overrides": {str(code.root): folder}}
+        refused("POST", f"{base}/s{me}/resume/preflight", json=moves)
+    refused("POST", "/api/projects", json={"path": folder})
+    refused("POST", "/api/studio/workspace/open", json={"path": folder})
+    refused("POST", "/api/app/open-session", json={"path": folder})
+    row = str(theirs / "sessions" / f"s{other}.kohakutr.v2")
+    for action in ("retry", "dismiss"):
+        refused("POST", f"/api/sessions/restore-state/{action}", json={"path": row})
+    live_sessions().add(row, session_id="t", session_dir=folder, boot_id="b")
+    assert ask("GET", "/api/sessions/restore-state").json()["rows"] == []
+    live_sessions().remove(row)
+    for entry in ask("GET", "/api/settings/config-files").json():
+        refused("GET", f"/api/settings/config-files/{entry['name']}/content")
+
+    # Session names cannot step into another folder, and users do not share artifacts.
+    step = f"..%5Cusers%5C{other}%5Csessions%5Cs{other}"
+    refused("GET", f"/api/sessions/{step}/artifacts/a.png")
+    for name in (f"s{other}", "shared"):
+        for route in ("artifacts", "artifact-path"):
+            answer = ask("GET", f"/api/sessions/{name}/{route}/a.png")
+            assert answer.status_code == 404, (name, route)
+    assert ask("GET", f"/api/sessions/s{me}/artifacts/a.png").content == b"png"
+
+    # A saved session's name opens the user's own one, also when others use it too.
+    for owner, home in (("me", mine), ("other", theirs), ("shared", config)):
+        for name in ("plan", f"plan-of-{owner}"):
+            store = SessionStore(home / "sessions" / f"{name}.kohakutr")
+            store.init_meta(name, "agent", "", str(code.root), ["x"])
+            text = {"content": f"written by {owner}"}
+            store.append_event("x", "user_input", text, turn_index=1)
+            store.close()
+    before = snapshot()
+    saved = "/api/sessions"
+    listed = ask("GET", f"{saved}?refresh=true&search=written").json()["sessions"]
+    assert {row["name"] for row in listed} == {"plan", "plan-of-me"}
+    assert "written by me" in ask("GET", f"{saved}/plan/history/x").text
+    assert ask("PUT", f"{saved}/plan/title", json={"title": "Mine"}).is_success
+    assert ask("DELETE", f"{saved}/plan").is_success
+    for name in ("plan-of-other", "plan-of-shared"):
+        assert ask("GET", f"{saved}/{name}/history/x").status_code == 404
+        assert ask("POST", f"{saved}/{name}/resume").status_code == 404
+        assert ask("DELETE", f"{saved}/{name}").status_code == 404
+    assert (config / "sessions" / "plan.kohakutr").exists()
+
+    # A folder above shows everything but the refused one, also to the watcher.
+    listed = ask("GET", f"{files}/browse", params={"path": str(config.parent)}).json()
+    paths = [entry["path"] for entry in listed["directories"]]
+    assert str(code.root) in paths and str(config) not in paths
+    tree = ask("GET", f"{files}/tree", params={"root": str(config.parent)}).json()
+    assert str(config) not in [entry["path"] for entry in tree["children"]]
+    token = headers["Authorization"].split()[1]
+    agent.executor._working_dir = folder
+    with client.websocket_connect(f"/ws/files/mine?token={token}") as socket:
+        assert socket.receive_json()["type"] == "error"
+    agent.executor._working_dir = str(code.root)
+
+    # The user's own folder and ordinary folders work as before.
+    note = {"path": str(mine / "notes.txt")}
+    assert ask("GET", f"{files}/read", params=note).json()["content"] == "secret"
+    kept = {"path": str(code.root / "b.txt"), "content": "x"}
+    assert ask("POST", f"{files}/write", json=kept).status_code == 200
+    changed = ask("GET", f"{at}/changes").json()
+    assert [r["path"] for r in changed["files"]] == ["a.txt", "b.txt"]
+    diff = ask("GET", f"{at}/diff", params={"path": "a.txt"})
+    assert diff.status_code == 200 and diff.json()["hunks"]
+    assert snapshot() == before
 
 
 class TestAuthIntegration:
@@ -241,6 +415,46 @@ class TestAuthIntegration:
             client2.get("/api/nodes", headers=new_bearer)
             assert app.state.engine_pool.peek(alice_id).host_resources is False
 
+            # ── 13c. One user cannot read what another's creature changed ─
+            project = Tree(tmp_path / "operator-project")
+            project.commit(**{"a.txt": "one\n"})
+            project.write("a.txt", "private\n")
+            owner_engine = app.state.engine_pool.get_or_create(operator.id)
+            agent = _FakeAgent("worker")
+            agent.executor = SimpleNamespace(_working_dir=str(project.root))
+            worker = Creature(creature_id="worker", name="worker", agent=agent)
+            client2.portal.call(owner_engine.add_creature, worker)
+            asked = f"/api/sessions/{worker.graph_id}/creatures/worker"
+            operator_login = {**new_bearer, "Cookie": f"kt_session={operator_cookie}"}
+            for path in ("changes", "diff?path=a.txt"):
+                assert (
+                    client2.get(f"{asked}/{path}", headers=new_bearer).status_code
+                    == 404
+                )
+            alice_cookies = dict(client2.cookies)
+            client2.cookies.clear()
+            assert (
+                client2.get(f"{asked}/changes", headers=new_bearer).status_code == 401
+            )
+            seen = client2.get(f"{asked}/changes", headers=operator_login)
+            assert [r["path"] for r in seen.json()["files"]] == ["a.txt"]
+            client2.cookies.update(alice_cookies)
+
+            # ── 13d. No route opens another account's folder ─────────
+            with connection() as conn:
+                carol = create_user(conn, "carol", "x", bcrypt_rounds=_TEST_ROUNDS)
+            _paths_stay_inside_an_account(
+                app, client2, new_bearer, alice_id, carol.id, tmp_path
+            )
+            for name in (f"users/{carol.id}/notes.txt", "config.toml"):
+                query = {"path": str(tmp_path / name)}
+                client2.cookies.clear()
+                seen = client2.get(
+                    "/api/files/read", params=query, headers=operator_login
+                )
+                assert seen.json()["content"] == "secret"
+            client2.cookies.update(alice_cookies)
+
             # ── 15. Two libraries, one package, no foreign push ─────
             # The operator cookie was saved before the first client
             # closed; this client stays open so both sockets are live.
@@ -348,6 +562,162 @@ class TestAuthIntegration:
             client2.post("/api/auth/logout", headers=new_bearer)
             r = client2.get("/api/auth/me", headers=new_bearer)
             assert r.status_code == 401
+            single_host_refusal = client2.get(
+                "/api/sessions/active", headers=new_bearer
+            )
+
+        # ── 16. The same accounts on a lab host with a worker ────────
+        set_service(None)
+        lab = create_app(
+            lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="LAB-TOKEN"
+        )
+        lab.state.auth_config = app.state.auth_config
+        host = {"X-KT-Host-Token": new_token}
+        with TestClient(lab) as anonymous:
+            # The worker joins with the lab token alone.
+            lab_host = lab.state.lab_host_engine
+            port = lab_host._server.local_addr[1]
+            worker = ClientConnector(
+                ClientConfig(
+                    client_name="w1",
+                    host_url=f"ws://127.0.0.1:{port}",
+                    token="LAB-TOKEN",
+                ),
+                WebSocketTransport(),
+            )
+            anonymous.portal.call(worker.start)
+            engine, attacher = anonymous.portal.call(
+                _run_creatures_on, worker, tmp_path / "w1"
+            )
+            try:
+                assert "w1" in lab_host.alive_clients()
+                assert single_host_refusal.status_code == 401
+                assert single_host_refusal.headers["X-Auth-Required"] == "user"
+                for path in (
+                    "/api/sessions/active",
+                    "/api/runtime/graph",
+                    "/api/nodes",
+                    "/api/lab/status",
+                    "/api/files/browse",
+                    "/api/sessions/stats",
+                    "/api/sessions/any/artifacts/a.png",
+                ):
+                    r = anonymous.get(path, headers=host)
+                    assert r.status_code == 401, path
+                    assert r.json() == single_host_refusal.json()
+                    assert r.headers["X-Auth-Required"] == "user"
+                sockets = (
+                    "/ws/runtime/graph",
+                    "/ws/logs",
+                    "/ws/sessions/any/creatures/any/chat",
+                    "/ws/sessions/any/creatures/any/pty",
+                )
+                for path in sockets:
+                    with pytest.raises(WebSocketDenialResponse) as denied:
+                        with anonymous.websocket_connect(f"{path}?token={new_token}"):
+                            pass
+                    assert denied.value.status_code == 401, path
+                    assert denied.value.json() == single_host_refusal.json()
+
+                login = {"username": "alice", "password": "x"}
+                r = anonymous.post("/api/auth/login", json=login, headers=host)
+                assert r.status_code == 200
+                r = anonymous.get("/api/lab/status", headers=host)
+                assert [c["node_id"] for c in r.json()["clients"]] == ["w1"]
+                assert anonymous.get("/api/sessions/active", headers=host).json() == []
+
+                # ── 17. Who started a session decides who has it listed ──
+                cookies = dict(anonymous.cookies)
+                anonymous.cookies.clear()
+                _lists_name_who_started(anonymous, host, engine, tmp_path)
+                anonymous.cookies.update(cookies)
+            finally:
+                anonymous.portal.call(engine.shutdown)
+                attacher.close_all()
+                anonymous.portal.call(worker.stop)
+            with anonymous.websocket_connect(
+                f"/ws/runtime/graph?token={new_token}"
+            ) as graph:
+                assert graph.receive_json()["type"] == "subscribed"
+
+
+async def _run_creatures_on(worker, session_dir):
+    """Give a connected worker an engine, as ``kt lab-client`` does."""
+    engine = Terrarium()
+    attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
+    TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
+    TerrariumSessionAdapter(engine, worker)
+    TerrariumBroadcastAdapter(engine, worker)
+    return engine, attacher
+
+
+def _lists_name_who_started(client, host, engine, config):
+    """Start, fork and merge sessions on the worker of ``engine`` as two users."""
+    recipe = config.parent / f"{config.name}-creature"
+    recipe.mkdir()
+    (recipe / "config.yaml").write_text("name: solo\n", encoding="utf-8")
+
+    def login(name, password):
+        body = {"username": name, "password": password}
+        r = client.post("/api/auth/login", json=body, headers=host)
+        assert r.status_code == 200, r.text
+        cookie = client.cookies["kt_session"]
+        client.cookies.clear()
+        return {**host, "Cookie": f"kt_session={cookie}"}
+
+    def listed(headers):
+        r = client.get("/api/sessions?refresh=true&limit=100", headers=headers)
+        assert r.status_code == 200, r.text
+        # The shared folder has other sessions from the steps before.
+        return {row["name"] for row in r.json()["sessions"]}
+
+    def eventually(headers, names, absent=()):
+        """The controller's copy of a worker session follows a moment later."""
+        deadline = time.monotonic() + 10
+        while not set(names) <= listed(headers) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        found = listed(headers)
+        assert set(names) <= found and not set(absent) & found, found
+
+    people = {
+        "alice": login("alice", "x"),
+        "carol": login("carol", "x"),
+        "operator": login("operator", "ops-pw"),
+    }
+    before = {name: listed(headers) for name, headers in people.items()}
+    started = {}
+    for name in ("alice", "carol"):
+        r = client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(recipe), "on_node": "w1", "name": name},
+            headers=people[name],
+        )
+        assert r.status_code == 200, r.text
+        sid = started[name] = r.json()["session_id"]
+        [creature] = [c for c in engine.list_creatures() if c.graph_id == sid]
+        client.portal.call(creature.run, "hello")
+    hers, theirs = started["alice"], started["carol"]
+    eventually(people["alice"], [hers], [theirs])
+    eventually(people["carol"], [theirs], [hers])
+    eventually(people["operator"], [hers, theirs])
+    opened = client.get(f"/api/sessions/{hers}/history", headers=people["carol"])
+    assert opened.status_code == 200, opened.text
+
+    forked = client.post(
+        f"/api/sessions/{hers}/fork",
+        json={"at_event_id": 1, "name": "copy"},
+        headers=people["carol"],
+    )
+    assert forked.status_code == 201, forked.text
+    eventually(people["alice"], [hers, f"{hers}-copy"])
+    assert listed(people["carol"]) - before["carol"] == {theirs}
+
+    pair = [c.creature_id for c in engine.list_creatures()]
+    client.portal.call(partial(engine.connect, *pair, channel="team"))
+    [graph] = engine.list_graphs()
+    eventually(people["alice"], [graph.graph_id])
+    eventually(people["carol"], [graph.graph_id])
+    eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
 
 
 class _FastSleepAsyncio:
@@ -403,8 +773,6 @@ class TestAuthIntegrationOffMode:
         ensure_migrated()
         set_service(None)
         try:
-            from kohakuterrarium.api.app import create_app
-
             app = create_app()
             # Default AuthConfig — everything off.
             app.state.auth_config = AuthConfig()

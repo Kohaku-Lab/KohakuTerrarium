@@ -10,6 +10,7 @@ the change out to live agents (channel-trigger injection, environment
 union on graph merge, session-store copy on graph split).
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -33,7 +34,10 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 import kohakuterrarium.terrarium.drive.runtime as _drive_runtime
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.errors import HistoryMutationConflictError
+from kohakuterrarium.external.access import supports_history_edit
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -50,6 +54,11 @@ from kohakuterrarium.terrarium.events import (
     RootAssignment,
 )
 from kohakuterrarium.terrarium.runtime_prompt import RuntimeGraphPrompt
+from kohakuterrarium.terrarium.session.precopy import (
+    PreparedCopies,
+    close_retired,
+    topology_change,
+)
 from kohakuterrarium.terrarium.tools.group import (
     force_register_basic_tools,
     force_register_privileged_tools,
@@ -123,6 +132,18 @@ class Terrarium:
         self._recipe_graph_locks: dict[str, asyncio.Lock] = {}
         self._environments: dict[str, Environment] = {}
         self._session_stores: dict[str, "SessionStore"] = {}
+        # Held from planning a graph merge or split until it is applied.
+        self._topology_lock = asyncio.Lock()
+        # Graphs of the merge being prepared: their record keys stay distinct.
+        self._merging_graphs: tuple[str, ...] = ()
+        # Session copies made ahead for the change being applied.
+        self._prepared_copies: PreparedCopies | None = None
+        # Closers of the stores a merge or split replaced.
+        self._retired_stores: list[Callable[[], None]] = []
+        # Unfinished copies of an earlier run are removed from the session dir once.
+        self._session_dir_swept = False
+        # Where splits put new session files when there is no session dir.
+        self._split_dir: Path | None = None
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
@@ -201,8 +222,12 @@ class Terrarium:
         io: str = "none",
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
+        graph_id: str | None = None,
     ) -> str:
-        """Adopt a saved session; ``io='headless'`` also silences default output."""
+        """Adopt a saved session; ``io='headless'`` also silences default output.
+
+        ``graph_id`` is the id the graph gets unless another live graph has it.
+        """
         kwargs = {
             "pwd": pwd,
             "llm": llm,
@@ -213,6 +238,8 @@ class Terrarium:
             kwargs["io"] = io
         if workspace_overrides is not None:
             kwargs["workspace_overrides"] = workspace_overrides
+        if graph_id is not None:
+            kwargs["graph_id"] = graph_id
         return await _resume.resume_into_engine(self, store, **kwargs)
 
     @classmethod
@@ -303,7 +330,7 @@ class Terrarium:
         start: bool = True,
         is_privileged: bool = False,
         parent_creature_id: str | None = None,
-        io: str = "config",
+        io: str | None = None,
         strict: bool = True,
         session: bool | str | Path | SessionStore | None = None,
         name: str | None = None,
@@ -315,7 +342,7 @@ class Terrarium:
         """Build and insert one creature into the engine.
 
         ``fallback_llm`` selects the model when neither ``llm`` nor the
-        config does.
+        config does. ``io`` is described at :func:`build_creature`.
         """
         return await _engine_creature_add.add_creature(
             self,
@@ -381,30 +408,39 @@ class Terrarium:
                     creature_id=cid,
                     error=str(exc),
                 )
-        delta = _topo.remove_creature(self._topology, cid, split=split)
-        self._creatures.pop(cid, None)
-        _wiring.install_output_wiring_resolver(self)
-        # Drop the environment + the graph's Drive manager if the graph went
-        # away entirely (a split re-homes the manager instead).
-        if old_gid not in self._topology.graphs:
-            self._environments.pop(old_gid, None)
-            await _checkpoint.checkpoint(self, old_gid)
-            _checkpoint.discard(self, old_gid)
-            if self._drive_runtime is not None:
-                self._drive_runtime.registry.drop_graph(old_gid)
-        self._emit(
-            EngineEvent(
-                kind=EventKind.CREATURE_STOPPED,
-                creature_id=cid,
-                graph_id=old_gid,
+        async with topology_change(
+            self,
+            [c.graph_id],
+            lambda state: _topo.remove_creature(state, cid, split=split),
+        ):
+            old_gid = c.graph_id
+            delta = _topo.remove_creature(self._topology, cid, split=split)
+            self._creatures.pop(cid, None)
+            _wiring.install_output_wiring_resolver(self)
+            # Drop the environment + the graph's Drive manager if the graph went
+            # away entirely (a split re-homes the manager instead).
+            if old_gid not in self._topology.graphs:
+                self._environments.pop(old_gid, None)
+                await _checkpoint.checkpoint(self, old_gid)
+                _checkpoint.discard(self, old_gid)
+                if self._drive_runtime is not None:
+                    self._drive_runtime.registry.drop_graph(old_gid)
+            self._emit(
+                EngineEvent(
+                    kind=EventKind.CREATURE_STOPPED,
+                    creature_id=cid,
+                    graph_id=old_gid,
+                )
             )
-        )
-        # Removing a creature can split the graph (when it was the only
-        # bridge between two clusters). Run the shared bookkeeping so
-        # new envs are allocated, surviving creatures are repointed at
-        # their new graph_id, and session stores are coordinated.
-        # ``apply_split_bookkeeping`` is a no-op for non-split deltas.
-        _lifecycle.apply_split_bookkeeping(self, delta)
+            # Removing a creature can split the graph (when it was the only
+            # bridge between two clusters). Run the shared bookkeeping so
+            # new envs are allocated, surviving creatures are repointed at
+            # their new graph_id, and session stores are coordinated.
+            # ``apply_split_bookkeeping`` is a no-op for non-split deltas.
+            _lifecycle.apply_split_bookkeeping(self, delta)
+        if c.is_running:
+            # Input woke it while its session was being copied.
+            await c.stop(requested=False)
         await _checkpoint.checkpoint_many(self, delta.new_graph_ids)
         await self._drain_drive_topology()
 
@@ -717,6 +753,15 @@ class Terrarium:
         transaction = _recipe_transaction.RecipeApplyTransaction(self)
         kwargs["transaction"] = transaction
         topo = None
+        minted = None
+
+        async def open_session(graph: GraphTopology) -> None:
+            nonlocal minted
+            minted = await _autosession.mint_for_recipe(
+                self, graph.graph_id, recipe=recipe, session=session
+            )
+
+        kwargs["before_start"] = open_session
         try:
             with _checkpoint.suppress(self):
                 topo = await _recipe.apply_recipe(self, recipe, **kwargs)
@@ -730,14 +775,17 @@ class Terrarium:
                         )
                     ):
                         transaction.stage_session_replacement(topo.graph_id)
+                    minted, opened = None, minted
                     await _autosession.attach_for_recipe(
-                        self, topo.graph_id, recipe=recipe, session=session
+                        self, topo.graph_id, session=session, minted=opened
                     )
                     if on_applied is not None:
                         await on_applied(topo)
             if topo is not None:
                 await _checkpoint.checkpoint(self, topo.graph_id)
         except BaseException:
+            if minted is not None:
+                await minted.discard()
             await _recipe_transaction.rollback_shielded(transaction)
             raise
         await transaction.commit()
@@ -751,7 +799,16 @@ class Terrarium:
         """Start a (previously-added) creature whose lifecycle was
         deferred via ``add_creature(..., start=False)``."""
         c = self._creature(creature)
+        was_running = c.is_running
         await c.start()
+        if not was_running:
+            self._emit(
+                EngineEvent(
+                    kind=EventKind.CREATURE_STARTED,
+                    creature_id=c.creature_id,
+                    graph_id=c.graph_id,
+                )
+            )
         # Re-arm Drive reconciliation behind the restoration barrier.
         if self._drive_runtime is not None:
             self._drive_runtime.schedule_reconcile(c)
@@ -768,6 +825,22 @@ class Terrarium:
             return False
         await self.start(c)
         return True
+
+    async def wake_for_rerun(self, creature: CreatureRef) -> None:
+        """Start a stopped ``creature`` so its history can be edited and run again.
+
+        Returns once its startup turn is over, which would refuse the edit;
+        raises when it is stopped again before that. A creature whose history
+        belongs to an external harness is left stopped.
+        """
+        c = self._creature(creature)
+        if supports_history_edit(c.agent) and await self.wake(c):
+            await c.wait_restoration_ready()
+            if c.stop_requested:
+                raise HistoryMutationConflictError(
+                    "The agent stopped before the rerun could start",
+                    code="not_running",
+                )
 
     async def stop(self, creature: CreatureRef) -> None:
         """Stop a running creature without removing it from the graph."""
@@ -838,15 +911,17 @@ class Terrarium:
                     )
             # Close every attached store — without this, files stay
             # status="running" forever (the HW4 case: 61 stuck files).
-            _autosession.close_attached_stores(self)
-            # Terminate live subscribers — ``async for ev in t.subscribe()``
-            # used to hang forever after shutdown.
-            for sub in list(self._subscribers):
-                try:
-                    sub.queue.put_nowait(None)
-                except Exception:  # pragma: no cover - defensive
-                    pass
-            self._running = False
+            try:
+                await finish_owned(_autosession.close_attached_stores(self))
+            finally:
+                # Terminate live subscribers — ``async for ev in t.subscribe()``
+                # used to hang forever after shutdown.
+                for sub in list(self._subscribers):
+                    try:
+                        sub.queue.put_nowait(None)
+                    except Exception:  # pragma: no cover - defensive
+                        pass
+                self._running = False
 
     # ------------------------------------------------------------------
     # observability
@@ -911,8 +986,17 @@ class Terrarium:
                 names = [
                     record_key(c) for c in self._creatures.values() if c.graph_id == gid
                 ]
-                store = _autosession.mint_store(self, gid, path=store, agents=names)
+                present = gid in self._topology.graphs
+                store = await open_owned_store(
+                    _autosession.mint_store, self, gid, path=store, agents=names
+                )
                 minted = True
+                previous = self._session_stores.get(gid)
+                if present and gid not in self._topology.graphs:
+                    await finish_owned(
+                        asyncio.to_thread(store.close, update_status=False)
+                    )
+                    raise KeyError(f"graph {gid!r} does not exist")
         transaction = _recipe_transaction.RecipeApplyTransaction(self)
         g = self._topology.graphs.get(gid)
         if g is None:
@@ -979,7 +1063,8 @@ class Terrarium:
         return await _checkpoint.checkpoint(self, self._resolve_graph_id(graph))
 
     async def _drain_drive_topology(self) -> None:
-        """Apply any Drive row movement stashed by a merge or split."""
+        """Close the stores a merge or split replaced, then move its Drive rows."""
+        await close_retired(self)
         if self._drive_runtime is not None:
             await self._drive_runtime.drain_topology()
 

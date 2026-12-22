@@ -613,8 +613,8 @@ class TestEditAndRerun:
         refreshed = []
         prepare = agent_messages_module.prepare_mutation_prefix
 
-        def observe_refresh(*args):
-            result = prepare(*args)
+        def observe_refresh(*args, **kwargs):
+            result = prepare(*args, **kwargs)
             refreshed.append(result[0].conversation.to_messages(include_metadata=True))
             return result
 
@@ -1529,6 +1529,7 @@ class TestLiveUserTurnsMonkeypatched:
             }
         ]
         monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
         out = agent._live_user_turns()
         assert out == []
 
@@ -1544,6 +1545,7 @@ class TestLiveUserTurnsMonkeypatched:
             }
         ]
         monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
         out = agent._live_user_turns()
         assert out == []
 
@@ -1581,6 +1583,7 @@ class TestLiveUserTurnsMonkeypatched:
             },
         ]
         monkeypatch.setattr(agent.session_store, "get_events", lambda name: events)
+        monkeypatch.setattr(agent.session_store, "event_digest", None)
         out = agent._live_user_turns()
         # Only the first user_message survived (turn 1, once).
         assert out == [1]

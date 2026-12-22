@@ -89,6 +89,7 @@
 import { computed, onUnmounted, ref, watch } from "vue"
 
 import { useHostsStore } from "@/stores/hosts"
+import { hostHeaders } from "@/utils/hostHeaders"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -138,10 +139,7 @@ async function start() {
   abortController = new AbortController()
   try {
     const active = hosts.activeHost
-    const headers = { "Content-Type": "application/json" }
-    if (active && active.token) {
-      headers.Authorization = `Bearer ${active.token}`
-    }
+    const headers = { "Content-Type": "application/json", ...hostHeaders(active) }
     const resp = await fetch(buildLoginUrl(), {
       method: "POST",
       headers,

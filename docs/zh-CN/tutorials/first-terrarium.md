@@ -71,21 +71,23 @@ terrarium:
 
 这里直接把 `system_prompt:` 写在配置中，是为了让教程能在一页内看完。实际长期使用时，更推荐使用 `system_prompt_file:`。
 
-## 第 3 步：查看拓扑图（可选）
+## 第 3 步：运行起来
 
 ```bash
-kt terrarium info terrariums/writer-team.yaml
+kt run terrariums/writer-team.yaml --mode tui
 ```
 
-这条命令会打印出有哪些 creatures、它们分别监听和发送哪些 channels，以及 channel 的定义。正式运行前先检查一遍会更稳妥。
+TUI 打开后，每个 creature 都有一个标签页，每个 channel 也有一个 `#channel` 标签页。在 creature 的标签页输入 `/channels`，会打印它监听与可发送的 channel，可以快速确认接线符合预期。
 
-## 第 4 步：运行起来
+## 第 4 步：给团队一个任务
 
-```bash
-kt terrarium run terrariums/writer-team.yaml --mode tui --seed "write a one-paragraph product description for a smart kettle" --seed-channel tasks
+打开 `#tasks` 标签页，输入需求：
+
+```text
+write a one-paragraph product description for a smart kettle
 ```
 
-TUI 打开后，每个 creature 都有一个标签页，每个 channel 也有一个标签页。`--seed` 会在启动时把提示词写入 `--seed-channel` 指定的 channel；默认是 `seed`，这里改成了 `tasks`。接下来 writer 会被唤醒，写出草稿并发送到 `review`；reviewer 随后被唤醒，给出修改意见并发到 `feedback`；writer 再次被唤醒并继续修改。
+在 channel 标签页输入的内容，会以 `human` 的身份发送到该 channel。writer 会被唤醒，写出草稿并发送到 `review`；reviewer 随后被唤醒，给出修改意见并发到 `feedback`；writer 再次被唤醒并继续修改。
 
 你可以在 channel 标签页中查看原始消息流，也可以在 creature 标签页中查看各自的推理过程。
 

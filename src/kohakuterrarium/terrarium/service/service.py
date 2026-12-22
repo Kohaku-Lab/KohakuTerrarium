@@ -51,6 +51,10 @@ from kohakuterrarium.terrarium.service.dto import (
     completed_branch_result as _completed_branch_result,
     creature_to_info,
 )
+from kohakuterrarium.terrarium.creature.changes import (
+    agent_workspace_changes,
+    agent_workspace_diff,
+)
 from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
@@ -362,6 +366,20 @@ class TerrariumService(
 
     async def set_working_dir(self, creature_id: str, new_path: str) -> str: ...
 
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]: ...
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]: ...
+
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]: ...
 
     async def get_native_tool_options(
@@ -455,7 +473,15 @@ class TerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
-    ) -> dict[str, Any]: ...
+        *,
+        cluster_target: bool = False,
+    ) -> dict[str, Any]:
+        """Add an output edge to a creature of the caller's graph.
+
+        ``cluster_target`` marks a target the host already resolved to a
+        creature id in another graph of the same cluster.
+        """
+        ...
 
     async def unwire_output(self, creature_id: str, edge_id: str) -> bool: ...
 
@@ -786,6 +812,7 @@ class LocalTerrariumService(
         on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
+        await self._engine.wake_for_rerun(creature_id)
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -812,6 +839,7 @@ class LocalTerrariumService(
         on_busy: str = "reject",
     ) -> BranchMutationResult:
         agent = self._agent(creature_id)
+        await self._engine.wake_for_rerun(creature_id)
         request_id = request_id or uuid.uuid4().hex
         kwargs = {
             "turn_index": turn_index,
@@ -859,6 +887,28 @@ class LocalTerrariumService(
         await self._engine.checkpoint_graph(creature.graph_id)
         return applied
 
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]:
+        return await agent_workspace_changes(self._agent(creature_id), root)
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]:
+        return await agent_workspace_diff(
+            self._agent(creature_id),
+            path,
+            old_path=old_path,
+            root=root,
+            context=context,
+        )
+
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]:
         return _agent_native_tool_inventory(self._agent(creature_id))
 
@@ -877,8 +927,9 @@ class LocalTerrariumService(
 
     async def switch_model(self, creature_id: str, model: str) -> str:
         agent = self._agent(creature_id)
-        if hasattr(agent, "switch_model"):
-            agent.switch_model(model)
+        switch = getattr(agent, "switch_model", None)
+        if callable(switch):
+            switch(model)
         else:
             agent.config.model = model
         return model
@@ -966,6 +1017,8 @@ class LocalTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
         if isinstance(target, dict):
             target_name = str(target.get("to", ""))
@@ -973,7 +1026,7 @@ class LocalTerrariumService(
         else:
             target_name = str(target)
             canonical = {"to": target_name}
-        if target_name != "root":
+        if target_name != "root" and not cluster_target:
             resolved = resolve_local_graph_target(
                 self._engine._topology,
                 self._engine._creatures,

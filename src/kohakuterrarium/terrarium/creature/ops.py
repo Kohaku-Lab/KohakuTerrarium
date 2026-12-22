@@ -44,6 +44,7 @@ from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -497,7 +498,7 @@ def wire_creature_on_engine(
     if creature_id == "root":
         graph = engine.get_graph(graph_id)
         privileged: list = []
-        for cid in sorted(graph.creature_ids):
+        for cid in graph.creature_ids:
             try:
                 c = engine.get_creature(cid)
             except KeyError:
@@ -648,13 +649,17 @@ async def agent_execute_command(
 # ---------------------------------------------------------------------------
 
 
+def _read_resumable(store: Any, name: str, live_jobs: set[str]) -> list[dict[str, Any]]:
+    return store.get_resumable_events(name, live_job_ids=live_jobs)
+
+
 def _resumable_events(
     store: Any, name: str, live_jobs: set[str]
 ) -> list[dict[str, Any]]:
     if store is None:
         return []
     try:
-        return store.get_resumable_events(name, live_job_ids=live_jobs)
+        return _read_resumable(store, name, live_jobs)
     except Exception:
         return []
 
@@ -734,12 +739,11 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
 async def _resumable_events_off_loop(
     store: Any, name: str, live_jobs: set[str]
 ) -> list[dict[str, Any]]:
-    """Read resumable events on the store's own thread when it has one."""
-    run = getattr(store, "run", None)
-    if run is None:
+    """Read resumable events beside the store's own work when it has a worker."""
+    if getattr(store, "run", None) is None:
         return _resumable_events(store, name, live_jobs)
     try:
-        return await run(_resumable_events, store, name, live_jobs)
+        return await read_beside(store, _read_resumable, name, live_jobs)
     except Exception:
         return []
 
@@ -881,13 +885,13 @@ def _creatures_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
 
     With multiple privileged creatures possible (post-merge, post-hot-plug),
     pick the one with ``creature_id == "root"`` first, then ``name == "root"``,
-    then the lowest-sorted privileged id.  Mirrors the legacy graph-editor
-    shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
+    then the first privileged creature of the graph.  Mirrors the legacy
+    graph-editor shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
     """
     creatures: list[dict[str, Any]] = []
     privileged_ids: list[str] = []
     raw: list[tuple[str, Any]] = []
-    for creature_id in sorted(graph.creature_ids):
+    for creature_id in graph.creature_ids:
         try:
             creature = engine.get_creature(creature_id)
         except KeyError:

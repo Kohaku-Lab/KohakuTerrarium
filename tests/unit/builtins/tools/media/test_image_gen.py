@@ -2,6 +2,7 @@
 
 import base64
 import io
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -12,6 +13,7 @@ from kohakuterrarium.builtins.tools.media.image_inputs import (
     file_data_url,
     recent_image_urls,
 )
+from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.llm.message import ImagePart, Message
 from kohakuterrarium.modules.tool.base import ToolContext
 
@@ -145,6 +147,42 @@ class TestExecute:
             _context(tmp_path, messages),
         )
         assert result.success and client.calls[0][2] == [PNG]
+
+    @pytest.mark.asyncio
+    async def test_images_come_from_the_folder_of_the_agents_session(
+        self, tmp_path, monkeypatch
+    ):
+        """A user's session is outside the shared folder, which may use its names."""
+        own, shared = tmp_path / "users/1/sessions", tmp_path / "sessions"
+        monkeypatch.setenv("KT_SESSION_DIR", str(shared))
+        for folder, names, color in (
+            (own, ("s",), (200, 0, 0)),
+            (shared, ("s", "other"), (0, 0, 200)),
+        ):
+            for name in names:
+                (folder / f"{name}.artifacts").mkdir(parents=True)
+                image = Image.new("RGB", (4, 4), color)
+                image.save(folder / f"{name}.artifacts" / "a.png")
+        client, executor = _Client(), Executor()
+        executor.register_tool(ImageGenTool(client=client))
+
+        async def edit(name):
+            url = f"/api/sessions/{name}/artifacts/a.png"
+            message = Message(role="user", content=[ImagePart(url=url)])
+            executor._agent = _context(tmp_path, [message]).agent
+            executor._agent.session_store = SimpleNamespace(
+                path=str(own / "s.kohakutr")
+            )
+            args = {"prompt": "blue", "num_last_images_to_include": 1}
+            job = await executor.submit("image_gen", args, is_direct=True)
+            return await executor.wait_for(job)
+
+        assert (await edit("s")).error is None
+        mine = (own / "s.artifacts" / "a.png").read_bytes()
+        sent = client.calls[0][2][0].split(",", 1)[1]
+        assert base64.b64decode(sent) == mine
+        assert "could not be loaded" in (await edit("other")).error
+        assert len(client.calls) == 1
 
     @pytest.mark.asyncio
     async def test_no_conversation_image_explains_create_and_edit(self, tmp_path):

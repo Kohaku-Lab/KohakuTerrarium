@@ -28,6 +28,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     cross_cluster_target_error,
@@ -331,39 +332,33 @@ async def _unwire(
             f"available: {sorted(graph.channels)}"
         )
 
-    if direction == "listen":
-        _topo.set_listen(
-            gctx.engine._topology, target.creature_id, channel, listening=False
+    def change(state: _topo.TopologyState) -> _topo.TopologyDelta:
+        # Removing one direction may split the graph. Paired-edge disconnect would
+        # remove too much, so only this edge goes before connectivity is checked.
+        if direction == "listen":
+            _topo.set_listen(state, target.creature_id, channel, listening=False)
+        else:
+            _topo.set_send(state, target.creature_id, channel, sending=False)
+        return _topo._normalize_components(
+            state,
+            state.graph_of(target.creature_id),
+            affected={gctx.caller.creature_id, target.creature_id},
         )
-        _channels.remove_channel_trigger(
-            target.agent,
-            subscriber_id=record_key(target),
-            channel_name=channel,
-        )
-        if channel in target.listen_channels:
-            target.listen_channels.remove(channel)
-    else:
-        _topo.set_send(
-            gctx.engine._topology, target.creature_id, channel, sending=False
-        )
-        if channel in target.send_channels:
-            target.send_channels.remove(channel)
 
-    # Removing one direction may split the graph. Paired-edge disconnect would
-    # remove too much, so normalize connectivity after the single-edge change and
-    # apply the standard split bookkeeping. Otherwise emit to refresh both prompts.
-    delta = _topo._normalize_components(
-        gctx.engine._topology,
-        graph,
-        affected={gctx.caller.creature_id, target.creature_id},
-    )
-    if delta.kind == "split":
-        _lifecycle.apply_split_bookkeeping(gctx.engine, delta)
-        for graph_id in delta.new_graph_ids:
-            await gctx.engine.checkpoint_graph(graph_id)
-    else:
-        _emit_intra_graph_wire_event(gctx, target.creature_id)
-        await gctx.engine.checkpoint_graph(graph.graph_id)
+    try:
+        async with topology_change(gctx.engine, [target.graph_id], change):
+            graph_id = target.graph_id
+            delta = change(gctx.engine._topology)
+            _drop_edge(target, channel, direction)
+            if delta.kind == "split":
+                _lifecycle.apply_split_bookkeeping(gctx.engine, delta)
+            else:
+                _emit_intra_graph_wire_event(gctx, target.creature_id)
+    except KeyError as exc:
+        return err(f"nothing to unwire: {exc.args[0]}")
+    for changed in delta.new_graph_ids if delta.kind == "split" else [graph_id]:
+        await gctx.engine.checkpoint_graph(changed)
+    await gctx.engine._drain_drive_topology()
 
     return ok(
         {
@@ -374,3 +369,15 @@ async def _unwire(
             "delta_kind": delta.kind,
         }
     )
+
+
+def _drop_edge(target: Any, channel: str, direction: str) -> None:
+    """Take a removed topology edge off the live creature."""
+    if direction == "listen":
+        _channels.remove_channel_trigger(
+            target.agent, subscriber_id=record_key(target), channel_name=channel
+        )
+        if channel in target.listen_channels:
+            target.listen_channels.remove(channel)
+    elif channel in target.send_channels:
+        target.send_channels.remove(channel)

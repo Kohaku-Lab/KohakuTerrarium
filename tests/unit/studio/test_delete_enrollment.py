@@ -73,9 +73,9 @@ def _capture_purge(monkeypatch) -> list[list[Path]]:
     captured: list[list[Path]] = []
     real_purge = store_mod._purge_index_entries
 
-    def spy_purge(paths):
+    def spy_purge(paths, session_dir=None):
         captured.append(list(paths))
-        return real_purge(paths)
+        return real_purge(paths, session_dir)
 
     monkeypatch.setattr(store_mod, "_purge_index_entries", spy_purge)
     return captured
@@ -353,7 +353,7 @@ class TestDeleteEnrollmentScope:
         monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
         # Index startup reconcile can open sibling files; occupancy routing
         # is independent of that post-delete bookkeeping path.
-        monkeypatch.setattr(store_mod, "_purge_index_entries", lambda _paths: None)
+        monkeypatch.setattr(store_mod, "_purge_index_entries", lambda *_: None)
         occupying = try_fast(blocked, eligible=True)
         assert occupying.lease is not None
         waiting = threading.Event()

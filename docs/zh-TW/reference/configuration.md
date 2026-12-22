@@ -323,7 +323,7 @@ output_wiring:
 |---|---|---|---|
 | `max_turns` | int | `0` | |
 | `max_tokens` | int | `0` | |
-| `max_duration` | float | `0` | 秒。 |
+| `max_duration` | float | `0` | 秒，不含等待人回答的時間。 |
 | `idle_timeout` | float | `0` | 無事件秒數。 |
 | `keywords` | list[str] | `[]` | 區分大小寫的 substring 比對。 |
 
@@ -402,7 +402,7 @@ tools:
 base_config: "@kt-biome/creatures/general"
 no_inherit: [tools]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 ```
 
 為特殊人格完全取代 prompt：
@@ -819,6 +819,8 @@ anthropic: sk-ant-...
 ```
 
 解析順序：儲存的檔案 → 環境變數 (`api_key_env`) → 空。
+
+在 Linux 與 macOS 上，存放密鑰的檔案（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 與 `auth.db`）只有擁有者能讀寫（權限 `0600`）；既有檔案若權限更寬，KT 下次讀取時會收緊。在 Windows 上，它們沿用使用者資料夾的存取規則。
 
 ---
 

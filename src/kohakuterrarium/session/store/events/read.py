@@ -15,6 +15,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents,
     discover_attached_agents,
+    discover_namespaces,
 )
 from kohakuterrarium.session.store.events.values import _iter_event_rows
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
@@ -45,6 +46,8 @@ class EventReadMixin:
         recorded payloads or the repeated branch paths.
         """
         shared: dict[tuple, tuple] = {}
+        # Per field, the list of the previous event and its shared tuple.
+        latest: dict[str, tuple[list, Any]] = {}
         rows = []
         for evt in self._iter_events(agent):
             if not isinstance(evt, dict):
@@ -55,11 +58,15 @@ class EventReadMixin:
                     continue
                 value = evt[name]
                 if isinstance(value, list):
-                    try:
-                        frozen = freeze_path(value)
-                        value = shared.setdefault(frozen, frozen)
-                    except TypeError:
-                        pass
+                    given, stand_in = latest.get(name, (None, None))
+                    if given is not value:
+                        try:
+                            frozen = freeze_path(value)
+                            stand_in = shared.setdefault(frozen, frozen)
+                        except TypeError:
+                            stand_in = value
+                        latest[name] = (value, stand_in)
+                    value = stand_in
                 row[name] = value
             rows.append(row)
         return rows
@@ -145,6 +152,10 @@ class EventReadMixin:
     def discover_attached_agents(self) -> list[dict[str, Any]]:
         """Return attached-agent namespaces from events in first-seen order."""
         return discover_attached_agents(self._event_key_names())
+
+    def event_namespaces(self) -> list[str]:
+        """Return every namespace that recorded events, in key order."""
+        return discover_namespaces(self._event_key_names())
 
     def _event_key_names(self) -> list[str]:
         """Event keys as text; buffered keys are flushed so they are visible."""

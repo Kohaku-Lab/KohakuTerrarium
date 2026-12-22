@@ -1,7 +1,7 @@
 """Branch-aware history lookup helpers for agent message mutations."""
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeVar
 
 from kohakuterrarium.core.conversation.branch import build_branch_conversation
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -35,6 +35,8 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_T = TypeVar("_T")
 
 
 def resolve_edit_message_index(
@@ -114,6 +116,13 @@ def live_user_turns(
     """Return live user turn indices in visible order."""
     if agent.session_store is None:
         return []
+    indexed = _from_digest(
+        agent.session_store,
+        agent.config.name,
+        lambda digest: digest.live_user_turns(branch_view) if digest.regular else None,
+    )
+    if indexed is not None:
+        return indexed
     try:
         events = agent.session_store.get_events(agent.config.name)
     except Exception as exc:
@@ -190,21 +199,49 @@ def max_branch_id_for_turn(agent: Any, turn_index: int) -> int:
 _UNANSWERED: Any = object()
 
 
+def _from_digest(store: Any, agent_name: str, read: Callable[[Any], _T]) -> _T | None:
+    """``read(digest)`` on the agent's event digest; ``None`` when it cannot answer."""
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return None
+    try:
+        digest = digest_of(agent_name)
+        with store.digest_lock:
+            return read(digest) if digest.complete else None
+    except Exception as exc:
+        logger.warning("Event digest read failed", error=str(exc), exc_info=True)
+        return None
+
+
+def indexed_live_path(
+    store: Any, agent_name: str, branch_view: dict[int, int]
+) -> dict[int, int] | None:
+    """``resolve_live_path`` of the agent's log, when its digest can answer."""
+    outline = _from_digest(
+        store,
+        agent_name,
+        lambda digest: digest.selection_events() if digest.regular else None,
+    )
+    if outline is None:
+        return None
+    last = max(branch_view, default=0)
+    named = {
+        turn: branch
+        for turn, branch in resolve_branch_view_strict(outline, branch_view).items()
+        if turn <= last
+    }
+    path = _from_digest(store, agent_name, lambda digest: digest.select(named))
+    if path is None:
+        return None
+    return {turn: branch for turn, branch in path.items() if turn > 0 and branch > 0}
+
+
 def _indexed_turn_content(
     store: Any, agent_name: str, turn_index: int, branch_view: dict[int, int] | None
 ) -> Any:
     """The turn's user content read through the event digest, when it can answer."""
-    digest_of = getattr(store, "event_digest", None)
-    if not callable(digest_of):
-        return _UNANSWERED
-    try:
-        digest = digest_of(agent_name)
-        with store.digest_lock:
-            if not digest.complete:
-                return _UNANSWERED
-            outline = digest.selection_events()
-    except Exception as exc:
-        logger.warning("Turn-content digest read failed", error=str(exc), exc_info=True)
+    outline = _from_digest(store, agent_name, lambda digest: digest.selection_events())
+    if outline is None:
         return _UNANSWERED
     target_branch = resolve_branch_view_strict(outline, branch_view).get(turn_index)
     if target_branch is None:
@@ -613,9 +650,14 @@ def reload_conversation_under_branch_view(
     *,
     replay: Callable[..., list[dict[str, Any]]] = replay_conversation,
     events: list[dict[str, Any]] | None = None,
+    records: list[dict[str, Any]] | None = None,
     apply: bool = True,
 ):
-    """Replay a selected subtree and optionally install it on the agent."""
+    """Replay a selected subtree and optionally install it on the agent.
+
+    ``events`` and ``records`` are the agent's log and checkpoints, for a caller
+    that has read them.
+    """
     if agent.session_store is None:
         if apply:
             return None
@@ -631,6 +673,7 @@ def reload_conversation_under_branch_view(
         selected,
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
+        records=records,
     )
     if prepared is not None:
         if apply:

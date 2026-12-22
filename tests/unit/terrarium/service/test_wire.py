@@ -68,6 +68,26 @@ class TestCreatureInfoRoundTrip:
         assert out == c
         assert isinstance(out.listen_channels, tuple)
 
+    def test_former_names_are_sent_and_optional(self):
+        c = CreatureInfo(
+            creature_id="cid",
+            name="last",
+            config_name="first",
+            former_names=("first", "middle"),
+            graph_id="g",
+            is_running=True,
+            is_privileged=False,
+            parent_creature_id=None,
+            listen_channels=(),
+            send_channels=(),
+        )
+        wire = pack_creature_info(c)
+        assert wire["former_names"] == ["first", "middle"]
+        assert unpack_creature_info(wire) == c
+        # A worker of an older version does not send the field.
+        del wire["former_names"]
+        assert unpack_creature_info(wire).former_names == ()
+
     def test_tuple_converted_to_list_on_wire(self):
         c = CreatureInfo(
             creature_id="cid",
@@ -186,6 +206,11 @@ class TestGraphTopologyRoundTrip:
         out = unpack_graph_topology(pack_graph_topology(g))
         assert out.graph_id == "g1"
         assert out.creature_ids == set()
+
+    def test_creature_order_crosses_the_wire(self):
+        g = GraphTopology(graph_id="g1", creature_ids=["z", "a", "m"])
+        out = unpack_graph_topology(pack_graph_topology(g))
+        assert list(out.creature_ids) == ["z", "a", "m"]
 
     def test_member_groups_round_trip_and_legacy_payload(self):
         s = TopologyState()

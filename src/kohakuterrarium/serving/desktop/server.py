@@ -1,7 +1,6 @@
 """Desktop server child entry point."""
 
 import argparse
-import ctypes
 import json
 import os
 import sys
@@ -10,6 +9,7 @@ import time
 from pathlib import Path
 
 from kohakuterrarium.cli.shims import refresh_installed_shims
+from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.serving.web import (
     WEB_DIST_DIR,
     _resolve_config_dirs,
@@ -23,9 +23,12 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_identity import identity, match
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
+
+_PARENT_POLL_SECONDS = 1.0
 
 
 def _publish_state(path: Path, **fields) -> None:
@@ -44,23 +47,20 @@ def _publish_state(path: Path, **fields) -> None:
         raise
 
 
-def _pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if sys.platform == "win32":
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x00100000, False, pid)
-        if not handle:
+class _Parent:
+    """The desktop shell this server belongs to."""
+
+    def __init__(self, pid: int) -> None:
+        self._pid = pid
+        self._identity = identity(pid)
+        self._next_look = 0.0
+
+    def has_ended(self) -> bool:
+        """Whether the shell is gone, also when another program has its process id."""
+        if self._pid <= 0 or time.monotonic() < self._next_look:
             return False
-        try:
-            return kernel32.WaitForSingleObject(handle, 0) == 0x00000102
-        finally:
-            kernel32.CloseHandle(handle)
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
+        self._next_look = time.monotonic() + _PARENT_POLL_SECONDS
+        return match(self._pid, self._identity, None).ended
 
 
 def _join_server(server, timeout: float = 5.0) -> None:
@@ -83,6 +83,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     enable_file_logging()
     set_level(log_level)
     enable_stderr_logging(log_level)
+    tune_server_interpreter()
     if not source and not WEB_DIST_DIR.is_dir():
         raise RuntimeError(
             "web_dist not found — run 'npm run build --prefix "
@@ -129,6 +130,7 @@ def run_server_child(
     source: bool = False,
 ) -> int:
     """Start a desktop server child and publish its ready or error state."""
+    parent = _Parent(parent_pid)
     try:
         server, actual_port = start_desktop_server(port, log_level, source=source)
         _publish_state(state_path, status="ready", port=actual_port)
@@ -136,7 +138,7 @@ def run_server_child(
             _refresh_shims()
         mark_startup("desktop_server_ready", surface="desktop", port=actual_port)
         while not server.should_exit:
-            if parent_pid and not _pid_alive(parent_pid):
+            if parent.has_ended():
                 server.should_exit = True
                 break
             thread = getattr(server, "_kt_thread", None)

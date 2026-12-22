@@ -67,7 +67,7 @@ async def main():
 asyncio.run(main())
 ```
 
-(Full script: [`examples/code/programmatic_chat.py`](../../../examples/code/programmatic_chat.py).)
+(Full script: [`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py).)
 
 `Agent.build` accepts a config folder path, an `@pkg/...` package
 reference, or an already-loaded `AgentConfig`. It returns an agent that
@@ -188,7 +188,8 @@ agent.add_subagent(subagent_cfg)
 `io=` selects how much of the config's I/O boots: `"config"` (as
 declared), `"none"` (input suppressed), or `"headless"` (input
 suppressed AND default output silenced; the batch default, so N
-concurrent agents don't interleave on your console).
+concurrent agents don't interleave on your console). In a recipe,
+`"config"` leaves out the inputs that read the terminal.
 
 ## The engine: `Terrarium`
 
@@ -200,7 +201,7 @@ working directories, session files, channels, or runtime topology.
 
 One shared engine, one creature per work folder, each with its own
 `pwd` and session file
-([`examples/code/batch_grading.py`](../../../examples/code/batch_grading.py)):
+([`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)):
 
 ```python
 import asyncio
@@ -264,7 +265,7 @@ async with Terrarium() as engine:
     # d.delta_kind == "split": two graphs again, history copied to each
 ```
 
-(Full script: [`examples/code/terrarium_hotplug.py`](../../../examples/code/terrarium_hotplug.py).)
+(Full script: [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py).)
 
 The engine exposes public accessors for a graph's live state, with no
 private-dict poking:
@@ -394,5 +395,5 @@ await agent.stop()
 - [Sessions](sessions.md): persistence, resume, `SessionReader`.
 - [Packages](packages.md): `@pkg/...` refs and `packages.ensure`.
 - [Reference / Python API](../reference/python.md): exact signatures.
-- [`examples/code/`](../../../examples/code/): runnable scripts for
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code): runnable scripts for
   each pattern (`batch_grading.py` is the canonical batch job).

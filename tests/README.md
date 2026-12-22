@@ -31,6 +31,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestSerialLock -n 0
 `pytest` is configured in `pyproject.toml` with `asyncio_mode = "auto"`
 (no `@pytest.mark.asyncio` needed) and a per-test timeout.
 
+On Windows a test over its time limit ends its whole process. Under xdist the
+failure then reads `Timed out after 60 s: <test>` with the place where every
+thread waited; `worker 'gwN' crashed` means that the process ended for another
+reason.
+
 ### Parallel runs
 
 Every run is parallel through pytest-xdist (`addopts = "-n auto --dist
@@ -55,6 +60,10 @@ What keeps tests independent across workers:
   the Chromium probe tests in `tests/unit/browser/test_hidden.py`),
   and the whole e2e tier (`e2e`, added automatically). Everything else is
   distributed per test.
+- On Windows every event loop uses two of the machine's 16,000 temporary TCP
+  ports. `tests/helpers/windows_runs.py` closes them so that they are free at
+  once; otherwise several runs together use them all up, and a new loop waits
+  for ever.
 - "The event loop was not blocked" is witnessed by
   `tests/helpers/loop_witness.py` (the loop runs a callback while the
   operation is in flight), never by wall-clock gaps. Ordering and
@@ -98,6 +107,41 @@ gate every PR on. E2E is the developer surface for reproducing real
 user behavior locally; run it before shipping anything that touches
 the multi-node / Studio / serving stack. Bug anchoring and regression
 protection on `main` come from the unit + integration tiers.
+
+### Commands in the documentation
+
+`tests/unit/cli/documented/` reads every `kt` command line in `README*`,
+`docs/` and `examples/` (code blocks, inline code, comments of example
+files) and checks its words against the parser; nothing is run. It also
+checks that each language's `reference/cli.md` covers every command and flag.
+
+A line that shows something else on purpose, such as a command of an older
+version, takes the words `kt-docs: skip` and a reason, in a comment at its end
+or alone on the line before it (before a code block it covers the block):
+
+```markdown
+<!-- kt-docs: skip: a command of the old version -->
+```
+
+A marker that no wrong command needs fails the test too.
+
+### Links in the documentation
+
+`tests/unit/docs/links/` reads every link in `README*`, `docs/`, `examples/`
+and the READMEs under `src/`, offline: the file must be in the repository
+(upper and lower case count) and the heading must exist, by GitHub's anchor
+rule. Links to this repository on GitHub (`…/blob/main/…`) are checked too.
+
+The docs site turns a relative link into a page only when it names a `.md`
+file of the same language. So under `docs/<language>/`, a link to anything
+else in the repository is written as its full GitHub address.
+
+A link that is wrong on purpose takes `docs-link: skip` and a reason, in the
+same places as the marker above:
+
+```markdown
+<!-- docs-link: skip: a page of the next release -->
+```
 
 ## The three tiers: what each one actually is
 

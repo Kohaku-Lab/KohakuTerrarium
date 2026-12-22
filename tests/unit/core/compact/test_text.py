@@ -9,7 +9,14 @@ Every supported content shape MUST extract its text.
 
 from types import SimpleNamespace
 
-from kohakuterrarium.core.compact.text import extract_message_text
+from kohakuterrarium.core.compact.text import (
+    _SLICE,
+    extract_message_text,
+    format_messages_for_summary,
+    summary_input,
+)
+from kohakuterrarium.core.conversation.context_snapshot import capture_context
+from kohakuterrarium.core.conversation.conversation import Conversation
 
 
 class TestStringContent:
@@ -122,3 +129,32 @@ class TestEdgeCases:
     def test_empty_list(self):
         msg = SimpleNamespace(content=[])
         assert extract_message_text(msg) == ""
+
+
+def test_summary_input_reads_as_one_conversion_of_all_messages():
+    # The leading message puts slice borders between a tool call and its result.
+    conversation = Conversation()
+    conversation.append("user", "first")
+    for index in range(_SLICE * 2 + 5):
+        silent = _SLICE + 8 <= index < _SLICE * 2 - 8
+        match index % 4:
+            case 0:
+                conversation.append("user", "" if silent else f"u{index}")
+            case 1:
+                parts = [{"type": "text", "text": f"p{index}"}, {"type": "text"}]
+                conversation.append("user", "" if silent else parts)
+            case 2:
+                call = {
+                    "id": f"c{index}",
+                    "type": "function",
+                    "function": {"name": "read", "arguments": "{}"},
+                }
+                conversation.append("assistant", "", tool_calls=[call])
+            case _:
+                text = "" if silent else f"t{index}" * 200
+                conversation.append("tool", text, tool_call_id=f"c{index - 1}")
+    whole = capture_context(conversation, provider_safe=False).conversation()
+    text = summary_input(conversation.get_messages())
+    assert text == format_messages_for_summary(whole.get_messages())
+    assert text.startswith("[user]: first\n\n[user]: u0\n\n[user]: p1\n\n[tool]: t3")
+    assert summary_input([]) == ""

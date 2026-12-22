@@ -32,12 +32,14 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
 )
+from kohakuterrarium.core.conversation.continuation import live_branch_path
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.modules.tool.function import FunctionTool
@@ -1181,7 +1183,19 @@ class TestTerrariumIntegration:
         # component fragments again into two singletons, each with a
         # fresh per-side environment and a per-side session store whose
         # lineage points back at the merged store.
-        disc = await service.disconnect("alice", "carol", channel="reunite")
+        # Both keep recording while the session is copied off the loop.
+        splitting = asyncio.create_task(
+            service.disconnect("alice", "carol", channel="reunite")
+        )
+        during = {"alice": [], "carol": []}
+        while not splitting.done():
+            for name, notes in during.items():
+                notes.append(len(notes))
+                engine.get_creature(name).agent.session_store.append_event(
+                    name, "probe_note", {"n": notes[-1]}
+                )
+            await asyncio.sleep(0.001)
+        disc = await splitting
         assert disc.delta_kind == "split"
         assert "reunite" in disc.channels
         graphs = await service.list_graphs()
@@ -1198,6 +1212,9 @@ class TestTerrariumIntegration:
         assert post_store_carol.meta["parent_session_ids"] == [merged_store.session_id]
         assert_canonical_replay(post_store_alice, "alice", after=True)
         assert_canonical_replay(post_store_carol, "carol", after=True)
+        for name, own in (("alice", post_store_alice), ("carol", post_store_carol)):
+            notes = [e["n"] for e in own.get_events(name) if e["type"] == "probe_note"]
+            assert len(notes) > 1 and notes == during[name]
         # The post-split environments are distinct, freshly minted.
         assert (
             engine._environments[a3.graph_id] is not engine._environments[c3.graph_id]
@@ -1223,9 +1240,13 @@ class TestTerrariumIntegration:
 
         async with Terrarium(session_dir=restart_dir) as before_restart:
             workers = []
-            for name in ("reader", "writer"):
+            # Ids sort against the order in which the creatures are added.
+            for name, cid in (("reader", "z_reader"), ("writer", "a_writer")):
                 worker = await before_restart.add_creature(
-                    _agent_config(name, tmp_path), start=True, io="headless"
+                    _agent_config(name, tmp_path),
+                    start=True,
+                    io="headless",
+                    creature_id=cid,
                 )
                 workers.append(worker)
                 original_paths.append(
@@ -1250,7 +1271,9 @@ class TestTerrariumIntegration:
             workers[1].agent.session_store.state["plugin:workflow:progress:legacy"] = 99
             connected = await before_restart.connect(*workers, channel="team")
             current_path = before_restart._session_stores[connected.graph_id].path
-            expected_ids = {worker.creature_id for worker in workers}
+            expected_ids = [worker.creature_id for worker in workers]
+            merged_graph = before_restart.get_graph(connected.graph_id)
+            assert list(merged_graph.creature_ids) == expected_ids
             for worker in workers:
                 assert (
                     plugin_context(worker).get_state("count")
@@ -1261,9 +1284,11 @@ class TestTerrariumIntegration:
             assert resolve_resume_path(old_path) == Path(current_path)
             restored = await Terrarium.resume(old_path)
             async with restored:
-                assert {
+                assert [
                     c.creature_id for c in restored.list_creatures()
-                } == expected_ids
+                ] == expected_ids
+                resumed_graph = restored.get_graph(connected.graph_id)
+                assert list(resumed_graph.creature_ids) == expected_ids
                 for worker in restored.list_creatures():
                     assert _dialogue(worker) == expected_histories[worker.config.name]
                     assert worker.agent._turn_index == 2
@@ -1321,13 +1346,57 @@ class TestTerrariumIntegration:
             plugin_context(reader, owner="writer").set_state("count", -1)
             plugin_context(reader, owner="writer").set_state("stale", True)
             plugin_context(writer, owner="reader").set_state("count", -2)
+            # What each side recorded beside its events joins the new store.
+            for member in (reader, writer):
+                own = member.agent.session_store
+                own.save_channel_message(
+                    f"{member.name}-notes", {"sender": member.name, "content": "kept"}
+                )
+                run = own.next_subagent_run(member.name, "explore")
+                own.save_subagent(
+                    member.name, "explore", run, {"job_id": f"{member.name}-job"}, []
+                )
+                own.write_artifact(f"{member.name}.txt", member.name.encode())
+                member.agent.session.scratchpad.set("owner", member.name)
+                await member.run("compact what precedes this", timeout=5)
+                manager = member.agent.compact_manager
+                assert manager.trigger_compact()
+                await asyncio.wait_for(manager._compact_task, 10)
+                assert manager._compact_count == 1
+            compacted_histories = {m.name: _dialogue(m) for m in (reader, writer)}
+            assert not any(
+                message["content"] == "before merging"
+                for history in compacted_histories.values()
+                for message in history
+            )
+
+            def raw_replay(member):
+                recorded = member.agent.session_store.get_events(member.name)
+                return replay_conversation(
+                    normalize_resumable_events(recorded),
+                    branch_view=live_branch_path(member.agent),
+                )
+
+            raw_histories = {m.name: raw_replay(m) for m in (reader, writer)}
             result = await reunited.connect(reader, writer, channel="team-again")
-            reunited_path = reunited._session_stores[result.graph_id].path
+            reunited_store = reunited._session_stores[result.graph_id]
+            reunited_path = reunited_store.path
+            for member in (reader, writer):
+                name = member.name
+                assert raw_replay(member) == raw_histories[name]
+                assert reunited_store.get_channel_messages(f"{name}-notes")
+                assert reunited_store.find_subagent_run(f"{name}-job", parent=name)
+                artifact = reunited_store.artifacts_dir / f"{name}.txt"
+                assert artifact.read_text() == name
             assert plugin_context(reader).get_state("count") == 70
             assert plugin_context(writer).get_state("count") == 90
             assert plugin_context(writer).get_state("stale") is None
         async with await Terrarium.resume(reunited_path) as cold:
+            assert [m.name for m in cold.list_creatures()] == ["reader", "writer"]
             for member in cold.list_creatures():
+                assert _dialogue(member) == compacted_histories[member.name]
+                assert member.agent.session.scratchpad.get("owner") == member.name
+                assert member.agent.compact_manager._compact_count == 1
                 assert plugin_context(member).get_state("count") == (
                     expected_plugin_state[member.name] * 10
                 )
@@ -1416,11 +1485,11 @@ class TestTerrariumIntegration:
         collisions: list[str] = []
         orig_split = _session_coord.split_session_store
 
-        def _probe_split(old_store, new_paths):
+        def _probe_split(old_store, new_paths, *args):
             for p in new_paths:
                 if str(p) == parent_live:
                     collisions.append(str(p))
-            return orig_split(old_store, new_paths)
+            return orig_split(old_store, new_paths, *args)
 
         monkeypatch.setattr(_session_coord, "split_session_store", _probe_split)
 
@@ -1557,7 +1626,7 @@ class TestTerrariumIntegration:
         snap = await service.status_snapshot()
         assert snap["running"] is True
         assert set(snap["creatures"]) == {"host", "helper"}
-        assert snap["graphs"][gid]["creature_ids"] == ["helper", "host"]
+        assert snap["graphs"][gid]["creature_ids"] == ["host", "helper"]
         assert snap["graphs"][gid]["channels"] == ["relay"]
 
         # stop_creature pauses the helper without removing it — it stays
@@ -1924,6 +1993,54 @@ class TestTerrariumIntegration:
         with pytest.raises(ValueError):
             await service.get_module_options("scout", "bogus_type", "x")
 
+        # --- a second team, started by a member's declared input ---------
+        # The hook hands in one message; its reply travels the output edge.
+        (tmp_path / "hook.py").write_text(
+            "from kohakuterrarium.core.events import create_user_input_event\n"
+            "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
+            "class Hook(BaseInputModule):\n"
+            "    async def get_input(self):\n"
+            "        self.exit_requested = True\n"
+            "        return create_user_input_event('a webhook call')\n",
+            encoding="utf-8",
+        )
+        hook = {"type": "custom", "module": "./hook.py", "class": "Hook"}
+        patched_llm.set_script("intake", ["filed by intake"])
+        hooked = await engine.apply_recipe(
+            TerrariumConfig(
+                name="hooked-team",
+                creatures=[
+                    CreatureConfig(
+                        name="intake",
+                        config_data={
+                            **_cfg("intake"),
+                            "input": hook,
+                            "output_wiring": ["filer"],
+                        },
+                        base_dir=tmp_path,
+                    ),
+                    CreatureConfig(
+                        name="filer",
+                        config_data={**_cfg("filer"), "input": {"type": "cli"}},
+                        base_dir=tmp_path,
+                    ),
+                ],
+                channels=[],
+            )
+        )
+        filer = engine.get_creature("filer").agent
+        for _ in range(200):
+            if filer.llm.call_log:
+                break
+            await asyncio.sleep(0.02)
+        assert "filed by intake" in str(filer.llm.call_log[0])
+        assert "a webhook call" in str(
+            engine.get_creature("intake").agent.llm.call_log[0]
+        )
+        assert type(filer.input) is NoneInput
+        for member in sorted(hooked.creature_ids):
+            await engine.remove_creature(member)
+
         # --- runtime-graph prompt block ----------------------------------
         # ``RuntimeGraphPrompt.refresh_creature`` splices a live
         # ``## Live Group`` section into the creature's system prompt —
@@ -2139,6 +2256,23 @@ class TestTerrariumIntegration:
             assert final["newcomer"] == ["first words of the new scout", "ack"]
         async with await Terrarium.resume(path) as cold:
             assert cold.get_creature("newcomer").name == "scout"
+            assert {cid: users(cold, cid) for cid in final} == final
+            # Another graph's creature is recorded under a name this graph
+            # already records one under; both histories join the merged session.
+            guest = await cold.add_creature(
+                _agent_config("writer", tmp_path),
+                creature_id="guest",
+                session=str(tmp_path / "guest.kohakutr"),
+            )
+            await guest.agent.run("words of the guest", timeout=5)
+            rename_creature(LocalTerrariumService(cold), "guest", "guest")
+            await cold.connect("root", "guest", channel="visit")
+            await guest.agent.run("words after joining", timeout=5)
+            final["guest"] = ["words of the guest", "ack", "words after joining", "ack"]
+            assert {cid: users(cold, cid) for cid in final} == final
+            path = cold._session_stores[guest.graph_id].path
+        async with await Terrarium.resume(path) as cold:
+            assert cold.get_creature("guest").name == "guest"
             assert {cid: users(cold, cid) for cid in final} == final
 
     @pytest.mark.timeout(60)

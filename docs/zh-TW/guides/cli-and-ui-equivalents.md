@@ -64,7 +64,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面 app 是同一個引擎的兩種介�
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
 | `kt self-update` | 設定 → **Updates** | ✅ |
-| `kt self-update --source/--spec` | 設定 → Updates → 來源選擇 | ✅ |
+| `kt self-update --channel/--feed-url/--pin` | 設定 → Updates → 來源選擇 | ✅ |
 | `kt self-update --check-only / --dry-run` | 設定 → Updates → **立即檢查** | ⚠️（無 dry-run UI；罕見到保留 CLI-only） |
 
 ## 關於 / 診斷
@@ -72,7 +72,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面 app 是同一個引擎的兩種介�
 | `kt` 指令 | UI 入口 | 狀態 |
 |---|---|---|
 | `kt --version --verbose` | 設定 → **關於** → 診斷資訊面板 | ✅ |
-| `kt serve logs --follow --lines --level` | 設定 → 關於 → **檢視伺服器日誌** | ✅ |
+| `kt serve logs --follow --lines` | 設定 → 關於 → **檢視伺服器日誌** | ✅ |
 | `kt serve status` | 設定 → 關於 → daemon 區段 | ✅ |
 | `kt serve start/stop/restart` | app **本身就是** daemon；隱式執行 | ✅ |
 
@@ -94,7 +94,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面 app 是同一個引擎的兩種介�
 
 ## 另請參閱
 
-- [桌面 UI 導覽](desktop-ui-walkthrough.md)：各分頁的引導。
+- [前端版面](frontend-layout.md)：dashboard 的面板與預設版面怎麼運作。
 - [App update](app-update.md)：完整更新流程內部細節。
 - [Serving 指南](serving.md)：daemon 的串接方式。
-- [`kt --help`](../../README.md)：終端機側參考。
+- [`kt --help`](../reference/cli.md)：終端機側參考。

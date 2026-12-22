@@ -37,6 +37,16 @@ def config_path() -> Path:
     return path
 
 
+def server_run_dir() -> Path:
+    """Return where the background server keeps ``web.pid``, ``web.json`` and ``web.log``.
+
+    ``KT_SERVER_RUN_DIR`` names it for a server whose config directory differs
+    from the one of the command that started it. The directory is not created.
+    """
+    explicit = os.environ.get("KT_SERVER_RUN_DIR")
+    return coerce_fs_path(explicit) if explicit else config_path() / "run"
+
+
 def config_dir() -> Path:
     """Return the user config directory, created if it doesn't exist."""
     path = config_path()
@@ -51,4 +61,4 @@ def config_subdir(*parts: str) -> Path:
     return path
 
 
-__all__ = ["config_dir", "config_subdir"]
+__all__ = ["config_dir", "config_subdir", "server_run_dir"]

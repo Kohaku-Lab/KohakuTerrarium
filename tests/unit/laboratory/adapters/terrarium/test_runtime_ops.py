@@ -20,12 +20,12 @@ from kohakuterrarium.core.jobs.job import (
     JobType,
 )
 from kohakuterrarium.errors import ConflictError
-
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.git_tree import Tree
 
 
 class _FakeNode:
@@ -628,6 +628,30 @@ class TestStateOps:
         finally:
             await adapter._engine.shutdown()
 
+    async def test_workspace_changes_and_diff_read_the_agents_folder(self, tmp_path):
+        tree = Tree(tmp_path / "project")
+        tree.commit(**{"a.txt": "one\n"})
+        tree.write("b.txt", "one\n")
+        (tree.root / "a.txt").unlink()
+        adapter = await _make_adapter()
+        try:
+            agent = adapter._engine.get_creature("alice").agent
+            agent.executor = SimpleNamespace(_working_dir=str(tree.root))
+            who = {"creature_id": "alice"}
+            listed = await adapter._dispatch(_msg("workspace_changes", who))
+            row = listed["files"][0]
+            assert (row["path"], row["old_path"]) == ("b.txt", "a.txt")
+            asked = {**who, "path": "b.txt", "old_path": "a.txt", "context": 1}
+            asked["root"] = listed["root"]
+            diff = await adapter._dispatch(_msg("workspace_diff", asked))
+            assert (diff["status"], diff["hunks"]) == ("renamed", [])
+            refused = await adapter._dispatch(
+                _msg("workspace_changes", {**who, "root": str(tmp_path)})
+            )
+            assert refused["error"]["kind"] == "invalid"
+        finally:
+            await adapter._engine.shutdown()
+
     async def test_get_system_prompt_returns_helper_payload(self):
         adapter = await _make_adapter()
         try:
@@ -668,13 +692,13 @@ class TestStateOps:
                 is_running=False,
                 set_native_tool_option=lambda *a, **k: None,
             )
-            # Patch the helper indirection: the adapter calls
+            # Patch the helper indirection: the service calls
             # agent_set_native_tool_options(agent, tool, values); stub the
             # agent surface that helper reaches.
-            import kohakuterrarium.laboratory.adapters.terrarium.runtime as mod
+            import kohakuterrarium.terrarium.service.service as mod
 
-            orig = mod.agent_set_native_tool_options
-            mod.agent_set_native_tool_options = lambda ag, tool, values: _set_opts(
+            orig = mod._agent_set_native_tool_options
+            mod._agent_set_native_tool_options = lambda ag, tool, values: _set_opts(
                 tool, values
             )
             try:
@@ -689,7 +713,7 @@ class TestStateOps:
                     )
                 )
             finally:
-                mod.agent_set_native_tool_options = orig
+                mod._agent_set_native_tool_options = orig
             assert out == {"options": {"applied": True}}
             assert received == {"tool": "bash", "values": {"timeout": 5}}
         finally:
