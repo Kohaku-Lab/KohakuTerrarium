@@ -359,6 +359,11 @@ class TestSettlementMapping:
         assert s.status is SettlementStatus.ERROR
         assert s.detail["error"] == "boom"
 
+    def test_a_turn_a_plugin_stopped_is_a_failed_attempt(self):
+        s = _result_to_settlement(TurnResult(status="stopped", error="Stopped: again"))
+        assert s.status is SettlementStatus.ERROR
+        assert s.detail["error"] == "Stopped: again"
+
     def test_timeout_is_error(self):
         s = _result_to_settlement(TurnResult(status="timeout"))
         assert s.status is SettlementStatus.ERROR
