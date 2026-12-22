@@ -110,7 +110,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
    reinvent message boundaries on top of a byte stream.
 
 WebSocket is not load-bearing on the design: the
-[transport layer](#l1-transport) is a small Protocol that
+[transport layer](#four-layers) is a small Protocol that
 `InProcTransport` also implements (used by every test). Swapping in
 QUIC or a Unix socket would mean writing a new `_internal/transport_*.py`.
 

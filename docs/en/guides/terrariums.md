@@ -17,7 +17,7 @@ A `terrarium.yaml` config is a **recipe**: a sequence of "add these creatures, d
 
 Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged node](../concepts/multi-agent/privileged-node.md), [dynamic graph](../concepts/multi-agent/dynamic-graph.md), [channel](../concepts/modules/channel.md).
 
-We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's four terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](../../ROADMAP.md).
+We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's four terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
 ## Config anatomy
 
@@ -183,7 +183,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-Cross-graph `connect()` merges the two graphs: environments union, attached session stores merge into one (with `parent_session_ids` recording lineage), the new listener gets a `ChannelTrigger` injected. `disconnect()` may split a graph back apart and copy the parent session into each side. See [`examples/code/terrarium_hotplug.py`](../../examples/code/terrarium_hotplug.py).
+Cross-graph `connect()` merges the two graphs: environments union, attached session stores merge into one (with `parent_session_ids` recording lineage), the new listener gets a `ChannelTrigger` injected. `disconnect()` may split a graph back apart and copy the parent session into each side. See [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py).
 
 Routing operations such as channel wiring, group messaging, and output wiring resolve targets inside the caller's current logical graph. Prefer an exact runtime creature ID. A display or config name is accepted only when it is unique in that graph; ambiguous, stale, and foreign-graph targets are rejected. These operations never merge disconnected graphs implicitly: call `connect()` first with exact endpoints.
 
@@ -222,7 +222,7 @@ async def main():
 asyncio.run(main())
 ```
 
-For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](../../examples/code/) (`terrarium_solo.py`, `terrarium_recipe.py`, `terrarium_hotplug.py`).
+For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) (`terrarium_solo.py`, `terrarium_recipe.py`, `terrarium_hotplug.py`).
 
 For management tasks above the runtime engine (packages, active-session handles, saved-session persistence, attach policies, and editor flows), use [`Studio`](studio.md).
 
@@ -275,7 +275,7 @@ The event lands in the target creature's event queue and goes through the same `
 
 Two cooperation mechanisms are enough to cover most teams today: channels (tool + trigger, voluntary) and output wiring (framework-level, automatic). The kt-biome terrariums exercise both: wiring for the deterministic pipeline edges, channels for the conditional branches and group-chat traffic.
 
-What we're still learning is the idiom. The observer panel and TUI rendering of wiring events is thinner than channel-traffic rendering. Conditional edges still need channels because wiring can't branch; a small `when:` filter is something we want to understand through use rather than design up front. Content modes (`last_round` vs. `all_rounds` vs. summary) may become useful for pipelines that want scratch reasoning included; not clear yet. See the [ROADMAP](../../ROADMAP.md) for the full set of open questions.
+What we're still learning is the idiom. The observer panel and TUI rendering of wiring events is thinner than channel-traffic rendering. Conditional edges still need channels because wiring can't branch; a small `when:` filter is something we want to understand through use rather than design up front. Content modes (`last_round` vs. `all_rounds` vs. summary) may become useful for pipelines that want scratch reasoning included; not clear yet. See the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md) for the full set of open questions.
 
 Prefer **sub-agents** (vertical delegation inside one creature) when a single parent can do the decomposition itself; it's the simpler answer for most "I need context isolation" instincts. Reach for a terrarium when you genuinely want different creatures cooperating and want the individual creatures to stay portable as standalone configs.
 

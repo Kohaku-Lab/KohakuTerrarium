@@ -17,7 +17,7 @@ tags:
 
 觀念預備：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權節點](../concepts/multi-agent/privileged-node.md)、[動態圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
 
-我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的四個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](../../ROADMAP.md)。
+我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的四個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 設定結構
 
@@ -169,7 +169,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的 session store 合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](../../examples/code/terrarium_hotplug.py)。
+跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的 session store 合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 頻道接線、群組訊息和 output wiring 等路由操作只會在呼叫者目前的邏輯圖內解析目標。請優先使用精確的執行期 Creature ID；顯示名稱或設定名稱只有在圖內唯一時才會被接受，歧義、過期或屬於其他圖的目標都會被拒絕。這些操作不會隱式合併彼此斷開的圖；請先用精確端點呼叫 `connect()`。
 
@@ -208,7 +208,7 @@ async def main():
 asyncio.run(main())
 ```
 
-更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [程式化使用](programmatic-usage.md)，以及 [`examples/code/`](../../examples/code/) 裡可執行的腳本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [程式化使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_solo.py`、`terrarium_recipe.py`、`terrarium_hotplug.py`)。
 
 新程式碼請用 `Terrarium`。
 
@@ -230,7 +230,7 @@ asyncio.run(main())
     can_send: [team_chat]
 ```
 
-完整欄位結構在 [reference / configuration：output wiring](../reference/configuration.md#output-wiring)。重點屬性：
+完整欄位結構在 [reference / configuration：output wiring](../reference/configuration.md#輸出接線)。重點屬性：
 
 - **`to: <creature-name>`** 指同一個生態瓶裡的另一隻生物。
 - **`to: root`** 是魔術字串，解析為 recipe `root:` 關鍵字所指定的特權節點。做 lifecycle ping 很好用；就算 root 沒在 listen 頻道也看得到。
@@ -261,7 +261,7 @@ asyncio.run(main())
 
 兩種合作機制已經能涵蓋今天大多數團隊：頻道 (工具 + 觸發器，自願) 與輸出接線 (框架層、自動)。kt-biome 的生態瓶把兩個都跑過：確定性 pipeline 邊用接線，條件式分支與 team-chat 流量用頻道。
 
-還在摸索的是慣用寫法。Observer 面板與 TUI 對接線事件的呈現，比對頻道流量薄。條件式邊還是得走頻道，因為接線不能分支；要不要加個小小的 `when:` filter，我們想透過實際使用慢慢弄清楚，而不是先設計出來。內容模式 (`last_round` 與 `all_rounds` 與 summary) 之後或許對想把草稿推理一起帶著走的 pipeline 有用；目前不確定。開放問題整組在 [ROADMAP](../../ROADMAP.md)。
+還在摸索的是慣用寫法。Observer 面板與 TUI 對接線事件的呈現，比對頻道流量薄。條件式邊還是得走頻道，因為接線不能分支；要不要加個小小的 `when:` filter，我們想透過實際使用慢慢弄清楚，而不是先設計出來。內容模式 (`last_round` 與 `all_rounds` 與 summary) 之後或許對想把草稿推理一起帶著走的 pipeline 有用；目前不確定。開放問題整組在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 當一個 parent 可以自己拆解的時候，**子代理** (單一生物內的垂直派工) 更單純：對大多數「我只是想要 context 隔離」的直覺來說，這才是比較簡單的答案。只有當你真的想要不同生物各自合作、而且希望這些生物還能保持可以獨立執行的 config 時，才伸手去碰生態瓶。
 

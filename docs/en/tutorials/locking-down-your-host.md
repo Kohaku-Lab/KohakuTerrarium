@@ -478,10 +478,10 @@ and the frontend's connection state machine.
 
 ## What's next
 
-- The Vue frontend hasn't shipped the auth UI yet (Phases H–K in the
-  [roadmap](../../../plans/1.5.0-roadmap/03-frontend-backend-connection/README.md)).
-  Until then, you use `curl` + cookies, or the API tokens via
-  `Authorization: Bearer`.  The backend is stable and ready.
+- The web UI covers all of these layers: it asks for a login or the admin
+  token when the server wants one, and the host list keeps each host's
+  token.  Scripts use `curl` + cookies, or the API tokens via
+  `Authorization: Bearer`.
 - Cross-host session import / export, password reset, 2FA: all
   deferred to 1.6+.
 

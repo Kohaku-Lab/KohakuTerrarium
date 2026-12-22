@@ -8,7 +8,7 @@ tags:
 ---
 
 > **注意**：本页描述的 prompt 组合流程已在 3.0 重写（分层工具文件、逐区块闸门、`tool_doc_mode`）。本文的英文版是權威版本：
-> [prompt-aggregation](../../../en/concepts/impl-notes/prompt-aggregation.md)
+> [prompt-aggregation](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/concepts/impl-notes/prompt-aggregation.md)
 
 # 提示詞聚合
 

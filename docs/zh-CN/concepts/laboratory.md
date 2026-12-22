@@ -106,7 +106,7 @@ gRPC、不是裸 TCP，也不是 QUIC。三个原因：
 3. **天然双向、消息成帧。** L2 envelope 与一个 WebSocket binary
    frame 一一对应；不需要在字节流上再造一层消息边界。
 
-WebSocket 并不是设计上的承重墙：[传输层](#l1-transport) 是一
+WebSocket 并不是设计上的承重墙：[传输层](#四层) 是一
 个小型 Protocol，`InProcTransport` 也实现了它（每个测试都在
 用）。换成 QUIC 或 Unix socket 就只是再写一个
 `_internal/transport_*.py`。
@@ -317,7 +317,7 @@ Resume 跑的还是它一直跑的那段 `engine.adopt_session(path)`，
 成的生物（SDK 用法，以及用户用 `--home-dir` 隔离工作节点磁盘
 时的 recipe）经常在这台机器上根本没有可以加载的文件夹。为了
 让这些生物能在任何节点上 resume，工作节点的
-`_ensure_store_meta`（[`_worker_session.py`](_worker_session.py-line)）
+`_ensure_store_meta`（`src/kohakuterrarium/laboratory/adapters/_worker_session.py`）
 会通过 `pack_agent_config` 捕获完整的 `AgentConfig` 并把它存
 在 `meta["config_snapshot"]` 下。Resume 路径
 （`session/resume/resume.py::_rebuild_agent`）在文件夹存在时优先用
@@ -533,6 +533,6 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 
 - [Laboratory 使用指南](../guides/laboratory.md)：如何实际
   运行它。
-- [会话](../../guides/sessions.md)：持久化的基础知识（单
+- [会话](../guides/sessions.md)：持久化的基础知识（单
   节点）。
 - [Terrarium](./multi-agent/terrarium.md)：Lab 包裹的引擎。

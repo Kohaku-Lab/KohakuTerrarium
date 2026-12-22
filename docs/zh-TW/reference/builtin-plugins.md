@@ -14,7 +14,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 和其他外掛一樣的 `plugins:` 區塊來啟用。
 
 關於框架 / 外掛邊界的設計意圖，以及 sandbox 外掛的逐步示範，請見
-[guides/plugins：工作範例](../guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
+[guides/plugins：工作範例（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
 
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|

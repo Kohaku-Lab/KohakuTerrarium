@@ -460,10 +460,9 @@ curl http://你的主機:8001/api/auth/capabilities
 
 ## 接下來
 
-- Vue 前端的認證 UI 還沒出（路線圖
-  [Phase H–K](../../../plans/1.5.0-roadmap/03-frontend-backend-connection/README.md)）。
-  在那之前你用 `curl` + cookies,或者 `Authorization: Bearer` 配 API 權杖。
-  後端已穩定可用。
+- Web UI 支援以上每一層：伺服器要求時，它會請你登入或輸入管理員權杖；
+  各主機的權杖則存在主機清單裡。腳本可以用 `curl` + cookies，
+  或者 `Authorization: Bearer` 配 API 權杖。
 - 跨主機工作階段匯入 / 匯出、密碼重設、2FA，都推到 1.6+。
 
 架構 / 威脅模型 / 為什麼這麼設計的閱讀,參見

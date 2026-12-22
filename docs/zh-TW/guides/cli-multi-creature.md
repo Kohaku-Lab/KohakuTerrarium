@@ -166,6 +166,6 @@ attach，請使用 web UI。
 
 ## 另請參閱
 
-- [`kt --help`](../../README.md)：完整 CLI 參考
+- [`kt --help`](../reference/cli.md)：完整 CLI 參考
 - [CLI 與 UI 對照](cli-and-ui-equivalents.md)：每個 `kt` 指令對應的 UI 位置
 - [設定指南](configuration.md)：terrarium recipe 的樣子

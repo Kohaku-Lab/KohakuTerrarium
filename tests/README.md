@@ -116,6 +116,24 @@ or alone on the line before it (before a code block it covers the block):
 
 A marker that no wrong command needs fails the test too.
 
+### Links in the documentation
+
+`tests/unit/docs/links/` reads every link in `README*`, `docs/`, `examples/`
+and the READMEs under `src/`, offline: the file must be in the repository
+(upper and lower case count) and the heading must exist, by GitHub's anchor
+rule. Links to this repository on GitHub (`…/blob/main/…`) are checked too.
+
+The docs site turns a relative link into a page only when it names a `.md`
+file of the same language. So under `docs/<language>/`, a link to anything
+else in the repository is written as its full GitHub address.
+
+A link that is wrong on purpose takes `docs-link: skip` and a reason, in the
+same places as the marker above:
+
+```markdown
+<!-- docs-link: skip: a page of the next release -->
+```
+
 ## The three tiers: what each one actually is
 
 - **unit = one source file → one test (or test-class).** Test an

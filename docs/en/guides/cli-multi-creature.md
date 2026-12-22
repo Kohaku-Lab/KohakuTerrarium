@@ -186,6 +186,6 @@ attach from a browser, the web UI is the right tool.
 
 ## See also
 
-- [`kt --help`](../../README.md): full CLI reference
+- [`kt --help`](../reference/cli.md): full CLI reference
 - [CLI ↔ UI equivalents](cli-and-ui-equivalents.md): every `kt` verb's UI surface
 - [Configuration guide](configuration.md): what a terrarium recipe looks like

@@ -298,7 +298,7 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-外掛類別怎麼寫請看 [外掛](plugins.md)，參考實作在 [examples/plugins/tool_guard.py](../../examples/plugins/tool_guard.py)。
+外掛類別怎麼寫請看 [外掛](plugins.md)，參考實作在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
 
 ## 怎麼註冊 MCP server？
 

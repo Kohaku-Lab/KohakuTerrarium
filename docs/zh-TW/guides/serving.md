@@ -139,4 +139,4 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - [前端版面](frontend-layout.md)：UI 裡有哪些 panel 與 preset。
 - [參考 / HTTP API](../reference/http.md)：REST + WebSocket 端點。
 - [參考 / CLI](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的旗標。
-- [ROADMAP](../../ROADMAP.md)：規劃中的 daemon 驅動工作流程。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：規劃中的 daemon 驅動工作流程。

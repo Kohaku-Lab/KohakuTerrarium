@@ -94,7 +94,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面 app 是同一個引擎的兩種介�
 
 ## 另請參閱
 
-- [桌面 UI 導覽](desktop-ui-walkthrough.md)：各分頁的引導。
+- [前端版面](frontend-layout.md)：dashboard 的面板與預設版面怎麼運作。
 - [App update](app-update.md)：完整更新流程內部細節。
 - [Serving 指南](serving.md)：daemon 的串接方式。
-- [`kt --help`](../../README.md)：終端機側參考。
+- [`kt --help`](../reference/cli.md)：終端機側參考。
