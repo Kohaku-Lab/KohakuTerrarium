@@ -1,0 +1,80 @@
+import { flushPromises } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { h } from "vue"
+
+vi.mock("@/composables/useDensity", () => ({ useDensity: () => ({ isCompact: { value: true } }) }))
+vi.mock("@/components/session-v2/model/registry", () => {
+  const view = (name) => ({ render: () => h("i", { "data-test": `view-${name}` }) })
+  return {
+    WIDGETS: { jobs: view("jobs") },
+    SIDES: { file: view("file"), subagent: view("subagent") },
+    TABS: { status: view("status") },
+  }
+})
+vi.mock("@/components/session-v2/touch/InsideSheet.vue", async () => {
+  const { default: AppSheet } = await import("@/components/common/sheet/AppSheet.vue")
+  return { default: { render: () => h(AppSheet, { testId: "inside-sheet" }) } }
+})
+
+import TouchLayers from "./TouchLayers.vue"
+import { mountInSession } from "@/components/session-v2/phone/phoneHost"
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  localStorage.clear()
+})
+
+const has = (wrapper, name) => wrapper.find(`[data-test='${name}']`).exists()
+const zOf = (wrapper, name) => Number(wrapper.find(`[data-test='${name}']`).element.style.zIndex)
+
+describe("TouchLayers", () => {
+  it("goes back from a file to the view it was opened from, then to the chat", async () => {
+    const { wrapper, ctx } = mountInSession(TouchLayers)
+    const back = async () => {
+      const buttons = wrapper.findAll("[data-test='touch-back']")
+      await buttons[buttons.length - 1].trigger("click")
+      await flushPromises()
+    }
+    const subagent = { kind: "subagent", payload: { job: "j1" } }
+    ctx.openSide(subagent.kind, subagent.payload)
+    ctx.openSide("file", { path: "src/limiter/a.py", back: subagent })
+    await flushPromises()
+    expect(wrapper.text()).toContain("a.py")
+    await back()
+    expect(ctx.side.value).toEqual(subagent)
+    await back()
+    expect(ctx.side.value).toBeNull()
+  })
+
+  it("keeps the sheet mounted under the page opened from it, and the page above it", async () => {
+    const { wrapper, ctx } = mountInSession(TouchLayers)
+    ctx.openSheet("inside")
+    await flushPromises()
+    const sheet = wrapper.find("[data-test='inside-sheet']").element
+    ctx.setTab("status")
+    await flushPromises()
+    expect(has(wrapper, "view-status")).toBe(true)
+    expect(wrapper.find("[data-test='inside-sheet']").element).toBe(sheet)
+    expect(zOf(wrapper, "phone-tab-status")).toBeGreaterThan(zOf(wrapper, "inside-sheet"))
+    expect(zOf(wrapper, "phone-tab-status")).toBeLessThan(2000)
+    ctx.closeSide()
+    await flushPromises()
+    expect(has(wrapper, "phone-tab-status")).toBe(false)
+    expect(wrapper.find("[data-test='inside-sheet']").element).toBe(sheet)
+  })
+
+  it("shows a widget as a sheet with a way back to the one before it, and closes the run at once", async () => {
+    const { wrapper, ctx } = mountInSession(TouchLayers)
+    ctx.openSheet("inside")
+    ctx.openWidget("jobs")
+    await flushPromises()
+    expect([has(wrapper, "view-jobs"), has(wrapper, "inside-sheet")]).toEqual([true, false])
+    await wrapper.find("[data-test='sheet-back']").trigger("click")
+    expect(has(wrapper, "inside-sheet")).toBe(true)
+    ctx.openWidget("jobs")
+    await flushPromises()
+    await wrapper.find("[data-test='sheet-close']").trigger("click")
+    expect(ctx.layers.value).toEqual([])
+  })
+})

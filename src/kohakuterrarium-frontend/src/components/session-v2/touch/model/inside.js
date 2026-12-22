@@ -1,0 +1,46 @@
+/** What is inside a session, for the header line, the jar and the sheet that shows it all. Pure functions. */
+
+import { creatureStatus } from "@/components/session-v2/model/sessionModel"
+
+/** A creature's status in the graph's words: busy, idle or stopped. */
+export function insideStatus(creature, busy) {
+  if (creatureStatus(creature) === "stopped") return "stopped"
+  return busy ? "busy" : "idle"
+}
+
+/** The status of a whole session: busy while one of its creatures is, stopped when all are. */
+export function sessionState(rows) {
+  const creatures = rows.filter((row) => row.kind === "creature")
+  if (creatures.some((row) => row.busy)) return "busy"
+  return creatures.length && creatures.every((row) => row.status === "stopped") ? "stopped" : "idle"
+}
+
+/**
+ * The session's state in one line as `[string key, params]`: who waits, how
+ * many work, or that all are idle; one creature alone has just its status.
+ */
+export function stateLine(rows, waiting = []) {
+  if (waiting.length) return ["touch.session.oneWaits", { who: waiting[0] }]
+  const creatures = rows.filter((row) => row.kind === "creature")
+  const busy = creatures.filter((row) => row.busy).length
+  if (creatures.length === 1) {
+    if (creatures[0].status === "stopped") return ["touch.session.stopped", {}]
+    return [busy ? "touch.session.busy" : "touch.session.idle", {}]
+  }
+  const n = creatures.length
+  return busy ? ["touch.session.someBusy", { n, busy }] : ["touch.session.allIdle", { n }]
+}
+
+/** The tools of the sheet, in display order: `{ id, icon, open: "tab" | "widget" | "side" }`. */
+export const INSIDE_TOOLS = [
+  { id: "canvas", icon: "i-carbon-image", open: "widget" },
+  { id: "graph", icon: "i-carbon-network-3", open: "tab" },
+  { id: "terminal", icon: "i-carbon-terminal", open: "side" },
+  { id: "search", icon: "i-carbon-search", open: "widget" },
+  { id: "usage", icon: "i-carbon-meter", open: "widget" },
+  { id: "scratchpad", icon: "i-carbon-notebook", open: "widget" },
+  { id: "plugins", icon: "i-carbon-plug", open: "widget" },
+  { id: "status", icon: "i-carbon-dashboard", open: "tab" },
+  { id: "debug", icon: "i-carbon-debug", open: "tab" },
+  { id: "settings", icon: "i-carbon-settings", open: "tab" },
+]

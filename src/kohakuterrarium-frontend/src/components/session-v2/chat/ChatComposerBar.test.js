@@ -1,10 +1,11 @@
 import { flushPromises, shallowMount } from "@vue/test-utils"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
 
+const density = vi.hoisted(() => ({ compact: false }))
 vi.mock("@/composables/useDensity", async () => {
   const { ref } = await import("vue")
-  return { useDensity: () => ({ isCompact: ref(false) }) }
+  return { useDensity: () => ({ isCompact: ref(density.compact) }) }
 })
 vi.mock("@/stores/locale", () => ({ useLocaleStore: () => ({ locale: "en" }) }))
 
@@ -84,6 +85,36 @@ describe("ChatComposerBar", () => {
     })
     expect(wrapper.find("button[title='Send now (stops the current reply)']").exists()).toBe(false)
     wrapper.unmount()
+  })
+})
+
+describe("Stop in the place of Send on a phone", () => {
+  afterEach(() => {
+    density.compact = false
+    vi.useRealTimers()
+  })
+
+  function sendThenStop(wait) {
+    vi.useFakeTimers()
+    const composer = { ...makeComposer(), send: vi.fn(), interrupt: vi.fn() }
+    const chat = reactive({ queuedMessagesByTab: {}, messagesByTab: {} })
+    const wrapper = shallowMount(ChatComposerBar, { props: { composer, chat, tabKey: "alice" } })
+    const box = wrapper.findComponent({ name: "ChatComposer" })
+    box.vm.$emit("submit")
+    vi.advanceTimersByTime(wait)
+    box.vm.$emit("interrupt")
+    wrapper.unmount()
+    return [composer.send.mock.calls.length, composer.interrupt.mock.calls.length]
+  }
+
+  it("does not stop the turn by the second tap of a double tap on Send", () => {
+    density.compact = true
+    expect(sendThenStop(200)).toEqual([1, 0])
+    expect(sendThenStop(900)).toEqual([1, 1])
+  })
+
+  it("stops at once with a mouse", () => {
+    expect(sendThenStop(50)).toEqual([1, 1])
   })
 })
 

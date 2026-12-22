@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :data-test="testId">
+  <div class="kt-v2 kt-tap kt-touch-page kt-v2-chrome z-[1800] flex flex-col" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
     <TouchHeader v-if="header" :title="title" :sub="sub" @back="$emit('back')">
       <template v-if="$slots.actions" #actions><slot name="actions" /></template>
     </TouchHeader>
@@ -8,8 +8,12 @@
 </template>
 
 <script setup>
+import { inject } from "vue"
+
+import { LAYER_Z } from "@/components/common/sheet/layerZ"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import { useBackClose } from "@/composables/useBackClose"
+import { useOpeningTap } from "@/composables/useOpeningTap"
 
 /** A page of its own over the current one, header included: Back on screen and the browser's Back emit `back`. The body scrolls unless `scroll` is false. */
 defineProps({
@@ -20,5 +24,7 @@ defineProps({
   testId: { type: String, default: "touch-page" },
 })
 const emit = defineEmits(["back"])
+const z = inject(LAYER_Z, null)
+const onClick = useOpeningTap()
 useBackClose(() => emit("back"))
 </script>

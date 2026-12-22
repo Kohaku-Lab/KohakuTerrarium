@@ -1,12 +1,6 @@
 import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { nextTick, ref } from "vue"
-
-const keyboardOpen = ref(false)
-vi.mock("@/composables/useSoftKeyboard", () => ({
-  useSoftKeyboard: () => ({ isOpen: keyboardOpen }),
-}))
 
 vi.mock("@/composables/useDensity", () => ({
   useDensity: () => ({ isCompact: { value: true }, isExpansive: { value: false } }),
@@ -33,7 +27,6 @@ vi.mock("@/components/session-v2/settings/ExtensionsSection.vue", () => ({
   default: { template: "<div />" },
 }))
 import { mountInSession } from "./phoneHost"
-import TabSwitcher from "@/components/session-v2/bar/TabSwitcher.vue"
 import AgentsTable from "@/components/session-v2/status/AgentsTable.vue"
 import SettingsTab from "@/components/session-v2/settings/SettingsTab.vue"
 
@@ -64,19 +57,6 @@ describe("phone Settings", () => {
   })
 })
 
-describe("phone tab bar", () => {
-  it("has every session tab but Workspace", () => {
-    const { wrapper } = mountInSession(TabSwitcher, { props: { bottom: true } })
-    expect(wrapper.findAll("[role='tab']").map((b) => b.attributes("data-test"))).toEqual([
-      "v2-tab-chat",
-      "v2-tab-graph",
-      "v2-tab-status",
-      "v2-tab-debug",
-      "v2-tab-settings",
-    ])
-  })
-})
-
 describe("phone Status agents", () => {
   it("lists each agent as a row that opens its agent sheet", async () => {
     const { wrapper, ctx } = mountInSession(AgentsTable, { tab: "status" })
@@ -86,14 +66,4 @@ describe("phone Status agents", () => {
     await row.trigger("click")
     expect(ctx.sheet.value).toEqual({ kind: "agent", payload: { name: "lead" } })
   })
-})
-
-it("gives the tab bar's room to the page while the keyboard is up", async () => {
-  const { wrapper } = mountInSession(TabSwitcher, { props: { bottom: true } })
-  const bar = () => wrapper.find("nav").element.style.display
-  expect(bar()).toBe("")
-  keyboardOpen.value = true
-  await nextTick()
-  expect(bar()).toBe("none")
-  keyboardOpen.value = false
 })

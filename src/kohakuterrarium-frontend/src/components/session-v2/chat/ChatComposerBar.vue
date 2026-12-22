@@ -28,7 +28,7 @@
     </div>
 
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" aria-controls="v2-slash-menu" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @submit="composer.send" @interrupt="composer.interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" aria-controls="v2-slash-menu" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
         <PhoneModelChip v-if="isCompact" />
         <ComposerModelPicker v-else />
@@ -102,8 +102,8 @@ const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []
   return list.filter((m) => m.role === "ui_event" && m.interactive && !m.replied && !m.superseded && !m.timedOut)
 })
-// Shown only while there is a draft that would not answer them.
-const pendingCount = computed(() => (inputText.value ? pending.value.length : 0))
+// Shown only while there is a draft that would not answer them; a phone shows them over the composer.
+const pendingCount = computed(() => (inputText.value && !isCompact.value ? pending.value.length : 0))
 
 // The draft box as an extension action sees it: it can read and fill the draft
 // for the user, and nothing is sent until the user sends it.
@@ -162,8 +162,19 @@ function onKeydown(e) {
   if (handled) return
   if (shouldSendOnEnter(e, { isCompact: isCompact.value })) {
     e.preventDefault()
-    props.composer.send()
+    send()
   }
+}
+
+// Stop appears where Send was, so the second tap of a double tap must not reach it.
+const SETTLE_MS = 700
+let sentAt = 0
+function send() {
+  sentAt = Date.now()
+  return props.composer.send()
+}
+function interrupt() {
+  if (!isCompact.value || Date.now() - sentAt > SETTLE_MS) props.composer.interrupt()
 }
 </script>
 

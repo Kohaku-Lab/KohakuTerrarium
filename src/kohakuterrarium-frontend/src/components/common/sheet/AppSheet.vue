@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="title" :data-test="testId">
+    <div class="kt-v2 kt-sheet fixed inset-0 z-[2000] flex flex-col justify-end" role="dialog" aria-modal="true" :aria-label="title" :style="z ? { zIndex: z } : null" :data-test="testId" @click.capture="onClick">
       <div class="absolute inset-0 bg-black/45" data-test="sheet-backdrop" @click="$emit('close')" />
       <section class="kt-tap kt-v2-float kt-sheet-card relative w-full rounded-t-2xl shadow-2xl flex flex-col min-h-0" :class="{ 'kt-sheet-card--full': full, 'kt-sheet-card--held': drag.dragging.value }" :style="drag.offset.value ? { transform: `translateY(${drag.offset.value}px)` } : null" data-test="sheet-card">
         <div class="shrink-0 touch-none" data-test="sheet-handle" @pointerdown="drag.start" @pointermove="drag.move" @pointerup="drag.end" @pointercancel="drag.end">
@@ -23,10 +23,12 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted } from "vue"
+import { computed, inject, onBeforeUnmount, onMounted } from "vue"
 
+import { LAYER_Z } from "@/components/common/sheet/layerZ"
 import { useSheetDrag } from "@/components/common/sheet/useSheetDrag"
 import { useBackClose } from "@/composables/useBackClose"
+import { useOpeningTap } from "@/composables/useOpeningTap"
 import { useI18n } from "@/utils/i18n"
 
 /**
@@ -49,6 +51,8 @@ const emit = defineEmits(["close", "back"])
 const BUTTON = "w-11 h-11 shrink-0 flex items-center justify-center rounded-full text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800"
 
 const { t } = useI18n()
+const z = inject(LAYER_Z, null)
+const onClick = useOpeningTap()
 const nested = computed(() => props.depth > 1)
 const drag = useSheetDrag(() => emit("close"))
 useBackClose(

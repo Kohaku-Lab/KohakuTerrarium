@@ -276,7 +276,10 @@ async function submit() {
   busy.value = false
   await ctx.refresh()
   const open = conversationToOpen()
-  if (open) ctx.chat.openTab?.(open)
+  if (open) {
+    ctx.chat.openTab?.(open)
+    if (ctx.phone.value) ctx.setTab("chat")
+  }
   ctx.closeAdd()
 }
 

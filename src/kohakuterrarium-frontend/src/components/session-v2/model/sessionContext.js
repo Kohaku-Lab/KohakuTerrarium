@@ -5,25 +5,25 @@
  *
  * - `openWidget(id)` / `closeWidget()`: one floating widget at a time.
  * - `openSide(kind, payload)` / `closeSide()`: the side view beside the
- *   chat column (opening one closes the floating widget and, off `phone`,
- *   shows the Chat tab; phones show it full screen over any tab);
+ *   chat column (opening one closes the floating widget and shows
+ *   the Chat tab);
  *   `pinWidget(id)` moves the open widget there.
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
- *   Phones have no Workspace tab: picking it there is ignored, and a
- *   remembered Workspace shows Chat until the screen is wide again.
+ *   Phones have no Workspace tab: picking it there is ignored.
  * - `openAdd(kind)` / `closeAdd()`: the "Add to session" dialog, opened on
  *   one of its kinds (creature, inline, terrarium, channel).
- * - `openSheet(kind, payload)` / `closeSheet()`: the one phone bottom sheet
- *   (conversations, menu, model, agent), `sheet` holding {kind, payload}.
- *   One opened from another, or a widget opened from one, takes its place;
- *   `backSheet()` returns to it and `sheetDepth` counts them.
+ * - On a `phone` the chat stays and everything else lies over it in `layers`
+ *   (see `touch/model/layers.js`): `setTab`, `openSide`, `openWidget` and
+ *   `openSheet(kind, payload)` (inside, model, agent) add one, `closeSheet()`
+ *   closes the sheets, `backSheet()` and `closeSide()` go back one, and the
+ *   Chat tab clears them all. Nothing of it is remembered.
  * - `refresh()`: reloads the shown instance after a mutation.
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
  * - `column`: chat-column state that outlives one mounted column (Chat and
  *   Workspace each mount their own): composer attachments, per-conversation
  *   scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch), whether the canvas has auto-opened, and
- *   the shown column's `actions` ({compact, clear}) for the phone session menu.
+ *   the shown column's `actions` ({compact, clear}) for the sheet of what is inside.
  */
 
 import { computed, inject, provide, ref, shallowRef } from "vue"
@@ -35,6 +35,7 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
+import { createLayers } from "../touch/model/layers"
 
 const KEY = Symbol("kt-session-v2")
 
@@ -49,15 +50,13 @@ export function createSessionV2({
   const tabKey = () => `kt.v2.tab.${instanceId.value}`
   const stored = readLocalPref(tabKey())
   const chosen = ref(SESSION_TABS.some((s) => s.id === stored) ? stored : "chat")
-  // A desktop-only pick (Workspace) shows Chat on a phone and comes back on a wider screen.
-  const tab = computed(() =>
-    sessionTabs(phone.value).some((s) => s.id === chosen.value) ? chosen.value : "chat",
-  )
-  const widget = ref(null)
-  const side = shallowRef(null)
+  const over = createLayers()
+  const tab = computed(() => (phone.value ? over.tab.value : chosen.value))
+  const floating = ref(null)
+  const beside = shallowRef(null)
+  const widget = computed(() => (phone.value ? over.widget.value : floating.value))
+  const side = computed(() => (phone.value ? over.side.value : beside.value))
   const addKind = ref(null)
-  const sheet = shallowRef(null)
-  const trail = shallowRef([])
   const column = {
     attachments: shallowRef([]),
     scrollPositions: chatViewState(chat).scrollPositions,
@@ -65,8 +64,18 @@ export function createSessionV2({
     actions: shallowRef(null),
   }
 
+  function retargetSide(payload) {
+    if (phone.value) over.retargetSide(payload)
+    else beside.value = { ...beside.value, payload }
+  }
+
   function setTab(id) {
     if (!sessionTabs(phone.value).some((s) => s.id === id)) return
+    if (phone.value) {
+      if (id === "chat") over.clear()
+      else over.openTab(id)
+      return
+    }
     chosen.value = id
     writeLocalPref(tabKey(), id)
   }
@@ -76,6 +85,8 @@ export function createSessionV2({
     instanceId,
     chat,
     focused,
+    phone,
+    layers: over.layers,
     sessionId: computed(() => instance.value?.graph_id || instance.value?.id || instanceId.value),
     canRenameChannel(channel) {
       const current = instance.value
@@ -116,7 +127,7 @@ export function createSessionV2({
         }
       }
       if (side.value?.kind === "peek" && side.value.payload.key === `ch:${oldName}`)
-        side.value = { ...side.value, payload: { ...side.value.payload, key: `ch:${canonical}` } }
+        retargetSide({ ...side.value.payload, key: `ch:${canonical}` })
       await this.refresh()
       return true
     },
@@ -172,51 +183,34 @@ export function createSessionV2({
     column,
     setTab,
     openWidget(id) {
-      if (sheet.value) trail.value = [...trail.value, sheet.value]
-      sheet.value = null
-      widget.value = widget.value === id ? null : id
-      if (!widget.value) trail.value = []
+      if (phone.value) over.openSheet("widget", { id })
+      else floating.value = floating.value === id ? null : id
     },
+    /** Close the floating widget; on a phone it stays under what it opened. */
     closeWidget() {
-      widget.value = null
-      trail.value = []
+      floating.value = null
     },
     openSide(kind, payload = {}) {
-      widget.value = null
-      sheet.value = null
-      trail.value = []
-      side.value = { kind, payload }
-      if (!phone.value && tab.value !== "chat") setTab("chat")
+      if (phone.value) return over.openSide(kind, payload)
+      floating.value = null
+      beside.value = { kind, payload }
+      if (tab.value !== "chat") setTab("chat")
     },
     closeSide() {
-      side.value = null
+      if (phone.value) over.leavePage()
+      else beside.value = null
     },
     pinWidget(id) {
-      widget.value = null
-      trail.value = []
-      side.value = { kind: "widget", payload: { id } }
+      floating.value = null
+      beside.value = { kind: "widget", payload: { id } }
     },
-    sheet,
-    sheetDepth: computed(() => trail.value.length + 1),
-    openSheet(kind, payload = {}) {
-      const open = sheet.value ? [...trail.value, sheet.value] : []
-      const at = open.findIndex((s) => s.kind === kind)
-      trail.value = at < 0 ? open : open.slice(0, at)
-      sheet.value = { kind, payload }
-    },
-    closeSheet() {
-      sheet.value = null
-      trail.value = []
-    },
-    backSheet() {
-      widget.value = null
-      sheet.value = trail.value[trail.value.length - 1] || null
-      trail.value = trail.value.slice(0, -1)
-    },
+    sheet: over.sheet,
+    sheetDepth: over.depth,
+    openSheet: over.openSheet,
+    closeSheet: () => over.leaveSheet({ all: true }),
+    backSheet: () => over.leaveSheet(),
     addKind,
     openAdd(kind = "creature") {
-      sheet.value = null
-      trail.value = []
       addKind.value = kind
     },
     closeAdd() {

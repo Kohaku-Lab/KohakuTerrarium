@@ -1,14 +1,12 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
-    <PhoneHeader v-if="isCompact" />
-    <SessionBar v-else @stop="$emit('stop')" />
+  <TouchSession v-if="isCompact" @stop="$emit('stop')" />
+  <div v-else class="kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="session-v2">
+    <SessionBar @stop="$emit('stop')" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
       <KeepAlive :include="kept">
         <component :is="current" :key="ctx.tab.value" class="absolute inset-0" />
       </KeepAlive>
     </div>
-    <TabSwitcher v-if="isCompact" bottom />
-    <PhoneOverlays v-if="isCompact" @stop="$emit('stop')" />
   </div>
 </template>
 
@@ -16,20 +14,17 @@
 import { computed, provide, toRef } from "vue"
 
 import SessionBar from "@/components/session-v2/bar/SessionBar.vue"
-import TabSwitcher from "@/components/session-v2/bar/TabSwitcher.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { TABS } from "@/components/session-v2/model/registry"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
-import PhoneHeader from "@/components/session-v2/phone/PhoneHeader.vue"
-import PhoneOverlays from "@/components/session-v2/phone/PhoneOverlays.vue"
+import TouchSession from "@/components/session-v2/touch/TouchSession.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useChatStore } from "@/stores/chat"
 
 /**
  * The v2 session tab: the session bar over one whole-page tab (Chat,
- * Graph, Status, Workspace, Debug, Settings). Phones get the phone header,
- * the tabs in a bottom bar and the phone overlays (sheets, full-screen
- * side views). Provides the session context and the scoped chat store the
+ * Graph, Status, Workspace, Debug, Settings), or on a phone the touch
+ * session. Provides the session context and the scoped chat store the
  * reused chat components inject.
  */
 const props = defineProps({
