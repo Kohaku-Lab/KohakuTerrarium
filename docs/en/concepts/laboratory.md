@@ -174,7 +174,16 @@ need to agree on.
 A request for a namespace or type the receiver does not have is answered at
 once, and the caller gets `ServiceNotAvailableError` (HTTP 502). The answer is
 not remembered: a handler registered a moment later serves the next request.
-Messages without a request id are never answered. `GET /api/nodes` gives the
+Messages without a request id are never answered.
+
+Other requests that get no result also end before their timeout, each with a
+subclass of `RequestEndedError` (HTTP 502): `RequestFailedError` when the handler
+raised, which names the operation and leaves the traceback in the log of the
+node where it happened; `RequestAbortedError` when the other node is not
+connected or leaves; `RequestRefusedError` when a worker asks another worker for
+something only the host may ask for.
+
+`GET /api/nodes` gives the
 reason next to a worker's `unreachable` status, and the response header
 `X-KT-Unanswered-Nodes` of `GET /api/sessions/active` names the workers whose
 sessions are listed as last known.

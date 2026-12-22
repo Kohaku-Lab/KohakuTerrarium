@@ -167,7 +167,15 @@ msgpack body。兩端各自註冊 namespace 的*擴充 handler*；雙方唯一
 
 如果請求的 namespace 或 type 在接收方不存在，接收方會立即回覆，呼叫方得到
 `ServiceNotAvailableError`（HTTP 502）。這個回覆不會被記住：稍後才註冊的 handler
-可以處理下一個請求。沒有 request id 的訊息永遠不會得到回覆。`GET /api/nodes`
+可以處理下一個請求。沒有 request id 的訊息永遠不會得到回覆。
+
+其他得不到結果的請求也會在逾時之前結束，各自拋出 `RequestEndedError` 的子類別
+（HTTP 502）：handler 拋出例外時是 `RequestFailedError`，它只說明是哪個操作，
+traceback 留在出錯節點的 log 裡；對方節點沒有連線或中途離開時是
+`RequestAbortedError`；worker 向另一個 worker 請求只有主機才能請求的內容時是
+`RequestRefusedError`。
+
+`GET /api/nodes`
 會在 worker 的 `unreachable` 狀態旁給出原因；`GET /api/sessions/active` 的回應標頭
 `X-KT-Unanswered-Nodes` 會列出沒有回覆的 worker，它們的工作階段依最後已知的狀態顯示。
 

@@ -18,8 +18,10 @@ from kohakuterrarium.laboratory._internal.app.app import (
     ExtensionHandler,
     answer_not_available,
     build_app_envelope,
+    build_reply,
+    error_kind,
+    handler_failed,
     new_request_id,
-    not_available_kind,
     parse_app_envelope,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
@@ -70,29 +72,52 @@ class RequestTimeoutError(TimeoutError):
     """Raised by :meth:`ClientConnector.request` when no response arrives."""
 
 
-class RequestAbortedError(RequestTimeoutError):
-    """Indicate that a request was interrupted by disconnection.
-
-    This remains a :class:`RequestTimeoutError` subtype for compatibility with
-    callers that handle all incomplete requests as timeouts.
-    """
-
-
-class ServiceNotAvailableError(RequestTimeoutError):
-    """The other node answered that it has no such service or operation now.
+class RequestEndedError(RequestTimeoutError):
+    """A request known to get no result, so nobody waits for its timeout.
 
     A :class:`RequestTimeoutError`, because callers that handle a request nobody
-    answers must handle this one too. The next request asks again.
+    answers must handle this one too.
     """
+
+
+class RequestAbortedError(RequestEndedError):
+    """The connection to the other node ended, or there was none."""
+
+
+class ServiceNotAvailableError(RequestEndedError):
+    """The other node has no such service or operation now; the next request asks again."""
+
+
+class RequestFailedError(RequestEndedError):
+    """The other node failed while it served the request; its log has the cause."""
+
+
+class RequestRefusedError(RequestEndedError):
+    """The host does not pass this request on to another node."""
 
 
 def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any:
-    """Return ``reply``, or raise when the node does not have what was asked for."""
-    kind = not_available_kind(reply)
-    if not kind:
-        return reply
-    asked = repr(namespace) if kind == "not_available" else f"{namespace}/{type}"
-    raise ServiceNotAvailableError(f"node {to_node!r} does not offer {asked}")
+    """Return ``reply``, or raise when it says that the request was not served."""
+    match error_kind(reply):
+        case "not_available":
+            raise ServiceNotAvailableError(
+                f"node {to_node!r} does not offer {namespace!r}"
+            )
+        case "unknown_type":
+            raise ServiceNotAvailableError(
+                f"node {to_node!r} does not offer {namespace}/{type}"
+            )
+        case "handler_failed":
+            raise RequestFailedError(f"{namespace}/{type} failed on node {to_node!r}")
+        case "not_connected":
+            raise RequestAbortedError(
+                f"node {to_node!r} is not connected ({namespace}/{type})"
+            )
+        case "not_allowed":
+            raise RequestRefusedError(
+                f"only the host may ask node {to_node!r} for {namespace}/{type}"
+            )
+    return reply
 
 
 InboundHandler = Callable[[Envelope], Awaitable[None]]
@@ -259,8 +284,8 @@ class ClientConnector:
         """Send an APP message and await the response.
 
         Raises :class:`RequestTimeoutError` if no response arrives within
-        ``timeout`` seconds, and :class:`ServiceNotAvailableError` at once if the
-        node has no such service or operation.
+        ``timeout`` seconds, and a :class:`RequestEndedError` as soon as it is
+        known that there will be none.
         """
         request_id = new_request_id()
         loop = asyncio.get_event_loop()
@@ -645,32 +670,24 @@ class ClientConnector:
         msg: Any,
         handler: Any,
     ) -> None:
-        """Run an APP handler and reply with its result.
-
-        Handler failures are logged and suppressed, leaving the sender's request
-        to time out.
-        """
+        """Run an APP handler and reply with its result, or that it failed."""
         try:
             result = await handler(msg)
+            if msg.request_id is None or result is None:
+                return
+            reply = build_reply(msg, from_node=self._client_id or "", body=result)
         except Exception:
             _log.exception(
                 "APP extension for %r raised handling %r",
                 msg.namespace,
                 msg.type,
             )
-            return
-        if msg.request_id is None or result is None:
-            return
-        await self.send(
-            build_app_envelope(
-                from_node=self._client_id or "",
-                to_node=msg.sender_node,
-                namespace=msg.namespace,
-                type=msg.type,
-                body=result,
-                in_reply_to=msg.request_id,
+            if msg.request_id is None:
+                return
+            reply = build_reply(
+                msg, from_node=self._client_id or "", body=handler_failed(msg)
             )
-        )
+        await self.send(reply)
 
 
 __all__ = [
@@ -680,6 +697,9 @@ __all__ = [
     "NameConflictError",
     "ProtocolMismatchError",
     "RequestAbortedError",
+    "RequestEndedError",
+    "RequestFailedError",
+    "RequestRefusedError",
     "RequestTimeoutError",
     "ServiceNotAvailableError",
     "checked_reply",

@@ -9,7 +9,7 @@ are resolved to creatures, channel listeners, or client IDs.
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.laboratory.config import (
@@ -22,6 +22,9 @@ from kohakuterrarium.laboratory._internal.app.app import (
     ExtensionHandler,
     answer_not_available,
     build_app_envelope,
+    build_reply,
+    error_body,
+    handler_failed,
     new_request_id,
     parse_app_envelope,
 )
@@ -73,6 +76,9 @@ ControlHandler = Callable[
 
 _log = get_logger(__name__)
 
+# How many open requests to other clients are remembered for each client.
+MAX_FORWARDED_REQUESTS = 1024
+
 
 @dataclass
 class ConnectedClient:
@@ -85,6 +91,8 @@ class ConnectedClient:
     read_task: asyncio.Task | None = None
     write_task: asyncio.Task | None = None
     is_disconnecting: bool = False
+    # Its requests to other clients without a reply yet: request id to client.
+    forwarded: dict[str, str] = field(default_factory=dict)
 
 
 class HostEngine:
@@ -544,6 +552,11 @@ class HostEngine:
                     )
                 )
                 aborted += 1
+        for asker in list(self._clients.values()):
+            for request_id, target in list(asker.forwarded.items()):
+                if target == client.client_id:
+                    del asker.forwarded[request_id]
+                    await self._answer_unserved(asker, request_id, "not_connected")
         _log.info(
             "client disconnected",
             client_name=client.client_id,
@@ -594,13 +607,8 @@ class HostEngine:
             case EnvelopeKind.APP:
                 if env.to_node == HOST_NODE_ID:
                     await self._handle_app(sender, env)
-                elif is_host_only_client_forward(env):
-                    _log.warning(
-                        "dropping client-to-client control-plane APP to %s",
-                        env.to_node,
-                    )
                 else:
-                    await self._route_send_forwarded(env)
+                    await self._forward_app(sender, env)
             case EnvelopeKind.BROADCAST:
                 await self._fanout_broadcast(env)
             case EnvelopeKind.SEND | EnvelopeKind.ACK:
@@ -613,6 +621,51 @@ class HostEngine:
                     env.kind.value,
                 )
 
+    async def _forward_app(self, sender: ConnectedClient, env: Envelope) -> None:
+        """Pass an APP message on, and answer a request that cannot be passed on."""
+        is_request = env.request_id is not None and env.in_reply_to is None
+        # Refused before the target is looked up: the answer tells nothing of it.
+        if is_host_only_client_forward(env):
+            _log.warning(
+                "dropping client-to-client control-plane APP to %s",
+                env.to_node,
+            )
+            if is_request:
+                await self._answer_unserved(sender, env.request_id, "not_allowed")
+            return
+        target = self._resolve_client(env)
+        if target is None:
+            if is_request:
+                await self._answer_unserved(sender, env.request_id, "not_connected")
+            return
+        if is_request:
+            sender.forwarded[env.request_id] = target.client_id
+            if len(sender.forwarded) > MAX_FORWARDED_REQUESTS:
+                sender.forwarded.pop(next(iter(sender.forwarded)))
+        elif target.forwarded.get(env.in_reply_to) == sender.client_id:
+            del target.forwarded[env.in_reply_to]
+        try:
+            await self._enqueue(target, env)
+        except BackpressureError:
+            pass
+
+    async def _answer_unserved(
+        self, asker: ConnectedClient, request_id: str, kind: str
+    ) -> None:
+        """Tell a client why its request to another client gets no result."""
+        answer = build_app_envelope(
+            from_node=HOST_NODE_ID,
+            to_node=asker.client_id,
+            namespace="lab",
+            type="unserved",
+            body=error_body(kind, f"request not served: {kind}"),
+            in_reply_to=request_id,
+        )
+        try:
+            await self._enqueue(asker, answer)
+        except BackpressureError:
+            pass
+
     async def _route_send_forwarded(self, env: Envelope) -> None:
         """Route a forwarded envelope without disconnecting its sender on backpressure."""
         try:
@@ -621,7 +674,12 @@ class HostEngine:
             pass
 
     async def _route_send(self, env: Envelope) -> None:
-        # Resolve creature refs first, then load-balanced channels, then direct IDs.
+        client = self._resolve_client(env)
+        if client is not None:
+            await self._enqueue(client, env)
+
+    def _resolve_client(self, env: Envelope) -> ConnectedClient | None:
+        """The client an envelope is for: by creature ref, channel, then node name."""
         target_node: str | None = self._addressing.resolve_creature(env.to_node)
         if target_node is None and env.to_node.startswith("channel://"):
             channel = env.to_node[len("channel://") :]
@@ -630,7 +688,7 @@ class HostEngine:
             target_node = env.to_node
         if target_node == HOST_NODE_ID:
             # The host does not own a local SEND endpoint.
-            return
+            return None
         client = self._clients.get(target_node)
         if client is None:
             _log.debug(
@@ -638,8 +696,7 @@ class HostEngine:
                 env.to_node,
                 env.seq,
             )
-            return
-        await self._enqueue(client, env)
+        return client
 
     async def _fanout_broadcast(self, env: Envelope) -> None:
         channel = env.to_node
@@ -764,26 +821,23 @@ class HostEngine:
         msg: Any,
         handler: Any,
     ) -> None:
-        """Run an APP extension and return its response when requested."""
+        """Run an APP extension and reply with its result, or that it failed."""
         try:
             result = await handler(msg)
+            if msg.request_id is None or result is None:
+                return
+            response = build_reply(msg, from_node=HOST_NODE_ID, body=result)
         except Exception:
             _log.exception(
                 "APP extension for %r raised handling %r",
                 msg.namespace,
                 msg.type,
             )
-            return
-        if msg.request_id is None or result is None:
-            return
-        response = build_app_envelope(
-            from_node=HOST_NODE_ID,
-            to_node=msg.sender_node,
-            namespace=msg.namespace,
-            type=msg.type,
-            body=result,
-            in_reply_to=msg.request_id,
-        )
+            if msg.request_id is None:
+                return
+            response = build_reply(
+                msg, from_node=HOST_NODE_ID, body=handler_failed(msg)
+            )
         _log.debug(
             "APP response sent",
             to_node=msg.sender_node,

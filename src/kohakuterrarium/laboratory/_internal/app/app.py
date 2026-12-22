@@ -110,25 +110,40 @@ def parse_app_envelope(env: Envelope) -> AppMessage:
     )
 
 
-# Error kinds of a reply that says the receiver has no such service or operation.
-NOT_AVAILABLE_KINDS = frozenset({"not_available", "unknown_type"})
+def build_reply(msg: AppMessage, *, from_node: str, body: Any) -> Envelope:
+    """Build the reply to a request."""
+    return build_app_envelope(
+        from_node=from_node,
+        to_node=msg.sender_node,
+        namespace=msg.namespace,
+        type=msg.type,
+        body=body,
+        in_reply_to=msg.request_id,
+    )
+
+
+def error_body(kind: str, message: str) -> dict[str, Any]:
+    """The body of a reply that says why a request was not served."""
+    return {"error": {"kind": kind, "message": message}}
+
+
+def error_kind(reply: Any) -> str:
+    """The error kind of a reply's body, empty when it has none."""
+    error = reply.get("error") if isinstance(reply, dict) else None
+    kind = error.get("kind") if isinstance(error, dict) else None
+    return kind if isinstance(kind, str) else ""
 
 
 async def answer_not_available(msg: AppMessage) -> dict[str, Any]:
     """Handle a message for a namespace that nothing is registered for."""
-    return {
-        "error": {
-            "kind": "not_available",
-            "message": f"service {msg.namespace!r} is not available here",
-        }
-    }
+    return error_body(
+        "not_available", f"service {msg.namespace!r} is not available here"
+    )
 
 
-def not_available_kind(reply: Any) -> str:
-    """The kind of a reply from a receiver without the service, else empty."""
-    error = reply.get("error") if isinstance(reply, dict) else None
-    kind = error.get("kind") if isinstance(error, dict) else None
-    return kind if isinstance(kind, str) and kind in NOT_AVAILABLE_KINDS else ""
+def handler_failed(msg: AppMessage) -> dict[str, Any]:
+    """The answer to a request whose handler raised; the cause stays in the log."""
+    return error_body("handler_failed", f"{msg.namespace}/{msg.type} failed")
 
 
 def new_request_id() -> str:
@@ -141,10 +156,12 @@ __all__ = [
     "AppMessageError",
     "ExtensionHandler",
     "ExtensionNotFoundError",
-    "NOT_AVAILABLE_KINDS",
     "answer_not_available",
     "build_app_envelope",
+    "build_reply",
+    "error_body",
+    "error_kind",
+    "handler_failed",
     "new_request_id",
-    "not_available_kind",
     "parse_app_envelope",
 ]
