@@ -166,7 +166,7 @@ async def test_next_walks_the_queue_and_closes_the_dialog(shell):
     await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
     shell.interactions.next()
     await _until(lambda: "2 of 2" in _screen(shell), "the second one")
-    assert "✗  Deny" not in _screen(shell)
+    await _until(lambda: "✗  Deny" not in _screen(shell), "the dialog is closed")
     shell.interactions.next()
     assert shell.interactions.current.id == "a"
 
