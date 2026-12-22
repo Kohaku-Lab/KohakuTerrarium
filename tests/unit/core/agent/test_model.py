@@ -315,7 +315,7 @@ class TestSwitchModel:
         # No notify_activity crash even without a compact manager.
         assert a.output_router.calls
 
-    def test_compact_uses_distinct_llm(self, monkeypatch):
+    def test_window_follows_the_chat_model_not_the_compact_model(self, monkeypatch):
         new_llm = types.SimpleNamespace(model="m", _profile_max_context=4000)
         distinct_compact = types.SimpleNamespace(
             model="compact-m", _profile_max_context=8000
@@ -330,8 +330,8 @@ class TestSwitchModel:
         )
         a = _build_agent()
         a.switch_model("id")
-        # max_tokens picked from the distinct compact provider's profile.
-        assert a.compact_manager.config.max_tokens == 8000
+        assert a.compact_manager._llm is distinct_compact
+        assert a.compact_manager.config.max_tokens == 4000
 
 
 # ── llm_identifier ───────────────────────────────────────────────

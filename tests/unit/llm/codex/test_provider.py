@@ -886,6 +886,59 @@ class TestHTTPResponseOutcomes:
         finally:
             await provider.close()
 
+    @pytest.mark.parametrize("shape", ["response.failed", "error"])
+    @pytest.mark.parametrize(
+        ("before", "code", "recovers"),
+        [
+            ("response.created", "context_length_exceeded", True),
+            ("response.reasoning_text.delta", "context_length_exceeded", False),
+            ("response.created", "server_error", False),
+        ],
+    )
+    async def test_overflow_before_output_reaches_context_recovery(
+        self, shape, before, code, recovers
+    ):
+        error = {"code": code, "message": "refused"}
+        failure = (
+            _Ev(type=shape, **error)
+            if shape == "error"
+            else _Ev(type=shape, response=_Ev(status="failed", error=_Ev(**error)))
+        )
+        sent = []
+
+        async def create(**kwargs):
+            sent.append(str(kwargs["input"]))
+            events = (
+                [_Ev(type=before, delta="d"), failure]
+                if len(sent) == 1
+                else [
+                    _Ev(type="response.output_text.delta", delta="ok"),
+                    _Ev(type="response.completed", response=_Ev(status="completed")),
+                ]
+            )
+
+            async def stream():
+                for event in events:
+                    yield event
+
+            return stream()
+
+        provider = self._provider(create)
+
+        async def rescue():
+            return [{"role": "user", "content": "short"}]
+
+        provider._overflow_rescue = rescue
+        history = [{"role": "user", "content": text} for text in ("old", "short")]
+        if recovers:
+            assert [chunk async for chunk in provider.chat(history)] == ["ok"]
+            assert len(sent) == 2 and "old" not in sent[1]
+            return
+        with pytest.raises(cp.ResponseStreamError) as caught:
+            _ = [chunk async for chunk in provider.chat(history)]
+        assert caught.value.code == "response_failed"
+        assert len(sent) == 1
+
     async def test_completed_without_usage_clears_previous_usage(self):
         streams = [
             [

@@ -1,4 +1,7 @@
+import sqlite3
+from contextlib import closing
 from pathlib import Path
+
 from kohakuterrarium.session.store.records.snapshot import (
     load_branch_snapshot,
     load_records,
@@ -66,3 +69,28 @@ def test_save_load_branch_snapshot_lifecycle(tmp_path: Path) -> None:
     store.save_conversation("alice", [{"role": "user", "content": "legacy"}])
     assert load_records(store, "alice") == []
     store.close()
+
+
+def test_checkpoint_never_outlives_the_events_it_covers(tmp_path: Path) -> None:
+    path, copy_path = tmp_path / "s.kohakutr", tmp_path / "killed.kohakutr"
+    with closing(
+        SessionStore(path, flush_every_n_events=0, flush_every_n_seconds=0)
+    ) as store:
+        store.append_event(
+            "alice", "user_message", {"content": "u"}, turn_index=1, branch_id=1
+        )
+        watermark = store.max_event_id("alice")
+        store.save_branch_snapshot(
+            "alice",
+            [{"role": "user", "content": "u"}],
+            branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+            watermark=watermark,
+        )
+        with (
+            closing(sqlite3.connect(path)) as source,
+            closing(sqlite3.connect(copy_path)) as target,
+        ):
+            source.backup(target)
+    with closing(SessionStore(copy_path)) as killed:
+        assert load_records(killed, "alice")[0]["watermark"] == watermark
+        assert killed.max_event_id("alice") == watermark

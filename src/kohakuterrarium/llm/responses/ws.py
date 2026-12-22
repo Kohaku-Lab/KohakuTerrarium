@@ -15,6 +15,7 @@ from typing import Any, AsyncIterator, Callable, NoReturn
 
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
 from kohakuterrarium.llm.responses.ws_recovery import (
+    STATUS_EVENTS,
     ResponsesWSError,
     WSRecovery,
     event_field,
@@ -253,7 +254,7 @@ class ResponsesWSSession:
         if self._connection_tools is None:
             self._connection_tools = required
 
-        yielded = False
+        yielded = output_started = False
         last_event_type = ""
         iterator = connection.__aiter__()
         while True:
@@ -291,6 +292,7 @@ class ResponsesWSSession:
                 raise ResponsesWSError(
                     f"{etype}: {message}",
                     mid_stream=yielded,
+                    output_started=output_started,
                     code=code,
                     status_code=event_field(detail, "status")
                     or event_field(server_event, "status"),
@@ -300,8 +302,9 @@ class ResponsesWSSession:
                     capability_mismatch=rejects_hosted_tool(code, message),
                 )
             if etype == "error":
-                self._handle_error_event(server_event, delta, yielded)
+                self._handle_error_event(server_event, delta, yielded, output_started)
             yielded = True
+            output_started = output_started or etype not in STATUS_EVENTS
             yield server_event
             if etype == "response.completed":
                 self._record_completed(server_event, items)
@@ -332,6 +335,7 @@ class ResponsesWSSession:
         server_event: Any,
         delta: list[dict[str, Any]] | None,
         yielded: bool,
+        output_started: bool,
     ) -> None:
         error = event_field(server_event, "error")
         fields = {
@@ -344,6 +348,7 @@ class ResponsesWSSession:
         raise ResponsesWSError(
             f"{code}: {message}",
             mid_stream=yielded,
+            output_started=output_started,
             code=code,
             status_code=fields["status"],
             raw_event=server_event,

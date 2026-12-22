@@ -113,17 +113,21 @@ def elide_stale_tool_results(conversation: Any) -> int:
 CHARS_PER_TOKEN = 3.5
 
 
+def _text_weight(text: str) -> int:
+    """UTF-8 length: a CJK character costs about one token, not a fraction of one."""
+    return len(text) if text.isascii() else len(text.encode("utf-8", "surrogatepass"))
+
+
 def estimate_message_tokens(msg: Any) -> int:
     """Conservatively estimate one message's model-visible tokens."""
     total_chars = 0
-    text = extract_message_text(msg) or ""
-    total_chars += len(text)
+    total_chars += _text_weight(extract_message_text(msg) or "")
     for call in getattr(msg, "tool_calls", None) or []:
         fn = call.get("function") or {}
         args = fn.get("arguments") or ""
         if not isinstance(args, str):
             args = str(args)
-        total_chars += len(args)
+        total_chars += _text_weight(args)
     return max(1, int(total_chars / CHARS_PER_TOKEN))
 
 

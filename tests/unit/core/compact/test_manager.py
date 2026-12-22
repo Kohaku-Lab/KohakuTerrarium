@@ -40,6 +40,7 @@ from kohakuterrarium.core.compact.text import (
     split_for_summary,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.session.store import SessionStore
@@ -489,6 +490,44 @@ class TestCountKeepMessages:
             summary_tokens=1_000,
         )
         assert pending_boundary == 2
+
+    def test_missing_usage_keeps_the_target_budget(self):
+        conv = Conversation()
+        conv.append("system", "sys")
+        for index in range(10):
+            conv.append("user", f"u{index} " + "x" * 3500)
+            conv.append("assistant", "ok")
+        messages = conv.get_messages()
+        boundary = select_compact_boundary(
+            messages, 8, target_tokens=5_000, prompt_tokens=0, summary_tokens=500
+        )
+        live = estimate_messages_tokens(messages[boundary:])
+        assert 0 < live <= 4_500
+
+    def test_reattached_user_message_counts_against_the_target(self):
+        conv = Conversation()
+        conv.append("system", "sys")
+        conv.append("user", "x" * 7_000)
+        for _ in range(20):
+            conv.append("assistant", "y" * 700)
+        messages = conv.get_messages()
+        boundary = select_compact_boundary(messages, 8, target_tokens=4_000)
+        kept = [messages[1], *messages[boundary:]]
+        assert boundary < len(messages)
+        assert estimate_messages_tokens(kept) <= 4_000
+
+    async def test_half_cap_boundary_retains_the_newest_user_message(self):
+        conv = Conversation()
+        conv.append("system", "sys")
+        conv.append("user", "the only request")
+        for index in range(30):
+            conv.append("assistant", f"step {index}")
+        mgr = _build_mgr(conversation=conv, llm=_LLM(chunks=["S"]))
+        await mgr._run_compact()
+        messages = conv.get_messages()
+        assert mgr._compact_count == 1
+        assert [m.content for m in messages if m.role == "user"] == ["the only request"]
+        assert messages[-1].content == "step 29"
 
     async def test_target_compaction_retains_latest_real_user_message(self):
         conv = Conversation()
