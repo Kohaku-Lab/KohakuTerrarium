@@ -212,7 +212,7 @@ async def test_timed_out_worker_leaves_live_turn_unknown():
 
     async def local_roster():
         idle = {"state": "idle", "started_at": None, "ended_at": None}
-        return (SimpleNamespace(graph_id="one", turn=idle),)
+        return (SimpleNamespace(graph_id="one", name="one", turn=idle),)
 
     local = SimpleNamespace(list_creatures=local_roster)
     second = {**row, "runtime_id": "two"}
@@ -223,3 +223,37 @@ async def test_timed_out_worker_leaves_live_turn_unknown():
     assert row["turn"]["state"] == "idle"
     assert row["turn"]["now"]
     assert row["last_active"] == "saved"
+
+
+@pytest.mark.asyncio
+async def test_a_row_names_who_waits_while_another_creature_works(engine, tmp_path):
+    asks = await engine.add_creature(_creature("asks"), session=False)
+    works = await engine.add_creature(
+        _creature("works"), graph=asks.graph_id, session=False
+    )
+    for creature in (asks, works):
+        await creature.agent.output_router.emit(OutputEvent(type="processing_start"))
+    reply = asyncio.get_running_loop().create_future()
+    asks.agent.output_router.widgets.pending_replies["question"] = reply
+    jobs = works.agent.executor.job_store
+    jobs.register(JobStatus("old", JobType.TOOL, "grep", JobState.DONE))
+    jobs.register(JobStatus("now", JobType.TOOL, "bash", JobState.RUNNING))
+
+    try:
+        service = LocalTerrariumService(engine)
+        (row,) = await list_open_sessions(tmp_path, service, None)
+        assert row["waiting"] == ["asks"]
+        turn = row["turn"]
+        assert (turn["state"], turn["creature"], turn["job"]) == (
+            "running",
+            "works",
+            "bash",
+        )
+
+        reply.cancel()
+        jobs.update_status("now", JobState.DONE)
+        (row,) = await list_open_sessions(tmp_path, service, None)
+        assert row["waiting"] == []
+        assert row["turn"]["job"] is None
+    finally:
+        close_session_index()

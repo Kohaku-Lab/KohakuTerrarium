@@ -381,7 +381,9 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 對話欄：正在執行的 runtime，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
-（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同）。
+（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同）。執行中的列另有 `turn`（`state`、
+`started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
+`null`；狀態不明時整個為 `null`）與 `waiting`（正在等使用者回答的生物名稱）。
 
 ### `DELETE /api/sessions/{session_name}`
 

@@ -427,7 +427,11 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`).
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
+row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
+the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
+when unknown) and `waiting`, the names of its creatures that wait for an answer
+from the user.
 
 ### `DELETE /api/sessions/{session_name}`
 
