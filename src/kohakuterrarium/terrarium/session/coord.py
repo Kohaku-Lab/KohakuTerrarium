@@ -396,6 +396,8 @@ def apply_merge(
             # handle, so it is engine-owned regardless of the sources.
             kept = merge_session_stores(old_stores, new_path, live, event_ids)
             kept_owned = True
+    # Observers read the metadata when the graph gets its store.
+    _refresh_graph_meta(engine, keep_gid, kept)
     engine._session_stores[keep_gid] = kept
     for gid in drop_gids:
         engine._session_stores.pop(gid, None)
@@ -414,7 +416,6 @@ def apply_merge(
     # Unresolved replay remnants follow the surviving graph — the
     # post-merge snapshot would otherwise erase them.
     _topo_leftovers.transfer_leftovers(engine, source_gids, keep_gid)
-    _refresh_graph_meta(engine, keep_gid, kept)
     _attach_store_to_graph(engine, keep_gid, kept, event_ids)
 
 
@@ -486,9 +487,9 @@ def apply_split(
         else []
     )
     for (gid, _), store, copied in zip(fresh, new_stores, event_ids):
+        _refresh_meta_for_split_graph(engine, gid, store)
         engine._session_stores[gid] = store
         _attach_store_to_graph(engine, gid, store, copied)
-        _refresh_meta_for_split_graph(engine, gid, store)
     if reuse_gid is not None:
         _stamp_split_meta(parent)
         engine._session_stores[reuse_gid] = parent

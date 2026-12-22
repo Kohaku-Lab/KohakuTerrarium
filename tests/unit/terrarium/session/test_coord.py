@@ -17,6 +17,7 @@ from kohakuterrarium.session.resume.resume import prepare_saved_snapshot
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
 from kohakuterrarium.terrarium.session.autosession import close_attached_stores
+from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
@@ -903,3 +904,33 @@ async def test_split_without_session_dir_detaches_other_child(tmp_path):
             for e in child.get_events(detached.name)
         )
         assert parent.get_events(detached.name) == before
+
+
+async def test_observers_see_the_members_of_a_new_graph_store(tmp_path):
+    """The Lab worker mirrors a store's metadata once, when a graph gets it."""
+    async with Terrarium(
+        pwd=str(tmp_path),
+        session_dir=str(tmp_path / "sessions"),
+        drive_config=DriveRuntimeConfig(enabled=False),
+    ) as engine:
+        for name in ("alice", "bob"):
+            await engine.add_creature(
+                AgentConfig(name=name, system_prompt="test", tools=[]),
+                llm=ScriptedLLM(["unused"]),
+                io="headless",
+                creature_id=name,
+            )
+        seen = []
+
+        def observe(graph_id, store):
+            members = engine.get_graph(graph_id).creature_ids
+            meta = store.load_meta()
+            seen.append((sorted(members), sorted(meta["agents"]), meta["config_type"]))
+
+        observe_session_stores(engine, observe)
+        await engine.connect("alice", "bob", channel="bridge")
+        assert seen == [(["alice", "bob"], ["alice", "bob"], "terrarium")]
+        seen.clear()
+        await engine.disconnect("alice", "bob")
+        [(members, agents, kind)] = seen
+        assert members == agents and len(members) == 1 and kind == "agent"
