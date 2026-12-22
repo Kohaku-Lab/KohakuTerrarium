@@ -49,6 +49,8 @@ export default {
     "widget.search.mode.auto": "Auto",
     "widget.search.mode.fts": "Keyword",
     "widget.search.mode.semantic": "Semantic",
+    "widget.search.mode.hybrid": "Hybrid",
+    "widget.search.at": "round {round}, part {block}",
     "widget.retry": "Retry",
   },
   "zh-TW": {
@@ -100,6 +102,8 @@ export default {
     "widget.search.mode.auto": "自動",
     "widget.search.mode.fts": "關鍵字",
     "widget.search.mode.semantic": "語意",
+    "widget.search.mode.hybrid": "混合",
+    "widget.search.at": "第 {round} 輪，第 {block} 段",
     "widget.retry": "重試",
   },
   "zh-CN": {
@@ -151,6 +155,8 @@ export default {
     "widget.search.mode.auto": "自动",
     "widget.search.mode.fts": "关键词",
     "widget.search.mode.semantic": "语义",
+    "widget.search.mode.hybrid": "混合",
+    "widget.search.at": "第 {round} 轮，第 {block} 段",
     "widget.retry": "重试",
   },
   ja: {
@@ -202,6 +208,8 @@ export default {
     "widget.search.mode.auto": "自動",
     "widget.search.mode.fts": "キーワード",
     "widget.search.mode.semantic": "意味",
+    "widget.search.mode.hybrid": "ハイブリッド",
+    "widget.search.at": "ラウンド {round}、パート {block}",
     "widget.retry": "再試行",
   },
   ko: {
@@ -253,6 +261,8 @@ export default {
     "widget.search.mode.auto": "자동",
     "widget.search.mode.fts": "키워드",
     "widget.search.mode.semantic": "의미",
+    "widget.search.mode.hybrid": "하이브리드",
+    "widget.search.at": "{round}라운드, {block}번째 부분",
     "widget.retry": "다시 시도",
   },
   de: {
@@ -304,6 +314,8 @@ export default {
     "widget.search.mode.auto": "Automatisch",
     "widget.search.mode.fts": "Stichwort",
     "widget.search.mode.semantic": "Bedeutung",
+    "widget.search.mode.hybrid": "Hybrid",
+    "widget.search.at": "Runde {round}, Teil {block}",
     "widget.retry": "Erneut versuchen",
   },
 }
