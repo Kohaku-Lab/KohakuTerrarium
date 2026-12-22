@@ -401,20 +401,39 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 
 走原生 Anthropic-compatible Messages API。Effort 走 `extra_body.output_config.effort`。
 
-- `claude-opus-4.7` (別名：`claude-opus`、`opus`)
-- `claude-opus-4.6` (舊別名：`claude-opus-4.6-direct`)
-- `claude-sonnet-4.6` (別名：`claude`、`claude-sonnet`、`sonnet`；舊：`claude-sonnet-4.6-direct`)
-- `claude-haiku-4.5` (別名：`claude-haiku`、`haiku`；舊：`claude-haiku-4.5-direct`)
+- `claude-fable-5.2` (別名：`claude-fable`、`fable`)
+- `claude-fable-5.1`
+- `claude-fable-5`
+- `claude-opus-5.6` (別名：`claude-opus`、`opus`)
+- `claude-opus-5.5`
+- `claude-opus-5`
+- `claude-opus-4.8` (舊：`claude-opus-4.6`、`claude-opus-4.6-direct`)
+- `claude-opus-4.7`
+- `claude-sonnet-5.6` (別名：`claude`、`claude-sonnet`、`sonnet`)
+- `claude-sonnet-5.5`
+- `claude-sonnet-5` (舊：`claude-sonnet-4.6`、`claude-sonnet-4.6-direct`)
+- `claude-haiku-5.5` (別名：`claude-haiku`、`haiku`)
+- `claude-haiku-4.5` (舊：`claude-haiku-4.5-direct`)
+
+短名稱指向該系列最新的版本。Creature 設定、`--llm` 或 `default_model` 裡寫 `opus`，會使用目前安裝的 KT 版本所對應的模型。執行中選過模型的 session 會保留當時選的那個模型。要固定在某個模型，請寫全名：`anthropic/claude-opus-5.5`。
+
+`claude-opus-5.6` 要求 Anthropic 組織或 workspace 啟用 30 天資料保留。使用標準保留設定的組織已經符合。使用零資料保留的組織會收到「your organization or workspace must have data retention enabled」錯誤，除非 Anthropic 已將該組織列為符合資格。這種情況請使用 `anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 都沒有這項要求。
 
 ### Anthropic Claude 透過 OpenRouter (`-or` 後綴)
 
+- `claude-fable-5.2-or`
+- `claude-fable-5.1-or`
+- `claude-fable-5-or`
+- `claude-opus-5.6-or`
+- `claude-opus-5.5-or`
+- `claude-opus-5-or`
+- `claude-opus-4.8-or` (舊：`claude-opus-4.6-or`)
 - `claude-opus-4.7-or`
-- `claude-opus-4.6-or`
-- `claude-sonnet-4.6-or`
-- `claude-sonnet-4.5-or`
+- `claude-sonnet-5.6-or`
+- `claude-sonnet-5.5-or`
+- `claude-sonnet-5-or` (舊：`claude-sonnet-4.6-or`)
+- `claude-haiku-5.5-or`
 - `claude-haiku-4.5-or`
-- `claude-sonnet-4-or` (舊別名：`claude-sonnet-4`)
-- `claude-opus-4-or` (舊別名：`claude-opus-4`)
 
 ### Google Gemini 直連 (OpenAI-compat)
 
@@ -558,19 +577,22 @@ Patch 到 `extra_body.reasoning.effort`。
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
-| `claude-opus-4.6`、`claude-sonnet-4.6` | `reasoning` | `low`、`medium`、`high`、`max` |
+| 除 `claude-haiku-4.5` 外的所有直連 Claude preset | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
+| 所有直連 Claude preset | `cache` | `5m`、`1h` |
 
-Haiku 4.5 走較舊的 extended-thinking (`budget_tokens`)，沒有 variation group。
+沒有選擇檔位時，`claude-opus-5.6` 與 `claude-sonnet-5.6` 使用 `medium`，`claude-sonnet-5.5` 使用 `high`。
+
+Haiku 4.5 走較舊的 extended-thinking (`budget_tokens`)，沒有 `reasoning` group。
 
 ### Anthropic：OpenRouter (`-or` 後綴)
 
-Patch 到 `extra_body.reasoning.effort`。只有 Opus 4.7 認 `xhigh`。
+Patch 到 `extra_body.reasoning.effort`。
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
-| `claude-opus-4.6-or`、`claude-sonnet-4.6-or`、`claude-sonnet-4.5-or`、`claude-opus-4-or`、`claude-sonnet-4-or` | `reasoning` | `minimal`、`low`、`medium`、`high` |
+| `claude-fable-5.2-or`、`claude-fable-5.1-or`、`claude-opus-5.6-or`、`claude-opus-5.5-or`、`claude-opus-5-or`、`claude-sonnet-5.6-or`、`claude-sonnet-5.5-or` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
+| `claude-fable-5-or`、`claude-opus-4.8-or`、`claude-opus-4.7-or`、`claude-sonnet-5-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
+| `claude-haiku-5.5-or` | `reasoning` | `off`、`low`、`medium`、`high`、`xhigh`、`max` |
 | `claude-haiku-4.5-or` | `reasoning` | `off`、`low`、`medium`、`high` |
 
 ### Google Gemini：直連

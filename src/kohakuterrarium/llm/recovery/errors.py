@@ -11,7 +11,11 @@ from email.utils import mktime_tz, parsedate_tz
 from enum import Enum
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError, MediaReferenceError
+from kohakuterrarium.errors import (
+    LLMNotConfiguredError,
+    MediaReferenceError,
+    UnusableResponseError,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -179,6 +183,8 @@ def classify_openai_error(exc: BaseException) -> ErrorClass:
     """Classify SDK and compatible-provider errors without exact class coupling."""
     if isinstance(exc, (LLMNotConfiguredError, MediaReferenceError)):
         return ErrorClass.USER_ERROR
+    if isinstance(exc, UnusableResponseError):
+        return ErrorClass.OVERFLOW if exc.context_overflow else ErrorClass.USER_ERROR
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return ErrorClass.TRANSIENT
 

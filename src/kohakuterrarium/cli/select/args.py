@@ -37,7 +37,7 @@ def add_run_like_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
         ),
     )
     session_group = parser.add_mutually_exclusive_group()
@@ -127,7 +127,7 @@ def add_resume_like_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.5)"
+            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
         ),
     )
     parser.add_argument(

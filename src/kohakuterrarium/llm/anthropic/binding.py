@@ -2,11 +2,12 @@
 
 from typing import Any
 
+from kohakuterrarium.llm.anthropic.models import THINKING_OFF_TYPES
+
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
 BINDING_REFUSAL = "bound to a different conversation"
 BETA_HEADER = "anthropic-beta"
 THINKING_BLOCK_TYPES = {"thinking", "redacted_thinking"}
-THINKING_OFF_TYPES = {"disabled", "between_tools"}
 
 
 def is_binding_refusal(exc: BaseException) -> bool:

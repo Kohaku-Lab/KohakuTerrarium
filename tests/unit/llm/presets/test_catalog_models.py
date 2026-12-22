@@ -22,6 +22,8 @@ class TestNewestModels:
         ("provider", "name", "model", "effort"),
         [
             ("anthropic", "claude-fable-5.2", "claude-fable-5-2", "high"),
+            ("anthropic", "claude-opus-5.6", "claude-opus-5-6", "medium"),
+            ("anthropic", "claude-sonnet-5.6", "claude-sonnet-5-6", "medium"),
             ("anthropic", "claude-opus-5.5", "claude-opus-5-5", "medium"),
             ("anthropic", "claude-sonnet-5.5", "claude-sonnet-5-5", "high"),
             ("anthropic", "claude-haiku-5.5", "claude-haiku-5-5", "medium"),
@@ -35,9 +37,26 @@ class TestNewestModels:
         assert preset["max_context"] == 1_000_000
         assert preset["extra_body"]["output_config"]["effort"] == effort
 
+    @pytest.mark.parametrize("name", ["claude-opus-5.6", "claude-sonnet-5.6"])
+    def test_claude_5_6_on_openrouter_always_reasons(self, name):
+        preset = PRESETS[("openrouter", name)]
+        assert preset["model"] == f"anthropic/{name}"
+        assert (preset["max_context"], preset["max_output"]) == (1_000_000, 128_000)
+        assert preset["extra_body"]["reasoning"] == {
+            "enabled": True,
+            "effort": "medium",
+        }
+        levels = {"low", "medium", "high", "xhigh", "max"}
+        assert _options("openrouter", name, "reasoning") == levels
+        assert _options("anthropic", name, "reasoning") == levels
+
     def test_short_names_follow_the_newest_models(self):
         assert resolve_alias("fable") == ("anthropic", "claude-fable-5.2")
-        assert resolve_alias("opus") == ("anthropic", "claude-opus-5.5")
+        for name in ("opus", "claude-opus"):
+            assert resolve_alias(name) == ("anthropic", "claude-opus-5.6")
+        for name in ("claude", "sonnet", "claude-sonnet"):
+            assert resolve_alias(name) == ("anthropic", "claude-sonnet-5.6")
+        assert resolve_alias("claude-opus-5.6-or") == ("openrouter", "claude-opus-5.6")
         assert resolve_alias("kimi") == ("openrouter", "kimi-k3.1-pro")
         assert resolve_alias("carbon") == ("gemini", "gemini-4-carbon")
 
