@@ -1,5 +1,6 @@
 """Restore persisted prefixes for canonical user-message mutations."""
 
+import asyncio
 from copy import deepcopy
 from typing import Any, Protocol
 
@@ -31,6 +32,12 @@ from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,
 )
+from kohakuterrarium.session.readonly.live import read_beside
+from kohakuterrarium.session.store.records.snapshot import load_records
+
+
+class HistoryMovedError(Exception):
+    """The agent's history changed while a new prefix was being prepared."""
 
 
 class RawHistoryAgent(Protocol):
@@ -51,8 +58,17 @@ def raw_target_content(
     """Read canonical target content without changing agent state."""
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
+    store, name = agent.session_store, agent.config.name
+    found = [
+        event
+        for event in store.user_message_events(
+            name, target.turn_index, target.branch_id
+        )
+        if event.get("event_id") == target.event_id
+    ]
+    # Without the message itself, the whole log says why it cannot be used.
     prefix = select_raw_history_prefix(
-        agent.session_store.get_events(agent.config.name),
+        found if len(found) == 1 else store.get_events(name),
         selector=target,
         branch_view=branch_view,
     )
@@ -139,13 +155,23 @@ def prepare_raw_prefix_for_target(
     *,
     branch_view: dict[int, int] | None = None,
     source: PreparedHistorySource | None = None,
+    events: list[dict] | None = None,
+    records: list[dict] | None = None,
 ) -> PreparedHistorySource:
-    """Prepare a detached canonical prefix without adopting history state."""
+    """Prepare a detached canonical prefix without adopting history state.
+
+    ``events`` and ``records`` are the agent's log and checkpoints, for a caller
+    that has read them.
+    """
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
     source = source or PreparedHistorySource.capture(agent)
     current_conversation = source.conversation
-    all_events = list(agent.session_store.get_events(agent.config.name))
+    all_events = (
+        list(agent.session_store.get_events(agent.config.name))
+        if events is None
+        else events
+    )
     prefix = select_raw_history_prefix(
         all_events,
         selector=target,
@@ -202,6 +228,7 @@ def prepare_raw_prefix_for_target(
         replay=replay_with_settled_tools,
         needs_replay=snapshot_needs_settled_tool_replay,
         before_turn=target.turn_index,
+        records=records,
     )
     messages = (
         prepared["messages"]
@@ -245,6 +272,46 @@ def prepare_raw_prefix_for_target(
             prepared["compact_state"] if prepared else replayed_compact_state(messages)
         ),
     )
+
+
+async def prepare_raw_prefix_beside(
+    agent: RawHistoryAgent,
+    target: UserMessageSelector,
+    *,
+    captured: PreparedHistorySource,
+    source: PreparedHistorySource,
+    branch_view: dict[int, int] | None = None,
+) -> PreparedHistorySource:
+    """:func:`prepare_raw_prefix_for_target` run beside the event loop.
+
+    ``captured`` is the agent's state the operation started from. Raises
+    :class:`HistoryMovedError` when that state or the agent's log is no longer
+    what the prefix was prepared from.
+    """
+    store, name = agent.session_store, agent.config.name
+    if store is None:
+        raise ValueError("raw persisted history is unavailable")
+    sequence = await store.run(store.event_sequence, name)
+    records = await store.run(load_records, store, name)
+    events = await read_beside(store, _read_events, name)
+    prepared = await asyncio.to_thread(
+        prepare_raw_prefix_for_target,
+        agent,
+        target,
+        branch_view=branch_view,
+        source=source,
+        events=events,
+        records=records,
+    )
+    if await store.run(
+        store.event_sequence, name
+    ) != sequence or not captured.is_current(agent):
+        raise HistoryMovedError(name)
+    return prepared
+
+
+def _read_events(reader: Any, name: str) -> list[dict]:
+    return list(reader.get_events(name))
 
 
 def reload_raw_prefix_for_target(
