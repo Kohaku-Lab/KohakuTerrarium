@@ -1281,6 +1281,7 @@ export default {
   "lab.rail.turn.waiting": "확인 대기 중",
   "lab.rail.turn.completed": "턴 완료",
   "lab.rail.turn.failed": "턴 실패",
+  "lab.rail.turn.stopped": "턴 중지됨",
   "lab.rail.turn.interrupted": "중단됨",
   "lab.rail.turn.idle": "대기 중",
   "lab.rail.turn.actions": "세션 작업",

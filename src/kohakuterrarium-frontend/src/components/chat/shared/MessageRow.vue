@@ -148,13 +148,18 @@
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner is-error overflow-hidden chat-cv">
-      <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none hover:bg-coral/12 dark:hover:bg-coral/18" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
+      <div v-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
+        <span class="text-coral font-bold text-sm">&#x2717;</span>
+        <span class="text-coral dark:text-coral-light font-semibold text-xs shrink-0">{{ message.errorType || "Processing Error" }}</span>
+        <span v-if="errorFirstLine" class="ml-auto min-w-0 text-xs text-coral-shadow dark:text-coral-light/70 font-mono break-words">{{ errorFirstLine }}</span>
+      </div>
+      <div v-else role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none hover:bg-coral/12 dark:hover:bg-coral/18" data-test="error-row" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
         <span class="text-coral font-bold text-sm">&#x2717;</span>
         <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">{{ message.errorType || "Processing Error" }}</span>
         <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">{{ errorFirstLine }}</span>
         <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
       </div>
-      <div v-if="errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
+      <div v-if="errorHasMore && errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
         {{ message.content }}
       </div>
     </div>
@@ -316,10 +321,11 @@ const bgResultGroups = computed(() => {
 })
 const errorExpanded = ref(false)
 
+const errorText = computed(() => (props.message.role === "error" ? contentToText(props.message.content).trim() : ""))
+// The row itself shows a short one-line error whole; only a longer one opens.
+const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)
 const errorFirstLine = computed(() => {
-  if (props.message.role !== "error") return ""
-  const content = contentToText(props.message.content)
-  const firstLine = content.split("\n")[0] || ""
+  const firstLine = errorText.value.split("\n")[0]
   return firstLine.length > 80 ? firstLine.slice(0, 80) + "…" : firstLine
 })
 

@@ -1178,6 +1178,7 @@ export default {
   "lab.rail.turn.waiting": "Wartet auf Bestätigung",
   "lab.rail.turn.completed": "Runde abgeschlossen",
   "lab.rail.turn.failed": "Runde fehlgeschlagen",
+  "lab.rail.turn.stopped": "Runde gestoppt",
   "lab.rail.turn.interrupted": "Unterbrochen",
   "lab.rail.turn.idle": "Untätig",
   "lab.rail.turn.actions": "Sitzungsaktionen",

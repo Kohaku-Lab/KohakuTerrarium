@@ -1298,6 +1298,7 @@ export default {
   "lab.rail.turn.waiting": "確認待ち",
   "lab.rail.turn.completed": "ターン完了",
   "lab.rail.turn.failed": "ターン失敗",
+  "lab.rail.turn.stopped": "ターン停止",
   "lab.rail.turn.interrupted": "中断",
   "lab.rail.turn.idle": "待機中",
   "lab.rail.turn.actions": "セッションの操作",
