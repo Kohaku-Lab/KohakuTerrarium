@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
+  <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
       <header v-if="!isCompact || cluster.showPickers" class="flex items-center gap-3 flex-wrap">
         <h1 v-if="!isCompact" class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
@@ -23,13 +23,13 @@
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden text-xs" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
-        <el-select v-model="project" size="small" class="!w-44" :aria-label="t('lab.history.project')" data-test="history-project">
+        <el-select v-model="project" size="small" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />
         </el-select>
         <button type="button" :class="[GHOST, grouped ? '!border-iolite text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
-          <span class="i-carbon-folders" /><span class="max-sm:hidden">{{ t("lab.history.groupByProject") }}</span>
+          <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
         <button v-if="isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </div>
@@ -81,7 +81,7 @@
             <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">
               <button type="button" :class="GHOST" data-test="history-view" @click="view(r)">
-                <span class="i-carbon-view" /><span class="max-sm:hidden">{{ t("common.view") }}</span>
+                <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
               <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(cmd) => onMore(cmd, r)">
@@ -325,6 +325,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* A row follows the list's own width, not the window's: the rail beside it takes a share on a tablet. */
+.history-page,
 .history-list {
   container-type: inline-size;
 }
@@ -355,6 +356,22 @@ onBeforeUnmount(() => {
 .history-when,
 .history-actions {
   margin-top: 0.375rem;
+}
+@container (max-width: 27rem) {
+  .history-word {
+    display: none;
+  }
+}
+@container (max-width: 20rem) {
+  .history-project {
+    flex: 1 1 6rem;
+    width: 6rem !important;
+  }
+  .history-when,
+  .history-actions {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
 }
 @container (min-width: 46rem) {
   .history-row {
