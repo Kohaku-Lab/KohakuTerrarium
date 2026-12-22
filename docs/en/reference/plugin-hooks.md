@@ -120,18 +120,19 @@ refresh.
 
 ---
 
-### Fork authorization policies
+### Authorization policies for sub-agents
 
 Parent plugins do not automatically become child plugins. A plugin may set
 `inherit_fork_policy = True` (default: `False`) to contribute a pre-tool
-authorization guard to context forks. `fork_tool_policy() -> Callable[..., Any]`
-returns the guard for one child; the default implementation returns
+authorization guard to every sub-agent. `fork_tool_policy() -> Callable[..., Any]`
+returns the guard for one sub-agent run; the default implementation returns
 `self.pre_tool_execute`. Stateful policies should override this factory to
 allocate child-private state rather than mutate the parent.
 
 The runtime checks the parent's live enabled/applicable plugin set for every
 child tool call, after the child's argument transformations. The guard receives
-`args`, `tool_name`, and execution keyword arguments and may be sync or async.
+`args`, `tool_name`, `subagent` (the sub-agent's name), and execution keyword
+arguments, and may be sync or async.
 Return `None` or unchanged arguments to allow execution; raise `PluginBlockError`
 to deny it. Argument mutations, rewritten return values, and unexpected guard
 exceptions block the call. These inherited guards authorize, not transform.
@@ -141,8 +142,13 @@ executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy
-and existing parent approvals, but new approvals granted within a fork stay
-private to that child; they do not approve tools for the parent or sibling forks.
+and existing parent approvals, but new approvals granted in a sub-agent run stay
+private to that run; they do not approve tools for the parent or for siblings.
+
+`copied_to_subagents = False` (default: `True`) keeps a plugin listed in the
+parent's `default_plugins` from being instantiated again in each sub-agent.
+`permgate` sets it, because only the parent has an output to ask on.
+
 This is an authorization contract for tools the guards understand, not an
 OS-level sandbox or automatic containment of arbitrary custom tool code.
 
