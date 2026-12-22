@@ -21,7 +21,7 @@ class TestArtifactRoute:
     def test_serves_file(self, monkeypatch, tmp_path):
         f = tmp_path / "img.png"
         f.write_bytes(b"PNG-RAW")
-        monkeypatch.setattr(art_mod, "_resolve_artifact", lambda session, decoded: f)
+        monkeypatch.setattr(art_mod, "_resolve_artifact", lambda *_args: f)
         client = TestClient(_app())
         resp = client.get("/sessions/sess/artifacts/img.png")
         assert resp.status_code == 200
@@ -30,9 +30,7 @@ class TestArtifactRoute:
     def test_video_supports_mime_and_byte_ranges(self, monkeypatch, tmp_path):
         video = tmp_path / "clip.mp4"
         video.write_bytes(b"0123456789")
-        monkeypatch.setattr(
-            art_mod, "_resolve_artifact", lambda session, decoded: video
-        )
+        monkeypatch.setattr(art_mod, "_resolve_artifact", lambda *_args: video)
         client = TestClient(_app())
 
         resp = client.get(
@@ -46,7 +44,7 @@ class TestArtifactRoute:
         assert resp.headers["content-range"] == "bytes 2-5/10"
 
     def test_404_on_resolution_failure(self, monkeypatch):
-        def boom(session, decoded):
+        def boom(*_args):
             raise HTTPException(404, "artifact not found")
 
         monkeypatch.setattr(art_mod, "_resolve_artifact", boom)
@@ -55,7 +53,7 @@ class TestArtifactRoute:
         assert resp.status_code == 404
 
     def test_400_on_traversal(self, monkeypatch):
-        def boom(session, decoded):
+        def boom(*_args):
             raise HTTPException(400, "path escapes")
 
         monkeypatch.setattr(art_mod, "_resolve_artifact", boom)
@@ -67,7 +65,7 @@ class TestArtifactRoute:
     def test_resolves_decoded_path(self, monkeypatch, tmp_path):
         captured = []
 
-        def fake(session, decoded):
+        def fake(session, decoded, *_folders):
             captured.append(decoded)
             f = tmp_path / "a.bin"
             f.write_bytes(b"x")
@@ -163,7 +161,7 @@ class TestResolveArtifactHelper:
         # composes them.
         captured = []
 
-        def fake_dir(name, sess_dir):
+        def fake_dir(name, sess_dir, isolated=False):
             captured.append(("dir", name, sess_dir))
             return tmp_path / "artifacts"
 
@@ -174,7 +172,7 @@ class TestResolveArtifactHelper:
         monkeypatch.setattr(art_mod, "resolve_artifacts_dir", fake_dir)
         monkeypatch.setattr(art_mod, "resolve_artifact_file", fake_file)
         monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
-        out = art_mod._resolve_artifact("sess", "rel.png")
+        out = art_mod._resolve_artifact("sess", "rel.png", tmp_path, False)
         assert out == tmp_path / "result.bin"
         # Both helpers got called in order.
         assert [c[0] for c in captured] == ["dir", "file"]

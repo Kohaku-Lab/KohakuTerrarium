@@ -139,6 +139,8 @@ async def set_working_dir(
 
 def _allowed_changes(answer: dict[str, Any], paths: HostPaths) -> dict[str, Any]:
     """``answer`` without repositories and files the caller may not see."""
+    if paths.everything:
+        return answer
     root = answer.get("root")
     if root:
         paths.check(root)
