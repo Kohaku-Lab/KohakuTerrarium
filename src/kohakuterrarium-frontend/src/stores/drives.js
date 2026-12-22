@@ -589,6 +589,10 @@ const _drivesOptions = {
       const existing = this.records[id]
       if (existing && !atLeastAsNew(view, existing)) return
       this.records[id] = existing ? { ...existing, ...view } : view
+      if ("pending_proposal_id" in view) {
+        if (view.pending_proposal_id) this.pendingProposals[id] = view.pending_proposal_id
+        else delete this.pendingProposals[id]
+      }
       if (!this.order.includes(id)) this.order.push(id)
     },
 

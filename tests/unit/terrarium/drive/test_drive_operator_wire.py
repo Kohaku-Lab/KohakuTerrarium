@@ -209,11 +209,15 @@ async def test_remote_operator_approval_succeeds_and_audits_grant():
         )
         assert pending.get("pending") is True
         proposal_id = pending["proposal_id"]
+        # Whoever lists the drives next learns what waits for approval.
+        (listed,) = await remote.list_drives(actor=USER, graph_id=gid)
+        assert listed.pending_proposal_id == proposal_id
 
         approved = await remote.approve_drive_proposal(
             proposal_id, actor=USER, operator=True
         )
         assert approved.record.status is DriveStatus.COMPLETED
+        assert approved.pending_proposal_id is None
 
         audit_ops = [
             a.operation for a in await remote.list_drive_audit(did, actor=USER)

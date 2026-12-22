@@ -26,7 +26,11 @@ from kohakuterrarium.terrarium.drive.wire import (
 
 @dataclass(frozen=True)
 class DriveView:
-    """Combine a Drive record with assignment, availability, and allowed actions."""
+    """Combine a Drive record with assignment, availability, and allowed actions.
+
+    ``pending_proposal_id`` names the terminal proposal that still waits for an
+    approver and fits the record's current revision.
+    """
 
     record: DriveRecord
     assignee_creature_id: str | None
@@ -34,6 +38,7 @@ class DriveView:
     availability: str
     durability: str
     allowed_actions: tuple[str, ...] = ()
+    pending_proposal_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         r = self.record
@@ -64,6 +69,7 @@ class DriveView:
             "availability": self.availability,
             "durability": self.durability,
             "allowed_actions": list(self.allowed_actions),
+            "pending_proposal_id": self.pending_proposal_id,
         }
 
 
@@ -150,6 +156,7 @@ def pack_drive_view(view: DriveView) -> dict[str, Any]:
             "availability": view.availability,
             "durability": view.durability,
             "allowed_actions": list(view.allowed_actions),
+            "pending_proposal_id": view.pending_proposal_id,
         },
     )
 
@@ -163,6 +170,7 @@ def unpack_drive_view(payload: object) -> DriveView:
         availability=str(d.get("availability", "")),
         durability=str(d.get("durability", "")),
         allowed_actions=tuple(_str_list(d.get("allowed_actions"), "allowed_actions")),
+        pending_proposal_id=d.get("pending_proposal_id"),
     )
 
 
