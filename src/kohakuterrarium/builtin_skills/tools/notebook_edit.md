@@ -22,6 +22,8 @@ structure.
 | edit_mode | string | no | `replace` (default), `insert`, or `delete` |
 | insert_location | string | no | `after` (default), `before`, `beginning`, `end` |
 | clear_outputs | boolean | no | Clear outputs on a code replace, default true |
+| strict | boolean | no | Default true. Any failure leaves the file untouched |
+| best_effort | boolean | no | Apply what works, skip failures. Rejects strict=true |
 
 ## Behavior
 

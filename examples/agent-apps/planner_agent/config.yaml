@@ -30,17 +30,25 @@ tools:
     type: builtin
   - name: grep
     type: builtin
-  - name: scratchpad
+  - name: tree
     type: builtin
-  - name: think
+  - name: scratchpad
     type: builtin
 
 subagents:
   - name: plan
-    type: builtin
-    extra_prompt_file: prompts/plan_extra.md
+    type: custom
+    description: Investigate and write a step-by-step plan (read-only)
+    prompt_file: prompts/plan.md
+    tools: [glob, grep, read]
+    max_turns: 20
   - name: worker
-    type: builtin
+    type: custom
+    description: Carry out one step of the plan (read-write)
+    prompt_file: prompts/worker.md
+    tools: [read, write, edit, bash, glob, grep]
+    can_modify: true
+    max_turns: 40
   - name: critic
     type: builtin
     extra_prompt: |

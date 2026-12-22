@@ -434,6 +434,10 @@ class TerrariumSessionAdapter:
             raise ValueError(
                 "pwd_override and workspace_overrides are mutually exclusive"
             )
+        # The controller mirrors the graph's events into the file of this name.
+        graph_id = body.get("graph_id")
+        if graph_id is not None and not isinstance(graph_id, str):
+            raise ValueError("graph_id must be a string")
         if not local.exists():
             raise FileNotFoundError(f"no .kohakutr at {str(local)!r}")
         try:
@@ -444,6 +448,7 @@ class TerrariumSessionAdapter:
                 llm=body.get("llm"),
                 missing_images=body.get("missing_images", "warn"),
                 image_repair_confirmation=body.get("image_repair_confirmation"),
+                graph_id=graph_id,
             )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}

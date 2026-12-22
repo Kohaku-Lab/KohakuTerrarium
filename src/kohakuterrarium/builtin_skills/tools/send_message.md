@@ -15,6 +15,7 @@ Publishes a message onto a named channel.
 | --- | --- | --- | --- |
 | channel | string | yes | Channel name |
 | message | string | yes | Body to send |
+| reply_to | string | no | Id of the message this answers |
 
 ## Behavior
 

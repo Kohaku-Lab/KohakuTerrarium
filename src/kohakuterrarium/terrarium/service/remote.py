@@ -722,10 +722,17 @@ class RemoteTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
         body = _maybe_raise(
             await self._req(
-                "wire_output", {"creature_id": creature_id, "target": target}
+                "wire_output",
+                {
+                    "creature_id": creature_id,
+                    "target": target,
+                    "cluster_target": cluster_target,
+                },
             )
         )
         return {"edge_id": str(body.get("edge_id", ""))}

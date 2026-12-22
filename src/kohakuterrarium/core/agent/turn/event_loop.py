@@ -9,6 +9,7 @@ per run. The processing lock allows shutdown to join an in-flight turn.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.controller.context import declare_message_origin
@@ -98,6 +99,8 @@ class AgentEventLoopMixin:
         # Warm-pause gate for the consumer: set = draining, cleared = paused.
         self._consumer_resume = asyncio.Event()
         self._consumer_resume.set()
+        # Set while the agent starts before its saved session is attached.
+        self._restore_hold: RestoreHold | None = None
         # "Clear the way" hold for edit / regenerate: while set, the consumer
         # parks before draining so a history mutation can install its rerun
         # envelope at the inbox front. ``_consumer_quiescent`` is set while the

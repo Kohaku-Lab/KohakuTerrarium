@@ -23,6 +23,8 @@ Workflow exercised in one function:
     11. Old host token now 401s.
     12. Second user registers via invitation token.
     13. Each user's engine pool slot is distinct.
+    13d. No route that takes a path opens another account's folder, the
+        shared sessions or the server's settings; the user's own folder works.
     14. Logout drops the session; subsequent /me → 401.
     15. Two signed-in users each subscribe to package:virtual-pet and
         only receive their own library pushes.
@@ -62,6 +64,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     uninstall_package_op,
 )
+from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
@@ -69,6 +72,14 @@ from tests.helpers.git_tree import Tree
 from tests.helpers.pet_archive import pet_archive
 
 _TEST_ROUNDS = 4
+
+
+@pytest.fixture
+def tmp_path(tmp_path):
+    """A folder of its own, so the folder above it is also this test's."""
+    inner = tmp_path / "host"
+    inner.mkdir()
+    return inner
 
 
 @pytest.fixture
@@ -97,6 +108,126 @@ def app(tmp_path, monkeypatch):
     yield application
     set_service(None)
     _reset_migration_state_for_tests()
+
+
+def _paths_stay_inside_an_account(app, client, headers, me, other, config):
+    """Try every route that takes a path as user ``me`` on user ``other``'s folder."""
+    theirs, mine = config / "users" / str(other), config / "users" / str(me)
+    for folder in (theirs, mine):
+        art = folder / "sessions" / f"s{folder.name}.artifacts"
+        art.mkdir(parents=True)
+        (art / "a.png").write_bytes(b"png")
+        (folder / "notes.txt").write_text("secret", encoding="utf-8")
+        (folder / "agent").mkdir()
+        (folder / "agent" / "config.yaml").write_text("name: x\n", encoding="utf-8")
+    shared = config / "sessions" / "shared.artifacts"
+    shared.mkdir(parents=True)
+    (shared / "a.png").write_bytes(b"png")
+    (config / "config.toml").write_text("secret", encoding="utf-8")
+    code = Tree(config.parent / f"{config.name}-code")
+    code.commit(**{"a.txt": "one\n"})
+    code.write("a.txt", "one\ntwo\n")
+
+    def snapshot():
+        return {p: p.stat().st_size for p in sorted(theirs.rglob("*"))}
+
+    def ask(method, path, **values):
+        return client.request(method, path, headers=headers, **values)
+
+    def refused(method, path, **values):
+        answer = ask(method, path, **values)
+        assert answer.status_code == 403, (path, values, answer.text)
+        assert answer.json()["detail"]["error"] == "host_path_refused", path
+
+    before = snapshot()
+    engine = app.state.engine_pool.get_or_create(me)
+    agent = _FakeAgent("mine")
+    agent.executor = SimpleNamespace(_working_dir=str(code.root))
+    creature = Creature(creature_id="mine", name="mine", agent=agent)
+    client.portal.call(engine.add_creature, creature)
+    sid = creature.graph_id
+    at = f"/api/sessions/{sid}/creatures/mine"
+
+    files = "/api/files"
+    for target in (theirs, theirs / "notes.txt", config / "config.toml", shared):
+        for route in ("read", "raw", "browse"):
+            refused("GET", f"{files}/{route}", params={"path": str(target)})
+        refused("GET", f"{files}/tree", params={"root": str(target)})
+        new = {"path": str(target / "new")}
+        refused("POST", f"{files}/write", json=new | {"content": "x"})
+        refused("POST", f"{files}/mkdir", json=new)
+        refused("POST", f"{files}/delete", json={"path": str(target)})
+        out = {"old_path": str(target), "new_path": str(mine / "taken")}
+        into = {"old_path": str(mine / "notes.txt"), "new_path": str(target / "n")}
+        refused("POST", f"{files}/rename", json=out)
+        refused("POST", f"{files}/rename", json=into)
+    for above in (config, config.parent):
+        refused("POST", f"{files}/delete", json={"path": str(above)})
+        moved = {"old_path": str(above), "new_path": str(above) + "-moved"}
+        refused("POST", f"{files}/rename", json=moved)
+
+    source, folder = str(theirs / "agent"), str(theirs)
+    active = "/api/sessions/active"
+    for kind in ("creature", "terrarium", "agents", "terrariums"):
+        refused("POST", f"{active}/{kind}", json={"config_path": source})
+        started = {"config_path": str(mine / "agent"), "pwd": folder}
+        refused("POST", f"{active}/{kind}", json=started)
+    added = {"name": "x", "config_path": source}
+    refused("POST", f"{active}/{sid}/creatures", json=added)
+    inline = {"name": "x", "config_yaml": f"base_config: '{source}'\n"}
+    refused("POST", f"{active}/{sid}/creatures", json=inline)
+    refused("POST", f"{active}/{sid}/recipes", json={"config_path": source})
+    refused("PUT", f"{at}/working-dir", json={"path": folder})
+    refused("POST", f"{at}/command", json={"command": "workspace", "args": folder})
+    refused("GET", f"{at}/changes", params={"root": folder})
+    refused("GET", f"{at}/diff", params={"root": folder, "path": "notes.txt"})
+    for base in ("/api/sessions", "/api/persistence/resume"):
+        refused("POST", f"{base}/s{me}/resume", json={"pwd": folder})
+        moves = {"workspace_overrides": {str(code.root): folder}}
+        refused("POST", f"{base}/s{me}/resume/preflight", json=moves)
+    refused("POST", "/api/projects", json={"path": folder})
+    refused("POST", "/api/studio/workspace/open", json={"path": folder})
+    refused("POST", "/api/app/open-session", json={"path": folder})
+    row = str(theirs / "sessions" / f"s{other}.kohakutr.v2")
+    for action in ("retry", "dismiss"):
+        refused("POST", f"/api/sessions/restore-state/{action}", json={"path": row})
+    live_sessions().add(row, session_id="t", session_dir=folder, boot_id="b")
+    assert ask("GET", "/api/sessions/restore-state").json()["rows"] == []
+    live_sessions().remove(row)
+    for entry in ask("GET", "/api/settings/config-files").json():
+        refused("GET", f"/api/settings/config-files/{entry['name']}/content")
+
+    # Session names cannot step into another folder, and users do not share artifacts.
+    step = f"..%5Cusers%5C{other}%5Csessions%5Cs{other}"
+    refused("GET", f"/api/sessions/{step}/artifacts/a.png")
+    for name in (f"s{other}", "shared"):
+        for route in ("artifacts", "artifact-path"):
+            answer = ask("GET", f"/api/sessions/{name}/{route}/a.png")
+            assert answer.status_code == 404, (name, route)
+    assert ask("GET", f"/api/sessions/s{me}/artifacts/a.png").content == b"png"
+
+    # A folder above shows everything but the refused one, also to the watcher.
+    listed = ask("GET", f"{files}/browse", params={"path": str(config.parent)}).json()
+    paths = [entry["path"] for entry in listed["directories"]]
+    assert str(code.root) in paths and str(config) not in paths
+    tree = ask("GET", f"{files}/tree", params={"root": str(config.parent)}).json()
+    assert str(config) not in [entry["path"] for entry in tree["children"]]
+    token = headers["Authorization"].split()[1]
+    agent.executor._working_dir = folder
+    with client.websocket_connect(f"/ws/files/mine?token={token}") as socket:
+        assert socket.receive_json()["type"] == "error"
+    agent.executor._working_dir = str(code.root)
+
+    # The user's own folder and ordinary folders work as before.
+    note = {"path": str(mine / "notes.txt")}
+    assert ask("GET", f"{files}/read", params=note).json()["content"] == "secret"
+    kept = {"path": str(code.root / "b.txt"), "content": "x"}
+    assert ask("POST", f"{files}/write", json=kept).status_code == 200
+    changed = ask("GET", f"{at}/changes").json()
+    assert [r["path"] for r in changed["files"]] == ["a.txt", "b.txt"]
+    diff = ask("GET", f"{at}/diff", params={"path": "a.txt"})
+    assert diff.status_code == 200 and diff.json()["hunks"]
+    assert snapshot() == before
 
 
 class TestAuthIntegration:
@@ -271,6 +402,21 @@ class TestAuthIntegration:
             )
             seen = client2.get(f"{asked}/changes", headers=operator_login)
             assert [r["path"] for r in seen.json()["files"]] == ["a.txt"]
+            client2.cookies.update(alice_cookies)
+
+            # ── 13d. No route opens another account's folder ─────────
+            with connection() as conn:
+                carol = create_user(conn, "carol", "x", bcrypt_rounds=_TEST_ROUNDS)
+            _paths_stay_inside_an_account(
+                app, client2, new_bearer, alice_id, carol.id, tmp_path
+            )
+            for name in (f"users/{carol.id}/notes.txt", "config.toml"):
+                query = {"path": str(tmp_path / name)}
+                client2.cookies.clear()
+                seen = client2.get(
+                    "/api/files/read", params=query, headers=operator_login
+                )
+                assert seen.json()["content"] == "secret"
             client2.cookies.update(alice_cookies)
 
             # ── 15. Two libraries, one package, no foreign push ─────

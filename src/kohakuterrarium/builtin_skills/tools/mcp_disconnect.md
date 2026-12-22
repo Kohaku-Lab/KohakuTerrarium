@@ -13,7 +13,7 @@ Closes the session to one MCP server.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| name | string | yes | Connected server name |
+| server | string | yes | Connected server name |
 
 ## Behavior
 

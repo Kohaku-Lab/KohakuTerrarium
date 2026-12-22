@@ -22,6 +22,8 @@ def resolve_artifacts_dir(
     The directory may exist before the session file is finalized, so direct
     artifact-directory lookup precedes session-path resolution.
     """
+    if Path(session_name).name != session_name:
+        raise NotFoundError("session artifacts not found")
     direct = session_dir / f"{session_name}.artifacts"
     if direct.is_dir():
         return direct

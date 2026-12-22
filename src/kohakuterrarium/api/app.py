@@ -19,6 +19,7 @@ from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
@@ -560,6 +561,10 @@ def create_app(
     app.state.auth_config = load_auth_config()
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
+
+    # Refuses paths of the host's own data (no-op without accounts). Innermost, so
+    # the login gate decides first whether the caller may ask at all.
+    app.add_middleware(HostPathMiddleware)
 
     # User-authenticated requests receive isolated Terrarium instances; other
     # modes bypass this pool. Each engine resolves a fresh immutable snapshot of

@@ -195,6 +195,8 @@ async def fork_session_handler(
             mutate = mutation_from_payload(mutate_kind, mutate_args, fork_point_event)
 
         fork_name = name or f"fork-{int(time.time())}"
+        if any(char in fork_name for char in "/\\:"):
+            raise InvalidRequestError(f"Invalid fork name: {fork_name!r}")
         target_path = fork_target_path(session_path, fork_name)
         if target_path.exists():
             raise ConflictError(f"Fork target already exists: {target_path.name}")

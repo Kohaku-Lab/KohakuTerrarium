@@ -50,7 +50,7 @@ tags:
 - Agent 名称；
 - job store（让 `wait` / `read_job` 框架命令能找到这个工具的作业）。
 
-内建工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜寻（`glob`、`grep`、`tree`）、JSON（`json_read`、`json_write`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`scratchpad`、`search_memory`）、内省（`info`、`stop_task`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；只注册在特权节点上）。
+内建工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜寻（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`scratchpad`、`search_memory`）、内省（`info`、`stop_task`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；只注册在特权节点上）。
 
 ## 因此你可以做什么
 

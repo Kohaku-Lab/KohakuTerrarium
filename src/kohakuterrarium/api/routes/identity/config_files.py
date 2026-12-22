@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.studio.identity import api_keys as _api_keys_mod
 from kohakuterrarium.studio.identity.drive_settings import (
     settings as _drive_settings_mod,
@@ -32,6 +33,7 @@ from kohakuterrarium.llm.profiles.backends import (
 )
 from kohakuterrarium.llm.codex.image.budget import valid_image_count
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import ensure_private_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -264,6 +266,7 @@ def _write_sync(name: str, body: ConfigFileWrite) -> dict:
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(path.suffix + ".kt-tmp")
+            ensure_private_file(tmp)
             tmp.write_bytes(new_bytes)
             tmp.replace(path)
     return {
@@ -282,8 +285,13 @@ async def list_config_files() -> list[ConfigFileInfo]:
 
 
 @router.get("/config-files/{name}/content", response_model=ConfigFileContent)
-async def read_config_file(name: str) -> ConfigFileContent:
+async def read_config_file(
+    name: str, paths: HostPaths = Depends(get_host_paths)
+) -> ConfigFileContent:
     """Read one whitelisted configuration file through the I/O executor."""
+    path = _known_files().get(name)
+    if path is not None:
+        paths.check(path)
     return await run_in_io_executor(_read_sync, name)
 
 

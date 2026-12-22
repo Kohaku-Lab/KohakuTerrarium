@@ -76,7 +76,7 @@ tools:
 # 1. 完全丟棄某個繼承欄位，然後從頭定義
 no_inherit: [tools, plugins]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 
 # 2. 取代整條繼承來的提示詞鏈（是
 #    no_inherit: [system_prompt, system_prompt_file] 的語法糖）
@@ -101,7 +101,7 @@ subagents:
 # 生態瓶中的生物，把 OOTB 生物重新用途化為團隊專家
 creatures:
   - name: reviewer
-    base_config: "@kt-biome/creatures/critic"
+    base_config: "@kt-biome/creatures/swe"
     prompt_mode: replace
     system_prompt: |
       You are the team's lead reviewer. Speak only to approve or reject, with one-line reasoning.

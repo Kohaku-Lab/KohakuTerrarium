@@ -15,10 +15,24 @@ contract under test:
 """
 
 import errno
+import os
 
 import pytest
 
 from kohakuterrarium.studio.persistence.viewer import paths as p
+
+
+@pytest.mark.parametrize("sep", ["/"] + (["\\"] if os.name == "nt" else []))
+def test_a_name_with_a_folder_part_names_no_session(tmp_path, sep):
+    mine, theirs = tmp_path / "mine", tmp_path / "theirs"
+    for folder in (mine, theirs):
+        folder.mkdir()
+        (folder / "s.kohakutr").touch()
+        (folder / "t.kohakutr.v2").touch()
+    assert p.resolve_session_path("s", mine) == mine / "s.kohakutr"
+    for name in ("s", "t"):
+        for asked in (f"..{sep}theirs{sep}{name}", str(theirs / name)):
+            assert p.resolve_session_path(asked, mine) is None, asked
 
 
 class TestIsSessionFileName:
