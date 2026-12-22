@@ -86,7 +86,7 @@ def test_multi_user_hosts_disable_by_default_and_need_a_user(ui_package, reset_s
         # Anonymous users are not admins.
         assert (
             client.put("/api/extensions/ui/alpha", json={"enabled": True}).status_code
-            == 403
+            == 401
         )
 
 

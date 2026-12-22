@@ -19,7 +19,7 @@
 
 ---
 
-## See it run (60 seconds)
+## See it run
 
 ```bash
 # install (no Python needed)
@@ -128,7 +128,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](docs/en/guides/terminal-commands.md).
 
-Builds exist for Linux x64 / arm64 (glibc 2.34 or newer: Debian 12, Ubuntu 22.04, RHEL 9 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
+Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
 Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
 

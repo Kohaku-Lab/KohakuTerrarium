@@ -10,26 +10,25 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.terrarium.service.service import TerrariumService
-from kohakuterrarium.studio.persistence.store import resolve_session_path_default
 from kohakuterrarium.studio.sessions.memory.search import search_session_memory
 from kohakuterrarium.api.routes.persistence.live_paths import live_store_path
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 
 router = APIRouter()
 
 
 def _resolve_cluster_member_paths(
-    session_sid: str, service: TerrariumService
+    session_sid: str, service: TerrariumService, folders: SessionFolders
 ) -> list[tuple[str, Path]]:
     """Resolve materialized session paths for every reachable cluster member.
 
-    The module-level path resolver remains patchable by route unit tests. Missing
-    mirrors are skipped; standalone sessions resolve to their own single path.
+    Missing mirrors are skipped; standalone sessions resolve to their own single path.
     """
     primary = cluster_fold.sid_to_primary(service).get(session_sid, session_sid)
     members = cluster_fold.cluster_groups(service).get(primary, {session_sid})
     out: list[tuple[str, Path]] = []
     for member_sid in sorted(members):
-        path = resolve_session_path_default(member_sid)
+        path = folders.find(member_sid)
         if path is None:
             continue
         out.append((member_sid, path))
@@ -64,6 +63,7 @@ async def search_session_memory_route(
     k: int = 10,
     agent: str | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Search session memory without changing indexing behavior.
 
@@ -77,7 +77,7 @@ async def search_session_memory_route(
         member_paths = [(session_name, live_path)]
     else:
         member_paths = await asyncio.to_thread(
-            _resolve_cluster_member_paths, session_name, service
+            _resolve_cluster_member_paths, session_name, service, folders
         )
     if not member_paths:
         raise HTTPException(404, f"Session not found: {session_name}")

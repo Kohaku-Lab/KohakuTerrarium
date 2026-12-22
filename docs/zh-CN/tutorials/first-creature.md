@@ -19,7 +19,7 @@ Creature 是一个独立 Agent，包含 controller、input、output、tools，�
 
 ## 第 1 步：安装默认套件
 
-目标：把随附的 Creatures（swe、general、reviewer、root 等）安装到本机，这样就可以通过 `@kt-biome/...` 引用它们。
+目标：把随附的 Creatures（general、swe、researcher）安装到本机，这样就可以通过 `@kt-biome/...` 引用它们。
 
 ```bash
 kt install https://github.com/Kohaku-Lab/kt-biome.git
@@ -33,7 +33,7 @@ kt install https://github.com/Kohaku-Lab/kt-biome.git
 kt list
 ```
 
-你应该能看到 `kt-biome` 以及其中包含的 Creatures（`swe`、`general`、`reviewer`、`root`、`researcher`、`ops`、`creative`）。
+你应该能看到 `kt-biome` 以及其中包含的 Creatures（`general`、`swe`、`researcher`）。
 
 ## 第 2 步：验证 LLM
 

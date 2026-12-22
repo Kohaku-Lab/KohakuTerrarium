@@ -296,7 +296,8 @@ def _build_parser() -> argparse.ArgumentParser:
     login_parser = subparsers.add_parser("login", help="Authenticate with a provider")
     login_parser.add_argument(
         "provider",
-        help="Provider or backend name to authenticate with",
+        help="Provider name, e.g. codex, openai, anthropic, openrouter "
+        "('kt config key list' shows all)",
     )
 
     install_parser = subparsers.add_parser(
@@ -714,6 +715,9 @@ def _dispatch_mcp(args: argparse.Namespace) -> int:
     return 0
 
 
+# Commands whose questions may meet Ctrl-C or a closed standard input.
+PROMPTING_COMMANDS = frozenset({"admin", "config", "login", "memory", "service"})
+
 COMMANDS: dict[str, callable] = {
     "run": _dispatch_run,
     # (``kt ui|cli|tui`` normally take the fast path in ``cli/__init__.py``)
@@ -793,7 +797,13 @@ def main() -> int:
     handler = COMMANDS.get(args.command)
     if handler:
         mark_startup("dispatch_selected", surface=args.command, command=args.command)
-        return handler(args)
+        try:
+            return handler(args)
+        except (EOFError, KeyboardInterrupt):
+            if args.command not in PROMPTING_COMMANDS:
+                raise
+            print("\nCancelled: no answer was given.", file=sys.stderr)
+            return 1
 
     parser.print_help()
     return 0

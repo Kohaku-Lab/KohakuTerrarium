@@ -6,6 +6,8 @@ is 0 only when every executed check passed.
 """
 
 import asyncio
+import importlib
+import importlib.util
 
 from kohakuterrarium import validate
 from kohakuterrarium.cli.shims import shims_summary
@@ -26,6 +28,17 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Their libraries are built per system: one made for a newer system fails to load.
+COMPILED_PACKAGES = (
+    "bcrypt",
+    "cryptography.hazmat.bindings._rust",
+    "pymupdf",
+    "jiter",
+    "kohakuvault",
+    "PIL._imaging",
+    "tokenizers",
+)
+
 
 def _check(label: str, fn) -> tuple[bool, str]:
     """Run one check; return (ok, detail)."""
@@ -34,6 +47,23 @@ def _check(label: str, fn) -> tuple[bool, str]:
         return True, str(out) if out is not None else ""
     except Exception as exc:
         return False, f"{type(exc).__name__}: {exc}"
+
+
+def _compiled_packages() -> str:
+    """Load the compiled packages that are installed; name those that cannot load."""
+    broken = []
+    loaded = []
+    for name in COMPILED_PACKAGES:
+        if importlib.util.find_spec(name.partition(".")[0]) is None:
+            continue
+        try:
+            importlib.import_module(name)
+            loaded.append(name.partition(".")[0])
+        except ImportError as exc:
+            broken.append(f"{name}: {exc}")
+    if broken:
+        raise ImportError("; ".join(broken))
+    return ", ".join(loaded)
 
 
 def _package_backend_type(selector: str | None) -> str:
@@ -86,12 +116,14 @@ def doctor_cli(
     # Shim status is informational and never raises for missing installations.
     run("terminal shims", shims_summary)
     run("desktop window", describe_native_window)
+    run("compiled packages", _compiled_packages)
 
     selector = llm or get_default_model() or None
     if selector or llm is None:
+        untested = "" if ping else "  (not contacted: --ping makes a real request)"
         resolved = run(
             f"llm resolves ({selector or 'default'})",
-            lambda: validate.llm(selector),
+            lambda: validate.llm(selector) + untested,
         )
         backend_type = _package_backend_type(selector) if resolved else ""
         if backend_type:

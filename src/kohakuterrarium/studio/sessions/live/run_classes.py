@@ -131,7 +131,7 @@ async def apply_run_classes(
         return {"stopped": stopped, "interrupted": interrupted, "killed": killed}
     store = getattr(engine, "_session_stores", {}).get(session_id)
     graph = next((g for g in engine.list_graphs() if g.graph_id == session_id), None)
-    for creature_id in sorted(graph.creature_ids if graph else ()):
+    for creature_id in list(graph.creature_ids if graph else ()):
         creature = engine.get_creature(creature_id)
         key = record_key(creature)
         verdict = classes.get(key, run_state.IDLE)

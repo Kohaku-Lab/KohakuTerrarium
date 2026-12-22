@@ -275,7 +275,7 @@ class TestPatchAndroidRequirements:
         self._seed_pyproject(fake_repo, "kohakuvault>=0.8.5")
         self._seed_requirements(
             gen,
-            "fastapi>=0.115.0\npymupdf>=1.24.0\nkohakuvault>=0.8.5\n",
+            "fastapi>=0.115.0\npymupdf>=1.24.0,<2\nkohakuvault>=0.8.5\n",
         )
         monkeypatch.setattr(postcreate, "REPO_ROOT", fake_repo)
         postcreate.patch_android_requirements(gen)

@@ -15,12 +15,14 @@ Frames:
 import asyncio
 import json
 from functools import partial
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.routes.persistence.memory_index import run_build_sync
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,18 +34,20 @@ _VALID_EMBEDDERS = {"auto", "model2vec", "sentence-transformer", "api"}
 
 # Each session permits one build at a time because concurrent
 # clear-and-reindex operations could leave its search index inconsistent.
-_INFLIGHT_BUILDS: set[str] = set()
+# The folder is part of the key: two accounts may use the same session name.
+_Build = tuple[Path, str]
+_INFLIGHT_BUILDS: set[_Build] = set()
 _INFLIGHT_LOCK = asyncio.Lock()
-_BUILD_FUTURES: dict[str, asyncio.Future] = {}
+_BUILD_FUTURES: dict[_Build, asyncio.Future] = {}
 
 
-def _build_finished(session_name: str, future: asyncio.Future) -> None:
+def _build_finished(build: _Build, future: asyncio.Future) -> None:
     """Release the session only after its worker has actually stopped."""
     if not future.cancelled():
         future.exception()  # Retrieve failures even when the socket detached.
-    if _BUILD_FUTURES.get(session_name) is future:
-        del _BUILD_FUTURES[session_name]
-        _INFLIGHT_BUILDS.discard(session_name)
+    if _BUILD_FUTURES.get(build) is future:
+        del _BUILD_FUTURES[build]
+        _INFLIGHT_BUILDS.discard(build)
 
 
 def _parse_query(ws: WebSocket) -> dict[str, Any]:
@@ -75,10 +79,9 @@ def _parse_query(ws: WebSocket) -> dict[str, Any]:
     }
 
 
-async def _stream_progress(
-    ws: WebSocket, session_name: str, args: dict[str, Any]
-) -> None:
+async def _stream_progress(ws: WebSocket, build: _Build, args: dict[str, Any]) -> None:
     """Run a memory build in a worker thread and stream its progress frames."""
+    folder, name = build
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=128)
 
@@ -102,7 +105,8 @@ async def _stream_progress(
         None,
         partial(
             run_build_sync,
-            session_name,
+            name,
+            SessionFolders(folder),
             embedder=args["embedder"],
             model=args["model"],
             dimensions=args["dimensions"],
@@ -110,8 +114,8 @@ async def _stream_progress(
             progress=progress,
         ),
     )
-    _BUILD_FUTURES[session_name] = build_future
-    build_future.add_done_callback(partial(_build_finished, session_name))
+    _BUILD_FUTURES[build] = build_future
+    build_future.add_done_callback(partial(_build_finished, build))
 
     async def sender() -> None:
         """Forward queued progress frames until the sentinel arrives."""
@@ -177,14 +181,20 @@ def _queue_put_nowait(queue: asyncio.Queue, frame: dict[str, Any] | None) -> Non
 
 
 @router.websocket("/ws/sessions/{session_name}/memory/build")
-async def ws_memory_build(ws: WebSocket, session_name: str) -> None:
+async def ws_memory_build(
+    ws: WebSocket,
+    session_name: str,
+    folders: SessionFolders = Depends(get_session_folders),
+) -> None:
     """Stream one guarded memory-index build for a session."""
     await accept_with_auth_echo(ws)
+    folder = await asyncio.to_thread(folders.folder_of, session_name)
+    build = (folder, session_name)
     # Overlapping clear-and-reindex operations could produce inconsistent FTS rows.
     async with _INFLIGHT_LOCK:
-        already = session_name in _INFLIGHT_BUILDS
+        already = build in _INFLIGHT_BUILDS
         if not already:
-            _INFLIGHT_BUILDS.add(session_name)
+            _INFLIGHT_BUILDS.add(build)
     if already:
         try:
             await ws.send_text(
@@ -208,15 +218,15 @@ async def ws_memory_build(ws: WebSocket, session_name: str) -> None:
 
     args = _parse_query(ws)
     try:
-        await _stream_progress(ws, session_name, args)
+        await _stream_progress(ws, build, args)
     except WebSocketDisconnect:
         return
     except asyncio.CancelledError:
         return
     finally:
         async with _INFLIGHT_LOCK:
-            if session_name not in _BUILD_FUTURES:
-                _INFLIGHT_BUILDS.discard(session_name)
+            if build not in _BUILD_FUTURES:
+                _INFLIGHT_BUILDS.discard(build)
         try:
             await ws.close()
         except Exception:  # pragma: no cover - already closed

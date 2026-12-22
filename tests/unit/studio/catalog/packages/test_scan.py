@@ -185,25 +185,16 @@ class TestParseCreatureDetail:
 
     def test_valid_config(self, tmp_path):
         (tmp_path / "config.yaml").write_text(
-            "name: alice\nmodel: m\nsystem_prompt: hello\n"
+            "name: alice\ndescription: Reviews code.\nsystem_prompt: You are Alice.\n"
         )
-        # Stub load_agent_config to avoid heavy Agent setup.
-        import kohakuterrarium.studio.catalog.packages.scan as m
-        from types import SimpleNamespace
+        entry = scan_mod._parse_creature_detail(tmp_path)
+        assert (entry.name, entry.type) == ("alice", "creature")
+        assert entry.description == "Reviews code."
 
-        original = m.load_agent_config
-        try:
-            m.load_agent_config = lambda d: SimpleNamespace(
-                name="alice",
-                model="m",
-                system_prompt="hello",
-                tools=[],
-            )
-            entry = scan_mod._parse_creature_detail(tmp_path)
-            assert entry.name == "alice"
-            assert entry.type == "creature"
-        finally:
-            m.load_agent_config = original
+        (tmp_path / "config.yaml").write_text(
+            "name: alice\nsystem_prompt: You are Alice.\n"
+        )
+        assert scan_mod._parse_creature_detail(tmp_path).description == ""
 
     def test_load_agent_config_fails_fallback_yaml(self, tmp_path, monkeypatch):
         (tmp_path / "config.yaml").write_text(
