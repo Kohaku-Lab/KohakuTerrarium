@@ -318,6 +318,19 @@ class Chrome:
         self.shell.app.show_document(doc)
         self.refresh()
 
+    def close_opened(self) -> bool:
+        """Leaves what is open over the conversation, a page or the side panel's detail;
+        False when nothing is."""
+        if self.shell.mode != "fullscreen":
+            return False
+        if self.page != "chat":
+            self.to_chat()
+            return True
+        if self.side.detail is None or self._saved("side").get("collapsed", False):
+            return False
+        self.side.act("back")
+        return True
+
     def restore_document(self) -> None:
         """Shows what the current page shows again (after a form drawn in its place)."""
         shell = self.shell

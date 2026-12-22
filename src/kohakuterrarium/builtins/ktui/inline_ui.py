@@ -133,6 +133,7 @@ class ReplyStream:
                     if view is None and not shown.strip():
                         continue  # nothing visible yet (blank, or held back): no view
                     if not isinstance(view, _MarkdownView):
+                        self._freeze_before(i)
                         view = self.views[i] = _MarkdownView(self.cell, self._drawn())
                     view.update(segment["text"].lstrip("\n"), done)
                 else:
@@ -142,10 +143,20 @@ class ReplyStream:
                     if closed:
                         seen[digest] = occurrence + 1
                     if not isinstance(view, BlockView):
+                        self._freeze_before(i)
                         _spacer(self.cell, self._drawn())
                         holder = self.cell.add(Stack())
                         view = self.views[i] = BlockView(holder, self.ctx, self.turn)
                     view.update(segment["source"], closed, occurrence)
+
+    def _freeze_before(self, index: int) -> None:
+        """Inline, what precedes a new part of the reply goes to scrollback: its blocks stop
+        taking input."""
+        if self.ctx is None or not self.ctx.inline():
+            return
+        for view in self.views[:index]:
+            if isinstance(view, BlockView):
+                view.freeze()
 
     def _drawn(self) -> bool:
         return any(view is not None for view in self.views)
