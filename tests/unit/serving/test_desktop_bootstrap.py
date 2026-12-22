@@ -11,6 +11,7 @@ import pytest
 from kohakuterrarium.serving.desktop import desktop
 from kohakuterrarium.serving.desktop.palette import BACKGROUND, FOREGROUND
 from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV, launch_url
+from kohakuterrarium.utils.process_identity import Match
 
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "src"
@@ -704,28 +705,6 @@ def test_server_child_reports_runtime_exit(monkeypatch, tmp_path):
     }
 
 
-def test_windows_pid_probe_uses_process_handle(monkeypatch):
-    from kohakuterrarium.serving.desktop import server as desktop_server
-
-    calls = []
-    kernel32 = SimpleNamespace(
-        OpenProcess=lambda access, inherit, pid: calls.append((access, inherit, pid))
-        or 99,
-        WaitForSingleObject=lambda handle, timeout: 0x00000102,
-        CloseHandle=lambda handle: calls.append(("close", handle)),
-    )
-    monkeypatch.setattr(desktop_server.sys, "platform", "win32")
-    monkeypatch.setattr(
-        desktop_server.ctypes,
-        "windll",
-        SimpleNamespace(kernel32=kernel32),
-        raising=False,
-    )
-
-    assert desktop_server._pid_alive(42) is True
-    assert calls[-1] == ("close", 99)
-
-
 def test_server_child_exits_when_ui_parent_dies(monkeypatch, tmp_path):
     from kohakuterrarium.serving.desktop import server as desktop_server
 
@@ -740,7 +719,7 @@ def test_server_child_exits_when_ui_parent_dies(monkeypatch, tmp_path):
         "start_desktop_server",
         lambda _port, _level, *, source=False: (server, 8002),
     )
-    monkeypatch.setattr(desktop_server, "_pid_alive", lambda _pid: False)
+    monkeypatch.setattr(desktop_server, "match", lambda *_args: Match.GONE)
 
     assert desktop_server.run_server_child(8001, "ERROR", state, parent_pid=42) == 0
     assert server.should_exit is True
