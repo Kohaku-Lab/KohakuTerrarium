@@ -11,8 +11,6 @@ import 'virtual:uno.css'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import { useChatStore } from '@/stores/chat'
-// The webview is one file: every language ships in it.
-import '@/utils/i18n/locales/all'
 
 import { bootWebview } from './boot.mjs'
 import { BridgeWebSocket } from './bridge.js'

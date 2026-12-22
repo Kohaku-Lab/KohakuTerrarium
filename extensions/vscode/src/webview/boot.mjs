@@ -1,6 +1,9 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 
+// The webview is one file: every language ships in it.
+import '@/utils/i18n/locales/all'
+
 import { installHostTheme } from './hostTheme.mjs'
 
 // Coherent boot seam for the webview entry. One place builds the app shell with
