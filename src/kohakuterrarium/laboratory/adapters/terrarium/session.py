@@ -21,8 +21,10 @@ from kohakuterrarium.session.occupancy.mutation import (
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
+from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.terrarium.resume.workspace import (
     preflight_session_workspaces,
@@ -117,6 +119,8 @@ class TerrariumSessionAdapter:
                 return await self._op_resume(msg.body)
             case "set_lifecycle":
                 return self._op_set_lifecycle(msg.body)
+            case "add_owner":
+                return self._op_add_owner(msg.body)
             case "unload":
                 return await self._op_unload(msg.body)
             case "rollback_resume":
@@ -202,6 +206,18 @@ class TerrariumSessionAdapter:
             if owns_store:
                 store.close(update_status=False)
         return {"ok": True, "session_path": str(path)}
+
+    def _op_add_owner(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Record who started a live session; the controller's mirror follows."""
+        session_id = str(body.get("session_id") or "")
+        owner = str(body.get("owner") or "")
+        if not session_id or not owner:
+            raise ValueError("session_id and owner are required")
+        owners = add_owners(self._resolve_store(session_id), [owner])
+        stores = self._engine._session_stores
+        if isinstance(stores, ObservingSessionStores):
+            stores.announce_save(session_id)
+        return {"ok": True, "owners": owners}
 
     async def _op_unload(self, body: dict[str, Any]) -> dict[str, Any]:
         graph_id = str(body.get("graph_id") or "")

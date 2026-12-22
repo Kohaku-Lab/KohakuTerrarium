@@ -500,6 +500,7 @@ class TestApplyMerge:
         s1.init_meta("a", "agent", "/stale/a", "/w", ["alice"])
         s2.init_meta("b", "agent", "/stale/b", "/w", ["bob"])
         s1.meta["config_snapshot"] = {"name": "stale"}
+        s1.meta["owners"], s2.meta["owners"] = ["1"], ["2"]
         s1.append_event("alice", "user_message", {"content": "left"})
         s2.append_event("bob", "user_message", {"content": "right"})
         eng._session_stores.update({"g1": s1, "g2": s2})
@@ -513,6 +514,7 @@ class TestApplyMerge:
                 ),
             )
             assert eng._session_stores["g1"] is s1
+            assert s1.load_meta()["owners"] == ["1", "2"]
             assert "g2" not in eng._session_stores
             assert len(list(s1.events.keys())) == 2
             assert s1.get_events("alice")[0]["content"] == "left"

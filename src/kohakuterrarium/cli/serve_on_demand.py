@@ -11,17 +11,18 @@ import httpx
 from kohakuterrarium.cli.serve import (
     _apply_host_layered_config,
     _current_runtime,
-    _is_pid_alive,
     _load_state,
     _remove_runtime_files,
     _save_state,
     _spawn_server_process,
     _wait_until_bound,
     _write_started_state,
+    explain_mismatch,
     log_path,
 )
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.process_identity import Match, is_running
 
 # a server started on demand (``kt-ui --daemon``, ``kt-ui attach``) stops this long after its
 # last session has gone
@@ -78,6 +79,8 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
             found = _running(runtime["state"])
             _touch(found["url"])
             return found
+        if runtime["found"] is Match.UNKNOWN:
+            raise RuntimeError(explain_mismatch(runtime["pid"], runtime["found"]))
         if runtime["pid"]:
             _remove_runtime_files()
         args = argparse.Namespace(host="127.0.0.1", port=8001)
@@ -101,7 +104,7 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         for _ in range(120):
             if _touch(found["url"]):
                 return {**found, "started": True}
-            if not _is_pid_alive(pid):
+            if not is_running(pid):
                 break
             time.sleep(0.5)
         raise RuntimeError(f"the KT server is not answering (log: {log_path()})")

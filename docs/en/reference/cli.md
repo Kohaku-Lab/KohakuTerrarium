@@ -684,8 +684,8 @@ kt serve restart [--timeout 5.0] [flags of start]
 
 #### `kt serve status`
 
-Print `running` / `stopped` / `stale`, PID, URL, started_at, version,
-git commit.
+Print `running` / `stopped` / `stale` / `unknown`, PID, URL, started_at,
+version, git commit.
 
 #### `kt serve logs`
 

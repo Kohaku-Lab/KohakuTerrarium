@@ -613,7 +613,7 @@ kt serve restart [--timeout 5.0] [flags of start]
 
 #### `kt serve status`
 
-印出 `running` / `stopped` / `stale`、PID、URL、started_at、版本、git commit。
+印出 `running` / `stopped` / `stale` / `unknown`、PID、URL、started_at、版本、git commit。
 
 #### `kt serve logs`
 
