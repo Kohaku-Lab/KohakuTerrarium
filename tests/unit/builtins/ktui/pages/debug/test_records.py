@@ -72,6 +72,37 @@ def test_one_of_a_kind_and_mixed_small_records():
     assert event_records([timing(1), start])[0].text == "2 small records"
 
 
+def test_a_call_of_a_sub_agent_is_one_record_too():
+    def step(n, activity, detail, tool="read"):
+        return {
+            "type": "subagent_tool",
+            "event_id": n,
+            "ts": 1.0,
+            "job_id": "a1",
+            "subagent": "critic",
+            "tool_name": tool,
+            "activity": activity,
+            "detail": detail,
+        }
+
+    done, failed, open_ = event_records(
+        [
+            step(1, "tool_start", "path=a.py"),
+            step(2, "tool_done", "12 lines"),
+            step(3, "tool_start", "path=b.py"),
+            step(4, "tool_error", "no such file"),
+            step(5, "tool_start", "path=c.py"),
+        ]
+    )
+    assert (done.text, done.icon, done.body) == (
+        "critic · read  path=a.py",
+        "✓",
+        "12 lines",
+    )
+    assert (failed.icon, failed.tone, failed.body) == ("✗", "error", "no such file")
+    assert open_.icon == " " and open_.text.endswith("path=c.py")
+
+
 def test_messages_are_told_with_the_text_of_their_parts():
     parts = [{"type": "text", "text": "look\nat this"}, {"type": "image_url"}]
     reply = {"role": "assistant", "content": "fine"}

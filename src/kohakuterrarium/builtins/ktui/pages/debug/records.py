@@ -87,20 +87,31 @@ def event_records(events: Iterable[dict]) -> list[Record]:
         if kind in SMALL:
             small.append(event)
             continue
-        call = str(event.get("call_id") or "")
-        if kind == "tool_result" and call in calls:
+        call, ends = _call_of(kind, event)
+        if ends and call in calls:
             at = calls.pop(call)
-            out[at] = _call(out[at].raw, event)
+            made = _call if kind == "tool_result" else _inner_call
+            out[at] = made(out[at].raw, event)
             continue
         if small:
             out.append(_folded(small))
             small = []
-        if kind == "tool_call" and call:
+        if call and not ends:
             calls[call] = len(out)
         out.append(_event(kind, event))
     if small:
         out.append(_folded(small))
     return _told_apart(out)
+
+
+def _call_of(kind: str, event: dict) -> tuple[str, bool]:
+    """Which call the event belongs to (none: empty), and whether it ends it."""
+    if kind in ("tool_call", "tool_result"):
+        return str(event.get("call_id") or ""), kind == "tool_result"
+    if kind == "subagent_tool":
+        call = f"{event.get('job_id')}/{event.get('tool_name')}"
+        return call, event.get("activity") != "tool_start"
+    return "", False
 
 
 def _told_apart(records: list[Record]) -> list[Record]:
@@ -176,11 +187,7 @@ def _event(kind: str, event: dict) -> Record:
             shown = _fields(event, ("task",))
             return replace(made, kind="agent", text=text, body=task, fields=shown)
         case "subagent_tool":
-            text = f"{get('subagent')} · {get('tool_name')}  {_short(get('detail'))}"
-            icon = "✗" if get("activity") == "tool_error" else " "
-            return replace(
-                made, kind="agent", icon=icon, text=text, **_said(event, "detail")
-            )
+            return _inner_call(event, None)
         case "subagent_result":
             bad = get("error")
             said = _said(event, "error" if bad else "output")
@@ -233,6 +240,26 @@ def _call(call: dict, result: dict | None) -> Record:
         body=_text(result.get("output")),
         raw=[call, result] if result is not call else result,
     )
+
+
+def _inner_call(call: dict, result: dict | None) -> Record:
+    """A tool call of a sub-agent, with what it returned once it did."""
+    last = result or call
+    text = f"{call.get('subagent')} · {call.get('tool_name')}  "
+    made = Record(
+        id=_id(call),
+        time=stamp(call),
+        kind="agent",
+        text=text + _short(call.get("detail")),
+        raw=call if result is None else [call, result],
+        **_said(last, "detail"),
+    )
+    if result is None:
+        return made
+    asked = (("asked", _text(call.get("detail"))), *made.fields)
+    failed = result.get("activity") == "tool_error"
+    tone = "error" if failed else None
+    return replace(made, fields=asked, icon="✗" if failed else "✓", tone=tone)
 
 
 def _said(event: dict, body: str) -> dict[str, Any]:
