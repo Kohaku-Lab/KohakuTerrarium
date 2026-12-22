@@ -16,7 +16,7 @@ tags:
 部分*感覺不到*網路的存在。
 
 本文涵蓋端到端的設計。日常的操作任務（執行
-`kt serve --mode lab-host`、新增 worker、挑選針對節點的憑證）
+`kt serve start --mode lab-host`、新增 worker、挑選針對節點的憑證）
 請見 [Laboratory 使用指南](../guides/laboratory.md)。
 
 ## 兩種階層，一個心智模型
@@ -515,7 +515,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
 | 詞 | 意思 |
 |------|---------|
 | **Lab / Laboratory** | `kohakuterrarium.laboratory` 套件；網路層。 |
-| **Host / 主機** | 執行 `kt serve --mode lab-host` 的行程。擁有 Studio + `HostEngine`。也可能透過協調引擎承載 agent。 |
+| **Host / 主機** | 執行 `kt serve start --mode lab-host` 的行程。擁有 Studio + `HostEngine`。也可能透過協調引擎承載 agent。 |
 | **Worker / 工作節點** | 執行 `kt lab-client` 的行程。承載生物，透過 Lab adapter 暴露它們。 |
 | **Node / 節點** | 主機或 worker：任何說 Lab 協定的人。以 `node_id`（`_host` 或 client 的 `--name`）定址。 |
 | **Adapter / 轉接器** | 實作一個或多個 APP namespace 的 class（例如 `TerrariumRuntimeAdapter` 服務 `terrarium.runtime` namespace）。 |

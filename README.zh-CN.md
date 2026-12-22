@@ -172,7 +172,7 @@ kt model default codex/gpt-6-sol
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # 单个生物
-kt run @kt-biome/terrariums/swe_team            # 多 Agent 团队
+kt run @kt-biome/terrariums/swe_team --mode tui # 多 Agent 团队
 kt serve start                                  # Web 仪表盘
 kt app                                          # 原生桌面应用
 kt doctor                                       # 体检你的环境
@@ -496,7 +496,7 @@ kt update --all
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -637,7 +637,7 @@ Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google G
 先跑 `kt doctor`，它会一次性检查提供商认证、profile 解析和配置有效性。再检查网络连通性和 API key 是否有效。
 
 **怎么调试 Agent 行为？**
-用 `kt run --verbose` 看详细日志。用 `kt resume` 恢复或检查之前的工作，用 `kt search` 搜索，用 `SessionReader` 重放，或在 Web/桌面 UI 里用 Studio 会话查看器。
+用 `kt run --log-level DEBUG` 看详细日志。用 `kt resume` 恢复或检查之前的工作，用 `kt search` 搜索，用 `SessionReader` 重放，或在 Web/桌面 UI 里用 Studio 会话查看器。
 
 **去哪里求助？**
 - QQ 群：1097666427

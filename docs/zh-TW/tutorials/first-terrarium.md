@@ -76,24 +76,23 @@ terrarium:
 內嵌的 `system_prompt:` 會附加到繼承而來的基底提示詞後面。這裡這樣做是為了讓教學保持自成一體；實際使用時更建議用
 `system_prompt_file:`。
 
-## 步驟 3：檢查拓樸（可選）
+## 步驟 3：執行它
 
 ```bash
-kt terrarium info terrariums/writer-team.yaml
+kt run terrariums/writer-team.yaml --mode tui
 ```
 
-這會印出生物、它們的 listen/send 頻道集合，以及頻道定義。在執行前做一次 sanity check 很有幫助。
+TUI 會為每隻生物開一個分頁，也會為每個頻道開一個 `#channel` 分頁。在生物的分頁輸入 `/channels`，會印出它 listen 與可送往的頻道，可以快速確認接線符合預期。
 
-## 步驟 4：執行它
+## 步驟 4：給團隊一個任務
 
-```bash
-kt terrarium run terrariums/writer-team.yaml --mode tui --seed "write a one-paragraph product description for a smart kettle" --seed-channel tasks
+打開 `#tasks` 分頁，輸入需求：
+
+```text
+write a one-paragraph product description for a smart kettle
 ```
 
-TUI 會為每隻生物開一個分頁，也會為每個頻道開一個分頁。`--seed`
-會在啟動時把你的提示注入到 `seed-channel`（預設為 `seed`；這裡我們改成
-`tasks`）。writer 會被喚醒、產出草稿，並送到
-`review`。reviewer 會被喚醒、進行審查，然後送到 `feedback`。接著 writer 會再次被喚醒並修訂。
+在頻道分頁輸入的內容，會以 `human` 的身分送到該頻道。writer 會被喚醒、產出草稿，並送到 `review`。reviewer 會被喚醒、進行審查，然後送到 `feedback`。接著 writer 會再次被喚醒並修訂。
 
 你可以在頻道分頁中觀察原始訊息流，也可以在生物分頁中看見每一隻生物各自的推理。
 

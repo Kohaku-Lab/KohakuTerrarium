@@ -99,6 +99,23 @@ user behavior locally; run it before shipping anything that touches
 the multi-node / Studio / serving stack. Bug anchoring and regression
 protection on `main` come from the unit + integration tiers.
 
+### Commands in the documentation
+
+`tests/unit/cli/documented/` reads every `kt` command line in `README*`,
+`docs/` and `examples/` (code blocks, inline code, comments of example
+files) and checks its words against the parser; nothing is run. It also
+checks that each language's `reference/cli.md` covers every command and flag.
+
+A line that shows something else on purpose, such as a command of an older
+version, takes the words `kt-docs: skip` and a reason, in a comment at its end
+or alone on the line before it (before a code block it covers the block):
+
+```markdown
+<!-- kt-docs: skip: a command of the old version -->
+```
+
+A marker that no wrong command needs fails the test too.
+
 ## The three tiers: what each one actually is
 
 - **unit = one source file → one test (or test-class).** Test an

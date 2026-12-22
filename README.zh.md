@@ -172,7 +172,7 @@ kt model default codex/gpt-6-sol
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # 單一生物
-kt run @kt-biome/terrariums/swe_team            # 多代理團隊
+kt run @kt-biome/terrariums/swe_team --mode tui # 多代理團隊
 kt serve start                                  # 網頁 dashboard
 kt app                                          # 原生桌面
 kt doctor                                       # 檢查環境設定
@@ -496,7 +496,7 @@ kt update --all
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -637,7 +637,7 @@ Codex OAuth、OpenAI/OpenRouter 式提供者、原生 Anthropic、Google Gemini�
 先跑 `kt doctor`，它會一次檢查提供者認證、profile 解析與設定有效性。然後再確認網路連線與 API 金鑰。
 
 **怎麼除錯 agent 行為？**
-用 `kt run --verbose` 看詳細 log。用 `kt resume` 恢復或檢視先前的工作、用 `kt search` 搜尋、用 `SessionReader` 重播，或在網頁 / 桌面 UI 用 Studio 的工作階段檢視器。
+用 `kt run --log-level DEBUG` 看詳細 log。用 `kt resume` 恢復或檢視先前的工作、用 `kt search` 搜尋、用 `SessionReader` 重播，或在網頁 / 桌面 UI 用 Studio 的工作階段檢視器。
 
 **哪裡可以求助？**
 - QQ 群：1097666427

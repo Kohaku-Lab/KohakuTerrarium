@@ -411,7 +411,7 @@ kt mcp-serve url
 
 迁移的前提和效果：
 
-- **旧服务必须已经停止。** 新版 CLI 无法停止旧版启动的进程；请在升级前用旧版的 `kt mcp-serve stop --workspace PATH` 停止它。旧服务仍在运行时，迁移会报错并且不做任何修改。
+- **旧服务必须已经停止。** 新版 CLI 无法停止旧版启动的进程；请在升级前用旧版的 `kt mcp-serve stop --workspace PATH` 停止它。旧服务仍在运行时，迁移会报错并且不做任何修改。 <!-- kt-docs: skip: a command of the old version -->
 - **目标配置环境必须为空**：还没有端点配置，也没有注册任何工作区。因此一次只能迁移一个旧工作区；其余旧工作区用 `workspace add` 注册到同一端点即可，它们各自的旧密钥不再使用。
 - 旧记录中的 origin、接入模式、端口和 ngrok 设置会被保留；旧工具配置会去掉 `workspace` 字段，转换为 `<配置环境>/mcp-serve/endpoint/migrated-tools.json`。该工作区以 `--name` 指定的名称注册。
 - **迁移会生成新密钥**，因此连接 URL 会改变，需要在客户端中更新。旧记录只被读取，不会被修改或删除。

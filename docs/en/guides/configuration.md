@@ -662,10 +662,12 @@ See [Memory](memory.md).
 ## How do I pin a creature to a specific working directory?
 
 ```bash
-kt run path/to/creature --pwd /path/to/project
+cd /path/to/project
+kt run /path/to/creature
 ```
 
-`pwd` is passed to every tool's `ToolContext`.
+The folder `kt run` starts in is the working directory: it is passed to every tool's
+`ToolContext` as `pwd`. `kt resume --pwd <path>` changes it for a saved session.
 
 ## Troubleshooting
 

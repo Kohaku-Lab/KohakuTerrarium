@@ -102,12 +102,12 @@ async with Terrarium(
 
 每只 Creature的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉Creature自己 listen 哪些频道、可以送到哪些。
 
-`send_message` 工具会自动加上去；Creature用 `channel` 与 `content` 参数调用它。默认 bracket 格式长这样：
+`send_message` 工具会自动加上去；Creature用 `channel` 与 `message` 参数调用它。默认 bracket 格式长这样：
 
 ```
 [/send_message]
 @@channel=review
-@@content=...
+@@message=...
 [send_message/]
 ```
 
@@ -116,25 +116,17 @@ Creature如果用 `tool_format: xml` 或 `native`，调用的样子不一样、�
 ## 跑Terrarium
 
 ```bash
-kt terrarium run @kt-biome/terrariums/swe_team
+kt run @kt-biome/terrariums/swe_team --mode tui
 ```
 
-旗标：
+`kt run` 能接 Creature 的地方也能接 recipe：含 `terrarium.yaml` 的文件夹、recipe 文件本身，或包引用。
 
-- `--mode tui|cli|plain` (默认 `tui`)
-- `--seed "Fix the auth bug."`：往 seed 频道注入一则启动消息
-- `--seed-channel tasks`：指定哪条频道收 seed
-- `--observe tasks review status` / `--no-observe`：频道观察
-- `--llm <profile>`：覆盖每只 Creature的 LLM
+- `--mode tui|cli|ktui`：界面。要和团队对话就指定一个：recipe 里的 Creature 没有自己的输入，不给 `--mode` 时只有触发器与插件（例如 Discord bot、计时器）能唤醒它们
+- `--llm <profile>`：覆盖每只 Creature 的 LLM
 - `--session <path>` / `--no-session`：持久化
+- `--add <creature>` / `--channel <name>`：这次运行时给 recipe 的图多加成员与频道
 
-TUI 模式会有多 tab 介面：root (有的话)、每只 Creature、被观察的频道。CLI 模式会把第一只 Creature (或 root) 挂到 RichCLI 上。
-
-只看Terrarium信息不执行：
-
-```bash
-kt terrarium info @kt-biome/terrariums/swe_team
-```
+`--mode tui` 会为每只 Creature 开一个标签页（先开 root，没有 root 就是第一只 Creature），也为每条频道开一个 `#channel` 标签页。频道标签页实时显示流量；你在那里输入的内容会以 `human` 的身份发送到该频道，没有 root 的团队就是这样拿到第一个任务。`/channels` 会列出当前 Creature 监听与可发送的频道。`--mode cli` 把 root（或第一只 Creature）挂到行内 CLI。
 
 ## 特权节点（`root:`）模式
 
@@ -187,15 +179,16 @@ async with Terrarium() as engine:
 
 ## 观察模式 (debug 用)
 
-`ChannelObserver` 是任何频道上的非破坏性观察点。跟一般消费者不一样，observer 读消息不会跟 queue 消费者竞争。Dashboard 底下用这个；写程式的话：
+频道观察是对频道流量的非破坏性旁听：observer 读消息，但不会跟 queue 消费者竞争。写程序时可以订阅引擎的事件流，只留频道消息：
 
 ```python
-sub = runtime.observer.observe("tasks")
-async for msg in sub:
-    print(f"[tasks] {msg.sender}: {msg.content}")
+from kohakuterrarium import EventFilter, EventKind
+
+async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-`kt terrarium run` 的 `--observe` 会对清单上的频道挂 observer，在 TUI 里串流出来。
+Dashboard 以 attach policy 的形式提供同样的观察，不会消费底下的频道消息。
 
 ## 程序化Terrarium
 
@@ -277,8 +270,8 @@ Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合
 - **团队卡住、没人传消息**。 最常见原因：寄件方靠 `send_message`，但 LLM 忘记调用。两种解：
  - 对确定性 pipeline 边加 `output_wiring:`，框架不会忘。
  - 条件式边必须留在频道的话，就加强寄件方 prompt 对该频道的提醒。
- 用 `--observe` 即时看频道流量。
-- **Creature 没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (`kt terrarium info` 会打印接线)。
+ 打开 `#channel` 标签页（`--mode tui`）或 web UI 的频道视图，即时看频道流量。
+- **Creature 没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (在它的标签页输入 `/channels` 会打印接线)。
 - **Root 看不到 Creature 在做什么**。 两条路：把 `report_to_root` 加进该 Creature 的 `can_send` (走频道)；或把 `{to: root, with_content: false}` 加进它的 `output_wiring` (走框架层 lifecycle ping；就算 Creature 不调用 `send_message` 也会触发)。
 - **接线目标没有收到内容**。 确认目标 Creature 在同一个 Terrarium、且正在跑。接线以 Creature 名称 (或魔术字符串 `root`) 解析；不存在或停掉的目标会被 log 下来然后跳过。
 - **Creature 很多的时候启动很慢**。 每只 Creature 各自起自己的 LLM provider 与 trigger manager；启动时间大致随 Creature 数线性增加。

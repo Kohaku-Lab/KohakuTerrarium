@@ -412,7 +412,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/compact/auto.py`.
 
 This plugin has no plugin-specific options. Configure its host manager through
 the [`compact:` block](configuration.md#compact); see the
-[sub-agent guide](../guides/sub-agents.md#auto-compaction-for-sub-agents) for the inline
+[sub-agent guide](../guides/sub-agents.md#parent-budgets-and-compaction) for the inline
 sub-agent form.
 
 ### Behaviour

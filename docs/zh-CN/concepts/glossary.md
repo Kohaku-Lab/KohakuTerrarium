@@ -209,7 +209,7 @@ Studio 与 Terrarium 之间的网络层，让一个主机能够协调远端工
 
 ## Host / 主机
 
-运行 `kt serve --mode lab-host` 的进程。拥有 Studio + HostEngine
+运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + HostEngine
 （Lab 的服务端）。接受工作节点连接；在 lab-host 模式下 **默
 认不运行任何生物**（recipe 可使用 coordination engine）。
 

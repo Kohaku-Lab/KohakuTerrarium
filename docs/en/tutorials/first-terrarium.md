@@ -89,26 +89,27 @@ Inline `system_prompt:` is appended to the inherited base prompt. Do
 that here to keep the tutorial self-contained; prefer
 `system_prompt_file:` for real use.
 
-## Step 3: Inspect the topology (optional)
+## Step 3: Run it
 
 ```bash
-kt terrarium info terrariums/writer-team.yaml
+kt run terrariums/writer-team.yaml --mode tui
 ```
 
-Prints the creatures, their listen/send channel sets, and the channel
-definitions. Good sanity check before running.
+The TUI opens with a tab per creature plus a `#channel` tab per channel.
+`/channels` in a creature's tab prints which channels it listens to and
+can send to: a quick check that the wiring is what you meant.
 
-## Step 4: Run it
+## Step 4: Give the team a task
 
-```bash
-kt terrarium run terrariums/writer-team.yaml --mode tui --seed "write a one-paragraph product description for a smart kettle" --seed-channel tasks
+Open the `#tasks` tab and type the brief:
+
+```text
+write a one-paragraph product description for a smart kettle
 ```
 
-The TUI opens with a tab per creature plus a tab per channel. `--seed`
-injects your prompt onto the `seed-channel` (default `seed`; we override
-to `tasks`) at startup. The writer wakes up, drafts, and sends to
-`review`. The reviewer wakes up, reviews, sends to `feedback`. The
-writer wakes up again, revises.
+What you type in a channel tab is sent on that channel as `human`. The
+writer wakes up, drafts, and sends to `review`. The reviewer wakes up,
+reviews, sends to `feedback`. The writer wakes up again, revises.
 
 You can watch the channel tabs for raw message flow and the creature
 tabs for each one's reasoning.
