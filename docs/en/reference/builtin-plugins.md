@@ -457,6 +457,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/permgate/plugin.py`.
 
 `pre_tool_execute` emits an interactive `confirm` output event on the
 configured `surface` and waits for the reply. Its payload names the `tool`,
+the sub-agent that asks (`subagent`, empty for the creature itself),
 the folder it runs in (`cwd`) and every argument: as text in `detail`, and
 as `args`, a list of `{name, value}`. Invisible and control characters are
 written as escapes. A value over 64 KB is cut: its entry then has

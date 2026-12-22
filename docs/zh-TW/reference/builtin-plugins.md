@@ -338,7 +338,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 ### 行為
 
 `pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出
-事件，然後等待回覆。內容寫明工具（`tool`）、執行的資料夾（`cwd`）與每一個
+事件，然後等待回覆。內容寫明工具（`tool`）、提問的子代理（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個
 參數：`detail` 是文字，`args` 是 `{name, value}` 的清單。看不見的字元與控制
 字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與
 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的

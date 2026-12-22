@@ -167,6 +167,7 @@ class PermGatePlugin(BasePlugin):
                 "prompt": f"Allow tool: {tool_name}?{asker}",
                 "detail": describe_args(shown),
                 "tool": tool_name,
+                "subagent": subagent or "",
                 "args": shown,
                 "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
                 "truncated": any("size" in arg for arg in shown),

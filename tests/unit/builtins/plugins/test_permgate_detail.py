@@ -132,6 +132,7 @@ async def test_the_prompt_names_who_asks_and_carries_the_whole_command(
     assert payload["detail"] == f"command: {command}"
     assert payload["options"][1]["label"] == always
     assert payload["tool"] == "bash"
+    assert payload["subagent"] == caller.get("subagent", "")
     assert payload["args"] == [{"name": "command", "value": command}]
     assert payload["cwd"] == str(Path("work/here"))
     assert payload["truncated"] is False
