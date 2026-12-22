@@ -122,6 +122,19 @@ appearing again after newer replies when graphs reunite. Repeated text with
 a different timestamp or branch remains a separate event. Split and merge
 stores also retain the source format-version marker.
 
+`copy_events_into` returns the new id of every copied event per agent
+(`event_ids.EventIdMap`), and everything that names events by id is
+translated with it: compaction ranges (`replaced_from_event_id` /
+`replaced_to_event_id`), summarised results, assistant round anchors,
+checkpoint watermarks and context cutoffs, and the metadata of saved
+messages. `record_copy.copy_records` then copies what a store keeps beside
+its events: agent, plugin and run state, checkpoints and conversations,
+channel messages, sub-agent runs, jobs, turn rollups and artifact files.
+A creature's rows come from the store it was live in; rows of a creature
+that is not live there only fill gaps. `handoff.hand_off_agent` moves the
+running agent: its open round, compaction, sub-agent runs and attached
+agents continue in the new store under the new ids.
+
 ### Split bookkeeping (`channel_lifecycle.apply_split_bookkeeping`, `session_coord.apply_split`)
 
 When a remove or disconnect call returns a delta with `kind="split"`,

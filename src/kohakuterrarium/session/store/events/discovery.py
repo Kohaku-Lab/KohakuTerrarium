@@ -18,6 +18,11 @@ def _namespaces(event_keys: Iterable[str]) -> Iterable[str]:
             yield parts[0]
 
 
+def discover_namespaces(event_keys: Iterable[str]) -> list[str]:
+    """Return every event namespace, attached and framework ones included."""
+    return list(dict.fromkeys(_namespaces(event_keys)))
+
+
 def discover_agents(event_keys: Iterable[str]) -> list[str]:
     """Return standalone agent names in first-seen order.
 

@@ -15,6 +15,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents,
     discover_attached_agents,
+    discover_namespaces,
 )
 from kohakuterrarium.session.store.events.values import _iter_event_rows
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
@@ -145,6 +146,10 @@ class EventReadMixin:
     def discover_attached_agents(self) -> list[dict[str, Any]]:
         """Return attached-agent namespaces from events in first-seen order."""
         return discover_attached_agents(self._event_key_names())
+
+    def event_namespaces(self) -> list[str]:
+        """Return every namespace that recorded events, in key order."""
+        return discover_namespaces(self._event_key_names())
 
     def _event_key_names(self) -> list[str]:
         """Event keys as text; buffered keys are flushed so they are visible."""

@@ -189,6 +189,10 @@ class RunTracker:
         self._in_turn = False
         self._last_beat = 0.0
 
+    def rebind(self, store: Any) -> None:
+        """Write later records to ``store``."""
+        self._store = store
+
     def _write(self, state: str, **kwargs: Any) -> None:
         self._submit(write_run, self._store, self._agent, state, **kwargs)
 

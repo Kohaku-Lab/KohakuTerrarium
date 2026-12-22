@@ -14,7 +14,7 @@ from kohakuterrarium.session.store.fork import (
     _call_id_for,
     _child_session_id,
     _collect_copy_range,
-    _copy_artifacts,
+    copy_artifacts,
     _copy_table,
     _decode_key,
     _record_child_in_parent,
@@ -563,7 +563,7 @@ class TestForkDriveTablePurge:
             s.close()
 
 
-# ── _copy_artifacts ──────────────────────────────────────────────
+# ── copy_artifacts ──────────────────────────────────────────────
 
 
 class TestCopyArtifacts:
@@ -572,7 +572,7 @@ class TestCopyArtifacts:
         dest = tmp_path / "dst.kohakutr"
         dest.write_bytes(b"")
         # No raise.
-        _copy_artifacts(source, dest)
+        copy_artifacts(source, dest)
 
     def test_copies_files(self, tmp_path):
         source = tmp_path / "src.kohakutr"
@@ -582,7 +582,7 @@ class TestCopyArtifacts:
         (art / "a.png").write_bytes(b"data")
         dest = tmp_path / "dst.kohakutr.v2"
         dest.write_bytes(b"")
-        _copy_artifacts(source, dest)
+        copy_artifacts(source, dest)
         # Destination artifacts dir created with the file.
         dest_art = tmp_path / "dst.kohakutr.artifacts"
         assert (dest_art / "a.png").read_bytes() == b"data"
@@ -596,7 +596,7 @@ class TestCopyArtifacts:
         (sub / "b.png").write_bytes(b"nested")
         dest = tmp_path / "dst.kohakutr.v2"
         dest.write_bytes(b"")
-        _copy_artifacts(source, dest)
+        copy_artifacts(source, dest)
         dest_art = tmp_path / "dst.kohakutr.artifacts"
         assert (dest_art / "sub" / "b.png").read_bytes() == b"nested"
 
@@ -616,7 +616,7 @@ class TestCopyArtifacts:
         dest_art = artifacts_dir_for(dest)
         dest_art.mkdir(parents=True, exist_ok=True)
         (dest_art / "shared.png").write_bytes(b"child-bytes")
-        _copy_artifacts(source, dest)
+        copy_artifacts(source, dest)
         # The pre-existing child file is preserved, not clobbered.
         assert (dest_art / "shared.png").read_bytes() == b"child-bytes"
 

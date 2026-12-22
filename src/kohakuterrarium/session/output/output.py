@@ -322,6 +322,17 @@ class SessionOutput(
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(exc), exc_info=True)
 
+    def rebind(self, store: Any, event_id: Callable[[int], int | None] | None) -> None:
+        """Continue every open round, run and counter in the copy of the session.
+
+        ``event_id`` gives the copy's id of a recorded event. Call it after
+        :meth:`flush_sync`, before the previous store takes further writes.
+        """
+        self._store = store
+        self._open_text.rebind(store)
+        self._run.rebind(store)
+        self._rebind_assistant_round(event_id)
+
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0

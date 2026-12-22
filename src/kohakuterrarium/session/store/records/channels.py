@@ -8,6 +8,19 @@ from kohakuterrarium.session.store.events.counters import restore_suffix_counter
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 
 
+def _fts_row(channel: str, key: str, data: Any) -> tuple[str, dict] | None:
+    """The full-text row of one message, or None when it has no text to index."""
+    content = data.get("content", "") if isinstance(data, dict) else ""
+    if not isinstance(content, str) or len(content) <= 10:
+        return None
+    return content, {
+        "channel_key": key,
+        "channel": channel,
+        "sender": data.get("sender", ""),
+        "type": "channel",
+    }
+
+
 class ChannelRecordsMixin:
     """Append-only channel messages with per-channel sequence keys."""
 
@@ -34,24 +47,26 @@ class ChannelRecordsMixin:
             data["ts"] = time.time()
         self.channels[key] = data
 
-        content = data.get("content", "")
         # The channel row commits now, so its FTS row does too.
-        if self.fts is not None and isinstance(content, str) and len(content) > 10:
-            insert_fts_rows(
-                self.fts,
-                [
-                    (
-                        content,
-                        {
-                            "channel_key": key,
-                            "channel": channel,
-                            "sender": data.get("sender", ""),
-                            "type": "channel",
-                        },
-                    )
-                ],
-            )
+        row = _fts_row(channel, key, data)
+        if self.fts is not None and row is not None:
+            insert_fts_rows(self.fts, [row])
         return key
+
+    def append_channel_messages(self, channel: str, messages: list[dict]) -> list[int]:
+        """Append messages of another store unchanged. Returns their sequences."""
+        if not messages:
+            return []
+        placed = [(self._next_channel_seq(channel), data) for data in messages]
+        self.channels.put_many(
+            [(f"{channel}:m{seq:06d}", data) for seq, data in placed]
+        )
+        if self.fts is not None:
+            rows = (
+                _fts_row(channel, f"{channel}:m{seq:06d}", data) for seq, data in placed
+            )
+            insert_fts_rows(self.fts, [row for row in rows if row is not None])
+        return [seq for seq, _ in placed]
 
     def get_channel_message_keys(self, channel: str) -> list[str]:
         """Ordered physical message keys in the channel's current rename view."""

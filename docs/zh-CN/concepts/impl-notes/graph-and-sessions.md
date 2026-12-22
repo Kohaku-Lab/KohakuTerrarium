@@ -100,6 +100,17 @@ delta 报告 `kind="split"` 与受影响的 Creature。
 （因为第 2 步重新注入触发器，而 callback 会闭包
 `engine.session_store_for(graph_id)`，现在解析到合并 store）。
 
+`copy_events_into` 为每个 agent 回报每个复制事件的新 id
+（`event_ids.EventIdMap`），凡以 id 指向事件的字段都用它转换：压缩范围
+（`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的结果、
+assistant 回合锚点、检查点水位与 context cutoff，以及已存消息的
+metadata。接着 `record_copy.copy_records` 复制 store 在事件之外保存的
+内容：agent、插件与运行状态，检查点与对话，频道消息，子代理运行，
+job，回合汇总与 artifact 文件。每只 Creature 的数据以它当时所在的
+store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agent`
+移动运行中的 agent：未结束的回合、压缩、子代理运行与附加的 agent
+都以新 id 在新 store 继续。
+
 ### 分裂记账（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 
 当一次移除或断开呼叫回传带 `kind="split"` 的 delta 时，引擎：

@@ -81,6 +81,8 @@ class CompactManager:
         self._splicing = False
         self._last_compact_time: float = 0
         self._compact_count: int = 0
+        # Metadata of the running compaction; names events by id.
+        self._pending_metadata: dict | None = None
         self._last_summary_error: str = ""
         # Why ``trigger_compact`` last returned ``False``. Read by the
         # ``/compact`` slash command (``builtins/user_commands/compact.py``)
@@ -337,14 +339,7 @@ class CompactManager:
                 snapshot.conversation().get_messages()[1:]
             )
             expected_fingerprint = prefix_fingerprint(compact_messages)
-            metadata = await capture_compact_metadata(
-                self._session_store,
-                self._agent_name,
-                self._agent,
-                compact_messages,
-                live_turn_count,
-                self._compact_count + 1,
-            )
+            metadata = await self._capture_metadata(compact_messages, live_turn_count)
             source_path = (
                 {tuple(pair) for pair in metadata["compact_source_path"]}
                 if metadata["compact_source_path"]
@@ -538,9 +533,35 @@ class CompactManager:
                     pass
             self._dispatch.release(lease)
             self._splicing = False
+            self._pending_metadata = None
             if self._active_lease is lease:
                 self._active_lease = None
                 self._compact_task = None
+
+    async def _capture_metadata(self, messages: list, live_turn_count: int) -> dict:
+        """Capture the event coverage of ``messages`` from the attached store.
+
+        A store replaced meanwhile numbers the events differently, so the
+        capture repeats against the new one.
+        """
+        while True:
+            store = self._session_store
+            try:
+                metadata = await capture_compact_metadata(
+                    store,
+                    self._agent_name,
+                    self._agent,
+                    messages,
+                    live_turn_count,
+                    self._compact_count + 1,
+                )
+            except Exception:
+                if store is self._session_store:
+                    raise
+                continue
+            if store is self._session_store:
+                self._pending_metadata = metadata
+                return metadata
 
     def _compact_boundary(self, messages: list) -> int:
         usage = getattr(self._controller, "_last_usage", {}) or {}

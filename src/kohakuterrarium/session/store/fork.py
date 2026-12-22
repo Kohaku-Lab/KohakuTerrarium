@@ -198,7 +198,7 @@ def _record_child_in_parent(
     parent_meta_table["forked_children"] = existing
 
 
-def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
+def copy_artifacts(source_path: Path, dest_path: Path) -> None:
     """Copy the parent's artifact tree into independent child storage.
 
     Physical copies keep relative references valid after detachment and avoid
@@ -517,7 +517,7 @@ def perform_fork(
                     lease.finish(source_released=True)
         raise
 
-    _copy_artifacts(Path(source.path), target)
+    copy_artifacts(Path(source.path), target)
 
     # Conversation forks cannot inherit mutable Drive commitments.
     _purge_drive_tables(str(target))

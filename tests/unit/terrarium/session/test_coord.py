@@ -9,7 +9,11 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig
 
 
-from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.history.replay import (
+    normalize_resumable_events,
+    replay_conversation,
+)
+from kohakuterrarium.session.resume.resume import prepare_saved_snapshot
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
 from kohakuterrarium.terrarium.session.autosession import close_attached_stores
@@ -275,6 +279,123 @@ class TestSplitSessionStore:
                     s.close()
         finally:
             src.close()
+
+
+# ── what a copy has to keep ───────────────────────────────────
+
+
+def _record_session(path, name, *, turns=3):
+    """A session whose first two turns were compacted and then checkpointed."""
+    store = SessionStore(str(path))
+    store.init_meta(name, "agent", "/p", "/w", [name])
+    # Events of another namespace leave gaps in this agent's ids.
+    store.append_event("terrarium", "graph_note", {"content": "opened"})
+    for turn in range(1, turns + 1):
+        stamp = {"turn_index": turn, "branch_id": 1}
+        stamp["parent_branch_path"] = [(t, 1) for t in range(1, turn)]
+        store.append_event(name, "user_message", {"content": f"q{turn}"}, **stamp)
+        store.append_event(name, "text_chunk", {"content": f"a{turn}"}, **stamp)
+        store.append_event(name, "processing_end", {}, **stamp)
+    ids = [e["event_id"] for e in store.get_events(name)]
+    store.append_event(
+        name,
+        "compact_complete",
+        {
+            "round": 1,
+            "summary": "past",
+            # The upper bound is the event before turn three, whoever owns it.
+            "replaced_from_event_id": ids[0],
+            "replaced_to_event_id": ids[6] - 1,
+            "compact_path": [[t, 1] for t in range(1, turns + 1)],
+        },
+        turn_index=turns,
+        branch_id=1,
+        parent_branch_path=[(t, 1) for t in range(1, turns)],
+    )
+    store.save_branch_snapshot(
+        name,
+        [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "past", "metadata": {"compacted": True}},
+            {"role": "user", "content": f"q{turns}"},
+            {"role": "assistant", "content": f"a{turns}"},
+        ],
+        branch={
+            "turn_index": turns,
+            "branch_id": 1,
+            "parent_branch_path": [(t, 1) for t in range(1, turns)],
+        },
+        watermark=store.max_event_id(name),
+        compact_state={"compact_count": 1, "last_compact_time": 5.0},
+    )
+    store.state[f"{name}:snapshot_event_id"] = store.max_event_id(name)
+    return store
+
+
+def _raw_contents(store, name):
+    events = normalize_resumable_events(store.get_events(name))
+    return [m["content"] for m in replay_conversation(events)]
+
+
+@pytest.mark.parametrize("shape", ["merge", "merge in place", "split"])
+def test_copied_history_stays_compacted_and_checkpointed(tmp_path, shape):
+    alice = _record_session(tmp_path / "alice.kohakutr", "alice", turns=5)
+    bob = _record_session(tmp_path / "bob.kohakutr", "bob")
+    opened = [alice, bob]
+    live = {alice: ["alice"], bob: ["bob"]}
+    try:
+        expected = {n: _raw_contents(s, n) for n, s in (("alice", alice), ("bob", bob))}
+        assert not any("q1" in str(text) for text in expected["bob"])
+        checkpoints = {
+            "alice": prepare_saved_snapshot(alice, "alice", alice.get_events("alice")),
+            "bob": prepare_saved_snapshot(bob, "bob", bob.get_events("bob")),
+        }
+        assert None not in checkpoints.values()
+        if shape == "merge in place":
+            sc._merge_into_existing_store(alice, [bob], live, {})
+            copies = [alice]
+        else:
+            merged = sc.merge_session_stores(
+                [alice, bob], tmp_path / "merged.kohakutr", live
+            )
+            opened.append(merged)
+            copies = [merged]
+        if shape == "split":
+            # Splitting keeps every event but renumbers those of each agent.
+            copies = sc.split_session_store(
+                merged,
+                [tmp_path / "left.kohakutr", tmp_path / "right.kohakutr"],
+                [["alice"], ["bob"]],
+            )
+            opened.extend(copies)
+        for store in copies:
+            for name in ("alice", "bob"):
+                events = store.get_events(name)
+                assert _raw_contents(store, name) == expected[name]
+                assert store.state[
+                    f"{name}:snapshot_event_id"
+                ] == store.agent_max_event_id(name)
+                # The checkpoint still ends at the log's end, so nothing replays.
+                assert prepare_saved_snapshot(store, name, events) == checkpoints[name]
+            assert [e["content"] for e in store.get_events("terrarium")]
+    finally:
+        for store in opened:
+            store.close(update_status=False)
+
+
+def test_ranges_damaged_by_an_earlier_copy_do_not_fork_the_history(tmp_path):
+    source = _record_session(tmp_path / "source.kohakutr", "alice")
+    [copy] = sc.split_session_store(source, [tmp_path / "copy.kohakutr"])
+    try:
+        for key in copy.events.keys(prefix="alice:e"):
+            event = copy.events[key]
+            if event["type"] == "compact_complete":
+                copy.events[key] = {**event, "replaced_to_event_id": 999}
+        copy.append_event("alice", "user_message", {"content": "later"})
+        assert sc.copy_events_into(copy, source) == 1
+    finally:
+        source.close(update_status=False)
+        copy.close(update_status=False)
 
 
 # ── _store_path_for ───────────────────────────────────────────

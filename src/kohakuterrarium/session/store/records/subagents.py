@@ -26,6 +26,11 @@ class SubagentRecordsMixin:
         self._subagent_runs[sa_key] = run + 1
         return run
 
+    def reserve_subagent_runs(self, other: "SubagentRecordsMixin") -> None:
+        """Number later runs above every run ``other`` has handed out."""
+        for sa_key, run in other._subagent_runs.items():
+            self._subagent_runs[sa_key] = max(self._subagent_runs.get(sa_key, 0), run)
+
     def save_subagent(
         self,
         parent: str,
