@@ -164,6 +164,21 @@ class TestDoctorCli:
         assert rc == 1
         assert "Not logged in" in out
 
+    def test_doctor_names_a_compiled_package_that_does_not_load(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        import kohakuterrarium.cli.doctor as doc_mod
+
+        broken = "from nowhere_at_all import missing\n"
+        (tmp_path / "kt_broken_native.py").write_text(broken, encoding="utf-8")
+        monkeypatch.syspath_prepend(str(tmp_path))
+        names = ("kt_not_installed", "kt_broken_native", "json")
+        monkeypatch.setattr(doc_mod, "COMPILED_PACKAGES", names)
+        ok, detail = doc_mod._check("x", doc_mod._compiled_packages)
+        assert not ok and "kt_broken_native: No module" in detail
+        monkeypatch.setattr(doc_mod, "COMPILED_PACKAGES", names[::2])
+        assert doc_mod._check("x", doc_mod._compiled_packages) == (True, "json")
+
     def test_doctor_red_on_llm_failure(self, tmp_path, monkeypatch, capsys):
         import kohakuterrarium.cli.doctor as doc_mod
 

@@ -33,7 +33,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
 
-Builds exist for Linux x64 / arm64 (glibc 2.34 or newer: Debian 12, Ubuntu 22.04, RHEL 9 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
+Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
 
 ### With pip (to use KT from your own Python code)
 
