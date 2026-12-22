@@ -60,6 +60,18 @@ class ShellInput:
                 return
         self.send(target, text, now)
 
+    async def submit_command(self, text: str) -> None:
+        """The command under the input box, sent as if enter had been typed there."""
+        self.composing.set_text("")
+        self.palette.close()
+        await self._submit(text)
+        self.remember(text)
+
+    def remember(self, text: str) -> None:
+        """Puts what was sent without the input box among what ↑ brings back."""
+        self.history.add(text)
+        self.composer.update(history=self.history.recall(text))
+
     def send(self, target: "Entry", text: str, now: bool = False) -> None:
         """Sends a message; while the agent works it is queued (``now``: interrupt first)."""
         pending_id = None

@@ -46,6 +46,19 @@ def test_a_step_back_in_between_disarms():
     assert escape(BUSY, arm, 0.2) == "arm"
 
 
+def test_the_palette_closes_before_anything_else():
+    for state in (
+        KeyState(picking=True, covered=True, working="coder"),
+        KeyState(picking=True, draft=True, working="coder"),
+        KeyState(picking=True, covered=True, page="graph", opened=True),
+    ):
+        assert escape(state, Arm(), 0.0) == "close", state
+    # ctrl+c still stops at once; idle it closes the list instead of leaving
+    busy = KeyState(picking=True, covered=True, working="coder")
+    assert ctrl_c(busy, Arm(), 0.0) == "stop"
+    assert ctrl_c(KeyState(picking=True, covered=True), Arm(), 0.0) == "close"
+
+
 def test_idle_esc_does_nothing_and_a_channel_has_nothing_to_stop():
     assert escape(KeyState(), Arm(), 0.0) == "rest"
 

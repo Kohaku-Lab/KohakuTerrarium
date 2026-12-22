@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
     project_view,
     status_label,
 )
+from kohakuterrarium.builtins.ktui.channels import open_channels
 from kohakuterrarium.builtins.ktui.format import duration, one_line, tokens
 from kohakuterrarium.builtins.ktui.remote_drives import drive_service
 from kohakuterrarium.builtins.ktui.trace import board_detail, board_label
@@ -62,6 +63,15 @@ def jobs(shell: "KtuiShell") -> list[dict]:
 
 def subagents(shell: "KtuiShell") -> list[dict]:
     """Running sub-agents, then the last few finished ones (enter: the trace)."""
+    running, done = _traces(shell)
+    return running + done[:FINISHED_SHOWN]
+
+
+def running_traces(shell: "KtuiShell") -> list[dict]:
+    return _traces(shell)[0]
+
+
+def _traces(shell: "KtuiShell") -> tuple[list[dict], list[dict]]:
     running, done = [], []
     for cid, entry in shell.entries.items():
         for trace in reversed(list(entry.view.traces.items.values())):
@@ -71,7 +81,7 @@ def subagents(shell: "KtuiShell") -> list[dict]:
                 "value": f"trace:{cid}:{trace.job_id}",
             }
             (running if trace.running else done).append(item)
-    return running + done[:FINISHED_SHOWN]
+    return running, done
 
 
 def running_subagents(shell: "KtuiShell") -> int:
@@ -126,11 +136,11 @@ def graph_tree(shell: "KtuiShell") -> list[dict]:
     graph = graph_of(shell)
     if graph is None:
         return []
-    known = names(shell)
+    known, shown = names(shell), open_channels(graph)
     creatures = []
     for cid in sorted(graph.creature_ids, key=lambda c: known.get(c, c)):
-        listen = sorted(graph.listen_edges.get(cid, ()))
-        send = sorted(graph.send_edges.get(cid, ()))
+        listen = [c for c in shown if c in graph.listen_edges.get(cid, ())]
+        send = [c for c in shown if c in graph.send_edges.get(cid, ())]
         parent = graph.parent_links.get(cid)
         kids = [{"label": f"listens  #{c}", "value": f"channel:{c}"} for c in listen]
         kids += [{"label": f"sends    #{c}", "value": f"channel:{c}"} for c in send]
@@ -153,13 +163,13 @@ def graph_tree(shell: "KtuiShell") -> list[dict]:
             }
         )
     channels = []
-    for name, info in sorted(graph.channels.items()):
-        who = members(shell, name)
+    for name in shown:
+        who, about = members(shell, name), graph.channels[name].description
         channels.append(
             {
                 "label": f"#{name}",
                 "value": f"channel:{name}",
-                "detail": one_line(info.description, 40) if info.description else None,
+                "detail": one_line(about, 40) if about else None,
                 "open": True,
                 "children": [
                     {"label": f"{m['label']}  {m['detail']}", "value": m["value"]}
@@ -241,13 +251,13 @@ def channel_rows(shell: "KtuiShell") -> list[dict]:
     if graph is None:
         return []
     rows = []
-    for name, info in sorted(graph.channels.items()):
+    for name in open_channels(graph):
         who = members(shell, name)
         rows.append(
             {
                 "channel": f"#{name}",
                 "members": ", ".join(m["label"] for m in who) or "—",
-                "about": one_line(info.description or "", 40),
+                "about": one_line(graph.channels[name].description or "", 40),
             }
         )
     return rows

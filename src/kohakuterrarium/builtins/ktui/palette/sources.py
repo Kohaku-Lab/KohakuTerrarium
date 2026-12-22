@@ -1,0 +1,209 @@
+"""What the palette lists, read from the shell: what waits for an answer, then creatures, what
+runs, channels, commands, models, plugins, settings and pages."""
+
+from typing import TYPE_CHECKING, Any
+
+import kohakuterrarium.builtins.ktui.chrome_data as data
+from kohakuterrarium.builtins.ktui.channels import ChannelView
+from kohakuterrarium.builtins.ktui.commands import command_list
+from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.models import model_id, model_items
+from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
+from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+logger = get_logger(__name__)
+
+# name, what is in it, its group in the /config list (none: only on the Settings page)
+SETTINGS = (
+    ("Display", "layout, colours, tool calls, links, notices", "display"),
+    ("Models", "each creature's, and the default for new ones", "models"),
+    ("Modules", "plugins and tools, with their options", ""),
+    ("Workspace", "the working folder", ""),
+    ("API keys", "keys and sign-ins", "keys"),
+    ("Providers", "where models are served from", "providers"),
+    ("Your models", "models you added", "your models"),
+    ("MCP servers", "tool servers", "mcp"),
+    ("Cost", "estimated spend of this session", ""),
+    ("Environment", "variables the creature sees", ""),
+)
+PAGES = (
+    ("Graph", "creatures and the channels between them", "graph"),
+    ("Status", "usage, jobs, drives", "status"),
+    ("Debug", "logs, events, the system prompt", "debug"),
+)
+
+
+def entries(shell: "KtuiShell") -> list[Entry]:
+    """Everything, in the order shown while no words are typed."""
+    out: list[Entry] = []
+    for source in (
+        waiting,
+        creatures,
+        running,
+        channels,
+        commands,
+        models,
+        plugins,
+        settings,
+        pages,
+    ):
+        try:
+            out += source(shell)
+        except Exception as exc:
+            logger.warning(
+                "palette source failed", source=source.__name__, error=str(exc)
+            )
+    return out
+
+
+def waiting(shell: "KtuiShell") -> list[Entry]:
+    """Approvals and questions, the oldest first."""
+    return [
+        Entry(
+            name=p.title,
+            about=one_line(p.body, 120),
+            kind=f"needs you · {p.view.name}" if p.view.name else "needs you",
+            action=f"waiting:{p.id}",
+            icon="!",
+            tone="attention",
+        )
+        for p in shell.interactions.items
+    ]
+
+
+def creatures(shell: "KtuiShell") -> list[Entry]:
+    """The other conversations (the one on screen is where the user already is)."""
+    out = []
+    for cid, entry in shell.entries.items():
+        if cid == shell.focus_id and shell.chrome.channel is None:
+            continue
+        busy = shell.is_busy(entry)
+        state = "working" if busy else "idle"
+        unread = f" · {entry.view.unread} new" if entry.view.unread else ""
+        out.append(
+            Entry(
+                name=entry.view.name,
+                about=f"{state}{unread} · {entry.view.usage.model or '?'}",
+                kind="creature",
+                action=f"creature:{cid}",
+                icon="⚙" if busy else "●",
+            )
+        )
+    return out
+
+
+def running(shell: "KtuiShell") -> list[Entry]:
+    """Tool calls and sub-agents at work."""
+    items = [*data.jobs(shell), *data.running_traces(shell)]
+    return [
+        Entry(
+            name=str(item["label"]),
+            about=str(item.get("detail") or ""),
+            kind="running",
+            action=str(item["value"]),
+            icon=str(item.get("icon") or "⚙"),
+        )
+        for item in items
+    ]
+
+
+def channels(shell: "KtuiShell") -> list[Entry]:
+    shown = shell.chrome.channel
+    graph = data.graph_of(shell)
+    return [
+        Entry(
+            name=f"#{name}",
+            about=one_line(graph.channels[name].description or "", 120),
+            kind="channel",
+            action=f"channel:{name}",
+        )
+        for name in ChannelView.names(shell.engine, shell.focused)
+        if shown is None or shown.name != name
+    ]
+
+
+def commands(shell: "KtuiShell") -> list[Entry]:
+    remote = getattr(shell.engine, "keeps_running", False)
+    return [
+        Entry(
+            name=f"/{c['name']}",
+            about=f"{c['args']} · {c['desc']}" if c.get("args") else c["desc"],
+            kind=COMMAND,
+            action=f"{'fill' if c.get('args') else COMMAND}:{c['name']}",
+        )
+        for c in command_list(shell.focused, remote)
+    ]
+
+
+def models(shell: "KtuiShell") -> list[Entry]:
+    """Every model the creature on screen can use; the kind says whose model it changes."""
+    entry = shell.focused
+    return [
+        _model(item, f"model for {entry.view.name}")
+        for item in model_items(list_all_presets(), model_id(entry.agent))
+        if item["available"]
+    ]
+
+
+def _model(item: dict[str, Any], kind: str) -> Entry:
+    about = " · ".join(p for p in (item["group"], item["detail"]) if p)
+    if item["current"]:
+        about = f"in use · {about}"
+    return Entry(
+        name=item["label"],
+        about=about,
+        kind=kind,
+        action=f"model:{item['value']}",
+        icon="●" if item["current"] else "○",
+    )
+
+
+def plugins(shell: "KtuiShell") -> list[Entry]:
+    """The plugins of the creature on screen (none until they are read)."""
+    modules = shell.chrome.pages.session.modules
+    out = []
+    for module in modules.loaded.get(shell.focused.creature.creature_id, []):
+        if module["type"] != "plugin":
+            continue
+        on = bool(module.get("enabled"))
+        about = one_line(module.get("description") or "", 120)
+        out.append(
+            Entry(
+                name=str(module["name"]),
+                about=" · ".join(p for p in ("on" if on else "off", about) if p),
+                kind="plugin",
+                action=f"plugin:{module['name']}",
+                icon="✓" if on else "○",
+            )
+        )
+    return out
+
+
+def settings(shell: "KtuiShell") -> list[Entry]:
+    full = shell.mode == "fullscreen"
+    return [
+        Entry(
+            name=name,
+            about=about,
+            kind="settings",
+            action=f"settings:{group}" if group else "page:settings",
+            icon="≡",
+        )
+        for name, about, group in SETTINGS
+        if full or group
+    ]
+
+
+def pages(shell: "KtuiShell") -> list[Entry]:
+    """The pages, for terminals that keep alt+number (they are full screen only)."""
+    if shell.mode != "fullscreen":
+        return []
+    return [
+        Entry(name=name, about=about, kind="page", action=f"page:{page}", icon="▤")
+        for name, about, page in PAGES
+        if page != shell.chrome.page
+    ]

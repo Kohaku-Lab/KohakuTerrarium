@@ -183,13 +183,15 @@ class Settings:
     def _mcp_items(self) -> list[dict]:
         return [{**row, "group": "mcp"} for row in mcp_rows()]
 
-    async def open(self) -> None:
+    async def open(self, group: str | None = None) -> None:
+        """``/config``: every setting in one list, opened on ``group``."""
         shell = self.shell
         spec = Picker(
             items=self.items(),
             title="Settings · ←→ change · enter apply",
             placeholder="type to filter settings",
             sidebar=True,
+            section=group,
             max_visible=10,
         )
         answer = await shell.panel(spec)
@@ -300,6 +302,17 @@ class Settings:
         selector = selector_of(answer)
         if selector:
             await self.shell.command(f"/model {selector}")
+
+    async def use_model(self, entry: Any, selector: str) -> None:
+        """Switches ``entry`` to a model by its id; the conversation says so, and a page the
+        user is on too."""
+        name = entry.view.name
+        await self.shell.command(f"/model {selector}")
+        if self.shell.chrome.page != "chat":
+            now = model_id(entry.agent)
+            done = selector in now
+            text = f"{name} uses {now}" if done else f"{name}: model not switched"
+            self.shell.app.notify(text, "success" if done else "error")
 
     async def choose_theme(self, name: str) -> None:
         if not name:

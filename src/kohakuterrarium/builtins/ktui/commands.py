@@ -1,5 +1,6 @@
-"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``) and the focused creature's
-registry, listed in the composer's ``/`` popup and run for the focused creature."""
+"""Slash commands in ktui: the shell's own (``LOCAL_COMMANDS``; ``args``: what one needs after
+its name) and the focused creature's registry, listed in the palette and run for the focused
+creature."""
 
 from typing import Any
 
@@ -16,21 +17,25 @@ LOCAL_COMMANDS = [
         "name": "agents",
         "desc": "creatures, sub-agents, jobs and approvals (↓ from the input)",
     },
-    {"name": "focus", "desc": "show another creature inline: /focus <name>"},
+    {"name": "focus", "args": "<name>", "desc": "show another creature"},
     {"name": "config", "desc": "settings: display, models, keys, providers, MCP"},
     {"name": "theme", "desc": "colour theme (remembered)"},
     {"name": "renderer", "desc": "inline · hybrid · fullscreen (remembered)"},
     {"name": "logs", "desc": "the newest log lines, warnings and stray output"},
-    {"name": "attach", "desc": "attach a file to the next message: /attach <path>"},
+    {
+        "name": "attach",
+        "args": "<path>",
+        "desc": "attach a file to the next message",
+    },
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
-    {"name": "keys", "desc": "the keys (also ? or F1)"},
+    {"name": "keys", "desc": "every key (also ? or F1)"},
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {"name": "older", "desc": "load the older turns not shown"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
-    {"name": "rename", "desc": "title this session: /rename <title>"},
+    {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
-        "desc": "write the conversation to a file: /export [md|html|jsonl] [path]",
+        "desc": "write the conversation to a file · [md|html|jsonl] [path]",
     },
     {"name": "exit", "desc": "leave (attached to a server: the session keeps running)"},
     {
@@ -48,8 +53,8 @@ def registry_of(entry: Any) -> dict:
 
 
 def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
-    """The ``/`` popup: ktui's commands, then the creature's. ``/stop`` is ktui's only for a
-    session in a server (``remote``)."""
+    """ktui's commands, then the creature's. ``/stop`` is ktui's only for a session in a
+    server (``remote``)."""
     listed = [c for c in LOCAL_COMMANDS if remote or c["name"] != "stop"]
     known = {c["name"] for c in listed}
     for name, cmd in sorted(registry_of(entry).items()):
@@ -177,7 +182,6 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     elif result.output:
         shell.send(entry, str(result.output))
     view.usage.model = model_id(entry.agent) or view.usage.model
-    shell._update_commands()
     shell.refresh()
 
 

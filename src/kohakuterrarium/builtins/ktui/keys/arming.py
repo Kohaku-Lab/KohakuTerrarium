@@ -47,9 +47,11 @@ class Arm:
 
 
 def escape(state: KeyState, arm: Arm, now: float) -> str:
-    """What esc does with no dialog open: ``back``, ``cancel_edit``, ``clear``, ``arm``,
-    ``stop``, or ``rest`` (nothing to undo or stop)."""
-    if state.opened:
+    """What esc does with no dialog open: ``close`` (the palette), ``back``, ``cancel_edit``,
+    ``clear``, ``arm``, ``stop``, or ``rest`` (nothing to undo or stop)."""
+    if state.picking:
+        action = "close"
+    elif state.opened:
         action = "back"
     elif state.editing:
         action = "cancel_edit"
@@ -64,14 +66,16 @@ def escape(state: KeyState, arm: Arm, now: float) -> str:
 
 
 def ctrl_c(state: KeyState, arm: Arm, now: float, count: int = 1) -> str:
-    """What ctrl+c does: ``clear``, ``stop``, ``arm`` or ``leave``. ``count``: presses in quick
-    succession."""
+    """What ctrl+c does: ``clear``, ``stop``, ``close`` (the palette), ``arm`` or ``leave``.
+    ``count``: presses in quick succession."""
     if count >= CTRL_C_LEAVES:
         return "leave"
     if state.typing and state.draft:
         action = "clear"
     elif state.working:
         action = "stop"
+    elif state.picking:
+        action = "close"
     else:
         return "leave" if arm.press(LEAVE, "", now) else "arm"
     arm.clear()

@@ -175,7 +175,7 @@ async def launch(
                 *_running_items(base, running),
                 *(
                     {**i, "group": "recent", "value": f"saved:{i['value']}"}
-                    for i in recent_sessions()
+                    for i in await asyncio.to_thread(recent_sessions)
                 ),
                 *runnables,
             ]

@@ -11,7 +11,7 @@ from kohakuterrarium.builtins.ktui.keys.arming import SECONDS, Arm, ctrl_c, esca
 from kohakuterrarium.builtins.ktui.keys.line import key_line
 from kohakuterrarium.builtins.ktui.keys.stack import BASE, CHAT
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.keys.table import bindings, grouped
+from kohakuterrarium.builtins.ktui.keys.table import PICKING, bindings, grouped
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -30,7 +30,8 @@ class Keys:
         # what a second press would do, in place of the line
         self.warning: Node | None = None
         self._shown: tuple[str, str, str] | None = None
-        self._esc_bound = False
+        # chords bound for what is open now
+        self._passing: dict[str, str] = {}
 
     def build(self) -> None:
         app = self.shell.app
@@ -52,6 +53,8 @@ class Keys:
             page=chrome.page,
             dialog=shell.dialogs > 0,
             form=shell.forms.is_open,
+            picking=shell.palette.is_open,
+            covered=shell.palette.covers,
             opened=chrome.place() != BASE,
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
@@ -66,9 +69,9 @@ class Keys:
         if self.line is None or not self.shell.app.running:
             return
         state = self.state()
-        self._bind_esc(state.paging or (state.form and not state.dialog))
+        self._bind_passing(state)
         warning = self.arm.text(time.monotonic())
-        shown = (*key_line(state, self._width()), warning)
+        shown = (*key_line(state, self.width()), warning)
         if shown == self._shown:
             return
         left, right, _ = self._shown = shown
@@ -76,15 +79,21 @@ class Keys:
             self.line.update(left=left, right=right, hidden=bool(warning))
             self.warning.update(value=warning, hidden=not warning)
 
-    def _bind_esc(self, wanted: bool) -> None:
-        """On a page or a form esc is bound, so it goes back whichever control has the keys
-        (KohakuTUI would first only take them away from the control)."""
-        if wanted != self._esc_bound:
-            self._esc_bound = wanted
-            app = self.shell.app
-            app.bind("esc", "escape") if wanted else app.unbind("esc")
+    def _bind_passing(self, state: KeyState) -> None:
+        """The palette's keys while it is open. On a page, a form or the palette also esc, so
+        it goes back whichever control has the keys (KohakuTUI would first only take them away
+        from the control)."""
+        wanted = dict(PICKING) if state.picking and not state.dialog else {}
+        if not state.dialog and (state.paging or state.form or state.picking):
+            wanted["esc"] = "escape"
+        app = self.shell.app
+        for chord in self._passing.keys() - wanted.keys():
+            app.unbind(chord)
+        for chord in wanted.keys() - self._passing.keys():
+            app.bind(chord, wanted[chord])
+        self._passing = wanted
 
-    def _width(self) -> int:
+    def width(self) -> int:
         """The cells of the last line: the chat's column, or the whole screen."""
         shell = self.shell
         columns = shell.size[0]
@@ -119,6 +128,8 @@ class Keys:
     def _act(self, action: str) -> None:
         shell = self.shell
         match action:
+            case "close":
+                shell.palette.dismiss()
             case "back":
                 shell.chrome.back()
             case "cancel_edit":

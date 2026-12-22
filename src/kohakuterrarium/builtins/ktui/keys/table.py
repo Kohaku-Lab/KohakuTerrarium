@@ -21,6 +21,16 @@ ESC_STOP = "esc esc"
 
 Hint = Callable[[KeyState], str]
 
+# bound only while the palette is open: they would take these keys from the input box
+PICKING = {
+    "up": "pick_up",
+    "down": "pick_down",
+    "pageup": "pick_pageup",
+    "pagedown": "pick_pagedown",
+    "tab": "pick_tab",
+    "enter": "pick_enter",
+}
+
 
 @dataclass(frozen=True)
 class Key:
@@ -42,10 +52,16 @@ def _when(word: str, test: Callable[[KeyState], bool]) -> Hint:
 
 
 def _empty(s: KeyState) -> bool:
-    return s.typing and not s.draft
+    return s.typing and not (s.draft or s.picking)
+
+
+def _drafting(s: KeyState) -> bool:
+    return s.typing and s.draft and not s.picking
 
 
 def _enter(s: KeyState) -> str:
+    if s.picking:
+        return "open" if s.covered else "run"
     if s.paging:
         return "" if s.page == "debug" else "open"
     if not s.typing:
@@ -56,6 +72,8 @@ def _enter(s: KeyState) -> str:
 
 
 def _tab(s: KeyState) -> str:
+    if s.picking:
+        return "" if s.covered else "fill in"
     if s.form:
         return "next field"
     return "next" if s.paging else ""
@@ -66,6 +84,8 @@ def _step_back(s: KeyState) -> str:
         return "close"
     if s.form:
         return "cancel"
+    if s.picking:
+        return "close"
     if s.opened:
         return "back"
     if s.editing:
@@ -99,7 +119,7 @@ KEYS = (
         "↑↓",
         "pick; in the input: what was sent before",
         EVERYWHERE,
-        hint=_when("pick", lambda s: s.paging and s.page != "debug"),
+        hint=_when("pick", lambda s: s.picking or (s.paging and s.page != "debug")),
     ),
     Key(
         "←→",
@@ -112,13 +132,13 @@ KEYS = (
         "ctrl+s",
         "send now, ahead of the running turn (ctrl+enter)",
         WRITING,
-        hint=_when("send now", lambda s: s.typing and s.draft and bool(s.working)),
+        hint=_when("send now", lambda s: _drafting(s) and bool(s.working)),
     ),
     Key(
         "shift+enter",
         "new line (alt+enter, or \\ then enter)",
         WRITING,
-        hint=_when("new line", lambda s: s.typing and s.draft),
+        hint=_when("new line", _drafting),
     ),
     Key(
         "alt+↑↓",
@@ -139,7 +159,7 @@ KEYS = (
         (("ctrl+x", "unqueue"),),
         _when("cancel the queued one", lambda s: s.typing and s.queued > 0),
     ),
-    Key("/", "commands", WRITING, hint=_when("commands", _empty)),
+    Key("/", "commands (in an empty input)", WRITING, hint=_when("commands", _empty)),
     Key(
         "@",
         "name a file (it is attached) or a creature",
@@ -179,6 +199,14 @@ KEYS = (
     ),
     Key(ESC_STOP, "stop the creature you see", EVERYWHERE, hint=_stop, right=True),
     Key(
+        "ctrl+k",
+        "go to anything: a creature, channel, command, model, setting",
+        EVERYWHERE,
+        (("ctrl+k", "palette"),),
+        _when("go to…", lambda s: _empty(s) or s.paging),
+        right=True,
+    ),
+    Key(
         "ctrl+c",
         "clear the draft, else stop at once; twice when idle: leave",
         EVERYWHERE,
@@ -188,7 +216,7 @@ KEYS = (
         "these keys (? in an empty input, /keys)",
         EVERYWHERE,
         (("f1", "help"),),
-        _when("keys", lambda s: s.paging or (s.typing and not s.draft)),
+        _when("keys", lambda s: s.paging or _empty(s)),
         right=True,
     ),
     Key(

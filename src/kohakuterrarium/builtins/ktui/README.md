@@ -9,7 +9,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | File | Description |
 | --- | --- |
 | `shell.py` | `KtuiShell`: the app, composer, active-items row, footer; input, queue, `@name`, focus |
-| `commands.py` | Slash commands: ktui's own and the focused creature's, the `/` popup list, running one |
+| `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
 | `settings.py` | `Settings`: `/config` (display, models, keys, providers, MCP) and the `/model`, `/theme`, `/renderer` commands |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
@@ -30,7 +30,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline) |
 | `config_edit.py` | Providers, models, MCP servers and goals: add, edit, delete |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
-| `sessions.py` | `/resume` picker, `/rename`, `/export` |
+| `sessions.py` | The saved sessions (`/resume`, the launcher), `/rename`, `/export` |
+| `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
@@ -134,8 +135,17 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - **Key line**: the last line lists the keys that work now, from the same table that binds
   them; when they do not fit, the first ones stay. On a page the first list or choice has the
   keys at once.
-- **esc** is one step back: a dialog, a page or a detail beside the chat (to the page it was
-  opened from), an edit, the draft. Only when nothing of that is left does it stop the
+- **ctrl+k** lists everything to go to, in the input box's place: what waits for an answer
+  (oldest first; choosing it opens it and answers nothing), creatures, what runs, channels,
+  commands, models, plugins, settings, pages. Every typed word has to be in an entry; names
+  come before descriptions. tab puts a command into the input box. The draft stays as it was,
+  and esc gives the keys back to the control that had them. A form or dialog that was open
+  closes unanswered.
+- **/** in an empty input lists the commands under the input box, which keeps what is typed.
+  enter runs the one the list is on; one that needs a name or a path is filled in first.
+  `/resume` lists the saved sessions the same way and finds them by words said in them.
+- **esc** is one step back: the palette, a dialog, a page or a detail beside the chat (to the
+  page it was opened from), an edit, the draft. Only when nothing of that is left does it stop the
   creature, and only pressed twice: the first press shows `esc again stops <name>` for two
   seconds, and any other key ends that (on KohakuTUI 0.2.0 ktui does not see arrows, tab and
   the like, so those leave the two seconds running). A cleared draft comes back with ↑, in
@@ -166,6 +176,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+o` | open every folded call |
 | `esc` | one step back; it also clears the draft (↑ returns it) |
 | `esc esc` | stop the creature you see |
+| `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
 | `F1` | these keys (? in an empty input, /keys) |
 | **Writing** | |
@@ -173,7 +184,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+s` | send now, ahead of the running turn (ctrl+enter) |
 | `shift+enter` | new line (alt+enter, or \ then enter) |
 | `ctrl+x` | cancel the last queued message |
-| `/` | commands |
+| `/` | commands (in an empty input) |
 | `@` | name a file (it is attached) or a creature |
 | `!` | run a shell command in the creature's folder |
 | `ctrl+r` | search what was sent before |

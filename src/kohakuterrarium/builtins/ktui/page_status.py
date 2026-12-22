@@ -9,6 +9,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.chrome_data as data
+from kohakuterrarium.builtins.ktui.channels import open_channels
 from kohakuterrarium.builtins.ktui.format import duration, tokens
 from kohakuterrarium.utils.logging import get_logger
 
@@ -138,7 +139,7 @@ def channel_items(shell: "KtuiShell") -> list[dict]:
         return []
     known = data.names(shell)
     out = []
-    for name in sorted(graph.channels):
+    for name in open_channels(graph):
         senders = [
             known.get(c, c)
             for c in graph.creature_ids

@@ -46,11 +46,11 @@ def test_what_is_bound_is_the_table():
 
 
 def test_nothing_else_binds_a_key():
-    """``esc`` alone is bound while a page is open, by the module that binds the table."""
+    """What is bound only while something is open is bound by the same module."""
     files = [p for p in SOURCE.rglob("*.py") if "app.bind(" in p.read_text("utf-8")]
     assert [p.relative_to(SOURCE).as_posix() for p in files] == ["keys/driver.py"]
     calls = re.findall(r"app\.bind\(([^)]*)\)", files[0].read_text("utf-8"))
-    assert calls == ["chord, action", '"esc", "escape"']
+    assert calls == ["chord, action", "chord, wanted[chord]"]
 
 
 @pytest.mark.parametrize("action", sorted(set(bindings().values())))

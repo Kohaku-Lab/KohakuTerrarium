@@ -224,6 +224,8 @@ class Chrome:
         """Takes the chrome's own events: pane resizes, rail, page tabs, panel and page lists."""
         if ev.kind == "pane":
             return self._pane(ev)
+        if ev.kind == "select":
+            self.shell.palette.close(refocus=False)
         if self.tabs is not None and ev.id == self.tabs.id:
             if ev.kind == "select" and ev.value:
                 self.show_page(str(ev.value))
@@ -263,7 +265,7 @@ class Chrome:
         kind, _, rest = value.partition(":")
         match kind:
             case "job" | "trace" | "art" | "drive" if shell.mode == "fullscreen":
-                self._go(self.stack.go(self.place(), Place(area=SIDE, item=value)))
+                self.go(Place(area=SIDE, item=value))
             case "job":
                 cid, _, job_id = rest.partition(":")
                 shell.spawn(shell.board.job(cid, job_id))
@@ -331,6 +333,10 @@ class Chrome:
             self._go(place)
         return place is not None
 
+    def go(self, place: Place) -> None:
+        """A jump esc returns from."""
+        self._go(self.stack.go(self.place(), place))
+
     def _go(self, place: Place) -> None:
         """Shows ``place`` over the current conversation."""
         if place.page != CHAT:
@@ -362,6 +368,7 @@ class Chrome:
 
     def to_chat(self) -> None:
         """The current conversation, as the place esc goes no further back from."""
+        self.shell.palette.close(refocus=False)
         self.stack.conversation()
         self._show_chat()
 
@@ -386,6 +393,17 @@ class Chrome:
             shell.app.show_document(doc)
         else:
             shell.app.show_document(self.pages.doc(self.page))
+
+    def cover_input(self, covered: bool) -> None:
+        """The palette takes the input box's place, and gives it back."""
+        if self.page == CHAT:
+            self._chat_input(not covered)
+
+    def clear_below(self, cleared: bool) -> None:
+        """The rows under the input box make room for the palette, and come back."""
+        for node in (self.shell.active, self.shell.footer):
+            if node is not None and self.page == CHAT:
+                node.update(hidden=cleared)
 
     def _chat_input(self, shown: bool) -> None:
         shell = self.shell

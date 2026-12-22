@@ -354,7 +354,9 @@ class RemoteEngine:
         graph = RemoteGraph(graph_id, list(session.creatures))
         graph.channels = {
             c["name"]: SimpleNamespace(
-                name=c["name"], description=c.get("description", "")
+                name=c["name"],
+                description=c.get("description", ""),
+                direct=bool(c.get("direct", False)),
             )
             for c in session.channels
         }

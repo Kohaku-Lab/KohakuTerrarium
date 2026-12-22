@@ -47,6 +47,12 @@ def _clock(when: Any) -> str | None:
     return when.astimezone().strftime("%H:%M")
 
 
+def open_channels(graph: Any) -> list[str]:
+    """The graph's channels by name, without the direct ones: a channel that only stands for
+    messaging one creature is not a conversation of its own."""
+    return sorted(name for name, info in graph.channels.items() if not info.direct)
+
+
 class ChannelView:
     """Draws one channel into its own document; unread counts while another tab is shown."""
 
@@ -78,12 +84,12 @@ class ChannelView:
 
     @staticmethod
     def names(engine: Any, entry: Any) -> list[str]:
-        """Channel names of the graph ``entry``'s creature is in (none when unknown)."""
+        """:func:`open_channels` of the graph ``entry``'s creature is in (none when unknown)."""
         try:
             graph = engine.get_graph(entry.creature.graph_id)
         except (KeyError, AttributeError):
             return []
-        return sorted(graph.channels)
+        return open_channels(graph)
 
     def _channel(self) -> Any:
         try:

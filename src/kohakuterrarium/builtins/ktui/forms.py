@@ -26,6 +26,11 @@ class Forms:
         """A form page has the keys."""
         return self._open is not None
 
+    def cancel(self) -> None:
+        """Closes the open form unsaved."""
+        if self._open is not None and not self._open["done"].done():
+            self._open["done"].set_result(None)
+
     async def ask(self, title: str, fields: list[dict]) -> dict | None:
         """The filled values (name → text), or None when cancelled."""
         if self.shell.mode != "fullscreen":
@@ -130,7 +135,6 @@ class Forms:
                 done.set_result(dict(form["values"]) if ev.value == "save" else None)
             return True
         if ev.kind == "action" and ev.data.get("name") == "escape":
-            if not done.done():
-                done.set_result(None)
+            self.cancel()
             return True
         return False

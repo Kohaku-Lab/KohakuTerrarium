@@ -21,7 +21,7 @@ from kohakutui.ui import Button, Component, Composer, Footer, Node
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 from kohakuterrarium.builtins.ktui.chrome import Chrome
-from kohakuterrarium.builtins.ktui.commands import command_list, run_command
+from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.format import tokens
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.models import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.page_settings import estimate
+from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
@@ -114,8 +115,10 @@ class KtuiShell(ShellInput):
         self._turns: set[asyncio.Task] = set()
         self._sending: dict[str, int] = {}
         self._picker_open = False
-        self.dialogs = 0  # open now
+        # the dialogs open now
+        self._dialogs: list[asyncio.Task] = []
         self.keys = Keys(self)
+        self.palette = Palette(self)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
         self._done = asyncio.Event()
@@ -203,7 +206,6 @@ class KtuiShell(ShellInput):
             view = self.focused.view
             view.focused = False
             view.set_focused(True, f"── {view.name} ──")
-        self._update_commands()
         self.refresh()
 
     async def _tick(self) -> None:
@@ -247,7 +249,6 @@ class KtuiShell(ShellInput):
         if self.chrome.leave_channel() and cid == self.focus_id:
             view = self.focused.view
             view.set_focused(True, f"── {view.name} ──")
-            self._update_commands()
             self.refresh()
             return
         if cid == self.focus_id:
@@ -256,7 +257,6 @@ class KtuiShell(ShellInput):
         self.focus_id = cid
         view = self.focused.view
         view.set_focused(True, f"── {view.name} ──")
-        self._update_commands()
         self.refresh()
 
     def turn_finished(self, view: CreatureView) -> None:
@@ -333,7 +333,6 @@ class KtuiShell(ShellInput):
         self.footer = app.bottom.add(Footer())
         self.keys.build()
         self.chrome.build()
-        self._update_commands()
         self.refresh()
         self.composer.focus()
 
@@ -362,6 +361,8 @@ class KtuiShell(ShellInput):
 
     async def _handle(self, ev: Event) -> None:
         self.keys.pressed(ev)
+        if self.palette.handle(ev):
+            return
         if self.forms.handle(ev) or self.ui_host.handle(ev):
             return
         if self.chrome.handle(ev):
@@ -376,11 +377,12 @@ class KtuiShell(ShellInput):
             case "action":
                 name = str(ev.data.get("name", ""))
                 if not self.messages.handle(name, ev.data.get("focus")):
-                    self.act(name)
+                    self.act(name, ev.data.get("focus"))
             case "interrupt":
                 self.keys.ctrl_c(int(ev.data.get("count", 1) or 1))
             case "ready" | "resize":
                 self.size = (int(ev.data["cols"]), int(ev.data["rows"]))
+                self.palette.resized()
                 self.refresh()
             case "mode_changed":
                 self.mode = ev.data.get("mode", self.mode)
@@ -399,9 +401,17 @@ class KtuiShell(ShellInput):
             case "error":
                 logger.debug("ktui engine error", message=ev.data.get("message"))
 
-    def act(self, name: str) -> None:
-        """What a bound key does (the actions of the key table), and esc."""
+    def act(self, name: str, focus: Any = None) -> None:
+        """What a bound key does (the actions of the key table), and esc. ``focus``: the id of
+        the control that had the keys."""
+        if name.startswith("pick_"):
+            self.palette.key(name.removeprefix("pick_"))
+            return
+        if name not in ("escape", "palette"):
+            self.palette.close()
         match name:
+            case "palette":
+                self.palette.toggle(focus)
             case "escape":
                 self.keys.escape()
             case "jobs":
@@ -431,11 +441,6 @@ class KtuiShell(ShellInput):
             return f"say something on #{channel.name}"
         return f"message {self.focused.view.name}"
 
-    def _update_commands(self) -> None:
-        if self.composer is not None:
-            remote = getattr(self.engine, "keeps_running", False)
-            self.composer.update(commands=command_list(self.focused, remote))
-
     async def command(self, text: str) -> None:
         """Runs a slash command for the focused creature and shows its result."""
         await run_command(self, text)
@@ -459,13 +464,37 @@ class KtuiShell(ShellInput):
         self, spec: Component, on_open: Callable[[Node], Any] | None = None
     ) -> Any:
         """Opens a dialog and waits for its answer; the key line knows what is open."""
-        self.dialogs += 1
+        self.palette.close(refocus=False)
+        task = asyncio.create_task(self.app.run_dialog_async(spec, on_open=on_open))
+        self._dialogs.append(task)
         self.refresh()
         try:
-            return await self.app.run_dialog_async(spec, on_open=on_open)
+            return await task
+        except asyncio.CancelledError:
+            if task in self._dialogs:
+                raise
+            return None
         finally:
-            self.dialogs -= 1
+            if task in self._dialogs:
+                self._dialogs.remove(task)
             self.refresh()
+
+    @property
+    def dialogs(self) -> int:
+        """How many are open."""
+        return len(self._dialogs)
+
+    async def close_dialogs(self) -> None:
+        """Closes what is open as esc would; one that opens another in answer is closed too."""
+        for _ in range(8):
+            if not self._dialogs:
+                return
+            closing, self._dialogs = self._dialogs, []
+            for task in closing:
+                task.cancel()
+            await asyncio.wait(closing)
+            # the callers go on from here
+            await asyncio.sleep(0)
 
     # -- footer and active row ------------------------------------------
 
@@ -509,7 +538,8 @@ class KtuiShell(ShellInput):
             self.active = self.app.bottom.add(
                 Button(segments=segments, focused_hint=hint), index=1
             )
-            self.active.update(hidden=self.chrome.page != "chat")
+            hidden = self.chrome.page != "chat" or self.palette.is_open
+            self.active.update(hidden=hidden)
         elif segments and self.active is not None:
             self.active.update(segments=segments)
         elif self.active is not None:

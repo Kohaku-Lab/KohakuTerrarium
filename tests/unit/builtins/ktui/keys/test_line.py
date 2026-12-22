@@ -12,7 +12,8 @@ def _line(width=200, **state):
 
 def test_an_empty_input_offers_what_can_start_there():
     line = _line(chats=3)
-    assert line == "alt+↑↓ switch chat   / commands   @ files|F1 keys"
+    ends = "ctrl+k go to…   F1 keys"
+    assert line == f"alt+↑↓ switch chat   / commands   @ files|{ends}"
     assert "switch chat" not in _line(chats=1)
 
 
@@ -39,11 +40,20 @@ def test_stopping_is_offered_only_where_it_works():
 def test_a_page_and_a_dialog_name_their_own_keys():
     page = _line(page="graph", opened=True, chats=3, waiting=1)
     assert page.startswith("F2 answer   tab next   ↑↓ pick   enter open")
-    assert page.endswith("|esc back   F1 keys")
+    assert page.endswith("|esc back   ctrl+k go to…   F1 keys")
     assert "/ commands" not in page and "switch chat" not in page
     # a dialog lists its own keys; the page under it has none then
     assert _line(page="graph", opened=True, dialog=True, waiting=2) == "|esc close"
     assert _line(form=True, waiting=2) == "tab next field   ←→ change|esc cancel"
+
+
+def test_the_palette_names_its_keys_and_hides_the_others():
+    covered = _line(picking=True, covered=True, chats=3, waiting=1, working="coder")
+    assert covered == "↑↓ pick   enter open|esc close"
+    under = _line(picking=True, draft=True, chats=3, working="coder")
+    assert under == "tab fill in   ↑↓ pick   enter run|esc close"
+    over_page = _line(page="settings", opened=True, picking=True, covered=True)
+    assert over_page == "↑↓ pick   enter open|esc close"
 
 
 def test_it_shows_whole_entries_and_keeps_the_way_back():

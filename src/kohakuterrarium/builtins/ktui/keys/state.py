@@ -12,6 +12,9 @@ class KeyState:
     # a dialog has the keys (it names them itself), or a form page has
     dialog: bool = False
     form: bool = False
+    # the palette is open; ``covered``: in place of the input box, not under it
+    picking: bool = False
+    covered: bool = False
     # a page or the side panel's detail is open over the conversation
     opened: bool = False
     draft: bool = False
@@ -28,9 +31,9 @@ class KeyState:
     @property
     def typing(self) -> bool:
         """The input box has the keys."""
-        return self.page == "chat" and not (self.dialog or self.form)
+        return self.page == "chat" and not (self.dialog or self.form or self.covered)
 
     @property
     def paging(self) -> bool:
         """A page has the keys."""
-        return self.page != "chat" and not (self.dialog or self.form)
+        return self.page != "chat" and not (self.dialog or self.form or self.covered)
