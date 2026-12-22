@@ -248,22 +248,31 @@ class PluginContext:
         )
         return f"{PLUGIN_STATE_PREFIX}{identity}"
 
+    @property
+    def _saved_state(self) -> Any:
+        """The mapping that holds plugin state, or None without a session."""
+        hold = getattr(self._host_agent, "_restore_hold", None)
+        if hold is not None:
+            return hold
+        store = self.session_store
+        return None if store is None else store.state
+
     def get_state(self, key: str) -> Any:
         """Read creature/plugin state, falling back to an unmigrated legacy key."""
-        store = self.session_store
-        if store is None:
+        state = self._saved_state
+        if state is None:
             return None
         try:
-            return store.state[self._state_key(key)]
+            return state[self._state_key(key)]
         except KeyError:
-            return store.state.get(f"plugin:{self._plugin_name}:{key}")
+            return state.get(f"plugin:{self._plugin_name}:{key}")
 
     def set_state(self, key: str, value: Any) -> None:
         """Write private creature/plugin state without changing legacy records."""
-        store = self.session_store
-        if store is None:
+        state = self._saved_state
+        if state is None:
             return
-        store.state[self._state_key(key)] = value
+        state[self._state_key(key)] = value
 
     def spawn_child_agent(
         self,

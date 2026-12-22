@@ -104,6 +104,25 @@ def stage_resume_compact_state(
         restore_resume_compact_state(manager, store, namespace)
 
 
+def stage_live_compact_state(agent: Any, store: Any, namespace: str) -> None:
+    """Keep the running manager's compact state when its store is replaced."""
+    manager = getattr(agent, "compact_manager", None)
+    conversation = getattr(getattr(agent, "controller", None), "conversation", None)
+    if manager is None or conversation is None:
+        return
+    agent._resume_compact_state = _ResumeCompactState(
+        ref(store),
+        namespace,
+        ref(conversation),
+        live_branch_path(agent),
+        load_persisted_branch_view(store, namespace),
+        getattr(agent, "_context_cutoff_event_id", 0),
+        manager._compact_count,
+        manager._last_compact_time,
+        ref(manager),
+    )
+
+
 def restore_resume_compact_state(
     manager: CompactManager, store: Any, namespace: str
 ) -> bool:

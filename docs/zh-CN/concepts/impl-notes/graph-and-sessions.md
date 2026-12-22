@@ -89,7 +89,7 @@ delta 报告 `kind="split"` 与受影响的 Creature。
    查询落在正确的位置）。
 4. `session_coord.apply_merge(engine, delta)` 整合 session store。它
    呼叫 `merge_session_stores(old_stores, new_path)`，在存活图的路径
-   下建立新 store，把每一个事件透过 `copy_events_into` 从每一个旧
+   下建立新 store，把每一个事件透过 `EventCopy` 从每一个旧
    store 复制到新 store（保留 `turn_index`、`spawned_in_turn`、
    `branch_id`，重新打 event id），并把
    `parent_session_ids: [old_a, old_b]` 加上
@@ -99,6 +99,56 @@ delta 报告 `kind="split"` 与受影响的 Creature。
 新合并 store 立即撑住存活 environment 中每一个频道的持久化 callback
 （因为第 2 步重新注入触发器，而 callback 会闭包
 `engine.session_store_for(graph_id)`，现在解析到合并 store）。
+
+`EventCopy` 为每个 agent 回报每个复制事件的新 id
+（`event_ids.EventIdMap`），凡以 id 指向事件的字段都用它转换：压缩范围
+（`replaced_from_event_id` / `replaced_to_event_id`）、已摘要的结果、
+assistant 回合锚点、检查点水位与 context cutoff，以及已存消息的
+metadata。接着 `record_copy.RecordCopy` 复制 store 在事件之外保存的
+内容：agent、插件与运行状态，检查点与对话，频道消息，子代理运行，
+job，回合汇总与 artifact 文件。每只 Creature 的数据以它当时所在的
+store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agent`
+移动运行中的 agent：未结束的回合、压缩、子代理运行与附加的 agent
+都以新 id 在新 store 继续。
+
+新种类的记录不需要在这里登记：`state` 的每个键、`lifecycle/tables.TABLE_NAMES`
+中其他数据表的每一行，以及 artifact 文件夹中的每个文件都会复制。键的某个 `:` 分段
+是记录键时，它属于该 Creature；其他键或文件路径只补上空缺，因此必须在各 session
+之间唯一。只有描述 session 本身的 `meta` 是按名称复制的。
+
+### 在变更之前先复制（`session/precopy.py`）
+
+一个 session 可能有数十 MB，所以 `topology_change` 会在图变更之前，先在目标
+store 自己的线程上复制：
+
+1. 先在拓扑的副本上执行这次变更。只有合并或分裂才会继续，而且每个引擎一次只
+   处理一个；下一个会等它完成后重新规划。
+2. `SessionCopy.warm` 以每块最多 256 行复制。期间 Creature 继续写入来源 store，
+   后续几轮会补上。新文件先以 `<graph_id>.kohakutr.copy.partial` 建立（任何 session
+   列表都不会匹配它），复制完成后才改成正式名称。
+3. 上述合并或分裂步骤随后在事件循环的单一步骤内执行。`SessionCopy.finish`
+   在同一步补上最后几行并把 agent 移到新 store，中间不可能有写入。变更会在这里
+   重新计算；与之不符的副本会被删除，改由这一步自行复制。
+4. 被取代的 store 之后在线程上关闭。
+
+在第 3 步之前，来源始终是唯一权威。取消、失败的复制与关闭引擎都让图保持原样。
+第 2 步中途崩溃会留下来源与一个 `.copy.partial` 文件；改名之后崩溃会留下来源与一份
+没有 session 身份的完整副本。合并进保留图自己的文件时，会提早加入另一个 session
+的数据；重复合并时会认出它们，不会再加一次。
+
+两个图的 Creature 可能以同一个名称记录。合并 store 之前，除其中一只外，其余都改用
+自己的 `creature_id` 作为记录名称，事件与状态也复制到该名称之下。已离开的 Creature
+留下的数据若会与另一份历史混在一起，也会得到自己的名称。这些名称在提前
+复制开始前就已选定，并保留到合并完成：期间加入任一图的 Creature 会得到在两个图中
+都未被占用的键。
+
+### 名称（`terrarium/creature/naming.py`）
+
+每只 Creature 有固定的*记录键*（`agent.config.name`）与显示用的 `name`。session
+数据行、频道订阅者 id 与触发器 id 使用记录键；以名称建立的输出接线会解析到
+Creature 本身。为运行中的 Creature 改名只改变显示名称，图 manifest 将它存为
+`display_name`。在图中另一只 Creature 取用该名称之前，记录键与先前的名称仍然指向
+原来的 Creature。
 
 ### 分裂记账（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 
@@ -111,7 +161,7 @@ delta 报告 `kind="split"` 与受影响的 Creature。
    对着新 env 的频道物件拆掉重注入。
 3. `session_coord.apply_split(engine, delta)` 呼叫
    `split_session_store(old_store, new_paths)`，在每一个新分量路径下
-   建立一个新 store，并 `copy_events_into` 把完整的分裂前历史复制进
+   建立一个新 store，并 `EventCopy` 把完整的分裂前历史复制进
    每一个子 store。每一个子 store 在 meta 记下
    `parent_session_ids: [old_graph_id]` 与 `split_at: <timestamp>`。
    session store 反向映射被更新，让每一个新 graph id 解析到自己的
@@ -186,7 +236,10 @@ delta 报告 `kind="split"` 与受影响的 Creature。
   `apply_split_bookkeeping`、频道移除流程、environment 重新分配。
 - `src/kohakuterrarium/terrarium/session/coord.py`：`apply_merge`、
   `apply_split`、`merge_session_stores`、`split_session_store`、
-  `copy_events_into`、meta 刷新辅助函数。
+  meta 刷新辅助函数。
+- `src/kohakuterrarium/terrarium/session/`：`precopy.topology_change`、
+  `session_copy.SessionCopy`、`event_copy.EventCopy`、
+  `record_copy.RecordCopy`。
 - `src/kohakuterrarium/terrarium/runtime_prompt.py`：事件驱动的
   per-creature 提示词刷新，监听 `TOPOLOGY_CHANGED`、
   `CREATURE_STARTED`、`CREATURE_STOPPED`、`OUTPUT_WIRE_ADDED`、

@@ -104,6 +104,16 @@ class EventDigestMixin:
         for key, event in read_values(self.events, keys, what="event"):
             yield seq_of[key], event
 
+    def iter_events(
+        self, agent: str, start: int, stop: int
+    ) -> Iterator[tuple[int, dict]]:
+        """``(seq, event)`` for ``start <= seq < stop`` among committed rows."""
+        return self._seq_events(agent, start, stop)
+
+    def event_seqs(self, agent: str, start: int, stop: int) -> list[int]:
+        """The sequence numbers in ``start <= seq < stop`` that have a row."""
+        return [seq for seq, _ in self._seq_index.rows(self.events, agent, start, stop)]
+
     def _stored_digest(self, agent: str) -> EventDigest | None:
         try:
             header = self.state.get(digest_key(agent))

@@ -473,7 +473,15 @@ class TerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
-    ) -> dict[str, Any]: ...
+        *,
+        cluster_target: bool = False,
+    ) -> dict[str, Any]:
+        """Add an output edge to a creature of the caller's graph.
+
+        ``cluster_target`` marks a target the host already resolved to a
+        creature id in another graph of the same cluster.
+        """
+        ...
 
     async def unwire_output(self, creature_id: str, edge_id: str) -> bool: ...
 
@@ -912,8 +920,9 @@ class LocalTerrariumService(
 
     async def switch_model(self, creature_id: str, model: str) -> str:
         agent = self._agent(creature_id)
-        if hasattr(agent, "switch_model"):
-            agent.switch_model(model)
+        switch = getattr(agent, "switch_model", None)
+        if callable(switch):
+            switch(model)
         else:
             agent.config.model = model
         return model
@@ -1001,6 +1010,8 @@ class LocalTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
         if isinstance(target, dict):
             target_name = str(target.get("to", ""))
@@ -1008,7 +1019,7 @@ class LocalTerrariumService(
         else:
             target_name = str(target)
             canonical = {"to": target_name}
-        if target_name != "root":
+        if target_name != "root" and not cluster_target:
             resolved = resolve_local_graph_target(
                 self._engine._topology,
                 self._engine._creatures,

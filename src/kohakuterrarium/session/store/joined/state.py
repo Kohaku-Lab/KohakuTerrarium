@@ -16,7 +16,7 @@ _TRIGGERS = "triggers"
 _CHECKPOINTS = ("snapshot_event_id", "snapshot_branch", "branch_snapshots")
 
 
-def _retarget_trigger(trigger: Any, later: str, head: str) -> Any:
+def retarget_trigger(trigger: Any, later: str, head: str) -> Any:
     """A saved channel trigger as it would have been saved under ``head``."""
     if not isinstance(trigger, dict):
         return trigger
@@ -52,7 +52,7 @@ def carry_state(state: Any, conversation: Any, joined: JoinedNames) -> None:
                     view.update(value if isinstance(value, dict) else {})
                     continue
                 if suffix == _TRIGGERS and isinstance(value, list):
-                    value = [_retarget_trigger(t, name, head) for t in value]
+                    value = [retarget_trigger(t, name, head) for t in value]
                 rows[f"{head}:{suffix}"] = value
             run = state.get(f"run:{name}")
             if run is not None:

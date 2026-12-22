@@ -10,7 +10,7 @@ frontend can render a single chat tab for the cluster.
 """
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions import lifecycle, stop
 
 
 class _FakeMultiNodeService:
@@ -260,6 +260,24 @@ class TestPersistClusterMembersToMirror:
             recorded = {(m["sid"], m["on_node"]) for m in members}
             assert recorded == {("ga", "w1"), ("gb", "w2")}
         assert len(conversation_ids) == 1
+
+    def test_a_resumed_member_is_recorded_by_its_saved_session(self, tmp_path):
+        mirror_dir = tmp_path / "mirror"
+        mirror_dir.mkdir()
+        # The file was renamed after the session was saved under its id.
+        renamed = tmp_path / "renamed.kohakutr"
+        for sid, path in (("sa", renamed), ("gb", mirror_dir / "gb.kohakutr")):
+            store = SessionStore(path)
+            store.init_meta(sid, "agent", "/cfg", str(tmp_path), [sid])
+            store.close(update_status=False)
+        svc = _FakeMultiNodeService({frozenset({("w1", "live"), ("w2", "gb")})})
+        entry = {"resumed_from": str(renamed), "remote_session_path": "/w1/live"}
+        stop.persist_cluster_members_to_mirror(svc, "live", mirror_dir, {"live": entry})
+        for path in (renamed, mirror_dir / "gb.kohakutr"):
+            store = SessionStore(path)
+            recorded = {(m["sid"], m["on_node"]) for m in store.meta["cluster_members"]}
+            store.close(update_status=False)
+            assert recorded == {("sa", "w1"), ("gb", "w2")}
 
     def test_no_persistence_when_session_not_clustered(self, monkeypatch, tmp_path):
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
