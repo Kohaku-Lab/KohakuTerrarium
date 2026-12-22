@@ -28,6 +28,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
     finish_owned,
     open_owned_store,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.session.files import delete_store_files
 from kohakuterrarium.terrarium.session.precopy import drain_retired
 from kohakuterrarium.utils.config_dir import config_dir
@@ -229,7 +230,7 @@ async def mint_for_new_creature(
         config_type="agent",
         config_path=config_path,
         config_snapshot=snapshot,
-        agents=[creature.name],
+        agents=[record_key(creature)],
         session_id=creature.creature_id,
         pwd=creature.build_pwd,
     )
@@ -260,7 +261,7 @@ async def attach_for_new_creature(
     if session is False:
         return existing
     if isinstance(session, SessionStore):
-        register_agents_in_meta(session, [creature.name])
+        register_agents_in_meta(session, [record_key(creature)])
         await engine.attach_session(gid, session)
         return session
     if minted is not None and existing is minted.replaces:
@@ -272,7 +273,7 @@ async def attach_for_new_creature(
         existing = engine._session_stores.get(gid := creature.graph_id)
     if existing is None or getattr(existing, "_closed", False):
         return None
-    register_agents_in_meta(existing, [creature.name])
+    register_agents_in_meta(existing, [record_key(creature)])
     if session is not None:
         await engine.attach_session(gid, existing)
     elif hasattr(creature.agent, "attach_session_store"):
@@ -335,7 +336,7 @@ async def attach_for_recipe(
 
 def _graph_names(engine: "Terrarium", graph_id: str) -> list[str]:
     return [
-        engine.get_creature(cid).name
+        record_key(engine.get_creature(cid))
         for cid in sorted(engine.get_graph(graph_id).creature_ids)
         if cid in engine._creatures
     ]

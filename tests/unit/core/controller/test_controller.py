@@ -2608,3 +2608,21 @@ class TestResolveMessageFilesIdentity:
         assert p0.read_bytes() == b"AAA-BYTES"
         assert p1.read_bytes() == b"BBB-BYTES"
         assert p0 != p1
+
+
+class TestFitContext:
+    async def test_history_is_fitted_before_the_request_is_built(self):
+        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
+        await env.inject("first")
+        fitted = []
+
+        async def fit():
+            conversation = env.controller.conversation
+            fitted.append(conversation.get_last_message().content)
+            conversation._messages[1:-1] = []
+
+        env.controller.fit_context = fit
+        await env.inject("second")
+        assert fitted == ["second"]
+        sent = [m["content"] for m in env.llm.last_messages if m["role"] != "system"]
+        assert sent == ["second"]

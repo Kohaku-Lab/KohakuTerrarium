@@ -205,17 +205,24 @@ def attach_agent_to_session(
 def rebind_attached_agents(
     previous: "SessionStore",
     store: "SessionStore",
+    old_host: str,
     host: str,
     event_ids: dict[str, Any],
 ) -> None:
-    """Continue every agent attached under ``host`` in the copy of its session."""
+    """Continue every agent attached under ``old_host`` in the copy of its session.
+
+    The copy keeps their events under ``host``.
+    """
     for agent in list(_attached_agents):
         state = getattr(agent, _ATTACHED_STATE_ATTR, None)
-        if state is None or state["store"] is not previous or state["host"] != host:
+        if state is None or state["store"] is not previous or state["host"] != old_host:
             continue
         ids = event_ids.get(state["prefix"])
-        state["output"].rebind(store, ids.exact if ids is not None else None)
-        state["store"] = store
+        prefix = _build_event_key_prefix(host, state["role"], state["attach_seq"])
+        state["output"].rebind(
+            store, ids.exact if ids is not None else None, prefix=prefix
+        )
+        state.update(store=store, host=host, prefix=prefix)
 
 
 def attached_outputs(store: "SessionStore") -> list[SessionOutput]:

@@ -58,6 +58,7 @@ class PluginManager(
         self._disabled: set[str] = set()
         self._needs_load: set[str] = set()
         self._load_context: PluginContext | None = None
+        self._plugin_contexts: list[PluginContext] = []
         self._unloaded: set[int] = set()
         # Plugin id -> (plugin, tools): contribute_tools runs once per instance.
         self._contributed_tools: dict[int, tuple[BasePlugin, list[Any]]] = {}
@@ -360,6 +361,7 @@ class PluginManager(
         """Call on_load for enabled plugins only."""
         self._unloaded.clear()
         self._load_context = context
+        self._plugin_contexts.clear()
         host_agent = context._host_agent
         for plugin in self._active_plugins():
             try:
@@ -372,6 +374,7 @@ class PluginManager(
                     _plugin_name=getattr(plugin, "name", "unnamed"),
                     _spawn_child_agent_helper=context._spawn_child_agent_helper,
                 )
+                self._plugin_contexts.append(ctx)
                 await _call_method(plugin, "on_load", context=ctx)
             except Exception as e:
                 if strict:
@@ -382,6 +385,12 @@ class PluginManager(
                     error=str(e),
                     exc_info=True,
                 )
+
+    def set_agent_name(self, name: str) -> None:
+        """Change the name loaded plugins keep their creature state under."""
+        for context in (self._load_context, *self._plugin_contexts):
+            if context is not None:
+                context.agent_name = name
 
     async def load_pending(self) -> None:
         """Call on_load for plugins that were enabled at runtime."""
@@ -405,6 +414,7 @@ class PluginManager(
                         self._load_context._spawn_child_agent_helper
                     ),
                 )
+                self._plugin_contexts.append(ctx)
                 await _call_method(plugin, "on_load", context=ctx)
             except Exception as e:
                 logger.warning(

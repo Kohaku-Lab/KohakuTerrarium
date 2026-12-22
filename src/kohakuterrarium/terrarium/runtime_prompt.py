@@ -28,6 +28,7 @@ from kohakuterrarium.prompt.framework_hints import (
     get_framework_hint,
     is_default_hint,
 )
+from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -185,6 +186,7 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     output_in: list[str] = []
     output_out: list[str] = []
     self_id = getattr(creature.agent, "_creature_id", creature.creature_id)
+    members = graph_members(engine, creature.graph_id)
     for other_cid in sorted(graph.creature_ids):
         other_creature = engine._creatures.get(other_cid)
         if other_creature is None:
@@ -195,7 +197,7 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         ) or []
         for entry in wiring_entries:
             target = getattr(entry, "to", "")
-            if target == self_id or target == creature.name:
+            if target == self_id or find_called(members, target) is creature:
                 if other_cid != creature.creature_id:
                     output_in.append(other_creature.name)
     own_cfg = getattr(creature.agent, "config", None)

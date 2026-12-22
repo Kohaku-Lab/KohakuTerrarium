@@ -2,10 +2,15 @@
 
 import pytest
 
-from kohakuterrarium.modules.plugin.base import plugin_state_prefix
 from kohakuterrarium.session.store import SessionStore
-from tests.helpers.event_copy import copy_events_into
+from kohakuterrarium.session.store.lifecycle import tables
+from kohakuterrarium.session.store.lifecycle.table_policy import (
+    DEFAULT_TABLE_POLICY,
+    TablePolicy,
+)
+from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
+from tests.helpers.event_copy import copy_events_into
 
 
 @pytest.fixture
@@ -16,10 +21,13 @@ def stores(tmp_path):
         store.close(update_status=False)
 
 
-def _copy(src, dst, live=(), *, duplicate=False):
+def _copy(src, dst, live=(), *, duplicate=False, renames=None):
     ids = {}
-    copy_events_into(src, dst, ids)
-    RecordCopy(src, dst).finish(live, ids, duplicate=duplicate)
+    copy_events_into(src, dst, ids, renames)
+    copy = RecordCopy(src, dst, renames)
+    for _ in copy.warm():
+        pass
+    copy.finish(live, ids, duplicate=duplicate)
     return ids
 
 
@@ -78,10 +86,89 @@ class TestAgentState:
         assert dst.state.get("alice:open_text") is None
         assert dst.state.get("resume:clean_checkpoint") is None
         assert dst.state["embedding_config"] == {"provider": "model2vec"}
-        # State no agent owns belongs to the whole session, not to a merge.
+        # Another creature's plugin would fall back to it.
         assert dst.state.get("plugin:legacy:key") is None
         _copy(src, dst, ["alice"], duplicate=True)
         assert dst.state["plugin:legacy:key"] == 1
+
+
+class TestAnyRecord:
+    """Records this module has no rule for come along by the shape of their key."""
+
+    @pytest.fixture
+    def stores(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(tables, "TABLE_NAMES", (*tables.TABLE_NAMES, "shells"))
+        monkeypatch.setitem(DEFAULT_TABLE_POLICY, "shells", TablePolicy())
+        opened = [SessionStore(tmp_path / f"{n}.kohakutr") for n in ("src", "dst")]
+        yield opened
+        for store in opened:
+            store.close(update_status=False)
+
+    def test_new_state_tables_and_files_follow(self, stores):
+        src, dst = stores
+        for store, value in ((src, "src"), (dst, "dst")):
+            store.append_event("alice", "user_message", {"content": value})
+            for table in (store.state, store.shells):
+                table["shell:alice:v1"] = {"agent": "alice", "at": value}
+                table["shell:shared"] = {"at": value}
+                table[f"shell:only-{value}"] = {"at": value}
+        src.write_artifact("shells/s1/v1.html", b"one")
+
+        _copy(src, dst, ["alice"], renames={"alice": "alice_2"})
+
+        for table in (dst.state, dst.shells):
+            assert table["shell:alice:v1"]["at"] == "dst"
+            assert table["shell:alice_2:v1"]["at"] == "src"
+            assert table["shell:shared"]["at"] == "dst"
+            assert table["shell:only-src"]["at"] == "src"
+            assert table["shell:only-dst"]["at"] == "dst"
+        assert dst.shells["shell:alice_2:v1"]["agent"] == "alice_2"
+        assert (dst.artifacts_dir / "shells/s1/v1.html").read_bytes() == b"one"
+        # A departed creature's new rows come too, and none in dst are lost.
+        for store in (src, dst):
+            store.append_event("bob", "note", {"n": 1})
+            store.state["bob:scratchpad"] = {}
+        for table in (src.state, src.shells):
+            table["shell:bob:v2"] = {"at": "src"}
+        _copy(src, dst, ["alice"])
+        for table in (dst.state, dst.shells):
+            assert table["shell:bob:v2"]["at"] == "src"
+            assert table["shell:alice_2:v1"]["at"] == "src"
+        dst.state["shell:alice:dst-only"] = 1
+        _copy(src, dst, ["alice"])
+        assert dst.state["shell:alice:dst-only"] == 1
+        # Without a rename the live creature's rows replace the older copy.
+        src.shells["shell:alice:v1"] = {"agent": "alice", "at": "newer"}
+        _copy(src, dst, ["alice"])
+        assert dst.shells["shell:alice:v1"]["at"] == "newer"
+
+
+class TestRenamedAgent:
+    def test_every_key_shape_moves_to_the_new_name(self, stores):
+        src, dst = stores
+        shapes = [
+            "{}:scratchpad",
+            "run:{}",
+            "jobs:reaped:{}",
+            "attach_seq:{}:reviewer",
+            "{}:attached:reviewer:0:token_usage",
+            'plugin-state:["{}","todo","items"]',
+        ]
+        for store, value in ((src, "src"), (dst, "dst")):
+            store.append_event("run", "note", {"n": value})
+            store.append_event("run:attached:reviewer:0", "note", {"n": value})
+            for shape in shapes:
+                store.state[shape.format("run")] = {"at": value}
+            store.save_conversation("run", [{"role": "user", "content": value}])
+        ids = _copy(src, dst, ["run"], renames={"run": "run_2"})
+        assert set(ids) == {"run", "run:attached:reviewer:0"}
+        for shape in shapes:
+            assert dst.state[shape.format("run")] == {"at": "dst"}
+            assert dst.state[shape.format("run_2")] == {"at": "src"}
+        for name, value in (("run", "dst"), ("run_2", "src")):
+            assert dst.load_conversation(name)[0]["content"] == value
+            for namespace in (name, f"{name}:attached:reviewer:0"):
+                assert [e["n"] for e in dst.get_events(namespace)] == [value]
 
 
 class TestChannels:
@@ -187,5 +274,5 @@ class TestJobsRollupsArtifacts:
 
         monkeypatch.setattr(dst, "append_channel_messages", refuse)
         src.save_channel_message("ops", {"sender": "a", "content": "x"})
-        _copy(src, dst)
+        RecordCopy(src, dst).finish([], {}, duplicate=False)
         assert dst.load_job("j1")["state"] == "done"

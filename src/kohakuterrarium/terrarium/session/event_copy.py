@@ -1,11 +1,12 @@
 """Copy one session store's events into another for graph split / merge."""
 
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import READ_CHUNK
 from kohakuterrarium.terrarium.session.event_ids import EventIdMap, remap_references
+from kohakuterrarium.terrarium.session.renames import renamed
 
 # Compaction records are matched by content: their id references depend on
 # which store the record was written to.
@@ -24,7 +25,7 @@ _TAIL_ROWS = 32
 _WARM_PASSES = 8
 
 
-def _comparable_event(event: dict) -> dict:
+def comparable_event(event: dict) -> dict:
     """Event payload as ``append_event`` would store it, minus positional ids.
 
     A copy gains ``spawned_in_turn = turn_index`` when the original predates
@@ -38,9 +39,10 @@ def _comparable_event(event: dict) -> dict:
 
 
 class _Namespace:
-    """Copy position of one event namespace."""
+    """Copy position of one event namespace, written under ``target``."""
 
-    def __init__(self, shared: int) -> None:
+    def __init__(self, target: str, shared: int) -> None:
+        self.target = target
         self.ids = EventIdMap()
         self.next = 0
         # Destination rows still to compare: read ones, then ``held_next..held_end``.
@@ -56,12 +58,19 @@ class EventCopy:
 
     A shared prefix is matched instead of copied. :meth:`warm` works in bounded
     pieces, so writers of either store can interleave; :meth:`run` then adds
-    what ``src`` recorded meanwhile.
+    what ``src`` recorded meanwhile. ``renames`` maps record keys of ``src`` to
+    the ones their events get in ``dst``.
     """
 
-    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+    def __init__(
+        self,
+        src: SessionStore,
+        dst: SessionStore,
+        renames: Mapping[str, str] | None = None,
+    ) -> None:
         self.src = src
         self.dst = dst
+        self._renames = renames or {}
         self.appended = 0
         self._namespaces: dict[str, _Namespace] = {}
         # Where the destination ended when the copy began.
@@ -69,7 +78,7 @@ class EventCopy:
 
     @property
     def event_ids(self) -> dict[str, EventIdMap]:
-        """Source → destination ids per namespace."""
+        """Source → destination ids per namespace of ``src``."""
         return {agent: at.ids for agent, at in self._namespaces.items()}
 
     def warm(self) -> Iterator[None]:
@@ -94,10 +103,11 @@ class EventCopy:
         for agent, end in self.src.event_ends().items():
             at = self._namespaces.get(agent)
             if at is None:
-                at = _Namespace(self._dst_ends.get(agent, 0))
+                target = renamed(agent, self._renames)
+                at = _Namespace(target, self._dst_ends.get(target, 0))
                 self._namespaces[agent] = at
             if late := self._late_rows(agent, at):
-                self._copy(agent, at, late)
+                self._copy(at, late)
                 yield len(late)
             while at.next < end:
                 stop = min(end, at.next + READ_CHUNK)
@@ -106,15 +116,15 @@ class EventCopy:
                 rows = [
                     event for _, event in self.src.iter_events(agent, at.next, stop)
                 ]
-                self._copy(agent, at, rows)
+                self._copy(at, rows)
                 at.next = stop
                 yield len(rows)
 
-    def _held_row(self, agent: str, at: _Namespace) -> dict | None:
+    def _held_row(self, at: _Namespace) -> dict | None:
         """Take the next destination row to compare, or None after the last."""
         while not at.held and at.held_next < at.held_end:
             stop = min(at.held_end, at.held_next + READ_CHUNK)
-            rows = self.dst.iter_events(agent, at.held_next, stop)
+            rows = self.dst.iter_events(at.target, at.held_next, stop)
             at.held.extend(event for _, event in rows)
             at.held_next = stop
         return at.held.popleft() if at.held else None
@@ -128,12 +138,12 @@ class EventCopy:
         found = self.src.get_events_at_seqs(agent, arrived)
         return [found[seq] for seq in sorted(found)]
 
-    def _copy(self, agent: str, at: _Namespace, rows: list[dict]) -> None:
+    def _copy(self, at: _Namespace, rows: list[dict]) -> None:
         ids = at.ids
         copied = 0
-        while copied < len(rows) and (old := self._held_row(agent, at)) is not None:
+        while copied < len(rows) and (old := self._held_row(at)) is not None:
             new = remap_references(rows[copied], ids)
-            if _comparable_event(old) != _comparable_event(new):
+            if comparable_event(old) != comparable_event(new):
                 # The logs differ from here on; nothing later is shared.
                 at.held.clear()
                 at.held_next = at.held_end
@@ -142,7 +152,7 @@ class EventCopy:
             copied += 1
         if copied < len(rows):
             self.appended += self.dst.append_events(
-                agent,
+                at.target,
                 rows[copied:],
                 translate=lambda row: remap_references(row, ids),
                 placed=lambda row, event_id: ids.add(row["event_id"], event_id),

@@ -26,6 +26,7 @@ from kohakuterrarium.core.conversation.continuation import (
     persist_branch_view,
     require_no_active_compact,
     require_no_running_jobs,
+    select_branch,
 )
 from kohakuterrarium.core.compact.branch import (
     compact_source_path_from_event,
@@ -551,6 +552,30 @@ class AgentMessagesMixin:
                         error=str(e),
                         exc_info=True,
                     )
+
+    async def select_branch(
+        self, turn_index: int | None = None, branch_id: int | None = None
+    ) -> int:
+        """Make a recorded branch the live history that new input continues.
+
+        Without arguments every turn returns to its latest branch. The choice is
+        saved with the session; effects of tools that already ran stay. Input
+        arriving during the switch runs after it. Returns the number of messages
+        in the selected history; raises ``HistoryMutationConflictError`` while a
+        turn, compaction or job is running.
+        """
+        if self.session_store is None:
+            raise ConflictError("Cannot select a branch without a session store")
+        async with self._get_message_mutation_lock():
+            await self._wait_for_history_finalization()
+            self._ensure_history_mutation_idle()
+            require_no_running_jobs(self)
+            self._ensure_no_claimed_input()
+            self._acquire_consumer_hold()
+            try:
+                return await select_branch(self, turn_index, branch_id)
+            finally:
+                self._release_consumer_hold()
 
     def _get_message_mutation_lock(self) -> asyncio.Lock:
         """Return the per-agent lock guarding destructive history mutations."""

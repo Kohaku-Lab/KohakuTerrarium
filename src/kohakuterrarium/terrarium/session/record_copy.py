@@ -1,12 +1,12 @@
 """Copy what a session store keeps beside its events for graph split / merge."""
 
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from shutil import copy2
 from typing import Any
 
-from kohakuterrarium.modules.plugin.base import plugin_state_prefix
+import kohakuterrarium.session.store.lifecycle.tables as _tables
 from kohakuterrarium.session.job_reaper import REAPED_PREFIX
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
@@ -15,11 +15,16 @@ from kohakuterrarium.session.store.events.counters import (
     MAX_EVENT_ID_KEY,
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
+from kohakuterrarium.session.store.joined.state import retarget_trigger
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.plugin_state import (
+    PLUGIN_STATE_PREFIX,
+    plugin_state_agents,
+    plugin_state_prefix,
+)
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
-    copy_rows,
     key_text,
     read_prefix,
     read_values,
@@ -32,29 +37,56 @@ from kohakuterrarium.terrarium.session.event_ids import (
     remap_state,
 )
 from kohakuterrarium.terrarium.session.plugin_state import copy_plugin_state
+from kohakuterrarium.terrarium.session.renames import renamed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 RENAMES_KEY = "channel_renames"
-# The one session-wide setting every merged creature shares.
-_SHARED_STATE_KEYS = frozenset({"embedding_config"})
+# Tables with a copy rule of their own; every other one is copied key by key.
+_RULED_TABLES = frozenset(
+    {
+        "meta",
+        "state",
+        "event_paths",
+        "events",
+        "channels",
+        "subagents",
+        "jobs",
+        "conversation",
+    }
+)
 # State that describes one file's own event log or its last close.
 _FILE_STATE_KEYS = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
 # Text already flushed into the event log before a copy.
 _FLUSHED_SUFFIX = "open_text"
+# State keys that name their agent after one of these.
+_OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
+# Plugin state without a creature, which any creature's plugin falls back to.
+_UNSCOPED_PLUGIN_PREFIX = "plugin:"
 
 
 class RecordCopy:
-    """Copy agent state, channels, runs, jobs, rollups and artifacts.
+    """Copy the state, conversations, channels, runs, artifacts and other tables.
+
+    A state key, a row of a further table and an artifact file need no rule of
+    their own. Rows whose key has a record key as one of its ``:`` parts are
+    that creature's; any other row fills a gap, so its key must be unique.
 
     :meth:`warm` copies the bulky append-only parts ahead of time in small
     pieces; :meth:`finish` completes the copy and is correct on its own.
+    ``renames`` maps record keys of ``src`` to the ones they get in ``dst``.
     """
 
-    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+    def __init__(
+        self,
+        src: SessionStore,
+        dst: SessionStore,
+        renames: Mapping[str, str] | None = None,
+    ) -> None:
         self.src = src
         self.dst = dst
+        self._renames = renames or {}
         self._channels = ChannelCopy(src, dst)
         self._artifacts = ArtifactCopy(src, dst)
 
@@ -65,7 +97,8 @@ class RecordCopy:
     def warm(self) -> Iterator[None]:
         """Yield after each bounded piece of work (blocking)."""
         yield from self._channels.warm()
-        yield from _warm_subagents(self.src, self.dst)
+        yield from _warm_subagents(self.src, self.dst, self._renames)
+        yield from _warm_tables(self.src, self.dst, self._renames)
         yield from self._artifacts.warm()
 
     def finish(
@@ -77,22 +110,24 @@ class RecordCopy:
     ) -> None:
         """Bring ``dst`` up to date with everything ``src`` holds.
 
-        ``live`` names the creatures moving with ``src``: its rows replace
-        theirs in ``dst``. Rows of any other agent only fill gaps.
-        ``duplicate`` marks ``dst`` as an independent copy of the whole
-        session, which also takes the rows no agent owns. A part that fails is
-        logged and the others still copy.
+        ``live`` names the creatures moving with ``src``, as ``src`` calls
+        them: its rows replace theirs in ``dst``. Rows of any other agent only
+        fill gaps, and so do rows no agent owns. ``duplicate`` marks ``dst`` as
+        an independent copy of the whole session, which also takes plugin state
+        saved without its creature. A part that fails is logged and the others
+        still copy.
         """
-        src, dst = self.src, self.dst
         names = list(dict.fromkeys(live))
+        src, dst = self.src, self.dst
+        where = (src, dst, self._renames)
         parts: tuple[tuple[str, Callable[[], Any]], ...] = (
-            ("plugin state", lambda: _copy_plugin_state(src, dst, names)),
-            ("agent state", lambda: _copy_state(src, dst, names, event_ids, duplicate)),
-            ("conversations", lambda: _copy_conversations(src, dst, names, event_ids)),
+            ("plugin state", lambda: _copy_plugin_state(*where, names)),
+            ("agent state", lambda: _copy_state(*where, names, event_ids, duplicate)),
+            ("conversations", lambda: _copy_conversations(*where, names, event_ids)),
             ("channel messages", self._channels.finish),
-            ("sub-agent runs", lambda: _copy_subagents(src, dst, names)),
+            ("sub-agent runs", lambda: _copy_subagents(*where, names)),
             ("jobs", lambda: _copy_jobs(src, dst)),
-            ("turn rollups", lambda: _copy_rollups(src, dst, names)),
+            ("other tables", lambda: _copy_tables(*where, names)),
             ("artifacts", self._artifacts.finish),
         )
         for what, copy in parts:
@@ -108,19 +143,27 @@ class RecordCopy:
                 )
 
 
-def _owner(key: str, agents: list[str]) -> tuple[str, str] | None:
-    """The agent a state key belongs to and the key's suffix, longest name first."""
+def _owner(key: str, agents: list[str]) -> tuple[str, str, str] | None:
+    """The agent a key belongs to, with the text before and after its name."""
+    known = next((p for p in _OWNER_PREFIXES if key.startswith(p)), "")
+    for before in dict.fromkeys((known, "")):
+        rest = key[len(before) :]
+        for name in agents:
+            if rest == name or rest.startswith(f"{name}:"):
+                return name, before, rest[len(name) :]
     for name in agents:
-        if key.startswith(f"{name}:"):
-            return name, key[len(name) + 1 :]
-        if key in (f"{RUN_PREFIX}{name}", f"{REAPED_PREFIX}{name}"):
-            return name, ""
-        if key.startswith(f"attach_seq:{name}:"):
-            return name, ""
+        at = f":{key}:".find(f":{name}:")
+        if at > 0:
+            return name, key[:at], key[at + len(name) :]
     return None
 
 
-def _agents(store: SessionStore, names: list[str]) -> list[str]:
+def _is_own_state(owner: tuple[str, str, str] | None) -> bool:
+    """Whether the key starts with its agent, rather than only mentioning it."""
+    return owner is not None and owner[1] in ("", *_OWNER_PREFIXES)
+
+
+def _agents(store: SessionStore, names: Iterable[str]) -> list[str]:
     """Every agent with rows in ``store``, longest name first."""
     found = [
         *names,
@@ -130,70 +173,114 @@ def _agents(store: SessionStore, names: list[str]) -> list[str]:
     return sorted(dict.fromkeys(found), key=len, reverse=True)
 
 
-def _copy_plugin_state(src: SessionStore, dst: SessionStore, names: list[str]) -> None:
-    others = [
-        agent
-        for agent in _agents(src, names)
-        if agent not in names and not scan_keys(dst.state, plugin_state_prefix(agent))
+def _copy_plugin_state(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str], names: list[str]
+) -> None:
+    hidden = src.joined.hidden_names()
+    previous = {
+        renamed(agent, renames): agent
+        for agent in _agents(
+            src, [*names, *plugin_state_agents(map(key_text, scan_keys(src.state)))]
+        )
+        if agent not in hidden
+    }
+    moving = [
+        target
+        for target, agent in previous.items()
+        if agent in names or not scan_keys(dst.state, plugin_state_prefix(target))
     ]
-    copy_plugin_state(src, dst, [*names, *others])
+    copy_plugin_state(src, dst, moving, previous)
 
 
 def _state_rows(
-    store: SessionStore, agents: list[str]
-) -> dict[str, tuple[str, str] | None]:
+    store: SessionStore, names: Iterable[str]
+) -> dict[str, tuple[str, str, str] | None]:
     """Copyable state keys of ``store`` with the owner of each."""
-    return {
-        key: _owner(key, agents)
+    hidden = store.joined.hidden_names()
+    agents = _agents(store, [*names, *hidden])
+    rows = {
+        key: None if key.startswith(_UNSCOPED_PLUGIN_PREFIX) else _owner(key, agents)
         for key in map(key_text, scan_keys(store.state))
-        if not is_digest_key(key)
+        if not key.startswith(PLUGIN_STATE_PREFIX)
+        and not is_digest_key(key)
         and key not in _FILE_STATE_KEYS
         and not key.endswith(f":{_FLUSHED_SUFFIX}")
+    }
+    return {
+        key: owner
+        for key, owner in rows.items()
+        if owner is None or owner[0] not in hidden
     }
 
 
 def _copy_state(
     src: SessionStore,
     dst: SessionStore,
+    renames: Mapping[str, str],
     names: list[str],
     event_ids: dict[str, EventIdMap],
     duplicate: bool,
 ) -> None:
-    incoming = _state_rows(src, _agents(src, names))
-    present = _state_rows(dst, _agents(dst, names))
-    settled = {owner[0] for owner in present.values() if owner is not None}
+    incoming = _state_rows(src, names)
+    replaced = {renamed(name, renames) for name in names}
+    present = _state_rows(dst, replaced)
+    # One creature's own state is replaced or kept as a whole.
+    whole = {key: owner[0] for key, owner in present.items() if _is_own_state(owner)}
+    settled = set(whole.values())
     wanted = []
     for key, owner in incoming.items():
         if owner is None:
-            if key not in present and (duplicate or key in _SHARED_STATE_KEYS):
+            unscoped = key.startswith(_UNSCOPED_PLUGIN_PREFIX)
+            if key not in present and (duplicate or not unscoped):
                 wanted.append(key)
-        elif owner[0] in names or owner[0] not in settled:
+            continue
+        name, before, after = owner
+        target = renamed(name, renames)
+        held = (
+            target in settled
+            if _is_own_state(owner)
+            else f"{before}{target}{after}" in present
+        )
+        if name in names or not held:
             wanted.append(key)
-    rows = []
+    rows = {}
     for key, value in read_values(src.state, wanted, what="agent state"):
-        owner = incoming[key]
-        if owner is not None:
-            ids = event_ids.get(owner[0]) or EventIdMap()
-            value = remap_state(owner[1], value, ids)
-        rows.append((key, value))
+        if (owner := incoming[key]) is not None:
+            name, before, after = owner
+            target = renamed(name, renames)
+            key = f"{before}{target}{after}"
+            if not before:
+                ids = event_ids.get(name) or EventIdMap()
+                value = remap_state(after[1:], value, ids)
+            if target != name and after == ":triggers" and isinstance(value, list):
+                value = [retarget_trigger(item, name, target) for item in value]
+        rows[key] = value
     if rows:
-        dst.state.put_many(rows)
-    for key, owner in present.items():
-        if owner is not None and owner[0] in names and key not in incoming:
+        dst.state.put_many(list(rows.items()))
+    kept = {
+        f"{owner[1]}{renamed(owner[0], renames)}{owner[2]}"
+        for owner in incoming.values()
+        if owner is not None
+    }
+    for key, name in whole.items():
+        if name in replaced and key not in kept:
             dst.state.delete(key)
 
 
 def _copy_conversations(
     src: SessionStore,
     dst: SessionStore,
+    renames: Mapping[str, str],
     names: list[str],
     event_ids: dict[str, EventIdMap],
 ) -> None:
     present = set(map(key_text, scan_keys(dst.conversation)))
+    hidden = src.joined.hidden_names()
     for key in map(key_text, scan_keys(src.conversation)):
-        if key in names or key not in present:
+        target = renamed(key, renames)
+        if key not in hidden and (key in names or target not in present):
             ids = event_ids.get(key) or EventIdMap()
-            dst.conversation[key] = remap_messages(src.conversation[key], ids)
+            dst.conversation[target] = remap_messages(src.conversation[key], ids)
 
 
 def _message_identity(row: Any) -> str:
@@ -272,37 +359,44 @@ class ChannelCopy:
             self.dst.meta[RENAMES_KEY] = merged
 
 
-def _warm_subagents(src: SessionStore, dst: SessionStore) -> Iterator[None]:
+def _warm_subagents(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str]
+) -> Iterator[None]:
     """Copy the runs whose number ``dst`` does not use."""
     taken = {(r["parent"], r["name"], r["run"]) for r in dst.list_subagent_runs()}
     for row in src.list_subagent_runs():
-        if (row["parent"], row["name"], row["run"]) not in taken:
-            run = f"{row['parent']}:{row['name']}:{row['run']}"
-            _copy_run(src, run, dst, run)
+        parent, run = renamed(row["parent"], renames), f"{row['name']}:{row['run']}"
+        if (parent, row["name"], row["run"]) not in taken:
+            _copy_run(src, f"{row['parent']}:{run}", dst, f"{parent}:{run}")
             yield
 
 
-def _copy_subagents(src: SessionStore, dst: SessionStore, names: list[str]) -> None:
+def _copy_subagents(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str], names: list[str]
+) -> None:
     """Copy runs; a run whose number is taken by another run gets the next one."""
     present = {
         (row["parent"], row["name"], row["run"]): row["meta"]
         for row in dst.list_subagent_runs()
     }
-    dst.reserve_subagent_runs(src)
+    dst.reserve_subagent_runs(src, lambda parent: renamed(parent, renames))
     for row in src.list_subagent_runs():
-        parent, name, run = row["parent"], row["name"], row["run"]
-        source = f"{parent}:{name}:{run}"
+        name, run, live = row["name"], row["run"], row["parent"] in names
+        source = f"{row['parent']}:{name}:{run}"
+        parent = renamed(row["parent"], renames)
         held = present.get((parent, name, run))
         if held == row["meta"]:
             continue
         if held is not None and not _same_run(held, row["meta"]):
-            if parent in names:
+            following = dst.next_subagent_run(parent, name)
+            if live:
                 # A live parent addresses its runs by number, so the other moves.
-                moved = f"{parent}:{name}:{dst.next_subagent_run(parent, name)}"
-                _copy_run(dst, source, dst, moved)
+                _copy_run(
+                    dst, f"{parent}:{name}:{run}", dst, f"{parent}:{name}:{following}"
+                )
             else:
-                run = dst.next_subagent_run(parent, name)
-        elif held is not None and parent not in names:
+                run = following
+        elif held is not None and not live:
             continue
         _copy_run(src, source, dst, f"{parent}:{name}:{run}")
 
@@ -342,14 +436,61 @@ def _written_at(record: Any) -> float:
     return float(ts) if isinstance(ts, (int, float)) else 0.0
 
 
-def _copy_rollups(src: SessionStore, dst: SessionStore, names: list[str]) -> None:
-    present = set(scan_keys(dst.turn_rollup))
-    wanted = [
-        key
-        for key in scan_keys(src.turn_rollup)
-        if key not in present or key_text(key).rpartition(":turn:")[0] in names
-    ]
-    copy_rows(src.turn_rollup, dst.turn_rollup, wanted, what="turn rollup")
+def _table_moves(
+    src: SessionStore,
+    dst: SessionStore,
+    renames: Mapping[str, str],
+    names: Iterable[str],
+) -> Iterator[tuple[str, dict[str, tuple[str, str, str]]]]:
+    """Per further table, the rows to copy: key → (new key, agent, its new name)."""
+    hidden = src.joined.hidden_names()
+    agents = _agents(src, [*names, *hidden])
+    for table in _tables.TABLE_NAMES:
+        if table in _RULED_TABLES:
+            continue
+        present = set(map(key_text, scan_keys(getattr(dst, table))))
+        moves = {}
+        for key in map(key_text, scan_keys(getattr(src, table))):
+            name, before, after = _owner(key, agents) or ("", key, "")
+            target = renamed(name, renames)
+            moved = f"{before}{target}{after}"
+            if name not in hidden and (name in names or moved not in present):
+                moves[key] = (moved, name, target)
+        yield table, moves
+
+
+def _move_rows(
+    src: SessionStore,
+    dst: SessionStore,
+    table: str,
+    moves: Mapping[str, tuple[str, str, str]],
+    keys: list[str],
+) -> None:
+    rows = []
+    for key, value in read_values(getattr(src, table), keys, what=table):
+        moved, name, target = moves[key]
+        if target != name and isinstance(value, dict) and value.get("agent") == name:
+            value = {**value, "agent": target}
+        rows.append((moved, value))
+    write_rows(getattr(dst, table), rows, what=table)
+
+
+def _warm_tables(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str]
+) -> Iterator[None]:
+    """Copy the rows whose key ``dst`` does not use."""
+    for table, moves in _table_moves(src, dst, renames, ()):
+        keys = list(moves)
+        for start in range(0, len(keys), READ_CHUNK):
+            _move_rows(src, dst, table, moves, keys[start : start + READ_CHUNK])
+            yield
+
+
+def _copy_tables(
+    src: SessionStore, dst: SessionStore, renames: Mapping[str, str], names: list[str]
+) -> None:
+    for table, moves in _table_moves(src, dst, renames, names):
+        _move_rows(src, dst, table, moves, list(moves))
 
 
 class ArtifactCopy:

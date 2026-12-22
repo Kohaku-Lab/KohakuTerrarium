@@ -20,14 +20,13 @@ from kohakuterrarium.studio.sessions import summary as _summary
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.sessions.module_defaults import initialize_modules
 from kohakuterrarium.studio.sessions.find import (
-    apply_creature_name,
-    apply_creature_name as _apply_creature_name,  # noqa: F401 — legacy alias
     find_creature,  # noqa: F401 — re-export for external callers
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     persist_session_name,
     rename_creature,
+    show_creature_as,
 )
 from kohakuterrarium.studio.sessions.registry import (  # noqa: F401 — re-exports
     get_session_meta,
@@ -667,8 +666,7 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
 
 def rename_session(service: "TerrariumService", session_id: str, name: str) -> Session:
     """Update the display name of a session. When the session has a
-    single creature, the creature is renamed too so the rail label
-    and the agent's identity stay in sync.
+    single creature, the creature is shown under it too.
 
     Lab-host path: the session lives on a worker, so we cannot reach
     in and mutate the live ``Creature``.  We update the host-side
@@ -692,7 +690,7 @@ def rename_session(service: "TerrariumService", session_id: str, name: str) -> S
                     creature = engine.get_creature(cid)
                 except KeyError:
                     continue
-                apply_creature_name(creature, name)
+                show_creature_as(engine, creature, name)
                 break
         persist_session_name(service, session_id, name)
         return _build_session_handle(engine, session_id, meta_registry)

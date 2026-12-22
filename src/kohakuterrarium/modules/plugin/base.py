@@ -18,6 +18,7 @@ from kohakuterrarium.modules.plugin.option_validation import (
 from kohakuterrarium.plugins_context import (
     spawn_child_agent as _default_spawn_child_agent_helper,
 )
+from kohakuterrarium.session.store.records.plugin_state import PLUGIN_STATE_PREFIX
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -33,7 +34,6 @@ if TYPE_CHECKING:
 
 
 logger = get_logger(__name__)
-_CREATURE_PLUGIN_STATE_PREFIX = "plugin-state:"
 
 
 class PluginBlockError(Exception):
@@ -70,11 +70,6 @@ class ToolVisibility:
         if name in self.hidden_tools:
             return False
         return self.allowed_tools is None or name in self.allowed_tools
-
-
-def plugin_state_prefix(agent_name: str) -> str:
-    """Return the persisted key prefix for one creature's plugin state."""
-    return f"{_CREATURE_PLUGIN_STATE_PREFIX}[{json.dumps(agent_name)},"
 
 
 class PluginContext:
@@ -251,7 +246,7 @@ class PluginContext:
         identity = json.dumps(
             [self.agent_name, self._plugin_name, key], separators=(",", ":")
         )
-        return f"{_CREATURE_PLUGIN_STATE_PREFIX}{identity}"
+        return f"{PLUGIN_STATE_PREFIX}{identity}"
 
     @property
     def _saved_state(self) -> Any:

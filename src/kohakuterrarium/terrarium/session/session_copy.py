@@ -1,6 +1,6 @@
 """One session store's whole content copied into another store."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session.event_copy import EventCopy
@@ -13,13 +13,20 @@ class SessionCopy:
 
     :meth:`warm` copies ahead in small pieces from a worker thread.
     :meth:`finish` runs with no writer active and adds what is missing.
+    Rows of a record key in ``renames`` are written under the new one.
     """
 
-    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
+    def __init__(
+        self,
+        src: SessionStore,
+        dst: SessionStore,
+        renames: Mapping[str, str] | None = None,
+    ) -> None:
         self.src = src
         self.dst = dst
-        self.events = EventCopy(src, dst)
-        self.records = RecordCopy(src, dst)
+        self.renames = dict(renames or {})
+        self.events = EventCopy(src, dst, self.renames)
+        self.records = RecordCopy(src, dst, self.renames)
 
     def warm(self) -> Iterator[None]:
         """Yield after each bounded piece until little is left to copy."""
@@ -34,7 +41,7 @@ class SessionCopy:
     def finish(
         self, live: Iterable[str], *, duplicate: bool = False
     ) -> dict[str, EventIdMap]:
-        """Complete the copy (blocking); return the new ids per namespace."""
+        """Complete the copy (blocking); return the new ids per ``src`` namespace."""
         for store in (self.src, self.dst):
             store.submit(lambda: None).result()
         self.events.run()

@@ -1,8 +1,7 @@
 """List or switch the live response branch within the current session."""
 
-import asyncio
-
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -13,11 +12,7 @@ from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     collect_user_groups,
     dedupe_adjacent_duplicate_events,
-    replay_conversation,
 )
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 
 def _format_listing(meta: dict[int, dict], user_groups: dict[int, dict]) -> str:
@@ -70,8 +65,8 @@ class BranchCommand(BaseUserCommand):
         if not agent or agent.session_store is None:
             return UserCommandResult(error="No agent / session store in context.")
         store = agent.session_store
-        events, meta, user_groups = await store.run(
-            _load_branch_history, store, agent.config.name
+        meta, user_groups, recorded = await store.run(
+            _load_branch_history, store, agent.config.name, selected_branch_view(agent)
         )
 
         tokens = (args or "").split()
@@ -79,12 +74,7 @@ class BranchCommand(BaseUserCommand):
             return UserCommandResult(output=_format_listing(meta, user_groups))
 
         if tokens[0] == "latest":
-            # An empty branch view makes replay select each turn's latest branch.
-            conversation, count = await asyncio.to_thread(
-                _replay_conversation, events, None, _conversation_class(agent)
-            )
-            agent._branch_view = {}
-            agent.controller.conversation = conversation
+            count = await agent.select_branch()
             return UserCommandResult(
                 output=f"Switched every turn back to its latest branch ({count} messages)."
             )
@@ -99,27 +89,18 @@ class BranchCommand(BaseUserCommand):
         except ValueError:
             return UserCommandResult(error="turn_index and branch_id must be integers.")
 
-        info = meta.get(turn_index)
-        if not info:
+        branches = recorded.get(turn_index)
+        if not branches:
             return UserCommandResult(error=f"Turn {turn_index} has no recorded events.")
-        if branch_id not in info["branches"]:
+        if branch_id not in branches:
             return UserCommandResult(
                 error=(
                     f"Turn {turn_index} has no branch {branch_id}. "
-                    f"Available: {info['branches']}"
+                    f"Available: {sorted(branches)}"
                 )
             )
 
-        # The persisted view and rebuilt conversation must agree so subsequent
-        # turns use the selected history.
-        view = dict(getattr(agent, "_branch_view", {}) or {})
-        view[turn_index] = branch_id
-
-        conversation, count = await asyncio.to_thread(
-            _replay_conversation, events, view, _conversation_class(agent)
-        )
-        agent._branch_view = view
-        agent.controller.conversation = conversation
+        count = await agent.select_branch(turn_index, branch_id)
         return UserCommandResult(
             output=(
                 f"Switched turn {turn_index} → branch {branch_id} "
@@ -128,34 +109,18 @@ class BranchCommand(BaseUserCommand):
         )
 
 
-def _conversation_class(agent):
-    return agent.controller.conversation.__class__
-
-
-def _load_branch_history(store, agent_name: str) -> tuple[list[dict], dict, dict]:
-    """Read an agent's events with their branch and user-edit summaries."""
+def _load_branch_history(
+    store, agent_name: str, view: dict[int, int]
+) -> tuple[dict, dict, dict[int, set[int]]]:
+    """Summarize branches and user edits under ``view``, and all recorded branches."""
     events = dedupe_adjacent_duplicate_events(store.get_events(agent_name))
-    return events, collect_branch_metadata(events), collect_user_groups(events)
-
-
-def _replay_conversation(events: list[dict], view: dict | None, conv_cls):
-    """Rebuild the conversation selected by ``view`` and count its messages."""
-    replayed = replay_conversation(events, branch_view=view, include_metadata=True)
-    return _rebuild_conv(replayed, conv_cls), len(replayed)
-
-
-def _rebuild_conv(messages: list[dict], conv_cls):
-    """Rebuild a conversation instance from replayed message dictionaries."""
-    conv = conv_cls()
-    for msg in messages:
-        kwargs = {}
-        if msg.get("tool_calls"):
-            kwargs["tool_calls"] = msg["tool_calls"]
-        if msg.get("tool_call_id"):
-            kwargs["tool_call_id"] = msg["tool_call_id"]
-        if msg.get("name"):
-            kwargs["name"] = msg["name"]
-        if msg.get("metadata"):
-            kwargs["metadata"] = msg["metadata"]
-        conv.append(msg.get("role", "user"), msg.get("content", ""), **kwargs)
-    return conv
+    recorded: dict[int, set[int]] = {}
+    for event in events:
+        turn, branch = event.get("turn_index"), event.get("branch_id")
+        if isinstance(turn, int) and isinstance(branch, int) and min(turn, branch) > 0:
+            recorded.setdefault(turn, set()).add(branch)
+    return (
+        collect_branch_metadata(events, branch_view=view),
+        collect_user_groups(events, branch_view=view),
+        recorded,
+    )

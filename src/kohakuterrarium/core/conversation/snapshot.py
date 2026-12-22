@@ -135,18 +135,37 @@ def _prefix(
     )
 
 
+def _turn_openers(events: list[dict]) -> list[dict]:
+    """Every user message, plus the first event of each branch without one."""
+    seen = {
+        (event.get("turn_index"), event.get("branch_id"))
+        for event in events
+        if event.get("type") == "user_message"
+    }
+    openers = []
+    for event in events:
+        pair = (event.get("turn_index"), event.get("branch_id"))
+        if event.get("type") == "user_message" or pair not in seen:
+            openers.append(event)
+        seen.add(pair)
+    return openers
+
+
 def _boundary_turn(
     record: dict, events: list[dict], selected: dict[int, int], before_turn: int | None
 ) -> int | None:
+    """The last turn a context clear covers, when the view continues past it."""
     cutoff = record.get("context_cutoff_event_id", 0)
     path = dict(record["path"])
-    prior = [
+    openers = _turn_openers(events)
+    covered = [
         event
-        for event in events
-        if event.get("type") == "user_message"
-        and event.get("event_id", 0) <= cutoff
-        and path.get(event.get("turn_index")) == event.get("branch_id")
+        for event in openers
+        if event.get("event_id", 0) <= cutoff
+        and event.get("turn_index") in path
+        and path[event["turn_index"]] == event.get("branch_id")
     ]
+    prior = [e for e in covered if e.get("type") == "user_message"] or covered
     if (
         not cutoff
         or not prior
@@ -157,10 +176,10 @@ def _boundary_turn(
         return None
     targets = [
         event
-        for event in events
-        if event.get("type") == "user_message"
-        and selected.get(event.get("turn_index")) == event.get("branch_id")
-        and (before_turn is None or event.get("turn_index") == before_turn)
+        for event in openers
+        if event.get("turn_index") in selected
+        and selected[event["turn_index"]] == event.get("branch_id")
+        and (before_turn is None or event["turn_index"] == before_turn)
     ]
     if not (before_turn is None and path == selected) and not any(
         event.get("event_id", 0) > cutoff for event in targets
@@ -371,6 +390,98 @@ def _repair_checkpoint_results(
             delivered.update((job, provider_id))
 
 
+# Events that put model-visible content of a turn into its replay.
+_CONTENT_EVENTS = frozenset(
+    {
+        "text_chunk",
+        "text",
+        "assistant_reasoning",
+        "assistant_tool_calls",
+        "assistant_message",
+        "assistant_image",
+        "user_message",
+        "tool_call",
+    }
+)
+_REWRITE_EVENTS = frozenset({"compact_complete", "compact_replace", "context_cleared"})
+
+
+def _job(event: dict) -> str:
+    return str(event.get("call_id") or event.get("job_id") or "")
+
+
+def _call_ids(message: dict) -> list[str]:
+    return [str(call.get("id") or "") for call in message.get("tool_calls") or []]
+
+
+def _reopen_round(
+    messages: list[dict], events: list[dict], watermark: int
+) -> list[dict] | None:
+    """Cut a checkpoint saved mid-turn before its last model round.
+
+    ``events`` are the live events of that turn. Returns those to replay after
+    the cut, or None when the log does not show where the round begins.
+    """
+    starts = [
+        event["event_id"]
+        for event in events
+        if event.get("type") == "assistant_round_start"
+        and event["event_id"] <= watermark
+    ]
+    if not starts:
+        opening = _CONTENT_EVENTS - {"user_message"} | {"assistant_round_start"}
+        first = next((e for e in events if e.get("type") in opening), None)
+        if first is not None and first["type"] != "assistant_round_start":
+            return None
+        return [event for event in events if event["event_id"] > watermark]
+    start = starts[-1]
+    ended = next(
+        (
+            event
+            for event in events
+            if event.get("type") == "assistant_message"
+            and event.get("round_start_event_id") == start
+        ),
+        None,
+    )
+    if ended is not None:
+        reply = ended.get("message") or {}
+        calls, content = _call_ids(reply), reply.get("content")
+    else:
+        content = None
+        calls = [
+            str(event.get("tool_call_id") or event.get("call_id") or "")
+            for event in events
+            if event.get("type") == "tool_call" and event["event_id"] > start
+        ]
+    finished = ended is not None and ended["event_id"] <= watermark
+    last = next(
+        (
+            index
+            for index in range(len(messages) - 1, 0, -1)
+            if messages[index].get("role") == "assistant"
+        ),
+        0,
+    )
+    held = _call_ids(messages[last]) == calls and (
+        bool(calls) or (messages[last].get("content") or "") == (content or "")
+    )
+    # Only a round's own reply can end a checkpoint taken before the round did.
+    if last and held and (finished or last == len(messages) - 1):
+        del messages[last:]
+    elif finished:
+        # The summary already stands for the round.
+        start = watermark + 1
+    return [
+        event
+        for event in events
+        if event["event_id"] > watermark
+        or event["event_id"] >= start
+        and not str(event.get("type")).startswith("compact_")
+        and event.get("type") not in _REWRITE_EVENTS | {"system_prompt_set"}
+    ]
+
+
 def prepare_snapshot(
     store: Any,
     namespace: str,
@@ -468,35 +579,44 @@ def prepare_snapshot(
                 and event["turn_index"] > last_turn
                 and (before_turn is None or event["turn_index"] < before_turn)
             ]
-        if any(
-            event.get("event_id", 0) > record["watermark"]
-            and event.get("event_id") in live_ids
-            and event.get("type")
-            in {
-                "text_chunk",
-                "text",
-                "assistant_reasoning",
-                "assistant_tool_calls",
-                "assistant_message",
-                "assistant_image",
-                "user_message",
-                "tool_call",
-                "compact_complete",
-                "compact_replace",
-                "context_cleared",
-            }
-            and event.get("turn_index", last_turn) <= last_turn
+        late_turns = {
+            event.get("turn_index", last_turn)
             for event in events
-        ):
-            continue
+            if event.get("event_id", 0) > record["watermark"]
+            and event.get("event_id") in live_ids
+            and event.get("type") in _CONTENT_EVENTS | _REWRITE_EVENTS
+            and event.get("turn_index", last_turn) <= last_turn
+        }
+        if late_turns:
+            # The checkpoint was saved mid-turn: its last turn went on after it.
+            if late_turns != {last_turn} or before_turn is not None:
+                continue
+            if not intact_lineage:
+                continue
+            reopened = _reopen_round(
+                messages,
+                [
+                    event
+                    for event in events
+                    if event.get("event_id") in live_ids
+                    and event.get("turn_index") == last_turn
+                ],
+                record["watermark"],
+            )
+            if reopened is None:
+                continue
+            replayed = {event["event_id"] for event in [*tail, *reopened]}
+            tail = [event for event in events if event.get("event_id") in replayed]
+            jobs = {_job(e) for e in reopened if e.get("type") == "tool_call"}
+            if any(
+                event.get("type") == "tool_result"
+                and _job(event) in jobs
+                and event.get("event_id") not in replayed
+                for event in events
+            ):
+                continue
         if any(
-            event.get("type")
-            in {
-                "compact_complete",
-                "compact_replace",
-                "context_cleared",
-                "system_prompt_set",
-            }
+            event.get("type") in _REWRITE_EVENTS | {"system_prompt_set"}
             for event in tail
         ):
             continue

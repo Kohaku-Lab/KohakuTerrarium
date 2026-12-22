@@ -12,7 +12,10 @@ from functools import partial
 from types import EllipsisType, SimpleNamespace
 from typing import Any, NamedTuple
 
-from kohakuterrarium.core.compact.splice import is_real_user_message
+from kohakuterrarium.core.compact.splice import (
+    is_real_user_message,
+    latest_user_index,
+)
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
@@ -380,7 +383,10 @@ def live_turn_window(
     keep_count: int,
 ) -> int:
     """Count retained user turns, including a reattached partial turn."""
-    if boundary <= preferred_boundary:
+    if (
+        boundary <= preferred_boundary
+        and (latest_user_index(messages) or 0) >= boundary
+    ):
         return keep_count
     retained = sum(1 for msg in messages[boundary:] if is_real_user_message(msg))
     return retained + int(

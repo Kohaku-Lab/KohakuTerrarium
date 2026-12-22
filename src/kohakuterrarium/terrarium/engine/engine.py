@@ -42,6 +42,7 @@ from kohakuterrarium.terrarium.creature.host import (
     CreatureBuildInput,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
@@ -131,6 +132,8 @@ class Terrarium:
         self._session_stores: dict[str, "SessionStore"] = {}
         # Held from planning a graph merge or split until it is applied.
         self._topology_lock = asyncio.Lock()
+        # Graphs of the merge being prepared: their record keys stay distinct.
+        self._merging_graphs: tuple[str, ...] = ()
         # Session copies made ahead for the change being applied.
         self._prepared_copies: PreparedCopies | None = None
         # Closers of the stores a merge or split replaced.
@@ -943,7 +946,9 @@ class Terrarium:
                 store = previous
             else:
                 # Prepare the candidate before disturbing the live writer.
-                names = [c.name for c in self._creatures.values() if c.graph_id == gid]
+                names = [
+                    record_key(c) for c in self._creatures.values() if c.graph_id == gid
+                ]
                 present = gid in self._topology.graphs
                 store = await open_owned_store(
                     _autosession.mint_store, self, gid, path=store, agents=names

@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.tui.input import TUIInput
 from kohakuterrarium.builtins.tui.output import TUIOutput
 from kohakuterrarium.builtins.tui.session import TUISession
+from kohakuterrarium.core.conversation.continuation import selected_history
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
@@ -270,7 +271,9 @@ async def run_engine_with_tui(
             continue
         creature.agent._pending_resume_events = None
         try:
-            await creature.agent.output_router.default_output.on_resume(history)
+            await creature.agent.output_router.default_output.on_resume(
+                selected_history(creature.agent, history)
+            )
         except Exception as exc:
             logger.warning("TUI session replay failed", error=str(exc), exc_info=True)
     # Wire ESC → interrupt AFTER tui.start() creates the AgentTUI.

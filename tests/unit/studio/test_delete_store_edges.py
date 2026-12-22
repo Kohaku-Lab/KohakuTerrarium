@@ -7,6 +7,7 @@ raises. Lines that require a production hash-race or a magic empty
 ``last_exc`` after a PermissionError loop are named in the closest docstring.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ import pytest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import store as store_mod
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.utils.drive_migration_lock import drive_migration_guard
 
 
 def _closed_store(tmp_path, name: str = "alice") -> Path:
@@ -116,6 +118,30 @@ class TestUnlinkRetrySeam:
             store_mod._unlink_with_retry(path, attempts=5, base_delay=0.0)
         assert attempts["n"] == 5
         assert path.exists()
+
+
+class TestDeleteVersionedFamily:
+    def test_removes_data_and_keeps_only_first_level_locks(self, tmp_path, monkeypatch):
+        bare = _closed_store(tmp_path)
+        versioned = bare.with_name(f"{bare.name}.v3")
+        shutil.copyfile(bare, versioned)
+        SessionStore(str(versioned), writer_lock=True).close(update_status=False)
+        drives = versioned.with_name(f"{versioned.name}.drives")
+        drives.write_bytes(b"drives")
+        with drive_migration_guard(versioned):
+            pass
+        monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
+
+        deleted = store_mod.delete_session_files("alice")
+
+        assert {bare, versioned, drives} <= set(deleted)
+        assert {f.name for f in tmp_path.glob("alice*")} == {
+            "alice.kohakutr.lock",
+            "alice.kohakutr.drives.migrate-lock",
+            "alice.kohakutr.v3.lock",
+            "alice.kohakutr.v3.drives.migrate-lock",
+        }
+        assert store_mod.delete_session_files("alice") == []
 
 
 class TestDiskUsageListingErrors:

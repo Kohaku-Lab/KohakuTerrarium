@@ -17,8 +17,9 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.session import Session
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key, rename_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
-from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 class _SlowSummary(ScriptedLLM):
@@ -36,11 +37,27 @@ class _SlowSummary(ScriptedLLM):
             yield chunk
 
 
+class _PausedReply(ScriptedLLM):
+    """Stop inside the second reply until the test releases it."""
+
+    def __init__(self, first):
+        super().__init__([first, "a reply streamed across the merge"])
+        self.release = asyncio.Event()
+
+    async def chat(self, *args, **kwargs):
+        second = self.call_count == 1
+        async for chunk in super().chat(*args, **kwargs):
+            yield chunk
+            if second:
+                await self.release.wait()
+
+
 class _Reviewer:
     config = SimpleNamespace(name="reviewer")
 
 
 async def _member(engine, tmp_path, name, script):
+    llm = ScriptedLLM(script) if isinstance(script, list) else script
     config = build_agent_config(
         {
             "name": name,
@@ -53,7 +70,7 @@ async def _member(engine, tmp_path, name, script):
         tmp_path,
     )
     return await engine.add_creature(
-        config, start=True, io="headless", pwd=tmp_path, llm=ScriptedLLM(script)
+        config, start=True, io="headless", pwd=tmp_path, llm=llm
     )
 
 
@@ -87,8 +104,8 @@ async def engine(tmp_path):
 
 async def test_round_open_during_a_merge_ends_in_the_merged_store(engine, tmp_path):
     alice = await _member(engine, tmp_path, "alice", ["alice one"])
-    slow = ScriptEntry("a reply streamed across the merge", delay_per_chunk=0.05)
-    bob = await _member(engine, tmp_path, "bob", ["bob one", slow])
+    paused = _PausedReply("bob one")
+    bob = await _member(engine, tmp_path, "bob", paused)
     await alice.run("hello alice", timeout=5)
     await bob.run("hello bob", timeout=5)
     retired = bob.agent.session_store
@@ -99,6 +116,7 @@ async def test_round_open_during_a_merge_ends_in_the_merged_store(engine, tmp_pa
     await engine.connect(alice, bob, channel="team")
     merged = bob.agent.session_store
     assert merged is not retired
+    paused.release.set()
     await turn
 
     types = _types(merged, "bob")
@@ -207,3 +225,52 @@ async def test_agent_attached_to_a_moving_host_keeps_recording(engine, tmp_path)
         "before",
         "after",
     ]
+
+
+async def test_what_is_open_follows_a_creature_whose_record_key_changes(
+    engine, tmp_path
+):
+    lead = await _member(engine, tmp_path, "alice", ["lead one"])
+    rename_creature(engine, lead, "lead")
+    paused = _PausedReply("alice one")
+    alice = await _member(engine, tmp_path, "alice", paused)
+    await lead.run("hello lead", timeout=5)
+    await alice.run("hello alice", timeout=5)
+    old = alice.agent.session_store
+    reviewers = []
+    for host in (lead, alice):
+        reviewer = _Reviewer()
+        attach_agent_to_session(
+            reviewer, Session(host.agent.session_store, agent=host.agent), "reviewer"
+        )
+        reviewers.append(reviewer._wave_f_attach_state["output"])
+        reviewers[-1]._record("note", {"content": f"{host.name} before"})
+    alice.agent._context_cutoff_event_id = old.max_event_id("alice")
+
+    turn = asyncio.create_task(alice.run("second", timeout=10))
+    while not alice.agent._session_output.open_text():
+        await asyncio.sleep(0.01)
+    await engine.connect(lead, alice, channel="team")
+    paused.release.set()
+    await turn
+    for host, output in zip((lead, alice), reviewers):
+        output._record("note", {"content": f"{host.name} after"})
+        await output.drain()
+
+    merged, key = alice.agent.session_store, record_key(alice)
+    assert (record_key(lead), key) == ("alice", alice.creature_id)
+    events = merged.get_events(key)
+    [_, started] = [e for e in events if e["type"] == "assistant_round_start"]
+    [_, finished] = [e for e in events if e["type"] == "assistant_message"]
+    assert finished["round_start_event_id"] == started["event_id"]
+    assert _raw(merged, key) == _live(alice)
+    assert _raw(merged, "alice") == _live(lead)
+    cutoff = alice.agent._context_cutoff_event_id
+    after = [e for e in events if e["event_id"] > cutoff]
+    assert [e["content"] for e in after if e["type"] == "user_message"] == ["second"]
+    for name, host in (("alice", lead), (key, alice)):
+        noted = merged.get_events(f"{name}:attached:reviewer:0")
+        assert [e["content"] for e in noted] == [
+            f"{host.name} before",
+            f"{host.name} after",
+        ]

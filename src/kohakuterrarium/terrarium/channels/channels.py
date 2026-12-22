@@ -25,6 +25,7 @@ from kohakuterrarium.core.channel import ChannelRegistry
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     EngineEvent,
@@ -34,6 +35,7 @@ from kohakuterrarium.terrarium.graph.identity_engine import (
     resolve_and_guard_connect,
 )
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
 from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.utils.logging import get_logger
 
@@ -283,13 +285,13 @@ def restore_listen_triggers(creature: Any) -> list[str]:
         return []
     restored = []
     for channel_name in creature.listen_channels:
-        if f"channel_{creature.name}_{channel_name}" in manager._triggers:
+        if f"channel_{record_key(creature)}_{channel_name}" in manager._triggers:
             continue
         if registry.get(channel_name) is None:
             continue
         inject_channel_trigger(
             agent,
-            subscriber_id=creature.name,
+            subscriber_id=record_key(creature),
             channel_name=channel_name,
             registry=registry,
             ignore_sender=creature.name,
@@ -465,6 +467,7 @@ def _connect(
         # the kept env, then drop the env entry for the orphan graph.
         keep_gid = delta.new_graph_ids[0]
         drop_gids = [g for g in delta.old_graph_ids if g != keep_gid]
+        renames = _separate_merged_keys(engine, delta)
         for drop_gid in drop_gids:
             _merge_environment_into(engine, keep_gid, drop_gid)
         # Update graph_id on every moved creature.
@@ -473,7 +476,7 @@ def _connect(
             if c is not None:
                 c.graph_id = engine._topology.creature_to_graph.get(cid, c.graph_id)
         # Coordinate session-store side of the merge.
-        _session_coord.apply_merge(engine, delta)
+        _session_coord.apply_merge(engine, delta, renames)
         # Mirror the kind promotion done by ``ensure_same_graph`` so
         # the rail's listing-by-kind doesn't flicker after a
         # channel-based connect either.
@@ -498,11 +501,11 @@ def _connect(
     # False``). Net effect: the channel ends up with zero subscribers
     # and the worker never receives sends. Skip the redundant inject.
     if delta.kind == "merge":
-        trigger_id = f"channel_{receiver_creature.name}_{channel_name}"
+        trigger_id = f"channel_{record_key(receiver_creature)}_{channel_name}"
     else:
         trigger_id = inject_channel_trigger(
             receiver_creature.agent,
-            subscriber_id=receiver_creature.name,
+            subscriber_id=record_key(receiver_creature),
             channel_name=channel_name,
             registry=env.shared_channels,
             ignore_sender=receiver_creature.name,
@@ -561,6 +564,7 @@ async def ensure_same_graph(
             return engine._topology.creature_to_graph[sid]
         keep_gid = delta.new_graph_ids[0]
         drop_gids = [g for g in delta.old_graph_ids if g != keep_gid]
+        renames = _separate_merged_keys(engine, delta)
         for drop_gid in drop_gids:
             _merge_environment_into(engine, keep_gid, drop_gid)
         for cid in delta.affected_creatures:
@@ -569,7 +573,7 @@ async def ensure_same_graph(
                 creature.graph_id = engine._topology.creature_to_graph.get(
                     cid, creature.graph_id
                 )
-        _session_coord.apply_merge(engine, delta)
+        _session_coord.apply_merge(engine, delta, renames)
     checkpoint = getattr(engine, "checkpoint_graph", None)
     if checkpoint is not None:
         await checkpoint(keep_gid)
@@ -669,6 +673,22 @@ def _promote_session_kind_after_merge(session_id: str) -> None:
             )
 
 
+def _separate_merged_keys(engine: "Terrarium", delta: Any) -> KeyChanges:
+    """Re-key merged creatures that share a record key, dropping their old triggers.
+
+    :func:`_merge_environment_into` installs the triggers under the new keys.
+    """
+    renames = _session_coord.separate_merged_keys(engine, delta)
+    for changed in renames.values():
+        for key, creature_id in changed.items():
+            creature = engine._creatures.get(creature_id)
+            for channel_name in creature.listen_channels if creature else ():
+                remove_channel_trigger(
+                    creature.agent, subscriber_id=key, channel_name=channel_name
+                )
+    return renames
+
+
 def _merge_environment_into(engine: "Terrarium", keep_gid: str, drop_gid: str) -> None:
     """Union the dropped graph's environment into the surviving one.
 
@@ -719,12 +739,12 @@ def _merge_environment_into(engine: "Terrarium", keep_gid: str, drop_gid: str) -
             # inject a fresh one pointing at keep_env.
             remove_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=ch_name,
             )
             inject_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=ch_name,
                 registry=keep_env.shared_channels,
                 ignore_sender=creature.name,

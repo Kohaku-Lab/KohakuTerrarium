@@ -22,6 +22,7 @@ from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-ex
     _coerce_path,
     _path_matches,
     index_parent_paths,
+    recorded_branch_path,
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
@@ -75,6 +76,25 @@ def resolve_selected_branches(
                 continue
         selected[ti] = max(bi for _, bi in candidates)
     return selected
+
+
+def resolve_live_path(
+    events: Iterable[dict[str, Any]], branch_view: dict[int, int] | None
+) -> dict[int, int]:
+    """Validate a branch view and return the live path that resume restores for it.
+
+    Unlike :func:`resolve_branch_view_strict`, the path keeps compatible turns
+    without a user message, such as a background turn that ends the history.
+    """
+    events_list = list(events)
+    named = resolve_branch_view_strict(events_list, branch_view)
+    last_named = max(branch_view or {}, default=0)
+    selected = resolve_selected_branches(
+        events_list,
+        index_parent_paths(events_list),
+        {t: b for t, b in named.items() if t <= last_named},
+    )
+    return {t: b for t, b in selected.items() if t > 0 and b > 0}
 
 
 def project_branch_metadata(

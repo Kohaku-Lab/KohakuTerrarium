@@ -9,25 +9,32 @@ from kohakuterrarium.terrarium.session.event_ids import EventIdMap, remap_refere
 
 
 def hand_off_agent(
-    agent: Any, store: SessionStore | None, event_ids: dict[str, EventIdMap]
+    agent: Any,
+    store: SessionStore | None,
+    event_ids: dict[str, EventIdMap],
+    *,
+    previous_key: str | None = None,
 ) -> None:
     """Attach ``agent`` to ``store``, where its recorded events have new ids.
 
     What the running turn refers to by event id, and every round, sub-agent run
     and attached agent it has open, continue in ``store``. The previous sink
     must have been flushed. Without a ``store`` the agent stops recording.
+    ``previous_key`` is the agent's record key in the store it leaves, whose
+    namespaces ``event_ids`` is keyed by; by default the current one.
     """
     previous = getattr(agent, "session_store", None)
     name = getattr(getattr(agent, "config", None), "name", "")
     if store is None:
         _rebind_running_subagents(agent, None)
     elif previous is not None and previous is not store:
-        ids = event_ids.get(name) or EventIdMap()
+        old_name = previous_key or name
+        ids = event_ids.get(old_name) or EventIdMap()
         _remap_live_references(agent, ids)
         output = getattr(agent, "_session_output", None)
         if output is not None:
             output.rebind(store, ids.exact)
-        rebind_attached_agents(previous, store, name, event_ids)
+        rebind_attached_agents(previous, store, old_name, name, event_ids)
         _rebind_running_subagents(agent, store)
     if store is not None and previous is not None:
         stage_live_compact_state(agent, store, name)
@@ -40,6 +47,7 @@ def _rebind_running_subagents(agent: Any, store: SessionStore | None) -> None:
         subagent = getattr(job, "subagent", None)
         if getattr(subagent, "_session_store", None) is not None:
             subagent._session_store = store
+            subagent._parent_name = manager._parent_name
 
 
 def _remap_live_references(agent: Any, ids: EventIdMap) -> None:

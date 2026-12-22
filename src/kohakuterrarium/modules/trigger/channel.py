@@ -198,11 +198,10 @@ class ChannelTrigger(BaseTrigger):
         """Return whether sender filters exclude a delivered message."""
         if self.filter_sender and msg.sender != self.filter_sender:
             return True
-        if (
-            self.ignore_sender_id
-            and getattr(msg, "sender_id", None) == self.ignore_sender_id
-        ):
-            return True
+        sender_id = getattr(msg, "sender_id", None)
+        own_ids = {self.ignore_sender_id, self.host_creature_id} - {None, ""}
+        if sender_id and own_ids:
+            return sender_id in own_ids
         if self.ignore_sender and msg.sender == self.ignore_sender:
             return True
         return False

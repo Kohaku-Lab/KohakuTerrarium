@@ -131,7 +131,13 @@ messages. `record_copy.RecordCopy` then copies what a store keeps beside
 its events: agent, plugin and run state, checkpoints and conversations,
 channel messages, sub-agent runs, jobs, turn rollups and artifact files.
 A creature's rows come from the store it was live in; rows of a creature
-that is not live there only fill gaps. `handoff.hand_off_agent` moves the
+that is not live there only fill gaps. New kinds of records need no entry
+here: every `state` key, every row of a further table in
+`lifecycle/tables.TABLE_NAMES` and every file in the artifact folder is
+copied. A key with a record key as one of its `:` parts belongs to that
+creature; any other key or file path fills a gap, so it has to be unique
+across sessions. Only `meta`, which describes the session itself, is copied by
+name. `handoff.hand_off_agent` moves the
 running agent: its open round, compaction, sub-agent runs and attached
 agents continue in the new store under the new ids.
 
@@ -159,6 +165,23 @@ sources plus a `.partial` file; a crash after the rename leaves the sources
 plus a full copy without a session identity. A merge into the kept graph's
 own file adds the other session's rows to it early; a repeated merge
 recognises them instead of adding them again.
+
+Creatures of the two graphs may be recorded under the same name. Before the
+stores are combined, all but one of them get their `creature_id` as record
+name, and their events and state are copied under it. Rows left by a creature
+that is no longer there get a name of their own when they would mix with
+another history. The names are chosen
+before the copy ahead starts and stay reserved until the merge is applied: a
+creature that joins either graph meanwhile gets a key that is free in both.
+
+### Names (`terrarium/creature/naming.py`)
+
+A creature has a stable *record key* (`agent.config.name`) and a displayed
+`name`. Session rows, channel subscriber ids and trigger ids use the record
+key; output wiring made by name resolves to the creature. Renaming a live
+creature changes only the displayed name, which the graph manifest saves as
+`display_name`. The record key and earlier names keep addressing the creature
+until another creature of the graph is called that.
 
 ### Split bookkeeping (`channel_lifecycle.apply_split_bookkeeping`, `session_coord.apply_split`)
 

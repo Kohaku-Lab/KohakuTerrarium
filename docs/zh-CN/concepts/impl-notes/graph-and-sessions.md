@@ -111,6 +111,11 @@ store 为准，其他 store 里的旧副本只补空缺。`handoff.hand_off_agen
 移动运行中的 agent：未结束的回合、压缩、子代理运行与附加的 agent
 都以新 id 在新 store 继续。
 
+新种类的记录不需要在这里登记：`state` 的每个键、`lifecycle/tables.TABLE_NAMES`
+中其他数据表的每一行，以及 artifact 文件夹中的每个文件都会复制。键的某个 `:` 分段
+是记录键时，它属于该 Creature；其他键或文件路径只补上空缺，因此必须在各 session
+之间唯一。只有描述 session 本身的 `meta` 是按名称复制的。
+
 ### 在变更之前先复制（`session/precopy.py`）
 
 一个 session 可能有数十 MB，所以 `topology_change` 会在图变更之前，先在目标
@@ -130,6 +135,20 @@ store 自己的线程上复制：
 第 2 步中途崩溃会留下来源与一个 `.partial` 文件；改名之后崩溃会留下来源与一份
 没有 session 身份的完整副本。合并进保留图自己的文件时，会提早加入另一个 session
 的数据；重复合并时会认出它们，不会再加一次。
+
+两个图的 Creature 可能以同一个名称记录。合并 store 之前，除其中一只外，其余都改用
+自己的 `creature_id` 作为记录名称，事件与状态也复制到该名称之下。已离开的 Creature
+留下的数据若会与另一份历史混在一起，也会得到自己的名称。这些名称在提前
+复制开始前就已选定，并保留到合并完成：期间加入任一图的 Creature 会得到在两个图中
+都未被占用的键。
+
+### 名称（`terrarium/creature/naming.py`）
+
+每只 Creature 有固定的*记录键*（`agent.config.name`）与显示用的 `name`。session
+数据行、频道订阅者 id 与触发器 id 使用记录键；以名称建立的输出接线会解析到
+Creature 本身。为运行中的 Creature 改名只改变显示名称，图 manifest 将它存为
+`display_name`。在图中另一只 Creature 取用该名称之前，记录键与先前的名称仍然指向
+原来的 Creature。
 
 ### 分裂记账（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 

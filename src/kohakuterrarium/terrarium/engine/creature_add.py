@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 
 if TYPE_CHECKING:
@@ -85,6 +86,7 @@ async def add_creature(
                 will_persist=session is not False
                 and (session is not None or engine._session_dir is not None),
             )
+            claim_record_key(engine, creature, graph_id)
         gid = _topo.add_creature(
             engine._topology, creature.creature_id, graph_id=graph_id
         )

@@ -356,7 +356,7 @@ def test_copied_history_stays_compacted_and_checkpointed(tmp_path, shape):
         }
         assert None not in checkpoints.values()
         if shape == "merge in place":
-            sc._merge_into_existing_store(alice, [bob], live, {}, PreparedCopies())
+            sc._merge_into_existing_store(alice, [bob], live, {}, PreparedCopies(), {})
             copies = [alice]
         else:
             merged = sc.merge_session_stores(
@@ -931,7 +931,7 @@ async def test_observers_see_the_members_of_a_new_graph_store(tmp_path):
 
         def observe(graph_id, store):
             members = engine.get_graph(graph_id).creature_ids
-            meta = store.load_meta()
+            meta = store.meta
             seen.append((sorted(members), sorted(meta["agents"]), meta["config_type"]))
 
         observe_session_stores(engine, observe)

@@ -143,6 +143,30 @@ class TestRunEngineWithRichCli:
         assert isinstance(creature.agent.input, CLIInput)
         assert engine.start_calls == [creature.creature_id]
 
+    @pytest.mark.asyncio
+    async def test_resumed_history_shows_the_selected_branch(self, monkeypatch) -> None:
+        creature = _FocusCreature()
+        creature.agent._turn_index, creature.agent._branch_id = 1, 1
+        creature.agent._pending_resume_events = [
+            {"type": "user_message", "event_id": b, "turn_index": 1, "branch_id": b}
+            for b in (1, 2)
+        ]
+        shown: list[dict] = []
+
+        async def _immediate_run(self) -> None:
+            pass
+
+        monkeypatch.setattr(engine_rich_cli.RichCLIApp, "run", _immediate_run)
+        monkeypatch.setattr(
+            engine_rich_cli.RichCLIApp,
+            "replay_session",
+            lambda self, events: shown.extend(events),
+        )
+
+        await run_engine_with_rich_cli(_FakeEngine(creature), creature.creature_id)
+
+        assert [event["branch_id"] for event in shown] == [1]
+
 
 class TestSingleCreatureDriveWiring:
     """R1-31: engine/service/focus must be injected for every engine-backed run.

@@ -115,9 +115,10 @@ class OpenTextSegment:
         self._persist("", after=after)
         self._slot_active = False
 
-    def rebind(self, store: Any) -> None:
-        """Buffer into ``store``, which holds no recovery copy of this segment."""
+    def rebind(self, store: Any, prefix: str) -> None:
+        """Buffer under ``prefix`` in ``store``, which holds no recovery copy yet."""
         self._store = store
+        self._key = f"{prefix}:{_SLOT_SUFFIX}"
         self._slot_active = False
 
     def _reset(self) -> None:

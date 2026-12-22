@@ -18,6 +18,11 @@ def _namespaces(event_keys: Iterable[str]) -> Iterable[str]:
             yield parts[0]
 
 
+def is_agent(namespace: str) -> bool:
+    """Whether ``namespace`` is a standalone agent's own."""
+    return _ATTACHED not in namespace and namespace not in _FRAMEWORK_NAMESPACES
+
+
 def discover_namespaces(event_keys: Iterable[str]) -> list[str]:
     """Return every event namespace, attached and framework ones included."""
     return list(dict.fromkeys(_namespaces(event_keys)))
@@ -29,14 +34,7 @@ def discover_agents(event_keys: Iterable[str]) -> list[str]:
     Framework and attached-agent namespaces are excluded so resume does not
     rebuild them as standalone creatures.
     """
-    seen: dict[str, None] = {}
-    for namespace in _namespaces(event_keys):
-        if namespace in seen:
-            continue
-        if _ATTACHED in namespace or namespace in _FRAMEWORK_NAMESPACES:
-            continue
-        seen[namespace] = None
-    return list(seen)
+    return list(filter(is_agent, discover_namespaces(event_keys)))
 
 
 def discover_attached_agents(event_keys: Iterable[str]) -> list[dict[str, Any]]:

@@ -8,13 +8,16 @@ when it is alone in its session, the session as well.
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.sessions.find import apply_creature_name
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.terrarium.creature.naming import (
+    rename_creature as _rename_live_creature,
+)
 from kohakuterrarium.terrarium.graph.identity import ensure_graph_name_available
+from kohakuterrarium.terrarium.graph.manifest import save_display_name
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
-    from kohakuterrarium.terrarium import TerrariumService
+    from kohakuterrarium.terrarium import Creature, Terrarium, TerrariumService
 
 logger = get_logger(__name__)
 
@@ -33,6 +36,18 @@ def persist_session_name(
         store.meta["name"] = name
     except Exception as exc:  # noqa: BLE001 - the live name still applies
         logger.warning("session name persist failed", error=str(exc))
+
+
+def show_creature_as(engine: "Terrarium", creature: "Creature", name: str) -> None:
+    """Rename a live creature and save the name it is shown under."""
+    _rename_live_creature(engine, creature, name)
+    store = getattr(engine, "_session_stores", {}).get(creature.graph_id)
+    if store is None or getattr(store, "_readonly", False):
+        return
+    try:
+        save_display_name(store, creature.creature_id, name)
+    except Exception as exc:  # noqa: BLE001 - the next checkpoint saves it
+        logger.warning("creature name persist failed", error=str(exc))
 
 
 def rename_creature(service: "TerrariumService", creature_id: str, name: str) -> dict:
@@ -64,7 +79,7 @@ def rename_creature(service: "TerrariumService", creature_id: str, name: str) ->
                 name=name,
                 exclude_id=creature.creature_id,
             )
-        apply_creature_name(creature, name)
+        show_creature_as(engine, creature, name)
         sid = creature.graph_id
         graph = next(
             (g for g in engine.list_graphs() if g.graph_id == sid),

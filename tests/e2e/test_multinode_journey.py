@@ -3280,12 +3280,6 @@ async def _drive_journey(
             has_primary and has_peer,
             f"saved sids={sid_set!r}; primary={primary_sid!r} peer={peer_sid!r}",
         )
-        # Snapshot _cluster_links on the live host service before the
-        # resume — it should be empty after both members were closed
-        # (the link set lives only in memory and the engine graphs are
-        # gone), and the resume must repopulate it.
-        svc = get_service()
-        pre_links = len(getattr(svc, "_cluster_links", set()))
         # POST resume with the full member list — this is the CF-6
         # API surface. Before CF-6 the route ignored ``members`` and
         # only pushed the primary's .kohakutr to ``on_node`` (w1),
@@ -3321,10 +3315,27 @@ async def _drive_journey(
             )
             # Behavior: _cluster_links repopulated post-resume — the
             # cluster is a cluster again, not two singletons. Pre-CF-6
-            # this was always 0 after a close/resume cycle.
-            post_links = len(getattr(svc, "_cluster_links", set()))
+            # this was always 0 after a close/resume cycle. Links of closed
+            # sessions stay in the set, so look for the resumed pair itself.
+            links = get_service()._cluster_links
             bugs.check(
                 "CF-6: _cluster_links repopulated after cluster resume",
-                post_links > pre_links or post_links > 0,
-                f"pre={pre_links} post={post_links}",
+                frozenset((m.get("on_node"), m.get("sid")) for m in cm) in links,
+                f"cluster_members={cm!r} links={links!r}",
+            )
+            # The conversation is back on its worker after two closes and
+            # resumes: the last message alpha got before step 30 is there once.
+            resumed_sid = body["session"]["session_id"]
+            rh = await asyncio.wait_for(
+                host.http.get(
+                    f"/api/sessions/{resumed_sid}/creatures/alpha/history",
+                    params={"stream": "snapshot"},
+                ),
+                timeout=OP_TIMEOUT,
+            )
+            messages = rh.json().get("messages", []) if rh.status_code == 200 else []
+            bugs.check(
+                "CF-6: alpha's conversation survives close and cluster resume",
+                [m.get("content") for m in messages].count("please remove bravo") == 1,
+                f"{rh.status_code} {rh.text[:400]}",
             )

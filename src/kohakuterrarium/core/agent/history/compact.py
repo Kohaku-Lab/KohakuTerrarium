@@ -3,7 +3,6 @@
 Agent compaction helpers for overflow recovery and dedicated LLM selection.
 """
 
-import asyncio
 from dataclasses import dataclass
 from typing import Any
 from weakref import ReferenceType, ref
@@ -18,6 +17,7 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
+from kohakuterrarium.core.compact.window import rescue_overflow
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
@@ -191,25 +191,7 @@ class AgentCompactMixin:
         manager = getattr(self, "compact_manager", None)
         if manager is None:
             return None
-        # An overflowing request carries no usage, so usage-driven auto-compact
-        # never starts; the rescue itself must.
-        if not manager.is_compacting:
-            # Like auto-compact, the rescue honours compact.enabled=false.
-            if not manager.config.enabled or not manager.trigger_compact():
-                return None
-        # When the compactor fell back to the ACTIVE provider, an
-        # overflow inside the summarization call fires this hook from
-        # within the compact task itself — waiting would deadlock on
-        # our own task. Let the emergency drop handle it instead.
-        if getattr(manager, "_compact_task", None) is asyncio.current_task():
-            return None
-        await manager.wait_for_current()
-        controller = getattr(self, "controller", None)
-        if controller is None:
-            return None
-        messages = controller.conversation.to_messages()
-        pins = getattr(controller, "pinned", None)
-        return pins.apply(messages) if pins is not None else messages
+        return await rescue_overflow(manager, getattr(self, "controller", None))
 
     def _build_compact_llm(self, compact_cfg: CompactConfig) -> Any:
         """Build an isolated LLM instance for compaction.

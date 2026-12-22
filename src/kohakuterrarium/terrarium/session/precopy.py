@@ -10,7 +10,7 @@ preparation, so a copy that no longer matches the change is dropped.
 import asyncio
 import copy
 import os
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,6 +29,7 @@ from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
     partial_path,
 )
+from kohakuterrarium.terrarium.session.merge_keys import KeyChanges, clashing_keys
 from kohakuterrarium.terrarium.session.session_copy import SessionCopy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -62,10 +63,9 @@ def same_file(store: SessionStore | None, path: str | Path) -> bool:
 
 @dataclass
 class _Fresh:
-    """A new file holding copies of ``sources``, until a change claims it."""
+    """A new file holding session copies, until a change claims it."""
 
     path: Path
-    sources: list[SessionStore]
     store: SessionStore | None = None
     created: bool = False
 
@@ -78,26 +78,42 @@ class PreparedCopies:
     copies: list[SessionCopy] = field(default_factory=list)
     # Stores the change replaced, closed off the loop afterwards.
     retired: list[Callable[[], None]] = field(default_factory=list)
+    # The record keys the copies write under other names, by source graph.
+    renames: KeyChanges = field(default_factory=dict)
 
-    def claim(self, path: str | Path, sources: list[SessionStore]) -> SessionStore:
+    def claim(
+        self,
+        path: str | Path,
+        sources: list[SessionStore],
+        renames: Mapping[SessionStore, Mapping[str, str]] | None = None,
+    ) -> SessionStore:
         """The store to copy ``sources`` into at ``path``, prepared or new."""
+        wanted = {id(s): dict((renames or {}).get(s, {})) for s in sources}
         for item in self.fresh:
             if item.path != Path(path) or item.store is None:
                 continue
             self.fresh.remove(item)
-            if {id(s) for s in item.sources} == {id(s) for s in sources}:
+            made = {id(c.src): c.renames for c in self.copies if c.dst is item.store}
+            if made == wanted:
                 return item.store
             self.copies = [c for c in self.copies if c.dst is not item.store]
             _discard(item)
             break
         return new_store(path)
 
-    def copy(self, src: SessionStore, dst: SessionStore) -> SessionCopy:
+    def copy(
+        self,
+        src: SessionStore,
+        dst: SessionStore,
+        renames: Mapping[str, str] | None = None,
+    ) -> SessionCopy:
         """The copy of ``src`` into ``dst``, continued or started."""
+        renames = dict(renames or {})
         for prepared in self.copies:
-            if prepared.src is src and prepared.dst is dst:
-                return prepared
-        return SessionCopy(src, dst)
+            if (prepared.src, prepared.dst) == (src, dst):
+                if prepared.renames == renames:
+                    return prepared
+        return SessionCopy(src, dst, renames)
 
     def discard_unclaimed(self) -> None:
         """Close and delete the new files no change took (blocking)."""
@@ -152,6 +168,9 @@ async def topology_change(
         delta = _plan(engine, graph_ids, change)
         try:
             if delta is not None:
+                if delta.kind == "merge":
+                    engine._merging_graphs = tuple(delta.old_graph_ids)
+                    prepared.renames = clashing_keys(engine, delta)
                 await _prepare(engine, delta, prepared)
                 if delta.kind == "split":
                     engine._topology.reserved_graph_ids = delta.new_graph_ids[1:]
@@ -159,6 +178,7 @@ async def topology_change(
             yield
         finally:
             engine._prepared_copies = None
+            engine._merging_graphs = ()
             engine._topology.reserved_graph_ids = []
             engine._retired_stores.extend(prepared.retired)
             if prepared.fresh:
@@ -206,7 +226,9 @@ async def _prepare(
     stores = engine._session_stores
     kept = delta.new_graph_ids[0]
     origins = [kept, *(gid for gid in delta.old_graph_ids if gid != kept)]
-    sources = [stores[gid] for gid in origins if gid in stores]
+    sources = {
+        stores[gid]: prepared.renames.get(gid, {}) for gid in origins if gid in stores
+    }
     if not sources:
         return
     # A merge has one target; a split gives each child its own.
@@ -214,13 +236,13 @@ async def _prepare(
     for gid, path in targets:
         if path is None:
             # Without a session dir a merge keeps the first store, a split copies nothing.
-            into = sources[0] if delta.kind == "merge" else None
+            into = next(iter(sources)) if delta.kind == "merge" else None
         else:
             into = stores.get(gid) if same_file(stores.get(gid), path) else None
         if into is not None:
-            for source in sources:
+            for source, renames in sources.items():
                 if source is not into:
-                    await _warm(engine, prepared, source, into)
+                    await _warm(engine, prepared, source, into, renames)
         elif path is not None:
             await _warm_fresh(engine, prepared, path, sources)
     for made in prepared.copies:
@@ -232,20 +254,23 @@ async def _warm_fresh(
     engine: "Terrarium",
     prepared: PreparedCopies,
     path: Path,
-    sources: list[SessionStore],
+    sources: dict[SessionStore, dict[str, str]],
 ) -> None:
     created = not path.exists() and not artifacts_path(path).exists()
-    item = _Fresh(path, sources, created=created)
+    item = _Fresh(path, created=created)
     prepared.fresh.append(item)
     if not created:
         item.store = await open_owned_store(new_store, path)
-        for source in sources:
-            await _warm(engine, prepared, source, item.store)
+        for source, renames in sources.items():
+            await _warm(engine, prepared, source, item.store, renames)
         return
     partial = partial_path(path)
     await asyncio.to_thread(delete_store_files, partial)
     item.store = await open_owned_store(new_store, partial)
-    copies = [await _warm(engine, prepared, source, item.store) for source in sources]
+    copies = [
+        await _warm(engine, prepared, source, item.store, renames)
+        for source, renames in sources.items()
+    ]
     try:
         item.store = await open_owned_store(_publish, item)
     except OSError:
@@ -264,8 +289,9 @@ async def _warm(
     prepared: PreparedCopies,
     src: SessionStore,
     dst: SessionStore,
+    renames: dict[str, str],
 ) -> SessionCopy:
-    made = await dst.run(SessionCopy, src, dst)
+    made = await dst.run(SessionCopy, src, dst, renames)
     prepared.copies.append(made)
     await _advance(engine, made)
     return made

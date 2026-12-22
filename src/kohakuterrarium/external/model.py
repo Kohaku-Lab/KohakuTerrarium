@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.core.agent.history.selection import persist_model_selection
+from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.errors import (
     ExternalBackendBindingError,
@@ -156,7 +157,7 @@ class ExternalModelMixin:
             metadata={
                 "model": handle.model,
                 "llm_name": handle._llm_identifier,
-                "agent_name": self.config.name,
+                "agent_name": shown_name(self),
                 "session_id": self._bind_model_session(handle),
                 "max_context": max_context,
                 "context_window": model_context_window(self),

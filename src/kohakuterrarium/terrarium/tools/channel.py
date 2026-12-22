@@ -26,6 +26,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.terrarium.tools.context import (
@@ -292,7 +293,7 @@ async def wire_member(
         if registry is not None:
             _channels.inject_channel_trigger(
                 target.agent,
-                subscriber_id=target.name,
+                subscriber_id=record_key(target),
                 channel_name=channel,
                 registry=registry,
                 ignore_sender=target.name,
@@ -374,7 +375,7 @@ def _drop_edge(target: Any, channel: str, direction: str) -> None:
     """Take a removed topology edge off the live creature."""
     if direction == "listen":
         _channels.remove_channel_trigger(
-            target.agent, subscriber_id=target.name, channel_name=channel
+            target.agent, subscriber_id=record_key(target), channel_name=channel
         )
         if channel in target.listen_channels:
             target.listen_channels.remove(channel)

@@ -111,6 +111,11 @@ job，回合彙總與 artifact 檔案。每隻生物的資料以牠當時所在�
 執行中的 agent：未結束的回合、壓縮、子代理執行與附加的 agent 都以新
 id 在新 store 繼續。
 
+新種類的記錄不需要在這裡登記：`state` 的每個鍵、`lifecycle/tables.TABLE_NAMES`
+中其他資料表的每一列，以及 artifact 資料夾中的每個檔案都會複製。鍵的某個 `:` 分段
+是記錄鍵時，它屬於該生物；其他鍵或檔案路徑只補上空缺，因此必須在各 session
+之間唯一。只有描述 session 本身的 `meta` 是按名稱複製的。
+
 ### 在變更之前先複製（`session/precopy.py`）
 
 一個 session 可能有數十 MB，所以 `topology_change` 會在圖變更之前，先在目標
@@ -130,6 +135,20 @@ store 自己的執行緒上複製：
 第 2 步中途當機會留下來源與一個 `.partial` 檔案；改名之後當機會留下來源與一份
 沒有 session 身分的完整副本。合併進保留圖自己的檔案時，會提早加入另一個 session
 的資料；重複合併時會認出它們，不會再加一次。
+
+兩個圖的生物可能以同一個名稱記錄。合併 store 之前，除其中一隻外，其餘都改用
+自己的 `creature_id` 作為記錄名稱，事件與狀態也複製到該名稱之下。已離開的生物
+留下的資料若會與另一份歷史混在一起，也會得到自己的名稱。這些名稱在提前
+複製開始前就已選定，並保留到合併完成：期間加入任一圖的生物會得到在兩個圖中
+都未被占用的鍵。
+
+### 名稱（`terrarium/creature/naming.py`）
+
+每隻生物有固定的*記錄鍵*（`agent.config.name`）與顯示用的 `name`。session
+資料列、頻道訂閱者 id 與觸發器 id 使用記錄鍵；以名稱建立的輸出接線會解析到
+生物本身。為執行中的生物改名只改變顯示名稱，圖 manifest 將它存為
+`display_name`。在圖中另一隻生物取用該名稱之前，記錄鍵與先前的名稱仍然指向
+原來的生物。
 
 ### 分裂記帳（`channel_lifecycle.apply_split_bookkeeping`、`session_coord.apply_split`）
 
