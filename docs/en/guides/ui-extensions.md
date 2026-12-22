@@ -165,7 +165,7 @@ SDK 1.1 adds `NewSessionDialog` and `openChat`; packages using them must declare
 `NewSessionDialog` exposes the host's normal creation dialog. Mount it only after
 a user action, preferably in a Vue `Teleport` to `body`. Optional props
 `initialConfig`, `initialName`, `initialPwd` and `initialAttachMode`
-(`none` by default, `chat`, or `both`) prefill the form; they never start a
+(`chat` by default, `both`, or `none`) prefill the form; they never start a
 session by themselves. Handle `close` to unmount it. `started` carries
 `{id, opened}` after a successful start.
 

@@ -71,8 +71,8 @@ import { randomNameFor } from "@/utils/randomName"
  * The one way to start a session: a creature or a terrarium recipe, picked
  * from the catalog or given as a local / @package path, with a name, the
  * machine it runs on and its working directory, which starts as the one last
- * used on that machine. By default nothing opens and the view stays put; the
- * user may pick Chat or Chat + inspector instead.
+ * used on that machine. The new session's chat opens; the user may pick
+ * Chat + inspector, or nothing to stay where they are.
  * `silent` hides that choice (the graph editor stays in view); `initialConfig`
  * arrives with the config already chosen (Studio's Run); `initialPwd` with the
  * working directory already chosen (a folder opened from the desktop). `started` fires once
@@ -84,7 +84,7 @@ const props = defineProps({
   initialConfig: { type: String, default: "" },
   initialPwd: { type: String, default: "" },
   initialName: { type: String, default: "" },
-  initialAttachMode: { type: String, default: "none" },
+  initialAttachMode: { type: String, default: "chat" },
 })
 const emit = defineEmits(["close", "started"])
 
@@ -113,7 +113,7 @@ const nodeProjects = computed(() => {
   return projects.value.filter((p) => !p.hidden && (p.node || "_host") === node)
 })
 const configPath = ref(props.initialConfig)
-const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "none")
+const attachMode = ref(OPEN_MODES.includes(props.initialAttachMode) ? props.initialAttachMode : "chat")
 const starting = ref(false)
 const error = ref("")
 let pwdRequest = 0
