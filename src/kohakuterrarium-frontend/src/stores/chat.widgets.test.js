@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
+import { isOpenQuestion, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/widgets"
 
 let storage
@@ -225,6 +226,22 @@ describe("chat store: legacy kinds as widget frames", () => {
     })
     expect(three.replied).toBe(true)
     expect(three.superseded).toBe(false)
+  })
+
+  it("a question nobody waits for any more is cancelled, not answered elsewhere", () => {
+    const { chat } = store()
+    chat._onMessage(legacyConfirm)
+    const [question] = chat.messagesByTab.main
+    expect(isOpenQuestion(question)).toBe(true)
+    chat._onMessage({
+      type: "widget_close",
+      source: "main",
+      event_id: "w_c1",
+      payload: { reason: "cancelled" },
+    })
+    expect(question).toMatchObject({ cancelled: true, superseded: false, timedOut: false })
+    expect(isOpenQuestion(question)).toBe(false)
+    expect(widgetFromMessage(question)).toMatchObject({ awaiting: false, closed: true })
   })
 
   it("a progress update replaces the spec", () => {
@@ -563,8 +580,10 @@ describe("history replay: old and new widget rows", () => {
   })
 
   it.each([
-    ["timeout", { timedOut: true, superseded: false }],
-    ["superseded", { timedOut: false, superseded: true }],
+    ["timeout", { timedOut: true, superseded: false, cancelled: false }],
+    ["cancelled", { timedOut: false, superseded: false, cancelled: true }],
+    // Sessions recorded before "cancelled" had a name of its own.
+    ["superseded", { timedOut: false, superseded: false, cancelled: true }],
   ])("does not call a prompt closed by %s answered", (reason, flags) => {
     const { messages } = _replayEvents(
       [],

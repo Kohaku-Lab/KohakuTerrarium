@@ -124,6 +124,7 @@ import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_
 import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler"
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import { toolArgsProgressLabel } from "@/components/chat/toolArgsProgress"
+import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ModelSwitcher from "@/components/chrome/ModelSwitcher.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useDensity } from "@/composables/useDensity"
@@ -383,7 +384,7 @@ const pendingCount = computed(() => {
   const tab = viewActiveTab.value
   if (!tab) return 0
   const list = chat.messagesByTab?.[tab] || []
-  return list.filter((m) => m.role === "ui_event" && m.interactive && !m.replied && !m.superseded && !m.timedOut).length
+  return list.filter(isOpenQuestion).length
 })
 
 const showPendingBanner = computed(() => pendingCount.value > 0 && inputText.value.length > 0)
@@ -459,7 +460,7 @@ async function scrollToPending() {
   const tab = viewActiveTab.value
   if (!tab) return
   const list = chat.messagesByTab?.[tab] || []
-  const target = list.filter((m) => m.role === "ui_event" && m.interactive && !m.replied && !m.superseded && !m.timedOut).pop()
+  const target = list.filter(isOpenQuestion).pop()
   if (!target) return
   const targetIdx = list.indexOf(target)
   scrollScheduler.suppress()
