@@ -12,8 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.live_paths import live_store_entry
 from kohakuterrarium.api.schemas import ForkRequest, ForkResponse
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
-from kohakuterrarium.studio.persistence.store import resolve_session_path_default
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -24,6 +24,7 @@ async def fork_session(
     session_name: str,
     payload: ForkRequest,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> ForkResponse:
     """Fork a session at ``at_event_id`` into a new ``.kohakutr`` store.
 
@@ -40,7 +41,7 @@ async def fork_session(
         path = Path(getattr(store, "_path"))
     else:
         store = None
-        path = await asyncio.to_thread(resolve_session_path_default, session_name)
+        path = await asyncio.to_thread(folders.find, session_name)
         if path is None:
             raise HTTPException(404, f"Session not found: {session_name}")
 

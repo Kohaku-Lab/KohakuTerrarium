@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.persistence.viewer.subagents import (
     build_subagent_conversation_payload,
@@ -30,9 +31,10 @@ async def get_session_subagents(
     name: str | None = None,
     job_id: str | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """List persisted sub-agent runs in one session or cluster."""
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
 
     def _build(store, canonical: str) -> dict[str, Any]:
         return build_subagent_runs_payload(
@@ -56,9 +58,10 @@ async def get_session_subagent_conversation(
     name: str | None = None,
     run: int | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Read an exact persisted conversation with safe legacy fallback."""
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
 
     def _build(store, canonical: str) -> dict[str, Any]:
         return build_subagent_conversation_payload(

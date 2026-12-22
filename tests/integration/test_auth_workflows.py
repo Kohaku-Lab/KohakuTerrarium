@@ -59,6 +59,7 @@ from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.packages import locations as _pkg_locations
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.catalog.packages import scan as _packages_scan
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
@@ -205,6 +206,27 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
             answer = ask("GET", f"/api/sessions/{name}/{route}/a.png")
             assert answer.status_code == 404, (name, route)
     assert ask("GET", f"/api/sessions/s{me}/artifacts/a.png").content == b"png"
+
+    # A saved session's name opens the user's own one, also when others use it too.
+    for owner, home in (("me", mine), ("other", theirs), ("shared", config)):
+        for name in ("plan", f"plan-of-{owner}"):
+            store = SessionStore(home / "sessions" / f"{name}.kohakutr")
+            store.init_meta(name, "agent", "", str(code.root), ["x"])
+            text = {"content": f"written by {owner}"}
+            store.append_event("x", "user_input", text, turn_index=1)
+            store.close()
+    before = snapshot()
+    saved = "/api/sessions"
+    listed = ask("GET", f"{saved}?refresh=true&search=written").json()["sessions"]
+    assert {row["name"] for row in listed} == {"plan", "plan-of-me"}
+    assert "written by me" in ask("GET", f"{saved}/plan/history/x").text
+    assert ask("PUT", f"{saved}/plan/title", json={"title": "Mine"}).is_success
+    assert ask("DELETE", f"{saved}/plan").is_success
+    for name in ("plan-of-other", "plan-of-shared"):
+        assert ask("GET", f"{saved}/{name}/history/x").status_code == 404
+        assert ask("POST", f"{saved}/{name}/resume").status_code == 404
+        assert ask("DELETE", f"{saved}/{name}").status_code == 404
+    assert (config / "sessions" / "plan.kohakutr").exists()
 
     # A folder above shows everything but the refused one, also to the watcher.
     listed = ask("GET", f"{files}/browse", params={"path": str(config.parent)}).json()

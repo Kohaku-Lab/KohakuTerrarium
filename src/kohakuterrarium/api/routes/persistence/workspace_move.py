@@ -8,12 +8,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
-from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.live_paths import live_store_entry
 from kohakuterrarium.api.routes.persistence.open_sessions import (
     build_open_session_rows,
     cluster_groups,
 )
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import NotFoundError, WorkspaceMoveError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
@@ -64,10 +65,16 @@ def _move_stopped(path, index, pwd):
 async def move_session(
     session_name: str,
     body: MoveSession,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ):
+    running = live_store_entry(service, session_name) is not None
+    session_dir = (
+        folders.own
+        if running
+        else await asyncio.to_thread(folders.folder_of, session_name)
+    )
     row, index, root = await asyncio.to_thread(
         _resolve,
         service,

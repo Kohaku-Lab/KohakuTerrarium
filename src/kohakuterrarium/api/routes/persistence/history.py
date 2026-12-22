@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.live_paths import live_store_entry
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import (
     ConflictError,
     NotFoundError,
@@ -37,16 +38,15 @@ from kohakuterrarium.studio.persistence.history import (
     history_index_payload,
     history_page_from_store,
 )
-from kohakuterrarium.studio.persistence.store import resolve_session_path_default
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
 
-async def _resolve_saved_path(session_name: str) -> Path:
+async def _resolve_saved_path(session_name: str, folders: SessionFolders) -> Path:
     """Resolve a saved session path or raise 404 when it is unknown."""
-    path = await asyncio.to_thread(resolve_session_path_default, session_name)
+    path = await asyncio.to_thread(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     return path
@@ -175,6 +175,7 @@ async def get_session_history_detail(
     ref: str,
     history_id: str,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict:
     """Retrieve the full value for a saved or live-store history preview."""
     target = unquote(target)
@@ -191,7 +192,7 @@ async def get_session_history_detail(
                 ref=ref,
                 history_id=history_id,
             )
-        path = await _resolve_saved_path(session_name)
+        path = await _resolve_saved_path(session_name, folders)
         return await asyncio.to_thread(
             _saved_history_detail,
             path,
@@ -212,6 +213,7 @@ async def get_session_history_detail(
 async def get_session_history_index(
     session_name: str,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Return session metadata and available read-only history targets."""
     entry = live_store_entry(service, session_name)
@@ -222,7 +224,7 @@ async def get_session_history_index(
             store,
             _live_session_name(store, session_name),
         )
-    path = await _resolve_saved_path(session_name)
+    path = await _resolve_saved_path(session_name, folders)
     return await asyncio.to_thread(history_index_payload, path)
 
 
@@ -237,6 +239,7 @@ async def get_session_history(
     after: str | None = None,
     history_id: str | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Return one bounded history page for an agent, root, or channel target.
 
@@ -270,7 +273,7 @@ async def get_session_history(
             )
         except HistoryPagingError as exc:
             raise HTTPException(400, str(exc)) from exc
-    path = await _resolve_saved_path(session_name)
+    path = await _resolve_saved_path(session_name, folders)
     try:
         return await asyncio.to_thread(
             _saved_history_page,

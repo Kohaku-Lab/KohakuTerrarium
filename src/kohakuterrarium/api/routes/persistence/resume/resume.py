@@ -15,7 +15,6 @@ from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
     get_service_factory,
-    resolve_request_session_dir,
 )
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
@@ -56,6 +55,7 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
 from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.errors import SessionNotResumableError
@@ -93,7 +93,7 @@ class WorkspacePreflightRequest(BaseModel):
 async def preflight_resume(
     session_name: str,
     req: WorkspacePreflightRequest | None = None,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
     metadata_reader: MetadataReader | None = Depends(local_metadata_reader),
 ) -> dict[str, Any]:
@@ -103,9 +103,7 @@ async def preflight_resume(
             status_code=422,
             detail="pwd and workspace_overrides are mutually exclusive",
         )
-    path = await read_local_preflight(
-        resolve_session_path_in, session_name, session_dir
-    )
+    path, session_dir = await read_local_preflight(folders.locate, session_name)
     if path is None:
         raise HTTPException(status_code=404, detail="Session not found")
     path = await read_local_preflight(canonical_resume_path, path, session_dir)
@@ -267,7 +265,7 @@ async def resume_session(
     req: ResumeRequest | None = None,
     wait: bool = True,
     operation: str | None = None,
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
 ):
     """Share one canonical in-flight resume and reject conflicting intents.
@@ -286,7 +284,7 @@ async def resume_session(
         )
     on_node = body.on_node or "_host"
     _reject_lab_host_target(request, on_node)
-    path = await asyncio.to_thread(resolve_session_path_in, session_name, session_dir)
+    path, session_dir = await asyncio.to_thread(folders.locate, session_name)
     if path is None:
         raise HTTPException(
             status_code=404, detail=f"Session {session_name!r} not found"

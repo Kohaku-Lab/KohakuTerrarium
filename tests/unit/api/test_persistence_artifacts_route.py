@@ -8,6 +8,7 @@ from kohakuterrarium.api.app import kt_error_handler
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.errors import KTError
 
 
@@ -86,7 +87,7 @@ class TestArtifactRoute:
         )
         artifact.parent.mkdir(parents=True)
         artifact.write_bytes(b"retained")
-        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
 
         response = TestClient(_app()).get(
             "/sessions/graph_demo_deadbeef/artifacts/generated_videos/clip.mp4"
@@ -103,7 +104,7 @@ class TestArtifactPathRoute:
         artifact = tmp_path / "sess.artifacts" / "cat.png"
         artifact.parent.mkdir()
         artifact.write_bytes(b"PNG")
-        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         app = _app()
         app.state.auth_config = AuthConfig(multi_user="required")
         app.state.engine_pool = object()
@@ -119,7 +120,7 @@ class TestArtifactPathRoute:
             artifact = directory / "sess.artifacts" / "cat.png"
             artifact.parent.mkdir(parents=True)
             artifact.write_bytes(b"PNG")
-        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: shared)
+        monkeypatch.setenv("KT_SESSION_DIR", str(shared))
         app = _app()
         app.add_exception_handler(KTError, kt_error_handler)
         app.dependency_overrides[deps.resolve_request_session_dir] = lambda: owned
@@ -140,7 +141,7 @@ class TestArtifactPathRoute:
         artifact.parent.mkdir(parents=True)
         artifact.write_bytes(b"PNG")
         (tmp_path / "secret.png").write_bytes(b"SECRET")
-        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         app = _app()
         app.add_exception_handler(KTError, kt_error_handler)
         client = TestClient(app)
@@ -161,7 +162,7 @@ class TestResolveArtifactHelper:
         # composes them.
         captured = []
 
-        def fake_dir(name, sess_dir, isolated=False):
+        def fake_dir(name, sess_dir, **_options):
             captured.append(("dir", name, sess_dir))
             return tmp_path / "artifacts"
 
@@ -171,8 +172,8 @@ class TestResolveArtifactHelper:
 
         monkeypatch.setattr(art_mod, "resolve_artifacts_dir", fake_dir)
         monkeypatch.setattr(art_mod, "resolve_artifact_file", fake_file)
-        monkeypatch.setattr(art_mod.persistence_store, "_session_dir", lambda: tmp_path)
-        out = art_mod._resolve_artifact("sess", "rel.png", tmp_path, False)
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+        out = art_mod._resolve_artifact("sess", "rel.png", SessionFolders(tmp_path))
         assert out == tmp_path / "result.bin"
         # Both helpers got called in order.
         assert [c[0] for c in captured] == ["dir", "file"]
