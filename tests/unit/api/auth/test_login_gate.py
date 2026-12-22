@@ -373,6 +373,22 @@ class TestCredentials:
         for path in ("/api/ext/pkg/ui/forged/main.js", "/api/ext/pkg/data"):
             assert _ask(client, "GET", path)[0] == 401
 
+    def test_a_page_of_another_origin_can_ask_and_read_the_refusal(self, accounts):
+        client = _behind_the_gate(_app())
+        origin = {"Origin": "http://elsewhere.test"}
+        preflight = client.options(
+            self.PATH,
+            headers=origin
+            | {
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        assert preflight.status_code == 200
+        for answer in (preflight, client.get(self.PATH, headers=origin)):
+            assert answer.headers["access-control-allow-origin"] == "*"
+        assert answer.status_code == 401
+
     def test_public_paths_match_exactly(self, accounts):
         client = _behind_the_gate(_app())
         assert _ask(client, "POST", "/api/auth/login")[0] == 299

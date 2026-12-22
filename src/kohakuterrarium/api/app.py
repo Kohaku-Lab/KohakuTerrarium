@@ -570,16 +570,16 @@ def create_app(
         admin_resolver=user_is_admin,
     )
 
+    # L4 — login gate (no-op unless accounts are ``required``). It sits inside CORS,
+    # which answers preflights and lets pages of other origins read the refusal.
+    app.add_middleware(UserLoginMiddleware)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
     )
-
-    # L4 — login gate (no-op unless accounts are ``required``). It runs after the
-    # host token, which guards the host before anything looks at accounts.
-    app.add_middleware(UserLoginMiddleware)
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     # Added AFTER CORS so the preflight short-circuits inside CORS
