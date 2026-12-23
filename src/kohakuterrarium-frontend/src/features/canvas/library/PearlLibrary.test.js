@@ -175,7 +175,7 @@ describe("PearlLibrary", () => {
     frame.remove()
   })
 
-  it("deletes one after asking, unless its machine is away", async () => {
+  it("deletes one after asking, also while its machine is away", async () => {
     const picture = made("d2", "s 2", { kind: "image", in_chat: true })
     let there = [made("d1", "s1"), picture]
     pearlsAPI.everywhere.mockImplementation(async () => answer(there))
@@ -190,14 +190,10 @@ describe("PearlLibrary", () => {
       await vi.dynamicImportSettled()
       await flushPromises()
     }
-    const refused = Object.assign(new Error("409"), { response: { status: 409 } })
-    pearlsAPI.removeSaved.mockRejectedValueOnce(refused)
-    await remove("d2")
-    expect(ElMessage.warning.mock.lastCall[0]).toContain("box is away")
-    expect(tile(w, "d2").exists()).toBe(true)
-
     there = [picture]
+    pearlsAPI.removeSaved.mockResolvedValueOnce({ node: "box", node_waits: true })
     await remove("d1")
+    expect(ElMessage.success.mock.lastCall[0]).toContain("The copy on box")
     expect(pearlsAPI.removeSaved.mock.lastCall[0]).toMatchObject({
       session: "s1",
       creature: "lead",
@@ -205,9 +201,13 @@ describe("PearlLibrary", () => {
     })
     expect(tile(w, "d1").exists()).toBe(false)
     expect(w.emitted("count").at(-1)).toEqual([1])
+    there = []
+    pearlsAPI.removeSaved.mockResolvedValueOnce({ node: "", node_waits: false })
+    await remove("d2")
+    expect(ElMessage.success.mock.lastCall[0]).not.toContain("box")
     // Only a picture that a message shows stays there.
-    expect(questions.map((text) => text.includes("stays in the message"))).toEqual([true, false])
-    expect(questions[1]).toContain("Reports")
+    expect(questions.map((text) => text.includes("stays in the message"))).toEqual([false, true])
+    expect(questions[0]).toContain("Reports")
   })
 
   it("opens a pearl in its running session, or resumes the session first", async () => {

@@ -450,7 +450,7 @@ job 不存在時回傳 404。
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查詢參數：`search`、`kind`、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 這台電腦儲存的珍珠最新版本，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定：一個版本的欄位，另有 `kind`、`number` 和 `artifact`。 |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `204`；可能還在執行該工作階段的機器不在線時回傳 `409`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `node` 與 `node_waits`：為真時，`node` 中的機器不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加使用者自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，回傳更新後的清單。`based_on` 不是最新版本時回傳 `409`，不儲存任何內容。 |
 | `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是工作階段 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |

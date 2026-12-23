@@ -44,7 +44,7 @@ async def delete_saved(
     async with AsyncExitStack() as unread:
         for session_id in session_ids:
             await unread.enter_async_context(engine._deleting_ended(session_id))
-        files |= await asyncio.to_thread(files_of, engine, session_ids)
+        files |= {*await asyncio.to_thread(files_of, engine, session_ids)}
         if artifacts:
             await delete_desks_of(session_ids)
         return {"files": await asyncio.to_thread(_delete, files, artifacts)}
@@ -69,17 +69,20 @@ async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, 
     return counts | {"desks": len(desks)}
 
 
-def files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:
-    """The files of sessions made here, and the copies sent here to be resumed."""
+def files_of(engine: Any, session_ids: Sequence[str]) -> dict[Path, str]:
+    """The files of sessions made here, and the copies sent here to be resumed.
+
+    Each comes with its session id.
+    """
     wanted = set(session_ids)
-    found = {path for one in wanted if (path := engine._ended_session(one))}
+    found = {path: one for one in wanted if (path := engine._ended_session(one))}
     if (folder := engine._session_dir or engine._split_dir) is not None:
-        own = all_session_files(Path(folder))
-        found |= {path for path in own if normalize_session_stem(path) in wanted}
+        named = {p: normalize_session_stem(p) for p in all_session_files(Path(folder))}
+        found |= {path: name for path, name in named.items() if name in wanted}
     for path in (config_dir() / STAGING_FOLDER).glob("*/*.kohakutr"):
-        if _session_id(path) in wanted:
-            found.add(path)
-    return {path for path in found if path.exists()}
+        if (session_id := _session_id(path)) in wanted:
+            found[path] = session_id
+    return {path: one for path, one in found.items() if path.exists()}
 
 
 def _session_id(path: Path) -> str:

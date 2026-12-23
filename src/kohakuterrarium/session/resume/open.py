@@ -13,6 +13,7 @@ from kohakuterrarium.session.migrations import (
     ensure_latest_version,
     latest_readable_version,
 )
+from kohakuterrarium.session.pearls.deletion import record_hidden
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.resume.target import reject_retired_writer
@@ -49,6 +50,7 @@ def open_store_with_migration(
     if writer_lock:
         try:
             reject_retired_writer(store)
+            record_hidden(store)
         except BaseException:
             store.close(update_status=False)
             raise

@@ -71,7 +71,7 @@ class PearlServiceProtocol(Protocol):
     ) -> dict[str, Any]: ...
 
     async def delete_pearl(
-        self, creature_id: str, *, pearl_id: str
+        self, creature_id: str, *, pearl_id: str, version_id: str = ""
     ) -> dict[str, Any]: ...
 
 
@@ -150,8 +150,11 @@ class LocalPearlServiceMixin:
             *self._pearl_source(creature_id), kind, title, content, artifact
         )
 
-    async def delete_pearl(self, creature_id: str, *, pearl_id: str) -> dict[str, Any]:
-        return await delete_pearl(*self._pearl_source(creature_id), pearl_id)
+    async def delete_pearl(
+        self, creature_id: str, *, pearl_id: str, version_id: str = ""
+    ) -> dict[str, Any]:
+        source = self._pearl_source(creature_id)
+        return await delete_pearl(*source, pearl_id, version_id)
 
 
 class RemotePearlServiceMixin:

@@ -7,12 +7,14 @@ HOST_NODE = "_host"
 _NOW = "on_node"
 _BEFORE = "former_nodes"
 _ENDS = "former_ends"
+# Records of deleted pearls that the machine of the session has yet to write.
+HIDDEN_PEARLS = "hidden_pearls"
 
 # Beside the own sessions of a host: its copies of those that other machines run.
 MIRROR_FOLDER = "mirror"
 
 # What only the host says about its saved sessions.
-MACHINE_KEYS = (_NOW, _BEFORE, _ENDS)
+MACHINE_KEYS = (_NOW, _BEFORE, _ENDS, HIDDEN_PEARLS)
 
 
 def given_to(
@@ -39,4 +41,11 @@ def workers_of(meta: Mapping[str, Any]) -> list[str]:
     return [one for one in dict.fromkeys(found) if one and one != HOST_NODE]
 
 
-__all__ = ["HOST_NODE", "MACHINE_KEYS", "ends_left_by", "given_to", "workers_of"]
+__all__ = [
+    "HIDDEN_PEARLS",
+    "HOST_NODE",
+    "MACHINE_KEYS",
+    "ends_left_by",
+    "given_to",
+    "workers_of",
+]
