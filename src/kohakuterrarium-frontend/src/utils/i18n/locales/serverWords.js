@@ -90,7 +90,7 @@ export default {
       "列出或切换某一轮的当前分支（regen / edit 产生的备选）",
     "chat.slash.command.btw.description":
       "就当前上下文提出旁支问题；--continue/--open/--stop JOB_ID",
-    "chat.slash.command.channels.description": "列出当前聚焦的智能体参与的频道",
+    "chat.slash.command.channels.description": "列出当前聚焦的生物参与的频道",
     "chat.slash.command.clear.description": "清除对话上下文（聊天记录仍保留在会话中）",
     "chat.slash.command.compact.description": "立即压缩对话上下文",
     "chat.slash.command.drives.description": "查看并管理驱动记录（list/show/create/pause/…）",
@@ -101,7 +101,7 @@ export default {
     "chat.slash.command.fork.description": "将当前会话分叉到新文件",
     "chat.slash.command.goal.description": "管理持久化目标驱动（set/show/list/pause/…）",
     "chat.slash.command.help.description": "显示可用命令",
-    "chat.slash.command.jobs.description": "列出当前聚焦的智能体正在运行的作业",
+    "chat.slash.command.jobs.description": "列出当前聚焦的生物正在运行的作业",
     "chat.slash.command.model.description": "列出模型或切换：/model [name]",
     "chat.slash.command.module.description":
       "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …",
@@ -109,23 +109,22 @@ export default {
     "chat.slash.command.plugin.description": "列出插件或切换启用/停用",
     "chat.slash.command.regen.description": "使用当前设置重新生成上一条助手回复",
     "chat.slash.command.repair-images.description": "检查缺失的历史图片并确认替换",
-    "chat.slash.command.memory.description": "显示智能体的记忆；加上名称只看一条笔记",
+    "chat.slash.command.memory.description": "显示生物的记忆；加上名称只看一条笔记",
     "chat.slash.command.settings.description": "打开交互式设置面板（密钥、提供者、模型、MCP）",
     "chat.slash.command.skill.description": "列出 / 启用 / 停用 / 查看流程性技能",
-    "chat.slash.command.spawn.description": "从配方派生新的智能体（仅限特权焦点）",
-    "chat.slash.command.start.description": "启动已停止的智能体",
-    "chat.slash.command.status.description": "显示智能体/会话状态",
-    "chat.slash.command.stop.description": "停止当前聚焦（或指定名称）的智能体",
-    "chat.slash.command.system_prompt.description": "显示智能体当前生效的系统提示（只读）。",
+    "chat.slash.command.spawn.description": "从配方派生新的生物（仅限特权焦点）",
+    "chat.slash.command.start.description": "启动已停止的生物",
+    "chat.slash.command.status.description": "显示生物/会话状态",
+    "chat.slash.command.stop.description": "停止当前聚焦（或指定名称）的生物",
+    "chat.slash.command.system_prompt.description": "显示生物当前生效的系统提示（只读）。",
     "chat.slash.command.tool_options.description":
       "查看或覆盖本会话的提供者原生工具选项（例如 /tool_options <tool> <option>=<value>）",
     "chat.slash.command.triggers.description": "列出生效中的触发器（只读）。",
-    "chat.slash.command.workspace.description": "显示或切换智能体的工作目录：/workspace [<path>]",
+    "chat.slash.command.workspace.description": "显示或切换生物的工作目录：/workspace [<path>]",
     "settings.drive.registration.generic.description": "不透明规格的驱动，需手动提交终态提议。",
     "settings.drive.registration.goal.description": "持久目标推进策略。",
     "studio.starters.creatures.blank.label": "只聊天",
-    "studio.starters.creatures.blank.summary":
-      "不带工具的智能体。给它设定性格和用途，之后再加模块。",
+    "studio.starters.creatures.blank.summary": "不带工具的生物。给它设定性格和用途，之后再加模块。",
     "studio.starters.creatures.coder.label": "在文件夹里干活",
     "studio.starters.creatures.coder.summary":
       "在工作目录里读取、编辑和运行文件，还带一个负责探索的助手。",
@@ -133,13 +132,12 @@ export default {
     "studio.starters.creatures.researcher.summary": "搜索并阅读网页，然后写出带来源的调研结果。",
     "studio.starters.inputs.blank.label": "从文件读取行",
     "studio.starters.inputs.blank.summary":
-      "文件每追加一行，就作为一条消息发给智能体；在选项里设置 path。",
+      "文件每追加一行，就作为一条消息发给生物；在选项里设置 path。",
     "studio.starters.outputs.blank.label": "追加到文件",
-    "studio.starters.outputs.blank.summary":
-      "把智能体说的话写进文件，每轮一段；在选项里设置 path。",
+    "studio.starters.outputs.blank.summary": "把生物说的话写进文件，每轮一段；在选项里设置 path。",
     "studio.starters.outputs.webhook.label": "发送到 Webhook",
     "studio.starters.outputs.webhook.summary":
-      "把智能体说的话以 JSON 发送到一个 URL；在选项里设置 url。",
+      "把生物说的话以 JSON 发送到一个 URL；在选项里设置 url。",
     "studio.starters.plugins.blank.label": "监视工具调用",
     "studio.starters.plugins.blank.summary":
       "在每次工具调用前后运行；这个示例记录每次调用和结果的长度。",
@@ -150,25 +148,24 @@ export default {
     "studio.starters.plugins.tool_guard.summary":
       "在工具调用执行前拦下它；模型会把拦截原因当作工具结果收到。",
     "studio.starters.subagents.blank.label": "查资料",
-    "studio.starters.subagents.blank.summary":
-      "智能体把问题交给这个助手；它只读取和搜索，从不修改。",
+    "studio.starters.subagents.blank.summary": "生物把问题交给这个助手；它只读取和搜索，从不修改。",
     "studio.starters.subagents.editor.label": "做修改",
-    "studio.starters.subagents.editor.summary": "智能体把任务交给这个助手；它可以读取和编辑文件。",
+    "studio.starters.subagents.editor.summary": "生物把任务交给这个助手；它可以读取和编辑文件。",
     "studio.starters.tools.blank.label": "返回一个值",
     "studio.starters.tools.blank.summary":
       "模型带参数调用它，拿回一段文本。修改函数体来实现具体功能。",
     "studio.starters.tools.long_job.label": "运行长任务",
-    "studio.starters.tools.long_job.summary": "在后台运行；智能体继续工作，任务结束时会收到通知。",
+    "studio.starters.tools.long_job.summary": "在后台运行；生物继续工作，任务结束时会收到通知。",
     "studio.starters.tools.web_api.label": "调用 Web API",
     "studio.starters.tools.web_api.summary": "通过 HTTP 请求一个 URL，把响应内容交给模型。",
     "studio.starters.tools.workspace_file.label": "操作工作区",
-    "studio.starters.tools.workspace_file.summary": "拿到智能体的上下文，路径按它的工作目录解析。",
+    "studio.starters.tools.workspace_file.summary": "拿到生物的上下文，路径按它的工作目录解析。",
     "studio.starters.triggers.blank.label": "定时唤醒",
     "studio.starters.triggers.blank.summary":
-      "每隔几秒用它的提示词唤醒智能体；在选项里设置 interval。",
+      "每隔几秒用它的提示词唤醒生物；在选项里设置 interval。",
     "studio.starters.triggers.file_change.label": "文件变化时唤醒",
     "studio.starters.triggers.file_change.summary":
-      "轮询一个文件，文件被修改时唤醒智能体；在选项里设置 path。",
+      "轮询一个文件，文件被修改时唤醒生物；在选项里设置 path。",
   },
   ja: {
     "chat.slash.command.branch.description":

@@ -1,7 +1,7 @@
 /** Strings of the dock widgets. */
 export default {
   en: {
-    "widget.agents.title": "Agents",
+    "widget.agents.title": "Creatures",
     "widget.channels.title": "Channels",
     "widget.drives.title": "Drives",
     "widget.jobs.title": "Jobs",
@@ -45,7 +45,7 @@ export default {
     "widget.retry": "Retry",
   },
   "zh-TW": {
-    "widget.agents.title": "代理",
+    "widget.agents.title": "生物",
     "widget.channels.title": "頻道",
     "widget.drives.title": "驅動",
     "widget.jobs.title": "工作",
@@ -89,7 +89,7 @@ export default {
     "widget.retry": "重試",
   },
   "zh-CN": {
-    "widget.agents.title": "智能体",
+    "widget.agents.title": "生物",
     "widget.channels.title": "频道",
     "widget.drives.title": "驱动",
     "widget.jobs.title": "任务",
@@ -104,7 +104,7 @@ export default {
     "widget.start": "启动",
     "widget.stop": "停止",
     "widget.noModel": "无模型",
-    "widget.agents.empty": "此会话没有智能体。",
+    "widget.agents.empty": "此会话没有生物。",
     "widget.channels.empty": "暂无频道。",
     "widget.channels.members": "{n} 位成员",
     "widget.channels.peek": "在聊天旁查看",
@@ -115,7 +115,7 @@ export default {
     "widget.jobs.tool": "工具",
     "widget.jobs.cancelling": "停止中…",
     "widget.jobs.view": "查看",
-    "widget.focus.none": "打开某个智能体的对话以查看其{what}。",
+    "widget.focus.none": "打开某个生物的对话以查看其{what}。",
     "widget.plugins.empty": "没有报告任何模块。",
     "widget.plugins.what": "插件与工具",
     "widget.plugins.type.plugin": "插件",
@@ -133,7 +133,7 @@ export default {
     "widget.retry": "重试",
   },
   ja: {
-    "widget.agents.title": "エージェント",
+    "widget.agents.title": "クリーチャー",
     "widget.channels.title": "チャンネル",
     "widget.drives.title": "ドライブ",
     "widget.jobs.title": "ジョブ",
@@ -177,7 +177,7 @@ export default {
     "widget.retry": "再試行",
   },
   ko: {
-    "widget.agents.title": "에이전트",
+    "widget.agents.title": "크리처",
     "widget.channels.title": "채널",
     "widget.drives.title": "드라이브",
     "widget.jobs.title": "작업",
@@ -221,7 +221,7 @@ export default {
     "widget.retry": "다시 시도",
   },
   de: {
-    "widget.agents.title": "Agenten",
+    "widget.agents.title": "Kreaturen",
     "widget.channels.title": "Kanäle",
     "widget.drives.title": "Drives",
     "widget.jobs.title": "Aufgaben",

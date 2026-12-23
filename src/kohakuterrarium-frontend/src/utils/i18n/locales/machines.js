@@ -111,7 +111,7 @@ export default {
     "lab.history.status.awayHint": "このセッションを実行していたマシンが接続されていません",
     "machine.messageWaits": "{machines} にはまだ届いていません。戻ったときに届きます。",
     "machine.messageLost":
-      "{machines} には届きませんでした。このチャンネルを聞いている生物がもういません。",
+      "{machines} には届きませんでした。このチャンネルを聞いているクリーチャーがもういません。",
     "machine.composer": "メッセージを入力… {machine} が戻ると届きます",
     "machine.waitsFor": "{time} から {machine} を待っています",
     "machine.waitsForHint":
@@ -150,7 +150,7 @@ export default {
     "lab.history.status.awayHint": "이 세션을 실행하던 기기가 연결되어 있지 않습니다",
     "machine.messageWaits": "{machines}에는 아직 전달되지 않았습니다. 다시 연결되면 전달됩니다.",
     "machine.messageLost":
-      "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 생물이 더 이상 없습니다.",
+      "{machines}에 전달되지 않았습니다. 그곳에는 이 채널을 듣는 크리처가 더 이상 없습니다.",
     "machine.composer": "메시지 입력… {machine}이(가) 돌아오면 전달됩니다",
     "machine.waitsFor": "{time}부터 {machine} 대기 중",
     "machine.waitsForHint":

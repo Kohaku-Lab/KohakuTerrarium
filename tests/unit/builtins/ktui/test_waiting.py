@@ -62,8 +62,8 @@ def test_waiting_events_stand_in_the_live_region_and_not_in_the_reply(app):
         },
     )
     seen = _until(app.screen, lambda s: "bash[1]" in s)
-    assert "2 messages · alice ×1, carol ×1  waiting" in seen
-    assert "waiting · result of bash[1]" in seen
+    assert "2 messages · alice ×1, carol ×1  queued" in seen
+    assert "queued · result of bash[1]" in seen
     assert seen.count("typed here") == 1, "a message of one's own has one row"
     assert view.queued_count == 4
 
@@ -74,7 +74,7 @@ def test_waiting_events_stand_in_the_live_region_and_not_in_the_reply(app):
         output.on_activity_with_metadata(kind, "", metadata)
     view.render("text", "the answer")
     view.render("assistant_end")
-    _until(app.screen, lambda s: "waiting ·" not in s)
+    _until(app.screen, lambda s: "result of" not in s)
     seen = _until(app.history, lambda s: "the answer" in s)
     words = ("half of a sentence", "← 2 messages · alice ×1, carol ×1", "news")
     assert _order(seen, "the answer", *words) == [*words, "the answer"]
@@ -151,7 +151,7 @@ def test_messages_that_wait_together_share_a_row_that_stays_open():
         ]
         view.wait_for(waits)
         seen = _until(app.screen, lambda s: "alice · 2 messages" in s)
-        assert "waiting · trigger: tick" in seen
+        assert "queued · trigger: tick" in seen
         cell = view._waiting_rows[1].node
         view.wait_for([*waits, _waiting("wire", "e3", "three", **alice)])
         seen = _until(app.screen, lambda s: "alice · 3 messages" in s)
@@ -159,7 +159,7 @@ def test_messages_that_wait_together_share_a_row_that_stays_open():
         assert view._waiting_rows[1].node is cell
         assert view.queued_count == 4
         view.wait_for(waits[:2])
-        seen = _until(app.screen, lambda s: "waiting · alice: one" in s)
+        seen = _until(app.screen, lambda s: "queued · alice: one" in s)
         assert "messages" not in seen
         view.wait_for([])
         _until(app.screen, lambda s: "tick" not in s and "alice" not in s)
@@ -170,9 +170,9 @@ def test_messages_that_wait_together_share_a_row_that_stays_open():
 def test_many_waiting_events_take_few_rows_and_leave_with_the_creature(app):
     view = CreatureView(app, "bob", "bob")
     view.wait_for([_waiting("trigger", f"e{i}", f"tick {i}") for i in range(20)])
-    seen = _until(app.screen, lambda s: "more waiting" in s)
-    assert seen.count("waiting · trigger: tick") == WAITING_ROWS
-    assert f"{20 - WAITING_ROWS} more waiting" in seen
+    seen = _until(app.screen, lambda s: "more queued" in s)
+    assert seen.count("queued · trigger: tick") == WAITING_ROWS
+    assert f"{20 - WAITING_ROWS} more queued" in seen
     view.set_focused(False)
     _until(app.screen, lambda s: "tick" not in s)
     view.set_focused(True)

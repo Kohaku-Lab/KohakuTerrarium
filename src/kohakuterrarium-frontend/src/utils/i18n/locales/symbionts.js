@@ -85,8 +85,7 @@ export default {
   },
   "zh-CN": {
     "symbionts.kind": "整个 KT",
-    "symbionts.kind.hint":
-      "从外面管理 KT，位置和 Gem 相同：它开会话、和每个智能体说话，并得知结果。",
+    "symbionts.kind.hint": "从外面管理 KT，位置和 Gem 相同：它开会话、和每个生物说话，并得知结果。",
     "symbionts.invite": "请外面的 Agent 来管理 KT",
     "symbionts.manages": "在 KT 外面管理 KT",
     "symbionts.startedBy": "由 {name} 开的",

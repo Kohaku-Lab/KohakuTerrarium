@@ -24,7 +24,7 @@ export default {
   "settings.modules.originKind.custom": "このクリーチャー自身のツールファイルです。",
   "settings.modules.originKind.plugin": "プラグインが追加しました。",
   "settings.modules.originKind.mcp": "MCP サーバーが提供します。",
-  "settings.modules.originKind.runtime": "エージェントの実行中に追加されました。",
+  "settings.modules.originKind.runtime": "クリーチャーの実行中に追加されました。",
   "settings.modules.originKind.unknown": "このツールの提供元は不明です。",
   "settings.search.backend": "検索サービス",
   "settings.search.model": "検索モデル",
@@ -71,14 +71,14 @@ export default {
     "ファイル、ネットワーク、サブプロセスへのアクセスを制御します。",
   "settings.moduleInfo.plugin.budget": "ターン数、実行時間、ツール呼び出し回数を制限します。",
   "settings.moduleInfo.plugin.compact.auto":
-    "トークン使用量が多いとバックグラウンド圧縮を開始します。無効でも主エージェントはターン境界で確認しますが、サブエージェントは自動実行しません。",
+    "トークン使用量が多いとバックグラウンド圧縮を開始します。無効でもクリーチャーはターン境界で確認しますが、サブエージェントは自動実行しません。",
   "settings.moduleInfo.plugin.goal":
     "任意の /goal コマンドと Drive に基づく目標ガイダンスを提供します。",
   "settings.moduleInfo.plugin.ui.apps":
-    "エージェントが対話型 HTML アプリを表示できるようにします。",
+    "クリーチャーが対話型 HTML アプリを表示できるようにします。",
   "settings.moduleInfo.plugin.ui.declarative": "返信に表、グラフ、図、操作部品を表示します。",
   "settings.moduleInfo.plugin.ui.view":
-    "エージェントがビュー変更を提案し、ユーザーが適用できるようにします。",
+    "クリーチャーがビュー変更を提案し、ユーザーが適用できるようにします。",
   "settings.moduleInfo.plugin.repeat_guard":
     "同じ引数で同じ失敗を繰り返すツール呼び出しを停止します。",
   "settings.moduleInfo.plugin.drive_runtime":
@@ -107,7 +107,7 @@ export default {
     "サンドボックスのチェックとサブプロセスサービスを有効にします。",
   "settings.moduleField.profile.label": "権限プロファイル",
   "settings.moduleField.profile.doc":
-    "エージェントのサンドボックス権限です。既定の WORKSPACE はネットワークを許可します。",
+    "クリーチャーのサンドボックス権限です。既定の WORKSPACE はネットワークを許可します。",
   "settings.moduleField.fs_read.label": "ファイル読み取り",
   "settings.moduleField.fs_read.doc": "ファイル読み取り権限を上書きします。",
   "settings.moduleField.fs_write.label": "ファイル書き込み",
