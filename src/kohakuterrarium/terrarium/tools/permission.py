@@ -8,6 +8,7 @@ and the ones they spawned; a privileged creature acts on the whole graph. Each
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.graph.ownership import (
     ancestors,
     channel_users,
@@ -42,6 +43,25 @@ def lifecycle_refusal(gctx: GroupContext, target: "Creature", verb: str) -> str:
     if target.creature_id not in own_ids(gctx):
         return _outside_team(target)
     return ""
+
+
+def message_refusal(gctx: GroupContext, target: "Creature") -> str:
+    """Why the caller may not write to ``target`` with ``group_send``."""
+    caller = gctx.caller
+    creators = ancestors(gctx.graph, caller.creature_id)[:1]
+    if (
+        caller.is_privileged
+        or target.is_privileged
+        or is_guest(target)
+        or target.creature_id in creators
+        or target.creature_id in own_ids(gctx)
+    ):
+        return ""
+    return (
+        "non-privileged creatures can only group_send to privileged creatures, to "
+        "the creature that spawned them and to creatures they spawned; "
+        f"{target.name!r} is none of these"
+    )
 
 
 def holds_drive_below(gctx: GroupContext, holders: Iterable[str]) -> bool:

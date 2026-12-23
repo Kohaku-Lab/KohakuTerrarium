@@ -243,6 +243,12 @@ node it names. A creature spawned with `group_add_node` always runs on
 the node of the creature that spawned it, and the group tools change only
 the part of the graph on that node.
 
+`group_status` and `group_send` cover the whole graph. A node knows only its
+own part, so it asks the host (`terrarium.group`), which gathers the parts of
+the other nodes and checks who may write to whom with the same rules as on one
+node. The host answers a node only for the creatures that node runs. A graph
+on one node never asks the host.
+
 ## Sessions: mirrored by syncing events
 
 The most unique design choice in the Lab is how persistence works.

@@ -446,9 +446,12 @@ again by itself. Until then the host remembers what it runs:
   that names one of them is ignored, and new creatures get other ids.
 - A team that spans it is a team again as soon as it is back.
 - What was recorded meanwhile is sent to the host's mirror.
-- Channel messages and wired outputs for its creatures wait on the sender's
-  machine and arrive in order, each once, when it is back. After an hour they
-  are given up, and the sender of a channel message is told. They do not
+- `group_status` still lists its creatures, as they were known last and with
+  the time it left.
+- Channel messages, `group_send` messages and wired outputs for its creatures
+  wait on the sender's machine and arrive in order, each once, when it is back.
+  After an hour they are given up, and the creature that sent a message is
+  told. They do not
   outlive the sender's process. When you send one yourself, a note names the
   machines that did not confirm it.
 - The list of saved sessions marks what ran there as `machine away`. Once the
