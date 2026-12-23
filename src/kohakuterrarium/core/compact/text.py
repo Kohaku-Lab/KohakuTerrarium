@@ -66,13 +66,13 @@ List completed, in-progress, and pending tasks. Use [DONE], [IN PROGRESS], [PEND
 List files that were read, written, or edited with brief context.
 
 ### Key Facts
-Important details that the agent needs to remember to continue working.
+Every exact value, name, date, code, command and remark of the user known so far, one line per thing. This section may be long: shorten the others first.
 
 ### Keywords
 Comma-separated list of important terms for keyword search.
 
 ### Key Sentences
-Exact quotes from the conversation that should be preserved verbatim.
+Exact quotes whose wording matters and that no section above has yet.
 
 Rules:
 - Preserve decision rationale ("X because Y", not just "decided X")
@@ -81,9 +81,21 @@ Rules:
 - Use relative temporal markers ("early in session", "after fixing X")
 - Do NOT include raw tool output (it's searchable in session history)
 - Focus on what the agent needs to CONTINUE working, not a narrative
-- If there is a previous summary included, merge its information with new content
+- A previous summary at the start is deleted once yours is written, and nobody can look it up. Carry every fact in it over with its exact value, also those that nobody asked about; give a changed one in its new form. Its section "Carried Over" is older than all other text: where they differ, the other text holds. Never point to it ("as recorded in the previous summary")
 - Bracketed lines such as "[The user sent ...]" are runtime notes, not the user's words: use what they say, never quote them
 """
+
+# Of the tokens of an answer, the words that fit beside the model's reasoning.
+_WORDS_PER_TOKEN = 0.4
+
+
+def summary_prompt(max_tokens: int) -> str:
+    """The instructions for a summary whose answer is cut off at ``max_tokens``."""
+    words = int(max_tokens * _WORDS_PER_TOKEN) // 10 * 10
+    return (
+        f"{COMPACT_PROMPT}- Stay below {words} words, or the end is cut off; when room "
+        "gets short, keep the key facts and shorten the rest\n"
+    )
 
 
 def format_messages_for_summary(messages: list) -> str:

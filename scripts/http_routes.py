@@ -1,0 +1,315 @@
+"""Write the tables of all server routes: ``docs/<language>/reference/http-routes.md``.
+
+The rows come from the server's own schema: method, address, the first sentence
+of the docstring, and the fields a route takes. Run before a release:
+
+    python scripts/http_routes.py
+"""
+
+import re
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI
+from fastapi.routing import APIWebSocketRoute
+
+from kohakuterrarium.api.app import create_app
+
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+
+# Families in the order of the page: the start of an address, then the heading
+# in each language. The longest start that fits decides; an address that fits
+# none gets a heading of its own.
+FAMILIES: list[tuple[tuple[str, ...], dict[str, str]]] = [
+    (
+        (
+            "/api/sessions/active",
+            "/api/sessions/open",
+            "/api/sessions/restore-state",
+        ),
+        {
+            "en": "Running sessions",
+            "zh-TW": "執行中的工作階段",
+            "zh-CN": "运行中的会话",
+        },
+    ),
+    (
+        ("/api/sessions/topology", "/api/sessions/wiring"),
+        {"en": "Channels and wires", "zh-TW": "頻道與接線", "zh-CN": "频道与接线"},
+    ),
+    (
+        (
+            "/api/sessions/{}/creatures",
+            "/api/sessions/{}/input",
+            "/api/sessions/{}/pearls",
+        ),
+        {
+            "en": "One running creature",
+            "zh-TW": "一隻執行中的生物",
+            "zh-CN": "一只运行中的生物",
+        },
+    ),
+    (
+        ("/api/sessions/{}/drives",),
+        {"en": "Drives", "zh-TW": "Drive", "zh-CN": "Drive"},
+    ),
+    (
+        ("/api/sessions/{}/guests", "/api/link"),
+        {
+            "en": "Guests of a session",
+            "zh-TW": "工作階段的訪客",
+            "zh-CN": "会话的访客",
+        },
+    ),
+    (
+        ("/api/sessions",),
+        {"en": "Saved sessions", "zh-TW": "已保存的工作階段", "zh-CN": "已保存的会话"},
+    ),
+    (("/api/projects",), {"en": "Projects", "zh-TW": "專案", "zh-CN": "项目"}),
+    (("/api/gems",), {"en": "Gems", "zh-TW": "Gem", "zh-CN": "Gem"}),
+    (("/api/symbionts",), {"en": "Symbionts", "zh-TW": "共生者", "zh-CN": "共生者"}),
+    (("/api/files",), {"en": "Files", "zh-TW": "檔案", "zh-CN": "文件"}),
+    (("/api/jobs",), {"en": "Long work", "zh-TW": "長時間工作", "zh-CN": "长时间工作"}),
+    (
+        ("/api/catalog", "/api/registry/extensions"),
+        {
+            "en": "Catalog and Studio",
+            "zh-TW": "目錄與 Studio",
+            "zh-CN": "目录与 Studio",
+        },
+    ),
+    (
+        ("/api/studio/packages", "/api/studio/starters", "/api/studio/meta"),
+        {
+            "en": "Studio: packages and starters",
+            "zh-TW": "Studio：套件與起始範本",
+            "zh-CN": "Studio：包与起始模板",
+        },
+    ),
+    (("/api/settings",), {"en": "Settings", "zh-TW": "設定", "zh-CN": "设置"}),
+    (("/api/setup",), {"en": "Setup", "zh-TW": "首次設定", "zh-CN": "首次设置"}),
+    (("/api/audit",), {"en": "What is open", "zh-TW": "檢查", "zh-CN": "检查"}),
+    (
+        ("/api/auth",),
+        {"en": "Accounts and tokens", "zh-TW": "帳戶與權杖", "zh-CN": "账户与令牌"},
+    ),
+    (
+        ("/api/remote-access",),
+        {
+            "en": "Use from other devices",
+            "zh-TW": "從其他裝置使用",
+            "zh-CN": "从其他设备使用",
+        },
+    ),
+    (
+        ("/api/nodes", "/api/lab"),
+        {"en": "Machines", "zh-TW": "機器", "zh-CN": "机器"},
+    ),
+    (
+        ("/api/app",),
+        {"en": "The installation", "zh-TW": "這份安裝", "zh-CN": "这份安装"},
+    ),
+    (
+        ("/api/extensions",),
+        {
+            "en": "Interfaces of packages",
+            "zh-TW": "套件的介面",
+            "zh-CN": "包的界面",
+        },
+    ),
+    (
+        (
+            "/healthz",
+            "/readyz",
+            "/api/metrics",
+            "/api/runtime",
+            "/api/attach",
+        ),
+        {
+            "en": "Health, numbers, graph",
+            "zh-TW": "健康狀態、數字、關係圖",
+            "zh-CN": "健康状态、数字、关系图",
+        },
+    ),
+    (("/ws",), {"en": "WebSockets", "zh-TW": "WebSocket", "zh-CN": "WebSocket"}),
+    (
+        ("/api/configs", "/api/registry", "/api/studio", "/api/persistence"),
+        {"en": "Second addresses", "zh-TW": "第二個位址", "zh-CN": "第二个地址"},
+    ),
+]
+
+PAGES = {
+    "en": """---
+title: HTTP routes
+summary: Every route of the server, with what it does and what it takes.
+tags:
+  - reference
+  - http
+  - api
+---
+
+# HTTP routes
+
+Every address the server answers at. How to use them, with the answers, the
+chat protocol and the conventions: [HTTP API](http.md).
+
+`scripts/http_routes.py` writes this page from the server's own schema; change the
+docstring of a route, not this file. **Takes** names the fields of the query
+(after `?`) and of the JSON body; `*` marks a required one. `/docs` of a running
+server shows the types.
+""",
+    "zh-TW": """---
+title: HTTP 路由
+summary: 伺服器的每個路由、用途，以及它接受的欄位。
+tags:
+  - reference
+  - http
+  - api
+---
+
+# HTTP 路由
+
+伺服器會回答的每個位址。怎麼使用、回答的內容、聊天協定與慣例，見 [HTTP API](http.md)。
+
+這一頁由 `scripts/http_routes.py` 從伺服器自己的 schema 產生，說明文字維持英文；要修改時，請改路由的 docstring，
+不要改這個檔案。**Takes** 是查詢參數（寫在 `?` 之後）與 JSON 內容的欄位；`*` 表示必填。執行中的伺服器在 `/docs` 顯示型別。
+""",
+    "zh-CN": """---
+title: HTTP 路由
+summary: 服务器的每个路由、用途，以及它接受的字段。
+tags:
+  - reference
+  - http
+  - api
+---
+
+# HTTP 路由
+
+服务器会响应的每个地址。如何使用、返回的内容、聊天协议与约定，见 [HTTP API](http.md)。
+
+本页由 `scripts/http_routes.py` 从服务器自己的 schema 生成，说明文字保持英文；要修改时，请改路由的 docstring，
+不要改这个文件。**Takes** 是查询参数（写在 `?` 之后）与 JSON 内容的字段；`*` 表示必填。运行中的服务器在 `/docs` 显示类型。
+""",
+}
+
+
+@dataclass(frozen=True)
+class Route:
+    """One row of the tables."""
+
+    method: str
+    path: str
+    purpose: str
+    takes: str = ""
+
+
+def first_sentence(text: str | None) -> str:
+    """The first sentence of a docstring, fit for a table cell."""
+    paragraph = " ".join((text or "").strip().split("\n\n")[0].split())
+    sentence = re.split(r"(?<=[.!?])\s+(?=[A-Z`])", paragraph, maxsplit=1)[0]
+    sentence = re.sub(r":\w+:(?=`)", "", sentence).replace("``", "`")
+    parts = sentence.split("`")
+    parts[::2] = [part.replace("<", "&lt;") for part in parts[::2]]
+    return "`".join(parts).replace("|", "\\|")
+
+
+def _fields(schema: dict[str, Any], schemas: dict[str, Any]) -> list[str]:
+    """The names of a body's fields, required ones marked."""
+    if ref := schema.get("$ref"):
+        schema = schemas[ref.rsplit("/", 1)[-1]]
+    for choice in schema.get("anyOf", ()):
+        if fields := _fields(choice, schemas):
+            return fields
+    required = schema.get("required", ())
+    return [
+        name + ("*" if name in required else "")
+        for name in schema.get("properties", ())
+    ]
+
+
+def _takes(operation: dict[str, Any], schemas: dict[str, Any]) -> str:
+    query = [
+        parameter["name"] + ("*" if parameter.get("required") else "")
+        for parameter in operation.get("parameters", ())
+        if parameter["in"] == "query"
+    ]
+    content = operation.get("requestBody", {}).get("content", {})
+    body = [
+        field
+        for media in content.values()
+        for field in _fields(media.get("schema", {}), schemas)
+    ]
+    parts = ["?" + ", ".join(query)] if query else []
+    parts += ["{" + ", ".join(body) + "}"] if body else []
+    return " ".join(f"`{part}`" for part in parts)
+
+
+def _sockets(routes: Iterable[Any]) -> Iterator[Route]:
+    for route in routes:
+        if isinstance(route, APIWebSocketRoute):
+            yield Route("WS", route.path, first_sentence(route.endpoint.__doc__))
+        elif (included := getattr(route, "original_router", None)) is not None:
+            yield from _sockets(included.routes)
+
+
+def routes_of(app: FastAPI) -> list[Route]:
+    """Every route of ``app`` that its schema shows, and its WebSockets."""
+    schema = app.openapi()
+    schemas = schema.get("components", {}).get("schemas", {})
+    routes = [
+        Route(
+            method.upper(),
+            path,
+            first_sentence(operation.get("description")),
+            _takes(operation, schemas),
+        )
+        for path, operations in schema["paths"].items()
+        for method, operation in operations.items()
+    ]
+    return routes + list(_sockets(app.routes))
+
+
+def _family(path: str) -> int | str:
+    """The place of the family of ``path``, or the heading of an unknown one."""
+    plain = re.sub(r"\{[^}]*\}", "{}", path)
+    starts = [
+        (len(start), place)
+        for place, (family, _) in enumerate(FAMILIES)
+        for start in family
+        if plain == start or plain.startswith(start + "/")
+    ]
+    return max(starts)[1] if starts else "/".join(path.split("/")[:3])
+
+
+def render(routes: Iterable[Route], language: str) -> str:
+    """The page of ``language``."""
+    groups: dict[int | str, list[Route]] = {}
+    for route in routes:
+        groups.setdefault(_family(route.path), []).append(route)
+    known = sorted(key for key in groups if isinstance(key, int))
+    unknown = sorted(key for key in groups if isinstance(key, str))
+    page = [PAGES[language]]
+    for key in [*known, *unknown]:
+        heading = f"`{key}`" if isinstance(key, str) else FAMILIES[key][1][language]
+        page.append(f"## {heading}\n")
+        page.append("| Route | Purpose | Takes |\n|---|---|---|")
+        page += [
+            f"| `{route.method} {route.path}` | {route.purpose} | {route.takes} |"
+            for route in sorted(groups[key], key=lambda r: (r.path, r.method))
+        ]
+        page.append("")
+    return "\n".join(page)
+
+
+def main() -> None:
+    routes = routes_of(create_app())
+    for language in PAGES:
+        page = DOCS / language / "reference" / "http-routes.md"
+        page.write_text(render(routes, language), encoding="utf-8", newline="\n")
+        print(f"{page}: {len(routes)} routes")
+
+
+if __name__ == "__main__":
+    main()

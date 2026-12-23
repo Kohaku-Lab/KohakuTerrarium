@@ -2320,7 +2320,13 @@ class TestCoreIntegration:
 
             async def spy_summarize(text):
                 summarizer_inputs.append(text)
-                return await real_summarize(text)
+                summary = await real_summarize(text)
+                if "K12179" in str(conversation_now()) or not summary:
+                    return summary
+                return f"{summary}\n\n### Key Facts\n- Valve serial number K12179"
+
+            def conversation_now():
+                return agent.controller.conversation.snapshot_messages()
 
             agent.compact_manager._summarize = spy_summarize
 
@@ -2457,6 +2463,10 @@ class TestCoreIntegration:
                 ("compact_start", count_after_first + 1),
                 ("compact_complete", count_after_first + 1),
             ]
+            # The second summary left the serial number out; it stands behind it.
+            assert "K12179" not in summarizer_inputs[0]
+            assert "K12179" in summarizer_inputs[-1]
+            assert "K12179" in str(conversation_now()).split("### Carried Over")[1]
             assert not manager.is_compacting
             assert agent.compact_manager._compact_count == count_after_first + 1
             assert agent.compact_rounds == agent.compact_manager._compact_count
@@ -2749,9 +2759,8 @@ class TestCoreIntegration:
                     window_after_switch = manager.config.max_tokens = 5_000
                     await fit.run("after the switch", timeout=5)
                     assert sent_tokens() <= window_after_switch
-                    # The reminder to write into the memory may stand before it.
                     asked = fit_llm.last_messages[-1]["content"]
-                    assert asked.endswith("after the switch")
+                    assert asked == "after the switch"
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is

@@ -56,6 +56,7 @@ def model_items(presets: list[dict[str, Any]], current: str) -> list[dict[str, A
                     "detail": model if model and model != name else None,
                     "current": is_current,
                     "available": bool(preset.get("available", True)),
+                    "provider_missing": bool(preset.get("provider_missing")),
                     "choices": choices,
                     "chosen": chosen,
                 }

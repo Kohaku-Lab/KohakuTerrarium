@@ -9,8 +9,9 @@ tags:
 
 # HTTP and WebSocket API
 
-Every REST endpoint and WebSocket channel exposed by the in-package
-FastAPI server (`kt web`, `kt serve`, `python -m kohakuterrarium.api.main`).
+How to use the in-package FastAPI server (`kt web`, `kt serve`,
+`python -m kohakuterrarium.api.main`) from a program: conversations, answers, the
+chat protocol. The list of all routes is on [its own page](http-routes.md).
 The API drives the Vue SPA and is suitable for any client that wants
 to control agents and terrariums from outside the process.
 
@@ -44,12 +45,195 @@ directory:
 ## Response conventions
 
 - Status codes: `200` success, `400` bad input, `404` missing resource,
-  `409` conflict, `500` server error. `201` is not used.
+  `409` conflict, `500` server error. Forking a session and making a creature
+  or a module answer `201`, closing the workspace `204`.
 - Payloads are JSON unless otherwise noted.
 - Error bodies are `{"detail": "<message>"}`. The Studio layer raises
   typed `kohakuterrarium.errors` exceptions; a single adapter in
   `api/app.py` maps them (`NotFoundError` → 404, `ConflictError` → 409,
   `InvalidRequestError`/`ValueError` → 400, other `KTError` → 500).
+- Starting, resuming, ending and importing a session can take long. Those routes
+  take `wait=false`: the answer is then `202` with an `operation` id, and the
+  same request with `operation=<id>` returns the progress or, at the end, the
+  result. Without it the request waits.
+- When an admin token is set, routes that change settings, packages, machines
+  or the installation need the `X-Admin-Token` header; see
+  [Authentication](../guides/authentication.md).
+
+---
+
+## A conversation, step by step
+
+No client library is needed. These are the routes of a whole conversation;
+[HTTP routes](http-routes.md) lists every other one.
+
+```bash
+KT=http://127.0.0.1:8001
+post() { curl -s -X POST "$KT$1" -H 'Content-Type: application/json' -d "$2"; }
+
+# What can be started: name, path and description of each creature
+curl -s $KT/api/catalog/creatures-scan
+
+# Start one in a folder; the answer has the session_id
+post /api/sessions/active/creature \
+  '{"config_path": "@kt-biome/creatures/general", "pwd": "/home/me/project"}'
+
+# Ask, and wait for the answer: {"response": "..."}
+post /api/sessions/$SESSION/creatures/general/chat '{"message": "What is in this folder?"}'
+
+# Read what happened, tool calls included
+curl -s "$KT/api/sessions/$SESSION/creatures/general/history?limit=50"
+
+# Stop it; it stays saved
+curl -s -X DELETE $KT/api/sessions/active/$SESSION
+
+# Later: open conversations with their saved_name, and go on with one
+curl -s $KT/api/sessions/open
+post /api/sessions/$SAVED_NAME/resume '{}'
+```
+
+- To see the answer while it is written, and to answer questions and approvals,
+  use the [chat WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)
+  instead of `chat`.
+- With a login, send the host token as `Authorization: Bearer <token>`; an account
+  has tokens of its own. See [Authentication](../guides/authentication.md).
+
+A second creature joins the session, and a channel connects the two:
+
+```bash
+post /api/sessions/active/$SESSION/creatures \
+  '{"name": "reviewer", "config_path": "@kt-biome/creatures/researcher"}'
+post /api/sessions/topology/$SESSION/channels '{"name": "review"}'
+post /api/sessions/topology/$SESSION/creatures/general/wire \
+  '{"channel": "review", "direction": "send"}'
+post /api/sessions/topology/$SESSION/creatures/reviewer/wire \
+  '{"channel": "review", "direction": "listen"}'
+post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at the last change."}'
+```
+
+---
+
+## Running sessions
+
+A session is one graph: one creature or a whole terrarium, started from a config
+or a recipe. `{creature_id}` accepts a creature's id or its name.
+
+### Start, list and end
+
+| Method + path | Purpose |
+|---|---|
+| `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. |
+| `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
+| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id"}]`, with `creatures` as a number. Sessions of a machine that did not answer are listed as last known, and the header `X-KT-Unanswered-Nodes` names the machine. |
+| `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
+| `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
+| `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
+| `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
+| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session. |
+| `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). |
+| `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
+| `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
+| `GET /api/sessions/restore-state` | What the server brought back after a restart, and what it could not. |
+| `POST /api/sessions/restore-state/retry`, `POST /api/sessions/restore-state/dismiss` | Try one of those sessions again, or stop listing it: `{path}`. |
+
+A session is `{"session_id", "name", "creatures", "channels", "created_at",
+"config_path", "pwd", "pwd_exists", "has_root", "home_node"}`. `home_node` is the
+machine it runs on, `_host` for the server's own.
+
+### Channels and wires
+
+`{topology}` stands for `/api/sessions/topology/{session_id}`, and `{wiring}`
+stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
+
+| Method + path | Purpose |
+|---|---|
+| `GET {topology}/channels` | The channels of the session. |
+| `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
+| `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
+| `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`. |
+| `POST {topology}/channels/{channel}/send` | Send a message. Body: [`ChannelSend`](#channelsend). Returns `{"message_id", "status": "sent"}`. `held_for` names machines that are away and get it when they are back, `not_delivered_to` those it did not reach. |
+| `POST {topology}/creatures/{creature_id}/wire` | Let a creature listen to a channel or send on it. Body: [`WireChannel`](#wirechannel). |
+| `DELETE {topology}/creatures/{creature_id}/wire` | Take that back, with the same body. |
+| `POST {topology}/connect` | Connect two creatures: `{sender, receiver, channel?}`. Creatures of two sessions make one session of them. |
+| `POST {topology}/disconnect` | Cut the connection, with the same body. |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | Make one session of two. Query: `channel`, an existing channel to use. Returns `{"session_id", "merged"}`. |
+| `GET \| POST {wiring}/outputs` | The [output wires](../guides/terrariums.md#output-wiring) of a creature, or a new one: `{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`. |
+| `DELETE {wiring}/outputs/{edge_id}` | Remove a wire. |
+| `GET {wiring}/sinks`, `DELETE {wiring}/sinks/{sink_id}` | Further outputs attached to the creature. The list is always empty. |
+
+### Talk to a creature
+
+`{creature}` stands for `/api/sessions/{session_id}/creatures/{creature_id}` in
+the following tables. The [chat WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)
+streams; these routes do not.
+
+| Method + path | Purpose |
+|---|---|
+| `POST {creature}/chat` | Send a message and wait for the whole answer. Body: [`AgentChat`](#agentchat). Returns `{"response"}`. |
+| `POST {creature}/input` | Hand in a message without waiting for the answer: `{content, event_id, branch_view?}`. `waiting` in the answer is set when the creature's machine is away. |
+| `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | The messages that wait for a machine, of one creature or of the session. |
+| `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
+| `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
+| `GET {creature}/command-inventory` | The commands and skills this creature has. |
+| `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off. Returns `{"status": "interrupted"}`. |
+| `POST {creature}/start`, `POST {creature}/stop` | Start or stop the creature itself. |
+
+### Answer again, edit, rewind
+
+#### `POST {creature}/regenerate`
+
+Answer again with the current model and settings, as a new branch. The new answer
+starts where the old one began: the question, the messages that joined the turn and
+the turn's earlier answers stay. `turn_index` or `target` name an older turn; the
+turns after it are not part of the new branch. The answer comes when the turn is over:
+`{"status": "completed", "turn_index", "branch_id", "parent_branch_path", "execution_error", "request_id"}`.
+
+#### `POST {creature}/messages/{msg_idx}/edit`
+
+Change a message of the user and answer it, as a new branch. Body:
+[`MessageEdit`](#messageedit).
+
+- `on_busy: "reject"` (default) returns 409 while a turn, a compaction, queued
+  input or a background job is in progress. `on_busy: "clear"`, which the web
+  interface uses, stops the running turn, a running compaction and the jobs of the
+  replaced turns, then answers ahead of queued input. Jobs of earlier turns go on.
+- Input that arrives meanwhile runs in a later turn.
+- A refused change returns 409 with `detail: {"code", "message"}`.
+- The answer is that of `regenerate`, and the rules above hold there too.
+  A creature whose `capabilities` say `history_edit: false`, such as an external
+  harness, can do neither.
+
+#### `POST {creature}/messages/{msg_idx}/rewind`
+
+Cut the conversation off at a message without answering. Returns
+`{"status": "rewound"}`.
+
+### Read what happened
+
+| Method + path | Purpose |
+|---|---|
+| `GET {creature}/history` | A page of the history. `{creature_id}` may be `ch:<channel>`. Query: `limit`, `before`, `after`, `stream`, `history_id`, `since_event_id`; `shared_paths=true` sends each branch path once. A request for the whole log at once is refused. |
+| `GET {creature}/history/detail` | A value the page only previewed: `stream`, `ref`, `history_id`. |
+| `GET {creature}/events/{event_id}` | One event in full, such as the whole output of a tool. |
+| `GET {creature}/branches` | The branches of each turn: `{"turns": [{"turn_index", "branches", "latest_branch"}]}`. |
+| `GET {creature}/subagents/conversation` | The conversation of a sub-agent, running or saved: `job_id`, or `name` and `run`. |
+| `POST {creature}/subagents/{name}/send` | Write to a running sub-agent: `{content, job_id?}`. |
+| `GET {creature}/jobs` | The running jobs. |
+| `POST {creature}/tasks/{job_id}/stop` | Stop a job. |
+| `POST {creature}/promote/{job_id}` | Let a running call go on in the background. |
+
+### Settings of a running creature
+
+| Method + path | Purpose |
+|---|---|
+| `POST {creature}/model` | Switch the model: `{model}`. |
+| `GET \| PUT {creature}/working-dir` | The working directory: `{path}`. |
+| `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
+| `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
+| `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
+| `GET {creature}/system-prompt` | The system prompt as the model gets it: `{"text"}`. |
+| `GET {creature}/env` | `{"pwd", "env"}` of its machine, without values that look like credentials. Not for limited accounts. |
+| `GET \| PATCH {creature}/scratchpad` | The [memory](#get--put-apisessionssession_idcreaturescreature_idmemory) as `{key: value}`; `null` deletes a key. |
 
 ---
 
@@ -84,346 +268,6 @@ token. Nothing is refused because of a finding.
 | `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
 | `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
 | `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
-
-## Terrariums
-
-### `POST /api/terrariums`
-
-Create and start a terrarium from a config path.
-
-- Body: `TerrariumCreate` (`config_path`, optional `llm`, `pwd`, `watched`).
-- Response: `{"terrarium_id": str, "status": "running"}`.
-- Status: `200`, `400`.
-- Side effects: terrarium spawned; privileged `root:` node initialised; creatures
-  started; session store opened when configured.
-
-### `GET /api/terrariums`
-
-List all running terrariums as an array of status objects (same shape
-as the single-terrarium GET below).
-
-### `GET /api/terrariums/{terrarium_id}`
-
-Return a `TerrariumStatus`: `terrarium_id`, `name`, `running`,
-`creatures` (name → status dict), `channels` (list of channel names).
-
-### `DELETE /api/terrariums/{terrarium_id}`
-
-Stop and clean up a terrarium. Response: `{"status": "stopped"}`. Side
-effects: all creatures stopped, channels cleaned, session store closed.
-
-### `POST /api/terrariums/{terrarium_id}/channels`
-
-Add a channel at runtime.
-
-- Body: `ChannelAdd` (`name`, `description`; `channel_type` is accepted
-  for legacy payload compatibility but ignored; every channel is
-  broadcast).
-- Response: `{"status": "created", "channel": <name>}`.
-
-### `GET /api/terrariums/{terrarium_id}/channels`
-
-List channels as `[{"name", "type", "description"}]`.
-
-### `POST /api/terrariums/{terrarium_id}/channels/{channel_name}/send`
-
-Inject a message into a channel.
-
-- Body: `ChannelSend` (`content` as `str` or `list[ContentPartPayload]`,
-  `sender` default `"human"`).
-- Response: `{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`.
-  `held_for` names the machines the message waits for, `not_delivered_to` those
-  it did not reach; each is left out when there are none.
-- Side effects: message written to history; listeners fire their
-  `on_send` callbacks.
-
-### `POST /api/terrariums/{terrarium_id}/chat/{target}`
-
-Non-streaming chat. `target` is `"root"` or a creature name.
-
-- Body: `AgentChat` (`message` or `content`).
-- Response: `{"response": <full text>}`.
-
-### `GET /api/terrariums/{terrarium_id}/history/{target}`
-
-Read conversation and event log. `target` is `"root"`, a creature name,
-or `"ch:<channel_name>"` for channel history. Prefers SessionStore,
-falls back to the in-memory log.
-
-- Response: `{"terrarium_id", "target", "messages": [...], "events": [...], "is_processing": bool}`. Channel-history targets return `messages` and set `is_processing` to `false`.
-
-### `GET /api/terrariums/{terrarium_id}/scratchpad/{target}`
-
-Return the target agent's scratchpad as `{key: value}`.
-
-### `PATCH /api/terrariums/{terrarium_id}/scratchpad/{target}`
-
-- Body: `ScratchpadPatch` (`updates: {key: value | null}`; `null`
-  deletes).
-- Response: updated scratchpad.
-
-### `GET /api/terrariums/{terrarium_id}/triggers/{target}`
-
-List active remote triggers:
-`[{"trigger_id", "trigger_type", "running", "created_at"}]`.
-
-### `GET /api/terrariums/{terrarium_id}/plugins/{target}`
-
-List loaded plugins with enabled/disabled state.
-
-### `POST /api/terrariums/{terrarium_id}/plugins/{target}/{plugin_name}/toggle`
-
-Toggle a plugin. Response: `{"name", "enabled"}`. Calls
-`load_pending()` when enabling.
-
-### `GET /api/terrariums/{terrarium_id}/env/{target}`
-
-Return `{"pwd", "env"}` with env keys containing `secret`, `key`,
-`token`, `password`, `pass`, `private`, `auth`, `credential`
-(case-insensitive) filtered out.
-
-### `GET /api/terrariums/{terrarium_id}/system-prompt/{target}`
-
-Return `{"text": <assembled system prompt>}`.
-
----
-
-## Creatures (inside a terrarium)
-
-### `GET /api/terrariums/{terrarium_id}/creatures`
-
-Map of creature name to status dict.
-
-### `POST /api/terrariums/{terrarium_id}/creatures`
-
-Add a creature at runtime.
-
-- Body: `CreatureAdd` (`name`, `config_path`, `listen_channels`,
-  `send_channels`).
-- Response: `{"creature": <name>, "status": "running"}`.
-
-### `DELETE /api/terrariums/{terrarium_id}/creatures/{name}`
-
-Remove a creature. Response: `{"status": "removed"}`.
-
-### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
-
-Interrupt the creature's current turn without terminating it. Optional body:
-`{"send_now": true}` says that the turn makes way for a message of the user, and
-the model is told which requests were cut off. Without it the turn is only
-stopped. Response: `{"status": "interrupted"}`.
-
-### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
-
-Running and queued background jobs.
-
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/tasks/{job_id}/stop`
-
-Cancel a running background job. Response: `{"status": "cancelled", "job_id"}`.
-
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/promote/{job_id}`
-
-Promote a direct task to the background queue.
-
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/model`
-
-Switch the creature's LLM without restart.
-
-- Body: `ModelSwitch` (`model`).
-- Response: `{"status": "switched", "creature", "model"}`.
-
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/wire`
-
-Add a listen or send binding to a channel.
-
-- Body: `WireChannel` (`channel`, `direction` = `"listen"` or `"send"`).
-- Response: `{"status": "wired"}`.
-
----
-
-## Standalone agents
-
-### `POST /api/agents`
-
-Create and start an agent outside of any terrarium.
-
-- Body: `AgentCreate` (`config_path`, optional `llm`, `pwd`, `watched`).
-- Response: `{"agent_id", "status": "running"}`.
-
-### `GET /api/agents`
-
-List running agents.
-
-### `GET /api/agents/{agent_id}`
-
-Return `{"agent_id", "name", "model", "running", "is_processing", ...}`. The status payload also includes tool/sub-agent and context details, and `capabilities: {"history_edit": bool}`: `false` means the creature cannot regenerate, edit, or rewind its history (for example an external harness creature). A missing field means supported.
-
-### `DELETE /api/agents/{agent_id}`
-
-Stop the agent. Response: `{"status": "stopped"}`.
-
-### `POST /api/agents/{agent_id}/interrupt`
-
-Interrupt current processing.
-
-### `POST /api/agents/{agent_id}/regenerate`
-
-Re-run the last assistant response using current model/settings. The new answer
-starts where the old one began: the question, the messages that joined the turn
-and the turn's earlier answers stay. The optional body fields `turn_index` and
-`target` name an older turn; the same rule holds for it, and the turns after it
-are not part of the new branch.
-Response: `{"status": "regenerating"}`.
-
-- Optional body field `on_busy`: `"reject"` (default) or `"clear"`. See the edit route below.
-
-### `POST /api/agents/{agent_id}/messages/{msg_idx}/edit`
-
-Mutate a user message and replay from that point.
-
-- Body: `MessageEdit` (`content`, optional `on_busy`).
-- Response: `{"status": "edited"}`.
-- Side effects: truncates history at `msg_idx`, injects new message,
-  replays.
-- `on_busy: "reject"` (default) returns 409 while a turn, a compaction,
-  queued input, or a background job is in progress. `on_busy: "clear"`
-  (used by the web UI) stops the running turn, cancels a running
-  compaction and the jobs started by the replaced turns, then reruns
-  ahead of queued input; jobs from earlier turns keep running.
-- In both modes, input that arrives while the rerun is being prepared waits
-  until the rerun finishes, then runs in a later turn.
-- A refused history mutation returns 409 with
-  `detail: {"code", "message"}`; other conflicts keep a string `detail`.
-
-### `POST /api/agents/{agent_id}/messages/{msg_idx}/rewind`
-
-Truncate the conversation without re-running. Response:
-`{"status": "rewound"}`.
-
-### `POST /api/agents/{agent_id}/promote/{job_id}`
-
-Promote a direct task to the background.
-
-### `GET /api/agents/{agent_id}/plugins`
-
-List plugins and state.
-
-### `POST /api/agents/{agent_id}/plugins/{plugin_name}/toggle`
-
-Enable/disable a plugin. Response: `{"name", "enabled"}`.
-
-### `GET /api/agents/{agent_id}/jobs`
-
-List background jobs.
-
-### `POST /api/agents/{agent_id}/tasks/{job_id}/stop`
-
-Cancel a background job.
-
-### `GET /api/agents/{agent_id}/history`
-
-Return `{"agent_id", "events": [...], "is_processing": bool}`. The event stream includes sibling branches; clients can replay the active branch locally or call `/branches` for a compact branch map.
-
-### `GET /api/agents/{agent_id}/branches`
-
-Return per-turn branch metadata for the branch navigator:
-`{"agent_id": str, "turns": [{"turn_index": int, "branches": [int], "latest_branch": int}]}`.
-
-### `POST /api/agents/{agent_id}/model`
-
-Switch the agent's LLM.
-
-- Body: `ModelSwitch` (`model`).
-- Response: `{"status": "switched", "model"}`.
-
-### `POST /api/agents/{agent_id}/command`
-
-Execute a user slash command (e.g. `model`, `status`).
-
-- Body: `SlashCommand` (`command`, optional `args`).
-- Response: command-dependent result.
-
-### `POST /api/agents/{agent_id}/chat`
-
-Non-streaming chat.
-
-- Body: `AgentChat`.
-- Response: `{"response": <full text>}`.
-
-### `GET /api/agents/{agent_id}/scratchpad`
-
-Return scratchpad key-value map.
-
-### `PATCH /api/agents/{agent_id}/scratchpad`
-
-- Body: `ScratchpadPatch`.
-- Response: updated scratchpad.
-
-### `GET /api/agents/{agent_id}/triggers`
-
-Active triggers as `[{trigger_id, trigger_type, running, created_at}]`.
-
-### `GET /api/agents/{agent_id}/env`
-
-Return `{"pwd", "env"}` with secrets filtered.
-
-### `GET /api/agents/{agent_id}/system-prompt`
-
-Return `{"text": <system prompt>}`.
-
----
-
-## Config discovery
-
-### `GET /api/configs/creatures`
-
-List discoverable creature configs:
-`[{"name", "path", "description"}]`. Paths may be absolute or package
-references.
-
-### `GET /api/configs/terrariums`
-
-List discoverable terrarium configs (same shape as above).
-
-### `GET /api/configs/server-info`
-
-Return `{"cwd", "workdir", "platform"}`. `workdir` is where a new session starts
-unless another folder is chosen: the account's own work folder with accounts on,
-otherwise the same as `cwd`.
-
-### `GET /api/configs/models`
-
-List every configured LLM model/profile with availability.
-
-### `GET /api/configs/commands`
-
-List slash commands: `[{"name", "aliases", "description", "layer"}]`.
-
----
-
-## Registry and package management
-
-### `GET /api/registry`
-
-Scan local directories and installed packages. Return
-`[{"name", "type", "description", "model", "tools", "path", "source", ...}]`.
-`source` is `"local"` or a package name.
-
-### `GET /api/registry/remote`
-
-Return `{"repos": [...]}` from the bundled `registry.json`.
-
-### `POST /api/registry/install`
-
-- Body: `InstallRequest` (`url`, optional `name`).
-- Response: `{"status": "installed", "name"}`.
-
-### `POST /api/registry/uninstall`
-
-- Body: `UninstallRequest` (`name`).
-- Response: `{"status": "uninstalled", "name"}`.
-
----
 
 ## Sessions
 
@@ -528,7 +372,6 @@ creature name, or `"ch:<channel_name>"`.
 ### `GET /api/sessions/{session_name}/search`
 
 FTS5 / semantic / hybrid search over a saved session.
-`/api/sessions/{session_name}/memory/search` is the former path and still works.
 
 Query params:
 
@@ -583,8 +426,6 @@ Serve a binary artifact stored under the session's sibling
 
 This is the HTTP surface used to read generated images persisted by
 tools such as `image_gen`.
-
----
 
 ### Live creature modules
 
@@ -684,7 +525,7 @@ when it ends (a sandboxed command, a tool that is no command). 404 for an unknow
 
 A pearl is a page, document, code or image a creature made with `canvas`, a
 picture it generated, or something the user kept.
-Every change is a version, kept in the session. The base path is
+Every change is a version, kept in the session. `{base}` stands for
 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`.
 
 | Method + path | Purpose |
@@ -695,7 +536,7 @@ Every change is a version, kept in the session. The base path is
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 | `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
-| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. A picture that a pearl already holds returns that pearl. |
+| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. What a pearl of that kind already holds returns that pearl. |
 
 A version has `version_id`, `number`, `title`, `artifact`, `media_type`, `size`, `made_by`
 (`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
@@ -835,6 +676,8 @@ Terrarium was constructed with a Drive runtime.
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation (append-only). |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/deliveries` | Delivery history (retry / recovery / dead-letter). |
 | `GET /api/sessions/{session_id}/drives/{drive_id}/progress` | Append-only progress observations. |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/wake` | Let the creature go on with it now. |
+| `GET /api/sessions/{session_id}/drives/{drive_id}/audit` | Every change, with who made it. |
 | `POST /api/sessions/{session_id}/drives/deliveries/{delivery_id}/replay` | Replay a dead-letter delivery (mints a new delivery). |
 
 Bodies and semantics:
@@ -1115,8 +958,19 @@ Return metadata for every provider-native built-in tool:
 
 #### `DELETE /api/settings/backends/{name}`
 
-Response: `{"status": "deleted", "name"}`. Built-in backends cannot be
+Deletes a provider of the user and its key. Built-in backends cannot be
 deleted (`400`).
+
+- Query: `presets` (default `false`). With `true` the provider's presets are
+  deleted too, and with them the default model and the sub-agent and child
+  models that named one of them. Without it the presets stay in the list with
+  `provider_missing: true` and work again when a provider of that name is added.
+- Response: `{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`.
+  `presets` are the deleted ones and `kept_presets` those without a provider now,
+  as `provider/name`. `without_model` lists every setting that named one of them
+  and finds no model now, as `{"kind", "name", "model"}`; `kind` is `default`,
+  `subagent`, `child`, `summary`, `plugin`, `tool` or `gem`.
+- A running session keeps the model it has.
 
 ### Profiles
 
@@ -1129,7 +983,7 @@ deleted (`400`).
 - Body: `ProfileRequest`.
 - Response: `{"status": "saved", "name"}`.
 
-#### `DELETE /api/settings/profiles/{name}`
+#### `DELETE /api/settings/profiles/{provider}/{name}`
 
 Response: `{"status": "deleted", "name"}`.
 
@@ -1144,7 +998,7 @@ Response: `{"status": "deleted", "name"}`.
 
 #### `GET /api/settings/models`
 
-Same as `GET /api/configs/models`.
+Same as `GET /api/catalog/models`.
 
 ### Tool and plugin defaults
 
@@ -1248,75 +1102,104 @@ deliberately separate operations. See the
 
 ---
 
+## Everything else
+
+[HTTP routes](http-routes.md) lists every route with its fields: catalog, packages and
+Studio, looking into saved sessions, accounts, use from other devices, machines,
+updates, health. The guides explain what they are for:
+[Studio](../guides/studio.md), [Packages](../guides/packages.md),
+[Authentication](../guides/authentication.md), [Laboratory](../guides/laboratory.md),
+[UI extensions](../guides/ui-extensions.md).
+
+- A request that belongs to another machine names it with `on_node` or `node`.
+- Some families answer at a second address in the same way. New clients use the
+  first one:
+
+| Second address | Same as |
+|---|---|
+| `/api/configs/creatures`, `/api/configs/terrariums` | `/api/catalog/creatures-scan`, `/api/catalog/terrariums-scan` |
+| `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
+| `/api/registry/…` | `/api/catalog/packages/…`; `/api/registry/remote` is `/api/catalog/registry` |
+| `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
+| `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
+| `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |
+| `/api/persistence/saved/…` | `/api/sessions/…` for the list, `stats`, `disk-usage` and deleting |
+| `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`, with `artifacts`, `fork`, `history`, `resume` or `viewer` as family |
+| `WS /ws/sessions/{session_name}/memory/build` | `WS /ws/sessions/{session_name}/search/build` |
+
+---
+
 ## WebSocket endpoints
 
-All WebSocket endpoints are bidirectional over a standard upgrade (no
-custom headers or subprotocols). Clients receive a stream of JSON
-frames and may send input frames. The server closes on error; there
-is no auto-reconnect or heartbeat; the client is responsible.
+Frames are JSON objects with a `type`. There is no heartbeat and the server does not
+reconnect: when a connection closes, connect again. Close code `1012` says that the
+creature's machine went away. A client that can send no headers asks for a
+ticket first: `POST /api/auth/socket-ticket` with `{"path": "/ws/..."}`, then opens the
+socket with `?kt_ticket=<ticket>`. See [Authentication](../guides/authentication.md).
 
-### `WS /ws/terrariums/{terrarium_id}`
+### `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat`
 
-Unified event stream for an entire terrarium (root + creatures +
-channels).
+Talk to a creature and see what its whole graph does. Every frame of the server
+carries `source`, the name of the creature it is about, and `ts`. One connection is
+enough for all creatures of a session: `target` in a frame of the client names
+another one.
 
-Inbound frames:
+From the client:
 
-- `{"type": "input", "target": "root"|<creature>, "content": str|list[dict], "message"?: str}`:
-  queues input for the target. Server acknowledges with
-  `{"type": "idle", "source": <target>, "ts": float}`.
-- Other message types are ignored.
+- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?}`:
+  a message or a slash command. `event_id` is your own id for it.
+- `{"type": "input_edit", "event_id", "content"}` and
+  `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
+  waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
+  `edited`, `cancelled` or `already_sent`.
+- `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
+  an approval. The answer is `ui_reply_ack`.
+- `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
+  `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
+  and what happens in them.
 
-Outbound frames:
+From the server:
 
-- `{"type": "activity", "activity_type": ..., "source", "ts", ...}`:
-  activity types include `session_info`, `tool_call`, `tool_result`,
-  `token_usage`, `job_update`, `job_completed`, and more (see
-  [Event types](#event-types)).
-- `{"type": "text", "content", "source", "ts"}`: streaming text chunk.
-- `{"type": "processing_start", "source", "ts"}`.
-- `{"type": "processing_end", "source", "ts"}`.
-- `{"type": "channel_message", "source": "channel", "channel", "sender", "sender_id", "content", "message_id", "reply_to", "quote", "timestamp", "ts", "history"?: bool}`:
-  `history` is `true` for the replay of messages that pre-date the
-  connection.
-- `{"type": "error", "content", "source"?, "ts"}`.
-- `{"type": "idle", "source"?, "ts"}`.
+- First the messages the channels already had (`history: true`), then an `activity`
+  with `activity_type: "session_info"` for each creature: model, context size,
+  tokens, `capabilities` and what waits.
+- `user_input`: a message, also of another client. `input_queued`: it waits
+  for the running turn. `input_waits`: it waits for a machine that is away.
+- `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
+- `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
+- `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `timestamp`.
+- `widget`, `widget_state`, `widget_close`, `widget_ack`, `ui_supersede`,
+  `pearl_version`: interfaces and [pearls](#pearls-what-a-creature-made-with-versions).
+- `error`: `content` says what is wrong.
 
-Lifecycle:
+A turn goes on when the client leaves.
 
-- Connection accepted immediately; terrarium missing → `404` before
-  upgrade.
-- Channel history is replayed first.
-- Events stream in real time.
-- Client close is graceful; cleanup detaches outputs and removes
-  callbacks.
+### `WS /ws/sessions/{session_id}/creatures/{creature_id}/pty`
 
-### `WS /ws/creatures/{agent_id}`
+A terminal in the creature's working directory, on the creature's machine. Not for
+limited accounts.
 
-Event stream for a standalone agent.
+- From the client: `{"type": "input", "data": "ls\n"}` and
+  `{"type": "resize", "rows", "cols"}`.
+- From the server: `{"type": "output", "data"}` and `{"type": "error", "data"}`.
 
-Inbound frames: `{"type": "input", "content": str|list[dict], "message"?: str}`.
+### `WS /ws/sessions/{session_id}/observer`
 
-Outbound frames: same `activity` / `text` / `processing_*` / `error` /
-`idle` families as the terrarium stream. The first event is always
-`{"type": "activity", "activity_type": "session_info", "source", "model", "agent_name", "ts"}`.
+Only the channel messages of a session: `{"type": "channel_message", "channel",
+"sender", "sender_id", "content", "message_id", "timestamp"}`. Names need not be
+unique; `sender_id` is.
 
-### `WS /ws/agents/{agent_id}/chat`
+### `WS /ws/sessions/{session_name}/events`
 
-Simpler request-response chat channel.
+The events of a running session as they are saved. Query: `agent`. The first frame is
+`{"type": "subscribed"}`, then `{"type": "event", "key", "event"}`. A session that does
+not run on this server gets an `error` with `reason: "not_live"`.
 
-Inbound: `{"message": str}`.
+### `WS /ws/runtime/graph`
 
-Outbound: `{"type": "text", "content"}`, `{"type": "done"}`,
-`{"type": "error", "content"}`.
-
-Stays open across multiple turns.
-
-### `WS /ws/terrariums/{terrarium_id}/channels`
-
-Read-only channel feed for a terrarium.
-
-Outbound: `{"type": "channel_message", "channel", "sender", "content", "message_id", "timestamp"}`.
+All running graphs: `subscribed`, a `snapshot` as from `GET /api/runtime/graph`, then
+each change (`graph_id`, `creature_id`, `channel`, `payload`, `version`) and each
+`channel_message` with a `content_preview`.
 
 ### `WS /ws/files/{agent_id}`
 
@@ -1357,37 +1240,19 @@ Outbound:
 
 The server first replays the last ~200 lines, then streams new ones.
 
-### `WS /ws/terminal/{agent_id}`
+### `WS /ws/daemon/logs`
 
-Interactive PTY inside the agent's working directory.
+The log of the background server, as `kt serve logs --follow` shows it:
+`{"line"}`. Query: `lines` (500, at most 5000), `follow` (true), `level` (`INFO`).
+Not for limited accounts.
 
-Inbound:
+### `WS /ws/app/update`
 
-- `{"type": "input", "data": str}`: shell input (include `\n` to submit).
-- `{"type": "resize", "rows": int, "cols": int}`.
+The progress of an update started with `POST /api/app/update`.
 
-Outbound:
+### `WS /ws/extensions/owner`
 
-- `{"type": "output", "data": str}` (UTF-8; invalid sequences replaced).
-- `{"type": "error", "data": str}`.
-
-Implementation:
-
-- Unix: `pty.openpty()` + fork + exec, with nonblocking reads and writes
-  registered on the event loop. Input is retained across partial writes.
-- Windows with `winpty`: ConPTY.
-- Fallback: plain pipes without PTY.
-- Initial `{"type": "output", "data": ""}` sent on connect.
-- Unix cleanup cancels terminal I/O before closing its descriptor, then
-  asynchronously terminates and reaps the shell (SIGTERM, followed by SIGKILL
-  after a one-second grace period if needed). Disconnects, malformed input,
-  and handler cancellation all use the same cleanup path. Closing an idle
-  terminal must not block unrelated Studio requests.
-
-### `WS /ws/terminal/terrariums/{terrarium_id}/{target}`
-
-Same as the per-agent terminal, but resolves the creature or `"root"`
-inside a terrarium.
+Changes in the state of the module behind a package's interface.
 
 ---
 
@@ -1395,34 +1260,29 @@ inside a terrarium.
 
 Pydantic models used in request and response bodies.
 
-### `TerrariumCreate`
+### `SessionStart`
 
 | Field | Type | Required | Default |
 |---|---|---|---|
-| `config_path` | str | yes | |
-| `llm` | str \| None | no | |
-| `pwd` | str \| None | no | |
-| `watched` | bool | no | A person sees the session and can be asked. |
-
-### `TerrariumStatus`
-
-| Field | Type | Required |
-|---|---|---|
-| `terrarium_id` | str | yes |
-| `name` | str | yes |
-| `running` | bool | yes |
-| `creatures` | dict | yes |
-| `channels` | list | yes |
+| `config_path` | str | yes | A path or `@package/...`. |
+| `llm` | str \| None | no | The config's model. |
+| `pwd` | str \| None | no | The working directory; without it `workdir` of the server. |
+| `name` | str \| None | no | |
+| `on_node` | str \| None | no | The machine; without it the server's own. |
+| `watched` | bool | no | `false`. A person sees the session and can be asked. |
 
 ### `CreatureAdd`
+
+`config_path` or `config_yaml` says what the creature is.
 
 | Field | Type | Required | Default |
 |---|---|---|---|
 | `name` | str | yes | |
-| `config_path` | str | yes | |
+| `config_path` | str \| None | no | |
+| `config_yaml` | str \| None | no | The config itself. |
 | `listen_channels` | list[str] | no | `[]` |
 | `send_channels` | list[str] | no | `[]` |
-| `watched` | bool | no | A person sees the session and can be asked. |
+| `watched` | bool | no | `false`. A person sees the session and can be asked. |
 
 ### `ChannelAdd`
 
@@ -1446,15 +1306,6 @@ Pydantic models used in request and response bodies.
 | `channel` | str | yes |
 | `direction` | `"listen" \| "send"` | yes |
 
-### `AgentCreate`
-
-| Field | Type | Required | Default |
-|---|---|---|---|
-| `config_path` | str | yes | |
-| `llm` | str \| None | no | |
-| `pwd` | str \| None | no | |
-| `watched` | bool | no | A person sees the session and can be asked. |
-
 ### `AgentChat`
 
 | Field | Type | Required |
@@ -1466,9 +1317,15 @@ At least one of `message` or `content` must be provided.
 
 ### `MessageEdit`
 
-| Field | Type | Required |
-|---|---|---|
-| `content` | str | yes |
+| Field | Type | Required | Default |
+|---|---|---|---|
+| `content` | `str \| list[ContentPartPayload]` | yes | |
+| `turn_index` | int \| None | no | |
+| `user_position` | int \| None | no | |
+| `target` | object \| None | no | The saved message, when the index is not enough. |
+| `branch_view` | dict \| None | no | The branch chosen in each turn. |
+| `request_id` | str \| None | no | The same id is carried out once. |
+| `on_busy` | `"reject" \| "clear"` | no | `"reject"` |
 
 ### `SlashCommand`
 
@@ -1672,7 +1529,7 @@ and `ts` (Unix seconds).
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,
-  `timestamp`.
+  `reply_to`, `quote`, `timestamp`.
 
 ## Session storage
 
@@ -1684,15 +1541,11 @@ for the table layout and resume path.
 
 ## Notes for integrators
 
-- HTTP chat endpoints are non-streaming. For streaming, use the
-  matching WebSocket.
-- Channel history is included on WS connect for both
-  `/ws/terrariums/{id}` and `/ws/terrariums/{id}/channels`; historical
-  frames carry `"history": true`.
-- `/ws/files/{agent_id}` requires the agent to have a working
-  directory.
-- Terminal clients must send a `resize` frame whenever the local
-  terminal is resized.
+- HTTP chat waits for the whole answer. To stream, use the chat WebSocket.
+- That socket sends the messages the channels already had first; they carry
+  `"history": true`.
+- `/ws/files/{agent_id}` needs a creature with a working directory.
+- Send a `resize` frame whenever the size of your terminal changes.
 
 ## See also
 
