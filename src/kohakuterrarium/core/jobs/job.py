@@ -1,5 +1,6 @@
 """Status and result tracking for background runtime jobs."""
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -14,6 +15,17 @@ if TYPE_CHECKING:
     from kohakuterrarium.llm.message import ContentPart
 
 logger = get_logger(__name__)
+
+_RUNNING = "## Running Jobs"
+_ALIVE = (
+    "(These background tasks are ALIVE — results arrive automatically in later "
+    "turns. Do NOT restart or duplicate them, and do NOT treat them as failed.)"
+)
+_PENDING = "## Pending Jobs"
+_JOB_LIST = re.compile(
+    rf"\A{_RUNNING}\n.*?{re.escape(_ALIVE)}(?:\n\n{_PENDING}(?:\n- [^\n]*)+)?\s*",
+    re.DOTALL,
+)
 
 
 class JobType(Enum):
@@ -208,6 +220,11 @@ def running_jobs(agent: Any) -> list["JobStatus"]:
     return list(found.values())
 
 
+def without_job_list(text: str) -> str:
+    """A prompt without the list of running jobs that the turn put before it."""
+    return _JOB_LIST.sub("", text)
+
+
 def _discard_output(job: JobStatus) -> None:
     """Deletes what a stopped command had written. A finished command's file is gone already,
     or named in its result because the result was cut."""
@@ -318,18 +335,14 @@ class JobStore:
 
         running = self.get_running_jobs()
         if running:
-            lines.append("## Running Jobs")
+            lines.append(_RUNNING)
             for job in running:
                 lines.append(f"- {job.to_context_string()}")
-            lines.append(
-                "(These background tasks are ALIVE — results arrive "
-                "automatically in later turns. Do NOT restart or "
-                "duplicate them, and do NOT treat them as failed.)"
-            )
+            lines.append(_ALIVE)
 
         pending = self.get_pending_jobs()
         if pending:
-            lines.append("\n## Pending Jobs")
+            lines.append(f"\n{_PENDING}")
             for job in pending:
                 lines.append(f"- {job.to_context_string()}")
 
