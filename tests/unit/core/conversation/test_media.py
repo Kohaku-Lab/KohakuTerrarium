@@ -122,7 +122,7 @@ def test_only_absent_identified_completed_old_files(tmp_path, monkeypatch):
 async def test_preview_confirm_resume_and_current_occurrence_protected(history_agent):
     agent = history_agent
     before = agent.controller.conversation.snapshot_messages()
-    events = agent.session_store.get_events("media")
+    events = _without_timings(agent.session_store.get_events("media"))
     found, token = await repair_history_images(agent)
     assert len(found) == 1
     assert agent.controller.conversation.snapshot_messages() == before
@@ -138,7 +138,7 @@ async def test_preview_confirm_resume_and_current_occurrence_protected(history_a
             agent.controller.conversation.to_messages(),
             session_path=agent.session_store.path,
         )
-    assert agent.session_store.get_events("media") == events
+    assert _without_timings(agent.session_store.get_events("media")) == events
     inject_saved_state(agent, agent.session_store, "media")
     assert agent.controller.conversation.snapshot_messages() == repaired
     assert (await repair_history_images(agent))[0] == []

@@ -470,7 +470,9 @@ class KtuiShell(ShellInput):
             case "jobs":
                 self.spawn(self.board.open(jobs_only=True))
             case "answer":
-                self.interactions.open_current()
+                # an open choice, such as one of setup, is what waits
+                if self.interactions.current or not self.dialogs:
+                    self.interactions.open_current()
             case "next_approval":
                 self.interactions.next()
             case "unqueue":

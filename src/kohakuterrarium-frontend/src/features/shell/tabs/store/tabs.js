@@ -222,6 +222,10 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
+        if (spec.kind === "catalog" && spec.view) {
+          this.byId[spec.id].view = spec.view
+          this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
+        }
         if (["attach", "inspector"].includes(spec.kind)) this.updateSurfaceMeta(spec.target, spec)
         const gid = this._groupOf(spec.id)
         if (gid) {

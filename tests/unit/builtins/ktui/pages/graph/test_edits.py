@@ -118,6 +118,7 @@ def _family(*others):
 
     async def remove(cid, *, subtree=False):
         removed.append((cid, subtree))
+        return [{"name": "kid", "machine": "w1"}] if subtree else []
 
     async def panel(spec):
         asked.append(spec)
@@ -131,7 +132,14 @@ def _family(*others):
     "answer, removed_as, said",
     [
         ("only", [("coder", False)], ["removed coder"]),
-        ("subtree", [("coder", True)], ["removed coder and 1 below it"]),
+        (
+            "subtree",
+            [("coder", True)],
+            [
+                "removed coder and 1 below it. Still to be removed: kid on 'w1', as "
+                "soon as that machine is back."
+            ],
+        ),
         ("not", [], []),
         (None, [], []),
     ],

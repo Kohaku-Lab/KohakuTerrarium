@@ -152,7 +152,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `GET {creature}/input`、`GET /api/sessions/{session_id}/input` | 正在等機器回來的訊息，一隻生物的或整個工作階段的。 |
 | `DELETE {creature}/input/{event_id}` | 收回一則。已經送出時 `withdrawn` 是 false。 |
 | `POST {creature}/command` | 執行 [slash 指令](builtins.md#使用者命令)。內容：[`SlashCommand`](#slashcommand)。 |
-| `GET {creature}/command-inventory` | 這隻生物有的指令與 skill。 |
+| `GET {creature}/command-inventory` | 這隻生物有的指令與 skill，描述也有其他語言（`description_i18n`）。 |
 | `POST {creature}/interrupt` | 停止目前這一輪，生物仍在。寫上 `{"send_now": true}` 表示這一輪讓給使用者的訊息，模型會知道哪些請求被中斷。返回 `{"status": "interrupted"}`。 |
 | `POST {creature}/start`、`POST {creature}/stop` | 啟動或停止生物本身。 |
 
@@ -415,7 +415,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。回應中的 `waiting` 列出要等機器回來才會移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `limit`（這隻生物；特權生物回 400）、`first` 與／或 `ratio`（整條線）。數量是從 0 起的整數或 `"unlimited"`，`ratio` 為 0 到 1，`"default"` 清除設定。回傳 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 送出訊息：body 為 `content`、`sender`（預設 `"human"`）與 `reply_to`（所回覆訊息的 id）。回傳 `message_id`，以及還沒收到的機器 `held_for` / `not_delivered_to`。 |
@@ -1014,8 +1014,8 @@ Response：`{"status": "removed", "name"}`。
 
 用戶端送出：
 
-- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?}`：訊息或 slash 指令。`event_id`
-  是你自己給它的 id。
+- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：訊息或 slash 指令。`event_id`
+  是你自己給它的 id。Slash 指令以 `language` 的語言回答，與 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 與 `{"type": "input_cancel", "event_id"}`：修改或收回還在等待的
   訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
 - `{"type": "input_send", "event_id"}`：送出等待清單裡帶有 `unsent: true` 的訊息。KT 在它被處理之前就停止了。
@@ -1188,6 +1188,9 @@ Request / response 用到的 Pydantic 模型。
 |---|---|---|---|
 | `command` | str | 是 | |
 | `args` | str | 否 | `""` |
+| `language` | str | 否 | `"en"` |
+
+內建指令以 `language` 的語言回答：`en`、`zh-TW`、`zh-CN`、`ja`、`de` 或 `ko`。其他值為英文。
 
 ### `ModelSwitch`
 

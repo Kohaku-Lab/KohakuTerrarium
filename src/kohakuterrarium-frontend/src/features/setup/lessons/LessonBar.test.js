@@ -38,7 +38,14 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 
 const at = (bar, name) => bar.find(`[data-test="${name}"]`)
-const todo = (extra) => ({ session_id: "s1", send: "", open: "", card: null, ...extra })
+const todo = (extra) => ({
+  session_id: "s1",
+  creature: "guide",
+  send: "",
+  open: "",
+  card: null,
+  ...extra,
+})
 
 async function open(view) {
   api.tutorial.mockResolvedValue(view)
@@ -55,6 +62,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   held.chat = reactive({ processing: false, anyProcessing: false, messagesByTab: {} })
+  held.chat.openTab = vi.fn()
   setup.view = ownerView()
   follow("s1")
 })
@@ -87,6 +95,17 @@ describe("LessonBar", () => {
     await click(bar, "lesson-next")
     expect(at(bar, "lesson-title").text()).toContain("2/5")
     expect(at(bar, "lesson-card").exists()).toBe(false)
+  })
+
+  it("sends to the guide, whatever conversation is open", async () => {
+    const bar = await open(lessonView())
+    const order = []
+    held.chat.openTab.mockImplementation((tab) => order.push(tab))
+    left.mockImplementationOnce(() => order.push("sent"))
+    api.tutorialStep.mockResolvedValue({ ...lessonView(), todo: todo({ send: "Run it" }) })
+    held.chat._rootSourceName = "guide"
+    await click(bar, "lesson-act")
+    expect(order).toEqual(["root", "sent"])
   })
 
   it("holds the button until the guide has finished with the step", async () => {
@@ -197,7 +216,7 @@ describe("LessonBar", () => {
   })
 
   it("carries the demo mark while the demo plays, and none with a model", async () => {
-    expect(at(await open(lessonView()), "lesson-demo").text()).toBe("written beforehand")
+    expect(at(await open(lessonView()), "lesson-demo").text()).toContain("written beforehand")
     const real = lessonView({ demo: false, demo_text: null })
     expect(at(await open(real), "lesson-demo").exists()).toBe(false)
   })

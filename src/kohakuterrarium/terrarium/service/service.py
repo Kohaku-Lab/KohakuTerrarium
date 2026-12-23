@@ -119,6 +119,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.utils.language import DEFAULT
 
 _normalize_command_args = normalize_command_args
 
@@ -207,7 +208,13 @@ class TerrariumService(
 
     async def remove_creature(
         self, creature_id: str, *, subtree: bool = False
-    ) -> None: ...
+    ) -> list[dict[str, str]]:
+        """Remove a creature, with ``subtree`` also everything below it.
+
+        Returns the ``name`` and ``machine`` of each one that goes only when its
+        machine, which cannot be reached now, is back.
+        """
+        ...
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str
@@ -499,6 +506,7 @@ class TerrariumService(
         principal: str = "user:local",
         is_operator: bool = False,
         folders: OpenFolders | None = None,
+        language: str = DEFAULT,
     ) -> dict[str, Any]: ...
 
     async def wire_creature(
@@ -688,8 +696,11 @@ class LocalTerrariumService(
         async with model_names_read([creature]):
             return creature_to_info(creature)
 
-    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]]:
         await self._engine.remove_creature(creature_id, subtree=subtree)
+        return []
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str

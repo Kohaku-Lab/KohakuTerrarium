@@ -1,14 +1,14 @@
 <template>
   <SectionShell :title="t('settings.section.notifications')" :hint="t('settings.prefs.attentionHint')" bare>
     <div class="flex flex-col gap-6" data-test="settings-notifications">
-      <SettingsGroup data-attention-group="in-app" :title="t('settings.prefs.inAppIndicators')" :description="t('settings.prefs.inAppIndicatorsHint')">
+      <SettingsGroup data-place="badges" data-attention-group="in-app" :title="t('settings.prefs.inAppIndicators')" :description="t('settings.prefs.inAppIndicatorsHint')">
         <template #action><el-switch data-in-app-toggle :model-value="inAppIndicatorsEnabled" @change="setInAppIndicators" /></template>
         <SettingsRow v-for="item in inAppAttentionSettings" :key="item.key" :data-attention-setting="item.key" :class="{ 'opacity-60': !inAppIndicatorsEnabled }" :title="t(item.label)" :hint="t(item.hint)" inline>
           <el-switch :model-value="attentionPrefs.state[item.key]" :disabled="!inAppIndicatorsEnabled" @change="setAttentionPreference(item.key, $event)" />
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup data-attention-group="notifications" :data-desktop-surface="desktopSurface">
+      <SettingsGroup data-place="notifications" data-attention-group="notifications" :data-desktop-surface="desktopSurface">
         <SettingsRow :title="t('settings.prefs.systemNotifications')" :hint="permissionHint" :status="t(`settings.prefs.notificationPermission.${notificationPermission}`)" :tone="permissionTone">
           <KButton v-if="permissionMode === 'request'" variant="primary" size="sm" data-notification-permission-action :disabled="requestingNotificationPermission" @click="grantNotificationPermission">{{ t("settings.prefs.allowNotifications") }}</KButton>
           <el-switch v-else-if="permissionMode === 'switch'" data-system-notifications :model-value="attentionPrefs.state.systemNotifications" @change="setAttentionPreference('systemNotifications', $event)" />
@@ -18,14 +18,14 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup data-attention-group="sound" :title="t('settings.prefs.attentionSound')" :description="t('settings.prefs.attentionSoundHint')">
+      <SettingsGroup data-place="sound" data-attention-group="sound" :title="t('settings.prefs.attentionSound')" :description="t('settings.prefs.attentionSoundHint')">
         <template #action><el-switch data-attention-setting="attentionSound" :model-value="attentionPrefs.state.attentionSound" @change="setAttentionPreference('attentionSound', $event)" /></template>
         <SettingsRow v-for="item in soundAttentionSettings" :key="item.key" :data-attention-setting="item.key" :class="{ 'opacity-60': !attentionPrefs.state.attentionSound }" :title="t(item.label)" :hint="t(item.hint)" inline>
           <el-switch :model-value="attentionPrefs.state[item.key]" :disabled="!attentionPrefs.state.attentionSound" @change="setAttentionPreference(item.key, $event)" />
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup data-attention-group="desktop" :title="t('settings.prefs.desktopAttention')">
+      <SettingsGroup data-place="window-attention" data-attention-group="desktop" :title="t('settings.prefs.desktopAttention')">
         <SettingsRow data-attention-setting="desktopAttention" :title="t('settings.prefs.desktopAttention')" :hint="t('settings.prefs.desktopAttentionHint')" inline>
           <span class="text-[10px] px-1.5 rounded bg-warm-200/60 dark:bg-warm-800 text-warm-500">{{ t("settings.prefs.desktopOnly") }}</span>
           <el-switch :model-value="attentionPrefs.state.desktopAttention" @change="setAttentionPreference('desktopAttention', $event)" />

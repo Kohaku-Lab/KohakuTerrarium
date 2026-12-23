@@ -1,5 +1,5 @@
 <template>
-  <section class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
+  <section data-place="version" class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
     <div class="flex items-center gap-4 min-w-0">
       <BrandMark class="w-14 h-14 max-md:w-11 max-md:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">

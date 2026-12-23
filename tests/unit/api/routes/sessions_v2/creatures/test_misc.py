@@ -81,9 +81,11 @@ class _FakeService:
         principal="user:local",
         is_operator=False,
         folders=None,
+        language="en",
     ):
         if self._execute_raises is not None:
             raise self._execute_raises
+        self.language = language
         return self._execute_returns
 
 
@@ -231,6 +233,16 @@ class TestExecuteCommandRoute:
         )
         assert resp.status_code == 200
         assert resp.json() == {"output": "status: ok"}
+        assert svc.language == "en"
+
+    def test_the_answer_is_asked_for_in_the_language_of_the_page(self):
+        svc = _FakeService()
+        client = _client(cmd_mod.router, svc)
+        client.post(
+            "/sess/creatures/alice/command",
+            json={"command": "status", "language": "zh-TW"},
+        )
+        assert svc.language == "zh-TW"
 
     def test_unknown_creature(self):
         svc = _FakeService(creatures=[])

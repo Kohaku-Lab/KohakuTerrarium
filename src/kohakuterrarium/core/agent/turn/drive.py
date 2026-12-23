@@ -15,6 +15,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.turn import ReplyCapture
+from kohakuterrarium.core.viewing import VIEWING
 from kohakuterrarium.llm.message import ContentPart
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -121,6 +122,7 @@ class AgentDriveMixin:
         *,
         branch_view: dict[int, int] | None = None,
         capture: ReplyCapture | None = None,
+        viewing: dict[str, Any] | None = None,
     ) -> bool:
         """Inject user input, optionally continuing a selected persisted branch.
 
@@ -135,6 +137,7 @@ class AgentDriveMixin:
         the input runs immediately (it was never queued).
         ``branch_view`` reseats the in-memory conversation onto that
         persisted subtree before the new turn runs.
+        ``viewing`` is the file the user has open beside the chat (:mod:`core.viewing`).
         ``capture`` receives the text of every turn this input opens, folds
         into, or owes a completion turn to; a request that is rejected or
         consumed without a turn closes the capture.
@@ -165,6 +168,8 @@ class AgentDriveMixin:
         event = create_user_input_event(content, source=source)
         if pending_id:
             event.context["pending_id"] = pending_id
+        if viewing is not None:
+            event.context[VIEWING] = viewing
         try:
             if view:
                 processed = await continue_on_branch(self, event, view, capture=capture)

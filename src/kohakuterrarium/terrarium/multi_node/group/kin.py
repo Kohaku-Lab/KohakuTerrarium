@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
+from kohakuterrarium.terrarium.multi_node.left_behind import carry_out, is_due
 from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
@@ -55,7 +56,8 @@ class KinAcrossMachines:
     def follow(self) -> None:
         """Take in the last lists; machines are told of a change in the background."""
         there, away = self._there(), self._away()
-        if len(there) + len(away) < 2 and not self._told:
+        due = is_due(self._service)
+        if len(there) + len(away) < 2 and not self._told and not due:
             return
         self._counted = self._with_awaited(there | away)
         links, self._now = find_kin(self._counted)
@@ -68,7 +70,7 @@ class KinAcrossMachines:
             {one.graph_id for one in listed}
             - {one.graph_id for one in listed if one.creature_id in late}
         )
-        behind = self._untold() or self._orphans
+        behind = self._untold() or self._orphans or due
         if behind and (self._telling is None or self._telling.done()):
             self._telling = asyncio.create_task(self._tell())
 
@@ -90,6 +92,7 @@ class KinAcrossMachines:
                         else one
                     )
                     for one in listed
+                    if one.creature_id not in ids
                 )
 
     async def settled(self) -> None:
@@ -178,10 +181,12 @@ class KinAcrossMachines:
         ]
 
     async def _tell(self) -> None:
-        """Hand over orphans and tell every machine what changed.
+        """Do what was left behind, hand over orphans, tell machines what changed.
 
         What fails is done after the next list.
         """
+        if is_due(self._service):
+            await carry_out(self._service)
         failed: set[str] = set()
         tried: set[str] = set()
         while True:

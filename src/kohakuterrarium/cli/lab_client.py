@@ -173,7 +173,7 @@ async def running_worker(
     register_group_hooks()
     if drive_kwargs is None:
         drive_kwargs = _drive_settings.resolve_drive_kwargs()
-    engine = Terrarium(**drive_kwargs)
+    engine = Terrarium(served=True, **drive_kwargs)
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.
     session_attacher = WorkerSessionAttacher(

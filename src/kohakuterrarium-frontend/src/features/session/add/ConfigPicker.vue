@@ -9,7 +9,7 @@
       <div v-if="loading" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("add.loading") }}</div>
       <div v-else-if="error" class="px-3 py-4 text-xs text-coral" role="alert">{{ error }}</div>
       <div v-else-if="!filtered.length" class="px-3 py-6 text-center text-xs text-warm-400">
-        {{ t("add.noConfigs") }}
+        {{ t(rows.length ? "add.noConfigs" : "add.noneInstalled") }}
         <button v-if="!rows.length" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none text-xs text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
       </div>
       <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
