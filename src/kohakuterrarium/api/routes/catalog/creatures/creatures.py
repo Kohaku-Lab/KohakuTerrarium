@@ -8,13 +8,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.routes.catalog._deps import get_workspace
+from kohakuterrarium.api.routes.catalog._deps import (
+    get_workspace,
+    get_workspace_to_read,
+)
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
 from kohakuterrarium.studio.editors.utils_paths import UnsafePath
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.studio.editors.yaml.creature import InvalidConfig
+from kohakuterrarium.utils.deferred import deferred
+
+_open_workspace = deferred(
+    "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
+)
 
 router = APIRouter()
 
@@ -114,6 +122,31 @@ async def scaffold_creature(
         raise HTTPException(400, detail={"code": "unknown_starter", "message": str(e)})
     except ValueError as e:
         raise HTTPException(400, detail={"code": "invalid_name", "message": str(e)})
+
+
+@router.post("/{name}/copy", status_code=201)
+async def copy_creature(
+    name: str,
+    ws: Workspace = Depends(get_workspace_to_read),
+    paths: HostPaths = Depends(get_host_paths),
+) -> dict:
+    """Copy a creature of the open workspace into the caller's own project.
+
+    Answers with the copy, under a name that is free there, and the ``root`` it is in.
+    """
+
+    def copy() -> dict:
+        project = _open_workspace(paths.own_project(create=True))
+        return {**project.take_copy(ws, name), "root": project.root}
+
+    try:
+        return await asyncio.to_thread(copy)
+    except InvalidConfig as e:
+        raise HTTPException(400, detail={"code": "invalid_config", "message": str(e)})
+    except ValueError as e:
+        raise HTTPException(400, detail={"code": "unsafe_path", "message": str(e)})
+    except FileNotFoundError as e:
+        raise HTTPException(404, detail={"code": "not_found", "message": str(e)})
 
 
 @router.put("/{name}")

@@ -301,4 +301,23 @@ describe("creature store — local draft autosave", () => {
     expect(s.dirty).toBe(false)
     expect(localStorage.getItem("studio:draft:creature:alpha")).toBeNull()
   })
+
+  it("keeps the drafts of two creatures of one name apart", async () => {
+    const copy = { ...FIXTURE, path: "/home/me/creatures/alpha" }
+    const s = useStudioCreatureStore()
+    s.leaveDraft(copy.path, { ...copy, config: { ...copy.config, description: "mine" } })
+
+    creatureAPI.load.mockResolvedValueOnce(FIXTURE)
+    await s.load("alpha")
+    expect(s.draft.config.description).toBe("a test")
+
+    creatureAPI.load.mockResolvedValueOnce(copy)
+    await s.load("alpha")
+    expect(s.draft.config.description).toBe("mine")
+    s.discard()
+
+    creatureAPI.load.mockResolvedValueOnce(copy)
+    await s.load("alpha")
+    expect(s.dirty).toBe(false)
+  })
 })
