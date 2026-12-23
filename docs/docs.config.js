@@ -10,14 +10,37 @@
 import { existsSync } from "node:fs"
 
 // ---------------------------------------------------------------------------
-// Shared sidebar shape — the same ordered page list for every locale.
-// Per-locale sidebar objects only differ in the `text` labels.
+// Sidebar: one tree for every locale. A group is [label key, ...entries]; a
+// page is its path; a page with its own label is { file, label }.
 // ---------------------------------------------------------------------------
 
-const sidebarStructure = {
-  overview: ["README.md"],
-  tutorials: [
-    "tutorials/README.md",
+const labels = {
+  overview: ["Overview", "總覽", "总览"],
+  tutorials: ["Tutorials", "教學", "教程"],
+  guides: ["Guides", "使用指南", "使用指南"],
+  start: ["First steps", "起步", "起步"],
+  creatures: ["Build a creature", "做一隻生物", "做一个智能体"],
+  teams: ["Teams and long tasks", "團隊與長期任務", "团队与长期任务"],
+  python: ["From Python", "用 Python", "用 Python"],
+  screens: ["Terminal, web and app", "終端機、網頁與桌面", "终端、网页与桌面"],
+  serve: ["Run it on a server", "放在伺服器上", "放在服务器上"],
+  concepts: ["Concepts", "核心概念", "核心概念"],
+  foundations: ["Foundations", "基礎", "基础"],
+  modules: ["Modules", "模組", "模块"],
+  multiAgent: ["Multi-agent", "多代理系統", "多智能体系统"],
+  pythonNative: ["Python-native", "Python 原生整合", "Python 原生整合"],
+  implNotes: ["Implementation notes", "實作筆記", "实现笔记"],
+  reference: ["Reference", "參考", "参考"],
+  development: ["Development", "開發", "开发"],
+}
+
+const overview = (file) => ({ file, label: "overview" })
+
+const pages = [
+  ["overview", "README.md"],
+  [
+    "tutorials",
+    overview("tutorials/README.md"),
     "tutorials/first-creature.md",
     "tutorials/first-custom-tool.md",
     "tutorials/first-plugin.md",
@@ -25,96 +48,123 @@ const sidebarStructure = {
     "tutorials/first-python-embedding.md",
     "tutorials/locking-down-your-host.md",
   ],
-  guides: [
-    "guides/README.md",
-    "guides/getting-started.md",
-    "guides/configuration.md",
-    "guides/creatures.md",
-    "guides/terrariums.md",
-    "guides/studio.md",
-    "guides/composition.md",
-    "guides/programmatic-usage.md",
-    "guides/programmatic-drive.md",
-    "guides/drive-identity-recovery.md",
-    "guides/goal.md",
-    "guides/sessions.md",
-    "guides/memory.md",
-    "guides/plugins.md",
-    "guides/sub-agents.md",
-    "guides/external-creatures.md",
-    "guides/custom-modules.md",
-    "guides/mcp.md",
-    "guides/mcp-server.md",
-    "guides/browser.md",
-    "guides/chat-widgets.md",
-    "guides/ui-extensions.md",
-    "guides/packages.md",
-    "guides/serving.md",
-    "guides/laboratory.md",
-    "guides/cli-and-ui-equivalents.md",
-    "guides/cli-multi-creature.md",
-    "guides/terminal-commands.md",
-    "guides/authentication.md",
-    "guides/deployment-docker.md",
-    "guides/deployment-systemd.md",
-    "guides/deployment-reverse-proxy.md",
-    "guides/desktop-app.md",
-    "guides/app-update.md",
-    "guides/examples.md",
-    "guides/frontend-layout.md",
-    "guides/split-tabs.md",
-    "guides/multi-chat.md",
+  [
+    "guides",
+    overview("guides/README.md"),
+    [
+      "start",
+      "guides/getting-started.md",
+      "guides/configuration.md",
+      "guides/sessions.md",
+      "guides/cli-and-ui-equivalents.md",
+      "guides/examples.md",
+    ],
+    [
+      "creatures",
+      "guides/creatures.md",
+      "guides/custom-modules.md",
+      "guides/plugins.md",
+      "guides/sub-agents.md",
+      "guides/memory.md",
+      "guides/browser.md",
+      "guides/mcp.md",
+      "guides/mcp-server.md",
+      "guides/external-creatures.md",
+      "guides/packages.md",
+    ],
+    [
+      "teams",
+      "guides/terrariums.md",
+      "guides/goal.md",
+      "guides/programmatic-drive.md",
+      "guides/drive-identity-recovery.md",
+    ],
+    [
+      "python",
+      "guides/programmatic-usage.md",
+      "guides/composition.md",
+      "guides/studio.md",
+    ],
+    [
+      "screens",
+      "guides/terminal-commands.md",
+      "guides/cli-multi-creature.md",
+      "guides/frontend-layout.md",
+      "guides/split-tabs.md",
+      "guides/multi-chat.md",
+      "guides/web-chat-slash-commands.md",
+      "guides/chat-widgets.md",
+      "guides/ui-extensions.md",
+      "guides/desktop-app.md",
+      "guides/app-update.md",
+    ],
+    [
+      "serve",
+      "guides/serving.md",
+      "guides/authentication.md",
+      "guides/laboratory.md",
+      "guides/deployment-docker.md",
+      "guides/deployment-systemd.md",
+      "guides/deployment-reverse-proxy.md",
+    ],
   ],
-  conceptsRoot: ["concepts/README.md"],
-  conceptsFoundations: [
-    "concepts/foundations/README.md",
-    "concepts/foundations/why-kohakuterrarium.md",
-    "concepts/foundations/what-is-an-agent.md",
-    "concepts/foundations/composing-an-agent.md",
-  ],
-  conceptsModules: [
-    "concepts/modules/README.md",
-    "concepts/modules/controller.md",
-    "concepts/modules/input.md",
-    "concepts/modules/trigger.md",
-    "concepts/modules/tool.md",
-    "concepts/modules/sub-agent.md",
-    "concepts/modules/output.md",
-    "concepts/modules/channel.md",
-    "concepts/modules/session-and-environment.md",
-    "concepts/modules/memory-and-compaction.md",
-    "concepts/modules/plugin.md",
-  ],
-  conceptsMultiAgent: [
-    "concepts/multi-agent/README.md",
-    "concepts/multi-agent/terrarium.md",
-    "concepts/multi-agent/privileged-node.md",
-    "concepts/multi-agent/dynamic-graph.md",
-    "concepts/multi-agent/drive.md",
-    "concepts/studio.md",
-    "concepts/laboratory.md",
-  ],
-  conceptsPythonNative: [
-    "concepts/python-native/README.md",
-    "concepts/python-native/agent-as-python-object.md",
-    "concepts/python-native/composition-algebra.md",
-  ],
-  conceptsTail: [
+  [
+    "concepts",
+    overview("concepts/README.md"),
+    [
+      "foundations",
+      overview("concepts/foundations/README.md"),
+      "concepts/foundations/why-kohakuterrarium.md",
+      "concepts/foundations/what-is-an-agent.md",
+      "concepts/foundations/composing-an-agent.md",
+    ],
+    [
+      "modules",
+      overview("concepts/modules/README.md"),
+      "concepts/modules/controller.md",
+      "concepts/modules/input.md",
+      "concepts/modules/trigger.md",
+      "concepts/modules/tool.md",
+      "concepts/modules/sub-agent.md",
+      "concepts/modules/output.md",
+      "concepts/modules/channel.md",
+      "concepts/modules/session-and-environment.md",
+      "concepts/modules/memory-and-compaction.md",
+      "concepts/modules/plugin.md",
+    ],
+    [
+      "multiAgent",
+      overview("concepts/multi-agent/README.md"),
+      "concepts/multi-agent/terrarium.md",
+      "concepts/multi-agent/privileged-node.md",
+      "concepts/multi-agent/dynamic-graph.md",
+      "concepts/multi-agent/drive.md",
+      "concepts/studio.md",
+      "concepts/laboratory.md",
+    ],
+    [
+      "pythonNative",
+      overview("concepts/python-native/README.md"),
+      "concepts/python-native/agent-as-python-object.md",
+      "concepts/python-native/composition-algebra.md",
+    ],
     "concepts/patterns.md",
     "concepts/boundaries.md",
     "concepts/glossary.md",
+    [
+      "implNotes",
+      overview("concepts/impl-notes/README.md"),
+      "concepts/impl-notes/prompt-aggregation.md",
+      "concepts/impl-notes/stream-parser.md",
+      "concepts/impl-notes/non-blocking-compaction.md",
+      "concepts/impl-notes/session-persistence.md",
+      "concepts/impl-notes/graph-and-sessions.md",
+      "concepts/impl-notes/bounded-shutdown.md",
+    ],
   ],
-  conceptsImplNotes: [
-    "concepts/impl-notes/README.md",
-    "concepts/impl-notes/prompt-aggregation.md",
-    "concepts/impl-notes/stream-parser.md",
-    "concepts/impl-notes/non-blocking-compaction.md",
-    "concepts/impl-notes/session-persistence.md",
-    "concepts/impl-notes/graph-and-sessions.md",
-    "concepts/impl-notes/bounded-shutdown.md",
-  ],
-  reference: [
-    "reference/README.md",
+  [
+    "reference",
+    overview("reference/README.md"),
     "reference/cli.md",
     "reference/configuration.md",
     "reference/builtins.md",
@@ -125,95 +175,52 @@ const sidebarStructure = {
     "reference/module-layout-2.2.md",
     "reference/release-notes-1.3.0.md",
   ],
-  dev: [
-    "dev/README.md",
+  [
+    "development",
+    overview("dev/README.md"),
     "dev/internals.md",
     "dev/dependency-graph.md",
     "dev/frontend.md",
     "dev/testing.md",
   ],
+]
+
+/** The tree in one language, without the pages that have no file in it. */
+function sidebar(locale) {
+  const at = ["en", "zh-TW", "zh-CN"].indexOf(locale)
+  const text = (key) => labels[key][at]
+  const read = (entry) => {
+    if (Array.isArray(entry)) {
+      const [key, ...children] = entry
+      return { text: text(key), items: children.map(read).filter(Boolean) }
+    }
+    const file = entry.file || entry
+    if (locale !== "en" && !existsSync(new URL(`./${locale}/${file}`, import.meta.url))) return null
+    return entry.label ? { file, text: text(entry.label) } : file
+  }
+  return pages.map(read)
 }
 
-/** The sidebar without the pages that have no file in this locale. */
-function translatedPages(locale, items) {
-  return items
-    .filter(
-      (item) =>
-        typeof item !== "string" ||
-        existsSync(new URL(`./${locale}/${item}`, import.meta.url)),
-    )
-    .map((item) =>
-      item.items ? { ...item, items: translatedPages(locale, item.items) } : item,
-    )
+/** The links beside the name, the same as on the website. */
+function siteNav(build, download, docs) {
+  return [
+    { text: build, href: "/{locale}/#shelf" },
+    { text: download, href: "/{locale}/#download" },
+    { text: docs, to: "/docs", current: true },
+    { text: "GitHub", href: "https://github.com/Kohaku-Lab/KohakuTerrarium" },
+  ]
 }
 
-// ---------------------------------------------------------------------------
-// English sidebar
-// ---------------------------------------------------------------------------
-
-const enSidebar = [
-  { text: "Overview", items: sidebarStructure.overview },
-  { text: "Tutorials", items: sidebarStructure.tutorials },
-  { text: "Guides", items: sidebarStructure.guides },
-  {
-    text: "Concepts",
-    items: [
-      ...sidebarStructure.conceptsRoot,
-      { text: "Foundations", items: sidebarStructure.conceptsFoundations },
-      { text: "Modules", items: sidebarStructure.conceptsModules },
-      { text: "Multi-agent", items: sidebarStructure.conceptsMultiAgent },
-      { text: "Python-native", items: sidebarStructure.conceptsPythonNative },
-      ...sidebarStructure.conceptsTail,
-      { text: "Implementation notes", items: sidebarStructure.conceptsImplNotes },
-    ],
-  },
-  { text: "Reference", items: sidebarStructure.reference },
-  { text: "Development", items: sidebarStructure.dev },
-]
-
-// ---------------------------------------------------------------------------
-// zh-TW sidebar — same file paths, translated labels
-// ---------------------------------------------------------------------------
-
-const zhTWSidebar = [
-  { text: "總覽", items: sidebarStructure.overview },
-  { text: "教學", items: sidebarStructure.tutorials },
-  { text: "使用指南", items: sidebarStructure.guides },
-  {
-    text: "核心概念",
-    items: [
-      ...sidebarStructure.conceptsRoot,
-      { text: "基礎", items: sidebarStructure.conceptsFoundations },
-      { text: "模組", items: sidebarStructure.conceptsModules },
-      { text: "多代理系統", items: sidebarStructure.conceptsMultiAgent },
-      { text: "Python 原生整合", items: sidebarStructure.conceptsPythonNative },
-      ...sidebarStructure.conceptsTail,
-      { text: "實作筆記", items: sidebarStructure.conceptsImplNotes },
-    ],
-  },
-  { text: "參考", items: sidebarStructure.reference },
-  { text: "開發", items: sidebarStructure.dev },
-]
-
-const zhCNSidebar = [
-  { text: "总览", items: sidebarStructure.overview },
-  { text: "教程", items: sidebarStructure.tutorials },
-  { text: "使用指南", items: sidebarStructure.guides },
-  {
-    text: "核心概念",
-    items: [
-      ...sidebarStructure.conceptsRoot,
-      { text: "基础", items: sidebarStructure.conceptsFoundations },
-      { text: "模块", items: sidebarStructure.conceptsModules },
-      { text: "多智能体系统", items: sidebarStructure.conceptsMultiAgent },
-      { text: "Python 原生整合", items: sidebarStructure.conceptsPythonNative },
-      ...sidebarStructure.conceptsTail,
-      { text: "实现笔记", items: sidebarStructure.conceptsImplNotes },
-    ],
-  },
-  { text: "参考", items: sidebarStructure.reference },
-  { text: "开发", items: sidebarStructure.dev },
-]
+const brand = {
+  title: "KohakuTerrarium",
+  wordmark: [
+    { text: "Kohaku", tone: "amber" },
+    { text: "Terrarium", tone: "iolite" },
+  ],
+  homeUrl: "/{locale}/",
+  favicon: "./docs-assets/favicon.png",
+  logo: "./docs-assets/logo.webp",
+}
 
 // ---------------------------------------------------------------------------
 // Home-page cards (shared layout, per-locale strings)
@@ -361,6 +368,7 @@ const zhCNHomeCards = [
 export default {
   docsDir: "./docs",
   projectRoot: ".",
+  url: "https://terrarium.kohaku-lab.org",
   defaultLocale: "en",
   // The URL of a page without a translation shows the English page.
   missingTranslation: "fallback",
@@ -374,12 +382,12 @@ export default {
       homePage: "README.md",
       ui: "en",
       site: {
-        title: "KohakuTerrarium",
+        ...brand,
+        nav: siteNav("What you can build", "Download", "Docs"),
         description:
           "A universal framework for building self-driven agent systems. One substrate for creatures, sub-agents, terrariums, tools, triggers, channels, plugins, memory, and I/O.",
         editBaseUrl:
           "https://github.com/Kohaku-Lab/KohakuTerrarium/edit/main/docs/en/",
-        favicon: "./docs-assets/favicon.png",
       },
       home: {
         kicker: "Framework for agents, not another agent",
@@ -401,7 +409,7 @@ export default {
         ],
         cards: enHomeCards,
       },
-      sidebar: enSidebar,
+      sidebar: sidebar("en"),
     },
     "zh-TW": {
       label: "繁體中文",
@@ -409,12 +417,12 @@ export default {
       homePage: "README.md",
       ui: "zh-TW",
       site: {
-        title: "KohakuTerrarium",
+        ...brand,
+        nav: siteNav("可以養什麼", "下載", "文件"),
         description:
           "一個通用的代理系統框架。生物、子代理、生態瓶、工具、觸發器、頻道、外掛、記憶、I/O 共用同一套底層機制。",
         editBaseUrl:
           "https://github.com/Kohaku-Lab/KohakuTerrarium/edit/main/docs/zh-TW/",
-        favicon: "./docs-assets/favicon.png",
       },
       home: {
         kicker: "框架是用來建 agent 的,而不是又一個 agent",
@@ -436,7 +444,7 @@ export default {
         ],
         cards: zhTWHomeCards,
       },
-      sidebar: translatedPages("zh-TW", zhTWSidebar),
+      sidebar: sidebar("zh-TW"),
     },
     "zh-CN": {
       label: "简体中文",
@@ -444,12 +452,12 @@ export default {
       homePage: "README.md",
       ui: "zh-CN",
       site: {
-        title: "KohakuTerrarium",
+        ...brand,
+        nav: siteNav("可以养什么", "下载", "文档"),
         description:
           "一个通用的代理系统框架。智能体、子代理、生态瓶、工具、触发器、频道、插件、记忆、I/O 共用同一套底层机制。",
         editBaseUrl:
           "https://github.com/Kohaku-Lab/KohakuTerrarium/edit/main/docs/zh-CN/",
-        favicon: "./docs-assets/favicon.png",
       },
       home: {
         kicker: "框架是用来建 agent 的，不是又一个 agent",
@@ -471,7 +479,7 @@ export default {
         ],
         cards: zhCNHomeCards,
       },
-      sidebar: translatedPages("zh-CN", zhCNSidebar),
+      sidebar: sidebar("zh-CN"),
     },
   },
 }
