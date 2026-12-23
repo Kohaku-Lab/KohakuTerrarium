@@ -24,7 +24,7 @@
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed"><span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: gem.error }) }}</p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
-          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :unopened="seenNow" @open="openSession" @older="loadOlder" />
+          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
           <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
           <GemSettings v-else :gem="gem" :begin-chat="beginChat" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
@@ -42,7 +42,7 @@ import { useDensity } from "@/composables/useDensity"
 import { gemsAPI } from "@/features/gems/api"
 import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
-import { whyText } from "@/features/gems/model/diary"
+import { nameOf, whyText } from "@/features/gems/model/diary"
 import { whenNext } from "@/features/gems/model/times"
 import GemSettings from "@/features/gems/setup/GemSettings.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
@@ -51,7 +51,9 @@ import GemWork from "@/features/gems/work/GemWork.vue"
 import { useConversationsStore } from "@/stores/conversations"
 import { useLocaleStore } from "@/stores/locale"
 import { useTabsStore } from "@/stores/tabs"
+import { filesAPI } from "@/utils/api"
 import { apiErrorDetail } from "@/utils/apiErrors"
+import { saveBlob } from "@/utils/clipboardMedia"
 import { useI18n } from "@/utils/i18n"
 
 /** One Gem: what it does now or when it wakes, its diary, its list and its settings. Talking to it is a session like any other. */
@@ -112,6 +114,15 @@ function openSession(name) {
   const live = conversations.liveRows.find((row) => row.saved_name === name)
   if (live) return conversations.openSurface(live, "chat")
   tabs.openTab({ kind: "session-viewer", id: `session:${name}`, name })
+}
+
+/** Save a file it sent along. */
+async function fetchFile(path) {
+  try {
+    saveBlob(await filesAPI.readBlob(path), nameOf(path))
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+  }
 }
 
 async function remove() {

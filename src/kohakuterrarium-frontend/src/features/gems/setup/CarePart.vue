@@ -40,6 +40,7 @@ import { computed, ref } from "vue"
 import DirectoryPickerDialog from "@/components/common/DirectoryPickerDialog.vue"
 import { FolderSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
+import { nameOf } from "@/features/gems/model/diary"
 import { branchOf } from "@/features/gems/model/draft"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
@@ -62,7 +63,6 @@ function ideas(way) {
   return t("gems.setup.ideas.branchNamed", { branch })
 }
 
-const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path
 const places = computed(() => {
   const known = new Set(props.projects.map((one) => one.path))
   const own = [...new Set([...added.value, ...draft.value.looks_after])].filter((path) => !known.has(path))

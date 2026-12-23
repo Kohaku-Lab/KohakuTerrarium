@@ -98,10 +98,11 @@ it("connects a bot, then looks soon for the place where somebody writes to it", 
 })
 
 it("shows the code its owner still has to send", async () => {
-  const pair = { code: "ruby-4711", url: "https://t.me/x" }
+  const pair = { code: "ruby-4711", url: "https://t.me/x", qr: { size: 9, path: "M1 1h1v1h-1z" } }
   gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, pair }] })
   await open()
   expect(part("gem-chat-pair").text()).toContain("ruby-4711")
+  expect(part("gem-chat-qr").find("path").attributes("d")).toBe("M1 1h1v1h-1z")
   expect(part("gem-chat-write").exists()).toBe(false)
 })
 

@@ -4,7 +4,7 @@
     <section v-for="day in days" :key="day.key" class="mb-5">
       <h2 class="first-letter:uppercase m-0 mb-1 kt-text-caption font-semibold tracking-[0.05em] text-warm-600 dark:text-warm-400">{{ day.label }}</h2>
       <ol class="m-0 p-0 list-none">
-        <DiaryRow v-for="row in day.rows" :key="row.key" :entry="row.entry || row.quiet[0]" :quiet="row.quiet ? row : null" :unopened="unopened" @open="$emit('open', $event)" />
+        <DiaryRow v-for="row in day.rows" :key="row.key" :entry="row.entry || row.quiet[0]" :quiet="row.quiet ? row : null" :unopened="unopened" @open="$emit('open', $event)" @file="$emit('file', $event)" />
       </ol>
     </section>
     <button v-if="more" type="button" class="h-9 px-3 rounded-lg kt-text-body text-iolite hover:bg-iolite/10" data-test="gem-older" @click="$emit('older')">{{ t("gems.diary.older") }}</button>
@@ -27,7 +27,7 @@ const props = defineProps({
   // Results the user had not seen when the page was opened.
   unopened: { type: Set, required: true },
 })
-defineEmits(["open", "older"])
+defineEmits(["open", "file", "older"])
 
 const { t } = useI18n()
 const locale = useLocaleStore()

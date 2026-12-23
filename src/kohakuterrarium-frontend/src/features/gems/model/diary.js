@@ -68,3 +68,6 @@ export function deeds(entry) {
     others: did.filter((one) => !["told", "started", "continued"].includes(one.do)),
   }
 }
+
+/** The last part of a path. */
+export const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path

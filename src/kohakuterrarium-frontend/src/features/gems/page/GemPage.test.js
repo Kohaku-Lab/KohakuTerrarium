@@ -3,8 +3,15 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const { gems } = vi.hoisted(() => ({ gems: {} }))
+const { gems, files } = vi.hoisted(() => ({
+  gems: {},
+  files: { readBlob: vi.fn(async () => "x") },
+}))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/utils/api", async (original) => {
+  const real = await original()
+  return { ...real, filesAPI: { ...real.filesAPI, ...files } }
+})
 
 import GemTab from "@/features/gems/page/GemTab.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
@@ -45,7 +52,13 @@ afterEach(() => wrapper.unmount())
 it("shows the diary: results first seen now, quiet wakes as one line, sessions to open", async () => {
   const told = [
     { do: "started", session: "s1", title: "Fix the tests" },
-    { do: "told", text: "The tests pass again.", result: "r1" },
+    {
+      do: "told",
+      text: "The tests pass again.",
+      result: "r1",
+      files: ["D:\\code\\out\\report.pdf"],
+    },
+    { do: "stop", session: "s1", place: "s1/helper", at: 5 },
   ]
   gems.diary.mockResolvedValue({
     entries: [
@@ -62,6 +75,16 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
   expect(part("diary-quiet").text()).toContain("Looked around 2 times")
+  await part("diary-more").trigger("click")
+  expect(part("diary-wake").text()).toContain("stop s1/helper")
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+  URL.createObjectURL = () => "blob:x"
+  URL.revokeObjectURL = () => {}
+  expect(part("diary-file").text()).toBe("report.pdf")
+  await part("diary-file").trigger("click")
+  await flushPromises()
+  expect(files.readBlob).toHaveBeenCalledWith("D:\\code\\out\\report.pdf")
+  expect(click).toHaveBeenCalled()
   const openTab = vi.spyOn(useTabsStore(), "openTab")
   await part("diary-session-s1").trigger("click")
   expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:s1" }))

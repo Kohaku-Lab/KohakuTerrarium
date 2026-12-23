@@ -14,6 +14,8 @@
     <div v-if="bot.pair" class="px-3 pb-2.5 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-chat-pair">
       {{ t("gems.chat.pair", { name: bot.name }) }} <code class="px-1.5 py-0.5 rounded bg-warm-200/70 dark:bg-warm-800 font-mono select-all">{{ bot.pair.code }}</code>
       <a v-if="bot.pair.url" class="ml-2 text-iolite" :href="bot.pair.url" target="_blank" rel="noopener noreferrer">{{ t("gems.chat.pairLink") }}</a>
+      <!-- A scanner needs dark on light, in the dark theme too. -->
+      <svg v-if="bot.pair.qr" :viewBox="`0 0 ${bot.pair.qr.size} ${bot.pair.qr.size}`" class="mt-2 block w-36 h-36 rounded-lg bg-white max-md:hidden" role="img" :aria-label="t('gems.chat.pairQr')" shape-rendering="crispEdges" data-test="gem-chat-qr"><path :d="bot.pair.qr.path" fill="#000" /></svg>
     </div>
     <p v-else-if="!bot.places.length" class="m-0 px-3 pb-2.5 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-chat-write">{{ t("gems.chat.write", { app, name: bot.name }) }}</p>
     <ChatPlace v-for="place in bot.places" :key="place.key" :place="place" class="kt-v2-line border-t" @change="(values) => $emit('change', place.id, values)" @forget="$emit('forget', place.id)" />

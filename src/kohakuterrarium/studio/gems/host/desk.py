@@ -75,7 +75,10 @@ class Desk:
             caller, name, args, book=self, worker=self._gem.settings.worker
         )
         if outcome.did:
-            self.did = [*self.did, {"at": self._now(), **outcome.did}][-DID_KEPT:]
+            did = dict(outcome.did)
+            if place := did.pop("at", ""):
+                did["place"] = place
+            self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
         self._changed()
         return outcome
 
@@ -92,7 +95,12 @@ class Desk:
             when = f"; it rings at {say_time(result['ring_at'], zone)}"
         return Outcome(
             f"The user has it{when}.",
-            did={"do": "told", "result": result["id"], "text": text},
+            did={
+                "do": "told",
+                "result": result["id"],
+                "text": text,
+                **({"files": files} if files else {}),
+            },
         )
 
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:

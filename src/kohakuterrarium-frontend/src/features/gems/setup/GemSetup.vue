@@ -20,6 +20,7 @@
           <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
           <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" asks-for-chat />
         </template>
+        <button v-if="step === 0" type="button" class="kt-tap-around self-start text-left kt-text-caption text-warm-600 dark:text-warm-400 hover:text-iolite" data-test="gem-invite-agent" @click="useTabsStore().openTab({ kind: 'symbiont', id: 'symbiont' })">{{ t("symbionts.invite") }}</button>
         <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
       </div>
     </div>
@@ -52,6 +53,7 @@ import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/words"
 import { useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
+import { useTabsStore } from "@/stores/tabs"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { useI18n } from "@/utils/i18n"
 

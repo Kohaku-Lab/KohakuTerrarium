@@ -3,10 +3,10 @@
 import { onMounted, reactive, ref } from "vue"
 
 import { gemsAPI } from "@/features/gems/api"
+import { nameOf } from "@/features/gems/model/diary"
 import { configAPI, projectsAPI, settingsAPI } from "@/utils/api"
 
 const LOCAL = "_host"
-const nameOf = (path) => path.split(/[\\/]/).filter(Boolean).at(-1) || path
 
 export function useChoices() {
   const choices = reactive({

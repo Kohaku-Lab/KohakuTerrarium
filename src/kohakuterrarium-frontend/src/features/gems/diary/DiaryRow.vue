@@ -8,6 +8,13 @@
           <span v-if="unopened.has(one.result)" class="mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span
           >{{ one.text }}
         </p>
+        <ul v-if="files.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
+          <li v-for="path in files" :key="path" class="max-w-full">
+            <button type="button" :class="CHIP" :title="path" data-test="diary-file" @click="$emit('file', path)">
+              <span class="i-carbon-download shrink-0" /><span class="truncate">{{ nameOf(path) }}</span>
+            </button>
+          </li>
+        </ul>
         <p v-if="!done.told.length || open" class="m-0 whitespace-pre-line" :class="done.told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''">{{ entry.said }}</p>
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
@@ -17,7 +24,7 @@
 
       <ul v-if="done.sessions.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
         <li v-for="one in done.sessions" :key="one.session" class="max-w-full">
-          <button type="button" class="kt-tap-around kt-v2-card kt-v2-b max-w-full h-7 px-2.5 !rounded-full border flex items-center gap-1.5 kt-text-caption text-iolite hover:border-iolite/50" :data-test="`diary-session-${one.session}`" @click="$emit('open', one.session)">
+          <button type="button" :class="CHIP" :data-test="`diary-session-${one.session}`" @click="$emit('open', one.session)">
             <span class="i-carbon-chat shrink-0" /><span class="truncate">{{ one.title || one.session }}</span>
           </button>
         </li>
@@ -37,7 +44,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { deeds, quietText, whyText } from "@/features/gems/model/diary"
+import { deeds, nameOf, quietText, whyText } from "@/features/gems/model/diary"
 import { clockTime } from "@/features/gems/model/times"
 import { useI18n } from "@/utils/i18n"
 
@@ -48,11 +55,15 @@ const props = defineProps({
   quiet: { type: Object, default: null },
   unopened: { type: Set, required: true },
 })
-defineEmits(["open"])
+// `file` brings the path of a file that was sent along.
+defineEmits(["open", "file"])
+
+const CHIP = "kt-tap-around kt-v2-card kt-v2-b max-w-full h-7 px-2.5 !rounded-full border flex items-center gap-1.5 kt-text-caption text-iolite hover:border-iolite/50"
 
 const { t } = useI18n()
 const open = ref(false)
 const done = computed(() => deeds(props.entry))
+const files = computed(() => [...new Set(done.value.told.flatMap((one) => one.files || []))])
 const why = computed(() => props.entry.why.map((one) => whyText(one, t)).join(t("gems.diary.and")))
 /** How long it took and what it read and wrote. */
 const took = computed(() => {
@@ -63,5 +74,5 @@ const took = computed(() => {
 const many = computed(() => props.quiet?.quiet.length > 1)
 
 const KNOWN = ["noted", "finished", "wrote", "answered"]
-const deedText = (one) => (KNOWN.includes(one.do) ? t(`gems.did.${one.do}`, { what: one.text || "", where: one.session || "" }) : t("gems.did.changed", { what: [one.do, one.at].filter(Boolean).join(" "), where: one.session || "" }))
+const deedText = (one) => (KNOWN.includes(one.do) ? t(`gems.did.${one.do}`, { what: one.text || "", where: one.session || "" }) : t("gems.did.changed", { what: [one.do, one.place].filter(Boolean).join(" "), where: one.session || "" }))
 </script>

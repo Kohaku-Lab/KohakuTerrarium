@@ -18,6 +18,7 @@ vi.mock("@/utils/api", () => ({
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
+import { useTabsStore } from "@/stores/tabs"
 
 let wrapper
 async function open() {
@@ -72,6 +73,15 @@ it("sees everything unless its account is limited, and folders are only an extra
   await step(2)
   expect(wrapper.text()).toContain("the files your account may open")
   expect(wrapper.text()).not.toContain("anywhere on this machine")
+})
+
+it("shows the way to an agent from outside, on the first step only", async () => {
+  await open()
+  const openTab = vi.spyOn(useTabsStore(), "openTab")
+  await part("gem-invite-agent").trigger("click")
+  expect(openTab).toHaveBeenCalledWith({ kind: "symbiont", id: "symbiont" })
+  await step(2)
+  expect(part("gem-invite-agent").exists()).toBe(false)
 })
 
 it("names the branch after the Gem", async () => {

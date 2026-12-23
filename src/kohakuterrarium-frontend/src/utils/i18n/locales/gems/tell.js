@@ -32,6 +32,7 @@ export default {
     "gems.chat.state.problem": "Not connected",
     "gems.chat.check": "Check again",
     "gems.chat.pair": "Send this code to {name}:",
+    "gems.chat.pairQr": "Pairing link as a QR code",
     "gems.chat.pairLink": "or open this link",
     "gems.chat.write":
       "Now write to it in {app}: a direct message, or @{name} in a channel or group.",
@@ -80,6 +81,7 @@ export default {
     "gems.chat.state.problem": "沒有連上",
     "gems.chat.check": "再檢查一次",
     "gems.chat.pair": "把這個代碼傳給 {name}：",
+    "gems.chat.pairQr": "配對連結的 QR code",
     "gems.chat.pairLink": "或打開這個連結",
     "gems.chat.write": "現在到 {app} 寫給牠：私訊，或在頻道、群組裡寫 @{name}。",
     "gems.chat.invite": "加到伺服器",
@@ -127,6 +129,7 @@ export default {
     "gems.chat.state.problem": "没有连上",
     "gems.chat.check": "再检查一次",
     "gems.chat.pair": "把这个代码发给 {name}：",
+    "gems.chat.pairQr": "配对链接的二维码",
     "gems.chat.pairLink": "或打开这个链接",
     "gems.chat.write": "现在到 {app} 写给它：私信，或在频道、群组里写 @{name}。",
     "gems.chat.invite": "加到服务器",
@@ -175,6 +178,7 @@ export default {
     "gems.chat.state.problem": "接続できていません",
     "gems.chat.check": "もう一度確認",
     "gems.chat.pair": "このコードを {name} に送ってください：",
+    "gems.chat.pairQr": "ペアリング用リンクの QR コード",
     "gems.chat.pairLink": "またはこのリンクを開く",
     "gems.chat.write":
       "{app} で話しかけてください。ダイレクトメッセージか、チャンネルやグループで @{name} と書きます。",
@@ -223,6 +227,7 @@ export default {
     "gems.chat.state.problem": "연결되지 않음",
     "gems.chat.check": "다시 확인",
     "gems.chat.pair": "이 코드를 {name}에게 보내세요:",
+    "gems.chat.pairQr": "페어링 링크 QR 코드",
     "gems.chat.pairLink": "또는 이 링크 열기",
     "gems.chat.write":
       "이제 {app}에서 말을 걸어 보세요. 다이렉트 메시지를 보내거나 채널이나 그룹에서 @{name}을 쓰면 됩니다.",
@@ -273,6 +278,7 @@ export default {
     "gems.chat.state.problem": "Nicht verbunden",
     "gems.chat.check": "Noch einmal prüfen",
     "gems.chat.pair": "Schick {name} diesen Code:",
+    "gems.chat.pairQr": "Kopplungslink als QR-Code",
     "gems.chat.pairLink": "oder diesen Link öffnen",
     "gems.chat.write":
       "Schreib ihm jetzt in {app}: eine Direktnachricht, oder @{name} in einem Kanal oder einer Gruppe.",
