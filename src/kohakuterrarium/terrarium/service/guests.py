@@ -49,7 +49,7 @@ class LocalGuestServiceMixin:
             "guest_id": guest.creature_id,
             "name": guest.name,
             "graph_id": guest.graph_id,
-            "cursor": await record_of(guest).end(),
+            "cursor": record_of(guest).end(),
         }
 
     async def guest_request(

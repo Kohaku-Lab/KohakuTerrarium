@@ -1,5 +1,6 @@
 """Messages go both ways between a guest, the creatures, the channels and the user."""
 
+import asyncio
 import json
 
 import pytest
@@ -11,14 +12,14 @@ from kohakuterrarium.terrarium.guest.requests import GUEST_VERBS, handle
 from kohakuterrarium.terrarium.guest.seat import leave, record_of, take_seat
 from kohakuterrarium.terrarium.tools.send import GroupSendTool
 
-from tests.unit.terrarium.guest.conftest import script, until
+from tests.unit.terrarium.guest.conftest import creature_config, script, until
 
 
 async def seated(engine, ada, **kwargs):
     guest = await take_seat(
         engine, ada.graph_id, guest_id="guest_1", name="claude", **kwargs
     )
-    return guest, await record_of(guest).end()
+    return guest, record_of(guest).end()
 
 
 async def group_send(engine, sender, to, text):
@@ -123,6 +124,35 @@ class TestToTheGuest:
         assert brief((await wait(engine, guest, cursor))["messages"]) == [
             ("news", "ada", None, "fresh")
         ]
+
+    async def test_losing_the_seat_ends_the_wait(self, graph):
+        engine, ada, _bob = graph
+        guest, cursor = await seated(engine, ada)
+        waiting = asyncio.create_task(wait(engine, guest, cursor, timeout=20))
+        await until(lambda: guest.agent.presence()["waiting"])
+        await engine.remove_creature(guest)
+        with pytest.raises(NotFoundError):
+            await asyncio.wait_for(waiting, 2)
+
+    async def test_nothing_is_missed_when_graphs_merge(self, graph, tmp_path):
+        engine, ada, _bob = graph
+        eve = await engine.add_creature(
+            creature_config("eve", tmp_path), pwd=str(tmp_path)
+        )
+        guest, cursor = await seated(engine, eve)
+        await group_send(engine, eve, "claude", "read already")
+        cursor = (await wait(engine, guest, cursor))["cursor"]
+        await group_send(engine, eve, "claude", "before the merge")
+        await until(lambda: record_of(guest).end()["ends"].get("@direct/claude") == 2)
+        await engine.connect(ada, eve, channel="bridge")
+        assert guest.graph_id == ada.graph_id == eve.graph_id
+        await group_send(engine, eve, "claude", "after the merge")
+        texts = []
+        while len(texts) < 2:
+            answer = await wait(engine, guest, cursor)
+            cursor = answer["cursor"]
+            texts += [m["text"] for m in answer["messages"]]
+        assert texts == ["before the merge", "after the merge"]
 
 
 class TestFromTheGuest:
@@ -256,7 +286,7 @@ class TestReadAgain:
         engine, ada, bob = graph
         await seated(engine, ada)
         other = await take_seat(engine, ada.graph_id, guest_id="guest_2", name="codex")
-        cursor = await record_of(other).end()
+        cursor = record_of(other).end()
         await group_send(engine, bob, "claude", "only for claude")
         assert (await wait(engine, other, cursor, timeout=0.1))["messages"] == []
         assert (await handle(engine, other, "read", {}))["messages"] == []
@@ -297,8 +327,9 @@ class TestRequests:
         )
         assert made["failed"] is False
         assert "reviews" in engine.get_graph(ada.graph_id).channels
-        unknown = await handle(engine, guest, "call", {"tool": "bash", "args": {}})
-        assert unknown["failed"] is True
+        for hidden in ("skill", "group_send"):
+            with pytest.raises(NotFoundError, match="kt-link tools"):
+                await handle(engine, guest, "call", {"tool": hidden})
 
     async def test_leave_and_unknown_requests(self, graph):
         engine, ada, _bob = graph

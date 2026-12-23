@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
@@ -17,8 +17,11 @@ if TYPE_CHECKING:
 
 #: Longest time one ``wait`` request stays open; the client asks again.
 WAIT_AT_MOST = 25.0
-# The guest has its own verbs for these two.
-_OWN_VERB_TOOLS = frozenset({"send_channel", "group_send"})
+
+
+def _is_offered(tool: str) -> bool:
+    """Whether a guest may run ``tool``: what changes the group, not messages."""
+    return tool.startswith("group_") and tool != "group_send"
 
 
 async def _who(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
@@ -77,7 +80,12 @@ async def _wait(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
     if not isinstance(cursor, dict):
         raise InvalidRequestError("wait needs the point to read from.")
     timeout = min(float(body.get("timeout") or 0.0), WAIT_AT_MOST)
-    messages, cursor = await next_messages(record_of(guest), cursor, timeout)
+    messages, cursor = await next_messages(
+        record_of(guest),
+        cursor,
+        timeout,
+        lambda: engine._creatures.get(guest.creature_id) is guest,
+    )
     return {"messages": messages, "cursor": cursor}
 
 
@@ -87,7 +95,7 @@ async def _read(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
         after=None if after is None else float(after),
         last=None if last is None else max(1, int(last)),
     )
-    return {"messages": messages, "cursor": await record_of(guest).end()}
+    return {"messages": messages}
 
 
 async def _listen(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str, Any]:
@@ -106,7 +114,7 @@ async def _tools(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str
         "tools": [
             {"name": t.name, "description": t.description, "parameters": t.parameters}
             for t in guest.agent.host.tools()
-            if t.name not in _OWN_VERB_TOOLS
+            if _is_offered(t.name)
         ]
     }
 
@@ -115,8 +123,11 @@ async def _call(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
     args = body.get("args") or {}
     if not isinstance(args, dict):
         raise InvalidRequestError("The arguments of a tool are a JSON object.")
+    tool = str(body.get("tool") or "")
+    if not _is_offered(tool):
+        raise NotFoundError(f"There is no tool {tool!r}. See `kt-link tools`.")
     _follow_folder(engine, guest)
-    result = await guest.agent.host.execute_tool(str(body.get("tool") or ""), args)
+    result = await guest.agent.host.execute_tool(tool, args)
     return {"text": result.text, "failed": result.is_error}
 
 

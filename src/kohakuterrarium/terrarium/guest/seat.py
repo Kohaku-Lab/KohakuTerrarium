@@ -15,7 +15,6 @@ from kohakuterrarium.terrarium.creature.ids import next_free
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
-from kohakuterrarium.terrarium.graph.topology import find_components
 from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows
 from kohakuterrarium.utils.logging import get_logger
 
@@ -151,15 +150,10 @@ def hear_channels(engine: "Terrarium", creature: Creature) -> None:
 
 
 async def leave(engine: "Terrarium", creature: Creature) -> None:
-    """Give the seat back; creatures it made stay with the graph."""
-    graph_id = creature.graph_id
-    if engine._creatures.get(creature.creature_id) is not creature:
-        return
-    creature.agent.left = True
-    await engine.remove_creature(creature, split=False)
-    graph = engine._topology.graphs.get(graph_id)
-    if graph is not None and len(find_components(graph)) > 1:
-        await engine.enroll_members(graph_id)
+    """Give the seat back; the guest may come again."""
+    if engine._creatures.get(creature.creature_id) is creature:
+        creature.agent.left = True
+        await engine.remove_creature(creature)
 
 
 async def _leave_after_silence(engine: "Terrarium", creature: Creature) -> None:

@@ -17,7 +17,7 @@ from kohakuterrarium.terrarium.guest.seat import (
     take_seat,
 )
 
-from tests.unit.terrarium.guest.conftest import until
+from tests.unit.terrarium.guest.conftest import creature_config, until
 
 
 async def seat(engine, ada, guest_id="guest_1", name="claude", **kwargs):
@@ -127,25 +127,22 @@ class TestLeave:
         assert engine._dismissed_guests == set()
         assert not guest.is_running
 
-    async def test_its_children_stay_with_the_graph(self, graph):
-        engine, ada, bob = graph
+    @pytest.mark.parametrize("by_itself", [True, False])
+    async def test_its_children_stay_with_the_graph(self, graph, tmp_path, by_itself):
+        engine, ada, _bob = graph
         guest = await seat(engine, ada)
-        bob.parent_creature_id = None
-        graph_ = engine.get_graph(ada.graph_id)
-        await engine.disconnect(ada, bob, channel="plans")
-        assert bob.graph_id != ada.graph_id
-        child = await engine.add_creature(
-            bob.agent.config.__class__(name="kid", model="scripted"),
+        kid = await engine.add_creature(
+            creature_config("kid", tmp_path),
+            pwd=str(tmp_path),
             graph=ada.graph_id,
-            io="headless",
             parent_creature_id=guest.creature_id,
         )
-        await leave(engine, guest)
+        await (leave(engine, guest) if by_itself else engine.remove_creature(guest))
         # A later change of the graph looks for loose members again.
         await engine.add_channel(ada.graph_id, "spare")
         await engine.remove_channel(ada.graph_id, "spare")
-        assert child.graph_id == ada.graph_id
-        assert child.creature_id in graph_.creature_ids
+        assert kid.graph_id == ada.graph_id
+        assert kid.creature_id in engine.get_graph(ada.graph_id).creature_ids
 
     async def test_a_removed_guest_is_remembered_as_sent_away(self, graph):
         engine, ada, _bob = graph

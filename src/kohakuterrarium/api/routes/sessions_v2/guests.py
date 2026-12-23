@@ -1,0 +1,110 @@
+"""Invite agents outside KT into a session, list them and take them out again."""
+
+import asyncio
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from kohakuterrarium.api.auth.dependencies import get_optional_user
+from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.link.door import OpenSession, open_sessions
+from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.service.service import TerrariumService
+
+router = APIRouter()
+
+
+class InvitationPayload(BaseModel):
+    """What the invited agent is in the session."""
+
+    privileged: bool = False
+
+
+async def _open(service: TerrariumService, session_id: str) -> OpenSession:
+    scope = session_scope(service, session_id)
+    for session in await open_sessions(service):
+        if session.graph_id in scope and session.residents:
+            return session
+    raise HTTPException(404, f"session {session_id!r} is not open")
+
+
+@router.post("/{session_id}/guests/invitations")
+async def invite_guest(
+    session_id: str,
+    payload: InvitationPayload,
+    service: TerrariumService = Depends(get_service),
+    user: User | None = Depends(get_optional_user),
+) -> dict[str, Any]:
+    """Create a one-time code; it is shown only in this answer."""
+    session = await _open(service, session_id)
+    code, link = await asyncio.to_thread(
+        lambda: LinkKeys().invite(
+            graph_id=session.graph_id,
+            session_name=session.session_name,
+            privileged=payload.privileged,
+            user_id=user.id if user is not None else None,
+        )
+    )
+    return {
+        "code": code,
+        "guest_id": link.guest_id,
+        "privileged": link.privileged,
+        "expires_at": link.expires_at,
+        "session": session.title,
+    }
+
+
+@router.get("/{session_id}/guests")
+async def list_guests(
+    session_id: str, service: TerrariumService = Depends(get_service)
+) -> dict[str, Any]:
+    """The agents that hold a key of this session, here or away, and open codes."""
+    session = await _open(service, session_id)
+    links = await asyncio.to_thread(
+        LinkKeys().of_session, session.graph_id, session.session_name
+    )
+    seated = {g["creature_id"]: g for g in session.guests}
+    return {
+        "guests": [
+            {
+                "guest_id": link.guest_id,
+                "name": link.name,
+                "privileged": link.privileged,
+                "here": link.guest_id in seated,
+                **(seated.get(link.guest_id, {}).get("guest") or {}),
+            }
+            for link in links
+            if not link.is_invitation
+        ],
+        "invitations": [
+            {
+                "guest_id": link.guest_id,
+                "privileged": link.privileged,
+                "expires_at": link.expires_at,
+            }
+            for link in links
+            if link.is_invitation
+        ],
+    }
+
+
+@router.delete("/{session_id}/guests/{guest_id}")
+async def remove_guest(
+    session_id: str, guest_id: str, service: TerrariumService = Depends(get_service)
+) -> dict[str, Any]:
+    """Take back an invitation or a key; a guest that is here leaves at once."""
+    session = await _open(service, session_id)
+    keys = LinkKeys()
+    links = await asyncio.to_thread(
+        keys.of_session, session.graph_id, session.session_name
+    )
+    seated = guest_id in {g["creature_id"] for g in session.guests}
+    if not seated and guest_id not in {link.guest_id for link in links}:
+        raise HTTPException(404, f"guest {guest_id!r} is not in this session")
+    await asyncio.to_thread(keys.forget, guest_id)
+    if seated:
+        await service.remove_creature(guest_id)
+    return {"removed": guest_id}

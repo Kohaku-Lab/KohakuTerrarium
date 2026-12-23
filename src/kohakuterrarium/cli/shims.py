@@ -1,4 +1,4 @@
-"""``kt shims`` — expose ``kt`` / ``kt-ui`` / ``kt-cli`` / ``kt-tui`` on the terminal.
+"""``kt shims`` — expose ``kt`` and its companion commands on the terminal.
 
 Two installation environments require different shim strategies:
 
@@ -38,6 +38,7 @@ SHIM_SUBCOMMANDS: dict[str, str | None] = {
     "kt-ui": "ui",
     "kt-cli": "cli",
     "kt-tui": "tui",
+    "kt-link": "link",
 }
 KT_SHIM_MARKER = "kohakuterrarium-shim"
 
@@ -410,10 +411,10 @@ def add_shims_subparser(subparsers) -> None:
     """Register the ``shims`` subcommand group on the main parser."""
     p = subparsers.add_parser(
         "shims",
-        help="Install/inspect terminal shims (kt, kt-ui, kt-cli, kt-tui) on PATH",
+        help="Install/inspect terminal shims (kt, kt-ui, kt-cli, kt-tui, kt-link) on PATH",
     )
     sub = p.add_subparsers(dest="shims_command")
-    sub.add_parser("install", help="Create kt/kt-ui/kt-cli/kt-tui shims in a PATH dir")
+    sub.add_parser("install", help="Create the shims in a PATH dir")
     sub.add_parser("status", help="Show shim install + PATH status")
     sub.add_parser("uninstall", help="Remove shims we created")
 

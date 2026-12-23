@@ -45,6 +45,10 @@ PUBLIC = {
     "/api/auth/register",
     # says "sign in" or "no administrator yet" and nothing else
     "/api/setup",
+    # An invitation or the key it gave is checked by the route itself.
+    "/api/link/join",
+    "/api/link/call",
+    "/api/link/kt-link.py",
 }
 # Outside the API: probes, and FastAPI's own pages, which hold no data.
 OUTSIDE = {
@@ -101,6 +105,8 @@ FOR_USERS = {
     "/ws/daemon/logs": "no change",
     "/ws/logs": "no change",
     "/ws/runtime/graph": "no change",
+    # An agent outside KT, in the session its invitation names.
+    "/api/link/": "session",
     # Files of the host: every user reaches what the server process reaches.
     "/api/files/": "files",
     "/api/catalog/creatures": "files",

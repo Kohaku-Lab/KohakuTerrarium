@@ -418,12 +418,15 @@ class Terrarium:
         spawned it. ``subtree=True`` removes everything below it as well,
         deepest first. ``split=False`` keeps the remaining members in one graph;
         it is for undoing an add that just happened, so the graph returns exactly
-        to how it was. Raises ``KeyError`` when the creature is not in the engine.
+        to how it was. What a guest leaves behind always stays in one graph.
+        Raises ``KeyError`` when the creature is not in the engine.
         """
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(f"creature {cid!r} not in engine")
+        if is_guest(c):
+            split = False
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
@@ -498,6 +501,11 @@ class Terrarium:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
         await _checkpoint.checkpoint_many(self, delta.new_graph_ids)
+        if is_guest(c):
+            c.agent.announce()
+            left = self._topology.graphs.get(old_gid)
+            if left is not None and len(_topo.find_components(left)) > 1:
+                await self.enroll_members(old_gid)
         await self._drain_drive_topology()
 
     def capture_context(self, creature: CreatureRef) -> ContextSnapshot:

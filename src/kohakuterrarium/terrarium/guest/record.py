@@ -6,27 +6,33 @@ them in memory for as long as the guest is there.
 
 import asyncio
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 #: Records of direct messages start with this, followed by the guest's record key.
 DIRECT_PREFIX = "@direct/"
 _CHUNK = 200
 
-Cursor = dict[str, int]
+#: Records per channel.
+Ends = dict[str, int]
+#: A point in the record: ``store`` it counts in, ``ends`` read so far, time ``at``.
+Cursor = dict[str, Any]
 
 
 class MemoryRows:
     """The channel-record calls of a session store, kept in memory."""
 
     def __init__(self) -> None:
+        self.session_id = f"memory-{generate_message_id()}"
         self._rows: dict[str, list[dict]] = {}
 
-    def channel_ends(self) -> Cursor:
+    def channel_ends(self) -> Ends:
         return {name: len(rows) for name, rows in self._rows.items()}
 
     def channel_rows(
@@ -101,29 +107,39 @@ class GuestRecord:
             },
         )
 
-    async def end(self) -> Cursor:
+    def end(self) -> Cursor:
         """The point after everything recorded so far."""
-        return {
+        ends = {
             name: end
             for name, end in self._store.channel_ends().items()
             if name == self.direct or not name.startswith(DIRECT_PREFIX)
         }
+        return {"store": self._store.session_id, "ends": ends, "at": time.time()}
 
     async def since(self, cursor: Cursor) -> tuple[list[dict[str, Any]], Cursor]:
-        """Every message after ``cursor``, oldest first, and the point after them."""
-        ends = await self.end()
-        rows = await self._run(_rows_between, cursor, self._readable(ends))
-        return self._messages(rows), {**cursor, **ends}
+        """Every message after ``cursor``, oldest first, and the point after them.
+
+        A cursor of another store (the graph was merged or split) counts by time.
+        """
+        end = self.end()
+        readable = self._readable(end["ends"])
+        if cursor.get("store") == end["store"]:
+            rows = await self._run(_rows_between, cursor.get("ends") or {}, readable)
+            end["ends"] = {**(cursor.get("ends") or {}), **end["ends"]}
+        else:
+            after = float(cursor.get("at") or end["at"])
+            rows = await self._run(_rows_back, readable, after, None)
+        return self._messages(rows), end
 
     async def history(
         self, *, after: float | None = None, last: int | None = None
     ) -> list[dict[str, Any]]:
         """Messages later than the time ``after``, or the ``last`` ones, or all."""
-        ends = self._readable(await self.end())
+        ends = self._readable(self.end()["ends"])
         messages = self._messages(await self._run(_rows_back, ends, after, last))
         return messages[-last:] if last else messages
 
-    def _readable(self, ends: Cursor) -> Cursor:
+    def _readable(self, ends: Ends) -> Ends:
         """The part of ``ends`` a creature with the guest's channels may read."""
         guest = self.creature
         if guest.is_privileged:
@@ -150,7 +166,7 @@ class GuestRecord:
         }
 
 
-def _rows_between(store: Any, start: Cursor, ends: Cursor) -> list[tuple[str, dict]]:
+def _rows_between(store: Any, start: Ends, ends: Ends) -> list[tuple[str, dict]]:
     return [
         (name, row)
         for name, end in ends.items()
@@ -160,7 +176,7 @@ def _rows_between(store: Any, start: Cursor, ends: Cursor) -> list[tuple[str, di
 
 
 def _rows_back(
-    store: Any, ends: Cursor, after: float | None, last: int | None
+    store: Any, ends: Ends, after: float | None, last: int | None
 ) -> list[tuple[str, dict]]:
     """Rows from the end of every channel back to a time or a count."""
     found: list[tuple[str, dict]] = []
@@ -181,15 +197,23 @@ def _rows_back(
 
 
 async def next_messages(
-    record: GuestRecord, cursor: Cursor, timeout: float
+    record: GuestRecord,
+    cursor: Cursor,
+    timeout: float,
+    seated: Callable[[], bool],
 ) -> tuple[list[dict[str, Any]], Cursor]:
-    """Messages of others after ``cursor``; waits up to ``timeout`` for the first."""
+    """Messages of others after ``cursor``; waits up to ``timeout`` for the first.
+
+    Raises when the guest loses its seat meanwhile.
+    """
     agent = record.creature.agent
     deadline = asyncio.get_running_loop().time() + timeout
     agent.begin_wait()
     try:
         while True:
             arrival = agent.arrival
+            if not seated():
+                raise NotFoundError("The guest is not in the session any more.")
             messages, cursor = await record.since(cursor)
             heard = set(record.creature.listen_channels)
             others = [
