@@ -74,9 +74,6 @@ def delta_field_present(obj: Any, name: str) -> bool:
     fields_set = getattr(obj, "model_fields_set", None)
     if fields_set is not None and name in fields_set:
         return True
-    fields_set = getattr(obj, "__fields_set__", None)
-    if fields_set is not None and name in fields_set:
-        return True
     return getattr(obj, name, None) is not None
 
 

@@ -221,6 +221,15 @@ def test_the_settings_of_the_terminal_are_those_of_the_page(
     default = _done(client.get(f"{SETTINGS}/default-model"))["default_model"]
     assert default == "acme/tuned"
 
+    # Every kind of provider that the page offers can be chosen in the terminal.
+    types = _done(client.get(f"{SETTINGS}/backend-types"))["backend_types"]
+    kinds = [one["name"] for one in types]
+    assert "grok-subscription" in kinds
+    for kind in kinds:
+        kt("config", "provider", "edit", "any", answers=(kind,) + ("",) * 4)
+        rows = _done(client.get(f"{SETTINGS}/backends"))["backends"]
+        assert {one["name"]: one["backend_type"] for one in rows}["any"] == kind
+
     # Drives: one field, and one that is wrong.
     kt("config", "drive", "set", "max_active_per_creature", "8")
     kt("config", "drive", "set", "registration:goal", "off")
