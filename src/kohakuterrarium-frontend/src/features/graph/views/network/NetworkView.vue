@@ -212,6 +212,7 @@ const pull = usePortPull({
   zoom: () => host.value.zoom(),
   act: {
     allowed: () => !props.view.isSample,
+    waits: props.actions.endWaits,
     join: ({ intent, source, target }) => props.actions.connect(intent, source, target),
     empty: ({ node, port }) => {
       if (NEW_AT[port]) emit("quick-add", { context: { creatureId: node.id, handle: NEW_AT[port] } })
@@ -238,8 +239,9 @@ const sessionName = (id) => props.view.model.sessions.find((s) => s.id === id)?.
 
 /** What letting go does, said before. */
 const pullWords = computed(() => {
-  const { from, to, armed, bare } = pull.state
+  const { from, to, armed, bare, waits } = pull.state
   if (!from) return []
+  if (waits) return [waits]
   if (to) {
     const join = joinOf(from, to)
     const { intent, source, target } = join
@@ -253,13 +255,22 @@ const pullWords = computed(() => {
   return [t(`graph.join.new.${from.port}`, { name: from.node.creature.name })]
 })
 const WORDS_OFF = 16
-const besidePoint = (point) => {
+const WORDS_ROOM = { width: 260, height: 90 }
+const FINGER_OFF = 36
+/** Beside a point, on the side with room; above a finger, which would cover them. */
+const besidePoint = (point, finger = false) => {
   const at = host.value.placeOf(point)
-  return { left: `${at.x + WORDS_OFF}px`, top: `${at.y + WORDS_OFF}px` }
+  const { width, height } = host.value.size()
+  const left = at.x > width - WORDS_ROOM.width && at.x > width / 2
+  const above = finger || at.y > height - WORDS_ROOM.height
+  return {
+    ...(left ? { right: `${width - at.x + WORDS_OFF}px` } : { left: `${at.x + WORDS_OFF}px` }),
+    ...(above ? { bottom: `${height - at.y + (finger ? FINGER_OFF : WORDS_OFF)}px` } : { top: `${at.y + WORDS_OFF}px` }),
+  }
 }
 const pullWordsAt = computed(() => {
-  const { from, to, point } = pull.state
-  return from && besidePoint(point || middleOf(to || from))
+  const { from, to, point, finger } = pull.state
+  return from && besidePoint(point || middleOf(to || from), finger)
 })
 
 // ── the line under the pointer ──────────────────────────────────────
@@ -311,7 +322,7 @@ function goTo(id) {
 function openNode(id = props.view.selection?.id, tab = "chat") {
   const kind = nodeById.value.get(id)?.kind
   if (kind !== "creature" && kind !== "channel") return false
-  props.view.openNode(id, kind, tab)
+  props.view.openNode(id, kind, tab, host.value.readableRoom())
   void host.value.reveal(() => boxes.value.get(id))
   return true
 }

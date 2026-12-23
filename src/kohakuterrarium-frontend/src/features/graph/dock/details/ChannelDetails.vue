@@ -29,7 +29,7 @@
     <section class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.members") }}</h4>
       <div v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs">
-        <span :class="statusStyle(m.status).text">{{ statusStyle(m.status).glyph }}</span>
+        <span :class="statusStyle(m.status).text" :title="statusText(m)">{{ statusStyle(m.status).glyph }}</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('creature', m.id)">{{ m.name }}</button>
         <span class="font-mono text-[10px] text-aquamarine-shadow dark:text-aquamarine-light">{{ m.mode }}</span>
       </div>
@@ -52,6 +52,7 @@ import { computed, ref } from "vue"
 import { statusStyle } from "@/features/graph/graphTheme"
 import { channelDeleteRequest } from "@/features/graph/dock/details/deleteRequests"
 import { useGraphLiveStore } from "@/features/graph/store/live"
+import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -62,6 +63,7 @@ const props = defineProps({
 defineEmits(["open-chat", "confirm"])
 
 const { t } = useI18n()
+const statusText = useStatusText()
 const live = useGraphLiveStore()
 const draft = ref("")
 const posting = ref(false)

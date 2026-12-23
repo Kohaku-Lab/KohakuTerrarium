@@ -451,10 +451,33 @@ html.dark .kt-graph-channel-body {
   inset: -7px;
   border-radius: 999px;
 }
+/* A finger needs more room; it lies outside the node, whose head is tapped to open it. */
+@media (pointer: coarse) {
+  .kt-graph-port::after {
+    inset: -16px;
+    border-radius: 12px;
+  }
+  .kt-graph-port[data-side="top"]::after {
+    bottom: -7px;
+  }
+  .kt-graph-port[data-side="bottom"]::after {
+    top: -7px;
+  }
+  .kt-graph-port[data-side="left"]::after {
+    right: -7px;
+  }
+  .kt-graph-port[data-side="right"]::after {
+    left: -7px;
+  }
+}
 /* Its machine is away: nothing it shows is live. */
 .kt-graph-creature--away {
   border-style: dashed;
   background: var(--kt-graph-panel);
+}
+/* The ports lie on the outer edge, where the lines end, and not inside the border. */
+.kt-graph-creature--away > .kt-graph-ports {
+  inset: -1px;
 }
 .kt-graph-creature--away > :not(.kt-graph-ports, .kt-graph-opened) {
   opacity: 0.75;

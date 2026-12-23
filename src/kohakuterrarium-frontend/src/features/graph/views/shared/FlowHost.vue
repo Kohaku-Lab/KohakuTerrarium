@@ -323,8 +323,16 @@ async function reveal(boxOf) {
   setViewport({ x: along(box.x, box.width, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
 }
 
+const size = () => ({ width: rootEl.value?.clientWidth || 0, height: rootEl.value?.clientHeight || 0 })
+
+/** The largest box `reveal` shows whole and large enough to read. */
+function readableRoom() {
+  const { width, height } = size()
+  return { width: (width - 2 * REVEAL_PAD) / REVEAL_ZOOM, height: (height - 2 * REVEAL_PAD) / REVEAL_ZOOM }
+}
+
 /** Place of a canvas point inside this element (px). */
 const placeOf = ({ x, y }) => ({ x: x * viewport.value.zoom + viewport.value.x, y: y * viewport.value.zoom + viewport.value.y })
 
-defineExpose({ fit, reveal, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
+defineExpose({ fit, reveal, readableRoom, size, placeOf, toFlow: screenToFlowCoordinate, zoom: () => getViewport().zoom })
 </script>

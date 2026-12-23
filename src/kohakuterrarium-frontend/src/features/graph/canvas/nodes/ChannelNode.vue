@@ -7,7 +7,7 @@
       <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked text-[11px] opacity-80 shrink-0" :title="t('graph.team.closed')" />
       <span class="flex-1" />
       <GraphSlots v-if="lod !== 'far'" variant="badge" kind="channel" :item="ch" />
-      <span v-if="lod !== 'far' && ch.messageCount" class="text-[10px] font-mono opacity-80 shrink-0">{{ ch.messageCount }}</span>
+      <span v-if="lod !== 'far' && ch.messageCount" class="text-[10px] font-mono opacity-80 shrink-0" :title="t('graph.channel.summary', { senders: ch.senders.length, listeners: ch.listeners.length, messages: ch.messageCount })">{{ ch.messageCount }}</span>
       <button v-if="lod !== 'far'" class="nodrag kt-graph-more kt-graph-more--on-fill" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
     <OpenedNode v-if="data.open" class="kt-graph-channel-body" :node-id="id" kind="channel" :item="ch" />

@@ -88,8 +88,8 @@ const inviteOpen = ref(false)
 const newSessionOpen = ref(false)
 const menu = ref(null)
 const CANVAS_VIEWS = { network: NetworkView, flow: FlowView, tiers: TiersView }
-// The network view shows chat and details in its nodes; a narrow page keeps the sheet.
-const inPlace = computed(() => view.view === "network" && !isCompact.value)
+// The network view shows chat and details in its nodes, the others beside the canvas.
+const inPlace = computed(() => view.view === "network")
 const canvasView = computed(() => CANVAS_VIEWS[view.view] || NetworkView)
 
 if (props.sessionId || props.lockSession) view.setSession(props.sessionId, { lock: props.lockSession })

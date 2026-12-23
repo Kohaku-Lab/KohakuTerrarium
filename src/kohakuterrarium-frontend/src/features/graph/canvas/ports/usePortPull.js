@@ -5,7 +5,9 @@
  *
  * `state`: `from` (the end that stays), `armed` (picked by a tap), `point`
  * (the free end, canvas coordinates), `to` (the end it snaps to), `bare` (the
- * free end is on the empty canvas), `targets` (node id → port it could go to).
+ * free end is on the empty canvas), `targets` (node id → port it could go to),
+ * `waits` (why the node under the free end, or the one that stays, cannot be
+ * changed now), `finger` (a finger pulls). `act.waits(node)` tells that, "" when it can.
  */
 
 import { onBeforeUnmount, shallowReactive } from "vue"
@@ -24,6 +26,8 @@ const idle = () => ({
   to: null,
   bare: false,
   targets: new Map(),
+  waits: "",
+  finger: false,
 })
 
 export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, act }) {
@@ -33,12 +37,13 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
   function begin(nodeId, port, armed) {
     const from = { node: nodeOf(nodeId), port }
     const targets = new Map()
-    for (const id of boxes.value.keys()) {
+    const waits = act.waits(from.node)
+    for (const id of waits ? [] : boxes.value.keys()) {
       const node = id !== nodeId && nodeOf(id)
-      const fits = node && matchingPort(from, node, edges.value)
+      const fits = node && !act.waits(node) && matchingPort(from, node, edges.value)
       if (fits) targets.set(id, fits)
     }
-    Object.assign(state, idle(), { from, armed, targets })
+    Object.assign(state, idle(), { from, armed, targets, waits })
   }
 
   function cancel() {
@@ -56,6 +61,13 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
       y >= box.y - along &&
       y <= box.y + box.height + along
     )
+  }
+
+  /** Why a line cannot go to the node at `point`, though it has a port that fits. */
+  function waitsAt(point) {
+    const [id] = [...boxes.value].find(([id, box]) => nodeOf(id) && covers(box, point)) || []
+    const node = id && id !== state.from.node.id && nodeOf(id)
+    return node && matchingPort(state.from, node, edges.value) ? act.waits(node) : ""
   }
 
   function snapTo(point) {
@@ -86,10 +98,15 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < START_PX) return
       press.pulling = true
       begin(press.nodeId, press.port, false)
+      state.finger = e.pointerType === "touch"
     }
     state.point = flowPoint(e)
     state.to = snapTo(state.point)
-    state.bare = !state.to && ![...boxes.value.values()].some((box) => covers(box, state.point))
+    state.waits = act.waits(state.from.node) || waitsAt(state.point)
+    state.bare =
+      !state.to &&
+      !state.waits &&
+      ![...boxes.value.values()].some((box) => covers(box, state.point))
   }
 
   function onUp(e) {

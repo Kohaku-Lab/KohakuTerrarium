@@ -268,8 +268,13 @@ function setupView() {
     placing = fn
   }
 
-  function openNode(id, kind, tab = "chat") {
-    opened.value = { ...opened.value, [id]: { ...OPEN_SIZE[kind], ...opened.value[id], tab } }
+  /** Open a node on a tab; `room` is the largest size that can be read on the canvas. */
+  function openNode(id, kind, tab = "chat", room = OPEN_SIZE[kind]) {
+    const size = {
+      width: Math.max(OPEN_MIN.width, Math.min(OPEN_SIZE[kind].width, room.width)),
+      height: Math.max(OPEN_MIN.height, Math.min(OPEN_SIZE[kind].height, room.height)),
+    }
+    opened.value = { ...opened.value, [id]: { ...size, ...opened.value[id], tab } }
   }
 
   function closeNode(id) {

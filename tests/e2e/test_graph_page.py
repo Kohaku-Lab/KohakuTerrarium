@@ -2,8 +2,8 @@
 
 ``kt serve`` runs a team of three. In a real Chromium the person pulls a line
 from port to port, changes and cuts one on its card, talks to a creature inside
-its node, moves it, zooms, loads the page again and stops the session from the
-canvas. After every step each line on the page ends in the middle of two ports,
+its node, moves it, zooms, loads the page again, does the same with a finger on
+a small screen and stops the session from the canvas. After every step each line on the page ends in the middle of two ports,
 and the server has exactly the connections the page draws.
 
 Needs what ``test_page.py`` needs.
@@ -245,6 +245,54 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         page.reload()
         node("Mika").wait_for(timeout=SHOWN)
         shows(now, "loaded again")
+
+        # A finger on a small screen, with the desktop layout: it pulls a line,
+        # and what it opens is as wide as the screen can show.
+        desk = page
+        small = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            has_touch=True,
+            is_mobile=True,
+            locale="en-US",
+        )
+        small.add_init_script(
+            "localStorage.setItem('kt.density.override', 'desktop');"
+            "localStorage.setItem('kt.rail.collapsed', '1')"
+        )
+        page = small.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test=lab-graph-all]").tap(timeout=SHOWN)
+        node("Mika").wait_for(timeout=SHOWN)
+        shows(now, "opened on a small screen")
+        finger = small.new_cdp_session(page)
+        (x, y), end = port("Ren", "give"), port("Mika", "take")
+        for kind, points in (
+            ("touchStart", [(x, y)]),
+            ("touchMove", [((x + end[0]) / 2, (y + end[1]) / 2)]),
+            ("touchMove", [end]),
+            ("touchEnd", []),
+        ):
+            touches = [{"x": at[0], "y": at[1]} for at in points]
+            finger.send(
+                "Input.dispatchTouchEvent", {"type": kind, "touchPoints": touches}
+            )
+        now.add(answer("Ren", "Mika"))
+        shows(now, "pulled with a finger")
+        node("Otto").locator(".kt-graph-head").tap(position={"x": 40, "y": 12})
+        node("Otto").locator("textarea").wait_for(timeout=SHOWN)
+        shows(now, "opened with a finger")
+        opened = node("Otto").bounding_box()
+        assert opened["x"] >= 0 and opened["x"] + opened["width"] <= 390, opened
+        words_px = page.evaluate(
+            """() => { const e = document.querySelector(".kt-graph-opened textarea")
+            const m = e.getBoundingClientRect().width / e.offsetWidth
+            return parseFloat(getComputedStyle(e).fontSize) * m }"""
+        )
+        assert words_px > 11, "the chat is too small to read"
+        small.close()
+        page = desk
+        shows(now, "back on the desktop")
 
         # The session is stopped from the empty canvas, after a question.
         canvas = page.locator(".kt-graph-canvas").bounding_box()

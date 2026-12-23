@@ -20,7 +20,7 @@
     <section class="flex flex-col gap-1">
       <h4 class="kt-graph-section">{{ t("graph.section.members") }}</h4>
       <button v-for="m in members" :key="m.id" class="flex items-center gap-2 text-xs text-left hover:underline" @click="view.select('creature', m.id)">
-        <span :class="statusStyle(m.status).text">{{ statusStyle(m.status).glyph }}</span>
+        <span :class="statusStyle(m.status).text" :title="statusText(m)">{{ statusStyle(m.status).glyph }}</span>
         <span class="truncate">{{ m.name }}</span>
       </button>
     </section>
@@ -37,6 +37,7 @@ import { computed } from "vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
 import { sessionStopRequest } from "@/features/graph/dock/details/deleteRequests"
+import { useStatusText } from "@/features/graph/useStatusText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -47,6 +48,7 @@ const props = defineProps({
 defineEmits(["confirm"])
 
 const { t } = useI18n()
+const statusText = useStatusText()
 
 const session = computed(() => (props.group.kind === "session" ? props.view.model.sessions.find((s) => s.id === props.group.key) || null : null))
 const members = computed(() => props.group.creatureIds.map((id) => props.view.index.get(id)?.item).filter(Boolean))

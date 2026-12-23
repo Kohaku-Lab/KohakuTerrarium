@@ -2,7 +2,7 @@
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="text-base leading-none" :class="status.text">{{ status.glyph }}</span>
+        <span class="text-base leading-none" :class="status.text" :title="statusText(creature)">{{ status.glyph }}</span>
         <span class="text-base font-semibold text-warm-800 dark:text-warm-100 truncate">{{ creature.name }}</span>
         <span v-if="creature.privileged" class="i-carbon-security text-sm text-iolite" :title="t('graph.node.privileged')" />
         <GuestMark v-if="creature.guest" class="text-sm" />

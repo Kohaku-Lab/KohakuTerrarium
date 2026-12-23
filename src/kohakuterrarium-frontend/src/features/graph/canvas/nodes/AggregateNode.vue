@@ -16,7 +16,7 @@
       </div>
       <div class="text-[11px] font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
       <div class="flex gap-0.5 overflow-hidden">
-        <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" />
+        <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" :title="t(`graph.status.${s.status}`)" />
       </div>
     </div>
   </div>
@@ -39,5 +39,5 @@ const props = defineProps({
 const { t } = useI18n()
 const openMenu = inject("ktGraphMenu", () => {})
 const g = computed(() => props.data.group)
-const statusDots = computed(() => (props.data.memberStatuses || []).slice(0, 40).map((status, i) => ({ key: `${i}`, dot: statusStyle(status).dot })))
+const statusDots = computed(() => (props.data.memberStatuses || []).slice(0, 40).map((status, i) => ({ key: `${i}`, status, dot: statusStyle(status).dot })))
 </script>
