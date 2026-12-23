@@ -8,6 +8,8 @@ loop after dispatching member loads onto worker or affinity threads.
 
 from typing import Any
 
+from kohakuterrarium.studio.persistence.viewer.rollups import COST_NOTES, cost_notes
+
 
 def merge_tree(
     per_member: list[tuple[str, dict[str, Any]]], session_name: str
@@ -71,6 +73,7 @@ def merge_summary(
         "cached_tokens": 0,
         "cost_usd": 0.0,
         "cost_seen": False,
+        **dict.fromkeys(COST_NOTES, 0),
         "tool_calls": 0,
         "errors": 0,
         "compacts": 0,
@@ -91,6 +94,8 @@ def merge_summary(
         totals_acc["prompt_tokens"] += int(tk.get("prompt") or 0)
         totals_acc["completion_tokens"] += int(tk.get("completion") or 0)
         totals_acc["cached_tokens"] += int(tk.get("cached") or 0)
+        for note, value in cost_notes(t).items():
+            totals_acc[note] += value
         c = t.get("cost_usd")
         if c is not None:
             try:
@@ -136,6 +141,7 @@ def merge_summary(
                 "cached": totals_acc["cached_tokens"],
             },
             "cost_usd": totals_acc["cost_usd"] if totals_acc["cost_seen"] else None,
+            **{note: totals_acc[note] for note in COST_NOTES},
             "tool_calls": totals_acc["tool_calls"],
             "errors": totals_acc["errors"],
             "compacts": totals_acc["compacts"],

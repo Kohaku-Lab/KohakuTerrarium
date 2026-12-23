@@ -378,9 +378,9 @@ class PluginContext:
         make = getattr(self._host_agent, "background_model", None)
         return make(selector) if make is not None else None
 
-    def record_usage(self, role: str, usage: dict[str, int]) -> None:
-        """Count tokens of the plugin's own requests in the session under ``role``."""
-        record_usage(self._host_agent, role, usage)
+    def record_usage(self, role: str, usage: dict[str, int], llm: Any = None) -> None:
+        """Count tokens of the plugin's own requests to ``llm`` under ``role``."""
+        record_usage(self._host_agent, role, usage, llm)
 
     def spawn_child_agent(
         self,

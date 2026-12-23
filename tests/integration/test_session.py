@@ -474,6 +474,9 @@ class TestSessionIntegration:
                     "total_tokens": 165,
                     "cached_tokens": 30,
                     "reasoning_tokens": 18,
+                    "cost_usd": 0.0021,
+                    "covered_usd": 0.0021,
+                    "covered_tokens": 165,
                 },
             )
             router.notify_activity(
@@ -767,6 +770,10 @@ class TestSessionIntegration:
         usage_state = store.state.get("scribe:token_usage")
         assert usage_state["total_input_tokens"] == 120
         assert usage_state["total_cached_tokens"] == 30
+        # What the tokens cost, and that a subscription paid, came along.
+        assert usage_state["cost_usd"] == usage_state["covered_usd"] == 0.0021
+        assert token_evt["covered_tokens"] == 165
+        assert rollup["cost_usd"] == 0.0021
 
         # token_usage() read API derives per-loop counters from events.
         usage = store.token_usage("scribe")

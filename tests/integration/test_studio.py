@@ -1716,6 +1716,10 @@ class TestStudioIntegration:
                 "completion": 70,
                 "cached": 0,
                 "total": 1370,
+                "cost_usd": 0,
+                "covered_usd": 0,
+                "covered_tokens": 0,
+                "unpriced_tokens": 1370,
             }
             assert by_name["worker"]["context_tokens"] == 800
             assert by_name["lead"]["token_usage"]["total"] == 0
