@@ -134,7 +134,9 @@ class TestBashOutputFileLifecycle:
         await executor.wait_for(job)
         stopped = job_output(executor.job_store, job)
         assert (stopped["text"], stopped["state"]) == ("first\n", "cancelled")
-        executor.job_store.get_status(job).output_file.unlink()
+        kept = executor.job_store.get_status(job).output_file
+        executor.job_store.discard_outputs()
+        assert not kept.exists()
 
     async def test_a_sandboxed_command_names_no_file(self, tmp_path):
         class _Runner:

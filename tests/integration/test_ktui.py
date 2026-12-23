@@ -33,6 +33,7 @@ from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex import auth as codex_auth
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
@@ -413,6 +414,13 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     assert shell.focused.view.name == name and "> xyz" not in "\n".join(app.screen())
 
 
+def _kept_output(engine: Terrarium, name: str) -> Path:
+    """Where what the stopped call of :func:`_read_a_running_job` wrote is."""
+    jobs = engine.get_creature(name).agent.executor.job_store.get_all_statuses()
+    (path,) = [job.output_file for job in jobs if job.state is JobState.CANCELLED]
+    return path
+
+
 class TestKtuiWorkflow:
     @pytest.mark.timeout(120)
     async def test_chat_queue_approval_commands_and_exit(self, monkeypatch, tmp_path):
@@ -455,7 +463,7 @@ class TestKtuiWorkflow:
             creature.agent.registry.register_tool(tool)
             creature.agent.executor.register_tool(tool)
 
-        app = App(backend="test", size=(100, 30), interrupt="event")
+        app = App(backend="test", size=(100, 30), interrupt="event", report_keys=True)
         config = KtuiConfig(renderer="inline")
         async with Terrarium() as engine:
             await engine.add_creature(creature)
@@ -493,10 +501,17 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "Monthly  $290" in "\n".join(app.screen()), "the updated total"
             )
+            # the block has the keys: the key line names them, and how to leave
+            await _until(
+                lambda: "esc leave " in app.screen()[-1]
+                and "←→ change" in app.screen()[-1],
+                "the block's keys",
+            )
             app.inject({"key": "down"}, {"key": "enter"})
             await _until(
                 lambda: "ten it is" in _seen(app), "the button's message answered"
             )
+            assert not shell.ui_host.inside, "sending gives the keys back to the input"
             assert "› Go with 10 seats" in _seen(app)
             saved = creature.agent.output_router.inline_ui._states
             await _until(lambda: saved, "the saved block state")
@@ -1014,7 +1029,7 @@ class TestKtuiWorkflow:
         for tool in (BashTool(), gate):
             helper.agent.registry.register_tool(tool)
             helper.agent.executor.register_tool(tool)
-        app = App(backend="test", size=(100, 30), interrupt="event")
+        app = App(backend="test", size=(100, 30), interrupt="event", report_keys=True)
         async with Terrarium() as engine:
             await engine.add_creature(root)
             await engine.add_creature(helper)
@@ -1366,8 +1381,11 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "helper: no channels" in "\n".join(app.screen()), "/channels"
             )
+            kept = _kept_output(engine, "helper")
+            assert kept.exists()
             await _type(app, "/stop")
             await _until(lambda: not helper.is_running, "helper stopped")
+            await _until(lambda: not kept.exists(), "what its stopped call wrote gone")
             await _type(app, "/start")
             await _until(lambda: helper.is_running, "helper started again")
 
@@ -1415,7 +1433,9 @@ class TestKtuiWorkflow:
             assert "only in full screen" not in _seen(app)
 
             # the next run starts with what was typed in this one
-            again = App(backend="test", size=(100, 30), interrupt="event")
+            again = App(
+                backend="test", size=(100, 30), interrupt="event", report_keys=True
+            )
             shell = KtuiShell(engine, "root", KtuiConfig(renderer="inline"), app=again)
             shell.attach(root)
             run = asyncio.create_task(shell.run())
@@ -1509,7 +1529,13 @@ class TestKtuiWorkflow:
             set_service(None)
 
     async def _attached(self, url: str, session_id: str, tmp_path: Path) -> None:
-        app = App(backend="test", size=(100, 30), interrupt="event", mode="fullscreen")
+        app = App(
+            backend="test",
+            size=(100, 30),
+            interrupt="event",
+            mode="fullscreen",
+            report_keys=True,
+        )
         session = RemoteSession(url, session_id)
         await session.open()
         focus = next(iter(session.creatures.values()))
@@ -1565,10 +1591,9 @@ class TestKtuiWorkflow:
         app.inject(*[{"key": "backspace"}] * 8)
 
         await _type(app, "/help")
-        await _until(
-            lambda: "Show or switch the agent's" in screen(),
-            "a command run in the server",
-        )
+        await _until(lambda: "F1 lists every key" in screen(), "ktui's own help")
+        await _type(app, "/jobs")
+        await _until(lambda: "No running jobs" in screen(), "one run in the server")
 
         # /export writes the whole conversation, read from the server: the chosen version
         saved = tmp_path / "attached.md"

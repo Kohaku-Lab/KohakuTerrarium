@@ -80,7 +80,9 @@ class KtuiShell(ShellInput):
         self.engine = engine
         self.config = config
         mode = "fullscreen" if config.renderer == "fullscreen" else "inline"
-        self.app = app or App(mode=mode, interrupt="event", links=config.links)
+        self.app = app or App(
+            mode=mode, interrupt="event", links=config.links, report_keys=True
+        )
         self.mode = mode
         self.entries: dict[str, Entry] = {}
         self.focus_id = focus_id
@@ -176,6 +178,7 @@ class KtuiShell(ShellInput):
             copy=self.app.copy,
             open=self.app.open_url,
             web=self._web_page,
+            leave=self.keys.to_input,
         )
 
     def _web_page(self) -> str | None:
@@ -418,6 +421,9 @@ class KtuiShell(ShellInput):
                     entry.view.mode_changed(self.mode == "inline")
                 self.interactions.redraw()
                 # the chrome is kept up to date only while drawn
+                self.refresh()
+            case "keys":
+                self.ui_host.keys_at(ev.id)
                 self.refresh()
             case "focus":
                 self.attention.focus(bool(ev.data.get("gained", True)))
