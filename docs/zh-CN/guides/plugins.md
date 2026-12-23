@@ -50,7 +50,7 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
-prompt 聚合器依 priority 收集这些贡献，放进 system prompt 的 `## Plugin contributions` 位置，父代理与子代理都一样。框架自己的区段（工具列表、工具指引、skills、group 块、运行模型）是框架块而不是插件，见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
+prompt 聚合器依 priority 收集这些贡献，放进 system prompt 的 `## Plugin contributions` 位置，父代理与子代理都一样。框架自己的区段（工具栏表、工具指引、skills、group 块、运行模型）是框架块而不是插件，见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
 教模型一种回答形式的插件（行内组件、整页应用），改为实现 `presentation_contribution(context) -> str | None`。这些内容依 priority 收集进 `## Presenting your answer`，紧接在生物的基础 prompt 之后；没有插件返回内容时，这个区段不存在。内容取决于连着的客户端能画什么时，把那些 renderer id 列在类属性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一个出现或离开时，prompt 会重建，和用 `requires_renderers` 限制的工具一样。
 
@@ -355,8 +355,8 @@ Slash 命令：
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
 
-`/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。Provider 原生工具列在
-*Native tools* 下，一般工具列在 *Tools* 下。任何工具都可以针对单一 agent 关闭，
+`/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。Provider 原生工具栏在
+*Native tools* 下，一般工具栏在 *Tools* 下。任何工具都可以针对单一 agent 关闭，
 包括插件没有替换掉的工具：
 
 ```

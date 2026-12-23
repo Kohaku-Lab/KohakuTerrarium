@@ -63,7 +63,7 @@ controller:
 
 在桌面版或网页版聊天的切换器里，有用户 preset 的提供者会先打开 **已保存的预设**。选 **提供者模型** 可以浏览端点。换到另一个支持的提供者时，切换器会保留你刚才的选择。
 
-自定义的 OpenAI 兼容端点（有自己 base URL 的转送服务，不是官方 OpenAI 目录）通常只列出模型 ID。对这类 OpenAI 与 Codex 端点，KT 会到 [models.dev](https://models.dev) 查模型原厂的条目：只看第一方提供者，所以 `kimi-k3` 那一列来自 Moonshot，不是网关的副本。本机服务器（`localhost`、loopback 或私有地址）会略过，因为它们的上限是自己的。
+自定义的 OpenAI 兼容端点（有自己 base URL 的转送服务，不是官方 OpenAI 目录）通常只列出模型 ID。对这类 OpenAI 与 Codex 端点，KT 会到 [models.dev](https://models.dev) 查模型原厂的条目：只看第一方提供者，所以 `kimi-k3` 那一行来自 Moonshot，不是网关的副本。本机服务器（`localhost`、loopback 或私有地址）会略过，因为它们的上限是自己的。
 
 - 上下文、最大输出、模态、推理等级与速度以 models.dev 的值优先；它没有的字段保留端点的值。
 - KT 内置的 preset 优先于两者：只有 KT 没有这个模型或它家族的 preset 时，才套用 models.dev 的推理等级与上限。
@@ -73,7 +73,7 @@ controller:
 
 已保存的 preset 以 `provider/name` 识别。目录建议的名称和你的 preset 相同时，切换会使用你的 preset 的模型与设置。同一个模型 ID 可以有多个名称，各有不同的上下文上限或 variation；在 **已保存的预设** 里选你要的名称。选择新的模型时，**保存并切换** 会创建 preset。同名而想两个都保留时，打开 **设置 → 模型 → 新增 → 空白预设**，选同一个提供者，另取名称并填入目录里的模型 ID，再保存。
 
-在 `kt-ui` 里，`/model` 两者都列出：提供者已保存的 preset，以及旁边一组由提供者自己报告的所有模型（例如 `codex · all`）。在那里选择模型时，没有 preset 会先存一个，已有的会更新成提供者当前的上限（那一列写着 `updates <name>`），然后切换生物。在服务器上运行的会话，列出与保存的都是服务器的 preset。
+在 `kt-ui` 里，`/model` 两者都列出：提供者已保存的 preset，以及旁边一组由提供者自己报告的所有模型（例如 `codex · all`）。在那里选择模型时，没有 preset 会先存一个，已有的会更新成提供者当前的上限（那一行写着 `updates <name>`），然后切换生物。在服务器上运行的会话，列出与保存的都是服务器的 preset。
 
 在 `kt-cli` 或 `kt-tui` 里，打开 `/config`，选 **Browse provider models**，筛选目录并确认 preset，再用 `/model` 选用。
 
@@ -87,7 +87,7 @@ kt config llm show deepseek/MODEL_ID
 
 ### 通过 Codex OAuth 使用 GPT-6
 
-运行 `kt login codex` 后，可以选 `codex/gpt-6.2-sol`、`codex/gpt-6.2-astra`、`codex/gpt-6.1-sol`、`codex/gpt-6.1-terra`、`codex/gpt-6-sol`、`codex/gpt-6-luna` 或 `codex/gpt-6-astra`。更新的 Codex 模型来自 Codex 模型目录：默认与可选的推理等级依照目录（例如 GPT-6.3 Astra 默认 `low`，并提供 `persistent`）；先从目录的模型列表保存它，才能以 `codex/<model>` 可选。速度选项（fast/ultrafast）依照 [models.dev](https://models.dev)，那里标为实验性；默认是 normal。从目录得到的模型，`context_window` 是目录的 `max_context_window` 加上 128K 的 Codex 输出保留量：872K + 128K = 1M。能不能使用某个模型仍取决于账户与开放进度；本机的 preset 不会给你存取权。见 [Codex 模型官方文档](https://learn.chatgpt.com/docs/models)。
+运行 `kt login codex` 后，可以选 `codex/gpt-6.2-sol`、`codex/gpt-6.2-astra`、`codex/gpt-6.1-sol`、`codex/gpt-6.1-terra`、`codex/gpt-6-sol`、`codex/gpt-6-luna` 或 `codex/gpt-6-astra`。更新的 Codex 模型来自 Codex 模型目录：默认与可选的推理等级依照目录（例如 GPT-6.3 Astra 默认 `low`，并提供 `persistent`）；先从目录的模型列表保存它，才能以 `codex/<model>` 可选。速度选项（fast/ultrafast）依照 [models.dev](https://models.dev)，那里标为实验性；默认是 normal。从目录得到的模型，`context_window` 是目录的 `max_context_window` 加上 128K 的 Codex 输出保留量：872K + 128K = 1M。能不能使用某个模型仍取决于账户与开放进度；本机的 preset 不会给你访问权。见 [Codex 模型官方文档](https://learn.chatgpt.com/docs/models)。
 
 ```yaml
 controller:
@@ -107,7 +107,7 @@ controller:
   llm: gpt-daybreak-blue-latest
 ```
 
-选用前先运行 `kt login codex`。Daybreak 的存取限于依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 审批的身分、工作区、模型与产品界面。Daybreak Blue 这个别名指向 `gpt-5.6-sol`，所以提供者的响应可能显示那个模型名称。
+选用前先运行 `kt login codex`。Daybreak 的访问限于依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 审批的身份、工作区、模型与产品界面。Daybreak Blue 这个别名指向 `gpt-5.6-sol`，所以提供者的响应可能显示那个模型名称。
 
 ## 怎么继承 OOTB 生物？
 
@@ -206,7 +206,7 @@ tools:
     type: package
 ```
 
-协定请看[自定义模块](custom-modules.md)。
+协议请看[自定义模块](custom-modules.md)。
 
 提供者自己的工具也可能自动出现。例如使用 Codex 的生物会自动加入 `image_gen`，除非你不要它：
 
@@ -426,7 +426,7 @@ skill_discovery:
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-没有符合的列表时，三个来源都会扫描。列表只选择目录，不决定优先顺序：同名时表格里较下面的列优先，项目的 skill 覆盖用户的。包参照要写得和 `child_models` 一样精确，包括 `"@/creatures/work"` 这类本机项目参照。恢复时重建代理，它的 registry 使用当前的设置；恢复的 system 消息仍可能列出先前找到的 skill，要新的索引请开新的会话。这不限制文件系统的存取，也不影响 `prompts/skills` 或包 skill 的 `skills:` 声明。
+没有符合的列表时，三个来源都会扫描。列表只选择目录，不决定优先顺序：同名时表格里较下面的列优先，项目的 skill 覆盖用户的。包参照要写得和 `child_models` 一样精确，包括 `"@/creatures/work"` 这类本机项目参照。恢复时重建代理，它的 registry 使用当前的设置；恢复的 system 消息仍可能列出先前找到的 skill，要新的索引请开新的会话。这不限制文件系统的访问，也不影响 `prompts/skills` 或包 skill 的 `skills:` 声明。
 
 只检查符合的条目是否写了不存在的范围或来源。文件无法解析，或需要的条目不合规则时，代理会记录警告并以空的 skill registry 继续。Studio 目录会显示错误，不会列出未选目录里的 skill。
 

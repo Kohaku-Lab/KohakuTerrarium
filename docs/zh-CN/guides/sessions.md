@@ -76,7 +76,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 
 有压缩或上下文截断、待处理工作、多模态消息、设置了插件、可恢复的触发器、MCP server 或生态瓶的会话，由较旧写入端产生的文件，以及 metadata 不支持或不一致的 checkpoint，都使用一般的恢复路径。
 
-写入端在 checkpoint 旁准备一小笔接续记录，关闭时确定事件计数已干净保存才发布。记录不含第二份消息。它区分对话已套用到的位置与最后一个事件的位置：同一轮里的插件 hook 计时记录可以跟在 checkpoint 之后，而不改变对话。附加有意义的事件、取代历史快照，或事件索引失效，都会使它不能重用。每次可写入的打开都会先取走磁碟上的记录再修改；只读检视会保留它。所以，可写入地打开检视而没有产生新的可用 checkpoint 时，下一次恢复走一般路径。
+写入端在 checkpoint 旁准备一小笔接续记录，关闭时确定事件计数已干净保存才发布。记录不含第二份消息。它区分对话已套用到的位置与最后一个事件的位置：同一轮里的插件 hook 计时记录可以跟在 checkpoint 之后，而不改变对话。附加有意义的事件、取代历史快照，或事件索引失效，都会使它不能重用。每次可写入的打开都会先取走磁碟上的记录再修改；只读视图会保留它。所以，可写入地打开查看而没有产生新的可用 checkpoint 时，下一次恢复走一般路径。
 
 这条路径在第一次一般接续之前都不读取历史事件的**内容**。打开 store 仍可能扫描事件的 key，当前的行内 checkpoint 目录也可能解码其他 checkpoint 记录。它不保证恢复时间固定，也不会加快历史显示。较旧的写入端不维护这份接续记录；跨版本轮流写入不在保证范围内。大量或直接修改历史时，必须恢复 store 的计数并使衍生的事件索引失效，才能再重用。
 
@@ -84,7 +84,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 
 有些较旧的写入端记录了带事件、轮次与分支 ID 的标准消息，却没有更新会话的格式标记。迁移会原样保留这些事件日志、快照与压缩参照，不会再转换一次。
 
-如果一个会话混有标准历史与旧式历史、只有快照的代理，或只有观测事件的代理，迁移会在创建目标之前拒绝。重复或无效的事件 ID 也需要先明确修复。原本的会话保持完整；迁移不会猜测新的身分，也不会自动修复先前迁移过的文件。
+如果一个会话混有标准历史与旧式历史、只有快照的代理，或只有观测事件的代理，迁移会在创建目标之前拒绝。重复或无效的事件 ID 也需要先明确修复。原本的会话保持完整；迁移不会猜测新的身份，也不会自动修复先前迁移过的文件。
 
 ## 会话放在哪
 
@@ -204,7 +204,7 @@ kt resume ~/backup/run.kohakutr
 
 旗标与 `kt run` 相同：`--mode`、`--llm`、`--log-level`，外加 `--pwd <dir>` 覆盖工作目录。
 
-图合并之后，恢复已退役的来源文件会沿着它记录的接续者，到当前的图与最新的对话。那张图已在同一个引擎里运行时，恢复直接返回它，不重建生物。已在运行的会话一律原样返回：请求里写的其他文件夹或模型不会改变任何事；请在运行中的会话上修改。检视历史与明确的分叉仍使用你选的文件。接续者不见了、合并的 checkpoint 没完成，或后来的拆分有歧义时，恢复会以错误停止；请明确选择当前的会话，不要重新打开过时的历史。封存合并过的运行时，要保留被参照的接续文件。
+图合并之后，恢复已退役的来源文件会沿着它记录的接续者，到当前的图与最新的对话。那张图已在同一个引擎里运行时，恢复直接返回它，不重建生物。已在运行的会话一律原样返回：请求里写的其他文件夹或模型不会改变任何事；请在运行中的会话上修改。查看历史与明确的分叉仍使用你选的文件。接续者不见了、合并的 checkpoint 没完成，或后来的拆分有歧义时，恢复会以错误停止；请明确选择当前的会话，不要重新打开过时的历史。封存合并过的运行时，要保留被参照的接续文件。
 
 程序化恢复是同一套 (见[在 Python 里使用会话](#在-python-里使用会话))：
 
@@ -271,7 +271,7 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 ## 在 Studio 中找到已保存的会话
 
-最近会话列表、Sessions 页面与 Resume 对话框都显示存下的生态瓶名称或主要生物名称，并以保存 key 作为次要标签。恢复、历史与删除使用文件 key。打开的聊天与检视分页在运行时 metadata 到达时更新名称，不会关闭分页。
+最近会话列表、Sessions 页面与 Resume 对话框都显示存下的生态瓶名称或主要生物名称，并以保存 key 作为次要标签。恢复、历史与删除使用文件 key。打开的聊天与查看分页在运行时 metadata 到达时更新名称，不会关闭分页。
 
 列表的预览取主要生物存下的当前对话中，最后一条不是空白的用户消息，不含工具回馈。没有可读快照的旧会话使用第一个用户输入事件；空的对话预览为空。这是一小段文字预览，不是 AI 摘要；压缩后的快照可能不含较早的用户消息。
 
@@ -294,11 +294,11 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 ## HTTP 历史分页
 
-历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪检视器用的 `GET /api/sessions/{session_name}/events` 会返回它们。
+历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。
 
 - 运行中的生物：`GET /api/sessions/{session_id}/creatures/{creature_id}/history`。
 - 已保存的目标：`GET /api/sessions/{session_name}/history/{target}`。
-- `stream=events`（默认）在 `events` 返回实际的事件列；`stream=snapshot` 在 `messages` 返回对话消息列。频道返回 `stream=channel`，记录放在 `messages`。
+- `stream=events`（默认）在 `events` 返回实际的事件列表；`stream=snapshot` 在 `messages` 返回对话消息列表。频道返回 `stream=channel`，记录放在 `messages`。
 
 已保存会话的 metadata 与可用目标列表来自 `GET /api/sessions/{session_name}/history`；目标页不含旧式的 `meta` 字段。
 
@@ -308,7 +308,7 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 每个事件都在 `parent_branch_path` 写出先前每一轮的分支，所以在长的会话里，路径比事件还大。`shared_paths=true` 时，一页把每条路径只在 `history_page.branch_paths` 送一次，事件用 `parent_branch_path_ref` 以位置指出自己的路径。一个条目是 `[kept, added]`：前一个条目的前 `kept` 对，接着 `added`。页面因字节上限而结束时，这样也能放进更多事件。
 
-刷新同一段历史的最新处时，保留先前加载的页面。从不完整范围算出的 token 总数只是部分。很大的记录可能是带有 `_history_truncated` 与 `_history_detail` 的预览；向运行中生物端点的 `history/detail`，或已保存历史端点的 `{target}/detail`，发送 `stream`、`history_id` 与 `ref=_history_detail`，就能展开一笔。要离线检视全部，用下面的 `SessionReader`。
+刷新同一段历史的最新处时，保留先前加载的页面。从不完整范围算出的 token 总数只是部分。很大的记录可能是带有 `_history_truncated` 与 `_history_detail` 的预览；向运行中生物端点的 `history/detail`，或已保存历史端点的 `{target}/detail`，发送 `stream`、`history_id` 与 `ref=_history_detail`，就能展开一笔。要离线查看全部，用下面的 `SessionReader`。
 
 ## 中断与恢复工作流
 
@@ -336,7 +336,7 @@ kt resume ~/backups/swe_20240101.kohakutr
 ```
 
 不想恢复、只想看看，就用 `SessionReader`（见下）：它以只读方式
-打开文件，检视永远不会碰 `status` 或 `last_active`。
+打开文件，查看永远不会碰 `status` 或 `last_active`。
 
 ## 在 Python 里使用会话
 
@@ -375,11 +375,11 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
   恢复进运行中的引擎；返回新的 `graph_id`。
 
-恢复从会话 metadata 记录的设置路径（含 `@pkg` 参照）重建拓朴，每个代理使用自己的工作目录；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
+恢复从会话 metadata 记录的设置路径（含 `@pkg` 参照）重建拓扑，每个代理使用自己的工作目录；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
 
 ### 读取：`SessionReader`
 
-`SessionReader` 是 `.kohakutr` 文件的只读检视接口。它经
+`SessionReader` 是 `.kohakutr` 文件的只读视图接口。它经
 `SessionStore.open_readonly` 打开，读取绝不会更新 `last_active` 或
 改写 `status`：
 

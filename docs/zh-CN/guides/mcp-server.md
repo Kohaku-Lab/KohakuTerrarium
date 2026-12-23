@@ -312,7 +312,7 @@ plugins: []
 
 子代理的 `tools` 支持工具名称或普通工具配置项。自定义工具、包工具和插件的写法与普通 KT 配置相同，相对路径以定义文件所在目录为基准。省略 `llm` 时，也可通过 `model` 选择子代理模型；这里没有父模型可继承。运行限制和沙箱策略应配置在目标定义及其插件中。
 
-若尚未保存 `mcp.yaml` 的路径，运行 `kt mcp-serve setup --config ./mcp.yaml`。随后执行 `kt mcp-serve stop`、`kt mcp-serve start`，并刷新客户端工具列表。修改目标清单需要重启服务器；修改所引用的定义只影响新创建的委派实例，不改变现有实例。
+若尚未保存 `mcp.yaml` 的路径，运行 `kt mcp-serve setup --config ./mcp.yaml`。随后执行 `kt mcp-serve stop`、`kt mcp-serve start`，并刷新客户端工具栏表。修改目标清单需要重启服务器；修改所引用的定义只影响新创建的委派实例，不改变现有实例。
 
 ### 发起任务与续接会话
 
@@ -436,7 +436,7 @@ kt mcp-serve url
 | 报错 `Workspace command outcome is unconfirmed` | 命令可能已经执行；先运行 `workspace list` 确认，再决定是否重试，不要直接重复执行 |
 | 状态显示 `degraded`，或报错 `Management unavailable` | 本地管理通道异常；已有工具调用不受影响，但需要停止并重新启动端点后才能执行 `workspace` 命令 |
 | 修改配置后没有生效 | 查看 `pending_changes`、`restart_required`，停止后再启动；重复 `start` 不会重启。若改的是委派目标定义或 ngrok 配置文件的内容，状态差异不会检测它 |
-| 增加了委派目标，但客户端找不到工具 | 修改目标清单后需要重启服务器，并刷新客户端工具列表 |
+| 增加了委派目标，但客户端找不到工具 | 修改目标清单后需要重启服务器，并刷新客户端工具栏表 |
 | 后台任务完成后没有收到回复 | 后台完成不会自动唤醒客户端对话；主动调用 `job_status` 或 `job_wait` |
 | 委派返回 busy，但没有活动的 MCP 委派 job ID | 生物可能正在处理自动触发轮次；检查 `delegation_sessions` 的实时状态和 `delegation_history` |
 | 状态显示 `unresponsive` | 运行状态超过 30 秒未更新，不一定表示工具已停止执行；结合日志判断，原因见 [进程与隧道恢复机制](#进程与隧道恢复机制) |

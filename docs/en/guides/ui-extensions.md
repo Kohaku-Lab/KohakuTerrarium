@@ -192,7 +192,7 @@ activity of the **dashboard's active session tab**.
 Unlike `useSession()`, which accesses the session surrounding the calling component,
 `useWorkContext()` follows the focused tab and returns `null` when that tab is not an
 active live-session attach view (such as Settings, the catalog, or an offline saved-session tab).
-It aggregates existing chat and attention facts across observed creatures in that
+It aggregates the chat and attention facts across observed creatures in that
 session (excluding channel tabs) without starting a separate session monitor.
 After switching dashboard hosts, it returns `null` until the focused session is
 bound to the selected host; events from an old binding are not relabeled as new-host work.
@@ -780,7 +780,7 @@ fallback otherwise:
 | `openExternal(url)` | opens `http(s):` and `mailto:` links outside the app. Resolves `false` for any other scheme. |
 | `hostInfo()` | `{ kind: "tauri" \| "pywebview" \| "browser" }` |
 | `kt.storage.get(key, fallback?)`, `.set(key, value)`, `.remove(key)` | JSON values in this browser/profile, separate for each package; kept in memory when storage is blocked. |
-| `await kt.preferences.get(key, fallback?)`, `.set(key, value)`, `.remove(key)` | Inline extensions only: infrequent JSON settings, scoped per package, using KT's existing hybrid UI preferences. Reads use local values first and await the backend fallback; writes are locally immediate and debounced to the current host's UI preference store. |
+| `await kt.preferences.get(key, fallback?)`, `.set(key, value)`, `.remove(key)` | Inline extensions only: infrequent JSON settings, scoped per package, using KT's hybrid UI preferences. Reads use local values first and await the backend fallback; writes are locally immediate and debounced to the current host's UI preference store. |
 
 `useOwner()` returns:
 

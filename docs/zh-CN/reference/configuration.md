@@ -40,7 +40,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `tool_doc_mode` | str | `"standard"` | 否 | `brief` (只有名称与描述，首次使用前需 `info`)、`standard` (再加完整参数 schema) 或 `full` (内联使用层文档)。单一工具可用 `tools:` 项目的 `doc_mode` 覆盖。 |
 | `background_jobs` | bool | `true` | 否 | `false` 时所有工具与子代理调用都在前景运行：工具 schema 不再提供 `run_in_background`，传入也会被忽略，提示词也不再提及后台工作。由用户移到后台的调用（从界面操作，或在调用运行时间发送消息）不受影响。 |
 | `mcp_tool_listing` | str | `"compact"` | 否 | MCP 启动 prompt 列表：`compact`（有界服务器名称 + instructions 第一个非空行摘要 + 探索指引；细节用 `mcp_list`）或 `full`（旧版完整列出 server / 工具 / 参数）。与 `tool_doc_mode` 独立。 |
-| `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具列表。 |
+| `include_tools_in_prompt` | bool | `true` | 否 | 是否纳入自动生成的工具栏表。 |
 | `include_hints_in_prompt` | bool | `true` | 否 | 是否纳入框架提示 (工具调用语法、`info` / `read_job` / `jobs` / `wait` 命令示例)。 |
 | `max_messages` | int | `0` | 否 | 对话上限。`0` = 无上限。 |
 | `ephemeral` | bool | `false` | 否 | 每回合后清空对话 (group-chat 模式)。 |
@@ -55,7 +55,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `startup_trigger` | dict | `null` | 否 | 启动时触发一次的触发器。`{prompt: "..."}`。 |
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，删除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件存取：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见 [插件](#插件)。 |
@@ -223,7 +223,7 @@ OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider P
 
 恢复机制随 WebSocket 模式打开。provider 把非空的文字交给调用端（通常是控制器）之前，传输失败或 `websocket_connection_limit_reached` 允许在新连接上以完整历史最多重送一次结果不明的请求。`response.created` 这类内部 metadata、推理与暂存的客户端函数调用不会结束这个时段；失败尝试的状态会丢弃。工具默认允许重送请求，包括图片生成与不认识的服务器工具类型。原本的生成可能已经开始，所以这一次有限的重试可能使远程重复生成；它不保证恰好运行一次。
 
-文字一交出，重试时段就结束，即使它还没出现在界面上：控制器可能已依它运行命令或分派工具。取消与服务器的最终错误会停止恢复。带 `background: true` 的已发送请求，或明确声明 `request_replay: forbid` 的服务器运行工具，在结果不明的失败后不会自动重送；不必等工具开始事件到达，这项保护就有效。明确的协定、政策、消息大小与应用专用的 WebSocket 关闭代码也是最终的；重试不会绕过这些限制。在响应事件之前以 `previous_response_not_found` 明确拒绝增量时，允许立刻以完整历史恢复。连接到期也立刻恢复；暂时的传输错误使用重试规则的退避与抖动。即使不允许重送，到期的连接也会关闭。
+文字一交出，重试时段就结束，即使它还没出现在界面上：控制器可能已依它运行命令或分派工具。取消与服务器的最终错误会停止恢复。带 `background: true` 的已发送请求，或明确声明 `request_replay: forbid` 的服务器运行工具，在结果不明的失败后不会自动重送；不必等工具开始事件到达，这项保护就有效。明确的协议、政策、消息大小与应用专用的 WebSocket 关闭代码也是最终的；重试不会绕过这些限制。在响应事件之前以 `previous_response_not_found` 明确拒绝增量时，允许立刻以完整历史恢复。连接到期也立刻恢复；暂时的传输错误使用重试规则的退避与抖动。即使不允许重送，到期的连接也会关闭。
 
 重复运行服务器端的工具可能造成无法接受的副作用时，工具整合必须声明 `request_replay: forbid`。这是允许或不允许重新发送模型请求，不是宣称工具具有幂等性，也不是重试本机工具或整个用户回合。客户端函数调用会暂存到响应成功，所以它们的声明不会阻止交出文字之前的重送。直接使用 `ResponsesWSSession.stream_turn()` 的程序收到原始事件：任何交出的事件都会结束它的重送时段。
 
@@ -241,7 +241,7 @@ tools:
 
 在程序中创建时用 `MyTool(config=ToolConfig(request_replay="forbid"))`，`ToolConfig` 来自 `kohakuterrarium.modules.tool.base`。自定义与包工具的设置接受同一个保留选项，不会转给工具的构造函数。Studio 里没有这个字段的控件。
 
-原始的 `extra_body.tools` 条目也可以带 `request_replay: allow | forbid`。只有最后选定的工具列表决定 WebSocket 的恢复。框架会从发送的 HTTP 与 WebSocket 工具规格删除这个字段；无效的声明会被拒绝。选定的规则在那个请求的各次 WebSocket 尝试中固定不变；修改适用于之后的请求。
+原始的 `extra_body.tools` 条目也可以带 `request_replay: allow | forbid`。只有最后选定的工具栏表决定 WebSocket 的恢复。框架会从发送的 HTTP 与 WebSocket 工具规格删除这个字段；无效的声明会被拒绝。选定的规则在那个请求的各次 WebSocket 尝试中固定不变；修改适用于之后的请求。
 
 失败的 WebSocket 尝试生成的图片会丢弃，图片结果只在成功的尝试之后发布。只是支持 Responses 的 background API 不会打开后台模式；只有请求真的带顶层 `background: true` 才触发那项保护。
 
@@ -652,7 +652,7 @@ terrarium:
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `description` | str | `""` | 会写在频道拓朴 prompt 里。 |
+| `description` | str | `""` | 会写在频道拓扑 prompt 里。 |
 
 所有图频道都是广播：每个监听者都收到每一次 send。
 旧的 `type:` 字段仍会被解析，但引擎层直接忽略；新设置请省略它。
@@ -665,7 +665,7 @@ terrarium:
 
 Root（面向用户的特权节点）：
 
-- 特权：在整张图上使用[分组工具](../concepts/glossary.md#)。
+- 特权：在整张图上使用[组工具](../concepts/glossary.md#group-tools--组工具)。
 - 自动 listen 每一条生物频道、收 `report_to_root`。
 - 继承 / 合并规则跟生物相同。
 
@@ -789,7 +789,7 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 
 套用结果同时报告 **期望的** 设置 revision 和 **运行中的** 运行时 revision，
 好让各界面诚实地展示期望与运行的对比。停用一个已持久化的注册项绝不删除
-它的 Drive 记录；那些变为不可投递且可检视，直到一个兼容的注册项被复原
+它的 Drive 记录；那些变为不可投递且可查看，直到一个兼容的注册项被复原
 （见 [概念 / Drive：当注册项被停用](../concepts/multi-agent/drive.md)）。
 
 ### 节点定向的设置（Laboratory）
@@ -845,7 +845,7 @@ presets:
 标准的 `backend_type` 值是：
 
 - `openai`：OpenAI-compatible `/chat/completions` endpoint。
-- `anthropic`：通过官方 `anthropic` Python package 存取 Anthropic-compatible Messages API endpoint (Claude、MiniMax 的 `/anthropic/v1/messages`，以及兼容 proxy)。此 package 须为 1.x 版本。1.x 不再接受 `temperature`、`top_p`、`top_k` 参数，因此 provider 会把它们放进 `extra_body` 发送；对会拒绝这些参数的 Claude 模型 (Opus 4.7 及之后、Sonnet 5 及之后、Fable、Mythos) 则完全不送。
+- `anthropic`：通过官方 `anthropic` Python package 访问 Anthropic-compatible Messages API endpoint (Claude、MiniMax 的 `/anthropic/v1/messages`，以及兼容 proxy)。此 package 须为 1.x 版本。1.x 不再接受 `temperature`、`top_p`、`top_k` 参数，因此 provider 会把它们放进 `extra_body` 发送；对会拒绝这些参数的 Claude 模型 (Opus 4.7 及之后、Sonnet 5 及之后、Fable、Mythos) 则完全不送。
 - `codex`：ChatGPT 订阅 Codex OAuth。
 
 旧值 `codex-oauth` 为了向后兼容仍会被接受，读取时会正规化为 `codex`。
@@ -917,7 +917,7 @@ Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；pr
 
 自定义 backend 还可以声明：
 
-- `provider_name`：检查提供者原生工具是否支持这个 backend 时使用的身分。
+- `provider_name`：检查提供者原生工具是否支持这个 backend 时使用的身份。
 - `provider_native_tools`：要自动加入使用这个 backend 的生物的内置提供者原生工具。
 
 所有附带的 preset 请看 [builtins.md：LLM presets](builtins.md#llm-presets)；每个 preset 的 group 与 option 目录见 [builtins.md：Variation groups](builtins.md#variation-groups)；在 controller config 里怎么选特定 variation 见 [Variation selector](#variation-selector)。
@@ -1047,7 +1047,7 @@ anthropic: sk-ant-...
 
 解析顺序：保存的文件 → 环境变量 (`api_key_env`) → 空。
 
-在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有拥有者能读写（权限 `0600`）；既有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户文件夹的存取规则。
+在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有拥有者能读写（权限 `0600`）；既有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户文件夹的访问规则。
 
 Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你选用后才会使用，KT 不会另存一份。它的 refresh token 只能用一次，所以 KT 会把更新后的登录写回该文件：其他内容与权限都不变；如果 CLI 先更新了，就直接用 CLI 的。文件无法写入时，KT 不会更新登录，并会说明原因。Grok CLI 与 OpenCode 的登录只会读取。
 

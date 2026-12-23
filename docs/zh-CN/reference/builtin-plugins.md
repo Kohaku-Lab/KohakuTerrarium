@@ -40,7 +40,7 @@ plugins:
     enabled: false
 ```
 
-只因默认而打开的插件会让步：它的某个工具名称已被设置的工具或另一个插件使用时，它会关闭并发出警告，不会让创建失败。用户在 Plugins 分页里的开关随会话保存，恢复时以它为准。KohakuTerrarium 自己的 MCP 工具服务器没有聊天客户端，启动时全部关闭。
+只因默认而打开的插件会让步：它的某个工具名称已被设置的工具或另一个插件使用时，它会关闭并发出警告，不会让创建失败。用户在 Plugins 标签页里的开关随会话保存，恢复时以它为准。KohakuTerrarium 自己的 MCP 工具服务器没有聊天客户端，启动时全部关闭。
 
 ## `sandbox`
 
@@ -55,7 +55,7 @@ plugins:
 | `backend` | enum | `auto` / `audit` / `off` | `auto` | `auto` = 违规时阻挡；`audit` = 仅记录；`off` = 不强制。 |
 | `profile` | enum | `PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL` | `WORKSPACE` | 能力配置文件。 |
 | `fs_read` / `fs_write` | enum | `default` / `deny` / `workspace` / `broad` | 来自 profile | 文件读 / 写范围覆盖。 |
-| `network` | enum | `default` / `deny` / `allow` | 来自 profile | 网络存取覆盖。 |
+| `network` | enum | `default` / `deny` / `allow` | 来自 profile | 网络访问覆盖。 |
 | `syscall` | enum | `default` / `pure` / `fs` / `shell` / `any` | 来自 profile | 子进程能力等级。 |
 | `env` | enum | `default` / `filtered` / `inherit` | 来自 profile | 子进程环境变量处理。 |
 | `tmp` | enum | `default` / `private` / `shared` | 来自 profile | 暂存目录隔离。 |
@@ -439,13 +439,13 @@ plugins:
 
 ## `ui.declarative`
 
-行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、分页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
+行内 UI：模型在一般回答里用 `<ui>` 块写出 `kt.ui` 组件（表格、图表、示意图、数据、标签页、输入、按钮）。实现：`src/kohakuterrarium/builtins/plugins/ui_declarative/` 与 `src/kohakuterrarium/builtins/kt_ui/markup.py`。
 
 ### 行为
 
 - 连着的客户端报告 `kt.ui` 时（发送 `client_hello` 后的网页界面、Rich CLI 与 TUI），插件在 `## Presenting your answer` 加入行内组件的部分：各组件何时使用、写法、常用组件的属性与一个示例。较少用的组件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名称；`info("ui:<name>")` 返回它们的属性与示例。模型不能调用 `info` 时，每个组件都会完整写出。无头的生物不会得到这个部分。
 - 无法转换或验证的块会画成错误框；下一次模型请求带一条注记，写明是哪个块与它的错误，并附上错误提到的每个组件的属性（与一个示例）。
-- VS Code 的聊天里不能运行应用框架，所以 `show_app` 的应用或行内的 `html` 块会在自己的编辑器分页打开，套用固定的政策，没有网络连接。应用的桥接由扩展功能转送，而且每次 `kt.send` 都先问用户（「Send」或「Always for this app」），因为那个分页里的每段脚本都是模型写的。
+- VS Code 的聊天里不能运行应用框架，所以 `show_app` 的应用或行内的 `html` 块会在自己的编辑器标签页打开，套用固定的政策，没有网络连接。应用的桥接由扩展功能转送，而且每次 `kt.send` 都先问用户（「Send」或「Always for this app」），因为那个分页里的每段脚本都是模型写的。
 - 按钮或表单的 `send` 会把文字作为用户的下一条消息发送。
 
 这个插件没有选项（旧的 `default_surface` 选项会被接受并忽略）。见[聊天小工具指南](../guides/chat-widgets.md#行内-ui)。
@@ -459,9 +459,9 @@ plugins:
 
 ## `ui.view`
 
-提供 `adjust_view` 工具：agent 对发送消息的那个 web UI 窗口中的某个检视提出修改，例如在 Trace 分页上「只显示错误」。用户在该窗口套用之前什么都不会改变；工具返回实际发生的结果。只有在已连接的客户端会渲染 `kt.view` 时，模型才看得到这个工具及其说明。实现：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 与 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
+提供 `adjust_view` 工具：agent 对发送消息的那个 web UI 窗口中的某个视图提出修改，例如在 Trace 标签页上「只显示错误」。用户在该窗口套用之前什么都不会改变；工具返回实际发生的结果。只有在已连接的客户端会渲染 `kt.view` 时，模型才看得到这个工具及其说明。实现：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 与 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此插件**默认关闭**。在 `plugins:` 中加一项，或在 Plugins 分页中打开。
+此插件**默认关闭**。在 `plugins:` 中加一项，或在 Plugins 标签页中打开。
 
 ### Options
 
@@ -471,14 +471,14 @@ plugins:
 
 ### 行为
 
-- 工具先列出窗口显示的检视（最多等 5 秒回答），再针对列出的 revision 提出一项绝对值修改。
-- 只有在当前回合发送过消息的窗口会在对应检视旁显示提议，附「套用」与「取消」。连接到同一只生物的其他窗口什么都不显示。
-- 模型得到一个结果：`applied`（附检视现在的状态）、`unchanged`、`cancelled`、`stale`（列出之后检视已改变）、`unavailable`、`invalid`，或无人及时回答时的 `expired`。
-- 文字输出（Rich CLI、TUI）对一个提议打印出一行，对列出检视不印任何内容。
+- 工具先列出窗口显示的视图（最多等 5 秒回答），再针对列出的 revision 提出一项绝对值修改。
+- 只有在当前回合发送过消息的窗口会在对应视图旁显示提议，附「应用」与「取消」。连接到同一只生物的其他窗口什么都不显示。
+- 模型得到一个结果：`applied`（附视图现在的状态）、`unchanged`、`cancelled`、`stale`（列出之后视图已改变）、`unavailable`、`invalid`，或无人及时回答时的 `expired`。
+- 文字输出（Rich CLI、TUI）对一个提议打印出一行，对列出视图不印任何内容。
 
 ### 已知限制
 
-- 第一版只支持一个检视：Trace 分页的「只显示错误」筛选。Trace 检视只有在分割布局、或用户切到 inspector 之后才会与聊天并排；没有打开 Trace 检视时列表为空。
+- 第一版只支持一个视图：Trace 标签页的「只显示错误」筛选。Trace 视图只有在分割布局、或用户切到 inspector 之后才会与聊天并排；没有打开 Trace 视图时列表为空。
 - 两个窗口的输入并入同一回合时，两个窗口都拥有该提议；先回答的生效。
 - 重新生成与编辑打开的回合没有新消息，工具在那里回答 `unavailable`。
 - 生物不会得知用户的「复原」；它的下一个提议会以 `stale` 回答并附上当前状态。

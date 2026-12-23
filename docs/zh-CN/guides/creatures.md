@@ -115,7 +115,7 @@ tools:
 
 ## 提示词文件
 
-请将 system prompt 放在 Markdown 中。里面只放**人格与指引**；工具列表、调用语法与完整工具文档都会自动聚合。
+请将 system prompt 放在 Markdown 中。里面只放**人格与指引**；工具栏表、调用语法与完整工具文档都会自动聚合。
 
 ```markdown
 <!-- prompts/system.md -->
@@ -141,7 +141,7 @@ prompt_context_files:
 {{ today }}
 ```
 
-聚合器会自动附加工具列表、框架提示、环境信息与 `CLAUDE.md`。请不要自行重复这些内容。
+聚合器会自动附加工具栏表、框架提示、环境信息与 `CLAUDE.md`。请不要自行重复这些内容。
 
 ## Skill mode：dynamic 与 static
 
@@ -423,7 +423,7 @@ kt run @my-creatures/creatures/my-agent
 ## 疑难排解
 
 - **代理不理会工具调用语法。** 检查 `tool_format`。设成 `native` 时，底层提供者必须支持。
-- **system prompt 里有两份工具列表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
+- **system prompt 里有两份工具栏表。** 你在 `system.md` 里写了一份。删掉它；聚合器会自动加入。
 - **继承后子层盖掉了全部。** 纯量就是这样。要保留父层的列表，就不要在子层重新声明。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 确认包已安装；包参照位于 `~/.kohakuterrarium/packages/`。
 

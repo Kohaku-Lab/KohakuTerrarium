@@ -1,6 +1,6 @@
 ---
 title: 自定义模块
-summary: 依模块协定写出自定义 input、trigger、tool、output、sub-agent，并注册进设置。
+summary: 依模块协议写出自定义 input、trigger、tool、output、sub-agent，并注册进设置。
 tags:
  - guides
  - extending
@@ -11,7 +11,7 @@ tags:
 
 给想要自己写工具、输入、输出、触发器、子代理的读者。
 
-KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作协定、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
+KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作协议、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
 
 相关概念：[模块索引](../concepts/modules/README.md)，以及 `../concepts/modules/` 下每个模块各自的页面。
 
@@ -19,7 +19,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协定。你实作�
 
 每个模块就是一支 Python 档 (放哪都可以，通常放在生物目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
 
-五种模块接线方式都一样。差别只在实作哪个协定。
+五种模块接线方式都一样。差别只在实作哪个协议。
 
 ## 工具
 

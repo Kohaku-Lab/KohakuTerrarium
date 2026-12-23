@@ -29,6 +29,7 @@ tags:
 - [Programmatic Drive](programmatic-drive.md)：持久承諾執行期——啟用它、建立/管理 Drive、提議完成、sidecar 持久化、resume。
 - [Studio](studio.md)：目錄、身分、工作階段、儲存與編輯器的管理層。
 - [Goal](goal.md)：`/goal` 作為 Drive 之上的選用組合——註冊項與外掛開關、命令集、完成語義。
+- [Drive 身分恢復](drive-identity-recovery.md)：停止工作階段時 Drive 保留什麼，以及逾時後怎麼再停止一次。
 - [Gem](gems.md)：照看你整個 KT、會自己醒來的生物。
 
 ## 存續
@@ -50,7 +51,7 @@ tags:
 ## 發佈與部署
 
 - [聊天小工具](chat-widgets.md)：即時應用（`show_app`）、畫布顯示什麼，以及套件的小工具渲染器。
-- [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器（英文）。
+- [UI 擴充](ui-extensions.md)：在網頁介面加入自己的分頁、面板與渲染器。
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
 - [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。
 - [在外面使用](use-from-outside.md)：用手機使用你的 KT，以 QR code 配對。
