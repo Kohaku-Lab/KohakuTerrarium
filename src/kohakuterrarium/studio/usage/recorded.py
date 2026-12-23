@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS, cost_fields
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
@@ -87,6 +88,8 @@ def counting(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             turns.setdefault(turn, []).append(event)
         elif kind == "token_usage":
             calls.setdefault(turn, []).append(event)
+        elif kind in COMPACTION_ENDS:
+            out.append(event)
         elif kind in _CHILD:
             job = str(event.get("job_id") or "")
             if not job:

@@ -14,6 +14,8 @@ from operator import itemgetter
 from pathlib import Path
 from typing import Any, TextIO
 
+from kohakuterrarium.utils.logging import is_open_at
+
 # The files to follow now, each with the name of who writes it.
 LogFiles = Callable[[], Iterable[tuple[str, Path]]]
 Send = Callable[[dict[str, Any]], Awaitable[None]]
@@ -78,7 +80,10 @@ def _clock(stamp: str) -> int | None:
 
 
 class _Tail:
-    """One log file from its last lines on; it may not be there yet."""
+    """One log file from its last lines on; it may not be there yet.
+
+    When it is deleted, the one that its process makes next is followed.
+    """
 
     def __init__(self, source: str, path: Path) -> None:
         self.source = source
@@ -89,9 +94,11 @@ class _Tail:
         """The lines since the last time, each with its time."""
         try:
             raw = self._first() if self._file is None else self._file.readlines()
-            ends = self.path.stat().st_mtime if raw else 0.0
         except FileNotFoundError:
             return []
+        ends = os.fstat(self._file.fileno()).st_mtime
+        if not raw and not is_open_at(self._file, self.path):
+            self.close()
         lines = [_parse_line(one) for one in raw if one.strip()]
         times = _day_times([one["ts"] for one in lines], ends)
         return [
@@ -112,6 +119,7 @@ class _Tail:
     def close(self) -> None:
         if self._file is not None:
             self._file.close()
+            self._file = None
 
 
 async def follow_logs(files: LogFiles, send: Send) -> None:

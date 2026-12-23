@@ -8,6 +8,7 @@
 <script setup>
 import { quoteLines } from "@/features/canvas/pointing/fileReference"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
+import { suggestionOptions } from "@/features/editor/suggestions"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /**
@@ -155,6 +156,7 @@ onMounted(async () => {
     tabSize: 2,
     renderWhitespace: "selection",
     bracketPairColorization: { enabled: true },
+    ...suggestionOptions(mapLanguage(props.language)),
   })
 
   // Content change with debounce
@@ -193,6 +195,7 @@ watch(
         replaceContent(props.content)
         readMark(null)
         const language = mapLanguage(props.language)
+        editor.updateOptions(suggestionOptions(language))
         loadMonaco().then((m) => {
           if (!disposed && editor?.getModel() === model) m.editor.setModelLanguage(model, language)
         })

@@ -83,6 +83,9 @@ Direct.
 
 - Args: `pattern` (required), `path`, `limit` (default 100),
   `gitignore` (default true).
+- Output: paths from the working directory, absolute outside it. `grep` prints
+  them the same way. A long list from one deep folder names the folder once
+  (`.../ = src/deep/`) and starts each path with `.../`.
 
 **`grep`**: Regex search across files. Supports `ignore_case`. Skips
 binaries. Direct.

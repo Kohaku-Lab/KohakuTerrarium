@@ -6,7 +6,7 @@
           <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
           <span class="flex-1 min-w-0 h-[26px] overflow-hidden flex flex-wrap"
             ><span class="w-0 h-[26px]" />
-            <h1 class="text-[17px] leading-[26px] font-semibold whitespace-nowrap" data-test="lab-brand"><span class="text-amber">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1></span
+            <h1 class="text-[17px] leading-[26px] font-semibold whitespace-nowrap" data-test="lab-brand"><span class="text-[var(--kt-color-amber)]">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1></span
           >
         </div>
       </template>

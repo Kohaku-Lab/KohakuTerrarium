@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.llm.profiles.compact_model import set_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     list_all,
@@ -33,6 +34,24 @@ def resolve_and_set_default(name: str) -> tuple[str, str | None]:
     Success returns the canonical identifier with no error. Failure returns an
     empty identifier and a caller-facing message.
     """
+    identifier, error = _resolved(name)
+    if not error:
+        set_default_model(identifier)
+    return identifier, error
+
+
+def choose_compact_model(name: str) -> tuple[str, str | None]:
+    """Make ``name`` the model for compactions, an empty one the creature's own.
+
+    Answers as :func:`resolve_and_set_default` does.
+    """
+    identifier, error = _resolved(name) if name else ("", None)
+    if not error:
+        set_compact_model(identifier)
+    return identifier, error
+
+
+def _resolved(name: str) -> tuple[str, str | None]:
     _ = split_identifier(name)
     try:
         profile = get_profile_for_identifier(name)
@@ -45,9 +64,7 @@ def resolve_and_set_default(name: str) -> tuple[str, str | None]:
     # Round-trip the variation selections too; rebuilding "provider/name" by
     # hand dropped them, so `kt model default x@reasoning=ultra` silently
     # stored plain x.
-    identifier = profile_to_identifier(profile)
-    set_default_model(identifier)
-    return identifier, None
+    return profile_to_identifier(profile), None
 
 
 def list_all_models_combined() -> list[dict[str, Any]]:

@@ -24,6 +24,7 @@ LLM_FACTORY_TARGETS: tuple[tuple[str, str], ...] = (
     ("kohakuterrarium.bootstrap.agent_init", "create_llm_provider"),
     ("kohakuterrarium.core.agent.model", "create_llm_from_profile_name"),
     ("kohakuterrarium.core.agent.history.compact", "create_llm_from_profile_name"),
+    ("kohakuterrarium.core.compact.writing", "create_llm_from_profile_name"),
     (
         "kohakuterrarium.studio.sessions.summary.tracking",
         "create_llm_from_profile_name",

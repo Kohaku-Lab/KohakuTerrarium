@@ -231,6 +231,7 @@ def _receivers(
             "content": (
                 f"Cannot route to creature {target!r}: not found in this session."
             ),
+            "event_id": frame.get("event_id"),
             "ts": time.time(),
         }
     )

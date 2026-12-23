@@ -266,6 +266,7 @@ class HostToolsMixin:
         subagent = manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
         _, label = make_job_label(job_id)
+        task = getattr(subagent, "task_text", "") or task
         creature.output_router.notify_activity(
             "subagent_start",
             f"[{label}] {task[:60]}",

@@ -405,7 +405,7 @@ subagents:
 | `threshold` | float | `0.8` | 達到 `max_tokens` 多少比例時啟動壓縮。 |
 | `target` | float | `0.5` | 壓縮後的目標比例；預算允許時近期回合仍原樣保留。 |
 | `keep_recent_turns` | int | `8` | 原樣保留的回合數。 |
-| `compact_model` | str | 控制器的 model | 摘要用的 LLM 覆寫。 |
+| `compact_model` | str | 設定裡的 | 撰寫摘要的模型。沒有寫時用設定裡**壓縮用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再沒有就用生物自己的；`inherit` 一律是生物自己的。 |
 
 ### 輸出接線
 

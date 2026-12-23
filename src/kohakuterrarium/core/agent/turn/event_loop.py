@@ -100,7 +100,9 @@ class AgentEventLoopMixin:
         self._settle_wake = asyncio.Event()
         self._bg_dispatch_acks: list[str] = []
         self.trigger_manager = TriggerManager(
-            self._process_event, post_event=self.post_event
+            self._process_event,
+            post_event=self.post_event,
+            running_turn=lambda: getattr(self, "_turn_completion", None),
         )
         self.trigger_manager.set_host_agent(self)
         self._init_waiting_state()

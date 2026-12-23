@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import sys
 from datetime import datetime
 
 import pytest
@@ -91,6 +92,21 @@ async def test_a_process_that_starts_later_joins_with_its_file(tmp_path, monkeyp
     )
     found = await page.reads(*files)
     assert [text for _source, text in found] == ["the first", "x"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="an open file cannot be deleted")
+async def test_a_file_that_was_deleted_goes_on_as_the_next_one(tmp_path, monkeypatch):
+    log = tmp_path / "server.log"
+    _write(log, _line("11:00:00", "old"))
+    page = _Page(
+        monkeypatch,
+        lambda: (_write(log, _line("11:00:01", "last"), mode="a"), log.unlink()),
+        lambda: None,
+        lambda: _write(log, _line("11:00:02", "new")),
+        lambda: _write(log, _line("11:00:03", "newer"), mode="a"),
+    )
+    found = await page.reads(("server", log))
+    assert [text for _source, text in found] == ["old", "last", "new", "newer"]
 
 
 async def test_only_the_end_of_a_long_file_is_read(tmp_path, monkeypatch):

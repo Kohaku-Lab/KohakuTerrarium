@@ -51,9 +51,9 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
 
   // ---- derived ------------------------------------------------
 
+  // The mode is only the view of the draft: changing it edits nothing.
   const dirty = computed(() => {
     if (!saved.value || !draft.value) return false
-    if (saved.value.mode !== draft.value.mode) return true
     if (!equalDeep(saved.value.form, draft.value.form)) return true
     if ((saved.value.execute_body || "") !== (draft.value.execute_body || "")) return true
     if ((saved.value.raw_source || "") !== (draft.value.raw_source || "")) return true
@@ -76,6 +76,7 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     autosaveTimer = setTimeout(() => {
       autosaveTimer = null
       if (!draft.value || !kind.value || !name.value) return
+      if (!dirty.value) return clearLocalDraft()
       try {
         localStorage.setItem(draftKeyFor(kind.value, name.value), JSON.stringify(draft.value))
       } catch {

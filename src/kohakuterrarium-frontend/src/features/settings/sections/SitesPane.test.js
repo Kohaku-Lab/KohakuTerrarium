@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { ElSwitch } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const lab = vi.hoisted(() => ({
   listBlocked: vi.fn(),
@@ -13,12 +13,15 @@ vi.mock("@/platform/api/api", async (original) => ({ ...(await original()), labA
 
 import SitesPane from "./SitesPane.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import { useDensity } from "@/platform/device/useDensity"
 
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   lab.startsAtLogin.mockResolvedValue({ workers: {} })
 })
+afterEach(() => useDensity().setOverride("auto"))
 
 const show = async () => {
   const wrapper = mount(SitesPane, {
@@ -92,4 +95,50 @@ it("switches the start at login of a connected machine, and shows that of one th
   await toggle("gpu").find(".el-switch__core").trigger("click")
   await flushPromises()
   expect(isOn("gpu")).toBe(true)
+})
+
+it("shows the machines on a touch screen without a table, each with its switch and what to do", async () => {
+  useDensity().setOverride("compact")
+  const cluster = useClusterStore()
+  const site = (nodeId, isHost = false) => ({ nodeId, isHost, status: "online", creatures: 2 })
+  cluster.sites = [site("_host", true), site("gpu"), site("linux"), site("older")]
+  cluster.away = [{ nodeId: "laptop", since: null, sessions: ["s1"] }]
+  lab.listBlocked.mockResolvedValueOnce({ blocked: ["thrown-out"] })
+  lab.startsAtLogin.mockResolvedValue({
+    workers: {
+      gpu: { supported: true, on: false, gone: "" },
+      laptop: { supported: true, on: true, gone: "" },
+      linux: { supported: false, on: false, gone: "" },
+    },
+  })
+  const wrapper = await show()
+  const machine = (name) => wrapper.get(`[data-test='site-${name}']`)
+  const toggle = (name) => wrapper.find(`[data-test='login-${name}']`)
+  expect(wrapper.find("table").exists()).toBe(false)
+  expect(machine("gpu").text()).toContain("Creatures: 2")
+  expect(machine("_host").findComponent(MachineMenu).exists()).toBe(false)
+  expect(machine("gpu").findComponent(MachineMenu).exists()).toBe(true)
+  expect(["linux", "older"].map((name) => toggle(name).exists())).toEqual([false, false])
+  expect(machine("linux").text()).toContain("kt service install")
+  expect(machine("older").text()).not.toContain("login")
+  expect(toggle("laptop").classes()).toContain("is-disabled")
+  expect(machine("away-laptop").text()).toContain("Not connected")
+
+  lab.setStartAtLogin.mockResolvedValueOnce({
+    supported: true,
+    on: true,
+    gone: "C:/old/python.exe",
+  })
+  await toggle("gpu").find(".el-switch__core").trigger("click")
+  await flushPromises()
+  expect(lab.setStartAtLogin).toHaveBeenCalledWith("gpu", true)
+  expect(toggle("gpu").classes()).toContain("is-checked")
+  expect(machine("gpu").text().split("Its files are gone")).toHaveLength(2)
+
+  lab.unblockClient.mockResolvedValue({})
+  lab.listBlocked.mockResolvedValueOnce({ blocked: [] })
+  await machine("away-thrown-out").get("[data-test='site-unblock']").trigger("click")
+  await flushPromises()
+  expect(lab.unblockClient).toHaveBeenCalledWith("thrown-out")
+  expect(wrapper.find("[data-test='site-away-thrown-out']").exists()).toBe(false)
 })

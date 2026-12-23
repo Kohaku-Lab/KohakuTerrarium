@@ -61,7 +61,7 @@ Flags:
 | `--session` | path | auto | Session file to write; absolute or name under `~/.kohakuterrarium/sessions/`. |
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run. `plain` is not available yet and behaves as without the flag, with a warning. |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run; without one, see below. `plain` is not available yet and behaves as without the flag, with a warning. |
 | `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
@@ -79,6 +79,22 @@ Behaviour:
 - On exit, prints a `kt resume <name>` hint. A session in which nothing happened is
   not kept, so there is no hint.
 - In Rich CLI mode, Ctrl+C interrupts the current turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to shut down cleanly.
+
+Without a terminal (a script, a scheduled job, a pipe):
+
+```bash
+printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > answers.txt
+```
+
+- When a person's typed lines would be the input, the lines of standard input are: each
+  is a turn of its own, blank ones are skipped, and `/` commands work.
+- At their end the running turn and background jobs finish, as with `--task`, and the
+  command exits: `0`, or `1` when a turn failed or the input could not be read. `/exit`
+  ends it at once after its turn.
+- A creature that a trigger still wakes, or a team with another input of its own, goes on
+  until you stop it, unless `/exit` was among the lines.
+- The answers go to stdout; errors, logs and the session hint go to stderr. A question from
+  `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
 One task, then exit (`--task` / `--task-file`):
 
@@ -127,7 +143,7 @@ Flags:
 | `--last` | flag | (none) | Resume the most-recent session without prompting. |
 | `--log-level` | as `kt run` | | |
 | `--log-stderr` | as `kt run` | `auto` | Mirror logs to stderr. |
-| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` and `plain` open the rich CLI, `ktui` the front end of `kt ui`. |
+| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` and `plain` open the rich CLI, `ktui` the front end of `kt ui`. Without a terminal, `plain` or no flag reads the lines of standard input, as `kt run` does. |
 | `--missing-images` | `ignore\|warn\|error` | ask | What to do when images of the saved conversation are gone. |
 | `--llm` | str | | Override LLM profile for the resumed session. Supports the variation-selector shorthand. |
 

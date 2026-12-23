@@ -9,6 +9,7 @@ leak handlers between cases.
 import io
 import logging
 import os
+import shutil
 import subprocess
 import sys
 
@@ -558,6 +559,37 @@ class TestLogFileAtTheFirstLine:
         monkeypatch.setattr(ktlog.Path, "cwd", gone)
         get_logger("kohakuterrarium.gl_no_cwd").info("still a line")
         assert "still a line" in ktlog.current_log_path().read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="an open file cannot be deleted")
+class TestLogFileTakenAway:
+    @pytest.mark.parametrize("how", ["deleted", "with its folder", "moved"])
+    def test_the_next_line_makes_it_again(self, how, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        log = get_logger("kohakuterrarium.gl_taken")
+        log.info("before")
+        path = ktlog.current_log_path()
+        if how == "deleted":
+            path.unlink()
+        elif how == "moved":
+            path.rename(tmp_path / "old.log")
+        else:
+            shutil.rmtree(tmp_path / "config")
+        assert ktlog.current_log_path() == path
+        log.info("after")
+        text = path.read_text(encoding="utf-8")
+        assert "after" in text and "before" not in text
+
+    def test_it_is_made_in_the_config_dir_of_now(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "first"))
+        log = get_logger("kohakuterrarium.gl_taken_along")
+        log.info("before")
+        shutil.rmtree(tmp_path / "first")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "second"))
+        path = ktlog.current_log_path()
+        assert path.parent == tmp_path / "second" / "logs"
+        log.info("after")
+        assert "after" in path.read_text(encoding="utf-8")
 
 
 class TestUnwritableLogDirectory:

@@ -161,6 +161,12 @@ def read_lines(table: str, left: int = 0, top: int = 0) -> list[dict[str, Any]]:
 
 
 def _joined(words: list[dict[str, Any]], left: int, top: int) -> dict[str, Any]:
+    """The line made of ``words``, with each of them in its own box."""
+    parts = [_boxed([word], left, top) for word in words]
+    return {**_boxed(words, left, top), "parts": parts}
+
+
+def _boxed(words: list[dict[str, Any]], left: int, top: int) -> dict[str, Any]:
     x1 = min(w["left"] for w in words)
     y1 = min(w["top"] for w in words)
     x2 = max(w["left"] + w["width"] for w in words)

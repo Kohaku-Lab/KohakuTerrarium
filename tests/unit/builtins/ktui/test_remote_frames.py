@@ -27,3 +27,18 @@ async def test_an_error_of_the_session_looks_again_who_is_there():
     await session.dispatch({"type": "error", "content": "'scout' not found"})
     assert noted == [("error", "'scout' not found")]
     assert spawned == ["refresh"]
+
+
+async def test_a_message_that_was_not_taken_is_given_back():
+    session = FrameDispatch()
+    session.creatures = {}
+    noted, back = [], []
+    session.on_state = lambda level, text: noted.append(text)
+    session.on_refused = back.append
+    session.refresh_creatures = lambda: None
+    session.spawn = lambda work: None
+    # it names a creature that left, so no creature here can show it
+    await session.dispatch(
+        {"type": "error", "source": "scout", "content": "gone", "event_id": "e1"}
+    )
+    assert (back, noted) == (["e1"], ["gone"])

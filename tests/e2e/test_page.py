@@ -3,12 +3,14 @@
 ``kt serve`` runs as its own process on a new home; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
 an answer, allows one change to a file and denies another, loads the page
-again, and goes on after the server was killed and started once more.
+again, types while the connection ends, and goes on after the server was killed
+and started once more. Every message arrives, and once.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
 """
 
+import json
 import os
 import re
 
@@ -17,6 +19,7 @@ import pytest
 from kohakuterrarium.serving.web import WEB_DIST_DIR
 from tests.e2e._kt import Kt
 from tests.helpers.browser_site import PAGE_NOT_BUILT, browsers_env
+from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -31,6 +34,14 @@ SCRIPT = [
     {"match": "Which room", "response": "The meeting is in room 4."},
     {"match": "Save the agenda", "response": _writes("agenda.txt")},
     {"match": "Save the budget", "response": _writes("budget.txt")},
+    {"match": "Did you get this", "response": "Yes, I got it."},
+    {
+        "match": "Take your time",
+        "response": "I looked at every page of it.",
+        "chunk_size": 2,
+        "delay_per_chunk": 0.2,
+    },
+    {"match": "And this one", "response": "That one too."},
     {"match": "Are you there", "response": "Yes, still here."},
     {"response": "That step is over."},
 ]
@@ -46,7 +57,51 @@ WORDS = [
     "→ Deny",
     "That step is over.",
 ]
+CUT = ["Did you get this?", "Yes, I got it."]
+CUT_AT_WORK = [
+    "Take your time.",
+    "I looked at every page of it.",
+    "And this one?",
+    "That one too.",
+]
 LATER = ["Are you there?", "Yes, still here."]
+
+
+class Line:
+    """The chat connection of the page; it can end while a message is under way."""
+
+    def __init__(self, page) -> None:
+        self._cut = ""
+        page.route_web_socket(re.compile(r"/ws/sessions/.*/chat"), self._opened)
+
+    def cut(self, when: str) -> None:
+        """End it at the next message, ``before`` or ``after`` the server has it."""
+        self._cut = when
+
+    def _opened(self, ws) -> None:
+        server = ws.connect_to_server()
+
+        def end() -> None:
+            ws.close(code=1012)
+            server.close()
+
+        def answered(frame) -> None:
+            if json.loads(frame)["type"] == "user_input":
+                end()
+
+        def typed(frame) -> None:
+            if not self._cut or json.loads(frame)["type"] != "input":
+                server.send(frame)
+                return
+            if self._cut == "after":
+                # What the server says from here on does not reach the page.
+                server.on_message(answered)
+                server.send(frame)
+            else:
+                end()
+            self._cut = ""
+
+        ws.on_message(typed)
 
 
 @pytest.fixture
@@ -79,11 +134,24 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     errors = []
 
     def say(text):
-        page.locator("textarea:visible").last.fill(text)
-        page.get_by_role("button", name="Send message", exact=True).click(timeout=SHOWN)
+        """Type and send; while there is no connection the page keeps the text."""
+        box = page.locator("textarea:visible").last
+        box.fill(text)
+
+        def sent() -> bool:
+            if box.input_value() == text:
+                page.get_by_role("button", name="Send message", exact=True).click()
+                page.wait_for_timeout(250)
+            return box.input_value() == ""
+
+        wait_until_sync(sent, what=f"{text!r} to leave the input")
 
     def shows(text, times=1):
-        page.get_by_text(text, exact=True).nth(times - 1).wait_for(timeout=SHOWN)
+        try:
+            page.get_by_text(text, exact=True).nth(times - 1).wait_for(timeout=SHOWN)
+        except Exception as e:
+            seen = page.evaluate("() => document.body.innerText")
+            raise AssertionError(f"{text!r} not shown; the page:\n{seen}") from e
 
     def answer(choice):
         page.get_by_role("button", name=choice, exact=True).click(timeout=SHOWN)
@@ -91,11 +159,13 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     def talk():
         """What the conversation shows of the words that matter, in order."""
         found = page.evaluate("() => document.body.innerText")
-        return re.findall("|".join(map(re.escape, [*WORDS, *LATER])), found)
+        words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+        return re.findall("|".join(map(re.escape, words)), found)
 
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
+        line = Line(page)
 
         # A new session, started the way a person does it.
         page.goto(server.url)
@@ -123,12 +193,23 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("That step is over.", times=2)
         assert talk() == WORDS
 
+        # The connection ends with a message under way: the page sends it again.
+        line.cut("before")
+        say(CUT[0])
+        shows(CUT[1])
+        # The server had this one, and it waits for the turn: it still counts once.
+        say(CUT_AT_WORK[0])
+        page.get_by_text("I looked").wait_for(timeout=SHOWN)
+        line.cut("after")
+        say(CUT_AT_WORK[2])
+        shows(CUT_AT_WORK[3])
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK]
+
     # The server was ended at once. A new one on the same port brings the session
     # back, and the page that stayed open goes on with it.
     with kt.serve(port=server.port):
-        page.get_by_text("Disconnected").wait_for(state="hidden", timeout=SHOWN)
         say(LATER[0])
         shows(LATER[1])
-        assert talk() == [*WORDS, *LATER]
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
         page.close()
     assert errors == []

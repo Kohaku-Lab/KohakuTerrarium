@@ -9,6 +9,9 @@ from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
 
 
 class _UnreadableStdin:
+    def isatty(self):
+        return True
+
     def readline(self):
         raise OSError("stdin unavailable")
 
@@ -50,7 +53,7 @@ async def test_missing_stdin_is_terminal_eof_without_logging(monkeypatch):
     assert input_module.exit_requested is True
 
     assert await input_module.get_input() is None
-    assert output.getvalue() == "> "
+    assert output.getvalue() == ""
     assert errors == []
 
 
@@ -71,7 +74,7 @@ async def test_stdin_eof_closes_without_logging(monkeypatch):
     assert input_module.exit_requested is True
 
     assert await input_module.get_input() is None
-    assert output.getvalue() == "> "
+    assert output.getvalue() == ""
     assert errors == []
 
 
@@ -223,6 +226,9 @@ async def test_stop_ends_the_wait_and_a_restart_reads_the_line(monkeypatch):
     typed = threading.Event()
 
     class Keyboard:
+        def isatty(self):
+            return True
+
         def readline(self):
             typed.wait(timeout=10)
             return "typed after the restart\n"

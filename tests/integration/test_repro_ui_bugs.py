@@ -628,6 +628,7 @@ class TestTuiStdinStealFix:
         class _Stop(Exception):
             pass
 
+        monkeypatch.setattr("kohakuterrarium.cli.run.stdin_is_piped", lambda: False)
         started_with: dict[str | None, bool] = {}
 
         for io_mode in ("cli", "tui", None):

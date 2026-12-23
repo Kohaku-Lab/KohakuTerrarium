@@ -384,6 +384,47 @@ class TestProducers:
         agent.slow.release.set()
         await _idle(agent)
 
+    async def test_a_clock_restarts_after_the_turn_it_joined(self, busy):
+        """Else a turn whose rounds outlast the clock gets a new round for ever."""
+
+        class Clock(BaseTrigger):
+            waits_for_turn = True
+            fired = 0
+
+            async def wait_for_trigger(self):
+                self.fired += 1
+                return TriggerEvent(type="timer", content=f"tick {self.fired}")
+
+        agent, clock = await busy(), Clock()
+        turn = asyncio.create_task(agent.inject_input("start", source="web"))
+        await _started(agent)
+        await agent.trigger_manager.add(clock, "clock")
+        await _hops()
+        assert clock.fired == 1, "it waits for the running turn"
+        agent.slow.release.set()
+        await asyncio.wait_for(turn, 10)
+        assert "tick 1" in _asked(agent, 1)
+        await _hops()
+        assert clock.fired > 1, "it goes on after the turn"
+        await agent.trigger_manager.remove("clock")
+
+    async def test_taking_a_clock_away_leaves_the_turn_it_joined(self, busy):
+        class Clock(BaseTrigger):
+            waits_for_turn = True
+
+            async def wait_for_trigger(self):
+                return TriggerEvent(type="timer", content="tick")
+
+        agent = await busy("the answer")
+        turn = asyncio.create_task(agent.run("start"))
+        await _started(agent)
+        await agent.trigger_manager.add(Clock(), "clock")
+        await _hops()
+        await agent.trigger_manager.remove("clock")
+        agent.slow.release.set()
+        result = await asyncio.wait_for(turn, 10)
+        assert result.ok and "the answer" in result.text
+
     async def test_a_source_that_never_waits_cannot_stall_the_process(self, busy):
         class Always(BaseTrigger):
             fired = 0
