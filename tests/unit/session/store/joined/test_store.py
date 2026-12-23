@@ -2,8 +2,8 @@
 
 import json
 
-from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.rebuild import _source_agents
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.rebuild import _source_agents
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, JoinedNames
@@ -151,7 +151,7 @@ def test_a_fork_of_a_joined_history_opens_whole(saved, tmp_path):
 
 def test_search_finds_each_message_of_a_joined_history_once(saved):
     def indexed(store):
-        memory = SessionMemory(store.path, store=store)
+        memory = HistoryIndex(store.path, store=store)
         try:
             for name in ("alpha", "gamma"):
                 memory.index_events(name, store.get_events(name))
@@ -159,7 +159,7 @@ def test_search_finds_each_message_of_a_joined_history_once(saved):
             memory.close()
 
     store = SessionStore(saved(_TURNS, _RENAMED, extra=indexed))
-    memory = SessionMemory(store.path, store=store)
+    memory = HistoryIndex(store.path, store=store)
     try:
         assert _source_agents(store, memory) == ("alpha",)
         memory.index_events("alpha", store.get_events("alpha"))

@@ -1,0 +1,194 @@
+---
+title: 記憶
+summary: 在工作階段儲存之上建立 FTS5 + 向量記憶、選擇 embedding 提供者，以及常見檢索模式。
+tags:
+  - guides
+  - memory
+  - embedding
+---
+
+# 記憶
+
+給想要搜尋過去工作階段事件的讀者：無論是從 CLI、從 Python，還是讓 agent 在執行時自己查。
+
+工作階段的事件日誌，同時也是一個小型的本機知識庫。替它建立搜尋索引後，你會得到 FTS 關鍵字搜尋（免費、快速）、語意搜尋（需要 embedder），以及融合關鍵字與語意排名的混合搜尋。Agent 也可以透過內建的 `search_history` 工具，查詢目前工作階段的歷史。
+
+概念先讀：[記憶與壓縮](../concepts/modules/memory-and-compaction.md)、[工作階段](sessions.md)。
+
+## 哪些內容可搜尋
+
+目前選中分支的使用者輸入、assistant 文字、工具呼叫、工具結果、trigger 內容、子代理的任務與輸出、頻道訊息，都是可搜尋的「區塊」。區塊會依輪次分組。
+
+搜尋會回傳 `SearchResult` 紀錄，包含：
+
+- `content`：命中的文字
+- `agent`：由哪個生物產生
+- `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
+- `round_num`, `block_num`：在工作階段中的位置
+- `score`：命中品質
+- `ts`：時間戳記
+
+## Embedding 提供者
+
+共有三種提供者，選一個符合你環境的：
+
+| Provider | 需要什麼 | 說明 |
+|---|---|---|
+| `model2vec`（預設） | 不需要 torch、純 NumPy | 極快，安裝最精簡。對接近關鍵字的檢索品質不錯，但長文本語意搜尋較弱。 |
+| `sentence-transformer` | `torch` | 較慢，但語意品質強很多。也適合 GPU。 |
+| `api` | 網路 + API key | 遠端 embedder（OpenAI、Jina、Gemini）。品質最好，但按次計費。 |
+| `auto` |（無）| 若可用 API，優先用 `jina-v5-nano`，否則退回 `model2vec`。 |
+
+預設模型名稱（可跨 provider 使用）：
+
+- `@tiny`：最小、最快
+- `@base`：預設平衡
+- `@retrieval`：為檢索調校
+- `@best`：最高品質
+- `@multilingual`, `@multilingual-best`：非英文工作階段
+- `@science`, `@nomic`, `@gemma`：特化用途
+
+你也可以直接傳入 Hugging Face 路徑。
+
+## 建立索引
+
+```bash
+kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
+```
+
+指定明確選項：
+
+```bash
+kt embedding swe.kohakutr \
+  --provider sentence-transformer \
+  --model @best \
+  --dimensions 384
+```
+
+`--dimensions` 是 Matryoshka truncation：如果模型支援，可用它在執行時直接縮小向量維度。
+
+增量建立：再次執行 `kt embedding` 時，只會索引新增事件。
+
+## 舊版索引
+
+舊版本的索引會在第一次搜尋時自動替換：先從事件建立新索引，再在背景移除
+舊索引。舊文字的空間會用於新資料，但檔案不會自行變小，舊向量的部分空間也仍被佔用；
+離線執行 [`kt memory rebuild`](../reference/cli.md) 會重建索引並全部收回。
+
+## 從 CLI 搜尋
+
+```bash
+kt search swe "auth bug"                # auto 模式（若已有向量則 hybrid，否則 fts）
+kt search swe "auth bug" --mode fts     # 僅關鍵字
+kt search swe "auth bug" --mode semantic
+kt search swe "auth bug" --mode hybrid
+kt search swe "auth bug" --agent swe -k 5
+kt search swe "auth bug" --type tool_result --tool bash
+```
+
+模式：
+
+- **`fts`**：在 FTS5 上跑 BM25。不需要 embedding。最快。先列出包含所有詞的區塊，再列出包含部分詞的區塊；引號讓詞保持相連。中日韓句子的一部分也能命中。
+- **`semantic`**：純向量相似度。需要索引。適合同義改寫。
+- **`hybrid`**：融合關鍵字與向量檢索的排名（Reciprocal Rank Fusion）。
+- **`auto`**：自動選擇該工作階段支援的最完整模式。
+
+`-k` 用來限制結果數量。`--agent` 可把搜尋範圍限制在生態瓶工作階段中的單一生物，`--type`（可重複）限制事件類型，`--tool` 限制為某個工具的呼叫與結果。
+
+## 從 agent 搜尋
+
+內建的 `search_history` 工具，把同一套搜尋引擎暴露給 controller：
+
+```yaml
+# creatures/my-agent/config.yaml
+tools:
+  - read
+  - write
+  - search_history
+memory:
+  embedding:
+    provider: model2vec
+    model: "@base"
+```
+
+當 LLM 呼叫 `search_history` 時，工具會對 *目前* 工作階段的索引執行搜尋。這是 seamless-memory 的基本原語：agent 不需要額外搭 RAG 架構，就能查出自己（或隊友）在前幾輪說過什麼。
+
+`search_memory` 是這個工具的舊名。使用舊名的設定、權限清單和已錄製的工作階段
+都繼續有效；模型只會看到新名稱。
+
+搜尋最多等待索引 30 秒，然後用已索引的部分回答並說明比例。索引在背景繼續，
+搜尋被取消時也一樣，重啟後從中斷處接著做。模型失敗或太慢時，`auto` 和 `hybrid`
+改用關鍵字並說明；明確指定 `semantic` 時則回傳錯誤。
+
+工具參數（形狀；實際語法取決於你的 `tool_format`，下面示範預設 bracket 格式）：
+
+```
+[/search_history]
+@@query=auth bug
+@@mode=hybrid
+@@k=5
+@@agent=swe
+[search_history/]
+```
+
+每個命中都顯示在前後事件之間（`before` 和 `after`，預設各 1 個）。工具呼叫或
+結果只佔一行：工具、主要參數、狀態、長度和命中的文字；`full` 顯示全部。
+`types`、`tool` 和 `rounds`（`7`、`5-9`、`5-`、`-9`）縮小搜尋範圍，並先於排名生效。
+
+### 從搜尋結果往前後讀
+
+把結果中的 anchor 傳給 `search_history(anchor=..., before=3, after=3)`。用相鄰
+事件的 anchor 繼續往前後讀；長事件則用同一個 anchor、scope 和回傳的
+`next_offset` 分段讀取。
+
+- `scope="selected"`（預設）沿著 anchor 保存的分支讀取。
+- `scope="raw"` 讀取同一 agent 實際相鄰的事件，包括其他分支。
+
+先前的搜尋及其結果不會成為命中。只搜尋了部分歷史時會有提示。
+
+如果你要對 *外部* 資料源做 RAG，請自己做一個 custom tool，或做一個會呼叫向量資料庫的 [plugin](plugins.md)。
+
+## 在生物裡設定記憶
+
+```yaml
+memory:
+  embedding:
+    provider: model2vec       # 或 sentence-transformer、api、auto
+    model: "@retrieval"      # preset 或 HF 路徑
+```
+
+搜尋會視需要更新目前 agent 的索引；FTS 不需要 embedding 提供者。
+
+## 用程式檢查
+
+```python
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.source_events import sourced_events
+
+store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
+memory = HistoryIndex(store.path, store=store)
+
+memory.index_events("swe", sourced_events(store, "swe"))
+results = memory.search("refactor", mode="fts", k=5)
+for r in results:
+    print(r.agent, r.source_ref, r.content[:120])
+
+memory.close()
+store.close()
+```
+
+## 疑難排解
+
+- **`No vectors in index`。** 你用了 `--mode semantic`，但還沒先執行 `kt embedding`。請先建立索引，或改用 `--mode fts`。
+- **`kt embedding` 很慢。** `sentence-transformer` 預設是 CPU-bound。請安裝支援 CUDA 的 torch，或改用 `model2vec`。
+- **Provider 安裝失敗。** `kt embedding --provider model2vec` 沒有 native 依賴，在哪裡都能跑。`sentence-transformer` 需要 `torch`；`api` 需要對應 provider 的 SDK（`openai`、`google-generativeai` 等）。
+- **Hybrid 模式結果很多雜訊。** 把 `-k` 調低；如果查詢很多改寫語句，偏向用 `semantic` 而不是 `hybrid`；如果查的是精確片語，偏向用 `fts`。
+- **缺少命中。** 查看是否提示索引尚未完成，並檢查選中的分支：不會搜尋其他分支。工具結果只搜尋前 50,000 個字元。
+
+## 延伸閱讀
+
+- [工作階段](sessions.md)：記憶建立在 `.kohakutr` 格式之上。
+- [外掛](plugins.md)：seamless-memory 外掛模式（`pre_llm_call` 檢索）。
+- [參考 / CLI](../reference/cli.md)：`kt embedding`、`kt search` 的旗標。
+- [概念 / 記憶與壓縮](../concepts/modules/memory-and-compaction.md)：背後的設計理由。

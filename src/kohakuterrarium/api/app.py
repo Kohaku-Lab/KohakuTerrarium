@@ -115,7 +115,7 @@ from kohakuterrarium.api.routes.persistence import artifacts as persistence_arti
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import (
-    memory_index as persistence_memory_index,
+    search_index as persistence_search_index,
 )
 from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
@@ -135,7 +135,7 @@ from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
 from kohakuterrarium.api.routes.sessions_v2 import (
     active as sessions_active,
     drives as sessions_drives,
-    memory as sessions_memory,
+    search as sessions_search,
     topology as sessions_topology,
     wiring as sessions_wiring,
 )
@@ -173,7 +173,7 @@ from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
 from kohakuterrarium.api.ws import io as ws_io
 from kohakuterrarium.api.ws import logs as ws_logs
-from kohakuterrarium.api.ws import memory_build as ws_memory_build
+from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
@@ -683,12 +683,12 @@ def create_app(
         persistence_subagents.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
-        sessions_memory.router, prefix="/api/sessions", tags=["sessions"]
+        sessions_search.router, prefix="/api/sessions", tags=["sessions"]
     )
-    # Memory-index build + status (kt embedding equivalent). Mounted
+    # Search-index build + status (kt embedding equivalent). Mounted
     # under /api/sessions to match the search route's URL shape.
     app.include_router(
-        persistence_memory_index.router, prefix="/api/sessions", tags=["sessions"]
+        persistence_search_index.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
@@ -790,7 +790,7 @@ def create_app(
     app.include_router(ws_files.router, tags=["ws"])
     app.include_router(ws_io.router, tags=["ws"])
     app.include_router(ws_logs.router, tags=["ws"])
-    app.include_router(ws_memory_build.router, tags=["ws"])
+    app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
@@ -947,7 +947,10 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         sessions_drives.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
-        sessions_memory.router, prefix="/api/sessions/memory", tags=["sessions"]
+        sessions_search.router,
+        prefix="/api/sessions/memory",
+        tags=["sessions"],
+        include_in_schema=False,
     )
 
     # Persistence — file-backed saved sessions

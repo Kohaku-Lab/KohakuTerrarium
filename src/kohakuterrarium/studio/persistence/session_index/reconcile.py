@@ -148,7 +148,7 @@ def _first_user_input_preview(store: SessionStore, meta: dict | None = None) -> 
 def _has_vector_index(store: SessionStore) -> bool:
     """Probe vector-index existence from the dimensions state row.
 
-    Avoiding ``SessionMemory`` prevents three extra native SQLite handles per
+    Avoiding ``HistoryIndex`` prevents three extra native SQLite handles per
     session during reconciliation.
     """
     try:

@@ -134,24 +134,24 @@ export default {
     "Diese Session hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
   "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
-  "memoryBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
-  "memoryBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
-  "memoryBuild.embedderLabel": "Embedding-Modell",
-  "memoryBuild.embedderAuto": "auto (verwendet model2vec)",
-  "memoryBuild.embedderModel2vec": "model2vec (integriert, schnell)",
-  "memoryBuild.embedderSentenceTransformer": "sentence-transformer (bessere Qualität, ~80 MB)",
-  "memoryBuild.modelPlaceholder": "modell (optional)",
-  "memoryBuild.dimensionsPlaceholder": "dimensionen (optional)",
-  "memoryBuild.rebuildWarning":
+  "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
+  "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
+  "indexBuild.embedderLabel": "Embedding-Modell",
+  "indexBuild.embedderAuto": "auto (verwendet model2vec)",
+  "indexBuild.embedderModel2vec": "model2vec (integriert, schnell)",
+  "indexBuild.embedderSentenceTransformer": "sentence-transformer (bessere Qualität, ~80 MB)",
+  "indexBuild.modelPlaceholder": "modell (optional)",
+  "indexBuild.dimensionsPlaceholder": "dimensionen (optional)",
+  "indexBuild.rebuildWarning":
     "Neuerstellung löscht den bestehenden Vektor-Index und indexiert jedes Event neu.",
-  "memoryBuild.build": "Erstellen",
-  "memoryBuild.rebuild": "Neu erstellen",
-  "memoryBuild.cancelRunning": "Erstellung abbrechen",
-  "memoryBuild.events": "Ereignisse",
-  "memoryBuild.workingOn": "Arbeitet an",
-  "memoryBuild.successMsg": ({ blocks }) => `Index erstellt — ${blocks} Vektor-Blöcke geschrieben.`,
-  "memoryBuild.cancelled": "Erstellung abgebrochen.",
-  "memoryBuild.disconnected": "Verbindung wurde getrennt, bevor die Erstellung abgeschlossen war.",
+  "indexBuild.build": "Erstellen",
+  "indexBuild.rebuild": "Neu erstellen",
+  "indexBuild.cancelRunning": "Erstellung abbrechen",
+  "indexBuild.events": "Ereignisse",
+  "indexBuild.workingOn": "Arbeitet an",
+  "indexBuild.successMsg": ({ blocks }) => `Index erstellt — ${blocks} Vektor-Blöcke geschrieben.`,
+  "indexBuild.cancelled": "Erstellung abgebrochen.",
+  "indexBuild.disconnected": "Verbindung wurde getrennt, bevor die Erstellung abgeschlossen war.",
 
   "registry.infoTitle": ({ name }) => `Paket: ${name}`,
   "registry.infoKind": "Typ",
@@ -624,21 +624,21 @@ export default {
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} ist bereits in kohaku.yaml eingetragen`,
 
-  // ─── Memory / embedding ─────────────────────────────────────
-  "studio.memory.provider": "Anbieter",
-  "studio.memory.providerHint":
+  // ─── History search / embedding ─────────────────────────────────────
+  "studio.historySearch.provider": "Anbieter",
+  "studio.historySearch.providerHint":
     "„(übernommen)“ nutzt den Standard der Laufzeit – `auto` wählt das leichteste verfügbare Backend.",
-  "studio.memory.providerInherit": "(Standard übernehmen)",
-  "studio.memory.model": "Modell",
-  "studio.memory.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
-  "studio.memory.modelHintApi":
+  "studio.historySearch.providerInherit": "(Standard übernehmen)",
+  "studio.historySearch.model": "Modell",
+  "studio.historySearch.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
+  "studio.historySearch.modelHintApi":
     "Kennung des entfernten Embedding-Endpunkts (z. B. text-embedding-3-small).",
-  "studio.memory.modelPlaceholder": "@multilingual-best",
-  "studio.memory.device": "Gerät",
-  "studio.memory.dimensions": "Dimensionen",
-  "studio.memory.dimensionsHint":
+  "studio.historySearch.modelPlaceholder": "@multilingual-best",
+  "studio.historySearch.device": "Gerät",
+  "studio.historySearch.dimensions": "Dimensionen",
+  "studio.historySearch.dimensionsHint":
     "Matrjoschka-Kürzung – wirkt nur bei Modellen, die das unterstützen.",
-  "studio.memory.dimensionsPlaceholder": "auto",
+  "studio.historySearch.dimensionsPlaceholder": "auto",
 
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
@@ -761,7 +761,7 @@ export default {
   "studio.schema.optional": "optional",
   "studio.schema.noOptions": "(dieses Modul hat keine einstellbaren Optionen)",
 
-  "studio.creature.advanced.memory": "Gedächtnis / Embedding",
+  "studio.creature.advanced.historySearch": "Verlaufssuche / Embedding",
   "studio.creature.advanced.mcp": "MCP-Server",
   "studio.creature.advanced.compact": "Verdichtung",
 

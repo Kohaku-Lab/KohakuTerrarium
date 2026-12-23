@@ -1,0 +1,249 @@
+---
+title: Memory
+summary: FTS5 + vector memory over the session store, embedding provider choice, and retrieval patterns.
+tags:
+  - guides
+  - memory
+  - embedding
+---
+
+# Memory
+
+For readers who want to search past session events from the CLI, from Python, or from an agent at runtime.
+
+A session's event log is also a small local knowledge base. Building a search index over it gives you FTS keyword search (free, fast), semantic search (needs an embedder), and hybrid search that fuses keyword and semantic rankings. Agents can query the current session's history through the built-in `search_history` tool.
+
+Concept primer: [memory and compaction](../concepts/modules/memory-and-compaction.md), [sessions](sessions.md).
+
+## What's searchable
+
+Memory projects selected-lineage user input, trigger content, assistant text,
+tool calls and nonempty tool results into searchable blocks. It follows the
+same persisted branch view as Resume (or the default history selection).
+Content eligibility does not depend on whether the Agent is processing:
+late background results and synchronous follow-up calls are indexed too.
+Distinct error and output payloads share the existing index text budget.
+Round/block labels remain compatibility grouping metadata; source Anchors
+identify exact physical events.
+
+Search returns `SearchResult` records with:
+
+- `content`: the matched text
+- `agent`: which creature produced it
+- `block_type`: `user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
+- `round_num`, `block_num`: compatibility grouping labels, not exact event locators
+- `score`: match quality
+- `ts`: timestamp
+
+## Embedding providers
+
+Three providers, pick one that matches your environment:
+
+| Provider | What it needs | Notes |
+|---|---|---|
+| `model2vec` (default) | no torch, pure NumPy | Extremely fast, smallest install. Quality is good for keyword-adjacent retrieval, weaker for long-form semantic. |
+| `sentence-transformer` | `torch` | Slower but much stronger semantic quality. GPU-friendly. |
+| `api` | network + API key | Remote embedders (OpenAI, Jina, Gemini). Best quality, pay per call. |
+| `auto` | (none) | Prefers `jina-v5-nano` if API available, else falls back to `model2vec`. |
+
+Preset model names (portable across providers):
+
+- `@tiny`: smallest/fastest
+- `@base`: default balance
+- `@retrieval`: tuned for retrieval
+- `@best`: highest quality
+- `@multilingual`, `@multilingual-best`: non-English sessions
+- `@science`, `@nomic`, `@gemma`: specialized
+
+You can also pass a Hugging Face path directly.
+
+## Build an index
+
+```bash
+kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
+```
+
+With explicit options:
+
+```bash
+kt embedding swe.kohakutr \
+  --provider sentence-transformer \
+  --model @best \
+  --dimensions 384
+```
+
+`--dimensions` is Matryoshka truncation; use it to shrink vectors on the fly when the model supports it.
+
+Incremental: running `kt embedding` again only indexes new events.
+
+## Rebuild an older Session's memory index
+
+Close **all** readers and writers of the Session, including external processes.
+Rebuild the whole Session, not individual agents:
+
+```bash
+kt memory rebuild SESSION
+kt memory rebuild SESSION --dry-run
+kt memory rebuild SESSION --vectors drop
+kt memory rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+```
+
+Existing vector rows require an explicit choice (or the interactive prompt):
+recompute embeddings, which may download a model or incur API charges, or
+drop the old vectors and disable semantic retrieval until re-embedded.
+If no vectors exist, the default rebuild is FTS-only and preserves embedding
+preferences.
+
+Rebuild restores physical source references and content skipped by old
+projection rules. It uses the selected branch view, so an old all-branch
+index may become narrower. It does not modify original events, ancestry or
+external artifacts. Missing source namespaces, unreadable events and
+unsupported archive formats are refused before index replacement.
+
+A verified logical SQLite backup includes prior indexes and committed WAL
+data. Rebuild updates the existing database in place. If maintenance fails
+after updates start, the indexes and embedding configuration may be
+inconsistent. **Keep the Session offline until a rebuild succeeds or the
+backup is restored.** Resume and ordinary search do not guarantee detection
+or repair of a partially rebuilt index. This also applies to an interruption
+that prevents the command from reporting an error. Keep the backup and do
+not delete WAL/SHM files manually.
+
+Ordinary searches need none of this. An index of an earlier version is replaced
+by the first search on its own: the new one is built from the events, then the
+former one is removed in the background. The space of its texts is used for new
+data, but the file does not become smaller by itself, and part of the space of
+its vectors stays taken. A rebuild gives all of it back.
+A branch change needs no work on the index.
+
+## Search from the CLI
+
+```bash
+kt search swe "auth bug"                # auto mode (hybrid if vectors exist, else fts)
+kt search swe "auth bug" --mode fts     # keyword only
+kt search swe "auth bug" --mode semantic
+kt search swe "auth bug" --mode hybrid
+kt search swe "auth bug" --agent swe -k 5
+kt search swe "auth bug" --type tool_result --tool bash
+```
+
+Modes:
+
+- **`fts`**: BM25 over FTS5. No embeddings needed. Fastest. Blocks with every word come first, then blocks with some of them; quotes keep words together. A part of a Chinese, Japanese or Korean sentence matches too.
+- **`semantic`**: pure vector similarity. Needs an index. Great for paraphrases.
+- **`hybrid`**: Reciprocal-rank fusion of keyword and semantic rankings.
+- **`auto`**: picks the richest mode the session supports.
+
+`-k` caps results. `--agent` filters to one creature inside a terrarium session, `--type` (repeatable) to a type of event, `--tool` to the calls and results of one tool.
+
+## Search from an agent
+
+The built-in `search_history` tool exposes the same engine to the controller:
+
+```yaml
+# creatures/my-agent/config.yaml
+tools:
+  - read
+  - write
+  - search_history
+memory:
+  embedding:
+    provider: model2vec
+    model: "@base"
+```
+
+When the LLM calls `search_history`, the tool runs over the *current* session's index. This is the seamless-memory primitive: agents can look up what they (or their teammates) said in earlier rounds without explicit RAG scaffolding.
+
+`search_memory` is the former name of the tool. Configs, permission lists and
+recorded sessions that use it keep working; models are shown the new name only.
+
+Live searches keep model loading and encoding off the session's storage thread,
+so a stalled embedder does not prevent history reads, event persistence, or graph
+shutdown. `fts` never loads or calls an embedder. `auto` and `hybrid` answer with
+keywords if a model operation fails or takes too long; the tool result says so.
+Explicit `semantic` tool calls return an error instead. The Studio live-search
+adapter falls back from semantic to FTS and includes a `warning` field.
+
+A search waits up to 30 seconds for indexing, then answers from what is indexed
+and says how much that is. Indexing goes on in the background, also when the
+search was cancelled, and continues where it stopped after a restart. A model
+call that is still running is never repeated: later searches use keywords until
+it ends. Keyword and vector indexing keep separate progress.
+
+Tool args (shape; concrete syntax depends on your `tool_format`; default bracket shown):
+
+```
+[/search_history]
+@@query=auth bug
+@@mode=hybrid
+@@k=5
+@@agent=swe
+[search_history/]
+```
+
+Every hit is shown between its neighbours (`before` and `after`, 1 each by
+default). A tool call or result is one line: tool, main argument, status, size and
+the matching text; `full` shows it all. `types`, `tool` and `rounds` (`7`, `5-9`,
+`5-`, `-9`) narrow the search and apply before ranking.
+
+### Navigate a search result
+
+Pass a returned opaque anchor to `search_history(anchor=..., before=3, after=3)`.
+Follow neighboring anchors to walk through events, or use the returned
+`next_offset` with the same anchor and scope to read a long event.
+
+- `scope="selected"` (default) follows the anchor's pinned branch view.
+  Unknown neighbors are skipped; a focus of unknown lineage requires raw scope.
+- `scope="raw"` reads physical neighbors of the same agent, including other
+  branches, with recorded turn/branch coordinates. Query-mode search remains
+  selected-lineage only.
+
+Earlier searches and their results are never hits. A notice says when a search
+covers only a part of the history.
+
+For RAG over *external* sources, build a custom tool or a [plugin](plugins.md) that calls your vector store.
+
+## Configuring memory in a creature
+
+```yaml
+memory:
+  embedding:
+    provider: model2vec       # or sentence-transformer, api, auto
+    model: "@retrieval"       # preset or HF path
+```
+
+Live searches refresh the current agent's index as needed; FTS does not require an embedding provider.
+
+## Inspecting programmatically
+
+```python
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.source_events import sourced_events
+
+store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
+memory = HistoryIndex(store.path, store=store)
+
+memory.index_events("swe", sourced_events(store, "swe"))
+results = memory.search("refactor", mode="fts", k=5)
+for r in results:
+    print(r.agent, r.source_ref, r.content[:120])
+
+memory.close()
+store.close()
+```
+
+## Troubleshooting
+
+- **`No vectors in index`.** You ran `--mode semantic` without first running `kt embedding`. Either build the index or use `--mode fts`.
+- **Slow `kt embedding`.** `sentence-transformer` is CPU-bound by default. Install torch with CUDA, or drop to `model2vec`.
+- **Provider install fails.** `kt embedding --provider model2vec` has no native deps and works everywhere. `sentence-transformer` needs `torch`; `api` needs the provider SDK (`openai`, `google-generativeai`, etc.).
+- **Hybrid mode returns noise.** Lower `-k` and prefer `semantic` over `hybrid` for paraphrase-heavy queries; prefer `fts` for literal-phrase queries.
+- **Missing hits.** Look for a notice that indexing is unfinished, and check the selected branch: other branches are not searched. The first 50,000 characters of a tool result are searched.
+
+## See also
+
+- [Sessions](sessions.md): the `.kohakutr` format that memory sits on top of.
+- [Plugins](plugins.md): seamless-memory plugin pattern (`pre_llm_call` retrieval).
+- [Reference / CLI](../reference/cli.md): `kt embedding`, `kt search`, and `kt memory rebuild` flags.
+- [Concepts / memory and compaction](../concepts/modules/memory-and-compaction.md): the design rationale.

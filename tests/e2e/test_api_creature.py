@@ -1021,7 +1021,7 @@ class TestApiCreatureJourney:
 
         assert session_id != saved_name
         resp = client.get(
-            f"/api/sessions/{session_id}/memory/search",
+            f"/api/sessions/{session_id}/search",
             params={"q": "persist", "mode": "fts"},
         )
         assert resp.status_code == 200, resp.text
@@ -1161,7 +1161,7 @@ class TestApiCreatureJourney:
         assert resp.json()["creatures"][0]["running"] is True
 
         resp = client.get(
-            f"/api/sessions/{resumed_id}/memory/search",
+            f"/api/sessions/{resumed_id}/search",
             params={"q": "persist", "mode": "fts"},
         )
         assert resp.status_code == 200, resp.text

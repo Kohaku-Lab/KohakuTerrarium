@@ -105,7 +105,7 @@ async function refreshIndexStatus() {
     return
   }
   try {
-    const s = await sessionAPI.getMemoryStatus(detail.name)
+    const s = await sessionAPI.getIndexStatus(detail.name)
     hasIndex.value = !!s.indexed
   } catch {
     hasIndex.value = false
@@ -149,7 +149,7 @@ async function runSearch() {
   submitted.value = true
   error.value = ""
   try {
-    const data = await sessionAPI.searchMemory(detail.name, {
+    const data = await sessionAPI.searchHistory(detail.name, {
       q,
       mode: mode.value,
       k: 50,

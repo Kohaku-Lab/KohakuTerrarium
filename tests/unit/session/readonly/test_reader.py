@@ -11,7 +11,7 @@ from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.unit.session.memory.former_index import write_former_index
+from tests.unit.session.search.former_index import write_former_index
 
 
 def _write_cfg(tmp_path, name="reader-agent"):
@@ -103,12 +103,12 @@ class TestSessionReader:
 
 class TestSemanticModeStrict:
     def test_explicit_semantic_without_embedder_raises(self, tmp_path):
-        from kohakuterrarium.session.memory.index import SessionMemory
+        from kohakuterrarium.session.search.index import HistoryIndex
 
         store = SessionStore(tmp_path / "m.kohakutr")
         store.init_meta("x", "agent", "", ".", ["a"])
         store.close()
-        memory = SessionMemory(str(tmp_path / "m.kohakutr"))
+        memory = HistoryIndex(str(tmp_path / "m.kohakutr"))
         try:
             # E4: explicit semantic used to silently degrade to FTS.
             with pytest.raises(ValueError, match="embedding model"):

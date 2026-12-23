@@ -14,20 +14,20 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
-from kohakuterrarium.session.memory.async_search import (
-    LiveSessionMemory,
-    live_memory_for_store,
+from kohakuterrarium.session.search.async_search import (
+    LiveHistoryIndex,
+    live_history_for_store,
 )
-from kohakuterrarium.session.memory.brief import excerpt, one_line
-from kohakuterrarium.session.memory.embedding import create_embedder
-from kohakuterrarium.session.memory.navigation import (
+from kohakuterrarium.session.search.brief import excerpt, one_line
+from kohakuterrarium.session.search.embedding import create_embedder
+from kohakuterrarium.session.search.navigation import (
     MAX_WINDOW_SIDE,
     ContextEvent,
     ContextWindow,
-    MemoryNavigationError,
+    NavigationError,
 )
-from kohakuterrarium.session.memory.query import match_position
-from kohakuterrarium.session.memory.results import HistoryFilter, SearchResult
+from kohakuterrarium.session.search.query import match_position
+from kohakuterrarium.session.search.results import HistoryFilter, SearchResult
 
 # Shown of one hit: a message or a full tool output, and the part of a tool
 # output around the match.
@@ -58,7 +58,7 @@ def _round_range(value: Any) -> tuple[int | None, int | None]:
 def _window_side(args: dict[str, Any], name: str, default: int) -> int:
     side = args.get(name, default)
     if type(side) is not int or not 0 <= side <= MAX_WINDOW_SIDE:
-        raise MemoryNavigationError(
+        raise NavigationError(
             "INVALID_WINDOW", f"before/after must be 0..{MAX_WINDOW_SIDE}"
         )
     return side
@@ -103,27 +103,27 @@ class SearchHistoryTool(BaseTool):
         context: ToolContext | None = kwargs.get("context")
         if not context:
             return ToolResult(error="No context available (session not attached)")
-        memory = await self._get_memory(context)
-        if memory is None:
+        history = await self._get_history(context)
+        if history is None:
             return ToolResult(
                 error="Session history not available: no session store attached."
             )
         try:
             if anchor:
-                return await self._read(memory, anchor, scope, args)
-            return await self._search(memory, query, args, context)
-        except MemoryNavigationError as exc:
+                return await self._read(history, anchor, scope, args)
+            return await self._search(history, query, args, context)
+        except NavigationError as exc:
             return ToolResult(error=f"{exc.code}: {exc}")
         except Exception as e:
             return ToolResult(error=f"Search failed: {str(e) or type(e).__name__}")
 
     async def _read(
-        self, memory: Any, anchor: str, scope: str, args: dict[str, Any]
+        self, history: Any, anchor: str, scope: str, args: dict[str, Any]
     ) -> ToolResult:
         """Show the events around an anchor."""
-        if not isinstance(memory, LiveSessionMemory):
+        if not isinstance(history, LiveHistoryIndex):
             return ToolResult(error="Anchors require an attached live session.")
-        window = await memory.read_context(
+        window = await history.read_context(
             anchor,
             before=_window_side(args, "before", 3),
             after=_window_side(args, "after", 3),
@@ -134,7 +134,7 @@ class SearchHistoryTool(BaseTool):
         return ToolResult(output=output, exit_code=0)
 
     async def _search(
-        self, memory: Any, query: str, args: dict[str, Any], context: ToolContext
+        self, history: Any, query: str, args: dict[str, Any], context: ToolContext
     ) -> ToolResult:
         """Show the best hits for a query, each with its neighbours."""
         mode = args.get("mode", "auto")
@@ -150,14 +150,14 @@ class SearchHistoryTool(BaseTool):
             last_round=last_round,
         )
         windows: list[ContextWindow | None] = []
-        if isinstance(memory, LiveSessionMemory):
+        if isinstance(history, LiveHistoryIndex):
             store = context.agent.session_store
             config = (
                 await store.run(self._load_embed_config, store, context.agent)
                 if mode != "fts"
                 else None
             )
-            hits, warning = await memory.search(
+            hits, warning = await history.search(
                 query,
                 names=list(dict.fromkeys(filter(None, self._names(context, wanted)))),
                 config=config,
@@ -167,14 +167,14 @@ class SearchHistoryTool(BaseTool):
                 wanted=wanted,
             )
             try:
-                await memory.attach_anchors(hits, query)
-            except MemoryNavigationError as exc:
+                await history.attach_anchors(hits, query)
+            except NavigationError as exc:
                 notice = f"Some hits have no anchor ({exc.code}): {exc}"
                 warning = f"{warning}\n{notice}" if warning else notice
-            windows = await memory.surroundings(hits, before, after)
+            windows = await history.surroundings(hits, before, after)
         else:
             hits = await asyncio.to_thread(
-                memory.search, query, mode=mode, k=k, wanted=wanted
+                history.search, query, mode=mode, k=k, wanted=wanted
             )
             warning = getattr(hits, "warning", None)
             windows = [None] * len(hits)
@@ -292,17 +292,17 @@ class SearchHistoryTool(BaseTool):
             )
         return "\n".join(lines)
 
-    async def _get_memory(self, context: ToolContext) -> Any:
+    async def _get_history(self, context: ToolContext) -> Any:
         """Return the store-owned index without initializing an embedding model."""
         session = context.session
         agent = context.agent
         if not agent or not hasattr(agent, "session_store") or not agent.session_store:
-            return getattr(session, "_memory", None)
+            return getattr(session, "_history_index", None)
         store = agent.session_store
-        memory = await store.run(live_memory_for_store, store)
+        history = await store.run(live_history_for_store, store)
         if session:
-            session._memory = memory
-        return memory
+            session._history_index = history
+        return history
 
     def _load_embed_config(self, store: Any, agent: Any) -> dict[str, Any] | None:
         """Resolve embedding configuration by persistence precedence."""

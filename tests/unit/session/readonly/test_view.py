@@ -12,7 +12,7 @@ import pytest
 
 from kohakuterrarium.session.readonly import view as readonly_view
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.occupancy.gate import (
     GATE,
@@ -282,7 +282,7 @@ class TestOccupancy:
     def test_store_memory_and_view_nest(self, tmp_path):
         path = tmp_path / "nest.kohakutr"
         store = SessionStore(path)
-        memory = SessionMemory(str(path))
+        memory = HistoryIndex(str(path))
         try:
             _populate(store)
             with SessionReadView(path) as reader:

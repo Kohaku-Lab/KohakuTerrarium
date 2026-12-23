@@ -10,7 +10,7 @@ from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.session.readonly import metadata as readonly_mod
 from kohakuterrarium.session.store.lifecycle import version as version_mod
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.migrations import (
     discover_versions,
     ensure_latest_version,
@@ -42,7 +42,7 @@ def _snapshot(path):
 
 
 @pytest.mark.parametrize("version", [FUTURE, str(FUTURE), None, 2.5, 0, -1, "broken"])
-@pytest.mark.parametrize("consumer", [SessionStore, SessionMemory])
+@pytest.mark.parametrize("consumer", [SessionStore, HistoryIndex])
 def test_unsupported_format_never_opens_writable(
     tmp_path, monkeypatch, consumer, version
 ):
@@ -64,7 +64,7 @@ def test_unsupported_format_never_opens_writable(
     assert _snapshot(path) == before
 
 
-@pytest.mark.parametrize("consumer", [SessionStore, SessionMemory])
+@pytest.mark.parametrize("consumer", [SessionStore, HistoryIndex])
 def test_future_family_cannot_fall_back(tmp_path, consumer):
     path = tmp_path / "session.kohakutr.v1"
     future = tmp_path / f"session.kohakutr.v{FUTURE}"
@@ -103,11 +103,11 @@ def test_readonly_discovery_is_not_writable_admission(tmp_path, monkeypatch, kin
         raise AssertionError("writable native open reached")
 
     monkeypatch.setattr(SessionStore, "_open_tables", forbidden)
-    monkeypatch.setattr(SessionMemory, "_open_indexes", forbidden)
+    monkeypatch.setattr(HistoryIndex, "_open_indexes", forbidden)
     expected = ResourceReleaseError if kind == "corrupt" else SessionFormatError
     for call in (
         lambda: SessionStore(path),
-        lambda: SessionMemory(str(path)),
+        lambda: HistoryIndex(str(path)),
         lambda: ensure_latest_version(path),
         lambda: migrate(path, 2),
     ):
@@ -127,7 +127,7 @@ def test_unrelated_database_is_not_unversioned_session(tmp_path):
     before = _snapshot(path)
     with pytest.raises(SessionFormatError):
         detect_format_version(path)
-    for consumer in (SessionStore, SessionMemory):
+    for consumer in (SessionStore, HistoryIndex):
         with pytest.raises(SessionFormatError):
             consumer(path)
     assert _snapshot(path) == before
@@ -222,7 +222,7 @@ def test_missing_table_from_read_does_not_trigger_legacy_exception(
     _meta(path, 2)
     called = []
     monkeypatch.setattr(
-        readonly_mod, "copy_legacy_memory_only", lambda _: called.append(True) or True
+        readonly_mod, "copy_legacy_index_only", lambda _: called.append(True) or True
     )
 
     def fail_read(*args, **kwargs):
@@ -285,16 +285,16 @@ def test_unversioned_meta_and_standalone_memory_are_supported(tmp_path):
     store = SessionStore(old)
     store.close(update_status=False)
     memory_path = tmp_path / "memory.kohakutr"
-    memory = SessionMemory(str(memory_path))
+    memory = HistoryIndex(str(memory_path))
     memory.close()
     assert detect_format_version(memory_path) == 1
-    memory = SessionMemory(str(memory_path))
+    memory = HistoryIndex(str(memory_path))
     memory.close()
 
 
 def test_standalone_vector_memory_has_no_triggers_or_views(tmp_path):
     path = tmp_path / "vector-memory.kohakutr"
-    memory = SessionMemory(str(path))
+    memory = HistoryIndex(str(path))
     memory.close()
     vectors = VectorKVault(str(path), table="memory_vec_4d", dimensions=4)
     vectors.close()
@@ -306,14 +306,14 @@ def test_standalone_vector_memory_has_no_triggers_or_views(tmp_path):
             == []
         )
     assert detect_format_version(path) == 1
-    memory = SessionMemory(str(path))
+    memory = HistoryIndex(str(path))
     memory.close()
 
 
 @pytest.mark.parametrize("kind", ["trigger", "view"])
 def test_standalone_memory_rejects_extra_schema_objects(tmp_path, kind):
     path = tmp_path / "memory.kohakutr"
-    memory = SessionMemory(str(path))
+    memory = HistoryIndex(str(path))
     memory.close()
     with sqlite3.connect(path) as db:
         extra = db.execute(
@@ -329,7 +329,7 @@ def test_standalone_memory_rejects_extra_schema_objects(tmp_path, kind):
     before = _snapshot(path)
     with pytest.raises(SessionFormatError):
         detect_format_version(path)
-    for consumer in (SessionStore, SessionMemory):
+    for consumer in (SessionStore, HistoryIndex):
         with pytest.raises(SessionFormatError):
             consumer(str(path))
     assert _snapshot(path) == before
@@ -347,7 +347,7 @@ def test_standalone_memory_rejects_extra_schema_objects(tmp_path, kind):
 )
 def test_standalone_memory_rejects_spoofed_schema(tmp_path, kind):
     path = tmp_path / "memory.kohakutr"
-    memory = SessionMemory(str(path))
+    memory = HistoryIndex(str(path))
     memory.close()
     if kind == "vector_dimensions":
         vector = VectorKVault(str(path), table="memory_vec_3d", dimensions=4)
@@ -373,7 +373,7 @@ def test_standalone_memory_rejects_spoofed_schema(tmp_path, kind):
     before = _snapshot(path)
     with pytest.raises(SessionFormatError):
         detect_format_version(path)
-    for consumer in (SessionStore, SessionMemory):
+    for consumer in (SessionStore, HistoryIndex):
         with pytest.raises(SessionFormatError):
             consumer(str(path))
     assert _snapshot(path) == before

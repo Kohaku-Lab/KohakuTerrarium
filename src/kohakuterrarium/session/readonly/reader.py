@@ -12,8 +12,8 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.results import SearchResult
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.results import SearchResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -144,19 +144,19 @@ class SessionReader:
         first for ad-hoc keyword search. An index of an earlier layout is
         built again first.
         """
-        memory = SessionMemory(str(self._path), store=self._store)
+        history = HistoryIndex(str(self._path), store=self._store)
         try:
-            if memory.outdated:
+            if history.outdated:
                 for name in self.agents:
-                    memory.update(name)
-            return memory.search(query, mode=mode, k=k, agent=agent)
+                    history.update(name)
+            return history.search(query, mode=mode, k=k, agent=agent)
         finally:
-            memory.close()
+            history.close()
 
     def index(self) -> int:
         """Index this session's events for :meth:`search` (FTS only)."""
-        memory = SessionMemory(str(self._path), store=self._store)
+        history = HistoryIndex(str(self._path), store=self._store)
         try:
-            return sum(memory.update(name) for name in self.agents)
+            return sum(history.update(name) for name in self.agents)
         finally:
-            memory.close()
+            history.close()

@@ -9,8 +9,8 @@ import pytest
 
 import kohakuterrarium.builtins.tools.search_history as search_mod
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.session.memory.embedding import BaseEmbedder, NullEmbedder
-from kohakuterrarium.session.memory.source_events import StoredEvents
+from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
+from kohakuterrarium.session.search.source_events import StoredEvents
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.service.history import LocalHistoryServiceMixin
@@ -19,7 +19,7 @@ from kohakuterrarium.builtins.tools.search_history import (
     SearchHistoryTool,
 )
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.session.memory.results import SearchResult
+from kohakuterrarium.session.search.results import SearchResult
 from tests.helpers.loop_witness import LoopWitness
 
 
@@ -135,7 +135,7 @@ class _FakeMemory:
 
 class _FakeSession:
     def __init__(self, results):
-        self._memory = _FakeMemory(results)
+        self._history_index = _FakeMemory(results)
 
 
 def _ctx(session):
@@ -196,7 +196,7 @@ class TestArguments:
         result = await SearchHistoryTool().execute(
             {"query": "q", **args}, context=_ctx(session)
         )
-        return result, getattr(session._memory, "asked", None)
+        return result, getattr(session._history_index, "asked", None)
 
     @pytest.mark.parametrize(
         "rounds,expected",
@@ -299,13 +299,13 @@ async def test_concurrent_first_search_reuses_memory_per_session(tmp_path):
             # Queue both cold requests before their serialized construction starts.
             store.submit(release.wait, 5)
             tasks.extend(
-                asyncio.create_task(tool._get_memory(context)) for _ in range(2)
+                asyncio.create_task(tool._get_history(context)) for _ in range(2)
             )
         await asyncio.sleep(0)
         release.set()
         memories = await asyncio.gather(*tasks)
-        assert memories[0] is memories[1] is contexts[0].session._memory
-        assert memories[2] is memories[3] is contexts[1].session._memory
+        assert memories[0] is memories[1] is contexts[0].session._history_index
+        assert memories[2] is memories[3] is contexts[1].session._history_index
         assert memories[0] is not memories[2]
         for context in contexts:
             result = await tool.execute(
@@ -315,7 +315,7 @@ async def test_concurrent_first_search_reuses_memory_per_session(tmp_path):
             assert f"{context.agent_name} needle" in result.output
             other = "bob" if context.agent_name == "alice" else "alice"
             assert f"{other} needle" not in result.output
-            assert await tool._get_memory(context) is context.session._memory
+            assert await tool._get_history(context) is context.session._history_index
     finally:
         release.set()
         if tasks:

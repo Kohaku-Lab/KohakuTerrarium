@@ -2467,7 +2467,7 @@ async def test_worker_session_history_and_memory_search(tmp_path, monkeypatch):
 
     Chat a distinctive turn on a worker creature, then read it back
     through the persistence surface: ``GET .../history`` shows the turn,
-    and ``.../memory/search`` answers cleanly (the worker's events are
+    and ``.../search`` answers cleanly (the worker's events are
     mirrored to the host — the read endpoints must not 404).
     """
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
@@ -2514,7 +2514,7 @@ async def test_worker_session_history_and_memory_search(tmp_path, monkeypatch):
             # --- memory search answers cleanly for a worker session ---
             search = await asyncio.wait_for(
                 host.http.get(
-                    f"/api/sessions/{session_id}/memory/search",
+                    f"/api/sessions/{session_id}/search",
                     params={"q": "xenophilia", "mode": "fts"},
                 ),
                 timeout=OP_TIMEOUT,

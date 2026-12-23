@@ -1080,14 +1080,14 @@ export const sessionAPI = {
   },
 
   /**
-   * Search a saved session's memory (Phase 1 read-only endpoint).
+   * Search what a session has said and done.
    * @param {string} sessionName
    * @param {{q: string, mode?: string, k?: number, agent?: string}} opts
    */
-  async searchMemory(sessionName, { q, mode = "auto", k = 10, agent = null } = {}) {
+  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null } = {}) {
     const params = { q, mode, k }
     if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/memory/search`, {
+    const { data } = await api.get(`/sessions/${sessionName}/search`, {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
@@ -1101,30 +1101,30 @@ export const sessionAPI = {
    *                    dimensions: number|null, fts_blocks: number, vec_blocks: number,
    *                    agents: string[]}>}
    */
-  async getMemoryStatus(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/memory/status`)
+  async getIndexStatus(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/search/status`)
     return data
   },
 
   /**
    * Acknowledge a build request and return the WS URL for progress.
-   * The actual work runs on the WS stream returned by ``openMemoryBuildStream``.
+   * The actual work runs on the WS stream returned by ``openIndexBuildStream``.
    * @param {string} sessionName
    * @param {{embedder?: string, model?: string|null, dimensions?: number|null, force?: boolean}} body
    */
-  async buildMemory(sessionName, body = {}) {
+  async buildIndex(sessionName, body = {}) {
     const payload = {
       embedder: body.embedder || "auto",
       model: body.model || null,
       dimensions: body.dimensions || null,
       force: !!body.force,
     }
-    const { data } = await api.post(`/sessions/${sessionName}/memory/build`, payload)
+    const { data } = await api.post(`/sessions/${sessionName}/search/build`, payload)
     return data
   },
 
   /**
-   * Open the WS that streams memory-build progress. Caller is
+   * Open the WS that streams index-build progress. Caller is
    * responsible for closing the socket; the server closes after the
    * terminal ``{status: ok|failed|cancelled}`` frame.
    * @param {string} sessionName
@@ -1133,14 +1133,14 @@ export const sessionAPI = {
    *          onClose?: () => void, onError?: (e: Event) => void}} opts
    * @returns {WebSocket}
    */
-  openMemoryBuildStream(sessionName, opts) {
+  openIndexBuildStream(sessionName, opts) {
     const params = new URLSearchParams()
     if (opts.embedder) params.set("embedder", opts.embedder)
     if (opts.model) params.set("model", opts.model)
     if (opts.dimensions) params.set("dimensions", String(opts.dimensions))
     if (opts.force) params.set("force", "true")
     const ws = openSocket(
-      `/ws/sessions/${encodeURIComponent(sessionName)}/memory/build?${params.toString()}`,
+      `/ws/sessions/${encodeURIComponent(sessionName)}/search/build?${params.toString()}`,
     )
     ws.onmessage = (e) => {
       try {
