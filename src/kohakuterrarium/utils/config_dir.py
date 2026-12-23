@@ -17,6 +17,7 @@ paths under it.
 import os
 from pathlib import Path
 
+from kohakuterrarium.utils.file.look import is_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 _DEFAULT = "~/.kohakuterrarium"
@@ -56,7 +57,8 @@ def saved_sessions_dir() -> Path:
 def config_dir() -> Path:
     """Return the user config directory, created if it doesn't exist."""
     path = config_path()
-    path.mkdir(parents=True, exist_ok=True)
+    if not is_dir(path):
+        path.mkdir(parents=True, exist_ok=True)
     return path
 
 

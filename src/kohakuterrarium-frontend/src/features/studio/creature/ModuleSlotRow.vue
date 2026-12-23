@@ -16,7 +16,7 @@
       </span>
 
       <span v-if="inherited" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500" :title="t('studio.creature.modules.inheritedFrom')">{{ t("studio.creature.modules.inherited") }}</span>
-      <span v-else-if="type !== 'builtin' && type !== 'trigger'" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber/20 text-amber-shadow dark:text-amber">
+      <span v-else-if="type !== 'builtin' && type !== 'trigger'" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber/20 text-[var(--kg-ink-amber)]">
         {{ type }}
       </span>
 
@@ -235,13 +235,13 @@ const kindIcon = computed(() => {
 const kindBadgeClass = computed(() => {
   switch (props.kind) {
     case "tool":
-      return "bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine"
+      return "bg-aquamarine/15 text-[var(--kg-ink-aquamarine)]"
     case "subagent":
       return "bg-iolite/15 text-iolite dark:text-iolite-light"
     case "trigger":
-      return "bg-amber/15 text-amber-shadow dark:text-amber"
+      return "bg-amber/15 text-[var(--kg-ink-amber)]"
     case "plugin":
-      return "bg-taaffeite/15 text-taaffeite-shadow dark:text-taaffeite"
+      return "bg-taaffeite/15 text-[var(--kg-ink-taaffeite)]"
     default:
       return "bg-warm-200/60 dark:bg-warm-800/60 text-warm-600 dark:text-warm-300"
   }

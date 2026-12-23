@@ -8,7 +8,7 @@
       <button v-if="editable && folder && here" type="button" :class="ACTION" class="!h-11" :aria-label="v2t('ws.file.add')" aria-haspopup="menu" data-test="folder-add" @click="acting = top"><span class="i-carbon-add text-xl" /></button>
     </div>
     <div ref="listEl" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-4" :aria-busy="loading">
-      <div v-if="entries.length > MANY" class="px-3.5 pt-3"><input v-model="filter" class="kt-v2-edge kt-v2-panel w-full h-11 px-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite" :placeholder="t('touch.files.filter')" :aria-label="t('touch.files.filter')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" data-test="folder-filter" /></div>
+      <div v-if="entries.length > MANY" class="px-3.5 pt-3"><input v-model="filter" class="kt-v2-edge kt-v2-panel w-full h-11 px-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('touch.files.filter')" :aria-label="t('touch.files.filter')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" data-test="folder-filter" /></div>
       <p v-if="error" :class="NOTE" class="!text-coral-shadow dark:!text-coral-light break-words" role="alert">{{ error }}</p>
       <p v-else-if="loading && !entries.length" :class="NOTE">{{ t("touch.session.loading") }}</p>
       <p v-else-if="!found.length" :class="NOTE">{{ t("touch.files.nothingHere") }}</p>
