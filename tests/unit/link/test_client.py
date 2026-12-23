@@ -26,6 +26,12 @@ def message(text, sender="bob", mid="m1", channel=None, to="claude", reply_to=No
     }
 
 
+@pytest.fixture(autouse=True)
+def _started_as_kt_link(monkeypatch):
+    """The client names the command it was started with, here pytest's."""
+    monkeypatch.setattr("sys.argv", ["kt-link"])
+
+
 @pytest.fixture
 def kt(tmp_path, monkeypatch):
     """A scripted server: answers per verb, and what it was asked."""
