@@ -150,7 +150,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 
 Anthropic-via-OpenRouter (`claude-*-or`) preset 出廠已帶有 `extra_body.cache_control: {type: ephemeral}`；你在 `controller.extra_body` 行內寫的東西會深層合併疊在上面，可以關掉或替換它。
 
-原生 Anthropic provider 預設請求五分鐘的提示快取。設定 `extra_body.prompt_cache_ttl: 1h`，或在直連 Anthropic 的 preset 上選擇 `cache=1h`（例如 `claude-opus-5.6@cache=1h`），即可改為請求一小時的快取。一小時快取的寫入計費比五分鐘的高，所以適合經常閒置超過五分鐘後才繼續的 creature，不適合連續呼叫的 creature。
+原生 Anthropic provider 預設請求五分鐘的提示快取。設定 `extra_body.prompt_cache_ttl: 1h`，或在直連 Anthropic 的 preset 上選擇 `cache=1h`（例如 `claude-opus-5.6@cache=1h`），即可改為請求一小時的快取。一小時快取的寫入計費比五分鐘的高，所以適合經常閒置超過五分鐘後才繼續的生物，不適合連續呼叫的生物。
 
 各個 Claude 模型接受的設定不同，原生 provider 會依模型調整請求：
 
@@ -387,7 +387,7 @@ Provider 選項：
 - `model2vec` (預設，不用 torch)。
 - `sentence-transformer` (torch，品質較高)。
 
-寫在 `memory:` 底下的 `embedding` 是這個區塊的舊位置，讀法相同；同一個設定檔兩處都寫時以 `history:` 為準；無論寫在哪一處，creature 自己的設定都優先於它繼承的設定。
+寫在 `memory:` 底下的 `embedding` 是這個區塊的舊位置，讀法相同；同一個設定檔兩處都寫時以 `history:` 為準；無論寫在哪一處，生物自己的設定都優先於它繼承的設定。
 
 Preset 別名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
 
@@ -464,7 +464,7 @@ spawn:
   生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
 
-整個 KT 的值在設定裡 (網頁的「代理執行」、`kt ui` 的 Spawned creatures)，也可以用
+整個 KT 的值在設定裡 (網頁的「生物執行」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
@@ -508,7 +508,7 @@ terrarium:
 > 欄位在引擎層被忽略，新 config 應該省略。
 
 > **recipe 不攜帶任何 Drive 欄位。** 一個 `terrarium.yaml` recipe 只是
-> 圖建構的黏合——creature、頻道、接線。它從不設定 Drive 執行期、選擇
+> 圖建構的黏合——生物、頻道、接線。它從不設定 Drive 執行期、選擇
 > 註冊項或播種 Drive 記錄。Drive 執行期設定是一個顯式的 `Terrarium(...)`
 > 建構函式參數（被托管的產品從
 > [`drive-settings.yaml`](#drive-設定-drive-settingsyaml) 解析它）。因此
@@ -730,11 +730,11 @@ presets:
 
 內建 provider 名稱 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 不能刪除；它們的 base URL 與 `api_key_env` 由內建預設值寫死。每隻代理仍然可以用 `controller.base_url` / `controller.api_key_env` 覆寫。
 
-`subagent_models` 讓使用者不用修改上游 creature 套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
+`subagent_models` 讓使用者不用修改上游生物套件，就能設定各 subagent 的預設模型。鍵會與最終的 `SubAgentConfig.name` 精確匹配。命中的使用者設定會覆蓋未設定的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接寫在該 subagent 設定上的具體 selector 仍然優先；沒有命中時繼承父 LLM。此映射在建立 subagent 時讀取，因此修改只影響之後建立的 job。Conversation 與 Inspector Trace 會記錄每個新 job 實際綁定的模型，優先顯示正規化 profile selector，缺少時 fallback 到 raw model id。
 
-`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`。查表時按正規化的 `@pkg/...`，從目前 creature 到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、spawn 的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在 spawn 時讀取，修改只影響之後的 spawn。
+`child_models` 為 `group_add_node` 提供同類的使用者預設模型。它不影響 `kt run`、Studio、recipe 與直接 Python API。本次呼叫的 `llm` 參數優先。具名 `@pkg/...` 設定會覆蓋具體模型，但表內 `default` 不會；它只用於未寫模型或 `parent`、`inherit`、`default`。結果回傳 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 與 `fallback_reason`。查表時按正規化的 `@pkg/...`，從目前生物到 `base_config` 祖先，由近到遠使用第一個命中的鍵。鍵不匹配 `config.name`、spawn 的 `name` 或本機路徑。表內 `default` 是全域 child 預設，與設定哨兵 `default` 不是同一個意思。表中的 selector 不可用時，回退到呼叫者模型，再回退到 `default_model`。工具回傳 `llm`、`llm_source` 與 `llm_fallback_from`。檔案在 spawn 時讀取，修改只影響之後的 spawn。
 
-### 為單一 Creature 覆寫模型設定
+### 為單一生物覆寫模型設定
 
 在**呼叫端**的 `config.yaml` 頂層設定任一對照表：
 
@@ -746,10 +746,10 @@ child_models:
   "@kt-biome/creatures/swe": strong
 ```
 
-鍵與模型選擇器都必須是非空字串。`base_config` 依鍵合併；區域項目只覆寫 `llm_profiles.yaml` 中的同名鍵。執行時建立的子 Creature 不會繼承呼叫端的對照表來決定自己後續呼叫的模型。
+鍵與模型選擇器都必須是非空字串。`base_config` 依鍵合併；區域項目只覆寫 `llm_profiles.yaml` 中的同名鍵。執行時建立的子生物不會繼承呼叫端的對照表來決定自己後續呼叫的模型。
 
 - `subagents[].model` 指定的具體模型優先。否則即使寫了 `inherit`，也會先依 Subagent 名稱查表，未命中才繼承父模型。`subagent_models.default` 不是通用預設值。
-- 建立時明確傳入的 `llm` 優先。合併後由近到遠比對套件參照，因此全域精確參照優先於區域祖先參照。子 Creature 自身的具體模型優先於 `child_models.default`。
+- 建立時明確傳入的 `llm` 優先。合併後由近到遠比對套件參照，因此全域精確參照優先於區域祖先參照。子生物自身的具體模型優先於 `child_models.default`。
 
 ### 新增自訂 LLM backend provider
 

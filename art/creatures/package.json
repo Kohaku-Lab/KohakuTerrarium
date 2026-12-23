@@ -1,0 +1,12 @@
+{
+  "name": "kohaku-creatures",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs",
+    "./creatures.css": "./creatures.css"
+  },
+  "scripts": {
+    "test": "node --test creatures.test.mjs"
+  }
+}

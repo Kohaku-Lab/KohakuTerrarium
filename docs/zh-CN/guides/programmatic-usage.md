@@ -1,6 +1,6 @@
 ---
 title: 编程式用法
-summary: 在自己的 Python 代码里驱动 Agent、Terrarium 和 Creature：带类型的轮次、严格的错误、引擎持有的会话。
+summary: 在自己的 Python 代码里驱动 Agent、生态瓶和生物：带类型的轮次、严格的错误、引擎持有的会话。
 tags:
   - guides
   - python
@@ -16,10 +16,10 @@ tags:
 
 1. **带类型的轮次。**`run()` 返回 `TurnResult`（状态、文本、工具调用、
    用量、耗时）；`run_stream()` 实时产出带类型的事件。
-2. **严格的错误。**编程式构造函数和轮次会**抛出**类型化的
+2. **严格的错误。** 编程式构造函数和轮次会**抛出**类型化的
    `kt.errors.*` 异常，而不是静默降级：提供商挂了就是异常，
    不是一个干净的空回复。
-3. **引擎持有的会话。**持久化是一个关键字参数
+3. **引擎持有的会话。** 持久化是一个关键字参数
    （`session=`、`Terrarium(session_dir=...)`），不是一套仪式。
 
 精确签名见 [reference/python](../reference/python.md)。
@@ -161,7 +161,7 @@ agent.add_subagent(subagent_cfg)
 
 ### 批处理的范式写法
 
-一个共享引擎，每个工作文件夹一个生物，各有自己的 `pwd` 和会话文件
+一个共享引擎，每个工作文件夹一只生物，各有自己的 `pwd` 和会话文件
 （[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)）：
 
 ```python
@@ -241,7 +241,7 @@ if tasks is not None:
 ### 观察引擎事件
 
 引擎总线承载的是**结构**事件（生物添加 / 启动 / 停止、拓扑变化、
-频道消息、连线）；单个生物的文本和工具活动走轮次接口
+频道消息、连线）；单只生物的文本和工具活动走轮次接口
 （`run_stream` / `attach`）。
 
 ```python
@@ -328,21 +328,21 @@ await agent.stop()
 
 ## 故障排查
 
-- **`await agent.run_forever()` 一直不返回。**它是自治主循环；只有
+- **`await agent.run_forever()` 一直不返回。** 它是自治主循环；只有
   输入模块关闭或终止条件触发时才退出。一次性交互请用
   `run` / `run_stream`。
-- **第一次调用就 `TurnError: turn failed`。**提供商调用失败了，先
+- **第一次调用就 `TurnError: turn failed`。** 提供商调用失败了，先
   跑 `kt.validate.llm("<selector>")` 和
   `await kt.validate.ping(...)`，再怀疑自己的代码。
-- **热插进来的生物收不到消息。**用
+- **热插进来的生物收不到消息。** 用
   `engine.connect(sender, receiver, channel=...)`；只调
   `add_creature` 得到的是一张没有任何入站频道的单生物图。
-- **同一个 Agent 上并发两个 `run()`。**轮次在 Agent 的处理锁上
-  串行化；第二个 `run` 会等第一个。要并行就用多个生物
+- **同一个 Agent 上并发两个 `run()`。** 轮次在 Agent 的处理锁上
+  串行化；第二个 `run` 会等第一个。要并行就用多只生物
   （批处理写法）。
-- **答案出现两次。**配置里的 stdout 输出打印了一次，你的
+- **答案出现两次。** 配置里的 stdout 输出打印了一次，你的
   `print(result.text)` 又打印了一次。传 `io="headless"`。
-- **N 个并发 Agent 把控制台刷花了。**传 `io="headless"`，
+- **N 个并发 Agent 把控制台刷花了。** 传 `io="headless"`，
   配置里的默认 stdout 输出会被静音；文本改从
   `run` / `run_stream` / 会话存储消费。
 

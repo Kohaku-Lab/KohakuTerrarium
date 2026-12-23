@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 const workspace = vi.hoisted(() => ({ isOpen: false, root: "" }))
 vi.mock("@/stores/studio/workspace", () => ({ useStudioWorkspaceStore: () => workspace }))
@@ -16,7 +16,12 @@ vi.mock("@/components/shell/newSession/NewSessionDialog.vue", () => ({
 import RailAppSwitch from "./RailAppSwitch.vue"
 import RailNav from "./RailNav.vue"
 import { _resetAppModeForTests, setAppMode, useAppMode } from "./useAppMode"
+import { GemRows } from "@/features/gems/lazy"
+import { SymbiontRows } from "@/features/symbionts/lazy"
 import { useTabsStore } from "@/stores/tabs"
+import { loadView } from "@/utils/lazyView"
+
+beforeAll(() => Promise.all([loadView(GemRows), loadView(SymbiontRows)]), 60_000)
 
 beforeEach(() => {
   setActivePinia(createPinia())

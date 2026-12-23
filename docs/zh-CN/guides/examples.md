@@ -1,6 +1,6 @@
 ---
 title: 示例
-summary: 快速浏览随附的示例 Creature、Terrarium 与代码，了解应该先看哪些内容，以及原因。
+summary: 快速浏览随附的示例生物、生态瓶与代码，了解应该先看哪些内容，以及原因。
 tags:
  - guides
  - examples
@@ -10,13 +10,13 @@ tags:
 
 适合想找可执行代码与设置来学习的读者。
 
-`examples/` 目录依类型整理可执行内容：独立代理设置、Terrarium设置、插件实作，以及将框架嵌入其中的 Python 脚本。每个目录都示范了一种你可以直接复制或继承的模式。
+`examples/` 目录依类型整理可执行内容：独立代理设置、生态瓶设置、插件实作，以及将框架嵌入其中的 Python 脚本。每个目录都示范了一种你可以直接复制或继承的模式。
 
 概念阅读指引：[boundaries 概念](../concepts/boundaries.md)，示例刻意涵盖系统边界情况。
 
-## `examples/agent-apps/`：独立Creature
+## `examples/agent-apps/`：独立生物
 
-单一Creature 设置。执行方式：
+单一生物设置。执行方式：
 
 ```bash
 kt run examples/agent-apps/<name>
@@ -24,7 +24,7 @@ kt run examples/agent-apps/<name>
 
 | Agent | 模式 | 示范内容 |
 |---|---|---|
-| `swe_agent` | 程式开发代理 | 偏重工具使用的Creature，接近 `kt-biome/creatures/swe` |
+| `swe_agent` | 程式开发代理 | 偏重工具使用的生物，接近 `kt-biome/creatures/swe` |
 | `discord_bot` | 群组聊天机器人 | 自定义 Discord I/O、短暂型、原生工具调用 |
 | `planner_agent` | 规划－执行－反思 | 草稿区状态机 + 评审子代理 |
 | `monitor_agent` | 触发器驱动 | `input: none` + 计时器触发器，没有用户介入 |
@@ -33,21 +33,21 @@ kt run examples/agent-apps/<name>
 | `compact_test` | 压缩压力测试 | 小型上下文 + 自动压缩，用来验证压缩流程 |
 | `web_tester` | 浏览器 QA | 把 `browser` 插件限定在 `localhost`，检查本地网页应用；见[浏览器](browser.md) |
 
-相关指南：[Creatures 指南](creatures.md)、[配置指南](configuration.md)。
+相关指南：[生物指南](creatures.md)、[配置指南](configuration.md)。
 
-## `examples/terrariums/`：多代理Terrarium设置
+## `examples/terrariums/`：多代理生态瓶设置
 
 ```bash
 kt run examples/terrariums/<name> --mode tui
 ```
 
-| Terrarium | 拓扑 | Creature |
+| 生态瓶 | 拓扑 | 生物 |
 |---|---|---|
 | `novel_terrarium` | 带回馈的管线 | brainstorm → planner → writer |
 | `code_review_team` | 带关卡的回圈 | developer、reviewer、tester |
 | `research_assistant` | 星状加协调者 | coordinator + searcher + analyst |
 
-相关指南：[Terrarium 指南](terrariums.md)。
+相关指南：[生态瓶指南](terrariums.md)。
 
 ## `examples/plugins/`：插件 hooks
 
@@ -74,9 +74,9 @@ kt run examples/terrariums/<name> --mode tui
 |---|---|---|
 | `programmatic_chat.py` | 把 Agent 当库用 | `Agent.build()`、`run()` → `TurnResult`、`run_stream()` |
 | `custom_tools.py` | 用代码定义函数工具 | `@kt.tool`、`tools=[...]`、`add_tool`、`SessionReader` |
-| `batch_grading.py` | 对工作文件夹做批处理 | 一个共享引擎、每个文件夹一个生物、`TurnResult` |
-| `terrarium_solo.py` | 引擎里的单个生物 | `Terrarium.with_creature()`、`Creature.chat()` |
-| `terrarium_recipe.py` | 用代码应用 Terrarium 配方 | `Terrarium.from_recipe()`、频道、引擎事件 |
+| `batch_grading.py` | 对工作文件夹做批处理 | 一个共享引擎、每个文件夹一只生物、`TurnResult` |
+| `terrarium_solo.py` | 引擎里的单只生物 | `Terrarium.with_creature()`、`Creature.chat()` |
+| `terrarium_recipe.py` | 用代码应用生态瓶配方 | `Terrarium.from_recipe()`、频道、引擎事件 |
 | `terrarium_hotplug.py` | 动态拓扑 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
 | `discord_adventure_bot.py` | 由 Bot 掌握交互流程 | `agent()`、动态创建、游戏状态 |
 | `debate_arena.py` | 多 Agent 轮流交互 | `agent()`、`>>`、`async for`、持久 Agent |
@@ -90,9 +90,9 @@ kt run examples/terrariums/<name> --mode tui
 
 ## 新读者建议阅读顺序
 
-1. **先运行一个**。 `kt run examples/agent-apps/swe_agent`，先感受 Creature 如何工作。
+1. **先运行一个**。 `kt run examples/agent-apps/swe_agent`，先感受生物如何工作。
 2. **再从它继承**。 复制目录、调整 `config.yaml`，然后重新执行。
-3. **加入插件**。 把 `examples/plugins/tool_timer.py` 加到你的Creature `plugins:` 清单中。
+3. **加入插件**。 把 `examples/plugins/tool_timer.py` 加到你的生物 `plugins:` 清单中。
 4. **进入 Python**。 打开 `examples/code/programmatic_chat.py` 并执行它。
 5. **试试组合**。 用 `examples/code/review_loop.py` 看 compose algebra 如何工作。
 6. **改为运行多代理**。 执行 `examples/terrariums/code_review_team`，观察频道流量。

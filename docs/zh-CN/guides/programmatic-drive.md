@@ -54,7 +54,7 @@ asyncio.run(main())
 - **`enabled=True` 却不给注册项会校验失败。** 低层引擎绝不扫描包，也不
   凭空发明一套启用集。你要么显式传 `default_registrations()`（generic
   kind），要么传你自己的实例。
-- 注册项在任何 Creature 启动之前会被冲突检查（`name` 重复或 `kind` 冲突
+- 注册项在任何生物启动之前会被冲突检查（`name` 重复或 `kind` 冲突
   都是硬错误）。
 - 每个便捷构造函数都转发这同样的三个参数：
 
@@ -123,13 +123,13 @@ drive_id = view.record.drive_id
 
 ### actor、所有权与 operator 标志
 
-- 由调用者拥有的 **creature scope** 的 Drive 不需要提升——那是任何
-  Creature（以及下文的自服务工具）的基线能力。
-- 创建一个 **graph scope** 的 Drive、指派给另一只 Creature、或转移所有权
+- 由调用者拥有的 **生物 scope** 的 Drive 不需要提升——那是任何
+  生物（以及下文的自服务工具）的基线能力。
+- 创建一个 **graph scope** 的 Drive、指派给另一只生物、或转移所有权
   都是图权限操作。一个普通的 `user:` actor 不持有它；受信的嵌入式调用者
   传 `operator=True`，manager 把它当作一次显式的、经审计的提升——绝不当
-  作 creature 特权。
-- 指派 **不是** 所有权。被指派了一个由别人拥有的 Drive 的 Creature 可以
+  作生物特权。
+- 指派 **不是** 所有权。被指派了一个由别人拥有的 Drive 的生物可以
   读它、报告进度、在它停下时让它继续、并*提议*完成，但不能改写、取消、
   重新指派或退休它。
 
@@ -173,7 +173,7 @@ await service.report_drive_progress(
 
 ## Propose / verify 完成
 
-一只 Creature（或一个 operator）**不**直接写终态。完成与失败走一个
+一只生物（或一个 operator）**不**直接写终态。完成与失败走一个
 **提议**，好让注册项校验器和任何必需的验证器先跑：
 
 ```python
@@ -199,20 +199,20 @@ kind 可以要求一个具名验证器、一个特定的审批 actor 类别，�
 放行。Terrarium 从不判断目标是否真的达成；它只应用一个被授权、被验证的
 提议所赢得的转换。
 
-## 自服务工具（面向 Creature）
+## 自服务工具（面向生物）
 
-一个启用了 Drive 的 Terrarium 向它托管的 **每只** Creature 注入五个通用
+一个启用了 Drive 的 Terrarium 向它托管的 **每只** 生物注入五个通用
 Drive 工具，外加一个特权工具。这些是 LLM 调用的；它们从工具上下文解析
 actor，并在每次调用上强制 owner / scope / ACL 与注册可用性，所以它们在
-非特权 Creature 上也是安全的（工具存在不是授权）。
+非特权生物上也是安全的（工具存在不是授权）。
 
 | 工具 | 作用范围 | 它做什么 |
 |---|---|---|
-| `drive_create` | 每只 creature | 创建一个 **你拥有的** Drive，scope 到你并指派给你。 |
-| `drive_status` | 每只 creature | 列出你的与你底下 Creature 的 Drive，或按 `drive_id` 取一个。 |
-| `drive_update` | 每只 creature | CAS 更新一个你拥有的 Drive。 |
-| `drive_report` | 每只 creature | 向一个拥有或被指派的 Drive 追加进度 / 证据。 |
-| `drive_transition` | 每只 creature | 设置你的或你底下 Creature 的 Drive 的状态；让指派给你的 Drive 继续、等待或标为卡住；提议完成。 |
+| `drive_create` | 每只生物 | 创建一个 **你拥有的** Drive，scope 到你并指派给你。 |
+| `drive_status` | 每只生物 | 列出你的与你底下生物的 Drive，或按 `drive_id` 取一个。 |
+| `drive_update` | 每只生物 | CAS 更新一个你拥有的 Drive。 |
+| `drive_report` | 每只生物 | 向一个拥有或被指派的 Drive 追加进度 / 证据。 |
+| `drive_transition` | 每只生物 | 设置你的或你底下生物的 Drive 的状态；让指派给你的 Drive 继续、等待或标为卡住；提议完成。 |
 | `group_drive` | 仅特权节点 | 创建图拥有的 Drive；在图内 assign / reassign / unassign、转移所有权、唤醒、退休、修复或重放死信。 |
 
 `group_drive` 是 [特权节点](../concepts/multi-agent/privileged-node.md)的
@@ -224,13 +224,13 @@ actor，并在每次调用上强制 owner / scope / ACL 与注册可用性，所
 ## 你能倚靠（和不能倚靠）的投递
 
 一个 Drive 作为普通的 `TriggerEvent`（`drive_ready` / `drive_resume` /
-`drive_recovery`）成为工作，经由公共 Creature 入口投递，并像任何回合一样
+`drive_recovery`）成为工作，经由公共生物入口投递，并像任何回合一样
 落定。保证是 **至少一次**，在逻辑上按 delivery ID、revision、lifecycle
 epoch、assignment ID 和 readiness generation 去重。
 
 **没有恰好一次保证。** 如果一个有副作用的工具绝不能重复施加，就给它自己
 的幂等键——投递上下文正是为此暴露了 `delivery_id`。在一次被打断的尝试
-之后，Creature 会收到一个恢复事件，说先前的一次尝试*可能*已经跑了它的
+之后，生物会收到一个恢复事件，说先前的一次尝试*可能*已经跑了它的
 副作用，要在重复之前校正；它绝不会被告知盲目重放。见
 [概念 / Drive 的投递一节](../concepts/multi-agent/drive.md)。
 
@@ -242,7 +242,7 @@ epoch、assignment ID 和 readiness generation 去重。
 | 设置 | 持久性 |
 |---|---|
 | `Terrarium(session_dir=...)` / 附着了 session store | **persistent** —— 进程重启后可 resume |
-| 无 session 且无 `drive_store` | **ephemeral** —— 挺过 Creature 停止，挺不过引擎关停 |
+| 无 session 且无 `drive_store` | **ephemeral** —— 挺过生物停止，挺不过引擎关停 |
 | `Terrarium(drive_store=...)` | **persistent**，独立于对话 session |
 
 当附着了 session 时，Drive 仓库 **不** 写进 `.kohakutr` 文件。它活在一个
@@ -279,9 +279,9 @@ engine = await Terrarium.resume(
 )
 ```
 
-resume 时，在 Creature 通过 [恢复屏障](../concepts/multi-agent/drive.md)
+resume 时，在生物通过 [恢复屏障](../concepts/multi-agent/drive.md)
 之前不投递任何 Drive：conversation / scratchpad / 插件 / session 状态
-已恢复、Drive 仓库已附着、拓扑已重放、Creature 已启动、其启动 trigger
+已恢复、Drive 仓库已附着、拓扑已重放、生物已启动、其启动 trigger
 已落定。只有到那时管理器才校正指派并重新引入仍然当前的 Drive——干净停止
 用 `drive_resume`，半途被打断的尝试用 `drive_recovery`（带「可能已执行
 副作用」的警告）。
@@ -296,7 +296,7 @@ resume 时，在 Creature 通过 [恢复屏障](../concepts/multi-agent/drive.md
 
 - **对一个 Drive 推理。** 引擎回答确定性问题（revision 是否当前？受指派者
   运行中吗？`not_before` 过去了吗？）。它从不判断目标是否达成、计划好不好、
-  或 Creature 接下来该做什么。
+  或生物接下来该做什么。
 - **自己完成一个 Drive。** 预算和错误可以 pause 或 block 一个 Drive；没有
   东西会悄悄把它标为完成。`completed` 需要一个被授权、被验证的提议。
 - **回滚副作用。** 取消一个 Drive 阻止未来的投递；它不会撤销先前回合已

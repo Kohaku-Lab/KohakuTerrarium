@@ -787,7 +787,7 @@ spawns are generation 1. At 0 a creature has no `group_add_node`.
 - `limit`: the number for this creature alone, in place of the rule. A
   privileged creature has no limit and ignores it.
 
-The values of the whole KT are in Settings (web: Agent runtime; `kt ui`: Spawned
+The values of the whole KT are in Settings (web: Creature runtime; `kt ui`: Spawned
 creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
 `~/.kohakuterrarium/spawn.json`:
 
@@ -994,7 +994,7 @@ dependency conditions still gate the transition; `paused` and delivery readiness
 are unaffected. Readiness callbacks continue receiving active records, even if
 their own delivery condition is not yet satisfied.
 
-Settings → Drives exposes **Auto-wake without conditions** on each registration
+Settings → Creature runtime shows **Auto-wake without conditions** on each registration
 card. **Save** persists the choice; **Apply** publishes a new running registry
 snapshot without a restart when only this policy changes. Disabling a registration
 or changing runtime tuning retains the existing restart rules.

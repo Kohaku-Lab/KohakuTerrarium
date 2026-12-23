@@ -402,7 +402,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### Browsing from the app
 
-The desktop / web app's **Settings → Extensions** tab is now a two-pane "Catalog" view: **Browse** (marketplace packages with Install buttons) and **Installed** (your local set with Uninstall + "Update available" badges).  The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
+The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
 
 ## Discovery commands
 

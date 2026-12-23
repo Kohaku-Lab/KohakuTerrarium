@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.routes.gems import get_gem
 from kohakuterrarium.studio.chat.apps import chat_apps
 from kohakuterrarium.studio.gems.host.gem import LivingGem
@@ -35,7 +36,7 @@ class PlaceBody(BaseModel):
 @router.get("/{gem_id}/chat")
 async def show_chat(gem: LivingGem = Depends(get_gem)) -> dict[str, Any]:
     apps = await asyncio.to_thread(chat_apps)
-    return {"apps": apps, "links": gem.places.door.show()}
+    return {"apps": apps, "links": _rows(gem)}
 
 
 @router.post("/{gem_id}/chat/links")
@@ -74,8 +75,17 @@ async def remove_place(
     return {"status": "removed"}
 
 
+def _rows(gem: LivingGem) -> list[dict[str, Any]]:
+    """Every bot; a pairing link also as a code to scan."""
+    rows = gem.places.door.show()
+    for row in rows:
+        if row["pair"] and row["pair"]["url"]:
+            row["pair"]["qr"] = qr_path(row["pair"]["url"])
+    return rows
+
+
 def _link_row(gem: LivingGem, link_id: str) -> dict[str, Any]:
-    return next(row for row in gem.places.door.show() if row["id"] == link_id)
+    return next(row for row in _rows(gem) if row["id"] == link_id)
 
 
 __all__ = ["router"]

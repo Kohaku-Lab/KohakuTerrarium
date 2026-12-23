@@ -21,6 +21,7 @@
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
+      <GemRows touch />
       <SymbiontRows touch />
       <template v-if="items.length">
         <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
@@ -97,6 +98,7 @@ import { approvalOf } from "@/components/shell/touch/waiting/approval"
 import { openCount } from "@/components/shell/touch/waiting/model"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useShellKind } from "@/composables/useShellKind"
+import { GemRows } from "@/features/gems/lazy"
 import { useClusterStore } from "@/stores/cluster"
 import { SymbiontRows } from "@/features/symbionts/lazy"
 import { useConversationsStore } from "@/stores/conversations"

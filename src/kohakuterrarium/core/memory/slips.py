@@ -36,6 +36,7 @@ from kohakuterrarium.core.slips.model import Slip
 NOTES_SOURCE = "memory"
 BLOCK_KEY = "block"
 REMINDER_KEY = "reminder"
+_ROUND = "compactions"  # in a reminder's meta: how many there were before it
 _CHANGE_KEY = "change"
 TEAM_KEY = "team"
 
@@ -67,7 +68,18 @@ def _reminder_slip(agent: Any, with_block: bool) -> Slip:
     """The reminder before a compaction, behind the notes it asks to correct."""
     text, meta = _block(agent, AS_IT_STANDS) if with_block else ("", {})
     text = f"{text}\n\n{REMINDER}" if text else REMINDER
+    meta = {**meta, _ROUND: _compactions(agent)}
     return Slip(text, NOTES_SOURCE, REMINDER_KEY, meta=meta)
+
+
+def _compactions(agent: Any) -> int:
+    return getattr(getattr(agent, "compact_manager", None), "_compact_count", 0)
+
+
+def _reminded(agent: Any, known: Iterable[Slip]) -> bool:
+    """Whether a reminder came since the last compaction, which may have kept one."""
+    done = _compactions(agent)
+    return any(s.key == REMINDER_KEY and s.meta.get(_ROUND) == done for s in known)
 
 
 def _block(agent: Any, head: str) -> tuple[str, dict[str, Any]]:
@@ -105,7 +117,7 @@ def note_slips(agent: Any, waiting: Iterable[Slip] = ()) -> list[Slip]:
         slips += _change_slips(agent, notes)
         if (team := team_of(agent)) and (news := _team_slip(team, notes)):
             slips.append(news)
-    if REMINDER_KEY not in keys and _nearly_full(agent, notes):
+    if not _reminded(agent, known) and _nearly_full(agent, notes):
         slips.append(_reminder_slip(agent, with_block=not has_block))
     return slips
 

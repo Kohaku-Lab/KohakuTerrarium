@@ -8,7 +8,8 @@ cost to one file open and one table scan instead of opening every
 Queries use FTS5 BM25 ranking. Exact-match facets such as ``status``,
 ``config_type``, ``node_id``, and ``project`` filter the FTS hit set without
 changing its relevance scores. Every row carries ``project`` (``{"id",
-"name"}`` or ``None``). The listing covers the folders the caller may open
+"name"}`` or ``None``) and ``kept_by`` (``{"kind", "id"}`` of the Gem whose own
+session it is, or ``None``). The listing covers the folders the caller may open
 sessions of (``SessionFolders``): an L4 user sees their own sessions, operators
 also the shared ones, and a user of a lab host those shared ones they started.
 
@@ -35,6 +36,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
@@ -123,11 +125,16 @@ def _list_via_index(
     limit = max(1, min(limit, MAX_LIST_LIMIT))
     offset = max(0, offset)
     parts = []
-    for session_dir, owner in listed:
+    kept: dict[str, dict[str, str]] = {}
+    for session_dir, owner in reversed(listed):
         index = get_session_index_default(session_dir)
         if refresh or full_rescan:
             _reconcile_guarded(session_dir, index, full_rescan=full_rescan)
-        parts.append((index, owner))
+        parts.insert(0, (index, owner))
+        # A name means the first folder that has it.
+        taken = index.names() if kept else set()
+        kept = {name: by for name, by in kept.items() if name not in taken}
+        kept |= kept_names(session_dir)
     if len(parts) > 1 or parts[0][1] is not None:
         index = JoinedIndex(*parts)
     view, locations = session_scope(index, project, user_id=user_id)
@@ -148,6 +155,7 @@ def _list_via_index(
     # workers report their own ``pwd_exists`` value when resuming.
     for row in result.get("sessions", []):
         row.pop("owners", None)
+        row["kept_by"] = kept.get(row["name"])
         if row.get("node_id"):
             continue
         pwd = row.get("pwd") or ""

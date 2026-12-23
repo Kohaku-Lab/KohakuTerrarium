@@ -67,7 +67,8 @@ export function sessionOrderAtDrop(rows, stored = [], source, anchor, placement)
 
 /**
  * Merge indexed sessions with open conversations, including live sessions not
- * yet indexed. A session whose machine is away keeps its place among the live ones.
+ * yet indexed. A session whose machine is away keeps its place among the live
+ * ones; the sessions a Gem lives in are left out.
  */
 export function projectSessionRows(
   projectId,
@@ -89,6 +90,7 @@ export function projectSessionRows(
   const rows = []
 
   for (const session of saved) {
+    if (session.kept_by) continue
     const open = byName.get(session.name) ?? byId.get(session.conversation_id)
 
     if (open?.is_live) {

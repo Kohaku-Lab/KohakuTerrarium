@@ -15,6 +15,7 @@ const [{ LANGUAGES }, { loadLocale }] = await Promise.all([
   import("./src/utils/i18n/languages.js"),
   import("./src/utils/i18n/locales/index.js"),
   import("./src/utils/i18n/settingsTexts.js"),
+  import("./src/utils/i18n/gemsTexts.js"),
 ])
 await Promise.all(LANGUAGES.map(loadLocale))
 

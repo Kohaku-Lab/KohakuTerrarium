@@ -34,6 +34,8 @@ export function tabTitle(tab, t) {
       return tab.name || t("guests.mark")
     case "code-editor":
       return tab.slug ?? "editor"
+    case "gem":
+      return tab.name || "Gem"
     case "graph":
       return tab.config_name
         ? `${tab.config_name} · ${t("graph.tab.suffix")}`

@@ -11,9 +11,9 @@ tags:
 
 给从未执行过 KohakuTerrarium、但想在几分钟内于自己电脑上启动一个可用 agent 的读者。
 
-KohakuTerrarium 提供核心框架，以及可复用的 Creature / 插件包安装方式。官方包 `kt-biome` 提供可直接使用的软件工程师、研究员、通用助手，以及三个团队。你无需编写任何内容即可开始试用。
+KohakuTerrarium 提供核心框架，以及可复用的生物 / 插件包安装方式。官方包 `kt-biome` 提供可直接使用的软件工程师、研究员、通用助手，以及三个团队。你无需编写任何内容即可开始试用。
 
-概念预习：[什么是Creature](../concepts/foundations/what-is-an-agent.md)、[为什么是这个框架](../concepts/foundations/why-kohakuterrarium.md)。
+概念预习：[什么是生物](../concepts/foundations/what-is-an-agent.md)、[为什么是这个框架](../concepts/foundations/why-kohakuterrarium.md)。
 
 ## 1. 安装
 
@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-装完会接着打开 `kt setup`，帮你接上模型并开始第一次对话。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
+装完会接着打开 `kt setup`，帮你接上模型并开始第一次对话。之后如果找不到 `kt`，请打开一个新的终端。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令](terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
@@ -81,9 +81,9 @@ kt setup
 
 接下来两节是手动做同样的事。
 
-## 3. 安装默认 Creature 包
+## 3. 安装默认生物包
 
-`kt-biome` 内含 Creature `general`、`swe`、`researcher`，以及团队（Terrarium）`swe_team`、`deep_research`、`adaptive_team`。
+`kt-biome` 内含生物 `general`、`swe`、`researcher`，以及团队（Terrarium）`swe_team`、`deep_research`、`adaptive_team`。
 
 ```bash
 kt install @kt-biome
@@ -113,24 +113,24 @@ kt model default <preset-name>
 
  **其他提供者**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是内置后端。详情请见 `kt config provider list` 与 [配置](configuration.md)。
 
-## 5. 执行一只 Creature
+## 5. 运行一只生物
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt-ui @kt-biome/creatures/swe
 ```
 
-你会进入 SWE agent 的交互式提示环境。输入一个请求后，它会在目前工作目录中使用 shell、文件与编辑工具。Ctrl+C 会中断正在运行的 turn；空闲时按两次 Ctrl+C（或 Ctrl+D / `/exit`）可干净结束，并打印恢复提示。
+你会进入[终端界面](ktui.md)，里面是 SWE 生物。输入一个请求后，它会在当前工作目录中使用 shell、文件与编辑工具。按两次 Esc 停止正在运行的这一轮。没有东西在运行时，按两次 Ctrl+C 或输入 `/exit` 离开；ktui 会打印恢复这个会话的命令。`F1` 列出按键。
 
-模式：
+没有终端时，例如脚本或 CI，可以直接给生物一件工作，回答会写到 stdout：
 
-- `cli`：Rich 行内介面（TTY 时默认）
-- `tui`：全萤幕 Textual 应用程式
-- `plain`：纯 stdout/stdin，适合 pipe 或 CI
+```bash
+kt run @kt-biome/creatures/swe --task "summarize the README"
+```
 
 覆盖单次执行的模型：
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
+kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. 恢复
@@ -143,7 +143,7 @@ kt resume                       # 交互式选择器
 kt resume swe_20240101_1234     # 依名称前缀
 ```
 
-agent 会根据储存的设置重建、回放对话、重新注册可恢复的触发器，并还原 scratchpad 与频道历史。完整持久化模型请见[会话](sessions.md)。
+agent 会根据储存的设置重建、回放对话、重新注册可恢复的触发器，并还原记忆与频道历史。完整持久化模型请见[会话](sessions.md)。
 
 ## 7. 搜索会话历史（提示）
 
@@ -180,13 +180,13 @@ kt serve stop
 - **`kt web` 没有提供内容／`/` 回传 404**。 前端尚未建置。执行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 安装时通常已内置建置好的资产。
 - **写入 `~/.kohakuterrarium/` 时出现 `Permission denied`**。 框架会在首次执行时建立该目录。若它已存在但属于其他用户（常见于 `sudo pip install` 之后），请修正权限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 显示 "no model set"**。 你跳过了第 3 步。请执行 `kt model default <name>` 或传入 `--llm <name>`。
-- **Creature 说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
+- **生物说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
 - **不确定模型能不能用**。 `kt doctor` 检查凭证是否存在；`kt doctor --ping` 会用它们发出一次真实请求。
 - **`ModuleNotFoundError: pywebview`**。`pywebview` 是核心 PyPI 依赖的一部分；如果缺少它，请重新安装/升级 `kohakuterrarium`，或改用 `kt web`。
 
 ## 另请参见
 
-- [Creatures 指南](creatures.md)：了解如何继承或自定义 OOTB agent。
+- [生物指南](creatures.md)：了解如何继承或自定义 OOTB agent。
 - [会话](sessions.md)：了解恢复语意与压缩。
 - [服务部署指南](serving.md)：决定该用 `kt web`、`kt app` 还是 `kt serve`。
 - [参考 / CLI](../reference/cli.md)：查看所有指令与旗标。

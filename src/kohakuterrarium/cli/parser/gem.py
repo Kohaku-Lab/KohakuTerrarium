@@ -25,7 +25,10 @@ def add_gem_subparser(subparsers: Any) -> None:
     new.add_argument("name")
     new.add_argument("--for", dest="purpose", help="What it is for, in your words")
     new.add_argument(
-        "--folder", action="append", dest="folders", help="A folder it looks after"
+        "--folder",
+        action="append",
+        dest="folders",
+        help="Pay special attention to this folder; it sees all others too",
     )
     new.add_argument("--model", help="Model preset; default: your default model")
     new.add_argument("--creature", help="Creature it is made from")

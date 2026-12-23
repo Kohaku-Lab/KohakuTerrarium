@@ -1,6 +1,6 @@
 ---
 title: Python API
-summary: kohakuterrarium 的公開介面：errors、Agent、輪次結果、Terrarium 引擎、Creature、工作階段、packages、browser、compose、validate 與 testing。
+summary: kohakuterrarium 的公開介面：errors、Agent、輪次結果、Terrarium 引擎、生物、工作階段、packages、browser、compose、validate 與 testing。
 tags:
   - reference
   - python
@@ -54,7 +54,7 @@ kt.packages       # package install / resolve facade (subpackage)
 
 - `KTError`：所有 KohakuTerrarium 錯誤的基底類別。
 - 設定：
-  - `ConfigError(KTError, ValueError)`：agent / terrarium 設定內容無效。
+  - `ConfigError(KTError, ValueError)`：agent / 生態瓶設定內容無效。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：設定路徑或 `@pkg` 參照找不到。
 - 套件：
   - `PackageError(KTError)`：套件系統錯誤的基底。
@@ -324,7 +324,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `io` 取 `"config"` (每隻生物宣告的輸入都會執行，讀終端機的除外)、
   `"none"` 或 `"headless"`，意義同 `add_creature`。
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
-  terrarium 型的 store。
+  生態瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
   把已儲存的工作階段恢復進這個運行中的引擎；回傳 `graph_id`。儲存的 id 只要
   沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
@@ -443,7 +443,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   日誌；`None` 會串接所有 agent 的事件。
 - `reader.conversation(agent=None) -> list[dict]`：最終的對話
   快照 (OpenAI message dict)。
-- `reader.channel_messages(channel) -> list[dict]`：一條 terrarium
+- `reader.channel_messages(channel) -> list[dict]`：一條生態瓶
   頻道的歷史。
 - `reader.turns(agent=None) -> list[TurnView]`：從事件日誌
   重組出來的 live-branch 輪次。`TurnView`：`index`、`user_text`、

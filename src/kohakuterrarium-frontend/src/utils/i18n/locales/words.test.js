@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { LANGUAGES } from "@/utils/i18n/languages"
 import { loadLocale, messages, sessionMessages } from "@/utils/i18n/locales"
 import english from "virtual:kt-texts/session/en"
+import gemsEnglish from "virtual:kt-texts/gems/en"
 import settingsEnglish from "virtual:kt-texts/settings/en"
 
 const SOURCES = import.meta.glob(["/src/**/*.{vue,js}", "!/src/**/*.test.js"], {
@@ -52,10 +53,9 @@ it("has every text the code asks for", () => {
   expect(missing).toEqual([])
 })
 
-/** The sources that files outside Settings bring along, up to the parts that load its texts. */
-function withoutSettingsTexts() {
-  const inSettings = (path) => path.startsWith("/src/components/settings/")
-  const queue = Object.keys(SOURCES).filter((path) => !inSettings(path))
+/** The sources that files outside `folder` bring along, up to the parts that load its texts, `loader`. */
+function reachedWithout(folder, loader) {
+  const queue = Object.keys(SOURCES).filter((path) => !path.startsWith(folder))
   const seen = new Set(queue)
   for (const path of queue)
     for (const [, target] of SOURCES[path].matchAll(
@@ -65,25 +65,34 @@ function withoutSettingsTexts() {
         ? target.replace("@", "/src")
         : new URL(target, `file://${path}`).pathname
       const file = [base, `${base}.js`, `${base}/index.js`].find((name) => name in SOURCES)
-      if (!file || seen.has(file) || SOURCES[file].includes("i18n/settingsTexts")) continue
+      if (!file || seen.has(file) || SOURCES[file].includes(loader)) continue
       seen.add(file)
       queue.push(file)
     }
   return seen
 }
 
-it("shows the texts of Settings only in parts that load them", () => {
-  const keys = Object.keys(settingsEnglish)
-  expect(keys.length).toBeGreaterThan(100)
-  const early = withoutSettingsTexts()
-  expect(early).toContain("/src/components/settings/audit/AuditCount.vue")
-  expect(early).not.toContain("/src/components/settings/SettingsPage.vue")
-  // Answers to what somebody did in Settings.
-  early.delete("/src/stores/remoteAccess.js")
-  const elsewhere = [...early]
+const usesOf = (keys, paths) =>
+  [...paths]
     .filter((path) => !path.startsWith("/src/utils/i18n/"))
     .flatMap((path) =>
       keys.filter((key) => SOURCES[path].includes(`"${key}"`)).map((key) => `${path}: ${key}`),
     )
-  expect(elsewhere).toEqual([])
+
+it("shows the texts of Settings only in parts that load them", () => {
+  const keys = Object.keys(settingsEnglish)
+  expect(keys.length).toBeGreaterThan(100)
+  const early = reachedWithout("/src/components/settings/", "i18n/settingsTexts")
+  expect(early).toContain("/src/components/settings/audit/AuditCount.vue")
+  expect(early).not.toContain("/src/components/settings/SettingsPage.vue")
+  // Answers to what somebody did in Settings.
+  early.delete("/src/stores/remoteAccess.js")
+  expect(usesOf(keys, early)).toEqual([])
+})
+
+it("shows the texts of Gems only in parts that load them", () => {
+  const early = reachedWithout("/src/features/gems/", "i18n/gemsTexts")
+  expect(early).toContain("/src/features/gems/lazy.js")
+  expect(early).not.toContain("/src/features/gems/page/GemPage.vue")
+  expect(usesOf(Object.keys(gemsEnglish), early)).toEqual([])
 })
