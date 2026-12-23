@@ -10,7 +10,11 @@ import asyncio
 import pytest
 
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
-from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.client import (
+    ClientConnector,
+    RequestAbortedError,
+)
+from kohakuterrarium.laboratory._internal.control import build_register_creature
 from kohakuterrarium.laboratory._internal.envelope import (
     Envelope,
     EnvelopeKind,
@@ -264,68 +268,50 @@ class TestUnsupportedKind:
 
 
 class TestNonHostRouting:
-    async def test_control_to_peer_is_routed_like_send(self):
+    async def test_control_reaches_no_other_client(self):
         host, client = await _start_pair(port=8)
         try:
-            from kohakuterrarium.laboratory._internal.control import (
-                build_register_creature,
-            )
-
             received: list[Envelope] = []
-            client.on_envelope(
-                lambda e: received.append(e) if e.kind is EnvelopeKind.CONTROL else None
-            )
-            # First make w1 a routable creature ref so the host can
-            # resolve a CONTROL addressed to it.
-            await client.send(
-                build_register_creature(from_node="w1", to_node="_host", ref="cr1")
-            )
-            await asyncio.sleep(0.05)
-            # A CONTROL addressed to the creature ref (NOT _host) takes
-            # the route-send path and is delivered to w1.
-            env = Envelope(
-                from_node="w1",
-                to_node="cr1",
-                kind=EnvelopeKind.CONTROL,
-                stream_id=0,
-                seq=0,
-                payload=b"peer-control",
-            )
-            await client.send(env)
+            client.on_envelope(lambda e: received.append(e))
+            for target in ("w1", "cr1"):
+                await client.send(
+                    Envelope(
+                        from_node="w1",
+                        to_node=target,
+                        kind=EnvelopeKind.CONTROL,
+                        stream_id=0,
+                        seq=0,
+                        payload=b"peer-control",
+                    )
+                )
             await asyncio.sleep(0.1)
-            assert [e.payload for e in received] == [b"peer-control"]
+            assert received == []
+            assert "w1" in host.alive_clients()
         finally:
             await client.stop()
             await host.stop()
 
-    async def test_app_to_peer_is_forwarded(self):
+    async def test_app_to_peer_goes_by_node_name(self):
         host, client = await _start_pair(port=9)
-        try:
-            from kohakuterrarium.laboratory._internal.control import (
-                build_register_creature,
-            )
+        host.rights.allow("worker", "app")
+        seen = []
 
-            received: list[Envelope] = []
-            client.on_envelope(
-                lambda e: received.append(e) if e.kind is EnvelopeKind.APP else None
-            )
+        async def app(msg):
+            seen.append(msg.type)
+            return {"by": "w1"}
+
+        client.register_app_extension("app", app)
+        try:
+            ask = dict(namespace="app", timeout=5.0)
             await client.send(
                 build_register_creature(from_node="w1", to_node="_host", ref="cr2")
             )
-            await asyncio.sleep(0.05)
-            # An APP envelope addressed to the creature ref is forwarded
-            # by the host to w1 rather than dispatched to a host handler.
-            env = Envelope(
-                from_node="w1",
-                to_node="cr2",
-                kind=EnvelopeKind.APP,
-                stream_id=0,
-                seq=0,
-                payload=b"forwarded-app",
-            )
-            await client.send(env)
-            await asyncio.sleep(0.1)
-            assert [e.payload for e in received] == [b"forwarded-app"]
+            assert await client.request(to_node="w1", type="named", **ask) == {
+                "by": "w1"
+            }
+            with pytest.raises(RequestAbortedError):
+                await client.request(to_node="cr2", type="by creature", **ask)
+            assert seen == ["named"]
         finally:
             await client.stop()
             await host.stop()
