@@ -1,11 +1,12 @@
 """Built-in bodies for file tool calls, as the web's tool bodies: ``edit`` and ``multi_edit``
 show their change as a diff (+ / − lines with numbers), ``write`` the written file as added
-lines. Any other tool keeps its output box. Built from the call's arguments, so a resumed
-session shows the same diffs. Pictures (an image a reply or a tool produced, an attached one)
+lines, ``send_channel`` and ``group_send`` the message. Any other tool keeps its output box.
+Built from the call's arguments, so a resumed session shows the same diffs. Pictures (an image a reply or a tool produced, an attached one)
 are drawn in half blocks."""
 
 import base64
 import binascii
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from urllib.parse import urlencode
 
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 
+from kohakuterrarium.builtins.ktui.format import one_line, result_summary
 from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     file_reference_path,
@@ -21,6 +23,8 @@ from kohakuterrarium.llm.media.reference import (
 )
 
 DIFF_LINES = 80
+# tools whose result is the message they sent
+SENDS = ("send_channel", "group_send")
 
 
 def tool_body(name: str, args: Any, output: str) -> Component | None:
@@ -63,7 +67,32 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
                 path=_name(path),
                 max_lines=DIFF_LINES // 2,
             )
+        case _ if name in SENDS and args.get("message"):
+            note = _sent(output).get("note")
+            lines = [Text(str(args["message"]))]
+            return Stack(
+                children=lines + ([Text(str(note), tone="muted")] if note else [])
+            )
     return None
+
+
+def tool_summary(name: str, args: Any, output: str) -> str:
+    """What the folded cell of a finished call says; its title names the receiver."""
+    if name in SENDS and isinstance(args, dict) and args.get("message"):
+        message, note = str(args["message"]), _sent(output).get("note")
+        if note:
+            return f"{one_line(message, 40)} · {one_line(str(note), 50)}"
+        return one_line(message, 80)
+    return result_summary(output)
+
+
+def _sent(output: str) -> dict[str, Any]:
+    """The answer of a tool that sends, or nothing when it is no JSON object."""
+    try:
+        answer = json.loads(output)
+    except ValueError:
+        return {}
+    return answer if isinstance(answer, dict) else {}
 
 
 # files larger than this are not read to number a diff

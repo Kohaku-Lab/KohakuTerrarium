@@ -58,8 +58,10 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { creatureOfTab } from "@/features/session/model/sessionModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
 import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
@@ -129,7 +131,9 @@ const earlierStatus = computed(() => {
   const error = first && pageState.value?.loadError
   if (state === "failed" && error) return t("transcript.historyFailed", { error })
   if (state === "failed") return t(first ? "transcript.loadFailed" : "transcript.earlierFailed")
-  return state === "start" ? t("transcript.start") : ""
+  if (state !== "start") return ""
+  const folder = baseName(creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName)?.pwd)
+  return folder ? t("transcript.startIn", { folder }) : t("transcript.start")
 })
 watch(empty, (isEmpty) => isEmpty && viewport.detach())
 // The chat tab rests its floating dock on the composer while the composer sits at the column bottom.

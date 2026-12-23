@@ -11,6 +11,8 @@
 
 import { markRaw } from "vue"
 
+import { OwnStates } from "./ownStates"
+
 export const INLINE_UI_STATE_DEBOUNCE_MS = 400
 
 export function inlineUiKey(turn, branch, block) {
@@ -21,6 +23,13 @@ function isAddress(turn, branch, block) {
   return (
     Number.isInteger(turn) && Number.isInteger(branch) && typeof block === "string" && block !== ""
   )
+}
+
+/** ``patch`` over ``state`` as the server merges it: UI-only state per node path. */
+function mergeState(state, patch) {
+  const merged = { ...state, ...patch }
+  if (state?.__ui && patch?.__ui) merged.__ui = { ...state.__ui, ...patch.__ui }
+  return merged
 }
 
 /** The latest recorded state per block key in a session event list. */
@@ -48,14 +57,9 @@ export const inlineUiActions = {
     if (!tab || !isAddress(turn, branch, block) || !patch || typeof patch !== "object") return
     const key = inlineUiKey(turn, branch, block)
     const states = this.inlineUiStateByTab[tab] || (this.inlineUiStateByTab[tab] = {})
-    states[key] = { ...(states[key] || {}), ...patch }
-    if (!this._inlineUiTimers) this._inlineUiTimers = markRaw(new Map())
-    const timerKey = `${tab}|${key}`
-    const pending = this._inlineUiTimers.get(timerKey)
-    if (pending) clearTimeout(pending.timer)
-    const state = { ...(pending?.state || {}), ...patch }
-    const timer = setTimeout(() => {
-      this._inlineUiTimers.delete(timerKey)
+    states[key] = mergeState(states[key], patch)
+    this._ownInlineUiStates ??= markRaw(new OwnStates(INLINE_UI_STATE_DEBOUNCE_MS, mergeState))
+    this._ownInlineUiStates.change(tab, key, patch, (state) =>
       this._sendWidgetFrame({
         type: "inline_ui_state",
         target: tab,
@@ -63,9 +67,8 @@ export const inlineUiActions = {
         ui_branch: branch,
         block,
         state,
-      })
-    }, INLINE_UI_STATE_DEBOUNCE_MS)
-    this._inlineUiTimers.set(timerKey, { timer, state })
+      }),
+    )
   },
 
   /** Keep edits of a block whose reply has no turn yet. */
@@ -73,7 +76,7 @@ export const inlineUiActions = {
     if (!tab || typeof block !== "string" || !patch || typeof patch !== "object") return
     if (!this._inlineUiHeld) this._inlineUiHeld = markRaw(new Map())
     const key = `${tab}|${block}`
-    this._inlineUiHeld.set(key, { ...(this._inlineUiHeld.get(key) || {}), ...patch })
+    this._inlineUiHeld.set(key, mergeState(this._inlineUiHeld.get(key), patch))
   },
 
   /** Move held edits onto the now-addressable block and send them. */
@@ -89,7 +92,21 @@ export const inlineUiActions = {
   _adoptInlineUiStates(tab, events) {
     const recorded = inlineUiStatesFromEvents(events)
     if (!Object.keys(recorded).length) return
-    this.inlineUiStateByTab[tab] = { ...(this.inlineUiStateByTab[tab] || {}), ...recorded }
+    this.inlineUiStateByTab[tab] = { ...this.inlineUiStateByTab[tab], ...recorded }
+    this._keepOwnInlineUiStates(tab)
+  },
+
+  /** Adopt the state of blocks nothing later is known of, from an older page. */
+  _adoptOlderInlineUiStates(tab, events) {
+    const known = this.inlineUiStateByTab[tab]
+    this.inlineUiStateByTab[tab] = { ...inlineUiStatesFromEvents(events), ...known }
+  },
+
+  /** Lay what this page set over what the history or the server says. */
+  _keepOwnInlineUiStates(tab) {
+    const states = this.inlineUiStateByTab[tab]
+    for (const [key, own] of this._ownInlineUiStates?.of(tab) || [])
+      states[key] = mergeState(states[key], own)
   },
 
   /** ``inline_ui_state`` frame from another client. */
@@ -97,12 +114,14 @@ export const inlineUiActions = {
     if (!source || !isAddress(data?.ui_turn, data?.ui_branch, data?.block)) return
     if (!data.state || typeof data.state !== "object") return
     const states = this.inlineUiStateByTab[source] || (this.inlineUiStateByTab[source] = {})
-    states[inlineUiKey(data.ui_turn, data.ui_branch, data.block)] = { ...data.state }
+    const key = inlineUiKey(data.ui_turn, data.ui_branch, data.block)
+    states[key] = { ...data.state }
+    this._ownInlineUiStates?.settle(source, key)
+    this._keepOwnInlineUiStates(source)
   },
 
   _clearInlineUiTimers() {
-    for (const { timer } of this._inlineUiTimers?.values() || []) clearTimeout(timer)
-    this._inlineUiTimers?.clear()
+    this._ownInlineUiStates?.clear()
     this._inlineUiHeld?.clear()
   },
 }
