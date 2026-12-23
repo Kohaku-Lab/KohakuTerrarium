@@ -202,9 +202,10 @@ function sidebar(locale) {
 }
 
 /** The links beside the name, the same as on the website. */
-function siteNav(build, download, docs) {
+function siteNav(shelf, build, download, docs) {
   return [
-    { text: build, href: "/{locale}#shelf" },
+    { text: shelf, href: "/{locale}#shelf" },
+    { text: build, href: "/{locale}/build" },
     { text: download, href: "/{locale}/download" },
     { text: docs, to: "/docs", current: true },
     { text: "GitHub", href: "https://github.com/Kohaku-Lab/KohakuTerrarium" },
@@ -392,7 +393,7 @@ export default {
       ui: "en",
       site: {
         ...brand,
-        nav: siteNav("What you can build", "Download", "Docs"),
+        nav: siteNav("What you can build", "Build on it", "Download", "Docs"),
         description:
           "A universal framework for building self-driven agent systems. One substrate for creatures, sub-agents, terrariums, tools, triggers, channels, plugins, memory, and I/O.",
         editBaseUrl:
@@ -427,7 +428,7 @@ export default {
       ui: "zh-TW",
       site: {
         ...brand,
-        nav: siteNav("可以養什麼", "下載", "文件"),
+        nav: siteNav("可以養什麼", "自己蓋", "下載", "文件"),
         description:
           "一個通用的代理系統框架。生物、子代理、生態瓶、工具、觸發器、頻道、外掛、記憶、I/O 共用同一套底層機制。",
         editBaseUrl:
@@ -462,7 +463,7 @@ export default {
       ui: "zh-CN",
       site: {
         ...brand,
-        nav: siteNav("可以养什么", "下载", "文档"),
+        nav: siteNav("可以养什么", "自己盖", "下载", "文档"),
         description:
           "一个通用的代理系统框架。智能体、子代理、生态瓶、工具、触发器、频道、插件、记忆、I/O 共用同一套底层机制。",
         editBaseUrl:

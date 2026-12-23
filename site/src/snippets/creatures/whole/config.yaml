@@ -1,0 +1,42 @@
+name: clerk
+base_config: "@kt-biome/creatures/general"
+#: prompt
+system_prompt_file: prompts/system.md
+#: controller
+controller:
+  reasoning_effort: high
+#: tools
+tools:
+  - name: check_stock
+    type: custom
+    module: ./tools/stock.py
+    class: CheckStock
+#: triggers
+triggers:
+  - type: timer
+    prompt: Look for new orders.
+    options: { interval: 3600 }
+#: subagents
+subagents:
+  - name: pricer
+    type: custom
+    description: Compare the prices of other shops
+    system_prompt: Compare prices. Give the source of each.
+    tools: [web_search, web_fetch]
+#: plugins
+plugins:
+  - name: permgate
+#: memory
+compact:
+  threshold: 0.8
+  keep_recent_turns: 5
+#: input
+input:
+  type: custom
+  module: ./io/chat.py
+  class: ShopChat
+#: output
+output:
+  type: custom
+  module: ./io/chat.py
+  class: ShopReply

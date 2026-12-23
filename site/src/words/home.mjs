@@ -147,8 +147,12 @@ export default {
     '用说的代替打字，语音服务自己选。作者 Koishi-Star。',
   ],
   'more.cc': ['Run a creature on your own signed-in Claude Code.', '讓生物用你自己登入的 Claude Code 來思考。', '让生物用你自己登录的 Claude Code 来思考。'],
-  'more.api': ['Python', 'Python', 'Python'],
-  'more.python': ['No config at all: build creatures and teams in Python.', '不寫設定檔，直接用 Python 組生物和團隊。', '不写配置文件，直接用 Python 组生物和团队。'],
+  'more.build': ['[Build on it](/build)', '[自己蓋](/build)', '[自己盖](/build)'],
+  'more.build.p': [
+    'Put creatures into your own program, from Python, over HTTP or in a chat bot. Asking one a question takes {n} lines.',
+    '把生物放進你自己的程式：Python、HTTP，或群組機器人。問牠一件事只要 {n} 行。',
+    '把生物放进你自己的程序：Python、HTTP，或群聊机器人。问它一件事只要 {n} 行。',
+  ],
   'why.h': ['When to choose it, and when not', '什麼時候該選它，什麼時候不必', '什么时候该选它，什么时候不必'],
   'why.yes': ['Choose it when', '適合', '适合'],
   'why.no': ['Stay with what you have when', '不必換', '不必换'],
@@ -218,6 +222,8 @@ export default {
     '[养第一个团队](/docs/tutorials/first-terrarium)',
   ],
   'next.team.p': ['Two creatures and a channel.', '兩隻生物和一個頻道。', '两只生物和一个频道。'],
+  'next.build': ['[Build on it](/build)', '[自己蓋](/build)', '[自己盖](/build)'],
+  'next.build.p': ['The body of a creature, and code for eleven jobs.', '一隻生物的身體，和十一件事的寫法。', '一只生物的身体，和十一件事的写法。'],
   'next.code': [
     '[Source code](https://github.com/Kohaku-Lab/KohakuTerrarium)',
     '[原始碼](https://github.com/Kohaku-Lab/KohakuTerrarium)',

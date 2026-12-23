@@ -1,9 +1,10 @@
+import build from './build.mjs'
 import download from './download.mjs'
 import home from './home.mjs'
 import session from './session.mjs'
 
 const AT = ['en', 'zh-TW', 'zh-CN']
-const all = { ...download, ...home, ...session }
+const all = { ...build, ...download, ...home, ...session }
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 

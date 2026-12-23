@@ -1,0 +1,15 @@
+name: clerk
+base_config: "@kt-biome/creatures/general"
+system_prompt_file: prompts/system.md
+input: { type: none }
+output: { type: none }
+#: mcp
+mcp_servers:
+  - name: stock
+    transport: stdio
+    command: python
+    args: [stock_server.py]
+
+tools:
+  - name: mcp_list
+  - name: mcp_call

@@ -7,6 +7,7 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import family from '../src/data/family.mjs'
+import printed from '../src/data/printed.json' with { type: 'json' }
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
 
@@ -109,8 +110,37 @@ test('the session page has the six moments, with screens in both themes', async 
   }
 })
 
+test('the build page shows each piece of code as it is, how long it is and what it prints', async () => {
+  const text = (html) => html.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
+  const folder = path.join(site, 'src/snippets')
+  const pieces = (await fs.readdir(folder)).filter((name) => /\.(?:py|mjs)$/.test(name))
+  assert.deepEqual(Object.keys(printed.jobs).sort(), [...pieces.map((name) => name.split('.')[0]), 'mcp'].sort())
+  for (const code of LANGUAGES) {
+    const page = await read(`${code}/build.html`)
+    for (const piece of pieces) {
+      const name = piece.split('.')[0]
+      const source = (await fs.readFile(path.join(folder, piece), 'utf8')).replaceAll('\r\n', '\n').trim()
+      const sheet = page.slice(page.indexOf(`id="job-${name}"`)).split('</article>')[0]
+      assert.equal(text(pick(sheet, /<pre class="source"[^>]*>(.*?)<\/pre>/s)), source, name)
+      assert.ok(text(sheet).includes(printed.jobs[name].trim()), name)
+      const lines = source.split('\n').filter((line) => line.trim()).length
+      assert.match(page, new RegExp(`<button type="button" data-job="${name}"[^>]*>[^<]*(?:&[^<]*)*<small>${lines} `), name)
+    }
+    assert.equal(page.split('<article id="job-').length - 1, 11)
+    assert.equal(page.split('<div class="part').length - 1 - page.split('<div class="parts').length + 1, 10)
+  }
+})
+
+test('the front page and the menu lead to the build page', async () => {
+  for (const code of LANGUAGES) {
+    const page = await read(`${code}.html`)
+    assert.ok(pick(page, /<nav class="top-nav"[^>]*>(.*?)<\/nav>/s).includes(`href="/${code}/build"`))
+    assert.ok(page.slice(page.indexOf('class="site front"')).includes(`href="/${code}/build"`))
+  }
+})
+
 test('every page of the site links its own styles', async () => {
-  for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/session.html', '.kc-skin'], ['en/session.html', '.tty'], ['en/download.html', '.ways']]) {
+  for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/session.html', '.kc-skin'], ['en/session.html', '.tty'], ['en/build.html', '.kc-skin'], ['en/build.html', '.atlas'], ['en/download.html', '.ways']]) {
     const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])
     assert.ok((await Promise.all(styles.map(read))).join('').includes(rule), `${name} ${rule}`)
   }

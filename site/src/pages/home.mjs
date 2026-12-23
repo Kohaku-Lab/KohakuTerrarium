@@ -3,7 +3,10 @@ import recordings from '../data/recordings.json' with { type: 'json' }
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { INSTALL, ORDER, command, config, data, escape, foot } from './bits.mjs'
+import { read } from './build/source.mjs'
 
+/** The lines of the shortest Python piece on the build page. */
+const asking = read('ask.py').split('\n').filter((line) => line.trim()).length
 const SCENES = ['work', 'spawn', 'join', 'part', 'leave']
 const KEY = ['idle', 'working', 'waiting', 'fish', 'channel', 'wire', 'jar']
 const ORGANS = ['prompt', 'model', 'tools', 'triggers', 'subagents']
@@ -53,7 +56,7 @@ const birth = (t) => `<section class="birth" aria-labelledby="birth-h"><h2 id="b
 <div id="birth"><div class="writing"><ol>${[1, 2, 3].map((n) => `<li>${t(`birth.${n}`)}</li>`).join('')}</ol></div></div><p class="small">${t('birth.note')}</p></section>`
 
 const more = (t) => `<section class="more" aria-labelledby="more-h"><h2 id="more-h">${t('more.h')}</h2><div><p>${t('more.p')}</p>
-<dl>${PACKAGES.map(([name, address, key]) => `<div><dt><a href="${address}">${name}</a></dt><dd>${t(key)}</dd></div>`).join('')}<div><dt>${t('more.api')}</dt><dd>${t('more.python')}</dd></div></dl></div></section>`
+<dl>${PACKAGES.map(([name, address, key]) => `<div><dt><a href="${address}">${name}</a></dt><dd>${t(key)}</dd></div>`).join('')}<div><dt>${t('more.build')}</dt><dd>${t('more.build.p', { n: asking })}</dd></div></dl></div></section>`
 
 const reasons = (t, numbers) => `<ul>${numbers.map((n) => `<li>${t(`why.${n}`)}</li>`).join('')}</ul>`
 const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">${t('why.h')}</h2><div><h3>${t('why.yes')}</h3>${reasons(t, [1, 2, 3, 4, 5])}</div><div><h3>${t('why.no')}</h3>${reasons(t, [6, 7, 8])}<p>${t('why.more')}</p></div></section>`
@@ -64,7 +67,7 @@ const start = (t, code) => `<section class="start" id="start" aria-labelledby="s
 <div class="order"><div data-for="macos linux"><h4>${t('term.unix')}</h4>${command(INSTALL.unix, t)}</div><div data-for="windows"><h4>${t('term.windows')}</h4>${command(INSTALL.windows, t)}</div></div><p class="small">${t('start.term.more')}</p></section>
 <section class="way" id="start-app"><h3>${t('app.h')}</h3><p>${t('start.app.p')}</p><p class="get"><a class="button main" href="/${code}/download#app">${t('home.app')}</a> <span>${t('start.app.get')}</span></p></section></div><p class="small">${t('start.phone')}</p>${ORDER}</section>`
 
-const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['start', 'creature', 'team', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
+const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
 
 /** The front page in one language: the living graph, what to build, how creatures evolve, and the ways in. */
 export function home({ code }) {
