@@ -187,7 +187,9 @@ def test_slips_and_memory_changes_keep_what_they_are_about():
     log.add("note_changed", note="plan", text="do it", by="creature", action="write")
     log.add("note_changed", note="plan", text=None, by="user", action="delete")
 
-    assert [(r.kind, r.sender, r.name, r.text) for r in log.read()[1:]] == [
+    records = log.read()[1:]
+    assert [r.source for r in records] == ["p", "", ""]
+    assert [(r.kind, r.sender, r.name, r.text) for r in records] == [
         ("slip", "", "r-0001", "you said x"),
         ("memory", "creature", "plan", "do it"),
         ("memory", "user", "plan", ""),

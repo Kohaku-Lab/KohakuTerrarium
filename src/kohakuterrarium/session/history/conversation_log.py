@@ -85,8 +85,9 @@ class ConversationRecord:
     main argument of a tool, or the new text of a memory entry; ``name`` the
     tool, the entry or the key of the slip. ``source`` tells where a user's
     message came in (``chat``, ``cli``, ``mcp``, ``programmatic``), and is
-    ``unknown`` in sessions that did not record it. ``visible`` tells whether the
-    creature still has the event in its context.
+    ``unknown`` in sessions that did not record it; of a slip it is the plugin or
+    part of KT that added it. ``visible`` tells whether the creature still has the
+    event in its context.
     """
 
     event_id: int
@@ -208,8 +209,13 @@ class _Builder:
             case "tool_result" | "subagent_result":
                 self._end_call(row)
             case "slip":
-                text = str(row.get("slip_text") or "")
-                self._put(row, "slip", text=text, name=str(row.get("key") or ""))
+                self._put(
+                    row,
+                    "slip",
+                    text=str(row.get("slip_text") or ""),
+                    name=str(row.get("key") or ""),
+                    source=str(row.get("source") or ""),
+                )
             case "note_changed":
                 self._put(
                     row,
