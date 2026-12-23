@@ -20,7 +20,14 @@ def config_home() -> Path:
 
 
 def runtime_dir() -> Path:
-    """Return the directory containing managed releases and launcher state."""
+    """Return the directory containing managed releases and launcher state.
+
+    A terminal install uses the one it lies in, whoever runs it and with whatever
+    configuration directory.
+    """
+    match Path(os.environ.get("KT_BOOTSTRAP_DIR", "")).parts:
+        case (*above, "runtime", "terminal", "bootstrap"):
+            return Path(*above, "runtime")
     return config_home() / "runtime"
 
 

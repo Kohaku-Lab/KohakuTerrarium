@@ -28,6 +28,9 @@ from kohakuterrarium.utils.interpreter import (
 from kohakuterrarium.utils.process_identity import Match, match
 
 SETTINGS = "client.yaml"
+# Interpreters of Windows without a window; the runtimes of KT bring the first, so that
+# the list of startup apps names it.
+WINDOWLESS = ("KohakuTerrarium worker.exe", "pythonw.exe")
 # What names a worker and its host in an environment: its folder decides instead.
 SETTING_NAMES = (
     "KT_CLIENT_NAME",
@@ -118,6 +121,8 @@ class LoginStart:
 
     def start(self) -> None:
         """Start the worker now, as a login does; it outlives this process."""
+        if self.entries.start(self.name):
+            return
         subprocess.Popen(
             self._command(),
             stdin=subprocess.DEVNULL,
@@ -138,6 +143,7 @@ class LoginStart:
             subprocess.run(kill, capture_output=True, check=False)
         else:
             os.killpg(pid, signal.SIGTERM)
+        (self.files / keeper.PID).unlink(missing_ok=True)
         return True
 
     @property
@@ -177,9 +183,9 @@ def _windowless(command: list[str]) -> list[str]:
     """The same interpreter without a window, where the system has one."""
     program = Path(command[0])
     if program.name.lower() == "python.exe":
-        quiet = program.with_name("pythonw.exe")
-        if quiet.exists():
-            return [str(quiet), *command[1:]]
+        for quiet in map(program.with_name, WINDOWLESS):
+            if quiet.exists():
+                return [str(quiet), *command[1:]]
     return command
 
 
@@ -190,7 +196,7 @@ def _order(home: Path, environment: Mapping[str, str]) -> dict[str, Any]:
         ["KT_CONFIG_DIR"] if is_briefcase_runtime() else ["KT_CONFIG_DIR", "PYTHONPATH"]
     )
     env = {name: environment[name] for name in kept if environment.get(name)}
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         # A login gives programs a much shorter PATH than a terminal has.
         env["PATH"] = environment.get("PATH", "")
     module = "kohakuterrarium"

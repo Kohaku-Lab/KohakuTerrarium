@@ -835,17 +835,17 @@ host、token 与名称也能来自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_
 
 ### `kt service`
 
-在 Linux 上安装与管理 systemd unit，见 [systemd 部署](../guides/deployment-systemd.md)。在 Windows 和 macOS 上，`--client` 管理[登录时启动](../guides/laboratory.md#登录时启动工作节点)的 worker。
+`--client` 管理[登录时启动](../guides/laboratory.md#登录时启动工作节点)的 worker。在 Linux 上加 `sudo` 时，安装与管理整台电脑的 systemd unit，见 [systemd 部署](../guides/deployment-systemd.md)。
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
-必须指定一种角色：`--host`（lab host）、`--client`（worker）或 `--all`（两者在同一个服务）。`--name` 指定 `--client` 的 worker：不给时是 `worker-1`，在 Windows 和 macOS 上 `status` 与 `edit` 则是全部。`install` 另外接受：
+必须指定一种角色：`--host`（lab host）、`--client`（worker）或 `--all`（两者在同一个服务）。`--name` 指定 `--client` 的 worker：不给时是 `worker-1`；对登录时启动的 worker，`status` 与 `edit` 则是全部。`install` 另外接受：
 
 | 旗标 | 默认 | 说明 |
 |---|---|---|
-| `--home-dir` | `/var/lib/kohakuterrarium…`；Windows、macOS：`~/.kohakuterrarium` | 配置目录。对 `--client`：各 worker 目录的上层目录。 |
+| `--home-dir` | `/var/lib/kohakuterrarium…`；登录时启动的 worker：`~/.kohakuterrarium` | 配置目录。对 `--client`：各 worker 目录的上层目录。 |
 | `--host-url` |（无）| `--client`：lab host 的 WebSocket URL。 |
 | `--host-token` | `--host` 会自动生成 | 共享 token。 |
 | `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 地址。 |

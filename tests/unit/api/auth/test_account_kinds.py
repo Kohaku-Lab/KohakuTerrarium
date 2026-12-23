@@ -820,6 +820,7 @@ NO_FOLDER = {
     ("POST", "/api/sessions/restore-state/retry", "path"): "the name of a row",
     ("POST", "/api/sessions/restore-state/dismiss", "path"): "the name of a row",
     ("*", "/wire", "direction"): "not a path",
+    ("POST", "/merge/{b_session_id}", "direction"): "not a path",
     ("GET", "/history/{target}", "shared_paths"): "yes or no",
     ("GET", "/history", "shared_paths"): "yes or no",
     ("GET", "/changes", "root"): "a repository of the creature's folder",

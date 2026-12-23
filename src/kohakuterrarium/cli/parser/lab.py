@@ -128,9 +128,9 @@ def add_service_subparser(subparsers) -> None:
         "service",
         help="Keep the lab host / a lab client running after a restart",
         description=(
-            "Linux: install, uninstall, or inspect systemd units for the "
-            "KohakuTerrarium lab host, lab clients, or the all-in-one setup. "
-            "Windows and macOS: --client, a worker that starts when you log in."
+            "--client: a worker that starts when you log in. "
+            "Linux with sudo: install, uninstall, or inspect systemd units of the "
+            "whole computer for the lab host, lab clients, or the all-in-one setup."
         ),
     )
     service_sub = service.add_subparsers(dest="service_command", required=True)
