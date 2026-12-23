@@ -8,6 +8,7 @@ import pytest
 
 import kohakuterrarium.core.agent.history.messages as agent_messages_module
 
+from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.history.clear_way import AgentClearWayMixin
 from kohakuterrarium.core.agent.history.message_history import (
     replay_with_settled_tools,
@@ -34,7 +35,7 @@ class _FakeConfig:
     name = "alice"
 
 
-class _FakeAgent(AgentClearWayMixin, AgentMessagesMixin):
+class _FakeAgent(AgentClearWayMixin, AgentSlipsMixin, AgentMessagesMixin):
     def __init__(self, store):
         self.config = _FakeConfig()
         self.session_store = store

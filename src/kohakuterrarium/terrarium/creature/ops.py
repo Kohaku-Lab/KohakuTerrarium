@@ -40,7 +40,6 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
 )
 from kohakuterrarium.core.jobs.output import job_output
-from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
@@ -100,49 +99,6 @@ def agent_set_working_dir(agent: Any, new_path: str) -> str:
     if ws is None:
         raise RuntimeError("agent has no workspace helper")
     return ws.set(new_path)
-
-
-# ---------------------------------------------------------------------------
-# Scratchpad
-# ---------------------------------------------------------------------------
-
-
-def agent_scratchpad(agent: Any) -> dict[str, str]:
-    return agent.scratchpad.to_dict()
-
-
-def agent_patch_scratchpad(
-    agent: Any,
-    updates: dict[str, str | None],
-) -> dict[str, str]:
-    pad = agent.scratchpad
-    for key, value in updates.items():
-        if is_reserved_scratchpad_key(key):
-            raise ValueError(f"Reserved scratchpad key: {key}")
-        if value is None:
-            pad.delete(key)
-        else:
-            pad.set(key, value)
-    result = pad.to_dict()
-    # Persist the scratchpad snapshot to the session store immediately.
-    # ``load_scratchpad`` (used by resume) reads the ``{agent}:scratchpad``
-    # state snapshot — and the ``scratchpad_write`` events the observer
-    # records carry no value, so they can't reconstruct it. The turn-end
-    # ``SessionOutput`` save only captures mutations made *before* a turn;
-    # a patch made through this API path (no turn after it) would be lost
-    # on resume without an explicit snapshot here.
-    store = getattr(agent, "session_store", None)
-    if store is not None and hasattr(store, "save_state"):
-        try:
-            store.save_state(agent.config.name, scratchpad=result)
-        except Exception as e:  # pragma: no cover - defensive
-            logger.warning(
-                "scratchpad snapshot persist skipped",
-                agent=getattr(getattr(agent, "config", None), "name", "?"),
-                error=str(e),
-                exc_info=True,
-            )
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1062,9 +1018,7 @@ __all__ = [
     "agent_list_modules",
     "agent_list_plugins",
     "agent_native_tool_inventory",
-    "agent_patch_scratchpad",
     "agent_plugin_inventory",
-    "agent_scratchpad",
     "agent_set_module_options",
     "agent_set_native_tool_options",
     "agent_set_plugin_options",

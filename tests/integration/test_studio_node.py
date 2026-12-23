@@ -195,6 +195,13 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert [item["creature"] for item in free["items"]] == [alice]
     assert await ask("audit.forget", creature_id=alice, tool="bash") is False
 
+    # What it remembers.
+    note = {"creature_id": alice, "name": "tea", "text": "green"}
+    await ask("memory.write", **note, base="")
+    await ask("memory.write", **{**note, "text": "black"}, base="")
+    kept = await ask("memory.read", creature_id=alice)
+    assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+
     # Names and notes.
     await ask("sessions.set_title", name=sid, title="First talk")
     await ask("sessions.set_summary", name=sid, text="They said hello.")

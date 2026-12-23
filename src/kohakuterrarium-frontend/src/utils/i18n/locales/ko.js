@@ -592,7 +592,6 @@ export default {
   "creatures.notInChannel": "이 채널에 없음",
 
   "state.tab.drives": "드라이브",
-  "state.tab.scratchpad": "스크래치패드",
   "state.noDrives": "이 크리처에는 아직 드라이브가 없습니다.",
   "state.noDrivesInGraph": "이 그래프에는 아직 드라이브가 없습니다.",
   "state.drivesUnavailable": "이 노드에서는 Drive 런타임이 활성화되어 있지 않습니다.",
@@ -603,8 +602,6 @@ export default {
   "state.tab.history": "기록",
   "state.tab.compact": "압축",
   "state.loading": "불러오는 중...",
-  "state.scratchpadEmpty": "스크래치패드가 비어 있습니다",
-  "state.scratchpadUnavailable": "스크래치패드는 root 및 크리처 탭에서만 사용할 수 있습니다.",
   "state.searchHistory": "이 세션 검색...",
   "state.searching": "검색 중...",
   "state.noHistoryResults": '"{query}"에 대한 결과가 없습니다',

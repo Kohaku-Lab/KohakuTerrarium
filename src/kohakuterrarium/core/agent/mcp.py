@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.tools.gate import visible_catalog, visible_tool_names
 from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
 from kohakuterrarium.mcp.listing import (
@@ -20,6 +21,26 @@ logger = get_logger(__name__)
 
 _DEFAULT_MCP_CONNECT_TIMEOUT = 20
 MAX_PROMPT_SERVERS = 20
+
+CALL_TOOLS = ("mcp_list", "mcp_call")
+RESOURCE_TOOLS = ("mcp_list_resources", "mcp_read_resource")
+
+
+def register_mcp_tools(agent: Any, names: tuple[str, ...]) -> None:
+    """Give ``agent`` the named meta-tools it lacks.
+
+    One that the config lists stays as it is, and one named in
+    ``disable_provider_tools`` is not added.
+    """
+    unwanted = set(getattr(agent.config, "disable_provider_tools", None) or ())
+    for name in names:
+        if name in unwanted or agent.registry.get_tool(name) is not None:
+            continue
+        tool = get_builtin_tool(name)
+        agent.registry.register_tool(tool)
+        executor = getattr(agent, "executor", None)
+        if executor is not None and agent.registry.get_tool(name) is tool:
+            executor.register_tool(tool)
 
 
 async def init_mcp(agent: Any) -> None:
@@ -70,6 +91,17 @@ async def init_mcp(agent: Any) -> None:
                 server=server_name,
                 error=str(e),
             )
+
+
+def register_tools_for_servers(agent: Any) -> None:
+    """Give ``agent`` the meta-tools that its connected servers can be used with."""
+    manager = getattr(agent, "_mcp_manager", None)
+    servers = manager.list_servers() if manager else []
+    connected = [srv for srv in servers if srv.get("status") == "connected"]
+    if connected:
+        register_mcp_tools(agent, CALL_TOOLS)
+    if any(srv.get("has_resources") for srv in connected):
+        register_mcp_tools(agent, RESOURCE_TOOLS)
 
 
 def _mcp_prompt_section(agent: Any) -> tuple[str, str, list[dict[str, Any]]]:

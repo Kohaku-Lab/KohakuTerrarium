@@ -14,9 +14,6 @@
         <span class="text-xs font-medium text-warm-500 dark:text-warm-400 flex-1">
           {{ activeLabel }}
         </span>
-        <button v-if="activeTab === 'scratchpad'" class="w-6 h-6 flex items-center justify-center rounded text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :title="t('common.refresh')" @click="refreshScratchpad">
-          <div class="i-carbon-renew text-sm" />
-        </button>
       </div>
 
       <div class="flex-1 overflow-y-auto px-3 py-2 text-xs">
@@ -48,27 +45,9 @@
           </div>
         </template>
 
-        <!-- Scratchpad tab -->
-        <template v-else-if="activeTab === 'scratchpad'">
-          <div v-if="loading && !entries.length" class="text-warm-400 py-6 text-center">{{ t("state.loading") }}</div>
-          <div v-else-if="errorMsg" class="text-coral py-4 text-[11px]">
-            {{ errorMsg }}
-          </div>
-          <div v-else-if="entries.length === 0" class="text-warm-400 py-6 text-center">{{ t("state.scratchpadEmpty") }}</div>
-          <div v-else class="flex flex-col gap-2">
-            <div v-for="[key, value] in entries" :key="key" class="flex flex-col gap-0.5 rounded border border-warm-200 dark:border-warm-700 px-2 py-1.5">
-              <div class="flex items-center gap-2">
-                <span class="text-iolite font-mono text-[10px]">{{ key }}</span>
-                <span class="flex-1" />
-                <button class="text-warm-400 hover:text-coral transition-colors" :title="t('state.deleteEntry')" @click="deleteKey(key)">
-                  <div class="i-carbon-close text-[10px]" />
-                </button>
-              </div>
-              <div class="text-warm-600 dark:text-warm-400 font-mono text-[11px] break-all">
-                {{ value }}
-              </div>
-            </div>
-          </div>
+        <!-- Memory tab -->
+        <template v-else-if="activeTab === 'memory'">
+          <CreatureMemory :session="routingId || ''" :creature="terrariumTarget || ''" :revision="chat.memoryRevision" />
         </template>
 
         <!-- History search tab -->
@@ -140,16 +119,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import DriveDetail from "@/components/drives/DriveDetail.vue"
 import DriveEditor from "@/components/drives/DriveEditor.vue"
 import DriveSummaryRow from "@/components/drives/DriveSummaryRow.vue"
+import CreatureMemory from "@/components/memory/CreatureMemory.vue"
 import { useDriveActions } from "@/composables/useDriveActions"
 import { useDrivesLive } from "@/composables/useDrivesLive"
 import { useChatStore } from "@/stores/chat"
 import { useDrivesStore } from "@/stores/drives"
-import { useScratchpadStore } from "@/stores/scratchpad"
 import { driveSettingsAPI } from "@/utils/driveSettingsApi"
 import { useI18n } from "@/utils/i18n"
 import { fireOpenDrives, fireOpenDrivesDrawer } from "@/utils/layoutEvents"
@@ -159,15 +138,14 @@ const props = defineProps({
   instance: { type: Object, default: null },
 })
 
-const scratchpad = useScratchpadStore()
 const chat = useChatStore()
 const { t, statusLabel } = useI18n()
 
 // Drives come first: the commitment a creature is pursuing is the state a
-// user wants to see before its scratchpad.
+// user wants to see before its memory.
 const tabs = computed(() => [
   { id: "drives", label: t("state.tab.drives"), icon: "i-carbon-flow" },
-  { id: "scratchpad", label: t("state.tab.scratchpad"), icon: "i-carbon-notebook" },
+  { id: "memory", label: t("memory.title"), icon: "i-carbon-notebook" },
   { id: "history", label: t("state.tab.history"), icon: "i-carbon-data-base" },
   { id: "compact", label: t("state.tab.compact"), icon: "i-carbon-compare" },
 ])
@@ -176,7 +154,7 @@ const activeTab = ref("drives")
 const activeLabel = computed(() => tabs.value.find((t) => t.id === activeTab.value)?.label || "")
 
 // Unified routing — ``instance.id`` is always the canonical
-// session_id (graph_id). The scratchpad / triggers / env / prompt
+// session_id (graph_id). The memory / triggers / env / prompt
 // endpoints all live under ``/sessions/{sid}/creatures/{target}/...``
 // and accept a creature name or id as ``target``. Solo sessions just
 // have one creature in the roster; the same routing works.
@@ -187,21 +165,10 @@ const terrariumTarget = computed(() => {
   if (creatures.value.length === 0) return null
   // Multi-creature: per-creature panels are scoped to the active tab.
   // Solo: there's only one creature, default to its name so the
-  // scratchpad panel opens automatically without forcing a tab click.
+  // memory panel opens automatically without forcing a tab click.
   if (creatures.value.length > 1) return chat.terrariumTarget
   return chat.terrariumTarget || creatures.value[0].name
 })
-const scratchpadTarget = computed(() => terrariumTarget.value)
-const scratchpadKey = computed(() => {
-  const id = routingId.value
-  if (!id) return null
-  return scratchpadTarget.value ? `${id}:${scratchpadTarget.value}` : id
-})
-// Scratchpad is inspectable whenever we have a session and a target
-// creature to scope to. ``terrariumTarget`` already resolves the
-// active creature for solo sessions (defaults to the only creature
-// in the roster) so there's no need to fork on instance.type here.
-const canInspectScratchpad = computed(() => !!routingId.value && !!scratchpadTarget.value)
 
 // ── Drives ────────────────────────────────────────────────────
 const sessionId = computed(() => props.instance?.graph_id || props.instance?.id || "")
@@ -275,35 +242,6 @@ function openFullPanel() {
   fireOpenDrivesDrawer(detail)
 }
 
-// ── Scratchpad ────────────────────────────────────────────────
-const entries = computed(() => {
-  const id = routingId.value
-  if (!id || !canInspectScratchpad.value) return []
-  return Object.entries(scratchpad.getFor(id, scratchpadTarget.value)).filter(([k]) => k !== "_plan" && !/^__.*__$/.test(k))
-})
-
-const loading = computed(() => {
-  const key = scratchpadKey.value
-  return key ? !!scratchpad.loading[key] : false
-})
-
-const errorMsg = computed(() => {
-  if (!scratchpadTarget.value && (props.instance?.creatures?.length || 0) > 1) {
-    return t("state.scratchpadUnavailable")
-  }
-  const key = scratchpadKey.value
-  return key ? scratchpad.error[key] || "" : ""
-})
-
-function refreshScratchpad() {
-  if (routingId.value && canInspectScratchpad.value) scratchpad.fetch(routingId.value, scratchpadTarget.value)
-}
-
-async function deleteKey(key) {
-  if (!routingId.value || !canInspectScratchpad.value) return
-  await scratchpad.patch(routingId.value, { [key]: null }, scratchpadTarget.value)
-}
-
 // ── History search ─────────────────────────────────────────────
 const memQuery = ref("")
 const memMode = ref("auto")
@@ -352,43 +290,5 @@ const compactions = computed(() => {
   if (!tab) return []
   const msgs = chat.messagesByTab?.[tab] || []
   return msgs.filter((m) => m.role === "compact")
-})
-
-// Fetch on mount and when routingId changes.
-watch(
-  [routingId, scratchpadTarget],
-  ([id]) => {
-    if (id && canInspectScratchpad.value) scratchpad.fetch(id, scratchpadTarget.value)
-  },
-  { immediate: true },
-)
-
-// Auto-refetch scratchpad when processing stops (tool calls that
-// modify scratchpad happen during processing). Also refetch when
-// runningJobs count changes (tool completions).
-watch(
-  () => [chat.processing, Object.keys(chat.runningJobs).length],
-  ([processing, _jobCount], [prevProcessing]) => {
-    // Refetch when processing ends (agent finished a turn) or
-    // when a job completes (job count decreased).
-    if ((!processing && prevProcessing) || routingId.value) {
-      refreshScratchpad()
-    }
-  },
-)
-// Also refetch on new messages arriving.
-watch(
-  () => {
-    const tab = chat.activeTab
-    if (!tab) return 0
-    return chat.messagesByTab?.[tab]?.length || 0
-  },
-  () => {
-    refreshScratchpad()
-  },
-)
-
-onMounted(() => {
-  refreshScratchpad()
 })
 </script>

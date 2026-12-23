@@ -19,6 +19,7 @@ agent/
 ├── restore_hold.py        plugin state while the saved session is not attached yet
 ├── model.py               AgentModelMixin       switch_model, llm_identifier
 ├── observability.py       session-info + observer wiring helpers
+├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP init + prompt wiring
 ├── helpers.py             attach_session_helpers

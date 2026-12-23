@@ -375,6 +375,7 @@ class AgentMessagesMixin:
                 replaces=(source.turn_index, source.branch_id),
             )
             conv.get_messages()[last_user].metadata["event_id"] = event_id
+        opening = self._carry_opening_slips(conv.get_messages())
         if self.session_store is not None and any(
             message.metadata.get("kind") == INBOUND_KIND
             for message in conv.get_messages()
@@ -387,6 +388,8 @@ class AgentMessagesMixin:
                 (source.branch_id, self._branch_id),
                 [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
             )
+        for message in conv.get_messages()[opening + 1 :]:
+            self._carry_slips(message)
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)
         )

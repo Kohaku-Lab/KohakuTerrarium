@@ -59,6 +59,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。 |
 | `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding.{provider,model}`。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的回合輸出自動路由。見 [輸出接線](#輸出接線)。 |
@@ -238,7 +239,7 @@ subagents:
   - worker
 ```
 
-純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會轉發給 `SubAgentConfig.from_dict`：
+純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會轉發給 `SubAgentConfig.from_dict`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
 
 ```yaml
 subagents:

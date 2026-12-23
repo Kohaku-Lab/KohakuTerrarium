@@ -676,6 +676,7 @@ class TestModulesIntegration:
         ]
         assert mgr.disable("tool_visibility") is True
         assert {s.name for s in agent.controller._get_native_tool_schemas()} == {
+            "memory",
             "recorder",
             "skill",
             "visibility_probe",

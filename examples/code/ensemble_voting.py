@@ -53,12 +53,14 @@ async def main(question: str) -> None:
 
     # Factories create fresh experts so calls do not share conversation state.
     analytical = factory(
-        make_expert("analytical", "with logical analysis and examples")
+        make_expert("analytical", "with logical analysis and examples"), io="headless"
     )
     creative = factory(
-        make_expert("creative", "using analogies and vivid explanations")
+        make_expert("creative", "using analogies and vivid explanations"), io="headless"
     )
-    concise = factory(make_expert("concise", "as briefly and precisely as possible"))
+    concise = factory(
+        make_expert("concise", "as briefly and precisely as possible"), io="headless"
+    )
 
     # Parallel outputs are reduced by a deterministic voting transform.
     ensemble = (analytical & creative & concise) >> pick_best >> format_result

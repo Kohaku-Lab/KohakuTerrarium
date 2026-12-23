@@ -10,6 +10,7 @@ from kohakuterrarium.core.conversation.settled_identity import (
     delivered_jobs,
     result_identities,
 )
+from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
 from kohakuterrarium.core.agent.history.message_history import (
     replay_with_settled_tools,
@@ -961,6 +962,24 @@ def test_input_recorded_before_the_checkpoint_is_kept_once(store, answered, held
     asked = [m["content"] for m in prepared["messages"] if m["role"] == "user"]
     assert asked == ["go", "next"]
     assert _calls(prepared["messages"]) == (["b", "c"] if answered else ["b"])
+
+
+def test_a_slip_recorded_after_the_checkpoint_joins_the_saved_message(store):
+    messages = [_user("go", 1)]
+    branch = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
+    store.save_branch_snapshot("alice", messages, branch=branch, watermark=1)
+    events = [
+        _event(1, "user_message", 1, content="go"),
+        _event(2, "slip", 1, slip_id="s1", source="notes", slip_text="a note"),
+        _event(3, "assistant_round_start", 1),
+        _event(4, "text", 1, content="done"),
+    ]
+    prepared = _prepare(store, events, {1: 1})["messages"]
+    assert [(m["role"], m["content"]) for m in prepared] == [
+        ("user", "go"),
+        ("assistant", "done"),
+    ]
+    assert [slip.text for slip in placed_slips(prepared[0]["metadata"])] == ["a note"]
 
 
 @pytest.mark.parametrize("answered", [True, False])

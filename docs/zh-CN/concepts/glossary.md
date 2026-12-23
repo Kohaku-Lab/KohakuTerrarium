@@ -60,15 +60,19 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Session / 会话
 
-每个 Creature的 **私有** 状态：scratchpad、私有频道、TUI 参照、正在跑的 job 的 store。序列化到 `.kohakutr` 文件。一个Creature实例对应一个会话。完整说明：[会话与环境](modules/session-and-environment.md)。
+每个 Creature的 **私有** 状态：记忆、私有频道、TUI 参照、正在跑的 job 的 store。序列化到 `.kohakutr` 文件。一个Creature实例对应一个会话。完整说明：[会话与环境](modules/session-and-environment.md)。
 
 ## Environment / 环境
 
 整个Terrarium**共享** 的状态：共享频道 registry 加上选用的共享 context dict。Creature预设私有、共享需明确 opt-in：它们只看得到自己明确 listen 的共享频道。完整说明：[会话与环境](modules/session-and-environment.md)。
 
-## Scratchpad / 草稿区
+## Memory / 记忆
 
-Creature session 里的 key-value store。跨回合存活；用 `scratchpad` 工具读写。适合当作工作记忆，或合作中的工具之间的汇合点。
+Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消息被摘要之后，笔记会一字不差地跟在摘要后面。你可以在“记忆”面板或用 `/memory` 查看和修改。笔记属于一个会话。完整说明：[历史与压缩](modules/history-and-compaction.md#creature-的记忆)。
+
+## Slip / 纸条
+
+放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记；插件用 `PluginContext.add_slip()` 加入。
 
 ## Plugin / 插件
 

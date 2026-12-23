@@ -32,7 +32,7 @@ export function commandPages(ctx, tabKey) {
     jobs: () => widget("jobs"),
     drives: () => widget("drives"),
     channels: () => widget("channels"),
-    scratchpad: () => widget("scratchpad"),
+    memory: () => widget("scratchpad"),
     plugin: () => widget("plugins"),
     module: () => ctx.openSettings("modules"),
     tool_options: () => ctx.openSettings("modules"),

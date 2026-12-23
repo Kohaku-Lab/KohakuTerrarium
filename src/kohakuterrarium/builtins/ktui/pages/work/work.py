@@ -19,6 +19,7 @@ from kohakuterrarium.builtins.ktui.pages.work.detail import (
 )
 from kohakuterrarium.builtins.ktui.pages.work.goals import GoalDetail, Goals
 from kohakuterrarium.builtins.ktui.pages.work.items import Groups, groups
+from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,9 +38,10 @@ class WorkPage:
         self.shell = shell
         self.drives = drives
         self.goals = Goals(shell)
+        self.memory = Memory(shell)
         self.frame = ListDetail(shell)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
-        # art:<creature>:<number>, or none: while there is nothing
+        # note:<creature>:<name>, art:<creature>:<number>, or none: while there is nothing
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
@@ -156,6 +158,8 @@ class WorkPage:
                 art = entry.view.artifacts
                 if int(job_id) < len(art):
                     return Media(shell, art[int(job_id)], entry.view.media)
+            case "note" if self.memory.find(cid, job_id) is not None:
+                return NoteDetail(shell, self.memory, cid, job_id)
             case "drive":
                 row = self._drive(rest)
                 if row is not None:
@@ -181,8 +185,10 @@ class WorkPage:
         can.add("scroll" if reading else "read")
         if reading and kind == "ask":
             can.add("answer")
-        elif reading and kind == "drive":
+        elif reading and kind in ("drive", "note"):
             can.add("menu")
+        if kind == "note":
+            can.add("edit")
         if entry is not None:
             can.add("chat")
         job = self._job()
@@ -245,6 +251,8 @@ class WorkPage:
                 shell.chrome.open(f"creature:{cid}")
             case "pause" if can & {"pause", "resume"}:
                 self._start(self.goals.act(rest, "pause_resume"))
+            case "edit" if "edit" in can and kind == "note":
+                self._start(self.memory.edit(cid, rest.partition(":")[2]))
             case "edit" if "edit" in can:
                 self._start(self.goals.act(rest, "edit"))
             case "new_goal" if "new_goal" in can:
@@ -265,6 +273,9 @@ class WorkPage:
             self._inside()
         elif "answer" in can:
             shell.interactions.open(shell.interactions.find(rest))
+        elif "menu" in can and kind == "note":
+            cid, _, name = rest.partition(":")
+            self._start(self.memory.menu(cid, name))
         elif "menu" in can:
             self._start(self.goals.menu(rest))
 

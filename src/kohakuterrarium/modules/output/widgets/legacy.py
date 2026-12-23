@@ -11,7 +11,12 @@ import secrets
 import time
 from typing import Any
 
-from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent, UIReply
+from kohakuterrarium.modules.output.event import (
+    ACTION_TIMEOUT,
+    NobodyAnsweredError,
+    OutputEvent,
+    UIReply,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
@@ -35,6 +40,11 @@ def legacy_fallback(kind: str, payload: dict[str, Any]) -> str:
         if isinstance(value, str) and value:
             return value
     return kind
+
+
+def nobody_answered(question: str) -> str:
+    """What a model or a caller is told about a question that nobody could answer."""
+    return f"nobody was here to answer: {question}"
 
 
 def legacy_event_from_widget(event: OutputEvent) -> OutputEvent | None:
@@ -166,8 +176,14 @@ class LegacyWidgetsMixin:
         future: asyncio.Future[UIReply] = asyncio.get_running_loop().create_future()
         self.closed_interactions.pop(event.id, None)
         self.pending_replies[event.id] = future
+        question = legacy_fallback(event.type, event.payload)
         try:
             await self._router.emit(event)
+            if not self._router.attended:
+                logger.warning(
+                    "Waiting for an answer, but nobody is here to give one",
+                    question=question,
+                )
             with waiting_for_person(self._router.attended):
                 return await asyncio.wait_for(future, timeout=effective_timeout)
         except asyncio.TimeoutError:
@@ -178,6 +194,11 @@ class LegacyWidgetsMixin:
                 values={},
                 timestamp=time.time(),
             )
+        except asyncio.CancelledError as e:
+            self.close_legacy(event.id, "cancelled")
+            if self._router.attended:
+                raise
+            raise NobodyAnsweredError(nobody_answered(question)) from e
         except BaseException:
             self.close_legacy(event.id, "cancelled")
             raise

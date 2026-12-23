@@ -69,13 +69,14 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
+| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. |
 | `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
 | `framework_hint_overrides` | dict[str,str] | `{}` | no | Creature-level override map for built-in framework-hint prose blocks. |
-| `disable_provider_tools` | list[str] | `[]` | no | Opt out of provider-native tools auto-injected by the active backend. |
+| `disable_provider_tools` | list[str] | `[]` | no | Leave out tools a creature gets by itself: the provider-native ones of the active backend and the MCP meta-tools. |
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `sanitize_orphan_tool_calls` | bool | `true` | no | Drop orphan tool-call/tool-result fragments before sending history to the provider. |
 | `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
@@ -489,7 +490,8 @@ subagents:
 ```
 
 YAML-only inline config: use `type: custom` without `module`/`config`; unknown
-entry fields are forwarded into `SubAgentConfig.from_dict`:
+entry fields are forwarded into `SubAgentConfig.from_dict`. An entry with its own
+prompt, module or tools but no `type: custom` is a `ConfigError` in strict mode:
 
 ```yaml
 subagents:

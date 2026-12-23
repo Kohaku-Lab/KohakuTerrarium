@@ -24,7 +24,8 @@ stay at the top level.
 | `media/`                     | `image_gen`, `video_gen`, `grok_image_gen`, `canvas_image`, `canvas_preview`                                      |
 | `app/`                       | `show_app` plus the app `documents` and `hosts` helpers                                                           |
 | `python.py`                  | `python`: subprocess python execution                                                                             |
-| `scratchpad_tool.py`         | `scratchpad`: session-scoped key-value working memory                                                             |
+| `memory.py`                  | `memory`: named notes that return word for word after compaction                                                  |
+| `scratchpad_tool.py`         | `scratchpad`: the former form of `memory`, for configs that list it                                               |
 | `ask_user.py`                | `ask_user`: request human input mid-execution                                                                     |
 | `send_message.py`            | `send_message`: send to a named channel                                                                           |
 | `info.py`                    | `info`: load full documentation for a tool or sub-agent on demand                                                 |
@@ -44,7 +45,7 @@ names a builtin tool. Imports:
 
 - `kohakuterrarium.builtins.tool_catalog` (`register_builtin`)
 - `kohakuterrarium.modules.tool.base` (`BaseTool`, `ToolResult`, `ToolContext`, `ExecutionMode`)
-- `kohakuterrarium.core.channel` / `core.session` (channel + scratchpad tools)
+- `kohakuterrarium.core.channel` / `core.session` (channel + memory tools)
 - `kohakuterrarium.session.search.index` / `session.store` (`search_history`)
 - `kohakuterrarium.utils.logging`
 

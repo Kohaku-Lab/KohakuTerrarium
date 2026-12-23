@@ -46,7 +46,9 @@ you graph membership plus a streaming chat handle:
 ```python
 from kohakuterrarium import Terrarium
 
-engine, creature = await Terrarium.with_creature("@kt-biome/creatures/swe")
+engine, creature = await Terrarium.with_creature(
+    "@kt-biome/creatures/swe", io="headless"
+)
 try:
     async for chunk in creature.chat("What does this do?"):
         print(chunk, end="")

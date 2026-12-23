@@ -123,6 +123,7 @@ from tests.helpers.two_job_protocol import (
     exercise_two_job_trace,
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
+from tests.helpers.notes_journey import exercise_notes
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -3324,6 +3325,121 @@ class TestCoreIntegration:
             recorded = agent.session_store.get_events("builder")
             assert not [e for e in recorded if "tool_waiting" in e["type"]]
 
+        # A server never ends: every edit behind it is answered, none is lost, and
+        # each of the tools gets past the lock when the creature asks for it.
+        notebook = {
+            "cells": [
+                {
+                    "cell_type": "code",
+                    "id": "c1",
+                    "metadata": {},
+                    "source": "old",
+                    "outputs": [],
+                    "execution_count": None,
+                }
+            ],
+            "metadata": {},
+            "nbformat": 4,
+            "nbformat_minor": 5,
+        }
+        workspace = tmp_path / "server"
+        workspace.mkdir()
+        for name in ("a.txt", "b.txt"):
+            (workspace / name).write_text("old", encoding="utf-8")
+        (workspace / "n.ipynb").write_text(json.dumps(notebook), encoding="utf-8")
+        change = {"old": "old", "new": "new"}
+        edits = [
+            ("edit", {"path": "a.txt", **change}),
+            ("multi_edit", {"path": "b.txt", "edits": [change]}),
+            (
+                "notebook_edit",
+                {"path": "n.ipynb", "cell_id": "c1", "new_source": "new"},
+            ),
+            ("write", {"path": "c.txt", "content": "new"}),
+            ("bash", {"command": "echo new > d.txt", "timeout": 20}),
+        ]
+
+        def calls(prefix, **more):
+            return [
+                NativeToolCall(f"{prefix}_{name}", name, json.dumps({**args, **more}))
+                for name, args in edits
+            ]
+
+        def contents():
+            return {
+                path.name: path.read_text(encoding="utf-8").strip()
+                for path in workspace.iterdir()
+                if path.suffix == ".txt"
+            }
+
+        serve = {"command": "echo ready; while true; do sleep 0.05; done"}
+        async with Terrarium() as engine:
+            developer = await engine.add_creature(
+                AgentConfig(
+                    name="developer",
+                    system_prompt="plain",
+                    tool_format="native",
+                    tools=[
+                        ToolConfigItem(name="bash", options={"background_after": 0.3}),
+                        *(ToolConfigItem(name=name) for name, _ in edits[:-1]),
+                        ToolConfigItem(name="read"),
+                    ],
+                ),
+                llm=_HistoryReplayLLM(
+                    True,
+                    plan=[
+                        [
+                            NativeToolCall(f"r{i}", "read", json.dumps({"path": name}))
+                            for i, name in enumerate(("a.txt", "b.txt", "n.ipynb"))
+                        ],
+                        [NativeToolCall("serve", "bash", json.dumps(serve))],
+                        calls("early"),
+                        calls("again", allow_concurrent=True),
+                        "all changed",
+                    ],
+                ),
+                io="headless",
+                pwd=str(workspace),
+                start=True,
+            )
+            agent = developer.agent
+            agent.executor.lock_wait_seconds = 0.5
+            unchanged = contents()
+            at_the_fourth_request = []
+            chat = agent.llm.chat
+
+            async def watched(messages, **kwargs):
+                if agent.llm.call_count == 3:
+                    at_the_fourth_request.append(contents())
+                async for chunk in chat(messages, **kwargs):
+                    yield chunk
+
+            monkeypatch.setattr(agent.llm, "chat", watched)
+            turn = await developer.run("change them", timeout=60)
+            assert turn.text == "all changed"
+            (server,) = agent._active_handles
+            answers = {
+                m["tool_call_id"]: m["content"]
+                for m in agent.controller.conversation.to_messages()
+                if m.get("tool_call_id")
+            }
+            for name, _ in edits:
+                early = answers[f"early_{name}"]
+                assert "Not started." in early and f"job {server} (bash:" in early
+                assert "allow_concurrent=true" in early
+                assert "Not started." not in answers[f"again_{name}"]
+            assert at_the_fourth_request == [unchanged]
+            assert contents() == dict.fromkeys(
+                ("a.txt", "b.txt", "c.txt", "d.txt"), "new"
+            )
+            changed = json.loads((workspace / "n.ipynb").read_text(encoding="utf-8"))
+            assert "".join(changed["cells"][0]["source"]) == "new"
+            # The server still runs and still holds the lock until it is stopped.
+            assert agent.executor.get_status(server).is_running
+            assert await agent.executor.cancel(server)
+            await agent.executor.wait_for(server, timeout=15)
+            assert not agent.executor._serial_lock.locked()
+
         # Bounded stop: a cooperative cleanup that never finishes returns at
         # the deadline, reports honestly, and cannot write history late.
         hang_tool = _BlockingTool("hang")
@@ -4079,6 +4195,7 @@ class TestCoreIntegration:
             assert kept[-2:] == ["channel turn reply", "after channel reply"]
 
         for mode in ("native", "bracket"):
+            await exercise_notes(tmp_path / "notes", mode)
             folder = tmp_path / mode
             folder.mkdir()
             config = folder / "config.yaml"

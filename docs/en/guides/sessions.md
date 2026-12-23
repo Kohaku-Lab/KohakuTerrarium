@@ -11,7 +11,7 @@ tags:
 
 For readers persisting, resuming, or archiving agent runs.
 
-A session records a run's conversation, events, sub-agent conversations, channel history, scratchpad, job records, resumable triggers, and config metadata in a `.kohakutr` file. Resume reconstructs a creature from these records; it does not snapshot a running process or roll back external resources.
+A session records a run's conversation, events, sub-agent conversations, channel history, memory, job records, resumable triggers, and config metadata in a `.kohakutr` file. Resume reconstructs a creature from these records; it does not snapshot a running process or roll back external resources.
 
 Concept primer: [history and compaction](../concepts/modules/history-and-compaction.md), [session and environment](../concepts/modules/session-and-environment.md).
 
@@ -22,7 +22,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Table | Purpose |
 |---|---|
 | `meta` | session metadata, config snapshot, terrarium topology |
-| `state` | per-agent scratchpad, turn count, cumulative token usage, resumable triggers |
+| `state` | per-agent memory notes, turn count, cumulative token usage, resumable triggers |
 | `events` | append-only log of every text chunk, tool call, trigger, token usage event |
 | `channels` | channel message history keyed by channel name |
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
@@ -201,7 +201,7 @@ On each turn KohakuTerrarium records:
 - **Conversation snapshots**: raw message dicts via msgpack. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
 - **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
-- **Scratchpad and channel messages**: per-agent and per-channel.
+- **Memory and channel messages**: per-agent and per-channel.
 - **Job records**: outputs of long-running tools and sub-agents.
 - **Resumable triggers**: any `BaseTrigger` subclass with `resumable: True` serializes to `state` and restores on resume.
 - **Config snapshot**: the fully-resolved config at run time, so resume can rebuild the agent even if the on-disk config changed.
@@ -309,7 +309,7 @@ What resume does:
 1. Reads the config snapshot from `meta`.
 2. Reloads the current on-disk config (so prompt/tool changes you made since take effect).
 3. Merges: config snapshot provides the session identity; current config provides the running logic.
-4. Rebuilds the agent, attaches the same `SessionStore`, reinjects the conversation snapshot, replays scratchpad/channel/trigger state.
+4. Rebuilds the agent, attaches the same `SessionStore`, reinjects the conversation snapshot, replays memory/channel/trigger state.
 5. Starts the controller fresh; previous events are in context.
 
 This means small config drift is fine (swapping an LLM, changing a prompt). Structural drift (renaming the creature, removing a tool it was actively using) can cause replay errors; pin a session to its original config if you need perfect fidelity.
@@ -510,7 +510,7 @@ every store the engine minted, so files no longer get stuck at
 
 ### Resuming
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`:
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
   build a fresh engine and adopt the saved session.
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`:
   resume into a running engine; returns the new `graph_id`.

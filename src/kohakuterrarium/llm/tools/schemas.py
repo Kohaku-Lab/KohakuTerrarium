@@ -18,8 +18,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "timeout": {
                 "type": "number",
                 "description": (
-                    "End the command after this many seconds, lock waiting included "
-                    "(0 = never). Unset, it moves to the background after 60 s."
+                    "End the command after it ran this many seconds (0 = never). "
+                    "Unset, it moves to the background after 60 s."
                 ),
             },
             "allow_concurrent": {
@@ -281,6 +281,26 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "description": "Follow .gitignore rules (default true)",
             },
         },
+    },
+    "memory": {
+        "type": "object",
+        "properties": {
+            "action": {
+                "type": "string",
+                "enum": ["write", "edit", "read", "delete"],
+                "description": "read without a name lists the notes",
+            },
+            "name": {"type": "string", "description": "Short name, such as plan"},
+            "content": {
+                "type": "string",
+                "description": "Whole text (write), or what replaces old (edit)",
+            },
+            "old": {
+                "type": "string",
+                "description": "Exact text to replace, found once (edit)",
+            },
+        },
+        "required": ["action"],
     },
     "scratchpad": {
         "type": "object",
