@@ -335,6 +335,12 @@ def _seen(app: App) -> str:
     return "\n".join(app.history())
 
 
+def _words(app: App, words: tuple[str, ...]) -> list[str]:
+    """Those of ``words`` that one reading of the screen shows."""
+    screen = "\n".join(app.screen())
+    return [word for word in words if word in screen]
+
+
 def _page(app: App) -> list:
     """The rows above the notices, which come and go by themselves."""
     return app.screen_cells()[:20]
@@ -961,13 +967,11 @@ class TestKtuiWorkflow:
                 "the settings picker",
             )
             await _type(app, "Browse provider models")
+            asked = ("choose provider", "deepseek", "opencode-go", "qwen")
             await _until(
-                lambda: "choose provider" in "\n".join(app.screen()),
+                lambda: _words(app, asked) == list(asked),
                 "the provider catalog picker",
             )
-            screen = "\n".join(app.screen())
-            for provider in ("deepseek", "opencode-go", "qwen"):
-                assert provider in screen, screen
             app.inject({"key": "esc"})
             await _until(
                 lambda: "message solo" in "\n".join(app.screen()),
