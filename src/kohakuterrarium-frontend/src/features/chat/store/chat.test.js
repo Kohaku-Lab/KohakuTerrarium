@@ -7,6 +7,7 @@ import { useInstancesStore } from "@/features/shell/store/instances"
 import { subscribeAttentionEdges } from "@/features/attention/store/attention"
 import { _parseSlashCommand, _replayEvents, useChatStore } from "./chat.js"
 import { workForScope, clearAttentionRegistry } from "@/features/attention/store/attention.js"
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 
 beforeEach(() => {
@@ -521,6 +522,29 @@ describe("chat store — slash commands", () => {
     expect(chat._commandInventoryFetchedAtByTab.kohaku).toBeUndefined()
     expect(chat._commandInventoryGenerationByTab.kohaku).toBe(1)
     commandSpy.mockRestore()
+  })
+
+  it("sends a command without a route of its own as text, with the page's language", async () => {
+    const chat = useChatStore()
+    chat._instanceGraphId = "graph_1"
+    chat.activeTab = "kohaku"
+    chat.messagesByTab = { kohaku: [] }
+    const wsSend = vi.fn()
+    chat._ws = { readyState: WebSocket.OPEN, send: wsSend }
+    useLocaleStore().$patch({ locale: "ja" })
+    const { terrariumAPI } = await vi.importActual("@/platform/api/api")
+    terrariumAPI.hasCommandRoute = () => false
+
+    try {
+      await chat.send([{ type: "text", text: "/status" }])
+      await chat.send([{ type: "text", text: "hello" }])
+    } finally {
+      delete terrariumAPI.hasCommandRoute
+    }
+
+    const [command, message] = wsSend.mock.calls.map(([frame]) => JSON.parse(frame))
+    expect(command).toMatchObject({ type: "input", language: "ja" })
+    expect(message).not.toHaveProperty("language")
   })
 
   it("keeps the newest forced inventory when an older request resolves last", async () => {
