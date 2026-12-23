@@ -515,6 +515,16 @@ Manage the global MCP server catalog
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
+### `kt config spawn`
+
+Show or set how many creatures may live below one that another creature made,
+for the whole KT ([Spawn limits](configuration.md#spawn-limits)). A running KT
+follows a change from its next spawn on.
+
+```
+kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 Manage the [Drive runtime settings](configuration.md#drive-settings-drive-settingsyaml)
@@ -660,6 +670,33 @@ codes are meaningful for scripting (see [Exit codes](#exit-codes)).
 Terminal `propose`/`approve`, `unassign`, and owner transfer are exposed
 through the HTTP API and the interactive `/drives` command rather than
 this top-level automation CLI.
+
+---
+
+## Gems: `kt gem`
+
+A [Gem](../guides/gems.md) is a creature that looks after your whole KT and
+wakes by itself. Gems live in the KT server: every command talks to the running
+one and starts one in the background when there is none.
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`: print what the server answers. `<gem>` is a name or an id.
+
+| Subcommand | Form | Notes |
+|---|---|---|
+| `list` | `list` | All Gems and when each wakes next. The default. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `show` | `show <gem>` | Its state and every setting. |
+| `open` | `open <gem>` | Talk to it in the terminal UI. |
+| `wake` | `wake <gem>` | Wake it now, also out of a rest. |
+| `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
+| `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
+| `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
 
 ---
 

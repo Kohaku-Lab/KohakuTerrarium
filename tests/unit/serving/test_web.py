@@ -84,12 +84,18 @@ async def test_api_lifespan_records_ready_boundary(monkeypatch):
     assert app.state.remote_access.closed
 
 
-@pytest.mark.parametrize("outside, stops", [(False, True), (True, False)])
-def test_an_unused_server_stays_while_other_devices_may_come(
-    monkeypatch, outside, stops
+@pytest.mark.parametrize(
+    "outside, gems, stops",
+    [(False, None, True), (False, False, True), (True, None, False)]
+    + [(False, True, False)],
+)
+def test_an_unused_server_stays_while_other_devices_or_a_gem_may_need_it(
+    monkeypatch, outside, gems, stops
 ):
-    """Devices arrive at a port of their own, so quiet here says nothing about them."""
+    """Devices arrive at a port of their own, and a sleeping Gem wants to wake again."""
     app = SimpleNamespace(state=SimpleNamespace(remote_access=_Switch(outside)))
+    if gems is not None:
+        app.state.gem_keeper = SimpleNamespace(has_gems=lambda: gems)
     server = SimpleNamespace(should_exit=False)
     looks = []
 

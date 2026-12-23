@@ -451,6 +451,15 @@ kt config key delete <provider>
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
+### `kt config spawn`
+
+显示或设置整个 KT 的[生成上限](configuration.md#生成上限)：由其他 Creature 生成的
+Creature，下面可以活着多少 Creature。运行中的 KT 从下一次生成起就按新的值。
+
+```
+kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 经 Studio 设置门面管理 [Drive 运行时设置](configuration.md#drive-设置-drive-settingsyaml)
@@ -579,6 +588,32 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 的指示失败，而不是悄悄覆盖。exit code 对脚本有意义（见
 [Exit code](#exit-code)）。终态 `propose`/`approve`、`unassign` 与所有权
 转移通过 HTTP API 和互动式 `/drives` 命令暴露，而不是这个顶层自动化 CLI。
+
+---
+
+## Gem：`kt gem`
+
+[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的 Creature。Gem 住在 KT server
+里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`：打印 server 的回答。`<gem>` 是名称或 id。
+
+| 子命令 | 形式 | 说明 |
+|---|---|---|
+| `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。`--folder` 可以给多次。 |
+| `show` | `show <gem>` | 状态与所有设置。 |
+| `open` | `open <gem>` | 在终端 UI 里和它说话。 |
+| `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
+| `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
+| `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
+| `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
 
 ---
 

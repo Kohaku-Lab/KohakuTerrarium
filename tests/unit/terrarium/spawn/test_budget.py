@@ -100,7 +100,7 @@ async def test_a_limit_counts_everything_below_and_lies_inside_the_ones_above():
         assert budget.room_below(engine, a) == budget.Room(3, 3, 0)
         assert "3 of 3 creatures below you" in budget.spawn_refusal(engine, a)
         refusal = budget.spawn_refusal(engine, b)
-        assert "3 of 3 creatures below `a`" in refusal
+        assert "`a` has 3 of 3 creatures below it" in refusal
         assert "ask `a` or the user for more and say how many" in refusal
         # The line above is never held up by one that is full.
         assert budget.spawn_refusal(engine, user) == ""
@@ -123,7 +123,7 @@ async def test_the_groups_cap_counts_for_privileged_ones_too():
         user = await _add(engine, "user")
         await _add(engine, "a", "user")
         engine.get_graph(user.graph_id).max_creatures = 2
-        assert "2 of 2 creatures in the group" in budget.spawn_refusal(engine, user)
+        assert "The group has 2 of 2 creatures" in budget.spawn_refusal(engine, user)
 
 
 async def test_a_limit_is_changed_for_one_creature_and_cleared_again():

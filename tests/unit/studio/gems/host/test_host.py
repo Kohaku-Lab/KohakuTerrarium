@@ -1,0 +1,83 @@
+"""``studio/gems/host/host.py``."""
+
+import asyncio
+
+import pytest
+
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+)
+from kohakuterrarium.studio.gems.host.host import GemHost
+from kohakuterrarium.studio.manage.caller import Reach
+
+from tests.helpers.gem_life import HOUR, MONDAY
+
+
+async def test_a_wrong_description_makes_nothing(life, ruby, tmp_path):
+    wrong = [
+        {},
+        {"name": " "},
+        {"name": "x" * 61},
+        {"name": "Opal", "looks_after": ["relative"]},
+        {"name": "Opal", "looks_after": [str(tmp_path / "missing")]},
+        {"name": "Opal", "purpose": 3},
+        {"name": "Opal", "settings": {"rhythm": "off"}},
+    ]
+    for values in wrong:
+        with pytest.raises(InvalidRequestError):
+            await life.host.create(values)
+    with pytest.raises(ConflictError):
+        await life.host.create({"name": "ruby"})
+    with pytest.raises(InvalidRequestError):
+        life.host.change("ruby", {"purpose": "new", "settings": {"slots": ["x"]}})
+    assert ruby.gem.purpose == ""
+    assert life.host.living() == [ruby]
+    assert [p.name for p in ruby.folder.path.parent.iterdir()] == ["ruby"]
+
+
+async def test_two_at_once_with_one_name(life):
+    made = await asyncio.gather(
+        *(life.host.create({"name": "琥珀"}) for _ in range(2)), return_exceptions=True
+    )
+    assert sorted(type(m).__name__ for m in made) == ["ConflictError", "LivingGem"]
+    other = await life.host.create({"name": "翡翠"})
+    assert [g.gem.id for g in life.host.living()] == ["gem", "gem-2"]
+    assert life.host.get("翡翠") is other
+    await life.settled()
+
+
+async def test_a_change_holds_at_once_and_is_stored(life, ruby):
+    life.host.change("Ruby", {"name": "Rubin", "settings": {"slots": ["12:00"]}})
+    assert ruby.next().at == MONDAY + 12 * HOUR
+    assert ruby.folder.load().name == "Rubin"
+    await life.pass_time(2 * 3600)
+    assert "You are Rubin, a Gem" in life.minds.prompts[-1]
+
+
+async def test_one_process_at_a_time_lets_it_live(life, ruby):
+    second = GemHost(
+        life.service, Reach(session_dir=life.folder / "sessions"), life.clock
+    )
+    await second.tend()
+    assert second.living() == []
+    assert [gem.name for gem in second.elsewhere()] == ["Ruby"]
+    with pytest.raises(ConflictError):
+        second.get("ruby")
+    await life.host.stop()
+    await second.tend()
+    assert [g.name for g in second.living()] == ["Ruby"] and not second.elsewhere()
+    await second.stop()
+
+
+async def test_a_broken_file_does_not_stop_the_others(life, ruby):
+    broken = ruby.folder.path.parent / "opal"
+    broken.mkdir()
+    (broken / "gem.json").write_text("{", encoding="utf-8")
+    await life.host.stop()
+    await life.host.start()
+    assert [g.name for g in life.host.living()] == ["Ruby"]
+    with pytest.raises(NotFoundError):
+        life.host.get("opal")
+    assert (broken / "gem.json").read_text(encoding="utf-8") == "{"

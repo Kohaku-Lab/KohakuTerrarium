@@ -1,0 +1,58 @@
+"""Who manages, what they may reach, and what a call gives back."""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Protocol
+
+
+@dataclass(frozen=True)
+class Caller:
+    """The one behind a call; ``home`` is the session it lives in, if any."""
+
+    kind: str
+    id: str
+    name: str
+    home: str = ""
+
+
+@dataclass(frozen=True)
+class Reach:
+    """The sessions and folders of the account a manager works for.
+
+    ``owner`` and ``folder`` hold for sessions it starts: whose they are, and where
+    they work when no folder is named. ``refuses`` knows paths it may not name.
+    """
+
+    session_dir: Path
+    owner: str = ""
+    user_id: int | None = None
+    folder: str = ""
+    refuses: Callable[[str], bool] = lambda path: False
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """The words a tool returns; ``did`` is what the call changed, for a diary."""
+
+    text: str
+    failed: bool = False
+    did: dict[str, Any] | None = field(default=None)
+
+
+class Book(Protocol):
+    """The manager's own side: its list, its user, and what it hears about."""
+
+    def work(self, args: dict[str, Any]) -> Outcome:
+        """Keep its list and its next time."""
+
+    def tell(self, text: str) -> Outcome:
+        """Tell the user a result."""
+
+    def follow(self, session_path: str, *, always: bool) -> None:
+        """Hear from this session: until its next end, or as long as it exists."""
+
+    def unfollow(self, session_path: str) -> None:
+        """Hear nothing more from it; the caller itself has stopped it."""
+
+
+__all__ = ["Book", "Caller", "Outcome", "Reach"]

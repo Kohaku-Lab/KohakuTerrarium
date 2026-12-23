@@ -437,9 +437,9 @@ def _probe_url(host: str, port: int) -> str:
 def _exit_when_idle(
     server: "uvicorn.Server", activity: _Activity, url: str, idle: float
 ) -> None:
-    """Asks ``server`` to stop once, for ``idle`` seconds, it has run no session and nobody
-    has used it (no request, no open socket). A listing it cannot read (refused, needs a
-    token it lacks) counts as busy: then it does not stop by itself."""
+    """Asks ``server`` to stop once, for ``idle`` seconds, it has run no session, no Gem
+    lives in it and nobody has used it (no request, no open socket). A listing it cannot
+    read (refused, needs a token it lacks) counts as busy: then it does not stop."""
     token = os.environ.get("KT_HOST_TOKEN")
     headers = {PROBE_HEADER: "1", **({"X-KT-Host-Token": token} if token else {})}
     quiet_since = time.monotonic()
@@ -465,8 +465,12 @@ def _exit_when_idle(
             sessions = True
         now = time.monotonic()
         # Paired devices arrive at a port of their own, which ``activity`` does not see.
-        outside = activity.app.state.remote_access.is_open
-        if sessions or activity.open or outside:
+        state = activity.app.state
+        outside = state.remote_access.is_open
+        # Set once the app has started, which may be after the first look.
+        keeper = getattr(state, "gem_keeper", None)
+        gems = keeper is not None and keeper.has_gems()
+        if sessions or activity.open or outside or gems:
             quiet_since = now
             continue
         quiet = now - max(quiet_since, activity.last)

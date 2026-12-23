@@ -458,7 +458,8 @@ spawn:
   生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
 
-整個 KT 的值在設定頁的「代理執行」，存在 `~/.kohakuterrarium/spawn.json`：
+整個 KT 的值在設定裡 (網頁的「代理執行」、`kt ui` 的 Spawned creatures)，也可以用
+[`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
 { "first": 16, "ratio": 0.5 }
