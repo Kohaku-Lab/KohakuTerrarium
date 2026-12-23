@@ -12,7 +12,7 @@ vi.mock("@/platform/api/api", () => ({
   terrariumAPI: {
     wireCreature: vi.fn(),
     unwireCreature: vi.fn(),
-    mergeGraphs: vi.fn(),
+    joinByChannel: vi.fn(),
     connect: vi.fn(),
     addChannel: vi.fn(),
     removeChannel: vi.fn(),
@@ -66,12 +66,13 @@ describe("connectionIntent", () => {
 })
 
 describe("graph actions", () => {
-  it("merges sessions before wiring a creature to another session's channel", async () => {
-    terrariumAPI.mergeGraphs.mockResolvedValue({ session_id: "g2", merged: true })
+  it("asks for one creature and one direction on another session's channel", async () => {
+    terrariumAPI.joinByChannel.mockResolvedValue({ session_id: "g2", merged: true })
     const actions = useGraphActions(makeView())
     await actions.connect("listen", channel("x", "g2"), creature("a", "g1"))
-    expect(terrariumAPI.mergeGraphs).toHaveBeenCalledWith("g2", "g1", "x")
-    expect(terrariumAPI.wireCreature).toHaveBeenCalledWith("g2", "a", "x", "listen")
+    const pulled = expect.objectContaining({ id: "a", sessionId: "g1" })
+    expect(terrariumAPI.joinByChannel.mock.calls).toEqual([["g2", "x", pulled, "listen"]])
+    expect(terrariumAPI.wireCreature).not.toHaveBeenCalled()
   })
 
   it("says which machines did not get a posted message", async () => {
@@ -86,7 +87,7 @@ describe("graph actions", () => {
   it("wires within one session without merging", async () => {
     const actions = useGraphActions(makeView())
     await actions.connect("send", creature("a"), channel("x"))
-    expect(terrariumAPI.mergeGraphs).not.toHaveBeenCalled()
+    expect(terrariumAPI.joinByChannel).not.toHaveBeenCalled()
     expect(terrariumAPI.wireCreature).toHaveBeenCalledWith("g1", "a", "x", "send")
   })
 

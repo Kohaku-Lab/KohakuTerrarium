@@ -520,8 +520,12 @@ class TerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """Toggle a single creature's listen / send edge on a channel.
+
+        ``join`` first makes the creature's session part of ``graph_id`` when it is
+        in another one.
 
         Per-side primitive used by cross-node connect — each node
         wires its own creature half of the topology.  Routes by
@@ -1095,7 +1099,12 @@ class LocalTerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
+        if join and enabled:
+            graph_id = await self._engine.join_channel_graph(
+                creature_id, graph_id, channel
+            )
         _wire_creature_on_engine(
             self._engine,
             graph_id,

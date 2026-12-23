@@ -837,6 +837,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["channel"],
                     msg.body["direction"],
                     enabled=bool(msg.body.get("enabled", True)),
+                    join=bool(msg.body.get("join", False)),
                 )
                 return {}
 

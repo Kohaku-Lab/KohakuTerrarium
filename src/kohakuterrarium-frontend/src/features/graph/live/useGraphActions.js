@@ -53,28 +53,23 @@ export function useGraphActions(view) {
     }
   }
 
-  async function ensureSameSession(channel, creature) {
-    if (channel.sessionId === creature.sessionId) return channel.sessionId
-    const merged = await terrariumAPI.mergeGraphs(
-      channel.sessionId,
-      creature.sessionId,
-      channel.name,
-    )
-    return merged?.session_id || channel.sessionId
+  /** Put `creature` on `channel`, which may be in another session, in one direction. */
+  function wireToChannel(creature, channel, direction) {
+    return channel.sessionId === creature.sessionId
+      ? terrariumAPI.wireCreature(channel.sessionId, creature.id, channel.name, direction)
+      : terrariumAPI.joinByChannel(channel.sessionId, channel.name, creature, direction)
   }
 
   function connect(intent, source, target) {
     switch (intent) {
       case "send":
-        return run(t("graph.toast.connectFailed"), async () => {
-          const sid = await ensureSameSession(target.channel, source.creature)
-          return terrariumAPI.wireCreature(sid, source.creature.id, target.channel.name, "send")
-        })
+        return run(t("graph.toast.connectFailed"), () =>
+          wireToChannel(source.creature, target.channel, "send"),
+        )
       case "listen":
-        return run(t("graph.toast.connectFailed"), async () => {
-          const sid = await ensureSameSession(source.channel, target.creature)
-          return terrariumAPI.wireCreature(sid, target.creature.id, source.channel.name, "listen")
-        })
+        return run(t("graph.toast.connectFailed"), () =>
+          wireToChannel(target.creature, source.channel, "listen"),
+        )
       case "wire":
         return run(t("graph.toast.connectFailed"), () =>
           wiringAPI.addOutput(source.creature.sessionId, source.creature.id, {
