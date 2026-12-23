@@ -1,0 +1,91 @@
+"""The one description of setup that every screen draws."""
+
+import platform
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.studio.setup import readiness, start
+from kohakuterrarium.studio.setup.detect import Sources
+from kohakuterrarium.studio.setup.state import SetupState
+from kohakuterrarium.studio.setup.texts import language, message
+
+
+def build(
+    state: SetupState, sources: Sources | None, *, lang: str, here: Path | None
+) -> dict[str, Any]:
+    """Everything a screen shows, as plain data in ``lang``.
+
+    ``sources`` is None until detection ran. Texts carry their key and values
+    next to the finished sentence.
+    """
+    model = readiness.usable_model()
+    creature = start.creature(state)
+    folder = start.start_folder(here)
+    host = platform.node() or "localhost"
+    practice = folder == start.practice_folder()
+    return {
+        "audience": "owner",
+        "language": language(lang),
+        "host_name": host,
+        "needed": readiness.needed(state),
+        "connected": readiness.connected(state),
+        "step": _step(state),
+        "model": model,
+        "searched": sources is not None,
+        "found": [source.view(lang) for source in sources.found] if sources else [],
+        "other": [source.view(lang) for source in sources.other] if sources else [],
+        "start": _start(lang),
+        "defaults": {
+            "creature": creature,
+            "folder": str(folder),
+            "practice": practice,
+            "creature_text": message("default.creature", lang, name=_name(creature)),
+            "folder_text": message(
+                "default.folder.practice" if practice else "default.folder",
+                lang,
+                path=str(folder),
+            ),
+        },
+        "texts": {
+            "title": message("view.title", lang),
+            "intro": message("view.intro", lang),
+            "host": message("view.host", lang, host=host),
+            "found": message("view.found", lang),
+            "other": message("view.other", lang),
+            "ready_title": message("view.ready.title", lang),
+            "ready": message("view.ready.detail", lang, model=model or _name(creature)),
+            "first_message": message("view.first_message", lang),
+        },
+    }
+
+
+def _step(state: SetupState) -> str:
+    if not readiness.connected(state):
+        return "model"
+    if state.lesson:
+        return "tutorial"
+    return "done" if state.first_answer else "ready"
+
+
+def _start(lang: str) -> dict[str, Any]:
+    options = [
+        {
+            "id": name,
+            "title": message(f"start.{name}.title", lang),
+            "detail": message(f"start.{name}.detail", lang),
+        }
+        for name in ("ready", "own")
+    ]
+    return {
+        "title": message("start.title", lang),
+        "options": options,
+        "package": start.STARTER_PACKAGE,
+        "available": start.ready_made_available(),
+    }
+
+
+def _name(creature: str) -> str:
+    return creature.rstrip("/").rsplit("/", 1)[-1]
+
+
+__all__ = ["build"]

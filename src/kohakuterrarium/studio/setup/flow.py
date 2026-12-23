@@ -1,0 +1,71 @@
+"""The actions of setup, shared by the terminal, the web page and the phone."""
+
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.studio.setup import readiness, start, state, view
+from kohakuterrarium.studio.setup.connect.attempt import Attempt
+from kohakuterrarium.studio.setup.connect.request import ConnectRequest
+from kohakuterrarium.studio.setup.detect import Sources, find_sources
+
+
+class SetupFlow:
+    """Shows where setup stands and carries out what the user chose."""
+
+    def __init__(self) -> None:
+        self._sources: Sources | None = None
+
+    def needed(self) -> bool:
+        """Whether setup should open by itself."""
+        return readiness.needed(state.load())
+
+    async def view(
+        self, lang: str = "en", *, here: Path | None = None, search: bool = False
+    ) -> dict[str, Any]:
+        """The current state for a screen; ``search`` looks for sources again."""
+        if search:
+            self._sources = await find_sources()
+        return await asyncio.to_thread(
+            lambda: view.build(state.load(), self._sources, lang=lang, here=here)
+        )
+
+    def connect(self, request: ConnectRequest, lang: str = "en") -> Attempt:
+        """Prepare an attempt; iterate its ``events()`` to run it."""
+        return Attempt(request, lang)
+
+    async def choose_start(self, choice: str) -> str:
+        """Begin with ready-made creatures or with an own one; returns its reference."""
+        prepare = {"ready": start.prepare_ready_made, "own": start.prepare_own}
+        if choice not in prepare:
+            raise InvalidRequestError(f"Unknown start: {choice}")
+        creature = await asyncio.to_thread(prepare[choice])
+        chosen = "" if choice == "ready" else creature
+        await asyncio.to_thread(state.update, creature=chosen)
+        return creature
+
+    def first_answer(self) -> None:
+        """Remember that the first question was answered."""
+        if not state.load().first_answer:
+            state.update(first_answer=True)
+
+    def dismiss(self) -> None:
+        """Leave setup; it does not open by itself again."""
+        state.update(dismissed=True)
+
+    def reopen(self) -> None:
+        """Start over from Settings or ``kt setup``."""
+        state.update(lambda old: replace(old, dismissed=False, lesson=""))
+
+    def withdraw(self, source: str) -> None:
+        """Stop using the login of another application."""
+        try:
+            login_consent.withdraw(source)
+        except ValueError as error:
+            raise InvalidRequestError(str(error)) from error
+
+
+__all__ = ["SetupFlow"]
