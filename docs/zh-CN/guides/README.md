@@ -16,6 +16,9 @@ tags:
 ## 入门
 
 - [快速开始指南](getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
+- [模型与密钥](models-and-keys.md)：连接提供者、存放密钥或登录、选择模型。
+- [改东西前先询问](asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
+- [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
 - [终端命令](terminal-commands.md)：一行命令安装、`kt-ui` 与它的启动画面、关掉终端后仍继续的会话。
 - [终端界面](ktui.md)：ktui 的页面、按键与命令。
 

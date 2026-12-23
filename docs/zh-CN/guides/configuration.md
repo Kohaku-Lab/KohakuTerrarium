@@ -19,6 +19,8 @@ tags:
 
 ## 怎么换 model？
 
+连接提供者、密钥与默认模型见[模型与密钥](models-and-keys.md)。在生物的配置里：
+
 从 `~/.kohakuterrarium/llm_profiles.yaml` 挑一个 preset (或用 `kt config llm add` 新增)：
 
 ```yaml
@@ -221,25 +223,7 @@ disable_provider_tools:
 
 ### 改东西前先询问
 
-新安装的 KohakuTerrarium 里，有人看着的会话会在工具执行命令或改动内容之前先询问：
-`kt run` 的 `--mode cli`、`tui`、`ktui`，网页、桌面应用和 VS Code 扩展。读取、搜索、
-记笔记和队内消息不需要回答。`kt run --task`、使用自己配置的输入输出的生物，以及
-Python API 不会因此询问。
-
-它就是上面所说新会话默认值里的 [`permgate`](../reference/builtin-plugins.md#permgate) 一项，只决定
-一次。已经有保存的会话、或已经设过 `permgate` 默认值的安装保持原样。要调整哪些
-工具不需要询问，请到 **Tools & Plugins**。
-
-设置向导在每个界面都会问一次要不要先询问；脚本里用 `kt setup --approvals ask|free` 回答。
-答案适用于整个 KT：
-
-- **先询问**：对之后开始的会话生效。
-- **永远不再询问**：立刻对所有生物生效，包括正在运行的，以及自己的配置里写了 `permgate`
-  的；正在等回答的调用也会放行。每个问题上都有这个选项，设置里也有按钮。想再被询问，请在
-  设置里选回来，或在某只生物上打开 `permgate`。
-
-启用账号时，普通用户在自己生物的问题上选「永远不再询问」，只对该用户自己的生物有效。答案存在
-配置目录的 `approvals.json`。
+新安装的 KohakuTerrarium 里，有人看着的会话会在改动内容之前先询问。它就是上面所说新会话默认值里的 [`permgate`](../reference/builtin-plugins.md#permgate) 一项。怎么切换、怎么回答，以及哪些工具不需要回答，见[改东西前先询问](asking-before-changes.md)。
 
 ## 怎么加子代理？
 

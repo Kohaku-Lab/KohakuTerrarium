@@ -15,6 +15,15 @@ tags:
 
 概念预习：[什么是 agent](../concepts/foundations/what-is-an-agent.md)、[组合 agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 做一只新生物 | **Studio** → **新增生物** | | `kt setup --start own`，或一个有 `config.yaml` 的文件夹 |
+| 改它的提示词、工具与插件 | **Studio** → 那只生物 | | 文字编辑器；包里的用 `kt edit @<package>/creatures/<name>` |
+| 启动它 | **新会话** → **由配置** | 在会话里 `/spawn <文件夹>` | `kt-ui <文件夹>` |
+| 只改运行中的这一只 | 会话的**设置** | Settings（`alt+5`）的 **This session** 部分 | |
+
 ## 结构
 
 一只生物存在于一个文件夹中：

@@ -15,6 +15,15 @@ A **creature** is a self-contained agent: its own controller, tools, sub-agents,
 
 Concept primer: [what is an agent](../concepts/foundations/what-is-an-agent.md), [composing an agent](../concepts/foundations/composing-an-agent.md), [module index](../concepts/modules/README.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Make a new creature | **Studio** → **New creature** | | `kt setup --start own`, or a folder with a `config.yaml` |
+| Change its prompt, tools and plugins | **Studio** → the creature | | A text editor; `kt edit @<package>/creatures/<name>` for one of a package |
+| Start it | **New session** → **From a config** | `/spawn <folder>` in a session | `kt-ui <folder>` |
+| Change a running one only | The session's **Settings** | Settings (`alt+5`), the part **This session** | |
+
 ## Anatomy
 
 A creature lives in a folder:

@@ -9,11 +9,23 @@ tags:
 
 # 套件
 
-寫給想在專案之間分享生物 (creature)、生態瓶、工具或外掛的讀者。
+這一頁說明怎麼安裝別人做的生物、工具與外掛，以及怎麼做自己的套件。
 
 一個 KohakuTerrarium 套件就是一個帶 `kohaku.yaml` manifest 的目錄。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、程序性 skill、控制器指令、使用者 slash 指令、提示詞片段、framework-hint 覆寫與 LLM preset。`kt install` 會把它放到 `~/.kohakuterrarium/packages/<name>/` 底下，之後就能用 `@<name>/path` 語法參照裡面的任何東西。
 
 概念入門：[邊界](../concepts/boundaries.md)，套件就是框架讓「分享可重用元件」變便宜的方式。
+
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 尋找並安裝 | **資源庫** → **瀏覽** | | `kt marketplace search`、`kt install @<name>` |
+| 從網址或資料夾安裝 | **資源庫** → **從來源安裝** | | `kt install <網址或資料夾>` |
+| 看裝了什麼 | **資源庫** → **已安裝** | Settings（`alt+5`）→ **Packages** | `kt list` |
+| 更新 | **資源庫** → **已安裝** → **更新** | | `kt update <name>`、`kt update --all` |
+| 解除安裝 | **資源庫** → **已安裝** → **解除安裝** | | `kt uninstall <name>` |
+| 修改套件的檔案 | **資源庫** → **已安裝** → **編輯檔案** | | `kt edit @<package>/creatures/<name>` |
+| 加入另一個市集 | **資源庫** → **瀏覽** → **市集來源** | | `kt marketplace add` |
 
 ## 官方套件包：`kt-biome`
 

@@ -15,6 +15,19 @@ tags:
 
 概念入門：[歷史與壓縮](../concepts/modules/history-and-compaction.md)、[工作階段與環境](../concepts/modules/session-and-environment.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 繼續舊的工作階段 | **歷史** → 那個工作階段 → **恢復** | `/resume`，或啟動畫面（`kt-ui`） | `kt resume`、`kt resume --last` |
+| 搜尋說過的話 | **歷史** → 那個工作階段 → **Find** | | `kt search <session> <文字>` |
+| 複製成新的工作階段 | | `/fork` | |
+| 把對話寫成檔案 | **歷史** → 那個工作階段 → **Export** | `/export` | |
+| 刪除 | **歷史** → 那個工作階段 → **刪除** | 啟動畫面 | |
+| 把工作階段放在別的資料夾 | | | `KT_SESSION_DIR`，或這一次加 `--session <檔案>` |
+| 這一次不儲存 | | | `--no-session` |
+| 選擇那一行摘要由誰撰寫 | 設定 → **生物執行** → **工作階段摘要** | | |
+
 ## `.kohakutr` 檔案
 
 `.kohakutr` 是一個 SQLite 資料庫 (透過 KohakuVault)，有九張表：

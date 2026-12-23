@@ -9,7 +9,7 @@ tags:
 
 # 包
 
-写给想在项目之间共享生物 (creature)、生态瓶、工具或插件的读者。
+这一页说明怎么安装别人做的生物、工具与插件，以及怎么做自己的包。
 
 KohakuTerrarium 的包就是一个带 `kohaku.yaml` 清单的目录。它可以包含
 生物、生态瓶、自定义工具、插件、触发器、I/O 模块、过程性技能、
@@ -19,6 +19,18 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 
 概念入门：[边界](../concepts/boundaries.md)。包是框架把“共享可复用
 组件”这件事做便宜的方式。
+
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 寻找并安装 | **资源库** → **浏览** | | `kt marketplace search`、`kt install @<name>` |
+| 从网址或文件夹安装 | **资源库** → **从来源安装** | | `kt install <网址或文件夹>` |
+| 看装了什么 | **资源库** → **已安装** | Settings（`alt+5`）→ **Packages** | `kt list` |
+| 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
+| 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
+| 修改包的文件 | **资源库** → **已安装** → **编辑文件** | | `kt edit @<package>/creatures/<name>` |
+| 加入另一个市集 | **资源库** → **浏览** → **市集来源** | | `kt marketplace add` |
 
 ## 官方包：`kt-biome`
 

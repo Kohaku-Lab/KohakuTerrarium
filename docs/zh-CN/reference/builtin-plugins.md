@@ -357,7 +357,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 交互式用户批准工具调用。Agent 在 output bus 上发出确认事件、等使用
 者回复，再依答案进行或终止。
 实现：`src/kohakuterrarium/builtins/plugins/permgate/plugin.py`。
-新安装会为有人看着的会话打开它；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+新安装会为有人看着的会话打开它；见[改东西前先询问](../guides/asking-before-changes.md)。
 
 ### Options
 
@@ -379,7 +379,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 `truncated` 也为 true。选项为 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Never ask again」）。
 `allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样。
-`never_ask` 让[整个 KT](../guides/configuration.md#改东西前先询问) 不再询问。其他任何结果（拒绝、取消、
+`never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有响应、bus 错误）都会抛 `PluginBlockError`，让 agent
 把它当成普通工具失败处理。
 

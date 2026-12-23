@@ -226,7 +226,7 @@ kt setup --check [--json]
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
 - `--approvals`: `ask` or `free`: whether creatures ask before they change something;
-  see [Asking before changes](../guides/configuration.md#asking-before-changes).
+  see [Asking before changes](../guides/asking-before-changes.md).
 - `--tutorial`: five short lessons in a practice folder (`practice` in the config
   folder): a creature, a question before a change, a channel, background work, and a
   session that is closed and resumed. Without a model it is a demo whose answers were

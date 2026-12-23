@@ -19,6 +19,8 @@ Env-var interpolation works anywhere: `${VAR}` or `${VAR:default}`.
 
 ## How do I switch the model?
 
+Connecting a provider, keys and the default model are on [Models and keys](models-and-keys.md). In a creature's config:
+
 Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt config llm add`):
 
 ```yaml
@@ -337,29 +339,9 @@ explicitly under `tools:`; the explicit entry wins over auto-injection.
 
 ### Asking before changes
 
-On a new install, a session that a person watches asks before a tool runs a
-command or changes something: `kt run` with `--mode cli`, `tui` or `ktui`, the
-web page, the desktop app and the VS Code extension. Reading, searching, notes
-and messages inside the team need no answer. `kt run --task`, a creature that
-uses its configured input and output, and the Python API never ask because of this.
-
-It is the [`permgate`](../reference/builtin-plugins.md#permgate) entry of the
-defaults for new sessions (see above), decided once. An install that already has saved sessions, or its own
-`permgate` default, keeps what it has. Change which tools need no answer under
-**Tools & Plugins**.
-
-Setup asks once whether creatures should ask, on every surface; `kt setup
---approvals ask|free` answers it in a script. The answer applies to the whole KT:
-
-- **Ask** holds for sessions started from then on.
-- **Never ask again** holds for every creature at once, running ones and those whose
-  own config lists `permgate` too, and lets through what is being asked right now. It
-  is also a choice on each question and a button in Settings. To be asked again,
-  choose it in Settings, or switch `permgate` on in a creature.
-
-With accounts on, "Never ask again" on a question of an ordinary user's creature
-applies to that user's creatures only. The answer is stored in `approvals.json` in
-the config directory.
+On a new install, a session that a person watches asks before it changes something. That is the
+[`permgate`](../reference/builtin-plugins.md#permgate) entry of the defaults for new sessions (see above).
+How to switch it, answer it and choose which tools need no answer: [Asking before changes](asking-before-changes.md).
 
 ## How do I add a sub-agent?
 

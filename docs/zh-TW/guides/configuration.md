@@ -19,6 +19,8 @@ tags:
 
 ## 怎麼換 model？
 
+連接提供者、金鑰與預設模型見[模型與金鑰](models-and-keys.md)。在生物的設定裡：
+
 從 `~/.kohakuterrarium/llm_profiles.yaml` 挑一個 preset (或用 `kt config llm add` 新增)：
 
 ```yaml
@@ -221,25 +223,7 @@ disable_provider_tools:
 
 ### 改東西前先詢問
 
-新安裝的 KohakuTerrarium 裡，有人看著的工作階段會在工具執行命令或改動內容之前先詢問：
-`kt run` 的 `--mode cli`、`tui`、`ktui`，網頁、桌面應用程式和 VS Code 擴充功能。讀取、搜尋、
-記筆記和隊內訊息不需要回答。`kt run --task`、使用自己設定的輸入輸出的生物，以及
-Python API 不會因此詢問。
-
-它就是上面所說新工作階段預設值裡的 [`permgate`](../reference/builtin-plugins.md#permgate) 一項，只決定
-一次。已經有儲存的工作階段、或已經設過 `permgate` 預設值的安裝保持原樣。要調整哪些
-工具不需要詢問，請到 **Tools & Plugins**。
-
-設定精靈在每個介面都會問一次要不要先詢問；腳本裡用 `kt setup --approvals ask|free` 回答。
-答案適用於整個 KT：
-
-- **先詢問**：對之後開始的工作階段生效。
-- **永遠不再詢問**：立刻對所有生物生效，包括正在執行的，以及自己的設定裡寫了 `permgate`
-  的；正在等回答的呼叫也會放行。每個問題上都有這個選項，設定裡也有按鈕。想再被詢問，請在
-  設定裡選回來，或在某隻生物上開啟 `permgate`。
-
-啟用帳號時，一般使用者在自己生物的問題上選「永遠不再詢問」，只對該使用者自己的生物有效。答案存在
-設定目錄的 `approvals.json`。
+新安裝的 KohakuTerrarium 裡，有人看著的工作階段會在改動內容之前先詢問。它就是上面所說新工作階段預設值裡的 [`permgate`](../reference/builtin-plugins.md#permgate) 一項。怎麼切換、怎麼回答，以及哪些工具不需要回答，見[改東西前先詢問](asking-before-changes.md)。
 
 ## 怎麼加子代理？
 

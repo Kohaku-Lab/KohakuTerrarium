@@ -16,6 +16,9 @@ tags:
 ## 入門
 
 - [快速開始](getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
+- [模型與金鑰](models-and-keys.md)：連接提供者、存放金鑰或登入、選擇模型。
+- [改東西前先詢問](asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
+- [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
 - [終端機指令](terminal-commands.md)：一行指令安裝、`kt-ui` 與它的啟動畫面、關掉終端機後仍繼續的工作階段。
 - [終端機介面](ktui.md)：ktui 的頁面、按鍵與指令。
 

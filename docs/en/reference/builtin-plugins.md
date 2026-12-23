@@ -483,7 +483,7 @@ confirmation event on the output bus, waits for the user's reply,
 and either proceeds or aborts based on the answer.
 Implementation: `src/kohakuterrarium/builtins/plugins/permgate/plugin.py`.
 New installs turn it on for sessions a person watches; see
-[Asking before changes](../guides/configuration.md#asking-before-changes).
+[Asking before changes](../guides/asking-before-changes.md).
 
 ### Options
 
@@ -508,7 +508,7 @@ at the end of that value, and the payload's own `truncated` is true. The choices
 ("Always allow"), `deny` and `never_ask` ("Never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
 sub-agent of it, after a resume too. `never_ask` ends all questions, in
-[the whole KT](../guides/configuration.md#asking-before-changes). Any other
+[the whole KT](../guides/asking-before-changes.md). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.
 
