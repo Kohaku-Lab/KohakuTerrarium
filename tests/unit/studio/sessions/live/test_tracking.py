@@ -9,6 +9,7 @@ from kohakuterrarium.studio.sessions.live import (
     track,
     untrack_store,
 )
+from kohakuterrarium.studio.sessions.live.tracking import keep, release
 from kohakuterrarium.terrarium import Terrarium
 
 
@@ -76,5 +77,19 @@ def test_mark_live_records_the_hosting_server(tmp_path, monkeypatch):
         row = mark_live(None, "g", store)
         assert row["server"] == "port:8848"
         assert live_sessions().get(store.path)["server"] == "port:8848"
+    finally:
+        store.close(update_status=False)
+
+
+def test_a_session_kept_by_somebody_else_is_not_recorded(tmp_path):
+    (tmp_path / "sessions").mkdir()
+    store = _store(tmp_path, "kept")
+    try:
+        mark_live(None, "g", store)
+        keep(str(store.path))
+        assert live_sessions().rows() == []
+        assert mark_live(None, "g", store) is None
+        release(str(store.path))
+        assert mark_live(None, "g", store) is not None
     finally:
         store.close(update_status=False)

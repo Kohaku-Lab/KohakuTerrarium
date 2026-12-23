@@ -13,6 +13,7 @@ from typing import Any, Protocol
 from kohakuterrarium.laboratory._internal.app.rights import OpenRequest
 from kohakuterrarium.laboratory.profile_record import profile_record
 from kohakuterrarium.session.readonly.models import config_models
+from kohakuterrarium.terrarium.service.limited import unlimited_type
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -62,7 +63,7 @@ def _kind(request: OpenRequest) -> tuple[str, str]:
     """What a request asks for, as :data:`LOGIN_REQUESTS` names it."""
     if request.namespace == "terrarium.node" and isinstance(request.body, dict):
         return request.namespace, str(request.body.get("name") or "")
-    return request.namespace, request.type
+    return request.namespace, unlimited_type(request.type)
 
 
 def _logins_of(selector: str) -> set[str] | None:

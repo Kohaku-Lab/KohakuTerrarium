@@ -671,6 +671,33 @@ this top-level automation CLI.
 
 ---
 
+## Gems: `kt gem`
+
+A [Gem](../guides/gems.md) is a creature that looks after your whole KT and
+wakes by itself. Gems live in the KT server: every command talks to the running
+one and starts one in the background when there is none.
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`: print what the server answers. `<gem>` is a name or an id.
+
+| Subcommand | Form | Notes |
+|---|---|---|
+| `list` | `list` | All Gems and when each wakes next. The default. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `show` | `show <gem>` | Its state and every setting. |
+| `open` | `open <gem>` | Talk to it in the terminal UI. |
+| `wake` | `wake <gem>` | Wake it now, also out of a rest. |
+| `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
+| `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
+| `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
+
+---
+
 ## Web and desktop UI
 
 ### `kt web`

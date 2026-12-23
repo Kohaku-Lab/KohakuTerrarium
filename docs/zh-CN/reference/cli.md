@@ -591,6 +591,32 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
+## Gem：`kt gem`
+
+[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的 Creature。Gem 住在 KT server
+里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`：打印 server 的回答。`<gem>` 是名称或 id。
+
+| 子命令 | 形式 | 说明 |
+|---|---|---|
+| `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。`--folder` 可以给多次。 |
+| `show` | `show <gem>` | 状态与所有设置。 |
+| `open` | `open <gem>` | 在终端 UI 里和它说话。 |
+| `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
+| `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
+| `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
+| `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
+
+---
+
 ## Web 与桌面 UI
 
 ### `kt web`

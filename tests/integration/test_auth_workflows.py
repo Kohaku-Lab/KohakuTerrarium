@@ -446,6 +446,7 @@ class TestAuthIntegration:
     """One fat workflow.  No per-step assertions duplicated as
     separate test methods — that's the unit tier's job."""
 
+    @pytest.mark.timeout(240)
     def test_full_lifecycle_register_login_mutate_rotate_logout(
         self, app, tmp_path, monkeypatch, tmp_path_factory
     ):

@@ -55,3 +55,27 @@ def test_forks_and_splits_keep_the_owner_and_merges_have_all(make, tmp_path):
         merged = merge_session_stores(sources, tmp_path / f"{name}.kohakutr")
         make.keep(merged)
         assert owners_of(merged.load_meta()) == owners
+
+
+def test_what_a_manager_started_stays_with_the_original(make, tmp_path):
+    def mark(manager, *seen):
+        return {"kind": "gem", "id": manager, "call": "", "seen": list(seen)}
+
+    one, two, other, users = make("a"), make("b"), make("c"), make("d")
+    one.meta["started_by"] = mark("ruby", "x")
+    two.meta["started_by"] = mark("ruby", "x", "y")
+    other.meta["started_by"] = mark("opal")
+    make.keep(fork := one.fork(str(tmp_path / "fork.kohakutr"), at_event_id=1))
+    assert "started_by" not in fork.load_meta()
+    (part,) = split_session_store(one, [tmp_path / "part.kohakutr"])
+    make.keep(part)
+    assert "started_by" not in part.load_meta()
+    assert one.load_meta()["started_by"] == mark("ruby", "x")
+    for name, sources, wanted in (
+        ("same", [one, two], mark("ruby", "x", "y")),
+        ("users", [one, users], None),
+        ("others", [one, other], None),
+    ):
+        merged = merge_session_stores(sources, tmp_path / f"{name}.kohakutr")
+        make.keep(merged)
+        assert merged.load_meta().get("started_by") == wanted

@@ -1,0 +1,105 @@
+---
+title: Gems
+summary: Creatures that look after your whole KohakuTerrarium. They wake by themselves, start and check sessions, keep a list, and tell you what came out.
+tags:
+  - guides
+  - gems
+---
+
+# Gems
+
+A Gem is a creature that looks after your whole KohakuTerrarium instead of one
+session. It wakes by itself, looks at what happened, starts sessions for bigger
+work, checks their results, and tells you what is worth knowing. When there is
+nothing to do it does nothing: two or three messages in a whole week are normal.
+
+```bash
+kt gem new Ruby --for "keep my projects tidy" --folder ~/code/project
+kt gem list
+kt gem open Ruby
+```
+
+Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
+stops. When it starts again they go on, and what was due in between becomes one
+wake that says how late it is.
+
+## When a Gem wakes
+
+There is always a next time, at the latest on the following day. The rhythm
+decides the usual times:
+
+| Rhythm | Usual times |
+|---|---|
+| `day` (default) | Morning and evening: it plans its day and closes it. |
+| `patrol` | 09:00, 13:00, 17:00 and 21:00. |
+| `steady` | Morning and evening, and about once an hour while its list has open entries. |
+
+It also wakes when
+
+- a session it started, or chose to watch, ends its turn, fails or asks something;
+- an entry of its list is due, or a time it chose itself;
+- a creature writes to it. Every creature sees the Gems in `group_status` and
+  reaches them with `group_send`;
+- you wake it.
+
+A session you started yourself does not wake it. A wake that fails, for instance
+because the model cannot be reached, is tried again after 5, 30 and 120 minutes
+and then at the usual times.
+
+`kt gem rest Ruby` interrupts its work and that of the sessions it started, and
+lets it sleep until the next morning.
+
+## What it can do
+
+A Gem has five tools for the whole KT: `kt_look` (what runs, what is saved, what
+waits for an answer), `kt_start` (start or continue a session), `kt_send` (write
+to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
+creatures, channels and wires), and `kt_work` (its list and its next time).
+Besides them it has the tools of the creature it is made from.
+
+Nothing in a Gem waits for you. Tool approval is off in its own session and in
+those it starts; if you switch the `permgate` plugin on in one of them, it stays
+on. A question that you do not answer within 30 minutes closes, and the creature
+decides by itself. Approvals asked in your own sessions stay yours: a Gem neither
+sees nor answers them.
+
+Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
+in its prompt, not a lock.
+
+## Settings
+
+`kt gem set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
+`looks_after`, `creature` and `model`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `rhythm` | `day` | See above. |
+| `slots` | those of the rhythm | Usual times, such as `09:00,21:00`. |
+| `timezone` | this computer's | IANA name. |
+| `steady_minutes` | 60 | Pause between two wakes of `steady`. |
+| `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
+| `worker` | a general one | Creature of the sessions it starts without naming one. |
+| `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. |
+| `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
+| `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
+| `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
+| `longest_collect_seconds` | 300 | up to this one. |
+| `merge_minutes` | 15 | Times this close together are one wake. |
+| `retry_minutes` | `5,30,120` | Pauses after failed wakes. |
+| `longest_turn_hours` | 12 | A longer turn is stopped and tried again. |
+| `unopened_results` | 3 | With this many unread results, new ones wait for the evening. |
+| `keep_done_days` | 14 | How long finished entries stay in the list. |
+| `quote_chars` | 600 | How much of a session's answer it reads when it wakes. |
+
+## Where it is kept
+
+A Gem is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
+settings, state), its list, its results and its diary. Its conversation is an
+ordinary session. `kt gem remove` deletes the folder and leaves every session.
+
+With accounts on, every account has its own Gems. A laboratory host has none yet.
+
+## See also
+
+- [`kt gem`](../reference/cli.md#gems-kt-gem)
+- [HTTP API](../reference/http.md#gems)

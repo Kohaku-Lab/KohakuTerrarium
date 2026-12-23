@@ -11,6 +11,7 @@ _BUILTIN_PLUGIN_NAMES = {
     "browser",
     "budget",
     "compact.auto",
+    "gems",
     "goal",
     "permgate",
     "repeat_guard",
