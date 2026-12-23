@@ -7,7 +7,6 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
     TopologyState,
-    _channels_used_by,
     _merge_graphs,
     add_channel,
     add_creature,
@@ -23,6 +22,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     set_listen,
     set_member_group,
     set_send,
+    update_channel,
 )
 
 # ── dataclasses ──────────────────────────────────────────────────
@@ -594,18 +594,88 @@ class TestMergeGraphsCollision:
             _merge_graphs(s, g1, g2)
 
 
-# ── _channels_used_by ────────────────────────────────────────────
+# ── owners, closed channels and the cap ──────────────────────────
 
 
-class TestChannelsUsedBy:
-    def test_union_listen_send(self):
-        listen = {"c1": {"ch1"}, "c2": {"ch2"}}
-        send = {"c1": {"ch3"}}
-        used = _channels_used_by({"c1", "c2"}, listen, send)
-        assert used == {"ch1", "ch2", "ch3"}
+def _line():
+    """top -> mid -> low in one graph, with a channel ``mid`` made."""
+    s = TopologyState()
+    gid = add_creature(s, "top")
+    for child, parent in (("mid", "top"), ("low", "mid")):
+        add_creature(s, child, graph_id=gid)
+        link_parent(s, child, parent)
+    add_channel(s, gid, "work", creator="mid")
+    return s, gid
 
-    def test_no_creatures(self):
-        assert _channels_used_by(set(), {}, {}) == set()
+
+class TestOwnership:
+    def test_a_removed_creature_leaves_its_line_to_its_creator(self):
+        s, gid = _line()
+        delta = remove_creature(s, "mid")
+        assert delta.kind == "nothing"
+        assert s.graphs[gid].parent_links == {"low": "top"}
+        assert s.graphs[gid].channels["work"].creator == "top"
+
+    def test_without_a_creator_above_everything_is_unowned(self):
+        s, gid = _line()
+        set_listen(s, "low", "work", listening=True)
+        remove_creature(s, "top")
+        graph = s.graph_of("mid")
+        assert graph.parent_links == {"low": "mid"}
+        remove_creature(s, "mid")
+        graph = s.graph_of("low")
+        assert graph.parent_links == {}
+        assert graph.channels["work"].creator is None
+
+    def test_closed_follows_direct_unless_told(self):
+        s = TopologyState()
+        gid = add_creature(s, "a")
+        assert add_channel(s, gid, "open").closed is False
+        assert add_channel(s, gid, "inbox", direct=True).closed is True
+        assert add_channel(s, gid, "public", direct=True, closed=False).closed is False
+
+    def test_update_changes_only_what_is_given(self):
+        s, gid = _line()
+        update_channel(s, gid, "work", description="d")
+        update_channel(s, gid, "work", closed=True)
+        info = s.graphs[gid].channels["work"]
+        assert (info.description, info.closed, info.creator) == ("d", True, "mid")
+        with pytest.raises(KeyError):
+            update_channel(s, gid, "none")
+        with pytest.raises(KeyError):
+            update_channel(s, "g-none", "work")
+
+    def test_a_split_keeps_the_cap_and_drops_absent_owners(self):
+        s = TopologyState()
+        gid = add_creature(s, "a")
+        add_creature(s, "b", graph_id=gid)
+        s.graphs[gid].max_creatures = 6
+        add_channel(s, gid, "ab", creator="a")
+        add_channel(s, gid, "b_only", creator="b")
+        set_send(s, "a", "ab", sending=True)
+        set_listen(s, "b", "ab", listening=True)
+        set_listen(s, "b", "b_only", listening=True)
+        delta = disconnect(s, "a", "b", channel="ab")
+        assert delta.kind == "split"
+        sides = [s.graph_of("a"), s.graph_of("b")]
+        assert [g.max_creatures for g in sides] == [6, 6]
+        assert sides[1].channels["b_only"].creator == "b"
+        for g in sides:
+            for info in g.channels.values():
+                assert info.creator is None or info.creator in g.creature_ids
+
+    def test_a_merge_keeps_owners_and_the_larger_cap(self):
+        s, gid = _line()
+        s.graphs[gid].max_creatures = 4
+        other = add_creature(s, "x")
+        add_channel(s, other, "theirs", creator="x", closed=True)
+        s.graphs[other].max_creatures = 9
+        connect(s, "top", "x")
+        graph = s.graph_of("x")
+        assert graph.max_creatures == 9
+        assert graph.channels["theirs"].creator == "x"
+        assert graph.channels["theirs"].closed is True
+        assert graph.channels["work"].creator == "mid"
 
 
 # ── TopologyDelta dataclass ──────────────────────────────────────

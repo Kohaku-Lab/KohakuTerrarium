@@ -289,22 +289,22 @@ class TestAddCreatureBranches:
         finally:
             await t.shutdown()
 
-    async def test_is_privileged_elevation_registers_group_tools(self, monkeypatch):
-        registered = []
-        monkeypatch.setattr(
-            engine_mod,
-            "force_register_privileged_tools",
-            lambda agent: registered.append(agent),
-        )
-        c = _creature("priv")
-        t = Terrarium()
-        try:
-            await t.add_creature(c, is_privileged=True)
-            assert c.is_privileged is True
-            # Privileged creatures get the group_* surface registered.
-            assert registered == [c.agent]
-        finally:
-            await t.shutdown()
+    async def test_a_creature_is_privileged_unless_another_one_spawns_it(self):
+        async with Terrarium() as t:
+            mine = await t.add_creature(_creature("mine"))
+            graph = mine.graph_id
+            spawned = await t.add_creature(
+                _creature("spawned"), graph=graph, parent_creature_id="mine"
+            )
+            member = await t.add_creature(
+                _creature("member"), graph=graph, is_privileged=False
+            )
+            assert [c.is_privileged for c in (mine, spawned, member)] == [
+                True,
+                False,
+                False,
+            ]
+            assert spawned.generations == 2 and member.generations == 2
 
     async def test_joining_a_watched_graph_makes_a_creature_watched(self):
         """A worker added while its team's page is closed still has somebody to ask."""
@@ -339,25 +339,74 @@ class TestAddCreatureBranches:
         finally:
             await t.shutdown()
 
-    async def test_prebuilt_privileged_creature_registers_group_tools(
-        self, monkeypatch
-    ):
-        # Pre-built creature already privileged; add_creature must not
-        # demote it and must still register the privileged tools.
-        registered = []
-        monkeypatch.setattr(
-            engine_mod,
-            "force_register_privileged_tools",
-            lambda agent: registered.append(agent),
-        )
-        c = _creature("born-priv", privileged=True)
-        t = Terrarium()
-        try:
-            await t.add_creature(c, is_privileged=False)
+    async def test_a_prebuilt_privileged_creature_is_not_demoted(self):
+        async with Terrarium() as t:
+            c = await t.add_creature(
+                _creature("born-priv", privileged=True), is_privileged=False
+            )
             assert c.is_privileged is True
-            assert registered == [c.agent]
-        finally:
-            await t.shutdown()
+
+    async def test_a_refused_admission_leaves_no_trace(self):
+        def refuse():
+            raise ValueError("no room")
+
+        async with Terrarium() as t:
+            first = await t.add_creature(_creature("a"))
+            with pytest.raises(ValueError, match="no room"):
+                await t.add_creature(
+                    _creature("b"), graph=first.graph_id, _admit=refuse
+                )
+            assert t.get_graph(first.graph_id).creature_ids == {"a"}
+            # The id is free again.
+            await t.add_creature(_creature("b"), graph=first.graph_id)
+
+    async def test_removal_hands_children_and_channels_over(self):
+        async with Terrarium() as t:
+            top = await t.add_creature(_creature("top"))
+            graph = top.graph_id
+            for name, parent in (("mid", "top"), ("low", "mid"), ("low2", "mid")):
+                await t.add_creature(
+                    _creature(name), graph=graph, parent_creature_id=parent
+                )
+            await t.add_channel(graph, "work", creator="mid")
+            events = t.subscribe()
+            await t.remove_creature("mid")
+            seen = []
+            while len(seen) < 2:
+                event = await asyncio.wait_for(anext(events), 2)
+                if event.kind == EventKind.PARENT_LINK_CHANGED:
+                    seen.append((event.creature_id, event.payload))
+            assert seen == [
+                (name, {"parent": "top", "change": "handed_over"})
+                for name in ("low", "low2")
+            ]
+            assert t.get_graph(graph).channels["work"].creator == "top"
+            assert t.get_creature("low").parent_creature_id == "top"
+
+            await t.remove_creature("top", subtree=True)
+            assert t.list_creatures() == [] and t.list_graphs() == []
+
+    async def test_channel_update_reaches_the_live_channel(self):
+        async with Terrarium() as t:
+            c = await t.add_creature(_creature("a"))
+            await t.add_channel(c.graph_id, "work", "old", creator="a")
+            info = await t.update_channel(
+                c.graph_id, "work", description="new", closed=True
+            )
+            assert (info.description, info.closed, info.creator) == ("new", True, "a")
+            live = t.environment(c.graph_id).shared_channels.get("work")
+            assert live.description == "new"
+            info = await t.update_channel(c.graph_id, "work", closed=False)
+            assert (info.description, info.closed) == ("new", False)
+            with pytest.raises(KeyError):
+                await t.update_channel(c.graph_id, "none", closed=True)
+
+    async def test_channel_of_an_unknown_creature_is_refused(self):
+        async with Terrarium() as t:
+            c = await t.add_creature(_creature("a"))
+            with pytest.raises(KeyError, match="nobody"):
+                await t.add_channel(c.graph_id, "work", creator="nobody")
+            assert t.get_graph(c.graph_id).channels == {}
 
 
 # ── output wiring passthroughs ─────────────────────────────────

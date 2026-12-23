@@ -51,7 +51,7 @@ tags:
 ## 因此你可以做什么
 
 - **规划 / 实现 / 审查**。 一个父Creature配三个子 Agent。父Creature负责协调；每个子 Agent专注在单一阶段。
-- **嵌套 Terrarium**。 子 Agent 可以透过 `group_add_node`（若它是特权节点）把额外的 Creature 生成到图里。底层基础设施不在乎。
+- **嵌套 Terrarium**。 子 Agent 可以透过 `group_add_node` 把额外的 Creature 生成到图里。底层基础设施不在乎。
 - **纵向包在横向里**。 一个Terrarium中的 Creature本身还会使用子 Agent，混合两种多 Agent轴向。
 
 ## 不要被它框住

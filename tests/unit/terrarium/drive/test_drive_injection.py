@@ -145,8 +145,6 @@ async def test_refresh_noop_without_prior_install(tmp_path):
 
 
 async def test_non_privileged_agent_gets_no_group_drive(tmp_path):
-    # A creature without the privileged group tools must NOT receive group_drive
-    # (design §9.3 — it is a privileged-only surface).
     agent = await _agent(tmp_path)
     try:
         rt = _FakeRuntime(EnabledRegistrySnapshot.build([GenericDriveRegistration()]))
@@ -157,16 +155,11 @@ async def test_non_privileged_agent_gets_no_group_drive(tmp_path):
 
 
 async def test_privileged_agent_gets_group_drive(tmp_path):
-    # Once the privileged group tools are registered (add_creature / assign_root),
-    # injection detects privilege and adds group_drive — idempotently.
-    from kohakuterrarium.terrarium.tools.group import force_register_privileged_tools
-
     agent = await _agent(tmp_path)
     try:
         rt = _FakeRuntime(EnabledRegistrySnapshot.build([GenericDriveRegistration()]))
-        force_register_privileged_tools(agent)
-        await install_drive_runtime(agent, rt)
-        await install_drive_runtime(agent, rt)  # idempotent
+        await install_drive_runtime(agent, rt, privileged=True)
+        await install_drive_runtime(agent, rt, privileged=True)  # idempotent
         assert agent.registry.list_tools().count("group_drive") == 1
     finally:
         await agent.stop()

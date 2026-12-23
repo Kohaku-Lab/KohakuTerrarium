@@ -1,5 +1,5 @@
 <template>
-  <div ref="scrollEl" class="h-full overflow-y-auto text-xs" data-test="v2-file-tree" @scroll="onScroll">
+  <div ref="scrollEl" class="h-full overflow-y-auto text-xs" data-test="v2-file-tree" @scroll="onScroll" @contextmenu="onRowMenu($event, top)">
     <div v-if="!tree && treeError" class="px-3 py-4 flex flex-col items-center gap-2 text-center" role="alert">
       <span class="text-coral break-words">{{ t("ws.treeFailed", { error: treeError }) }}</span>
       <button class="text-iolite dark:text-iolite-light hover:underline" @click="refresh">{{ t("ws.retry") }}</button>
@@ -8,7 +8,7 @@
     <div v-else-if="!rows.length" class="px-3 py-4 text-warm-400 text-center">{{ t("ws.empty") }}</div>
     <div v-else :style="{ height: `${rows.length * ROW}px`, position: 'relative' }">
       <div :style="{ transform: `translateY(${range[0] * ROW}px)` }">
-        <button v-for="row in slice" :key="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="dragsOut && row.node.type !== 'directory'" @click="onRow(row.node)" @contextmenu="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
+        <button v-for="row in slice" :key="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="dragsOut && row.node.type !== 'directory'" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
           <template v-if="row.node.type === 'directory'">
             <span class="w-3 shrink-0 text-[10px] text-warm-400" :class="loading.has(row.node.path) ? 'i-carbon-circle-dash animate-spin' : canExpand(row.node) ? (expanded.has(row.node.path) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right') : ''" />
             <span class="shrink-0" :class="expanded.has(row.node.path) ? 'i-carbon-folder-open text-amber' : 'i-carbon-folder text-amber/70'" />
@@ -18,6 +18,8 @@
         </button>
       </div>
     </div>
+    <input ref="pickerEl" type="file" multiple class="hidden" data-test="v2-file-picker" @change="onPicked" @cancel="onPicked" />
+    <p v-if="files.uploading.value" class="kt-v2-panel sticky bottom-0 px-3 py-1.5 truncate text-warm-500" role="status">{{ t("ws.file.uploading", { name: files.uploading.value }) }}</p>
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :title="menu.node.name" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
   </div>
 </template>
@@ -34,13 +36,19 @@ import GraphContextMenu from "@/components/graph/canvas/GraphContextMenu.vue"
 import { canExpand, flattenTree, visibleRange } from "@/components/session-v2/model/workspace/treeRows"
 import { contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { actionMenuItems, runActionMenuId } from "@/ext/actions"
+import { baseName } from "@/components/session-v2/model/workspace/languageOf"
+import { useFileActions } from "@/components/session-v2/workspace/useFileActions"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useEditorStore } from "@/stores/editor"
 import { useHostsStore } from "@/stores/hosts"
 import { fileDragOutSupported, startFileDrag } from "@/utils/hostBridge"
 
 /** The workspace file tree: lazy-expanding directories, only the rows in view rendered; expanded folders persist per root for the page's life. */
-const props = defineProps({ root: { type: String, default: "" } })
+const props = defineProps({
+  root: { type: String, default: "" },
+  // Whether the files can be changed from here.
+  editable: { type: Boolean, default: false },
+})
 const emit = defineEmits(["select"])
 
 const ROW = 24
@@ -85,9 +93,37 @@ function onScroll() {
 
 const menu = ref(null)
 
-// Right-click opens a menu only when extensions contribute file actions.
+const top = computed(() => ({ path: props.root, name: baseName(props.root), type: "directory" }))
+const pickerEl = ref(null)
+let answerPicked = null
+
+function pickFiles() {
+  answerPicked?.([])
+  pickerEl.value.value = ""
+  return new Promise((resolve) => {
+    answerPicked = resolve
+    pickerEl.value.click()
+  })
+}
+
+function onPicked() {
+  answerPicked?.([...pickerEl.value.files])
+  answerPicked = null
+}
+
+const files = useFileActions({
+  pickFiles,
+  changed: (folder) => {
+    if (folder !== props.root) setOpen(folder, true)
+    return refresh()
+  },
+})
+
 function onRowMenu(event, node) {
-  const items = actionMenuItems("file")
+  if (!props.root) return
+  const own = props.editable ? files.menuItems(node, props.root) : []
+  const added = node.path === props.root ? [] : actionMenuItems("file")
+  const items = own.length && added.length ? [...own, { id: "added", divider: true }, ...added] : [...own, ...added]
   if (!items.length) return
   event.preventDefault()
   menu.value = { ...contextMenuAnchor(event), node, items }
@@ -96,7 +132,9 @@ function onRowMenu(event, node) {
 function onMenuPick(id) {
   const node = menu.value?.node
   menu.value = null
-  if (node) runActionMenuId(id, { target: "file", path: node.path, name: node.name, isDirectory: node.type === "directory" })
+  if (!node) return
+  if (files.handles(id)) return files.run(id, node)
+  runActionMenuId(id, { target: "file", path: node.path, name: node.name, isDirectory: node.type === "directory" })
 }
 
 // A file row can be dragged to the desktop only when the tree lists this machine's own files.
@@ -168,5 +206,5 @@ onBeforeUnmount(() => {
   if (frame !== null) cancelAnimationFrame(frame)
 })
 
-defineExpose({ refresh })
+defineExpose({ refresh, openMenu: (event) => onRowMenu(event, top.value) })
 </script>

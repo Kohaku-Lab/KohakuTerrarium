@@ -63,9 +63,6 @@ async def apply_resolved_recipe(
 
     if created_ids is not None:
         created_ids.extend(transaction.created_creature_ids)
-    # The growth prompt reports this cap, so the graph has to carry it.
-    if config.max_creatures:
-        result.max_creatures = config.max_creatures
     return result
 
 
@@ -88,7 +85,7 @@ async def _apply(
     transaction.snapshot_existing_members(graph_id)
     environment = engine._environments[graph_id]
     _channels.register_engine_handle(environment, engine)
-    await _declare_channels(engine, config, graph_id, transaction)
+    await _declare_channels(engine, config, runtime_ids, graph_id, transaction)
 
     root_creature = await _add_members(
         engine,
@@ -105,6 +102,8 @@ async def _apply(
     )
     await _wire_members(engine, config, runtime_ids, root_creature, environment)
 
+    if config.max_creatures:
+        graph_obj.max_creatures = config.max_creatures
     if before_start is not None:
         await before_start(graph_obj)
     if start:
@@ -143,6 +142,7 @@ def _prepare_graph(
 async def _declare_channels(
     engine: "Terrarium",
     config: TerrariumConfig,
+    runtime_ids: dict[str, str],
     graph_id: str,
     transaction: RecipeApplyTransaction,
 ) -> None:
@@ -163,6 +163,7 @@ async def _declare_channels(
                 creature.name,
                 description=_topo.direct_channel_description(creature.name),
                 direct=True,
+                creator=runtime_ids[creature.name],
             )
             transaction.record_channel(graph_id, creature.name)
 
@@ -173,7 +174,7 @@ async def _declare_channels(
         await engine.add_channel(
             graph_id,
             "report_to_root",
-            description="Any creature can report to the root",
+            description="Reports to the privileged creature",
         )
         transaction.record_channel(graph_id, "report_to_root")
 
@@ -213,6 +214,7 @@ async def _add_members(
         await engine.add_creature(
             creature,
             graph=graph_id,
+            is_privileged=creature_config.is_privileged,
             start=False,
             session=False,
             _identity_reserved=True,
@@ -248,6 +250,7 @@ async def _add_members(
     return await engine.add_creature(
         root,
         graph=graph_id,
+        is_privileged=True,
         start=False,
         session=False,
         _identity_reserved=True,

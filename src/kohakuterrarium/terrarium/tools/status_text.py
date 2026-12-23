@@ -17,7 +17,9 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     labels = {c["creature_id"]: _label(c) for c in snapshot["creatures"]}
     role = " (privileged)" if me["is_privileged"] else ""
     name = labels.get(me["creature_id"], me["name"])
-    sections = [f"Group {snapshot['graph_id']}. You are {name}{role}."]
+    sections = [
+        f"Group {snapshot['graph_id']}. You are {name}{role}. {_room(snapshot)}"
+    ]
     sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
     sections.append(_channels(snapshot["channels"], labels))
     if snapshot["output_edges"]:
@@ -28,6 +30,17 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     if "spawnable" in snapshot:
         sections.append(_spawnable(snapshot["spawnable"]))
     return "\n\n".join(sections)
+
+
+def _room(snapshot: dict[str, Any]) -> str:
+    """How many creatures the caller's line and the group hold, with the limits."""
+    used, limit = snapshot["team"]
+    team = f"{used} of {limit}" if limit is not None else str(used)
+    text = f"Spawned in your line: {team}."
+    if snapshot["max_creatures"]:
+        group = sum(1 for c in snapshot["creatures"] if c.get("in_my_graph", True))
+        text += f" Group: {group} of {snapshot['max_creatures']}."
+    return text
 
 
 def _label(creature: dict[str, Any]) -> str:
@@ -48,6 +61,11 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
         if parent:
             whose = "you" if parent == me else labels.get(parent, parent)
             facts.append(f"child of {whose}")
+        left = c.get("generations_left")
+        if left == 0:
+            facts.append("cannot spawn")
+        elif left is not None:
+            facts.append(f"may grow {left} more generation{'' if left == 1 else 's'}")
         if not c.get("in_my_graph", True):
             facts.append(f"other graph {c['graph_id']}")
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")
@@ -64,7 +82,11 @@ def _channels(channels: list[dict[str, Any]], labels: dict[str, str]) -> str:
     for ch in channels:
         senders = ", ".join(labels.get(c, c) for c in ch["senders"]) or NONE
         listeners = ", ".join(labels.get(c, c) for c in ch["listeners"]) or NONE
-        lines.append(f"- {ch['name']}: {senders} → {listeners}")
+        notes = ["closed"] if ch.get("closed") else []
+        if ch.get("creator"):
+            notes.append(f"made by {labels.get(ch['creator'], ch['creator'])}")
+        about = f" ({', '.join(notes)})" if notes else ""
+        lines.append(f"- {ch['name']}{about}: {senders} → {listeners}")
         if ch.get("description"):
             lines.append(f"    {ch['description']}")
     return "\n".join(lines)
