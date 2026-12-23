@@ -72,6 +72,10 @@ is told, and its next call starts the desktop again: files and installed program
 still there, programs that were open are not. An open screen panel starts nothing by
 itself.
 
+The desktop belongs to its creature: it stays with it when the creature is renamed and
+when its session is joined with another or split. A fork of the session begins with a
+new, empty desktop.
+
 - `/computer reset` in the chat starts the desktop of a creature over.
 - Deleting a session offers to delete its desktops together with its pictures and
   other files. The box is not ticked.

@@ -127,6 +127,19 @@ describe("ComputerSection", () => {
     expect(row("linux.direct").find("[data-action='clear']").exists()).toBe(false)
   })
 
+  it("says that a place which exists once is used by one creature at a time", async () => {
+    serve([
+      place("linux.docker", "ready"),
+      place("android", "ready", { shared: true }),
+      place("windows.background", "ready", { shared: true, walled: false }),
+    ])
+    const { row } = await open()
+    expect(row("linux.docker").text()).not.toContain("One creature at a time")
+    expect(row("android").text()).toContain("One creature at a time")
+    expect(row("android").find("[data-row-status]").classes()).not.toContain("text-amber")
+    expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
+  })
+
   it("leaves out the places of other systems", async () => {
     serve([
       place("linux.docker", "ready"),

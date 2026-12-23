@@ -46,15 +46,29 @@ class Features:
     walled: bool = True
 
 
+def usual_key(session: str, creature: str) -> str:
+    """The key of the first desk a creature gets in a session."""
+    return f"{session}\0{creature}"
+
+
 @dataclass(frozen=True)
 class Desk:
-    """The computer of one creature in one session, and what it may reach."""
+    """The computer of one creature in one session, and what it may reach.
+
+    ``session`` and ``creature`` say whose it is now. ``key`` stays the same when
+    these change; without one it is made of both.
+    """
 
     session: str
     creature: str
     folder: Path | None = None
     network: bool = True
     options: dict[str, Any] = field(default_factory=dict)
+    key: str = ""
+
+    @property
+    def identity(self) -> str:
+        return self.key or usual_key(self.session, self.creature)
 
 
 @dataclass(frozen=True)

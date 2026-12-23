@@ -5,7 +5,7 @@ from collections.abc import Awaitable
 from dataclasses import asdict
 from typing import Any
 
-from kohakuterrarium.computer.desks import kept_desks, used_places
+from kohakuterrarium.computer.desks import kept_desks, remove_desk, used_places
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import DeskInfo, Place
@@ -84,7 +84,7 @@ async def desks(service: Any) -> list[dict[str, Any]]:
 @node_op("computer.delete_desk")
 async def delete_desk(service: Any, *, place: str, desk: str) -> None:
     """Delete a desk with everything in it."""
-    await _known(place).remove(desk)
+    await remove_desk(_known(place), desk)
 
 
 def _previews(engine: Any, found: list[DeskInfo]) -> dict[str, str]:

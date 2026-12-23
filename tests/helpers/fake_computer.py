@@ -14,6 +14,7 @@ from typing import Any
 from PIL import Image, ImageDraw
 
 from kohakuterrarium.computer.errors import ScreenLostError
+from kohakuterrarium.computer.linux.names import desk_name
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     READY,
@@ -142,7 +143,7 @@ class FakePlace:
         self.running.discard(self.desk_id(desk))
 
     def desk_id(self, desk: Desk) -> str:
-        return f"{desk.creature}@{desk.session}"
+        return f"fake-{desk_name(desk)}"
 
     async def remove(self, desk_id: str) -> None:
         self.running.discard(desk_id)
