@@ -4,7 +4,7 @@
       <h3 class="m-0 text-sm font-semibold text-warm-800 dark:text-warm-100 break-words">{{ problem.title.text }}</h3>
       <p class="m-0 mt-1 text-[13px] leading-5 text-warm-600 dark:text-warm-300 break-words">{{ problem.cause.text }}</p>
     </div>
-    <details v-if="problem.detail" class="text-[13px] text-warm-500">
+    <details v-if="problem.detail" class="text-[13px] text-warm-500 dark:text-warm-400">
       <summary class="min-h-8 flex items-center gap-1 cursor-pointer">{{ t("setup.details") }}<span class="i-carbon-chevron-down" aria-hidden="true" /></summary>
       <pre class="m-0 mt-1 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">{{ problem.detail }}</pre>
     </details>

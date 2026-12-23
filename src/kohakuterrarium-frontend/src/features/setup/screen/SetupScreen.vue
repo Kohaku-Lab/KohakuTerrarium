@@ -11,11 +11,11 @@
       <header>
         <h2 :class="TITLE">{{ view.texts.title.text }}</h2>
         <p class="m-0 mt-1 text-sm leading-6 text-warm-600 dark:text-warm-300">{{ view.texts.intro.text }}</p>
-        <p v-if="remote" class="m-0 mt-1 text-[13px] leading-5 text-warm-500" data-test="setup-host">{{ view.texts.host.text }}</p>
+        <p v-if="remote" class="m-0 mt-1 text-[13px] leading-5 text-warm-500 dark:text-warm-400" data-test="setup-host">{{ view.texts.host.text }}</p>
       </header>
       <SourceList v-if="view.searched" :view="view" @pick="pick"><LessonsCard v-bind="lessons" @begin="tutorial({ demo: !view.connected })" /></SourceList>
       <template v-else>
-        <p v-if="searching" class="m-0 flex items-center gap-2 text-sm text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
+        <p v-if="searching" class="m-0 flex items-center gap-2 text-sm text-warm-500 dark:text-warm-400"><span class="i-carbon-circle-dash animate-spin" />{{ t("setup.searching") }}</p>
         <LessonsCard v-bind="lessons" @begin="tutorial({ demo: !view.connected })" />
       </template>
       <div class="flex flex-wrap items-center gap-x-4">

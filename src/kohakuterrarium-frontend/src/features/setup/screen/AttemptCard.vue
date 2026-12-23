@@ -4,9 +4,9 @@
       <li v-for="row in state.checks" :key="row.id" class="flex items-start gap-2.5" :data-test="`setup-check-${row.id}`">
         <span :class="row.done ? 'i-carbon-checkmark-filled text-sage' : state.running ? 'i-carbon-circle-dash animate-spin text-iolite' : 'i-carbon-subtract text-warm-400'" class="mt-0.5 shrink-0" aria-hidden="true" /><span class="min-w-0 break-words">{{ row.text }}</span>
       </li>
-      <li v-for="(line, i) in state.notices" :key="`n${i}`" class="text-[13px] leading-5 text-warm-500" data-test="setup-notice">{{ line }}</li>
+      <li v-for="(line, i) in state.notices" :key="`n${i}`" class="text-[13px] leading-5 text-warm-500 dark:text-warm-400" data-test="setup-notice">{{ line }}</li>
     </ul>
-    <p v-else-if="state.running && !state.signIn" class="m-0 flex items-center gap-2 text-sm text-warm-500"><span class="i-carbon-circle-dash animate-spin" />{{ t("common.loading") }}</p>
+    <p v-else-if="state.running && !state.signIn" class="m-0 flex items-center gap-2 text-sm text-warm-500 dark:text-warm-400"><span class="i-carbon-circle-dash animate-spin" />{{ t("common.loading") }}</p>
 
     <SignInCard v-if="state.signIn" :sign-in="state.signIn" @code="$emit('code', $event)" @by-code="$emit('by-code')" />
 
@@ -18,7 +18,7 @@
     <ProblemCard v-if="state.problem" :problem="state.problem" :address="request?.base_url || ''" @act="(id, value) => $emit('act', id, value)" @copy="copy" />
     <p v-if="state.error" :class="ERROR" role="alert" data-test="setup-error">{{ state.error }}</p>
 
-    <button type="button" :class="LINK" class="self-start" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
+    <button type="button" :class="LINK" class="self-start -ml-1" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
   </div>
 </template>
 
