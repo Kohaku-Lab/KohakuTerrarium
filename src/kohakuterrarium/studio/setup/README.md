@@ -53,8 +53,8 @@ session: its messages and who spoke in the channel. `setup.json` keeps only the
 lesson and what is done, so closing any screen loses nothing.
 
 Without a model the two creatures use the selector `demo/demo-<language>`
-(`llm/demo/`). It plays a script for the last message; everything around it is
-real. It is in no model list, cannot be the default, and its answer does not count
+(`llm/demo/`). It plays a script for the last message, or for all that arrived together with
+it; everything around it is real. It is in no model list, cannot be the default, and its answer does not count
 as the first answer.
 
 ## Events of an attempt
