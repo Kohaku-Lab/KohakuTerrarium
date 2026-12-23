@@ -234,6 +234,41 @@ class TestMessagesOfOthers:
 
         assert _said(log.read())[1:] == [("ann", "ann: done"), ("bob", "bob: done")]
 
+    def test_a_notice_of_what_the_creature_never_read_goes(self):
+        log = Log()
+        log.ask("hi")
+        log.add("activity:wire_inbound", content_preview=LONG, **{"from": "bob"})
+        log.add("activity:wire_inbound", content_preview="other", **{"from": "ann"})
+        log.add(
+            "inbound_message",
+            content="Bob is done, look at the file.",
+            event_type="creature_output",
+            **{"from": "bob"},
+        )
+
+        assert _said(log.read())[1:] == [
+            ("bob", "Bob is done, look at the file."),
+            ("ann", "other"),
+        ]
+
+    def test_an_older_notice_without_full_text_stays(self):
+        log = Log()
+        log.ask("hi")
+        log.add("activity:wire_inbound", content_preview="old", **{"from": "bob"})
+        log.ask("again", turn=2, path=((1, 1),))
+        log.ask("and again", turn=3, path=((1, 1), (2, 1)))
+        log.add(
+            "inbound_message",
+            content="new",
+            event_type="creature_output",
+            turn=3,
+            path=((1, 1), (2, 1)),
+            **{"from": "bob"},
+        )
+
+        assert ("bob", "old") in _said(log.read())
+        assert ("bob", "new") in _said(log.read())
+
     def test_a_timer_has_no_sender(self):
         log = Log()
         log.ask("hi")

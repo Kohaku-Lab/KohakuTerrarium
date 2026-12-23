@@ -91,9 +91,8 @@ A `ConversationRecord` has these fields:
 | `ok` | `False` for a call that failed or was stopped. |
 | `visible` | Whether the creature still has it in its context: not compacted away and not cleared. |
 
-A message of another creature has its full text when the session recorded it.
-Direct messages and wired output are otherwise given as the notice the chat
-shows, at most 240 characters; channel messages up to 2000 characters.
+A message of another creature is the exact text this creature read. Sessions
+recorded before KT 3.0 have only a shortened one.
 
 `project_key` is the same for every subfolder and every Git worktree of a
 project, and can be used as a folder name.

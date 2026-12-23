@@ -3383,10 +3383,11 @@ class TestModulesIntegration:
                 ]
                 assert records[0].source == "chat"
 
-                await deliver_direct(bob, ann, "the tests are green", "group_send")
+                report = "the tests are green, " * 40 + "all of them"
+                await deliver_direct(bob, ann, report, "group_send")
                 records = await context.conversation()
                 assert [r.sender for r in records[3:]] == ["bob", "creature"]
-                assert "the tests are green" in records[3].text
+                assert report in records[3].text
                 await written(plugin)
 
                 totals = ann.agent.session_store.token_usage(

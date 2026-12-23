@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
+from kohakuterrarium.core.events import EventType
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.assistant import project_assistant_rounds
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
@@ -276,7 +277,10 @@ class _Builder:
         """A message of another creature or a trigger, with its full text."""
         if not text:
             return
-        if not self._fill_notice(sender, text):
+        if self._fill_notice(sender, text):
+            return
+        wired = row.get("event_type") == EventType.CREATURE_OUTPUT
+        if not (wired and self._replace_notice(sender, text, row.get("turn_index"))):
             self._messages.append(self._put(row, "message", sender=sender, text=text))
 
     def _fill_notice(self, sender: str, text: str, *, by_name: bool = False) -> bool:
@@ -288,6 +292,20 @@ class _Builder:
                 self.records[at] = replace(
                     notice, sender=sender or notice.sender, text=text
                 )
+                return True
+        return False
+
+    def _replace_notice(self, sender: str, text: str, turn: Any) -> bool:
+        """Put what the creature read in place of a notice that shows other words.
+
+        Wiring with a prompt of its own may leave out what the notice shows. A
+        delivery waits for the next turn at most.
+        """
+        for at in self._notices:
+            notice = self.records[at]
+            if notice.sender == sender and notice.turn >= (turn or 0) - 1:
+                self._notices.remove(at)
+                self.records[at] = replace(notice, text=text)
                 return True
         return False
 
