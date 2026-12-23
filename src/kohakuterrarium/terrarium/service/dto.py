@@ -9,6 +9,7 @@ boundary. The live
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal, Protocol, TypedDict
 
 from kohakuterrarium.core.token_ledger import token_snapshot
@@ -160,23 +161,34 @@ class CreatureInfo:
     place: dict[str, Any] | None = field(default=None, compare=False)
 
 
+def recorded_channel_message(channel: str, row: dict[str, Any]) -> dict[str, Any]:
+    """A recorded message in the shape of :func:`_channel_message_to_dict`."""
+    ts = float(row.get("ts") or 0.0)
+    return {
+        "message_id": "",
+        "sender_id": None,
+        **row,
+        "channel": channel,
+        "timestamp": datetime.fromtimestamp(ts).isoformat() if ts else "",
+    }
+
+
 def _channel_message_to_dict(m: Any) -> dict[str, Any]:
     """Serialize a :class:`ChannelMessage` to a JSON-friendly dict.
 
     Used by ``channel_history`` so the API surface returns the same
     shape on both local and remote service paths.  ``timestamp`` is
-    ISO-8601 (or empty when the field isn't a datetime); ``content``
+    ISO-8601 and ``ts`` the same in seconds; ``content``
     is passed through verbatim (string or list-of-parts).
     """
-    ts = getattr(m, "timestamp", None)
-    ts_str = ts.isoformat() if hasattr(ts, "isoformat") else str(ts or "")
     return {
-        "message_id": getattr(m, "message_id", ""),
-        "sender": getattr(m, "sender", ""),
-        "sender_id": getattr(m, "sender_id", None),
-        "content": getattr(m, "content", ""),
-        "channel": getattr(m, "channel", None),
-        "timestamp": ts_str,
+        "message_id": m.message_id,
+        "sender": m.sender,
+        "sender_id": m.sender_id,
+        "content": m.content,
+        "channel": m.channel,
+        "timestamp": m.timestamp.isoformat(),
+        "ts": m.timestamp.timestamp(),
     }
 
 

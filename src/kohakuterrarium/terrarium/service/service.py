@@ -55,6 +55,7 @@ from kohakuterrarium.terrarium.service.dto import (
     CreatureInfo,
     SentToChannel,
     _channel_message_to_dict,
+    recorded_channel_message,
     completed_branch_result as _completed_branch_result,
     creature_to_info,
 )
@@ -246,12 +247,14 @@ class TerrariumService(
         name: str,
         *,
         limit: int | None = None,
+        recorded: bool = False,
     ) -> list[dict[str, Any]]:
         """Return the message log for a channel.
 
         Each entry is a plain dict suitable for HTTP serialization:
-        ``{message_id, sender, sender_id, content, timestamp}``.  Returns
-        ``[]`` when the channel exists but has never received a message.
+        ``{message_id, sender, sender_id, content, ts, timestamp}``.  It holds
+        the latest messages of this run; with ``recorded`` all that the session
+        has.  Returns ``[]`` when the channel exists but has never received a message.
         Raises ``KeyError`` when the graph or channel is unknown.  In
         multi-node mode the call routes to the graph's home worker so the
         history reflects the channel object that actually lives there.
@@ -732,6 +735,7 @@ class LocalTerrariumService(
         name: str,
         *,
         limit: int | None = None,
+        recorded: bool = False,
     ) -> list[dict[str, Any]]:
         env = self._engine._environments.get(graph_id)
         if env is None:
@@ -739,10 +743,15 @@ class LocalTerrariumService(
         ch = env.shared_channels.get(name)
         if ch is None:
             raise KeyError(f"channel {name!r} not in graph {graph_id!r}")
-        messages = list(getattr(ch, "history", []) or [])
+        store = readable_store(self._engine, graph_id) if recorded else None
+        if store is not None:
+            rows = await store.run(store.get_channel_messages, name)
+            messages = [recorded_channel_message(name, row) for row in rows]
+        else:
+            messages = [_channel_message_to_dict(m) for m in ch.history]
         if limit is not None and limit >= 0:
             messages = messages[-limit:]
-        return [_channel_message_to_dict(m) for m in messages]
+        return messages
 
     async def send_channel_message(
         self,

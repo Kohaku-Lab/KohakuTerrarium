@@ -1393,15 +1393,29 @@ class TestWorkerSessionResume:
 
         # The team works on, and parts like before.
         await again.send_channel_message(graph_id, "team", "after the restart")
+        await again.send_channel_message(graph_id, "team", "and one more")
         there = workers["w3"][1]._environments[stays.session_id].shared_channels
         await wait_until(
-            lambda: [m.content for m in there.get("team").history][-1:]
-            == ["after the restart"],
+            lambda: [m.content for m in there.get("team").history][-2:]
+            == ["after the restart", "and one more"],
             timeout=5,
         )
+        # What this run no longer holds is still read from the sessions, once each.
+        for node, graph in (("w1", graph_id), ("w3", stays.session_id)):
+            live = workers[node][1]._environments[graph].shared_channels.get("team")
+            live.history.clear()
+        page = await again.channel_history_page(graph_id, "team", limit=2)
+        assert [m["content"] for m in page["messages"]] == [
+            "after the restart",
+            "and one more",
+        ]
         for channel, left in (("team", team), ("more", {})):
             await again.disconnect(alpha, bravo, channel=channel)
             assert cluster_groups(again) == left
+        alone = await again.channel_history_page(graph_id, "team", limit=2)
+        assert [m["message_id"] for m in alone["messages"]] == [
+            m["message_id"] for m in page["messages"]
+        ]
 
         await self._messages_outlive_workers(
             cluster, monkeypatch, (alpha, graph_id), (bravo, stays.session_id)

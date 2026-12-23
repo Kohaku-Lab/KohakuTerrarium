@@ -514,7 +514,10 @@ class TerrariumRuntimeAdapter:
 
             case "channel_history":
                 history = await service.channel_history(
-                    msg.body["graph_id"], msg.body["name"], limit=msg.body.get("limit")
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    limit=msg.body.get("limit"),
+                    recorded=bool(msg.body.get("recorded")),
                 )
                 return {"messages": history}
 
