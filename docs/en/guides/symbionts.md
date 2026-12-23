@@ -45,6 +45,15 @@ python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
 To teach the agent the command for good, save the output of `kt-link skill` where it keeps its
 skills. The first `kt-link join` also tells it how to find this text.
 
+Codex needs two things. Its sandbox has no network, so let the command out with one line in
+`~/.codex/rules/default.rules`:
+
+```
+prefix_rule(pattern = ["kt-link"], decision = "allow")
+```
+
+And only a version with `codex queue` can be woken; `kt-link wait --wake codex` says when yours has none.
+
 ## Normal and privileged
 
 Whatever the invitation says, a symbiont may write to every creature, use the channels and

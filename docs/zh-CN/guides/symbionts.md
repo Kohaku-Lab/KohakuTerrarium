@@ -44,6 +44,14 @@ python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
 想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。第一次 `kt-link join`
 也会告诉它怎么看这份说明。
 
+Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/default.rules` 加一行，让这个命令出去：
+
+```
+prefix_rule(pattern = ["kt-link"], decision = "allow")
+```
+
+另外，只有带 `codex queue` 的版本叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+
 ## 普通与特权
 
 不管邀请写的是哪一种，共生者都能写给每只 Creature、使用频道、写给你。种类只决定它能怎么改动群组，规则和 Creature 相同：
