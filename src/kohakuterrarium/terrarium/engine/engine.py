@@ -173,6 +173,8 @@ class Terrarium:
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
+        # Each says whether it takes the questions of a creature that nobody sees.
+        self._answerers: list[Callable[[Creature], bool]] = []
         self._running = True
         self._shutting_down = False
         # Live runtime-graph prompt block — refreshed reactively when the
