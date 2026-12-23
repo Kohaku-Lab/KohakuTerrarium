@@ -475,6 +475,7 @@ export default {
   "chat.subagent.sendFailed": "メッセージを送信できませんでした。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "あなたの答えを待っています",
   "chat.bgResultTool": "バックグラウンドツールの結果が届きました: {label}",
   "chat.bgResultSubagent": "バックグラウンドサブエージェントの結果が届きました: {label}",
   "chat.bgResultMany": "バックグラウンドの結果が {count} 件届きました",

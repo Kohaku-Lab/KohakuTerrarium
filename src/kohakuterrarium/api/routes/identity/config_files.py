@@ -60,8 +60,7 @@ def _known_files() -> dict[str, Path]:
         "llm_profiles": base / "llm_profiles.yaml",
         "mcp_servers": base / "mcp_servers.yaml",
         "app-settings": base / "app-settings.json",
-        "ui-prefs": base / "ui-prefs.yaml",
-        "default-model": base / "default_model.txt",
+        "ui-prefs": base / "ui_prefs.json",
         "image-context": base / "image-context.json",
         "drive-settings": base / "drive-settings.yaml",
     }

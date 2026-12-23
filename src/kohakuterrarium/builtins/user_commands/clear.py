@@ -1,5 +1,6 @@
 """Clear live conversation context while preserving recorded session history."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.token_ledger import reset_context_tokens
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
@@ -14,7 +15,7 @@ from kohakuterrarium.modules.user_command.base import (
 from kohakuterrarium.utils.counted import counted
 
 
-async def _do_clear(context: UserCommandContext) -> str:
+async def _do_clear(context: UserCommandContext, say: Say) -> str:
     """Clear context, emit its activity, persist the empty snapshot, and summarize."""
     agent = context.agent
     msgs = len(agent.controller.conversation.get_messages())
@@ -40,7 +41,10 @@ async def _do_clear(context: UserCommandContext) -> str:
             agent.controller.conversation.snapshot_messages(),
         )
 
-    return f"Conversation cleared ({counted(msgs, 'message')} removed from context)."
+    return say(
+        "Conversation cleared ({messages} removed from context).",
+        messages=say.messages(msgs),
+    )
 
 
 @register_user_command("clear")
@@ -53,30 +57,34 @@ class ClearCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
 
         # Confirming frontends resubmit with ``--force`` to avoid a second prompt.
         if args.strip() == "--force":
-            msg = await _do_clear(context)
+            msg = await _do_clear(context, say)
             return UserCommandResult(
                 output=msg,
-                data=ui_notify("Context cleared", level="success"),
+                data=ui_notify(say("Context cleared"), level="success"),
             )
 
         msgs = len(context.agent.controller.conversation.get_messages())
 
         # Interactive terminal input provides an immediate command path.
         if context.input_module:
-            msg = await _do_clear(context)
+            msg = await _do_clear(context, say)
             return UserCommandResult(output=msg)
 
         # Frontends without an input module must confirm before destructive clearing.
         return UserCommandResult(
-            output=f"Clear {counted(msgs, 'message')}?",
+            output=say("Clear {messages}?", messages=say.messages(msgs)),
             data=ui_confirm(
-                f"Clear {counted(msgs, 'message')} from conversation context?\n"
-                "Chat history will be preserved in the session log.",
+                say(
+                    "Clear {messages} from conversation context?\n"
+                    "Chat history will be preserved in the session log.",
+                    messages=say.messages(msgs),
+                ),
                 action="clear",
                 action_args="--force",
             ),

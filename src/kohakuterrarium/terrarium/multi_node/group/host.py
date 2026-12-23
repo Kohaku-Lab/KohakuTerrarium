@@ -4,7 +4,6 @@ from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -12,7 +11,6 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
@@ -118,6 +116,7 @@ class GroupHost:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
             back = may_return(self.service, gctx.caller.graph_id)
+            back = back and to not in self.service._record.removed_creatures.names()
             return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:
@@ -171,30 +170,27 @@ class GroupHost:
             result = await runs._run(gctx, args)
         return {"output": result.output, "error": result.error}
 
-    async def remove(self, creature_id: str, *, subtree: bool = False) -> bool:
-        """Remove a creature for the user; False when its graph is on one machine.
+    async def remove(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]] | None:
+        """Remove a creature for the user; None when its graph is on one machine.
 
-        Its children and links on other machines follow. Raises
-        :class:`~kohakuterrarium.errors.ConflictError` when a creature that has to
-        go is on a machine that is away.
+        Its children and links on other machines follow. Returns the ``name`` and
+        ``machine`` of each creature that goes when its machine is back.
         """
         service, home = self.service, self.service.home_of(creature_id)
         known = service.names.get(creature_id)
         graph_id = next((g for g, node, _id in known if node == home), "")
         if not graph_id or len(service._record.team_of(service, graph_id)) < 2:
-            return False
+            return None
         async with service._cluster_lock():
             try:
                 parts, gctx = await self._joined(home, creature_id)
             except (NodeOperationError, ServiceNotAvailableError):
-                return False
+                return None
             changes = ClusterChanges(self, parts, gctx)
-            going = descendants(gctx.graph, creature_id) if subtree else []
-            members = [gctx.engine.get_creature(c) for c in (creature_id, *going)]
-            if away := changes.out_of_reach(members):
-                raise ConflictError(away)
-            await changes.remove(creature_id, subtree=subtree)
-        return True
+            done = await changes.remove(creature_id, subtree=subtree, by_user=True)
+        return done["waiting"]
 
     async def drives(
         self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]

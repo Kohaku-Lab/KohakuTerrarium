@@ -271,7 +271,10 @@ class LivingSymbiont:
         to, text = str(body.get("to") or "").strip(), str(body.get("text") or "")
         if body.get("ask"):
             return await self._ask(to, text)
-        outcome = await self._run("kt_send", {"to": to, "text": text})
+        args = {"to": to, "text": text}
+        if reply := body.get("reply_to"):
+            args["reply_to"] = str(reply)
+        outcome = await self._run("kt_send", args)
         return {**_words(outcome), "to": to}
 
     async def _ask(self, to: str, text: str) -> dict[str, Any]:

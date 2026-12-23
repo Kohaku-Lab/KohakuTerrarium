@@ -14,6 +14,7 @@ from kohakuterrarium.studio.node.sessions import wiring
 from kohakuterrarium.studio.sessions import lifecycle, topology
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.tools.across import later_text
 
 
 async def add_creature(
@@ -40,10 +41,11 @@ async def remove_creature(
 ) -> str:
     creature = target.creature
     everyone = bool(args.get("with_its_team"))
-    await lifecycle.remove_creature(
+    waiting = await lifecycle.remove_creature(
         service, target.session_id, creature.creature_id, subtree=everyone
     )
-    return f"{creature.name} has left {target.name}."
+    said = f"{creature.name} has left {target.name}."
+    return f"{said} {later}" if (later := later_text(waiting or ())) else said
 
 
 async def channel(
