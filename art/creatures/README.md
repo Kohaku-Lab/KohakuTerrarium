@@ -17,6 +17,7 @@ drawCreature({ plan: 'dragon', tools: 6, senses: 2, young: 1, privileged: true }
 | triggers and inputs | `senses`: whiskers, barbels, rim beads, gills or antennae |
 | sub-agents | `young`; for `dragon` `youngAs`: `fish` or `larva` |
 | privileged node | `privileged`: a pale spot |
+| colours | `coat`: none for state colours all over, `pale` for a pale body with dark blue horns and the state only on belly, muzzle and small gills |
 | what differs from the parent | `own`: `tool`, `sense` or `young`, drawn in iolite |
 
 `state` is `idle`, `working` or `waiting`: a posture, a movement and a colour, so it can be

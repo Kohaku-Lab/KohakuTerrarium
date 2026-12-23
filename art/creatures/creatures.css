@@ -49,15 +49,19 @@
   fill: var(--kc-limb);
 }
 
-.kc .kc-horn {
+.kc .kc-coil {
   fill: var(--kc-limb);
 }
 
-.kc .kc-belly {
+.kc-horn {
+  stroke: var(--kc-limb);
+}
+
+.kc :is(.kc-belly, .kc-muzzle) {
   fill: color-mix(in oklab, var(--kc-body) 45%, var(--kc-pale));
 }
 
-.kc-is-working .kc-belly {
+.kc-is-working :is(.kc-belly, .kc-muzzle) {
   fill: var(--kg-mark-amber, #d4920a);
 }
 
@@ -73,6 +77,38 @@
 
 .kc-axolotl .kc-fin {
   fill: color-mix(in oklab, var(--kc-body) 60%, var(--kc-pale));
+}
+
+.kc.kc-coat-pale {
+  --kc-sign: var(--kg-mark-amber, #d4920a);
+  --kc-body: #eef4fb;
+  --kc-deep: light-dark(#28567f, #6f9fca);
+  --kc-limb: var(--kc-deep);
+}
+
+.kc-coat-pale.kc-is-working {
+  --kc-sign: var(--kg-mark-aquamarine, #4c9989);
+}
+
+.kc-coat-pale .kc-skin:not(.kc-own) {
+  stroke: var(--kc-deep);
+  stroke-width: 2.4;
+}
+
+.kc.kc-coat-pale .kc-belly {
+  fill: var(--kc-sign);
+}
+
+.kc.kc-coat-pale .kc-muzzle {
+  fill: color-mix(in oklab, var(--kc-sign) 45%, var(--kc-body));
+}
+
+.kc.kc-coat-pale .kc-coil {
+  fill: var(--kc-sign);
+}
+
+.kc-coat-pale .kc-gill:not(.kc-own) {
+  stroke: var(--kc-sign);
 }
 
 .kc-mark {

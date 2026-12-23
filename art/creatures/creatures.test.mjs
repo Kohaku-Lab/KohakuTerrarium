@@ -30,7 +30,9 @@ test('every outline of the fish family is its own', () => {
 
 test('the dragon is its head at the size of an icon, and can be drawn whole', () => {
   const draw = (size, part) => drawCreature({ plan: 'dragon', senses: 0 }, { size, part, still: true })
-  assert.equal(parts(draw(16), 'kc-horn'), 6)
+  assert.equal(parts(draw(16), 'kc-horn'), 4)
+  assert.equal(parts(drawCreature({ plan: 'dragon' }, { size: 16, state: 'waiting' }), 'kc-gill'), 4)
+  assert.equal(parts(draw(16), 'kc-coil'), 1)
   assert.equal(parts(draw(16), 'kc-leg'), 0)
   assert.ok(parts(draw(16, 'whole'), 'kc-leg') > 0)
   assert.equal(parts(draw(200, 'head'), 'kc-leg'), 0)
