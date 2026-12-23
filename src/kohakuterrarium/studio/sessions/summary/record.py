@@ -8,6 +8,7 @@ replaced by a weaker fallback of a different source.
 import time
 from typing import Any
 
+from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.studio.identity.session_summary import (
     COMPACTION,
     HEURISTIC,
@@ -25,7 +26,9 @@ def read_summary(store_or_meta: Any) -> dict:
         value = meta.get(SUMMARY_KEY)
     except Exception:  # noqa: BLE001
         return {}
-    return value if isinstance(value, dict) and value.get("text") else {}
+    if not isinstance(value, dict) or not value.get("text"):
+        return {}
+    return {**value, "text": said_in_channel(str(value["text"]))}
 
 
 def should_replace(current: dict, source: str, configured: str) -> bool:
