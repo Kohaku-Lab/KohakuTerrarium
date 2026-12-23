@@ -386,7 +386,7 @@ Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`
 
 - **标量**：子层覆盖。
 - **Dict** (`controller`、`input`、`output`、`memory`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
-- **以 identity 为 key 的 list ** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时 ** 子层胜出** 并原地替换 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
+- **以 identity 为 key 的 list** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时 **子层胜出** 并原地替换 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
 - **其他 list**：子层替换父层。
 - **Prompt 档**：`system_prompt_file` 沿继承链串接；行内 `system_prompt` 最后附上。
 

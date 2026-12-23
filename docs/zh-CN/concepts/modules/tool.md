@@ -27,7 +27,8 @@ tags:
 
 - 一个 **名称** 与简短描述（自动插入 system prompt）
 - 一份 **args schema**（`parameters`），相容于 JSON Schema
-- 一个非同步 **`execute(args, context)` → `ToolResult`**- 一种 ** 执行模式**：`direct`（预设）、`background` 或 `stateful`
+- 一个非同步 **`execute(args, context)` → `ToolResult`**
+- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
 - 可选的 **完整文件**（`get_full_documentation()`），透过 `info` 框架命令按需加载
 
 执行模式：

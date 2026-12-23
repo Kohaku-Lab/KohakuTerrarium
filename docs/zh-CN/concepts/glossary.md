@@ -72,7 +72,7 @@ Creature session 里的 key-value store。跨回合存活；用 `scratchpad` 工
 
 ## Plugin / 插件
 
-修改模块之间 **连接方式 ** 的代码，而不是 fork 某个模块。只有一个 `BasePlugin` 类：它挂在 `pre_llm_call`、`post_tool_execute` 这类 hook 上，也可以为 system prompt 贡献内容。`pre_*` hook 可以抛 `PluginBlockError` 来终止操作。完整说明：[插件](modules/plugin.md)。
+修改模块之间 **连接方式** 的代码，而不是 fork 某个模块。只有一个 `BasePlugin` 类：它挂在 `pre_llm_call`、`post_tool_execute` 这类 hook 上，也可以为 system prompt 贡献内容。`pre_*` hook 可以抛 `PluginBlockError` 来终止操作。完整说明：[插件](modules/plugin.md)。
 
 ## Skill mode / Skill 模式
 
@@ -80,7 +80,7 @@ Creature session 里的 key-value store。跨回合存活；用 `scratchpad` 工
 
 ## Framework commands / 框架指令
 
-LLM 在一个回合中可以发出的行内指示，用来和框架沟通而不发动一次完整的工具 round-trip。它们和工具调用 **用同一套语法家族 **：Creature配置的 `tool_format` (bracket / XML / native) 是哪一种，它们就长什么样。「指令」这个词指的是 ** 意图** (和框架对话，而不是执行工具)，不是说它有另一套语法。
+LLM 在一个回合中可以发出的行内指示，用来和框架沟通而不发动一次完整的工具 round-trip。它们和工具调用 **用同一套语法家族**：Creature配置的 `tool_format` (bracket / XML / native) 是哪一种，它们就长什么样。「指令」这个词指的是 **意图** (和框架对话，而不是执行工具)，不是说它有另一套语法。
 
 预设 bracket 格式里：
 

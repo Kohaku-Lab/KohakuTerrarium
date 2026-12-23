@@ -232,7 +232,7 @@ asyncio.run(main())
 
 ## 输出接线
 
-频道依赖 Creature **记得 ** 调用 `send_message`。对于那种确定性的 pipeline 边（「每次 coder 写完，runner 就要跑它写的东西」），框架提供另一条路： ** 输出接线 (output wiring)**。
+频道依赖 Creature **记得** 调用 `send_message`。对于那种确定性的 pipeline 边（「每次 coder 写完，runner 就要跑它写的东西」），框架提供另一条路： **输出接线 (output wiring)**。
 
 Creature 在 config 宣告自己回合结束的输出要送去哪。每个回合边界，框架会对每个目标的事件伫列发一个 `creature_output` `TriggerEvent`。不用 `send_message`、不用 `ChannelTrigger`、中间也没频道。
 
