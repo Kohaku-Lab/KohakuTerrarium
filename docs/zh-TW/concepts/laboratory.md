@@ -551,6 +551,7 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   資料夾、計算每個檔案的 SHA、透過 `terrarium.files` 推送、
   atomic rename 到 `recipe://<name>/...`。重新推送透過 hash 檢查
   做冪等，所以已經有 recipe 的 worker 不會重新下載。
+  改動過的檔案，或同名的另一個 recipe，會放進旁邊獨立的資料夾。
 - **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在
   的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、
   檔案讀取與監看、子代理對話，以及外掛、工具和觸發器的頁面。節點斷線時，

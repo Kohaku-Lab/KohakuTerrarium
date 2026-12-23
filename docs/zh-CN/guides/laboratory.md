@@ -283,11 +283,14 @@ from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
     node.laboratory,     # 来自第 1 步的节点
-    node_id="worker-gpu-1",
-    src=Path("/home/user/creatures/researcher"),
+    "worker-gpu-1",
+    Path("/home/user/creatures/researcher"),
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+改动后再发送一次即可：文件会放进单独的文件夹，正在运行的生物仍用自己的那份。
+请始终使用返回的路径。
 
 对于 inline 的 `AgentConfig`（任何地方磁盘上都没有文件夹），
 直接把 config 对象传过去，它会以 packed dict 的形式过 wire：
