@@ -35,6 +35,10 @@ CHANGED_THERE = 0.5
 MOVES_BY_ITSELF = 0.05
 MOMENT_S = 0.15
 TAKEN_OVER = "the user took over the screen"
+STARTS_AGAIN = (
+    "the next call starts the desktop again, with its files but without the programs "
+    "that were open"
+)
 
 # Hears that a call waits for the user to give the screen back, and that it goes on.
 OnWait = Callable[[bool], None]
@@ -72,6 +76,8 @@ class ComputerSession:
         self.desk = desk
         self.control = Control()
         self.round = 0
+        # whether there may be a desk to remove
+        self.used = False
         self._holds = holds
         self._lock = asyncio.Lock()
         self._opening = asyncio.Lock()
@@ -128,15 +134,17 @@ class ComputerSession:
             return Done(report, await self._look(screen, None, words))
 
     async def viewer(self) -> Screen:
-        """A second connection to the running desk, for the user's panel."""
+        """A second connection to the desk, for the user's panel; starts it if needed."""
         if not self.running:
+            if self._screen is not None:
+                await self._forget(self._screen)
             with self._held():
                 await self._opened()
         return await self.place.open(self.desk)
 
     @property
     def running(self) -> bool:
-        return self._screen is not None
+        return self._screen is not None and self._screen.alive
 
     async def stop(self) -> None:
         """Shut the desk down; what is in it stays for the next use."""
@@ -166,9 +174,9 @@ class ComputerSession:
                 screen = await self._opened()
                 try:
                     yield screen
-                except ScreenLostError:
-                    await self._forget()
-                    raise
+                except ScreenLostError as exc:
+                    await self._forget(screen)
+                    raise ScreenLostError(f"{exc}; {STARTS_AGAIN}") from exc
 
     @contextmanager
     def _held(self):
@@ -191,14 +199,16 @@ class ComputerSession:
             if self._screen is None:
                 await self._ready()
                 note_used(self.place.id)
+                self.used = True
                 self._screen = await self.place.open(self.desk)
             return self._screen
 
-    async def _forget(self) -> None:
-        screen, self._screen = self._screen, None
-        self._shown = None
-        if screen is not None:
-            await screen.close()
+    async def _forget(self, screen: Screen) -> None:
+        """Drop a lost connection. What the creature saw last stays known, so that a
+        click it plans on the old picture is not done on a fresh desktop."""
+        if self._screen is screen:
+            self._screen = None
+        await screen.close()
 
     async def _ready(self) -> None:
         state = await self.place.state()

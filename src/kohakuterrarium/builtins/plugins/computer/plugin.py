@@ -168,7 +168,7 @@ class ComputerPlugin(BasePlugin):
             *(
                 (
                     session.start_over()
-                    if session.running and desk_session == self._unsaved
+                    if session.used and desk_session == self._unsaved
                     else session.stop()
                 )
                 for (_, desk_session), session in sessions.items()
