@@ -21,13 +21,13 @@ class JoinedIndex:
     def __init__(self, *parts: tuple[SessionIndex, str | None]) -> None:
         self._parts = parts
 
-    def _matching(self, **query: Any) -> list[dict[str, Any]]:
-        """Stored rows of every folder that ``query`` selects and this list shows."""
-        rows: list[dict[str, Any]] = []
+    def placed(self, **query: Any) -> list[tuple[SessionIndex, dict[str, Any]]]:
+        """The rows of :meth:`_matching`, each with the index it is from."""
+        rows: list[tuple[SessionIndex, dict[str, Any]]] = []
         taken: set[str] = set()
         for index, owner in self._parts:
             rows += [
-                row
+                (index, row)
                 for row in index.matching(**query)
                 if row.get("name") not in taken
                 and (owner is None or owner in (row.get("owners") or ()))
@@ -35,6 +35,10 @@ class JoinedIndex:
             if index is not self._parts[-1][0]:
                 taken |= index.names()
         return rows
+
+    def _matching(self, **query: Any) -> list[dict[str, Any]]:
+        """Stored rows of every folder that ``query`` selects and this list shows."""
+        return [row for _, row in self.placed(**query)]
 
     def list(
         self,
