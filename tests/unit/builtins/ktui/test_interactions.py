@@ -247,7 +247,7 @@ async def test_close_leaves_nothing_behind(shell):
 
 async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkeypatch):
     monkeypatch.setattr(
-        mod.shutil, "get_terminal_size", lambda _: os.terminal_size((80, 24))
+        mod.shutil, "get_terminal_size", lambda *_, **__: os.terminal_size((80, 24))
     )
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.0)
     # as wide as the chat is there, beside the rail
