@@ -48,6 +48,11 @@ change is a version the user can go back to.
 `path` is a PNG, JPEG, GIF or WEBP file up to 20 MB, copied into the session.
 The same file again is the next version of its pearl.
 
+### A page
+
+One self-contained HTML document. It shows in a side pane of about 400px, in the
+chat or full screen, so build it responsive.
+
 ### Bridge (inside a page)
 
 | Call | Meaning |

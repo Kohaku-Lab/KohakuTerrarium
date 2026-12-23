@@ -123,6 +123,7 @@
 <script setup>
 import { computed, inject } from "vue"
 
+import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { toolRenderers } from "@/ext/kinds/renderers"
 import { useChatStore } from "@/features/chat/store/chat"
 
@@ -156,7 +157,8 @@ const openFile = useFileLinks()
 const openScreen = useScreenLink()
 const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
 const shownMedia = useMediaParts()
-const argPieces = computed(() => toolArgPieces(props.tc))
+const pearlHost = usePearlHost()
+const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))
 // The shared platform-origin seam (installed by the host) owns the origin
 // tool-result Markdown links resolve against. It is left uninstalled by the
 // Dashboard, which keeps the browser origin; the VS Code webview installs an

@@ -4,7 +4,7 @@ Contributions use ``first``, ``normal``, and ``last`` buckets, then sort by tool
 name within each bucket to keep prompt prefixes cache-stable.
 """
 
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool
@@ -30,11 +30,14 @@ def _resolve_bucket(tool: BaseTool) -> str:
 
 
 def collect_tool_contributions(
-    registry: Registry | None, names: Iterable[str] | None = None
+    registry: Registry | None,
+    names: Iterable[str] | None = None,
+    renderers: Container[str] | None = None,
 ) -> list[tuple[str, str, str]]:
     """Collect non-empty contributions from registered :class:`BaseTool` instances.
 
     ``names`` limits collection to the model-visible tools; ``None`` takes all.
+    ``renderers`` are those the attached outputs draw; ``None`` leaves nothing out.
     """
     if registry is None:
         return []
@@ -43,6 +46,10 @@ def collect_tool_contributions(
     for name in registry.list_tools() if names is None else names:
         tool = registry.get_tool(name) if hasattr(registry, "get_tool") else None
         if tool is None or not isinstance(tool, BaseTool):
+            continue
+        if renderers is not None and any(
+            renderer not in renderers for renderer in tool.guidance_renderers
+        ):
             continue
 
         try:
@@ -65,10 +72,12 @@ def collect_tool_contributions(
 
 
 def build_tool_guidance_section(
-    registry: Registry | None, names: Iterable[str] | None = None
+    registry: Registry | None,
+    names: Iterable[str] | None = None,
+    renderers: Container[str] | None = None,
 ) -> str:
     """Build a cache-stable Markdown guidance section from tool contributions."""
-    triples = collect_tool_contributions(registry, names)
+    triples = collect_tool_contributions(registry, names, renderers)
     if not triples:
         return ""
 

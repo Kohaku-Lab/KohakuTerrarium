@@ -5,6 +5,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import { loadMonaco } from "@/platform/monaco/loadMonaco"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /** Read-only side-by-side diff of two texts (Monaco's diff editor, loaded on mount). */
@@ -32,7 +33,7 @@ function setModels() {
 }
 
 onMounted(async () => {
-  const monaco = await import("monaco-editor")
+  const monaco = await loadMonaco()
   if (disposed) return
   monacoApi = monaco
   diffEditor = monaco.editor.createDiffEditor(containerEl.value, {
