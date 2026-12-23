@@ -89,7 +89,7 @@ test('the front page begins with both ways to install, apart, and everything on 
     assert.doesNotMatch(phone, /install\.(?:sh|ps1)|\.(?:exe|msi|dmg)/)
     const offers = (system) => app.slice(app.indexOf(`<div data-on="${system}">`)).split('</div>')[0]
     for (const [system, kinds] of [['windows', ['exe', 'msi']], ['macos', ['dmg']], ['linux', ['appimage-x64', 'deb-x64', 'rpm-x64']]]) {
-      const urls = [...offers(system).matchAll(/<a class="button main" href="([^"]+)"/g)].map((match) => match[1])
+      const urls = [...offers(system).matchAll(/<a class="button main get" href="([^"]+)"/g)].map((match) => match[1])
       assert.deepEqual(urls, kinds.map((kind) => release.files.find((file) => file.kind === kind).url), `${code} ${system}`)
     }
     assert.doesNotMatch(app.slice(app.indexOf('<div data-on="any">')), /releases\/download/)

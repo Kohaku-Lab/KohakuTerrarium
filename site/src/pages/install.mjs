@@ -6,12 +6,15 @@ const SYSTEMS = ['windows', 'macos', 'linux', 'phone']
 /** The files offered at once; the download page has the others. */
 const OFFERED = { windows: ['exe', 'msi'], macos: ['dmg'], linux: ['appimage-x64', 'deb-x64', 'rpm-x64'] }
 
+const ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>'
+
 export const megabytes = (bytes) => `${Math.round(bytes / 1e6)}\u00a0MB`
 export const extension = (name) => `.${name.split('.').pop()}`
 
 const offer = (kind, t) => {
   const entry = release.files.find((file) => file.kind === kind)
-  return `<li><a class="button main" href="${entry.url}"><b>${t('in.get', { name: extension(entry.name) })}</b></a><small>${t(`file.${kind}`)} · ${megabytes(entry.size)}</small></li>`
+  const name = extension(entry.name)
+  return `<li><a class="button main get" href="${entry.url}" aria-label="${plain(t('in.get'))} ${name}">${ARROW}<b><span>${t('in.get')} </span>${name}</b></a><small>${t(`file.${kind}`)} · ${megabytes(entry.size)}</small></li>`
 }
 
 /**

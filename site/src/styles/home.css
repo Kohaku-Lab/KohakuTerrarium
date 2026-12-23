@@ -252,10 +252,49 @@
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
 }
 
+.install #start-app [data-on~="linux"] ul,
+.install #start-app [data-on~="any"] ul {
+  grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr));
+}
+
 .install li .button {
   justify-content: center;
   width: 100%;
   min-height: 46px;
+}
+
+/* A file: an arrow, "Download" while there is room for it, and the kind of file. */
+.install #start-app li {
+  container-type: inline-size;
+}
+
+.install .get {
+  gap: 8px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.install .get svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@container (max-width: 9rem) {
+  .install .get span {
+    display: none;
+  }
+}
+
+@container (max-width: 12.5rem) {
+  .install [data-on="linux"] .get span {
+    display: none;
+  }
 }
 
 .install li small {

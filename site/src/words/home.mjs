@@ -13,7 +13,7 @@ export default {
   'in.phone': ['Phone', '手機', '手机'],
   'in.term': ['`kt-ui` and `kt serve`', '`kt-ui` 與 `kt serve`', '`kt-ui` 与 `kt serve`'],
   'in.app': ['a window of its own, no terminal', '有自己的視窗，不用終端機', '有自己的窗口，不用终端'],
-  'in.get': ['Download {name}', '下載 {name}', '下载 {name}'],
+  'in.get': ['Download', '下載', '下载'],
   'in.any': ['Choose a system', '選一個系統', '选一个系统'],
   'in.phone.p': [
     'KohakuTerrarium runs on a computer. The browser of your phone or tablet opens it from there.',
