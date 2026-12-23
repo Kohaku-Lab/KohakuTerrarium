@@ -46,6 +46,7 @@ tags:
 
 - [包指南](packages.md)：通过 `kt install` 安装、`kohaku.yaml` manifest、`@pkg/` 参照、发布你自己的包。
 - [服务部署指南](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + Web Dashboard、`kt app` 提供桌面版。
+- [在外面使用](use-from-outside.md)：用手机使用你的 KT，以二维码配对。
 - [Laboratory 指南](laboratory.md)：多节点部署：`kt serve start --mode lab-host` + `kt lab-client`、每工作节点凭据、多节点 terrarium、集群 resume。
 - [Docker 部署](deployment-docker.md)：三种 compose 模式（AIO、host + worker、分布式），均基于 GHCR 官方镜像。
 - [systemd 部署](deployment-systemd.md)：通过 `kt service install` 安装为加固后的 systemd 服务。
