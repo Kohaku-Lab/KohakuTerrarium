@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.llm.cost import (
     add_cost,
     call_cost,
@@ -11,7 +12,10 @@ from kohakuterrarium.llm.cost import (
     estimated_cost,
     no_cost,
 )
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import is_subscription, save_yaml_store
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 
 
 def llm(provider="anthropic", model="claude-opus-5-6", **more):
@@ -122,3 +126,25 @@ def test_the_record_of_a_provider_says_who_pays():
     assert [is_subscription(name) for name in paid] == [True] * 3
     for name in ("my-gateway", "grok-subscription", "anthropic", ""):
         assert not is_subscription(name), name
+
+
+@pytest.mark.real_llm_provider
+@pytest.mark.parametrize("own", [True, False])
+def test_a_raw_model_of_a_sub_agent_is_paid_like_its_parent(own):
+    """An endpoint of one's own that acts like Codex is no subscription."""
+    if own:
+        entry = {
+            "backend_type": "codex",
+            "base_url": "http://127.0.0.1:9/v1",
+            "provider_name": "codex",
+        }
+        preset = {"mine": {"big": {"model": "gpt-6-sol"}}}
+        save_yaml_store({"backends": {"mine": entry}, "presets": preset})
+        save_api_key("mine", "k")
+    parent = create_llm_from_profile_name("mine/big" if own else "codex/gpt-6-sol")
+    config = SubAgentConfig(name="look", model="gpt-6-raw")
+    child = resolve_subagent_llm(parent, config)
+    assert child.model == "gpt-6-raw"
+    for model in (parent, child):
+        cost = call_cost(model, {"completion_tokens": 100})
+        assert cost["covered_tokens"] == (0 if own else 100)

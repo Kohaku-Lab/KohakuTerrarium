@@ -265,6 +265,10 @@ class ModelIdentity:
             selected_variations=profile.selected_variations,
         )
 
+    def with_model(self, model: str) -> "ModelIdentity":
+        """The same provider with a raw model id, which no preset describes."""
+        return replace(self, preset=None, model=model, selected_variations=None)
+
 
 def model_identity_for(llm: object) -> ModelIdentity:
     """Read the captured selection or just the model for unprofiled clients."""

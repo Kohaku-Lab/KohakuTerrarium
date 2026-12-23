@@ -14,6 +14,7 @@ from typing import Any
 
 from kohakuterrarium.llm.presets.prices import Rates, price_of
 from kohakuterrarium.llm.profiles.backends import is_subscription
+from kohakuterrarium.llm.profiles.types import model_identity_for
 
 COST_FIELDS = ("cost_usd", "covered_usd", "covered_tokens", "unpriced_tokens")
 _MILLION = 1_000_000
@@ -85,7 +86,8 @@ def _shape(
 
 def identity(llm: Any) -> tuple[str, str]:
     """The provider and the API model id of a model handle, ``""`` when unknown."""
-    provider = getattr(llm, "_credential_provider", "")
+    provider = model_identity_for(llm).provider
+    provider = provider or getattr(llm, "_credential_provider", "")
     provider = provider or getattr(llm, "provider_name", "")
     model = getattr(llm, "model", "")
     model = model or getattr(getattr(llm, "config", None), "model", "")
