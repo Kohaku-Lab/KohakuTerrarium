@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="known" :title="t('settings.logs.title')">
+  <SettingsGroup data-place="logs" v-if="known" :title="t('settings.logs.title')">
     <SettingsRow :title="t('settings.logs.keep')" :hint="t('settings.logs.hint')" :status="days ? '' : t('settings.logs.all')">
       <el-input-number v-model="days" :min="0" :max="100000" :precision="0" :disabled="busy" :aria-label="t('settings.logs.keep')" data-test="log-days" @change="save" />
     </SettingsRow>

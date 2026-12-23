@@ -46,6 +46,10 @@ The `layer` class attribute determines which pathway executes the command.
 
 ## Notes
 
+- A command says every sentence through `say = Say.to(context)`
+  (`builtins/command_words/`): the English sentence is the key, and the five
+  language files there hold its translations.
+  `tests/unit/builtins/command_words/` fails for a sentence without them.
 - Commands return `UserCommandResult(output=..., data=..., consumed=bool)`.
   `output` is the plain-text rendering (CLI/TUI); `data` is a structured
   UI payload built via `ui_text` / `ui_notify` / `ui_select` /

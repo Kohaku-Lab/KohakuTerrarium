@@ -50,6 +50,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
@@ -486,6 +487,7 @@ class ChatConnection:
                 authority=self._authority,
                 service=self._service,
                 engine=self._engine,
+                language=str(data.get("language") or DEFAULT),
             )
         run = partial(
             _process_input,

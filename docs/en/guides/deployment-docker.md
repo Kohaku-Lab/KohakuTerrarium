@@ -205,9 +205,10 @@ services:
       - kt-worker-home-data:/home/kt/.kohakuterrarium
 ```
 
-`wss://` (TLS-WebSocket) is mandatory across the public internet:
-the shared token authenticates the worker but does not encrypt the
-channel.
+Use `wss://` (TLS-WebSocket) across the public internet. A `ws://` address
+works too, but others on the way can then read the token, the conversations
+and the model logins: the shared token authenticates the worker, it does not
+encrypt the channel.
 
 ## Health probes
 

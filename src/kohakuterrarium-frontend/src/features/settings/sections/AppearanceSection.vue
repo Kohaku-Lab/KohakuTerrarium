@@ -1,7 +1,7 @@
 <template>
   <SectionShell :title="t('settings.section.appearance')" :hint="t('settings.desc.appearance')" bare>
     <div class="flex flex-col gap-6" data-test="settings-appearance">
-      <SettingsGroup :title="t('settings.appearance.look')">
+      <SettingsGroup data-place="look" :title="t('settings.appearance.look')">
         <SettingsRow :title="t('common.theme')" inline>
           <el-switch :model-value="theme.dark" :active-text="t('common.dark')" :inactive-text="t('common.light')" @change="theme.toggle()" />
         </SettingsRow>
@@ -15,7 +15,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup :title="t('settings.appearance.display')">
+      <SettingsGroup data-place="display" :title="t('settings.appearance.display')">
         <SettingsRow :title="isCompact ? t('settings.prefs.mobileZoom') : t('settings.prefs.desktopZoom')" :hint="t('settings.appearance.zoomHint')">
           <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" @click="setZoom(zoom - ZOOM_STEP)" />
           <input type="range" :value="zoom" :min="MIN_UI_ZOOM" :max="MAX_UI_ZOOM" :step="ZOOM_STEP" class="w-28 accent-iolite" :aria-label="t('settings.prefs.desktopZoom')" @input="setZoom(parseFloat($event.target.value))" />

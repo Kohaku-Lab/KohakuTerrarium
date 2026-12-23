@@ -72,7 +72,8 @@ export default {
     "Start background compaction at high token usage. When disabled, creatures still check at turn boundaries; sub-agents no longer auto-trigger.",
   "settings.moduleInfo.plugin.goal":
     "Provide the optional /goal command and goal guidance over Drive.",
-  "settings.moduleInfo.plugin.ui.apps": "Let the creature display interactive HTML apps.",
+  "settings.moduleInfo.plugin.ui.apps":
+    "Let the creature put pages, documents, code and images on the canvas beside the chat.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Display tables, charts, diagrams and controls in replies.",
   "settings.moduleInfo.plugin.ui.view":

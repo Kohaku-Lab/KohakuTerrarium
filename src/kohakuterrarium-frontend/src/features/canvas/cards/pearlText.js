@@ -2,7 +2,7 @@
 
 import { languageOf } from "@/features/session/model/workspace/languageOf"
 
-const PLAIN_CHANGES = ["data", "replaced", "updated"]
+const PLAIN_CHANGES = ["data", "renamed", "replaced", "updated"]
 
 /** What one version changed, e.g. "2 changes" or "Restored version 1". */
 export function changeText(change, t) {

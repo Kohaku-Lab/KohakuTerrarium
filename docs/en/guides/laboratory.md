@@ -15,6 +15,9 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+To open this KT in the browser of another computer, with the creatures staying here, see
+[Use from outside](use-from-outside.md).
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
@@ -129,36 +132,46 @@ update, update the host first. `GET /api/lab/status` gives `lab_version` and
 
 ## Start a worker when you log in
 
-On Windows and macOS a worker can start by itself whenever you log in to its
-computer. Run its command once more with `--at-login on` at the end, or name the
-folder when its settings are already kept there:
+On Windows and macOS a worker can come back by itself whenever you log in to its
+computer. It is off until you switch it on, in one of three ways:
+
+- Settings → **Sites**: a switch for each connected machine.
+- The **Spawn client…** dialog: tick the box, and it writes the command below.
+- On the worker's computer:
 
 ```bash
-kt lab-client --host ws://192.168.1.10:8100 --token <token> --name gpu1 \
-  --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login on
-
-kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login       # on or off?
-kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login off
+kt service install --client --name gpu1 --host-url ws://192.168.1.10:8100 --host-token <token>
+kt service status --client
+kt service uninstall --client --name gpu1
 ```
 
-- It needs a login: after a restart the worker is away until you log in. It is
-  off until you switch it on, and needs no administrator rights.
-- Address, token and name are kept in `client.yaml` of the folder. Neither the
-  entry of the system nor a command line contains the token. On macOS only you can
-  read the file; on Windows it has the access rights of its folder.
-- Each folder has its own entry, so several workers of one computer can all start.
-  `off` removes the entry of that folder and nothing else. A worker that is running
-  runs on until you log out; `--at-login` shows the command that ends it.
-- It runs without a window and writes to `at-login/worker.log` in the folder. When
-  it fails or the host refuses it, it is started again after 5 seconds, then after
-  twice as long each time, up to 10 minutes.
-- An update of KohakuTerrarium changes nothing. When the Python it was installed
-  with is gone, `--at-login` says that the entry points to nothing; `--at-login on`
-  sets it again.
+`install` starts the worker at once, in the background. `uninstall` ends it and
+keeps its folder. The switch in Settings changes only what happens at the next
+login; the worker runs on.
+
+- It needs a login: after a restart the worker is away until you log in. It needs
+  no administrator rights.
+- Address, token and name are kept in `client.yaml` of the worker's folder. The token
+  is neither in the entry of the system nor in the command line of the running worker. On macOS only you
+  can read the file; on Windows it has the access rights of its folder.
+- The folder is `~/.kohakuterrarium`, and `~/.kohakuterrarium-workers/<name>` for
+  another worker on the same computer. With `--home-dir` it is the folder with the
+  worker's name below that one.
+- It writes to `at-login/worker.log` in its folder. When it fails or the host
+  refuses it, it is started again after 5 seconds, then after twice as long each
+  time, up to 10 minutes.
+- After an update of KohakuTerrarium it starts the new version. When the Python it
+  was installed with is gone, `status` and Settings say so; install it again.
+- When you rotate the pairing token, connected workers that start at login get the
+  new one. For others, run `install` again with it. A token you gave the host
+  yourself applies again when the host restarts, so it is not passed on.
 
 Windows keeps the entry in the `Run` key of your user, where the list of startup
-apps can also switch it off; macOS keeps it in `~/Library/LaunchAgents`. On Linux,
-[systemd units](deployment-systemd.md) start a worker with the computer.
+apps can also switch it off; macOS keeps it in
+`~/Library/LaunchAgents`. Switching it off under Login Items of macOS works too, but
+`status` and Settings still show it as on. On Linux the
+same command installs a [systemd unit](deployment-systemd.md), which needs root and
+starts the worker with the computer.
 
 ## Encryption between the machines
 
@@ -500,7 +513,11 @@ again by itself. Until then the host remembers what it runs:
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
-  so.
+  so, except for removals.
+- Its creatures and channels can be removed, by you or by a creature. They are gone
+  for the team at once; the worker removes them when it is back, also after a
+  restart of the host. A creature that you made privileged meanwhile stays when
+  another creature had removed it.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

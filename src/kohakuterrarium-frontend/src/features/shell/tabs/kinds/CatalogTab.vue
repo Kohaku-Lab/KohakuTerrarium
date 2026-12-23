@@ -1,5 +1,5 @@
 <template>
-  <CatalogPanel :initial-tab="tab.kind === 'extensions' ? 'modules' : 'browse'" />
+  <CatalogPanel :initial-tab="tab.view || (tab.kind === 'extensions' ? 'modules' : 'browse')" :tab-request="tab.viewRequest || 0" />
 </template>
 
 <script setup>

@@ -3383,6 +3383,8 @@ const _chatStoreOptions = {
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
       if (viewing) payload.viewing = viewing
+      // The server answers a command that has no route of its own from here.
+      if (slashCommand) payload.language = useLocaleStore().locale
       if (!connected) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {

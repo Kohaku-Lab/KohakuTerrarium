@@ -28,6 +28,7 @@ what was spent, knowing what spends it, and setting limits.
 KT multiplies the tokens by the list price of the model, where it knows one. Cached input counts at the
 cached price. A model without a known price shows no amount, and a subscription is not charged by
 the token at all, so the bill of your provider is what counts.
+KT has no page that lists prices; your provider has them.
 
 On the web page the token totals include the sub-agents; the estimate covers only the conversations listed.
 

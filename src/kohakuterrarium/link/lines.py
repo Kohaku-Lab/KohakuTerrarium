@@ -9,6 +9,8 @@ Only if that command is not found, get the program with the line below, and writ
 "python kt-link.py" wherever it says kt-link (python3 where there is no python).
 
 python -c "import urllib.request as r; r.urlretrieve('{at}/api/link/kt-link.py', 'kt-link.py')"
+
+Whatever you do in KT, do it with plain kt-link commands, not through other commands or tools.
 """
 
 

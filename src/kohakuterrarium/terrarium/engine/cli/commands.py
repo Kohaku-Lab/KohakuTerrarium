@@ -15,6 +15,7 @@ from kohakuterrarium.modules.user_command.base import (
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.language import system_language
 
 
 def _engine_command_context(
@@ -25,7 +26,9 @@ def _engine_command_context(
     The terrarium layer may provide a local service and explicit operator authority.
     Other adapters remain unprivileged unless they deliberately grant that authority.
     """
-    ctx = UserCommandContext(agent=focus, session=focus.session)
+    ctx = UserCommandContext(
+        agent=focus, session=focus.session, language=system_language()
+    )
     ctx.extra["command_registry"] = commands
     ctx.extra["service"] = LocalTerrariumService(engine)
     ctx.extra["engine"] = engine

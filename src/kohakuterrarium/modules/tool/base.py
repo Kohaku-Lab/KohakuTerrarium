@@ -276,6 +276,9 @@ class BaseTool(UIOwnerMixin):
     # Widget renderer ids that must be attached for the model to see this tool.
     requires_renderers: ClassVar[frozenset[str]] = frozenset()
 
+    # Renderers :meth:`prompt_contribution` is about: without one, it is left out.
+    guidance_renderers: ClassVar[frozenset[str]] = frozenset()
+
     def __init__(self, config: ToolConfig | None = None):
         self.config = config or ToolConfig()
         self._manual_read = False

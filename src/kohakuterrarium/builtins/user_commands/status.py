@@ -1,5 +1,8 @@
 """Show the agent's model, conversation, tools, jobs, and compaction status."""
 
+from rich.cells import cell_len
+
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.modules.user_command.base import (
@@ -21,8 +24,9 @@ class StatusCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
 
         agent = context.agent
         model = getattr(agent.llm, "model", "unknown")
@@ -35,19 +39,22 @@ class StatusCommand(BaseUserCommand):
 
         fields = [
             {
-                "key": "Agent",
+                "key": say("Agent"),
                 "value": shown_name(agent),
             },
-            {"key": "Model", "value": model},
-            {"key": "Messages", "value": str(msgs)},
-            {"key": "Tools", "value": str(tools)},
-            {"key": "Running jobs", "value": str(running_jobs)},
-            {"key": "Compacting", "value": "yes" if compacting else "no"},
+            {"key": say("Model"), "value": model},
+            {"key": say("Messages"), "value": str(msgs)},
+            {"key": say("Tools"), "value": str(tools)},
+            {"key": say("Running jobs"), "value": str(running_jobs)},
+            {"key": say("Compacting"), "value": say("yes" if compacting else "no")},
         ]
 
-        lines = [f"{f['key']:<14} {f['value']}" for f in fields]
+        # Chinese, Japanese and Korean letters are two columns wide.
+        lines = [
+            f"{f['key']}{' ' * (14 - cell_len(f['key']))} {f['value']}" for f in fields
+        ]
 
         return UserCommandResult(
             output="\n".join(lines),
-            data=ui_info_panel("Agent Status", fields),
+            data=ui_info_panel(say("Agent Status"), fields),
         )

@@ -335,6 +335,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         parts=[{**part, "machine": "w1"}],
     )
     assert listed is None or listed["error"] is None
+    # This process is no worker, so there is nothing to start at a login.
+    no_worker = {"supported": False, "on": False, "gone": ""}
+    assert await ask("login.state") == no_worker
+    assert await ask("login.switch", on=True) == no_worker
+    await ask("login.renew_token", token="next")
     await ask("sessions.stop", session_id=team["session_id"])
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)

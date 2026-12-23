@@ -40,6 +40,15 @@ describe("toolArgPieces", () => {
     expect(text({ name: "show_app", args: '{"title": "Pl' })).toBe("")
     const made = { action: "make", kind: "page", title: "Plan", content: html }
     expect(text({ name: "canvas", args: made })).toBe("title=Plan")
+    // Beside its card the title is not said again.
+    const row = (status, carded = true) =>
+      toolArgPieces({ name: "canvas", args: { ...made, path: "a.html" }, status }, { carded })
+        .map((piece) => piece.text)
+        .join("")
+        .trim()
+    expect(row("done")).toBe("path=a.html")
+    for (const said of [row("running"), row("error"), row("done", false)])
+      expect(said).toBe("title=Plan path=a.html")
     expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("path=a.png")
   })
 

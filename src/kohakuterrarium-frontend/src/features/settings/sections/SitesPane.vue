@@ -23,12 +23,13 @@
     </div>
 
     <div v-else class="overflow-x-auto">
-      <table class="w-full text-sm border-collapse min-w-[480px]">
+      <table class="w-full text-sm border-collapse min-w-[600px]">
         <thead>
           <tr class="text-[11px] uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.status") }}</th>
             <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.creatures") }}</th>
+            <th class="text-left py-2 px-3">{{ t("cluster.login.header") }}</th>
             <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.actions") }}</th>
           </tr>
         </thead>
@@ -47,6 +48,7 @@
             <td class="py-2 px-3 text-right text-warm-600 dark:text-warm-300">
               {{ site.creatures !== null ? site.creatures : "—" }}
             </td>
+            <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
             <td class="py-2 px-3 text-right">
               <el-dropdown v-if="site.nodeId !== '_host'" trigger="click" @command="(c) => onRowCommand(c, site)">
                 <button class="text-[11px] px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite">
@@ -73,6 +75,7 @@
             </td>
             <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
             <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
+            <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
             <td class="py-2 px-3 text-right">
               <button v-if="blocked.includes(machine.nodeId)" class="text-[11px] px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
                 {{ t("cluster.settings.unblock") }}
@@ -90,12 +93,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { machineStatus } from "@/features/cluster/machineStatus"
+import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import SpawnClientWizard from "@/features/settings/lab/SpawnClientWizard.vue"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -108,6 +112,8 @@ const refreshing = ref(false)
 const rotating = ref(false)
 const spawnWizardOpen = ref(false)
 const blocked = ref([])
+/** Per machine whether it joins again when its user logs in, as it said last. */
+const logins = ref({})
 
 /** The machines that are not connected: those that left, and blocked ones that never were here. */
 const absent = computed(() => {
@@ -126,6 +132,16 @@ async function readBlocked() {
 }
 onMounted(readBlocked)
 
+async function readLogins() {
+  try {
+    logins.value = (await labAPI.startsAtLogin()).workers || {}
+  } catch {
+    // The switches stay as they were.
+  }
+}
+const machines = computed(() => cluster.sites.map((site) => site.nodeId).join("\n"))
+watch(machines, readLogins, { immediate: true })
+
 async function onUnblock(nodeId) {
   try {
     await labAPI.unblockClient(nodeId)
@@ -140,7 +156,7 @@ async function refresh() {
   if (refreshing.value) return
   refreshing.value = true
   try {
-    await Promise.all([cluster.hydrate(), readBlocked()])
+    await Promise.all([cluster.hydrate(), readBlocked(), readLogins()])
   } finally {
     refreshing.value = false
   }

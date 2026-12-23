@@ -545,6 +545,7 @@ export default {
   "chat.subagent.sendFailed": "消息发送失败。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "等你回答",
   "chat.bgResultTool": "后台工具结果已送达：{label}",
   "chat.bgResultSubagent": "后台子智能体结果已送达：{label}",
   "chat.bgResultMany": "{count} 个后台结果已送达",
@@ -1206,7 +1207,10 @@ export default {
   "cluster.wizard.hostUrl": "主机 URL (ws://…)",
   "cluster.wizard.token": "配对令牌",
   "cluster.wizard.tokenPlaceholder": "粘贴新轮换的令牌",
-  "cluster.wizard.tokenHint": "令牌通过 TLS 传输 — 不要粘贴到聊天或提交到仓库。",
+  "cluster.wizard.tokenHint": "不要粘贴到聊天或提交到仓库。",
+  "cluster.wizard.encrypted": "这条连接有加密。",
+  "cluster.wizard.unencrypted":
+    "这条连接没有加密：中间网络上的其他人能读到令牌、对话和模型登录信息。在自己的网络或 VPN 里没有关系，其他情况请用 wss:// 地址。",
   "cluster.wizard.workerName": "Worker 名称",
   "cluster.wizard.command": "命令",
   "cluster.wizard.copy": "复制",
@@ -1214,8 +1218,6 @@ export default {
   "cluster.wizard.copyFailed": "剪贴板不可用 — 请手动复制命令。",
   "cluster.wizard.runHint":
     "在 worker 上运行此命令。worker 保留自己的 ~/.kohakuterrarium 并在就绪时连接。",
-  "cluster.wizard.atLogin":
-    "想让这个 worker 在你登录那台电脑时自己启动，就把同一条命令再运行一次，最后加上 --at-login on（Windows、macOS）。Linux 请用 kt service install --client。",
 
   // ── Codex 登录模态 ───────────────────────────────────────────────
   "codexLogin.title": "登录 Codex",

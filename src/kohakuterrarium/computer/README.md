@@ -16,6 +16,7 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `session/panel.py` | the user's side: live picture, take-over, input |
 | `desks.py` | the desks that are kept, whose they are now, and deleting those of a session |
 | `linux/` | the Linux screen; `hand/` runs beside it, `system/` is the recipe of the desktop; the places are `docker/`, `wsl/` and `direct/` |
+| `android/` | virtual phones; `sdk/` gets Google's programs, `phone/` starts, copies and reaches the phones, `hand/` has mouse and keyboard |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
 The package imports only `errors` and `utils` (`scripts/dep_graph.py`). The
@@ -29,6 +30,8 @@ machine, and the route takes `node` for a connected one.
 
 Write a `Place` and a `Screen`, and add the place to `places/known.py`. Lists of
 steps, waiting, checks, the live view and take-over need nothing further.
+A place whose programs come under terms of someone else is also `Licensed`: the
+settings show the text and set the place up only after the user has accepted it.
 `Features.steps` names the kinds of steps the screen can do; `Features.shared`
 marks a place that only one creature can use at a time.
 
@@ -50,6 +53,32 @@ program that attacks the Linux kernel.
 
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
+
+## The Android phones
+
+A desk is a virtual phone in Google's emulator, without a window and without sound.
+
+- **Programs.** `sdk/` uses the user's SDK when it is complete and never writes to it.
+  Otherwise it fetches the emulator, `adb` and one Android system from Google into
+  `computer/android/sdk` of the config folder, after the licence. KohakuTerrarium
+  ships none of them.
+- **Files.** Setting up starts one phone, prepares it and puts it to sleep
+  (`computer/android/phones/kt-base.avd`). Every desk is a copy of it and wakes where
+  it fell asleep. `clear` removes the phones and the fetched SDK, never the user's.
+- **The user's phones stay out.** The ADB server is our own, on a free port, and takes
+  no USB device. Every request names the serial. An emulator belongs to us only when its
+  console names a phone in our folder. The emulator uses folders of ours in place of
+  `~/.android`; only `~/.emulator_console_auth_token` it always writes in the home folder.
+- **Mouse and keyboard** go through the server of scrcpy (Apache 2.0), which is fetched
+  with a fixed checksum. Pictures come from `screencap`, words from `uiautomator`.
+- **Connections break.** The emulator drops the ADB connection of a running phone now and
+  then, mostly in its first seconds. `PhoneScreen` connects again: reading is repeated,
+  a step that was under way is reported as cut off and never repeated.
+- **Network off** is a rule in the phone's own firewall, with `su` covered by an empty file
+  so that nothing in the phone takes it away. It is set at every start.
+- **Acceleration** is looked for before anything is fetched: Windows Hypervisor Platform,
+  or `/dev/kvm`. Tried on Windows x64 only; Linux and macOS are written after Google's
+  lists and not tried.
 
 ## The program beside a Linux screen
 

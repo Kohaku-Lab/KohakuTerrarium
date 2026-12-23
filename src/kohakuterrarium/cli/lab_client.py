@@ -20,7 +20,7 @@ from typing import Any
 
 from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
-from kohakuterrarium.cli.at_login.worker import LINUX, LoginStart
+from kohakuterrarium.cli.login_service import login_note
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -45,6 +45,7 @@ from kohakuterrarium.llm.codex.auth import (
     register_codex_lender,
     register_codex_resolver,
 )
+from kohakuterrarium.serving.at_login.here import RunningHere, set_worker
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.studio.hooks import register_group_hooks
@@ -82,26 +83,6 @@ def _lacks_settings(args: argparse.Namespace) -> bool:
     return bool(missing)
 
 
-def _at_login(args: argparse.Namespace, environment: dict[str, str]) -> int:
-    """Switch the start at login on or off, or say how it stands."""
-    start = LoginStart(config_path())
-    if start.entries is None:
-        print(LINUX)
-        return 0 if args.at_login == "status" else 2
-    try:
-        if args.at_login == "on":
-            if _lacks_settings(args):
-                return 2
-            start.on(_settings_to_keep(args), environment)
-        elif args.at_login == "off":
-            start.off()
-        print(start.describe())
-    except OSError as e:
-        print(f"lab-client --at-login failed: {e}", file=sys.stderr)
-        return 1
-    return 0
-
-
 def _settings_to_keep(args: argparse.Namespace) -> dict[str, Any]:
     """The ``client.yaml`` that starts this worker with no other setting."""
     return {
@@ -112,14 +93,6 @@ def _settings_to_keep(args: argparse.Namespace) -> dict[str, Any]:
         "heartbeat_interval": args.heartbeat_interval,
         "log_level": args.log_level,
     }
-
-
-def _login_note() -> str:
-    try:
-        return LoginStart(config_path()).note_for_terminal()
-    except OSError as e:
-        logger.debug("the start at login cannot be read", error=str(e))
-        return ""
 
 
 def lab_client_cli(args: argparse.Namespace) -> int:
@@ -149,10 +122,9 @@ def lab_client_cli(args: argparse.Namespace) -> int:
     if args.home_dir:
         os.environ["KT_CONFIG_DIR"] = args.home_dir
 
-    if args.at_login:
-        return _at_login(args, environment)
     if _lacks_settings(args):
         return 2
+    set_worker(RunningHere(config_path(), _settings_to_keep(args), environment))
 
     # The logger may initialize before this command sets the environment, so
     # install stderr logging explicitly rather than relying on KT_LOG_STDERR.
@@ -201,7 +173,7 @@ async def running_worker(
     register_group_hooks()
     if drive_kwargs is None:
         drive_kwargs = _drive_settings.resolve_drive_kwargs()
-    engine = Terrarium(**drive_kwargs)
+    engine = Terrarium(served=True, **drive_kwargs)
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.
     session_attacher = WorkerSessionAttacher(
@@ -310,7 +282,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             # ``name`` is reserved by LogRecord, so the context uses client_name.
             logger.info("lab-client connected", client_name=args.name, host=args.host)
             print(f"lab-client {args.name!r} connected to {args.host}")
-            if sys.stdout.isatty() and (note := _login_note()):
+            if sys.stdout.isatty() and (note := login_note(args.name)):
                 print(note)
             try:
                 await stop_event.wait()

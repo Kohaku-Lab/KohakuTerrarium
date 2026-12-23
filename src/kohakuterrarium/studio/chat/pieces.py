@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.modules.chat_app.base import ChatApp, Outgoing
+from kohakuterrarium.utils.page_links import links_as_words
 
 # A text longer than this many messages is sent as its beginning and a file.
 LONGEST = 5
@@ -33,7 +34,7 @@ def outgoing(
             missing.append(f"📎 {path.name} (> {megabytes} MB): {path}")
         else:
             attached.append(path)
-    text = "\n".join([text, *missing]).strip()
+    text = "\n".join([links_as_words(text), *missing]).strip()
     parts = split_text(text, app.text_limit)
     if len(parts) > LONGEST and whole is not None:
         whole.parent.mkdir(parents=True, exist_ok=True)

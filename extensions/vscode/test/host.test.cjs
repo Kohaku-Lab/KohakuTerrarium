@@ -93,7 +93,7 @@ test('Host client authenticates with X-KT-Host-Token and constructs creature rou
   assert.equal(calls[1].options.method, 'POST')
   assert.equal(calls[2].url, 'http://127.0.0.1:8000/api/sessions/graph%20one/creatures/alpha%2Fbeta/command')
   assert.equal(calls[2].options.method, 'POST')
-  assert.deepEqual(JSON.parse(calls[2].options.body), { command: 'clear', args: '--force' })
+  assert.deepEqual(JSON.parse(calls[2].options.body), { command: 'clear', args: '--force', language: 'en' })
 })
 
 test('capability validation accepts local bypass and rejects multi-user mode', () => {

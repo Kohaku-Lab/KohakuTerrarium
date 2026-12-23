@@ -323,6 +323,7 @@ describe("useSlashCommandCompletion", () => {
               name: "btw",
               aliases: [],
               description: "Ask a side question",
+              description_i18n: { "zh-CN": "提出旁支问题" },
               source: "builtin",
               origin: null,
             },
@@ -351,6 +352,7 @@ describe("useSlashCommandCompletion", () => {
 
     const command = completion.entries.value.find((entry) => entry.type === "command")
     expect(command).toMatchObject({ name: "btw", source: "builtin", origin: null })
+    expect(command.description_i18n).toEqual({ "zh-CN": "提出旁支问题" })
     const skill = completion.entries.value.find((entry) => entry.type === "skill")
     expect(skill.description_i18n).toEqual({ "zh-CN": "审查改动" })
   })
