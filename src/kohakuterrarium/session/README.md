@@ -3,7 +3,7 @@
 Session persistence backed by KohakuVault. Stores everything needed to
 resume an agent or terrarium in a single `.kohakutr` file (SQLite): conversation
 snapshots, append-only event logs, channel message history, sub-agent
-conversations, scratchpad state, token usage, and full-text search indexes.
+conversations, memory notes, token usage, and full-text search indexes.
 `SessionOutput` (in `output/`) is an output module that captures all agent
 events without modifying the processing loop. `resume/` rebuilds agents from
 saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`.
@@ -17,7 +17,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens)                        |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
-| `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
+| `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
 | `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution) |
 | `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
 | `memory/`           | Former import paths of `search/`                                                                                             |

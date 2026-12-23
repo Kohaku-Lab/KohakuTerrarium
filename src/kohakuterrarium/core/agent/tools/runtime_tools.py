@@ -334,6 +334,5 @@ class AgentRuntimeToolsMixin:
         if self._should_notify_controller_on_background_complete(job_id):
             stamp_pending_id(event)
             self._event_inbox.put(EventEnvelope(event))
-            self._flush_trigger_backlog_stash()
         else:
             self._bg_controller_notify.pop(job_id, None)

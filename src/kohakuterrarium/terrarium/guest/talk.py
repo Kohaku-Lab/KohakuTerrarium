@@ -18,7 +18,7 @@ from kohakuterrarium.terrarium.guest.seat import record_of
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.terrarium.tools.permission import join_refusal
-from kohakuterrarium.terrarium.wiring.output import notify_inbound_delivery
+from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -51,7 +51,7 @@ async def send(
     if name == TO_USER:
         message_id = _record(guest, TO_USER, text)
         await guest.agent._process_event(guest_says(text))
-        return {"id": message_id, "to": "@user"}
+        return {"id": message_id, "to": "user"}
     return await _to_creature(engine, guest, name, text, ask=ask)
 
 
@@ -111,19 +111,19 @@ async def _to_creature(
 ) -> dict[str, Any]:
     target = _find(engine, guest, name)
     if not target.is_running:
-        raise InvalidRequestError(f"@{target.name} is stopped.")
+        raise InvalidRequestError(f"{target.name} is stopped.")
     message_id = _record(guest, target.name, text)
     reply = ReplyCapture() if ask else None
-    delivery = deliver_direct(guest, target, text, "group_send", reply=reply)
+    deliver_direct(guest, target, text, "group_send", reply=reply)
     if reply is not None:
         answer = asyncio.create_task(
-            _return_answer(guest, target, reply, delivery, message_id),
+            _return_answer(guest, target, reply, message_id),
             name=f"guest-answer-{message_id}",
         )
         _awaited.add(answer)
         answer.add_done_callback(_awaited.discard)
     await _show(guest, f"@{target.name}", text)
-    return {"id": message_id, "to": f"@{target.name}"}
+    return {"id": message_id, "to": target.name}
 
 
 def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
@@ -136,8 +136,8 @@ def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
         )
     except GraphIdentityError as exc:
         members = graph_members(engine, guest.graph_id)
-        names = ", ".join(f"@{c.name}" for c in members if c is not guest)
-        raise NotFoundError(f"There is no creature @{name}. Here: {names}") from exc
+        names = ", ".join(c.name for c in members if c is not guest)
+        raise NotFoundError(f"There is no creature {name}. Here: {names}") from exc
     if found.target_id == guest.creature_id:
         raise InvalidRequestError("This is your own name.")
     return engine._creatures[found.target_id]
@@ -147,11 +147,9 @@ async def _return_answer(
     guest: "Creature",
     target: "Creature",
     reply: ReplyCapture,
-    delivery: asyncio.Task,
     asked: str,
 ) -> None:
     """Hand the guest the text of the turn its question caused."""
-    await asyncio.wait({delivery})
     if not reply.joined:
         reply.close()
     parts = []
@@ -165,8 +163,7 @@ async def _return_answer(
         source_event_type="answer",
     )
     event.context["reply_to"] = asked
-    notify_inbound_delivery(
-        guest.agent,
+    event.notice = inbound_notice(
         source=target.name,
         to=guest.name,
         content=text,
@@ -174,4 +171,4 @@ async def _return_answer(
         source_event_type="answer",
         turn_index=0,
     )
-    await guest.agent._process_event(event)
+    guest.agent.post_event(event)

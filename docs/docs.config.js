@@ -135,6 +135,11 @@ const sidebarStructure = {
     "dev/frontend.md",
     "dev/testing.md",
   ],
+  /** Old addresses of renamed pages; each leads to the new one. */
+  moved: [
+    "guides/memory.md",
+    "concepts/modules/memory-and-compaction.md",
+  ],
 }
 
 /** The sidebar without the pages that have no file in this locale. */
@@ -172,6 +177,7 @@ const enSidebar = [
   },
   { text: "Reference", items: sidebarStructure.reference },
   { text: "Development", items: sidebarStructure.dev },
+  { text: "Moved pages", items: sidebarStructure.moved },
 ]
 
 // ---------------------------------------------------------------------------
@@ -196,6 +202,7 @@ const zhTWSidebar = [
   },
   { text: "參考", items: sidebarStructure.reference },
   { text: "開發", items: sidebarStructure.dev },
+  { text: "已搬移的頁面", items: sidebarStructure.moved },
 ]
 
 const zhCNSidebar = [
@@ -216,6 +223,7 @@ const zhCNSidebar = [
   },
   { text: "参考", items: sidebarStructure.reference },
   { text: "开发", items: sidebarStructure.dev },
+  { text: "已移动的页面", items: sidebarStructure.moved },
 ]
 
 // ---------------------------------------------------------------------------

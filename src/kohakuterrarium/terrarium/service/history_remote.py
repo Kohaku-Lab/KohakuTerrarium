@@ -1,14 +1,21 @@
 """Remote and multi-node history paging delegation."""
 
+from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.records import history_detail
 from kohakuterrarium.terrarium.service.history import channel_list_page
 
 
 class RemoteHistoryServiceMixin:
-    async def chat_history_page(self, creature_id: str, **kwargs) -> dict:
-        return await self._history_request(
+    async def chat_history_page(
+        self, creature_id: str, *, shared_paths: bool = False, **kwargs
+    ) -> dict:
+        # A node of another version answers with full paths; they are shared here.
+        page = await self._history_request(
             "chat_history_page", {"creature_id": creature_id, **kwargs}
         )
+        if shared_paths and page["history_page"]["stream"] == "events":
+            return share_page_paths(page)
+        return page
 
     async def chat_history_detail(self, creature_id: str, **kwargs) -> dict:
         return await self._history_request(

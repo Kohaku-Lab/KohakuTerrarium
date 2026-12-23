@@ -341,7 +341,7 @@ class TestInitSubagents:
 
         captured = {}
 
-        def fake_init_subagents(config, mgr, loader):
+        def fake_init_subagents(config, mgr, loader, *, strict):
             captured["mgr"] = mgr
 
         monkeypatch.setattr(ai_mod, "init_subagents", fake_init_subagents)
@@ -471,7 +471,7 @@ class TestInitTriggers:
 
         captured = {}
 
-        def fake_init(config, tm, session, loader):
+        def fake_init(config, tm, session, loader, *, strict):
             captured["tm"] = tm
             captured["session"] = session
 

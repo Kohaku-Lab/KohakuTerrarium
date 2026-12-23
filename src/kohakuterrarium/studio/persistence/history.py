@@ -120,6 +120,7 @@ def history_page_from_store(
     history_id: str | None = None,
     live_job_ids: set[str] | None = None,
     is_processing: bool = False,
+    shared_paths: bool = False,
 ) -> dict[str, Any]:
     """Build a bounded paged history slice from an open session store.
 
@@ -148,4 +149,5 @@ def history_page_from_store(
         live_job_ids=tuple(sorted(live_job_ids or ())),
         is_processing=is_processing,
         envelope={"target": target, "session_name": session_name},
+        shared_paths=shared_paths,
     )

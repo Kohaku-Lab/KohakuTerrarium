@@ -26,6 +26,7 @@ from kohakuterrarium.core.conversation.slips import (
     loaded_metadata,
     render_slips,
     slips_after_drop,
+    slips_message,
 )
 from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
     _is_empty_content,
@@ -42,8 +43,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _coalesce_workspace_notices(messages: list[dict], notices: set[int]) -> list[dict]:
-    """Keep a workspace notice in order within its adjacent user input."""
+def _coalesce_notices(messages: list[dict], notices: set[int]) -> list[dict]:
+    """Keep a notice in order within the user input beside it."""
     result = []
     for user, group in groupby(
         enumerate(messages), lambda row: row[1]["role"] == "user"
@@ -246,28 +247,37 @@ class Conversation:
         carries into its text.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
-        if slips:
-            for msg, serialized in zip(self._messages, messages):
-                serialized["content"] = render_slips(
-                    serialized["content"], msg.metadata.get(SLIPS_KEY)
-                )
         if include_metadata:
             for msg, serialized in zip(self._messages, messages):
                 if msg.metadata:
                     serialized["metadata"] = dict(msg.metadata)
         else:
-            notices = {
-                i
-                for i, msg in enumerate(self._messages)
-                if msg.metadata.get("kind") == "workspace_moved"
-            }
+            messages, notices = self._with_notices(messages, slips)
             if notices:
-                messages = _coalesce_workspace_notices(messages, notices)
+                messages = _coalesce_notices(messages, notices)
         if self.config.sanitize_orphan_tool_calls:
             messages = self.sanitize_orphan_tool_pairs(
                 messages, preserve_pending_tail=preserve_pending_tail
             )
         return messages
+
+    def _with_notices(
+        self, messages: list[dict[str, Any]], slips: bool
+    ) -> tuple[list[dict[str, Any]], set[int]]:
+        """Put slips into ``messages``; name the rows that join a user message beside."""
+        rows: list[dict[str, Any]] = []
+        notices: set[int] = set()
+        for msg, serialized in zip(self._messages, messages):
+            if msg.metadata.get("kind") == "workspace_moved":
+                notices.add(len(rows))
+            rows.append(serialized)
+            own = msg.metadata.get(SLIPS_KEY) if slips else None
+            if own and msg.role == "user":
+                serialized["content"] = render_slips(serialized["content"], own)
+            elif own:
+                notices.add(len(rows))
+                rows.append(slips_message(own))
+        return rows, notices
 
     def snapshot_messages(
         self,

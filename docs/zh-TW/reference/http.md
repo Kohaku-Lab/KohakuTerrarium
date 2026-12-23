@@ -438,6 +438,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 唯讀的已存歷程。`target` 要 URL-encode，接受 `"root"`、生物名稱、或 `"ch:<channel_name>"`。
 
+- Query：`shared_paths=true` 時每條分支路徑只傳送一次，放在 `history_page.branch_paths`；每一項是 `[kept, added]`，即前一項的前 `kept` 對再接上 `added`，事件用 `parent_branch_path_ref` 指出自己的路徑。
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
 ### `GET /api/sessions/{session_name}/search`
@@ -500,6 +501,12 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
 讀取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。沒有執行時選項的工具，其 `schema` 為空。
+
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
+
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。
+
+`PUT` 接受 `{"name", "text", "base"}` 並回傳筆記；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由誰建立，以及生成上限
 

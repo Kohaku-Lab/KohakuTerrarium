@@ -11,7 +11,7 @@ tags:
 
 寫給想持久化、恢復或封存 agent 執行紀錄的讀者。
 
-工作階段 (session) 將一次執行的對話、事件、子代理對話、頻道歷史、scratchpad、job 紀錄、可恢復的觸發器與設定 metadata 記錄在 `.kohakutr` 檔案中。恢復會根據這些紀錄重建生物 (creature)，而不是為執行中的程序建立快照，也不會回復外部資源的狀態。
+工作階段 (session) 將一次執行的對話、事件、子代理對話、頻道歷史、記憶、job 紀錄、可恢復的觸發器與設定 metadata 記錄在 `.kohakutr` 檔案中。恢復會根據這些紀錄重建生物 (creature)，而不是為執行中的程序建立快照，也不會回復外部資源的狀態。
 
 概念入門：[歷史與壓縮](../concepts/modules/history-and-compaction.md)、[工作階段與環境](../concepts/modules/session-and-environment.md)。
 
@@ -53,7 +53,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 | 表 | 用途 |
 |---|---|
 | `meta` | 工作階段 metadata、設定快照、terrarium 拓樸 |
-| `state` | 各 agent 的 scratchpad、輪次計數、累積 token 用量、可恢復的觸發器 |
+| `state` | 各 agent 的記憶筆記、輪次計數、累積 token 用量、可恢復的觸發器 |
 | `events` | append-only 日誌：每個文字 chunk、工具呼叫、觸發、token 用量事件 |
 | `channels` | 以頻道名稱為 key 的頻道訊息歷史 |
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
@@ -129,7 +129,7 @@ key 的代理探索不會消除舊工作階段缺少持久化計數器時的 Sto
 - **對話快照**：原始 message dict，透過 msgpack。保留 `tool_calls`、多模態內容與 metadata。
 - **事件日誌**：每個 chunk、工具呼叫、子代理輸出、觸發器觸發、頻道訊息、壓縮、中斷或錯誤各一筆。這是正典的歷史。
 - **子代理對話**：在子代理被銷毀前保存，事後可以檢視它做了什麼。
-- **Scratchpad 與頻道訊息**：按 agent 與按頻道。
+- **記憶與頻道訊息**：按 agent 與按頻道。
 - **Job 紀錄**：長時間執行的工具與子代理的輸出。
 - **可恢復的觸發器**：任何 `resumable: True` 的 `BaseTrigger` 子類別會序列化進 `state`，恢復時還原。
 - **設定快照**：執行當下完整解析後的設定，所以就算磁碟上的設定改了，恢復也能重建 agent。
@@ -198,7 +198,7 @@ graph_id = await engine.adopt_session("runs/other.kohakutr")
 1. 從 `meta` 讀設定快照。
 2. 重新載入磁碟上目前的設定 (你後來改的提示詞 / 工具會生效)。
 3. 合併：設定快照提供工作階段身份；目前設定提供執行邏輯。
-4. 重建 agent、掛上同一個 `SessionStore`、回灌對話快照、重播 scratchpad / 頻道 / 觸發器狀態。
+4. 重建 agent、掛上同一個 `SessionStore`、回灌對話快照、重播記憶 / 頻道 / 觸發器狀態。
 5. 控制器全新啟動；先前的事件在上下文裡。
 
 也就是說小幅的設定漂移沒問題 (換 LLM、改提示詞)。結構性漂移 (改生物名稱、移除一個它正在用的工具) 可能造成重播錯誤；需要完全一致就把工作階段釘在原始設定上。
@@ -308,7 +308,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 ### 恢復
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
   建一個新引擎並認領已儲存的工作階段。
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
   恢復進運行中的引擎；回傳新的 `graph_id`。

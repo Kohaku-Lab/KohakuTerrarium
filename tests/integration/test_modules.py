@@ -676,6 +676,7 @@ class TestModulesIntegration:
         ]
         assert mgr.disable("tool_visibility") is True
         assert {s.name for s in agent.controller._get_native_tool_schemas()} == {
+            "memory",
             "recorder",
             "skill",
             "visibility_probe",
@@ -764,10 +765,11 @@ class TestModulesIntegration:
             assert agent.controller._pending_injections == [
                 {"role": "user", "content": "INJECTED-PREAMBLE"}
             ]
-            # inject_event pushes a TriggerEvent straight into the queue.
-            before_q = agent.controller._event_queue.qsize()
+            # inject_event has the event on the agent's queue when it returns.
             ctx.inject_event(create_user_input_event("queued-by-plugin"))
-            assert agent.controller._event_queue.qsize() == before_q + 1
+            assert [env.event.content for env in agent._event_inbox.drain_all()] == [
+                "queued-by-plugin"
+            ]
 
             # ── Manager introspection + enable/disable surface ──
             # All three plugins are registered; list_plugins reports them
@@ -1112,22 +1114,16 @@ class TestModulesIntegration:
 
         fired: list = []
         processed = asyncio.get_running_loop().create_future()
-        original = agent._process_event
+        original = agent.post_event
 
-        async def _spy(event):
+        def _spy(event):
             fired.append(event)
-            try:
-                result = await original(event)
-            except BaseException as exc:
-                if not processed.done():
-                    processed.set_exception(exc)
-                raise
-            if not processed.done():
-                processed.set_result(result)
-            return result
+            turn_end = original(event)
+            turn_end.add_done_callback(lambda end: processed.set_result(end.result()))
+            return turn_end
 
-        agent._process_event = _spy  # observe events the manager delivers
-        agent.trigger_manager._process_event = _spy
+        # observe events the manager queues
+        agent.trigger_manager._post_event = _spy
 
         await agent.start()
         try:
@@ -1138,7 +1134,7 @@ class TestModulesIntegration:
             trigger_id = await agent.add_trigger(trigger, trigger_id="hb")
             assert trigger_id == "hb"
 
-            assert await asyncio.wait_for(processed, timeout=10) is True
+            assert (await asyncio.wait_for(processed, timeout=10)).status == "ok"
 
             assert len(fired) == 1
             event = fired[0]
@@ -3113,12 +3109,11 @@ class TestModulesIntegration:
             assert agent.llm.call_count == paused_at
             assert len(plugin.state.wakes) == 1
 
+            # The overdue wake is queued at once, so this turn takes it too.
             await agent.inject_input("carry on")
-            await _turn_end()
-            assert plugin.state.paused is False
-            late, _ = await _turn_end()
-            assert late.context[WAKE_CONTEXT_KEY] == "wake"
-            assert 'overdue): "second look"' in late.content
+            back, _ = await _turn_end()
+            assert back.content == "carry on" and plugin.state.paused is False
+            assert 'overdue): "second look"' in str(agent.llm.call_log[-1])
             again, _ = await _turn_end()
             assert again.context[WAKE_CONTEXT_KEY] == "confirm"
 
@@ -3384,8 +3379,11 @@ class TestModulesIntegration:
                 assert records[0].source == "chat"
 
                 report = "the tests are green, " * 40 + "all of them"
-                await deliver_direct(bob, ann, report, "group_send")
-                records = await context.conversation()
+                deliver_direct(bob, ann, report, "group_send")
+                async with asyncio.timeout(10):
+                    while len(records) < 5:
+                        await asyncio.sleep(0.01)
+                        records = await context.conversation()
                 assert [r.sender for r in records[3:]] == ["bob", "creature"]
                 assert report in records[3].text
                 await written(plugin)

@@ -41,7 +41,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -322,7 +322,7 @@ kt run @package/path/to/creature
 ### 環境與工作階段
 
 - **環境 (Environment)**：生態瓶的共享狀態 (共用頻道)。
-- **工作階段 (Session)**：生物的私有狀態 (scratchpad、私有頻道、子代理狀態)。
+- **工作階段 (Session)**：生物的私有狀態 (記憶、私有頻道、子代理狀態)。
 
 預設私有，共享需明確 opt-in。
 
@@ -346,6 +346,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile 名稱、preset，或一個 provider 實例
         tools=[count_words],      # 普通函式直接變成 agent 工具
+        io="headless",            # 由腳本自己印出答案
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)
@@ -475,7 +476,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```
 
-`.kohakutr` 檔案儲存對話、工具呼叫、事件、scratchpad、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
+`.kohakutr` 檔案儲存對話、工具呼叫、事件、記憶、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
 
 見[工作階段](docs/zh-TW/guides/sessions.md)、[歷史搜尋](docs/zh-TW/guides/history-search.md)。
 

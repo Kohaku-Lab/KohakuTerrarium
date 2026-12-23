@@ -79,6 +79,69 @@ async def _async_noop(*_a, **_k):
     return None
 
 
+@pytest.mark.parametrize("legacy_recipe", [False, True])
+async def test_team_resume_reads_each_log_once(tmp_path, monkeypatch, legacy_recipe):
+    definitions = [
+        {
+            "name": name,
+            "tools": [],
+            "input": {"type": "none"},
+            "output": {"type": "stdout"},
+            "compact": {"enabled": False},
+        }
+        for name in ("one", "two")
+    ]
+    recipe = tmp_path / "recipe.json"
+    recipe.write_text(
+        json.dumps({"terrarium": {"name": "team", "creatures": definitions}}),
+        encoding="utf-8",
+    )
+    path = tmp_path / "saved.kohakutr"
+    store = SessionStore(path)
+    store.init_meta("saved", "terrarium", str(recipe), str(tmp_path), ["one", "two"])
+    for name in ("one", "two"):
+        store.append_event(
+            name, "user_message", {"content": f"to {name}"}, turn_index=1, branch_id=1
+        )
+    if not legacy_recipe:
+        manifest = _manifest(str(tmp_path))
+        (template,) = manifest["creatures"]
+        manifest["creatures"] = [
+            {
+                **copy.deepcopy(template),
+                "creature_id": f"{item['name']}-id",
+                "name": item["name"],
+                "config_snapshot": pack_agent_config(
+                    build_agent_config(item, tmp_path)
+                ),
+            }
+            for item in definitions
+        ]
+        manifest.update(channels=[], listen=[], send=[])
+        store.meta[MANIFEST_KEY] = manifest
+    store.close(update_status=False)
+    reads = []
+    whole = SessionStore.get_events
+
+    def counted(self, agent, since_event_id=None):
+        reads.append(agent)
+        return whole(self, agent, since_event_id)
+
+    monkeypatch.setattr(SessionStore, "get_events", counted)
+    async with await Terrarium.resume(
+        path, llm=ScriptedLLM(["ok"]), missing_images="error"
+    ) as engine:
+        assert sorted(reads) == ["one", "two"]
+        assert {
+            creature.name: [
+                message["content"]
+                for message in creature.agent.controller.conversation.to_messages()
+                if message["role"] == "user"
+            ]
+            for creature in engine.list_creatures()
+        } == {"one": ["to one"], "two": ["to two"]}
+
+
 def _manifest(pwd: str = "."):
     return {
         "kind": "kohakuterrarium.live_graph",

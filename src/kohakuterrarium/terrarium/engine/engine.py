@@ -211,10 +211,13 @@ class Terrarium:
         drive_store: Any = None,
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
+        io: str = "none",
     ) -> "Terrarium":
         """Preflight and adopt a saved session into a fresh engine.
 
-        A failed preflight cannot create Drive/runtime side effects."""
+        ``io`` is the one of :meth:`add_creature`; by default the config's
+        output runs and its input does not. A failed preflight cannot create
+        Drive/runtime side effects."""
         return await _resume.resume_new_engine(
             cls,
             store,
@@ -226,6 +229,7 @@ class Terrarium:
             drive_store=drive_store,
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
+            io=io,
         )
 
     async def adopt_session(
@@ -241,7 +245,7 @@ class Terrarium:
         graph_id: str | None = None,
         closed_members: Collection[str] = (),
     ) -> str:
-        """Adopt a saved session; ``io='headless'`` also silences default output.
+        """Adopt a saved session; ``io`` is the one of :meth:`add_creature`.
 
         ``graph_id`` is the id the graph gets unless another live graph has it.
         ``closed_members`` are creatures that may not resume in their saved folder.
@@ -272,9 +276,11 @@ class Terrarium:
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
+        io: str | None = None,
     ) -> "tuple[Terrarium, Creature]":
         """Construct a Terrarium and add a single creature in one call; Drive
-        args go to the constructor. Returns ``(terrarium, creature)``::
+        args go to the constructor, ``io`` to :meth:`add_creature`. Returns
+        ``(terrarium, creature)``::
 
             t, alice = await Terrarium.with_creature("alice.yaml")
         """
@@ -284,7 +290,7 @@ class Terrarium:
             drive_registrations=drive_registrations,
             drive_store=drive_store,
         )
-        creature = await engine.add_creature(config)
+        creature = await engine.add_creature(config, io=io)
         return engine, creature
 
     # ------------------------------------------------------------------

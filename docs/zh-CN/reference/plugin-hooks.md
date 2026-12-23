@@ -32,7 +32,9 @@ tags:
 | `on_unload` | `async on_unload() -> None` | 插件卸载时，或 Agent 停止时。 | 忽略 |
 | `on_disable` | `def on_disable() -> None` | 运行时 `PluginManager.disable()` 生效后（状态确实改变、清单已刷新）；此时不会调用 `on_unload`。每次实际生效的停用只调用一次：未改变状态的停用与卸载时都不会调用。同步执行（`async def` 的 Hook不会被执行，只记录警告）且必须尽快返回。它只是生命周期通知，不是拆除屏障：管理器不会等待在此启动的清理，已在进行中的 Hook 调用也可能仍在执行。重新启用会再次调用 `on_load`，此时清理可能尚未完成，因此持有资源的插件需自行安排清理与之后 `on_load` 的先后顺序，并在 `on_unload` 中等待清理完成。抛出的异常只记录日志，不会撤销停用。 | 忽略 |
 
-`PluginContext` 允许插件访问 Agent、其配置、scratchpad 和 logger。详细结构请参见 `kohakuterrarium.modules.plugin.base`。
+`PluginContext` 允许插件访问 Agent、其配置、记忆（`context.scratchpad`）和 logger。详细结构请参见 `kohakuterrarium.modules.plugin.base`。
+
+`add_slip(text, key=None, in_summary=False, meta=None)` 让模型在下一次请求时读到一段文本，用户看到的对话里不会出现；返回的 id 可以交给 `withdraw_slip(id)`，在放进对话之前收回。它不会开始新的回合。同一个 `key` 还在等待的纸条会被替换，离开分支时那个分支的纸条会丢掉。纸条随会话记录，下次压缩时离开上下文；`in_summary=True` 让摘要可以使用它。文本本身要说明它从哪里来。
 
 在 Hook 中读取 `context.model_identity` 可获取宿主 Controller 当前选择的只读 `ModelIdentity`，包括仅切换变体的情况。它包含 `provider`（配置标识）、`provider_name`（配置的名称）、`preset`（预设名）、`model`（请求模型名）和 `selected_variations`（规范化的变体选择）。未知值为 `None`；空映射表示已知预设未选择变体。切换后请重新读取，之前取得的对象不会改变。此属性不代表独立子代理或压缩请求所用的模型。
 

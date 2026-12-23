@@ -85,8 +85,8 @@ kt.packages       # package install / resolve facade (subpackage)
 
 **預設嚴格。** 程式化建構子 (`Agent.build`、`Agent.from_path`、
 `Terrarium.add_creature`、`Terrarium.apply_recipe`)
-都帶 `strict: bool = True`：解析不出的 LLM、不認識的工具、壞掉的外掛
-會直接拋錯，而不是默默降級。互動式前端會傳 `strict=False`。
+都帶 `strict: bool = True`：解析不出的 LLM、不認識的工具、壞掉的外掛，
+以及無法載入的觸發器或子代理條目會直接拋錯，而不是默默降級。互動式前端會傳 `strict=False`。
 `Agent.run` / `Creature.run` 失敗時預設拋出
 `TurnError` / `TurnTimeoutError`，除非你傳 `raise_on_error=False`。
 
@@ -265,10 +265,11 @@ async for ev in agent.run_stream("Refactor utils.py"):
   子圖也存在那裡)。
 - `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`：
   套用配方的引擎 (`TerrariumConfig` 或 YAML 路徑 / `@pkg` 參照)。
-- `await Terrarium.resume(store, *, pwd=None, llm=None) -> Terrarium`：
+- `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`：
   新引擎 + 認領一個已儲存的工作階段 (`SessionStore` 或路徑；
-  `llm` 是選擇器字串覆寫)。
-- `await Terrarium.with_creature(config, *, pwd=None) -> tuple[Terrarium, Creature]`：
+  `llm` 是選擇器字串覆寫)。`io` 與 `add_creature` 相同；預設不啟動
+  已儲存設定裡的輸入。
+- `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
   一次建好引擎 + 一隻生物。
 - `async with Terrarium() as engine: ...`：`__aexit__` 會呼叫 `shutdown()`。
 
@@ -471,7 +472,7 @@ with kt.SessionReader("runs/student-42.kohakutr") as r:
 - `engine.add_creature(..., session="runs/x.kohakutr")`：單生物
   store (路徑 | `True` | `False` | `SessionStore` | `None`)。
 - `engine.apply_recipe(..., session=...)`：整張配方圖一個 store。
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
   從已儲存的工作階段建一個新引擎。
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None) -> str`：
   恢復進運行中的引擎。
@@ -620,13 +621,14 @@ pipeline 代數。匯出：`agent`、`factory`、`AgentRunnable`、
 
 Agent 包裝器：
 
-- `await agent(config, *, engine=None, pwd=None, llm=None) -> AgentRunnable`：
+- `await agent(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentRunnable`：
   持久 agent (對話跨呼叫累積)；是 async context manager。
   `config` 可以是 `AgentConfig`、路徑或 `@pkg/...` 參照；`llm`
-  遵循標準的選擇器文法。`engine=None` 時會建立一個私有的
+  遵循標準的選擇器文法。`io` 與 `Agent.build` 相同，預設為
+  `"none"`：管線中的一環不讀鍵盤。`engine=None` 時會建立一個私有的
   `Terrarium`，並隨 runnable 一起收掉；傳入共用引擎可以攤平
   啟動成本 (此時關閉只會移除該生物)。
-- `factory(config, *, engine=None, pwd=None, llm=None) -> AgentFactory`：
+- `factory(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentFactory`：
   短命版：每次呼叫一個全新的 agent，用完即毀。
 
 運算子 (都回傳 `BaseRunnable`)：

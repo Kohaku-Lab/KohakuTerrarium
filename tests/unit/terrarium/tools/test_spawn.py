@@ -5,11 +5,10 @@ asks the engine for (model, working directory, plugin policies, task). The
 limits on spawning are tested on a live engine in ``test_group_engine``.
 """
 
-import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -158,7 +157,7 @@ class TestGroupAddNode:
 class TestInitialTask:
     def _child(self, **kw):
         child = _FakeCreature(**kw)
-        child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+        child.agent = SimpleNamespace(executor=None, post_event=Mock())
         return child
 
     async def test_calls_that_name_the_config_as_before_still_work(self, monkeypatch):
@@ -194,8 +193,7 @@ class TestInitialTask:
         gctx.engine.connect.assert_not_awaited()
         gctx.engine.add_channel.assert_not_awaited()
         # The task reached the child.
-        await asyncio.sleep(0.01)
-        child.agent._process_event.assert_awaited()
+        child.agent.post_event.assert_called_once()
 
     async def test_spawn_without_task_delivers_nothing(self, monkeypatch):
         gctx = _gctx()
@@ -208,8 +206,7 @@ class TestInitialTask:
         r = await tool._execute({"config_path": "./c"})
         body = _parse(r)
         assert body["task_delivered"] is False
-        await asyncio.sleep(0.01)
-        child.agent._process_event.assert_not_awaited()
+        child.agent.post_event.assert_not_called()
 
 
 # ── spawned model: explicit, else config, else caller ─────────
@@ -230,7 +227,7 @@ class TestSpawnedModel:
     async def _spawn(self, monkeypatch, caller, config=None, **args):
         gctx = _gctx(caller=caller)
         child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+        child.agent = SimpleNamespace(executor=None, post_event=Mock())
         gctx.engine.add_creature.return_value = child
         _patch_resolve(monkeypatch, gctx)
         monkeypatch.setattr(
@@ -387,7 +384,7 @@ class TestSpawnedModel:
         )
         gctx = _gctx(caller=_caller_on(selector))
         child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+        child.agent = SimpleNamespace(executor=None, post_event=Mock())
         gctx.engine.add_creature.return_value = child
         _patch_resolve(monkeypatch, gctx)
         monkeypatch.setattr(
@@ -424,7 +421,7 @@ class TestSpawnedModel:
             seen.append(kwargs)
             child = _FakeCreature(cid="cid-child", name="worker")
             child.config = AgentConfig(name="kid", llm_profile="")
-            child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+            child.agent = SimpleNamespace(executor=None, post_event=Mock())
             return child
 
         gctx = _gctx(caller=None)
@@ -451,7 +448,7 @@ class TestSpawnedModel:
         selector = _preset_selector()
         gctx = _gctx(caller=_caller_on(selector))
         child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+        child.agent = SimpleNamespace(executor=None, post_event=Mock())
         gctx.engine.add_creature.return_value = child
         _patch_resolve(monkeypatch, gctx)
         monkeypatch.setattr(
@@ -492,7 +489,7 @@ class TestCallerPwd:
 class TestSpawnInheritsPluginPolicies:
     def _spawned(self, monkeypatch, gctx):
         child = _FakeCreature(cid="cid-child", name="worker")
-        child.agent = SimpleNamespace(executor=None, _process_event=AsyncMock())
+        child.agent = SimpleNamespace(executor=None, post_event=Mock())
         gctx.engine.add_creature.return_value = child
         _patch_resolve(monkeypatch, gctx)
         _patch_loaded_config(monkeypatch)
@@ -542,7 +539,7 @@ class TestSpawnInheritsPluginPolicies:
         assert "could not take its parent's plugin policies and was removed" in r.error
         gctx.engine.remove_creature.assert_awaited_once_with(child, split=False)
         gctx.engine.start.assert_not_awaited()
-        child.agent._process_event.assert_not_awaited()
+        child.agent.post_event.assert_not_called()
         assert gctx.engine.emitted == []
 
     async def test_the_working_directory_is_resolved_once_for_check_and_spawn(

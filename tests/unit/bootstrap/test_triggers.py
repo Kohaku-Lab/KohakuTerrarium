@@ -2,17 +2,21 @@
 
 import textwrap
 
+import pytest
 
 from kohakuterrarium.bootstrap import triggers as trig_mod
 from kohakuterrarium.bootstrap.triggers import create_trigger, init_triggers
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, TriggerConfig
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.trigger_manager import TriggerManager
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.modules.trigger import (
     ChannelTrigger,
     ContextUpdateTrigger,
     TimerTrigger,
 )
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 # ── create_trigger: builtin types ───────────────────────────────
 
@@ -179,3 +183,30 @@ class TestInitTriggers:
         init_triggers(cfg, mgr, session=None, loader=None)
         # The auto-id is built as ``timer_builtin`` (no class_name).
         assert "timer_builtin" in mgr._triggers
+
+
+# ── strict mode ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "item, says",
+    [
+        (TriggerConfig(type="tmier", prompt="tick"), r"Unknown type 'tmier'"),
+        (TriggerConfig(type="custom", name="watch"), r"'watch' is missing module"),
+        (
+            TriggerConfig(
+                type="custom", name="watch", module="./gone.py", class_name="W"
+            ),
+            r"Failed to load trigger 'watch': .*gone\.py",
+        ),
+    ],
+)
+def test_an_entry_that_would_be_dropped_is_an_error_in_strict_mode(
+    tmp_path, item, says
+):
+    config = AgentConfig(name="a", agent_path=tmp_path, triggers=[item])
+    with pytest.raises(ConfigError, match=says):
+        Agent(config, llm=ScriptedLLM(["ok"]))
+
+    lenient = Agent(config, llm=ScriptedLLM(["ok"]), strict=False)
+    assert lenient.trigger_manager.list() == []

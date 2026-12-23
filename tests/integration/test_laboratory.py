@@ -95,6 +95,7 @@ from tests.helpers.grok_usage_script import (
     patch_cli_version_probe,
     write_cli_auth,
 )
+from tests.helpers.shared_paths import with_paths
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -462,10 +463,21 @@ class TestLaboratoryMultiNodeService:
                     alpha.name,
                     "text",
                     {"content": f"page-{index}"},
+                    turn_index=index + 1,
+                    branch_id=1,
+                    parent_branch_path=[(turn, 1) for turn in range(1, index + 1)],
                 )
             tail = await service.chat_history_page(alpha_info.creature_id, limit=2)
             assert [row["content"] for row in tail["events"]] == ["page-2", "page-3"]
             assert tail["messages"] == []
+            shared = await service.chat_history_page(
+                alpha_info.creature_id, limit=2, shared_paths=True
+            )
+            assert shared["history_page"]["branch_paths"] == [
+                [0, [[1, 1], [2, 1]]],
+                [2, [[3, 1]]],
+            ]
+            assert with_paths(shared)["events"] == tail["events"]
             assert tail["live"]["text"] == ""
             assert isinstance(tail["live"]["position"], int)
             older = await service.chat_history_page(
@@ -1621,14 +1633,13 @@ class TestLaboratoryModulesViaAgent:
         agent.executor.register_tool(sched_tool)
 
         fired = []
-        orig = agent._process_event
+        orig = agent.post_event
 
-        async def _spy(event):
+        def _spy(event):
             fired.append(event)
-            return await orig(event)
+            return orig(event)
 
-        agent._process_event = _spy
-        agent.trigger_manager._process_event = _spy
+        agent.trigger_manager._post_event = _spy
 
         await agent.start()
         try:

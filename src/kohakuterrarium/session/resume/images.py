@@ -8,26 +8,16 @@ from pathlib import Path
 from typing import Literal
 
 from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.core.agent.history.message_history import (
-    replay_with_settled_tools,
-    snapshot_needs_settled_tool_replay,
-)
-from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.conversation.media import (
     MissingHistoryImage,
     inspect_history_images,
     replace_missing_images,
+    unavailable_images,
 )
-from kohakuterrarium.session.history.replay import (
-    index_parent_paths,
-    resolve_selected_branches,
-)
-from kohakuterrarium.session.resume.branch import prepare_saved_snapshot
 from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
 from kohakuterrarium.session.resume.open import open_store_with_migration
-from kohakuterrarium.session.resume.resume import final_resume_history
+from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.resume.target import resolve_resume_path
-from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
 
 MissingImagesPolicy = Literal["ignore", "warn", "error"]
@@ -107,43 +97,23 @@ def _namespaces(store: SessionStore) -> list[str]:
     return list(meta.get("agents") or [])
 
 
-def _has_images(messages: list[dict]) -> bool:
-    """Whether any message carries an image part."""
-    return any(
-        isinstance(part, dict) and part.get("type") == "image_url"
-        for message in messages
-        if isinstance(message, dict) and isinstance(message.get("content"), list)
-        for part in message["content"]
-    )
-
-
 def _inspect_store(
     store: SessionStore,
-) -> tuple[ResumeImageReport, list[_HistoryRepair]]:
+) -> tuple[ResumeImageReport, list[_HistoryRepair], dict[str, SavedConversation]]:
+    """Report unavailable images, how to repair them, and what was read for it."""
     issues = []
     plans = []
+    read: dict[str, SavedConversation] = {}
     for namespace in _namespaces(store):
         if verified_text_checkpoint(store, namespace) is not None:
             continue
-        window = read_resume_window(
-            store,
-            namespace,
-            replay=replay_with_settled_tools,
-            needs_replay=snapshot_needs_settled_tool_replay,
-        )
-        if window is not None and not _has_images(window.prepared["messages"]):
+        saved = read[namespace] = SavedConversation(store, namespace)
+        messages = saved.final_messages()
+        if not unavailable_images(messages, session_path=store.path):
             continue
-        events = store.get_events(namespace)
-        selected = resolve_selected_branches(
-            events,
-            index_parent_paths(events),
-            load_persisted_branch_view(store, namespace),
-        )
+        # What may be replaced depends on turns a window leaves out.
+        events, selected, prepared = saved.log, saved.selected, saved.prepared
         tip = max(selected, default=0)
-        prepared = prepare_saved_snapshot(store, namespace, events)
-        messages = (
-            final_resume_history(store, namespace, events, prepared, selected) or []
-        )
         found = inspect_history_images(
             messages,
             events,
@@ -189,7 +159,7 @@ def _inspect_store(
             sort_keys=True,
         )
         token = hashlib.sha256(payload.encode()).hexdigest()[:24]
-    return ResumeImageReport(tuple(issues), token), plans
+    return ResumeImageReport(tuple(issues), token), plans, read
 
 
 def inspect_resume_images(path: str | Path) -> ResumeImageReport:
@@ -206,15 +176,19 @@ def apply_resume_image_policy(
     policy: MissingImagesPolicy,
     *,
     confirmation: str | None = None,
-) -> None:
-    """Enforce resume policy, or persist a confirmed repair under the writer lock."""
+) -> dict[str, SavedConversation]:
+    """Enforce resume policy, or persist a confirmed repair under the writer lock.
+
+    Returns the conversations read from an open store on the way, by creature,
+    for the resume that follows.
+    """
     if policy not in ("ignore", "warn", "error"):
         raise ValueError("missing_images must be 'ignore', 'warn', or 'error'")
     if policy == "ignore" and confirmation is None:
-        return
+        return {}
     if isinstance(source, SessionStore):
-        _apply_store_policy(source, policy, confirmation)
-    elif confirmation is None:
+        return _apply_store_policy(source, policy, confirmation)
+    if confirmation is None:
         _handle_issues(inspect_resume_images(source), policy)
     else:
         store = open_store_with_migration(resolve_resume_path(source), writer_lock=True)
@@ -222,17 +196,18 @@ def apply_resume_image_policy(
             _apply_store_policy(store, policy, confirmation)
         finally:
             store.close(update_status=False)
+    return {}
 
 
 def _apply_store_policy(
     store: SessionStore, policy: MissingImagesPolicy, confirmation: str | None
-) -> None:
-    report, plans = _inspect_store(store)
+) -> dict[str, SavedConversation]:
+    report, plans, read = _inspect_store(store)
     if not report.issues:
-        return
+        return read
     if confirmation is None:
         _handle_issues(report, policy)
-        return
+        return read
     if confirmation != report.confirmation or any(
         not issue.image.repairable for issue in report.issues
     ):
@@ -247,6 +222,8 @@ def _apply_store_policy(
             preserve_other_paths=True,
         )
     store.flush()
+    # The repair replaced what was read.
+    return {}
 
 
 def _handle_issues(report: ResumeImageReport, policy: MissingImagesPolicy) -> None:

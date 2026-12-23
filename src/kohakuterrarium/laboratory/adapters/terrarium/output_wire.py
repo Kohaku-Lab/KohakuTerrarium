@@ -5,7 +5,6 @@ to the host, whose cluster-wide resolver forwards the event to the target's
 home node. Relayed messages are marked to prevent another forwarding hop.
 """
 
-import asyncio
 from collections.abc import Callable
 from typing import Any
 
@@ -20,6 +19,7 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
+from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -264,12 +264,18 @@ class TerrariumOutputWireAdapter:
         if not getattr(target_agent, "_running", False):
             return {"delivered": False, "error": "target not running"}
         event = _event_from_dict(dict(body.get("event", {})))
+        event.notice = inbound_notice(
+            source=source_id,
+            to=target_name,
+            content=event.get_text_content(),
+            with_content=bool(event.context.get("with_content", True)),
+            source_event_type=str(event.context.get("source_event_type") or ""),
+            turn_index=int(event.context.get("turn_index") or 0),
+            note=str(event.context.get("note") or ""),
+            cross_node=True,
+        )
         with self._seen.taking(key):
-            task = asyncio.create_task(
-                target_agent._process_event(event),
-                name=f"output-wire-{source_id}-to-{target_creature_id}",
-            )
-        task.add_done_callback(_log_delivery_error)
+            target_agent.post_event(event)
         return {"delivered": True}
 
     def _resolve_local_target(
@@ -289,13 +295,3 @@ def _event_from_dict(data: dict[str, Any]) -> TriggerEvent:
         context=dict(data.get("context", data.get("metadata", {}))),
         prompt_override=data.get("prompt_override"),
     )
-
-
-def _log_delivery_error(task: "asyncio.Task[Any]") -> None:
-    """Consume background receiver errors without leaking task warnings."""
-    if task.cancelled():
-        return
-    try:
-        task.result()
-    except Exception:
-        logger.exception("output-wire receiver event failed")

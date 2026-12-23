@@ -5,8 +5,6 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from kohakuterrarium.utils.work_clock import WaitGroup, WorkClock, within
-
 # Seconds of waiting after which a call says that it waits, and for what.
 SHOW_AFTER_SECONDS = 1.0
 
@@ -39,21 +37,13 @@ class SerialLock:
         self._on_wait = on_wait
         self._shown: list[LockedCall] = []
         self.holder: LockedCall | None = None
-        # Paused while the holder waits for a person.
-        self.waits = WaitGroup()
 
     def locked(self) -> bool:
         """Whether a call holds the lock."""
         return self._lock.locked()
 
-    async def acquire(
-        self, call: LockedCall, seconds: float, clock: WorkClock | None = None
-    ) -> bool:
-        """Take the lock for ``call``; False when ``seconds`` passed without it.
-
-        ``clock`` counts only the time nobody waits for a person; without it every
-        second counts. ``seconds`` 0 waits as long as it takes.
-        """
+    async def acquire(self, call: LockedCall, seconds: float) -> bool:
+        """Take the lock for ``call``; False when ``seconds`` passed without it."""
 
         async def take() -> None:
             await self._lock.acquire()
@@ -61,11 +51,7 @@ class SerialLock:
 
         showing = asyncio.create_task(self._show(call))
         try:
-            with self.waits.followed(*([clock] if clock else [])):
-                if seconds > 0:
-                    await within(take(), seconds, clock=clock)
-                else:
-                    await take()
+            await asyncio.wait_for(take(), seconds)
             return True
         except asyncio.TimeoutError:
             return False

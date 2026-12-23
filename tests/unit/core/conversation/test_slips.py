@@ -3,18 +3,26 @@
 import json
 
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.compact.text import format_messages_for_summary
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.conversation.slips import (
+    AT_END,
     SLIPS_KEY,
     WORKING_SLIP,
+    join_loose_slips,
     loaded_messages,
     loaded_metadata,
+    placed_slips,
+    put_slip,
+    render_slips,
+    replay_slip,
     slips_after_drop,
     slips_metadata,
-    render_slips,
     without_slips,
     without_slip_text,
 )
-from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
+from kohakuterrarium.core.slips.model import Slip
+from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart, create_message
 
 SLIPS = [[0, "<a>"], [3, "<b>"]]
 PARTS = [{"type": "text", "text": "one"}, {"type": "image_url", "image_url": {}}]
@@ -176,3 +184,75 @@ class TestConversation:
         assert snapshot[1]["content"] == "onetwo"
         assert snapshot[1]["metadata"] == {SLIPS_KEY: SLIPS}
         assert "metadata" not in self._conversation().to_messages()[1]
+
+
+class TestPlacing:
+    def test_sourced_slips_stand_first_in_order_before_the_working_slip(self):
+        metadata = {SLIPS_KEY: [[0, "<working>"]]}
+        put_slip("user", metadata, Slip("one", "a"))
+        put_slip("user", metadata, Slip("two", "b"))
+        assert (
+            render_slips("typed", metadata[SLIPS_KEY]) == "one\n\ntwo\n\n<working>typed"
+        )
+        assert [slip.text for slip in placed_slips(metadata)] == ["one", "two"]
+
+    def test_tool_results_get_theirs_behind_also_after_the_text_shrinks(self):
+        metadata = {"kind": "tool_results"}
+        put_slip("user", metadata, Slip("note", "a"))
+        assert render_slips("a long result", metadata[SLIPS_KEY]).endswith("\n\nnote")
+        assert render_slips("short", metadata[SLIPS_KEY]) == "short\n\nnote"
+
+    def test_a_tool_message_keeps_its_text_and_a_user_message_follows_it(self):
+        conversation = Conversation()
+        conversation.append("user", "go")
+        call = {"id": "c", "type": "function", "function": {"name": "t"}}
+        conversation.append("assistant", "", tool_calls=[call])
+        tool = conversation.append("tool", "result", tool_call_id="c", name="t")
+        put_slip(tool.role, tool.metadata, Slip("one", "a"))
+        put_slip(tool.role, tool.metadata, Slip("two", "b"))
+        sent = conversation.to_messages(slips=True)
+        assert sent[-2]["content"] == "result"
+        assert sent[-1] == {"role": "user", "content": "one\n\ntwo"}
+        assert len(conversation.to_messages()) == 3
+
+        # The next message joins it, as one with the user's words last.
+        conversation.append("user", "and")
+        sent = conversation.to_messages(slips=True)
+        assert sent[-1] == {"role": "user", "content": "one\n\ntwo\n\nand"}
+        assert conversation.to_messages()[-1]["content"] == "and"
+
+    def test_a_replayed_slip_lands_once(self):
+        messages = [{"role": "user", "content": "x"}]
+        slip = Slip("note", "a")
+        replay_slip(messages, slip)
+        replay_slip(messages, slip)
+        assert [s.id for s in placed_slips(messages[0]["metadata"])] == [slip.id]
+
+    def test_a_slip_without_a_message_waits_for_the_one_before(self):
+        tail = []
+        replay_slip(tail, Slip("note", "a"))
+        assert not is_user_turn_message(create_message(**tail[0]))
+        messages = [{"role": "tool", "content": "r", "tool_call_id": "c"}]
+        rest = {"role": "assistant", "content": "rest"}
+        assert join_loose_slips(messages, [*tail, rest]) == [rest]
+        assert [s.text for s in placed_slips(messages[0]["metadata"])] == ["note"]
+        assert join_loose_slips(messages, [rest]) == [rest]
+        assert join_loose_slips(messages, []) == []
+
+    def test_only_slips_meant_for_it_reach_a_summary(self):
+        conversation = Conversation()
+        for role, extra in (("user", {}), ("tool", {"tool_call_id": "c"})):
+            message = conversation.append(role, role.upper() + "-TEXT", **extra)
+            put_slip(role, message.metadata, Slip("SECRET", "a"))
+            put_slip(role, message.metadata, Slip("SHARED", "a", in_summary=True))
+        conversation.append("user", "x", metadata={SLIPS_KEY: [[0, "OLD "]]})
+        text = format_messages_for_summary(conversation.get_messages())
+        assert "SECRET" not in text and text.count("SHARED") == 2
+        assert "USER-TEXT" in text and "TOOL-TEXT" in text and "OLD x" in text
+
+    def test_dropped_parts_keep_a_slip_at_the_end_there(self):
+        slips = [[1, "a", {"id": "1"}], [AT_END, "b", {"id": "2"}]]
+        assert slips_after_drop(slips, [False, True]) == [
+            [0, "a", {"id": "1"}],
+            [AT_END, "b", {"id": "2"}],
+        ]

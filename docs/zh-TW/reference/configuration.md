@@ -59,6 +59,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不帶 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。 |
 | `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding.{provider,model}`。見 [歷史搜尋](#歷史搜尋)。 |
 | `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的回合輸出自動路由。見 [輸出接線](#輸出接線)。 |
@@ -238,7 +239,7 @@ subagents:
   - worker
 ```
 
-純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會轉發給 `SubAgentConfig.from_dict`：
+純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會轉發給 `SubAgentConfig.from_dict`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
 
 ```yaml
 subagents:
@@ -327,7 +328,7 @@ output_wiring:
 
 - 只有生物跑在生態瓶裡時才有意義。獨立生物設了 `output_wiring` 也不會發出任何東西 (resolver 是生態瓶 runtime 掛上去的；獨立代理拿到的是 no-op resolver，只會 log 一次)。
 - 未知 / 停掉的目標會被 log 然後跳過；不會往源頭生物的 turn finalisation 丟例外。
-- 源頭的 `_finalize_processing` 會立刻跑完：每個目標的 `_process_event` 各自在自己的 `asyncio.Task` 裡跑，不會因為某個接收者慢就把源頭卡住。
+- 源頭的 `_finalize_processing` 會立刻跑完：事件會立刻排進每個目標的佇列，不會因為某個接收者慢就把源頭卡住。
 
 ### 終止
 
@@ -867,6 +868,8 @@ anthropic: sk-ant-...
 解析順序：儲存的檔案 → 環境變數 (`api_key_env`) → 空。
 
 在 Linux 與 macOS 上，存放密鑰的檔案（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 與 `auth.db`）只有擁有者能讀寫（權限 `0600`）；既有檔案若權限更寬，KT 下次讀取時會收緊。在 Windows 上，它們沿用使用者資料夾的存取規則。
+
+Codex CLI 的登入（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你選用後才會使用，KT 不會另存一份。它的 refresh token 只能用一次，所以 KT 會把更新後的登入寫回該檔案：其他內容與權限都不變；如果 CLI 先更新了，就直接用 CLI 的。檔案無法寫入時，KT 不會更新登入，並會說明原因。Grok CLI 與 OpenCode 的登入只會讀取。
 
 ---
 

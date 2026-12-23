@@ -7,10 +7,17 @@ Token usage and the context limit are restored too.
 
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.format import args_preview, one_line
+from kohakuterrarium.builtins.ktui.format import (
+    args_preview,
+    delivered_line,
+    inbound_line,
+    one_line,
+    trigger_line,
+)
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
     dedupe_adjacent_duplicate_events,
@@ -111,6 +118,7 @@ class _Replay:
             self.view.render("assistant_end")
 
     def handle(self, event: dict) -> None:
+        event = as_shown(event)
         kind = event.get("type") or event.get("etype") or ""
         data: Any = event.get("data") if isinstance(event.get("data"), dict) else event
         view, usage = self.view, self.view.usage
@@ -197,6 +205,16 @@ class _Replay:
             case "session_info":
                 usage.max_context = int(data.get("max_context", 0) or usage.max_context)
                 usage.model = data.get("llm_name") or data.get("model") or usage.model
+            case "trigger_fired":
+                self.flush_text()
+                line = trigger_line(data, str(data.get("trigger_id") or ""))
+                view.render("notice", line, "attention", None)
+            case "activity:wire_inbound":
+                self.flush_text()
+                view.render("notice", inbound_line(data), "attention", None)
+            case "background_result":
+                self.flush_text()
+                view.render("notice", delivered_line(data), "accent", None)
             case "processing_error":
                 self.flush_text()
                 label = data.get("error_type") or "Error"

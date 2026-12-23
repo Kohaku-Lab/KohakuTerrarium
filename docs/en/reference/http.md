@@ -499,6 +499,8 @@ Session metadata and available targets.
 Read-only saved history. `target` is URL-encoded; accepts `"root"`,
 creature name, or `"ch:<channel_name>"`.
 
+- Query: `shared_paths=true` sends each branch path once, in
+  `history_page.branch_paths` (see the Sessions guide).
 - Response: `{"session_name", "target", "meta", "messages", "events"}`.
 
 ### `GET /api/sessions/{session_name}/search`
@@ -584,6 +586,20 @@ exists (a provider-native tool must use `native_tool`).
 
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
+
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
+
+The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
+"where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
+`creature`, `user`, or `earlier` for a note of an older session; `secret` is
+`masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
+content from the web was read.
+
+`PUT` takes `{"name", "text", "base"}` and returns the notes; `text: null`
+deletes the note. With `base`, the `change_id` you edited (`""` for a new
+note), a note that changed since is left as it is and comes back in `conflict`;
+without it the text is saved in any case. A name that cannot be used is a 400.
+`GET` / `PATCH .../scratchpad` keep working as `{key: value}`.
 
 #### Who made what, and spawn limits
 

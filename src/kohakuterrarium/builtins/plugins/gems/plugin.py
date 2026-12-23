@@ -27,11 +27,7 @@ REPLACED_TOOLS = frozenset(
         "group_status",
         "group_add_node",
         "group_remove_node",
-        "group_start_node",
-        "group_stop_node",
-        "group_pause_node",
-        "group_resume_node",
-        "group_kill_node",
+        "group_control_node",
         "group_channel",
         "group_wire",
     }
