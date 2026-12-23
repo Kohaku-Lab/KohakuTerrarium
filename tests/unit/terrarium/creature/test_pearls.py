@@ -1,20 +1,26 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.creature.pearls`."""
 
+import hashlib
+import io
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
-from kohakuterrarium.builtins.tools.app.show import ShowAppTool
-from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
+from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.pearls import (
     creature_pearls,
+    make_pearl,
     pearl_content,
     pearl_version,
     restore_pearl,
+    save_pearl,
 )
+from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.pearl_agents import RecordedAgent
 
 FIRST = "<h1>一</h1>"
@@ -35,7 +41,7 @@ def creature(store):
 async def _app(creature, tmp_path):
     """An app with two versions; returns the tool, its context and the app id."""
     agent = creature.agent
-    tool = ShowAppTool()
+    tool = CanvasTool()
     ctx = ToolContext(agent_name="a", session=None, working_dir=tmp_path, agent=agent)
     opened = await tool._execute(
         {"title": "Plan", "html": FIRST, "data": {"n": 1}}, ctx
@@ -73,11 +79,12 @@ async def test_a_page_restores_as_the_newest_version_and_the_running_app(
     updates = [e for e in creature.agent.page.widget_events if e.type == "widget"]
     assert updates[-1].payload["spec"]["data"] == {"n": 1}
 
-    # The creature is told to look again before it can edit what the user restored.
+    # The creature gets what the user restored before it can change it.
     patch = {"update": wid, "patch": [{"find": "一", "replace": "三"}]}
-    assert "read the app first" in (await tool._execute(patch, ctx)).error
-    assert FIRST in (await tool._execute({"read": wid}, ctx)).output
-    assert (await tool._execute(patch, ctx)).error is None
+    behind = await tool._execute(patch, ctx)
+    assert behind.exit_code == 1 and FIRST in behind.output
+    assert "made by the user" in behind.output and "version=3" in behind.output
+    assert (await tool._execute(patch, ctx)).exit_code == 0
     versions = await _versions(creature, store)
     assert [v["change"]["kind"] for v in versions] == [
         "made",
@@ -115,3 +122,86 @@ async def test_an_image_restores_with_its_bytes(creature, store):
     content = await pearl_content(creature, store, "i_1", newest["version_id"])
     assert content == {"content": b"one", "media_type": "image/png"}
     assert newest["number"] == 3
+
+
+async def test_the_users_own_version_stands_against_a_late_edit(
+    creature, store, tmp_path
+):
+    tool, ctx, wid = await _app(creature, tmp_path)
+    first, second = await _versions(creature, store)
+    with pytest.raises(ConflictError):
+        await save_pearl(creature, store, wid, first["version_id"], "<h1>old</h1>")
+    listed = await save_pearl(
+        creature, store, wid, second["version_id"], "<h1>mine</h1>", "Mine"
+    )
+    mine = listed["pearls"][0]["versions"][-1]
+    assert (mine["number"], mine["made_by"], mine["title"]) == (3, "user", "Mine")
+    update = [e for e in creature.agent.page.widget_events if e.type == "widget"][-1]
+    assert update.payload["title"] == "Mine"
+    assert update.payload["spec"]["data"] == {"n": 2}
+
+    late = {"action": "edit", "pearl": wid, "version": 2, "content": "<h1>x</h1>"}
+    behind = await tool._execute(late, ctx)
+    assert behind.exit_code == 1 and "<h1>mine</h1>" in behind.output
+    assert len(await _versions(creature, store)) == 3
+    # Saving what is there already makes no version.
+    await save_pearl(creature, store, wid, mine["version_id"], "<h1>mine</h1>")
+    assert len(await _versions(creature, store)) == 3
+
+
+async def test_the_user_keeps_text_code_pages_and_pictures(creature, store, tmp_path):
+    made = await make_pearl(creature, store, "code", " a.py ", "print(1)\n")
+    version = made["pearls"][0]["versions"][0]
+    assert version["title"] == "a.py" and version["made_by"] == "user"
+    detail = await pearl_version(
+        creature, store, made["pearl_id"], version["version_id"]
+    )
+    assert detail["text"] == "print(1)\n" and "html" not in detail
+
+    same = await make_pearl(creature, store, "code", "b.py", "print(1)\n")
+    assert same["pearl_id"] == made["pearl_id"] and len(same["pearls"]) == 1
+    other = await make_pearl(creature, store, "doc", "b.md", "print(1)\n")
+    assert other["pearl_id"] != made["pearl_id"]
+
+    page = await make_pearl(creature, store, "page", "Mine", "<h1>own</h1>")
+    opened = creature.agent.page.widget_events[-2]
+    assert opened.type == "widget" and opened.id == page["pearl_id"]
+    ctx = ToolContext(
+        agent_name="a", session=None, working_dir=tmp_path, agent=creature.agent
+    )
+    edit = {"action": "edit", "pearl": page["pearl_id"], "version": 1}
+    done = await CanvasTool()._execute({**edit, "content": "<h1>two</h1>"}, ctx)
+    assert done.exit_code == 0, done.error or done.output
+
+    body = io.BytesIO()
+    Image.new("RGB", (2, 2), "red").save(body, "PNG")
+    digest = hashlib.sha256(body.getvalue()).hexdigest()
+    rel = f"generated_images/{digest}/red.png"
+    store.write_artifact(rel, body.getvalue())
+    image = await make_pearl(creature, store, "image", "", artifact=rel)
+    again = await make_pearl(creature, store, "image", "Red", artifact=rel)
+    assert again["pearl_id"] == image["pearl_id"] and len(again["pearls"]) == 4
+    with pytest.raises(InvalidRequestError):
+        image_version = image["pearls"][-1]["versions"][0]["version_id"]
+        await save_pearl(creature, store, image["pearl_id"], image_version, "text")
+
+
+async def test_what_cannot_be_kept_is_refused(creature, store):
+    for args in (("doc", "T", " "), ("doc", "", "x"), ("video", "T", "x")):
+        with pytest.raises(InvalidRequestError):
+            await make_pearl(creature, store, *args)
+    for artifact, error in (
+        ("../x.png", InvalidRequestError),
+        ("a.png", NotFoundError),
+    ):
+        with pytest.raises(error):
+            await make_pearl(creature, store, "image", "T", artifact=artifact)
+    store.write_artifact("tool_outputs/a.png", b"no picture")
+    with pytest.raises(InvalidRequestError):
+        await make_pearl(creature, store, "image", "T", artifact="tool_outputs/a.png")
+    with pytest.raises(NotFoundError):
+        await save_pearl(creature, store, "p_no", "v_no", "x")
+    creature.agent.output_router.default_output = OutputRecorder()
+    assert (await creature_pearls(creature, store))["pearls"] == []
+    unseen = await make_pearl(creature, store, "page", "T", "<b>")
+    assert len(unseen["pearls"]) == 1, "a page waits for a client that draws it"

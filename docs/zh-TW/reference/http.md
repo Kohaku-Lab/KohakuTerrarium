@@ -435,19 +435,21 @@ job 不存在時回傳 404。
 
 ### 珍珠：生物做出來的東西，帶版本
 
-珍珠是生物做的網頁（`show_app`）或圖片（`canvas_image`）。每次改動都是一個
-版本，保存在工作階段裡。`{base}` 代表
+珍珠是生物用 `canvas` 做的網頁、文件、程式碼或圖片，它生成的圖片，或使用者留下的
+內容。每次改動都是一個版本，保存在工作階段裡。`{base}` 代表
 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。生物沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用生物目前選取的分支。 |
-| `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。生物沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 生物目前選取的分支。 |
+| `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`，文件和程式碼帶有 `text`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
+| `POST {base}/{pearl_id}/versions` | 追加使用者自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，回傳更新後的清單。`based_on` 不是最新版本時回傳 `409`，不儲存任何內容。 |
+| `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是工作階段 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |
 
-版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
+版本包含 `version_id`、`number`、`title`、`artifact`、`media_type`、`size`、`made_by`
 （`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
 `replaced`、`updated`、`data` 或 `restored`）。未知版本回傳 `404`。每有新版本，
 已連線的用戶端會收到一個 `pearl_version` 訊框。
@@ -814,7 +816,11 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `DELETE /api/settings/backends/{name}`
 
-Response：`{"status": "deleted", "name"}`。內建 backend 不能刪 (`400`)。
+刪除使用者自己的 provider 及其 key。內建 backend 不能刪 (`400`)。
+
+- Query：`presets`（預設 `false`）。設為 `true` 時，該 provider 的 preset 會一起刪除；如果預設模型、子代理模型或子生物模型用的是其中一個，這些設定也會一起清除。不設時 preset 會留在清單中並帶有 `provider_missing: true`，等重新加入同名 provider 後就能繼續使用。
+- Response：`{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`。`presets` 是已刪除的 preset，`kept_presets` 是現在沒有 provider 的 preset，格式都是 `provider/name`。`without_model` 列出每個指向這些 preset、現在找不到模型的設定，格式為 `{"kind", "name", "model"}`；`kind` 是 `default`、`subagent`、`child`、`summary`、`plugin`、`tool` 或 `gem`。
+- 執行中的工作階段會保留它現有的模型。
 
 ### Profile
 

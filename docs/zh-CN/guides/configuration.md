@@ -73,6 +73,8 @@ controller:
 
 已保存的 preset 以 `provider/name` 识别。目录建议的名称和你的 preset 相同时，切换会使用你的 preset 的模型与设置。同一个模型 ID 可以有多个名称，各有不同的上下文上限或 variation；在 **已保存的预设** 里选你要的名称。选择新的模型时，**保存并切换** 会创建 preset。同名而想两个都保留时，打开 **设置 → 模型 → 新增 → 空白预设**，选同一个提供者，另取名称并填入目录里的模型 ID，再保存。
 
+删除自己添加的 provider 时，可以连同它的 preset 一起删除，也可以保留 preset。保留的 preset 会有标记，使用时会说明它的 provider 已不存在；重新添加同名 provider 后就能继续使用。使用这种 preset 的会话会保留所选的模型，不会自行换成别的模型。
+
 在 `kt-ui` 里，`/model` 两者都列出：提供者已保存的 preset，以及旁边一组由提供者自己报告的所有模型（例如 `codex · all`）。在那里选择模型时，没有 preset 会先存一个，已有的会更新成提供者当前的上限（那一行写着 `updates <name>`），然后切换生物。在服务器上运行的会话，列出与保存的都是服务器的 preset。
 
 在 `kt-cli` 或 `kt-tui` 里，打开 `/config`，选 **Browse provider models**，筛选目录并确认 preset，再用 `/model` 选用。

@@ -7,6 +7,8 @@
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from "vue"
 
 import { providePearlHost } from "@/features/canvas/cards/pearlHost"
+import { blockPearl } from "@/features/canvas/cards/blockPearl"
+import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { findWidgetMessage } from "@/features/chat/widgets/widgetHost"
 import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
@@ -66,6 +68,22 @@ export function provideSessionCanvas(ctx, { phone }) {
     return !ctx.chat._browsedBranchByTab?.[tabOf(pearl.creature)]
   }
 
+  /**
+   * Show a code block of the conversation used last. Its creature's session keeps it
+   * as a pearl; without one, or while that fails, it is on the canvas of this page only.
+   */
+  async function keepBlock(block) {
+    const creature = creatureOf(ctx.secondFocused.value ? ctx.chat.secondTab : "")
+    const titles = pearls.pearls.filter((one) => one.creature === creature).map((one) => one.title)
+    const pearl = pearls.recorded(creature) && blockPearl(block, titles)
+    if (!pearl) return void locals.pinBlock(block)
+    try {
+      show(await pearls.make(creature, pearl))
+    } catch {
+      locals.pinBlock(block)
+    }
+  }
+
   const settled = ref(false)
   const canvas = {
     pearls,
@@ -81,6 +99,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     tabOf,
   }
   provide(KEY, canvas)
+  provideCodePin(keepBlock)
   providePearlHost({
     store: pearls,
     creatureOf,

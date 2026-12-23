@@ -12,6 +12,7 @@ from kohakuterrarium.core.compact.branch import (
     live_turn_window,
     persist_compacted_async,
 )
+from kohakuterrarium.core.compact.carry import carry_over, earlier_summary
 from kohakuterrarium.core.compact.splice import (
     CompactPlan,
     detached_copies,
@@ -20,11 +21,11 @@ from kohakuterrarium.core.compact.splice import (
     splice_conversation,
 )
 from kohakuterrarium.core.compact.text import (
-    COMPACT_PROMPT,
     EARLIER_SUMMARY_PREFIX,
     extract_message_text,
     split_for_summary,
     summary_input,
+    summary_prompt,
 )
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
 from kohakuterrarium.core.conversation.slips import without_slip_text
@@ -455,6 +456,11 @@ class CompactManager:
                 terminal_sent = True
                 return
 
+            # Exact values of the summary before that the model left out.
+            summary = await asyncio.to_thread(
+                carry_over, earlier_summary(captured), summary, self._carried_tokens()
+            )
+
             # The summarizer ran for a while — /clear, attach, or an
             # edit flow may have REPLACED the controller's conversation
             # object. Splicing (and persisting) the captured detached
@@ -637,6 +643,7 @@ class CompactManager:
             target_tokens=int(self.config.max_tokens * self.config.target),
             prompt_tokens=prompt_tokens,
             summary_tokens=self._summary_max_tokens()
+            + self._carried_tokens()
             + notes_reserve(self._agent, self.config.max_tokens),
         )
 
@@ -648,6 +655,10 @@ class CompactManager:
         """
         max_context = max(int(self.config.max_tokens or DEFAULT_MAX_TOKENS), 1024)
         return max(512, min(16_384, max_context // 16))
+
+    def _carried_tokens(self) -> int:
+        """The most that facts of the summary before may add behind a new one."""
+        return self._summary_max_tokens() // 4
 
     async def _summarize(self, text: str) -> str:
         """Call LLM to produce a structured summary."""
@@ -697,7 +708,7 @@ class CompactManager:
     async def _summarize_once(self, text: str) -> str:
         """One summarization request over ``text``."""
         prompt_messages = [
-            {"role": "system", "content": COMPACT_PROMPT},
+            {"role": "system", "content": summary_prompt(self._summary_max_tokens())},
             {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
         ]
         result = ""

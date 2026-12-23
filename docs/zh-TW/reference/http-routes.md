@@ -100,6 +100,8 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls` | The creature's pearls with their versions, on the given or selected branch. | `?branch_view` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls` | Keep text or a picture as a pearl; returns the pearls and its `pearl_id`. | `{kind*, title, content, artifact}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions` | Append the user's own version; `409` when a newer one exists than theirs. | `{based_on*, content, title}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
@@ -358,7 +360,7 @@ tags:
 | `GET /api/settings/backend-types` | Return every backend type a backend record may use. |  |
 | `GET /api/settings/backends` | Return all configured LLM backends. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
-| `DELETE /api/settings/backends/{name}` | Delete an LLM backend unless configuration invariants reject it. |  |
+| `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `POST /api/settings/codex-login` | Run the Codex OAuth flow on the targeted node. | `?node` |
 | `POST /api/settings/codex-login-stream` | Run a Codex sign-in as a line-delimited JSON event stream. | `?node, way` |

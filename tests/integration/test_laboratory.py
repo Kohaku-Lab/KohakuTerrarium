@@ -573,6 +573,20 @@ class TestLaboratoryMultiNodeService:
                     alpha.creature_id, pearl_id="i_1", version_id="v_none"
                 )
 
+            kept = await service.make_pearl(
+                alpha.creature_id, kind="code", title="a.py", content="x = 1"
+            )
+            (code,) = [p for p in kept["pearls"] if p["pearl_id"] == kept["pearl_id"]]
+            change = {
+                "pearl_id": kept["pearl_id"],
+                "based_on": code["versions"][0]["version_id"],
+                "content": "x = 2",
+            }
+            saved = await service.save_pearl(alpha.creature_id, **change)
+            assert len(saved["pearls"][-1]["versions"]) == 2
+            with pytest.raises(ConflictError):
+                await service.save_pearl(alpha.creature_id, **change)
+
             # The worker reads its own disk; the host only passes the answer on.
             project = Tree(tmp_path / "worker-project")
             project.commit(**{"a.txt": "one\n"})

@@ -27,6 +27,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     LLMProfile,
     profile_to_identifier,
     resolve_controller_llm,
+    unresolved_model,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -120,7 +121,7 @@ class ExternalModelMixin:
         """
         profile = resolve_controller_llm({}, llm=profile_name)
         if profile is None:
-            raise ValueError(f"Model profile not found: {profile_name}")
+            raise unresolved_model(profile_name)
         identifier = profile_to_identifier(profile)
         check_model_selection(self, profile)
         if not self.supports("model"):

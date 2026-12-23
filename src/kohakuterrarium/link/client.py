@@ -55,13 +55,14 @@ person watches it in KT and can write to you there.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives; read it, act, and start the next one. In a tool
   that cannot wake you, look now and then with `kt-link wait --for 0`.
-- In Codex run `kt-link wait --wake codex` once, as a plain command. It keeps running
-  after your turn ends and sends you a prompt when there is something to read. Write
-  each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process.
+- In Codex run `kt-link wait --wake codex` once, as a plain command, then end your turn.
+  Do not watch it: it keeps running and gives you a prompt when there is something to
+  read. Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
-- `kt-link tools` lists what you may do to the group, `kt-link call TOOL JSON` does
-  it, and `kt-link spawn CONFIG "task"` adds a creature of your own.
+- `kt-link tools` lists what you may do to the group. To do it, write
+  `kt-link call TOOL NAME=VALUE "NAME=two words"`; a value inside another is NAME.INNER.
+- `kt-link spawn CONFIG "task"` adds a creature of your own.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
 
@@ -69,8 +70,9 @@ If you were invited to the whole KT, you sit in no session and manage all of the
 
     kt-link who                       every running session and what its creatures do
     kt-link read SESSION --last 3     what was said in a session, running or saved
-    kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, the
-                                      id of a question, or somebody `who` names
+    kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, or
+                                      somebody `who` names
+    kt-link send QUESTION "text"      answer a creature that asks, by the question's id
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
                                       name; --name is the title, --project where it works
     kt-link listen SESSION            hear from it each time; mute ends that
@@ -562,13 +564,49 @@ def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
 
 
 def call_cmd(args: argparse.Namespace) -> None:
-    text = _text(args).strip() or "{}"
+    words = args.values
+    if words and not words[0].startswith("{") and words != ["-"]:
+        tools = my_place(args.as_name).ask("tools")["tools"]
+        known = [t["parameters"] for t in tools if t["name"] == args.tool]
+        _run_tool(args, args.tool, _named_values(words, known[0] if known else {}))
+        return
+    args.text = " ".join(words) if words else None
     try:
-        values = json.loads(text)
+        values = json.loads(_text(args).strip() or "{}")
     except ValueError as exc:
-        lost = "" if '"' in text else ' Your shell removed the quotes: write \\" for ".'
-        raise LinkError(f"The arguments are not JSON: {exc}.{lost}") from exc
+        raise LinkError(
+            f"The arguments are not JSON: {exc}. Without JSON: "
+            f'kt-link call {args.tool} NAME=VALUE "NAME=two words"'
+        ) from exc
     _run_tool(args, args.tool, values)
+
+
+def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
+    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types."""
+    values: dict[str, Any] = {}
+    for word in words:
+        name, equals, text = word.partition("=")
+        if not equals or not name:
+            raise LinkError(f'{word!r} is not NAME=VALUE. Quote it: "NAME=two words"')
+        *outer, last = name.split(".")
+        into, about = values, schema
+        for part in outer:
+            about = about.get("properties", {}).get(part, {})
+            into = into.setdefault(part, {})
+            if not isinstance(into, dict):
+                raise LinkError(f"{part!r} is given both as a value and with parts")
+        kind = about.get("properties", {}).get(last, {}).get("type")
+        value: Any = text
+        if kind != "string":
+            try:
+                value = json.loads(text)
+            except ValueError:
+                pass
+        if kind == "array":
+            more = value if isinstance(value, list) else [text]
+            value = [*into.get(last, []), *more]
+        into[last] = value
+    return values
 
 
 def spawn_cmd(args: argparse.Namespace) -> None:
@@ -672,7 +710,12 @@ def _parser() -> argparse.ArgumentParser:
     add("tools", tools_cmd, "List what else you may do.")
     sub = add("call", call_cmd, "Run one of these tools.")
     sub.add_argument("tool")
-    sub.add_argument("text", nargs="?", metavar="JSON", help="or on standard input")
+    sub.add_argument(
+        "values",
+        nargs="*",
+        metavar="NAME=VALUE",
+        help="its arguments, or one JSON object, here or on standard input",
+    )
     sub = add(
         "spawn", spawn_cmd, "Add a creature, or in the whole KT a session, with a task."
     )

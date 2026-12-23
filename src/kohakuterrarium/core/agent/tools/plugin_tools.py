@@ -20,7 +20,8 @@ class AgentPluginToolsMixin:
 
         Raises :class:`PluginToolConflictError` before the registry changes
         when a contributed name is already taken by another tool. A tool of
-        the same class that is already configured is kept and stays its owner's.
+        the same class that is already configured is kept and stays its owner's;
+        one that can ``join`` the contributed tool also takes its options.
         A plugin that is on only by default never raises: on a clash it stands
         down (is disabled) and the other tool keeps the name.
         """
@@ -48,6 +49,9 @@ class AgentPluginToolsMixin:
                 continue
             if type(current) is type(tool):
                 configured.add(name)
+                join = getattr(current, "join", None)
+                if callable(join):
+                    join(tool)
             else:
                 raise PluginToolConflictError(
                     f"plugin {origin!r} contributes tool {name!r}, "

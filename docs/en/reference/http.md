@@ -523,19 +523,22 @@ when it ends (a sandboxed command, a tool that is no command). 404 for an unknow
 
 ### Pearls: what a creature made, with versions
 
-A pearl is a page (`show_app`) or an image (`canvas_image`) a creature made.
+A pearl is a page, document, code or image a creature made with `canvas`, a
+picture it generated, or something the user kept.
 Every change is a version, kept in the session. `{base}` stands for
 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`.
 
 | Method + path | Purpose |
 |---|---|
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
-| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
+| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
+| `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
+| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. A picture that a pearl already holds returns that pearl. |
 
-A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
+A version has `version_id`, `number`, `title`, `artifact`, `media_type`, `size`, `made_by`
 (`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
 `replaced`, `updated`, `data` or `restored`). An unknown version is `404`.
 Attached clients get a `pearl_version` frame for each new version.
@@ -955,8 +958,19 @@ Return metadata for every provider-native built-in tool:
 
 #### `DELETE /api/settings/backends/{name}`
 
-Response: `{"status": "deleted", "name"}`. Built-in backends cannot be
+Deletes a provider of the user and its key. Built-in backends cannot be
 deleted (`400`).
+
+- Query: `presets` (default `false`). With `true` the provider's presets are
+  deleted too, and with them the default model and the sub-agent and child
+  models that named one of them. Without it the presets stay in the list with
+  `provider_missing: true` and work again when a provider of that name is added.
+- Response: `{"status": "deleted", "name", "presets": [], "kept_presets": [], "without_model": []}`.
+  `presets` are the deleted ones and `kept_presets` those without a provider now,
+  as `provider/name`. `without_model` lists every setting that named one of them
+  and finds no model now, as `{"kind", "name", "model"}`; `kind` is `default`,
+  `subagent`, `child`, `summary`, `plugin`, `tool` or `gem`.
+- A running session keeps the model it has.
 
 ### Profiles
 

@@ -111,7 +111,7 @@ command run through a session. On a
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
-| `kt-link tools`, `call TOOL JSON` | the group tools it may use |
+| `kt-link tools`, `call TOOL NAME=VALUE` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |
 | `kt-link leave` | go |
 

@@ -85,6 +85,11 @@ def compact_traces() -> list[tuple[str, ...]]:
     return sorted(traces)
 
 
+def generation(number: int) -> str:
+    """The summary of attempt ``number``, without an exact value in it."""
+    return f"COMPACT_GENERATION_{'ABCDEFGH'[number]}"
+
+
 class _Attempt:
     def __init__(self, number):
         self.number = number
@@ -92,7 +97,7 @@ class _Attempt:
         self.body_entered = False
         self.entered, self.summary_release = asyncio.Event(), asyncio.Event()
         self.flushing, self.flush_release = asyncio.Event(), asyncio.Event()
-        self.provider = ScriptedLLM([f"COMPACT_GENERATION_{number}"])
+        self.provider = ScriptedLLM([generation(number)])
         self.calls = 0
 
 
@@ -294,7 +299,7 @@ class _CompactRuntime:
                         "role": "assistant",
                         "content": (
                             f"[Previous context summary (compact round {state.completed})]"
-                            f"\n\nCOMPACT_GENERATION_{completed[-1]}"
+                            f"\n\n{generation(completed[-1])}"
                         ),
                     }
                 ]

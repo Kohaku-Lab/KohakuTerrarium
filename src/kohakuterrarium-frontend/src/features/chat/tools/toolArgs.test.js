@@ -37,6 +37,8 @@ describe("toolArgPieces", () => {
       "title=Plan",
     )
     expect(text({ name: "show_app", args: '{"title": "Pl' })).toBe("")
+    const made = { action: "make", kind: "page", title: "Plan", content: html }
+    expect(text({ name: "canvas", args: made })).toBe("title=Plan")
     expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("path=a.png")
   })
 

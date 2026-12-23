@@ -364,8 +364,8 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 | Option | 类型 | 默认 | 用途 |
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空列表 = 每个工具；`"*"` 也符合每个工具。 |
-| `allowlist` | list[str] | `[]` | 永远不需要批准的工具，即使也列在 `gated_tools` 中。 |
-| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的工具（工具类上的 `changes_nothing`）：读取、搜索、笔记与消息。写在 `gated_tools` 里的工具照样询问。 |
+| `allowlist` | list[str] | `[]` | 永远不需要批准的工具，即使也列在 `gated_tools` 里。 |
+| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的工具（工具类上的 `changes_nothing`）：读取、搜索、笔记、消息，以及只是给你看的内容（`canvas`、`show_card`）。写在 `gated_tools` 里的工具照样询问。 |
 | `timeout_s` | float | null | 等待用户的秒数；null = 一直等。超时没有响应就拒绝。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出现的位置。 |
 

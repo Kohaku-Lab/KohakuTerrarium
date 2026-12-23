@@ -73,10 +73,6 @@ class TestLlmBackends:
         assert out.name == "mine"
         assert backends_mod.get_backend("mine").api_dialect == "gemini"
 
-    def test_remove_backend(self, monkeypatch):
-        monkeypatch.setattr(backends_mod, "delete_backend", lambda n: True)
-        assert backends_mod.remove_backend("x") is True
-
     def test_is_provider_known_via_backend(self, monkeypatch):
         monkeypatch.setattr(backends_mod, "load_backends", lambda: {"openai": object()})
         assert backends_mod.is_provider_known("openai") is True

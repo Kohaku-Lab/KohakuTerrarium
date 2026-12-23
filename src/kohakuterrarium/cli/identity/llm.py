@@ -22,6 +22,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     load_profiles,
     save_profile,
+    unresolved_model,
 )
 from kohakuterrarium.studio.identity.llm.default import (
     get_default,
@@ -51,6 +52,7 @@ def list_cli(include_builtins: bool = False) -> int:
             f"{entry['provider']:<14} "
             f"{entry['model']:<32} "
             f"{group_summary:<18} {marker}"
+            f"{' (its provider is gone)' if entry.get('provider_missing') else ''}"
         )
 
     if include_builtins:
@@ -100,6 +102,7 @@ def list_cli(include_builtins: bool = False) -> int:
             f"  {identifier:<36} "
             f"{profile.model:<32} "
             f"{group_summary:<18} {marker}"
+            f"{'' if profile.backend_type else ' (its provider is gone)'}"
         )
     print()
     print("Tip: `kt config llm list --all` to include built-in presets.")
@@ -115,7 +118,7 @@ def show_cli(name: str) -> int:
         print(str(e))
         return 1
     if not profile:
-        print(f"Preset not found: {name}")
+        print(str(unresolved_model(name)))
         return 1
     print(_format_profile(profile))
     return 0

@@ -1045,7 +1045,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (wartet auf neuen Versuch… + {n} im Hintergrund)",
   "chat.processingStreaming": "KohakUwUing... (schreibt)",
   "chat.processingStreamingBg": "KohakUwUing... (schreibt + {n} im Hintergrund)",
-  "chat.writingApp": "App wird geschrieben… {size}",
+  "chat.writingCanvas": "Schreibt für den Canvas… {size}",
   "chat.writingTool": "Argumente für {tool} werden geschrieben… {size}",
   "app.reload": "Neu laden",
   "app.source": "Quelltext zeigen",

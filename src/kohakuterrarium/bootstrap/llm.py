@@ -23,8 +23,11 @@ from kohakuterrarium.llm.profiles.backend_registry import (
 )
 from kohakuterrarium.llm.profiles.resolve import (
     LLMProfile,
+    get_default_model,
+    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
+    unresolved_model,
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
@@ -90,6 +93,13 @@ def create_llm_provider(
 
     if profile:
         return _create_from_profile(profile)
+
+    named = llm or controller_data.get("llm")
+    if not named and "model" not in controller_data:
+        named = get_default_model()
+    provider = controller_data.get("provider", "")
+    if named and (missing_provider(named, provider) or not config.model):
+        raise unresolved_model(named, provider)
 
     # Inline controller fields remain a compatibility fallback.
     return _create_from_inline(config)
@@ -350,7 +360,7 @@ def create_llm_from_profile_name(name: str) -> LLMProvider:
     """
     profile = resolve_controller_llm({}, llm=name)
     if not profile:
-        raise ValueError(f"Model profile not found: {name}")
+        raise unresolved_model(name)
     return _create_from_profile(profile)
 
 

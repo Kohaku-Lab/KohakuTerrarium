@@ -255,7 +255,7 @@ class TestIdentityLlm:
     def test_delete_backend_removes_it(self):
         s = Studio()
         s.identity.llm.save_backend("mybackend", "openai")
-        assert s.identity.llm.delete_backend("mybackend") is True
+        assert s.identity.llm.delete_backend("mybackend").name == "mybackend"
         names = {b["name"] for b in s.identity.llm.list_backends()}
         assert "mybackend" not in names
 

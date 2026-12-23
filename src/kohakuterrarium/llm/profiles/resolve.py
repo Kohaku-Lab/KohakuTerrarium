@@ -9,6 +9,7 @@ from copy import deepcopy
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
 from kohakuterrarium.llm.demo.profile import demo_profile, is_demo
 from kohakuterrarium.llm.profiles import login_consent
@@ -17,14 +18,13 @@ from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
-from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.api_keys import save_api_key as save_api_key
 from kohakuterrarium.llm.profiles.backend_registry import (
     exclusive_to,
     package_backend,
 )
 from kohakuterrarium.llm.profiles.backends import (
     effective_native_tools,
-    is_builtin_backend,
 )
 from kohakuterrarium.llm.profiles.backends import (
     _LEGACY_BACKEND_TYPE_VALUES as _LEGACY_BACKEND_TYPE_VALUES,
@@ -121,33 +121,6 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
             get_child_models(),
         )
     )
-
-
-@profile_update()
-def delete_backend(name: str) -> bool:
-    backend = load_backends(include_remote=False).get(name)
-    if backend and is_builtin_backend(backend):
-        raise ValueError(f"Cannot delete built-in provider: {name}")
-    data = _load_yaml()
-    existing = data.get("backends", {}) or data.get("providers", {})
-    if name not in existing:
-        return False
-    presets = load_presets(include_remote=False)
-    if any(provider == name for provider, _ in presets):
-        raise ValueError(f"Provider still in use by one or more presets: {name}")
-    backends = load_backends(include_remote=False)
-    backends.pop(name, None)
-    _save_yaml(
-        _serialize_user_data(
-            presets,
-            backends,
-            data.get("default_model", ""),
-            get_subagent_models(),
-            get_child_models(),
-        )
-    )
-    save_api_key(name, "")
-    return True
 
 
 def _with_builtin_reasoning(
@@ -627,7 +600,9 @@ def _get_preset_definition(
             return preset
         return _deprecated_successor(definitions, bare_name, qualified_provider)
 
-    matches = [p for (prov, n), p in definitions.items() if n == bare_name]
+    matches = _with_provider(
+        [p for (prov, n), p in definitions.items() if n == bare_name]
+    )
     if not matches:
         return _deprecated_successor(definitions, bare_name)
     if len(matches) > 1:
@@ -638,6 +613,40 @@ def _get_preset_definition(
             f"'{providers[0]}/{bare_name}') or set controller.provider."
         )
     return matches[0]
+
+
+def _with_provider(presets: list[LLMPreset]) -> list[LLMPreset]:
+    """Those of ``presets`` whose provider is there, or all when none has one."""
+    if len(presets) < 2:
+        return presets
+    backends = load_backends()
+    return [p for p in presets if p.provider in backends] or presets
+
+
+def preset_provider(selector: str, provider: str = "") -> str:
+    """The provider of the preset that ``selector`` names, or an empty string."""
+    try:
+        preset = _get_preset_definition(selector, provider)
+    except ValueError:
+        return ""
+    return preset.provider if preset else ""
+
+
+def missing_provider(selector: str, provider: str = "") -> str:
+    """The provider of the named preset if it is gone, else an empty string."""
+    owner = preset_provider(selector, provider)
+    return owner if owner and owner not in load_backends() else ""
+
+
+def unresolved_model(selector: str, provider: str = "") -> ValueError:
+    """The error for a ``selector`` that gives no model, saying why."""
+    gone = missing_provider(selector, provider)
+    if gone:
+        return ProviderMissingError(
+            f"The provider {gone!r} of the model {selector!r} is gone. "
+            f"Add a provider named {gone!r} again, or choose another model."
+        )
+    return ValueError(f"Model profile not found: {selector}")
 
 
 def _get_profile_from_selector(
@@ -669,6 +678,7 @@ def _find_profile_by_model(
             continue
         matches.append(preset)
 
+    matches = _with_provider(matches)
     if not matches:
         return None
     if len(matches) > 1 and not provider:
