@@ -1,5 +1,5 @@
 <template>
-  <section class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
+  <section data-place="version" class="kt-v2-card p-5 max-md:p-3 flex flex-col gap-4" data-test="software-version-card">
     <div class="flex items-center gap-4 min-w-0">
       <BrandMark class="w-14 h-14 max-md:w-11 max-md:h-11 rounded-full shrink-0" />
       <div class="flex-1 min-w-0">
@@ -8,7 +8,7 @@
           <span v-if="update.managed.value" class="chip-iolite" data-channel>{{ t(`software.channel.${update.form.channel}`) }}</span>
         </div>
         <div class="mt-0.5 font-mono text-sm text-iolite dark:text-iolite-light break-all" data-version>{{ version }}</div>
-        <div v-if="meta" class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-warm-500">
+        <div v-if="meta" class="mt-0.5 flex flex-wrap items-center gap-x-2 kt-text-caption text-warm-500">
           <span v-for="part in meta" :key="part">{{ part }}</span>
         </div>
       </div>
@@ -18,7 +18,7 @@
       <span :class="[statusIcon, statusTone]" class="text-lg shrink-0" />
       <div class="flex-1 min-w-48">
         <div class="text-[13px] font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
-        <div v-if="checkedText" class="text-[12px] text-warm-500">{{ checkedText }}</div>
+        <div v-if="checkedText" class="kt-text-caption text-warm-500">{{ checkedText }}</div>
       </div>
       <div v-if="update.managed.value && auth.mayChangeHost" class="flex items-center gap-2 flex-wrap">
         <KButton v-if="update.status.value === 'available'" variant="primary" size="sm" :disabled="update.busy.value || update.progress.running" data-action="update" @click="update.startUpdate()">{{ updateLabel }}</KButton>

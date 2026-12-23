@@ -373,7 +373,7 @@ describe("the list", () => {
 
   it("keeps its rows when a refresh fails, and says why", async () => {
     await mountPage()
-    api.list.mockRejectedValueOnce(new Error("index locked"))
+    api.list.mockRejectedValue(new Error("index locked"))
     await w.get('[data-test="history-filter"]').trigger("click")
     await press("history-refresh")
     expect(w.get('[data-test="history-error"]').text()).toContain("index locked")

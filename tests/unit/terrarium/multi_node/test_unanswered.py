@@ -133,10 +133,15 @@ async def test_a_silent_worker_does_not_make_the_lists_change(
         service._remotes[SILENT]._timeout = 0.2
     alice = await engine.add_creature(AgentConfig(name="alice"))
     lost = "a session of the silent worker"
-    for sid, node in ((alice.graph_id, "w1"), (lost, SILENT)):
-        meta_for(service)[sid] = {"name": sid, "on_node": node, "creature_id": "c"}
+    for sid, node, one in (
+        (alice.graph_id, "w1", alice.creature_id),
+        (lost, SILENT, "c"),
+    ):
+        meta_for(service)[sid] = {"name": sid, "on_node": node, "creature_id": one}
     monkeypatch.setattr(changes, "SETTLE_SECONDS", 10)
     monkeypatch.setattr(changes, "get_service", lambda *_: service)
+    # The first read takes in what the workers run; from then on nothing changes.
+    await active.active_session_rows(service)
     names = ["runtime_graph", "active_sessions", "open_sessions", "projects"]
     names += [f"session:{alice.graph_id}", f"session:{lost}"]
     watch = changes.Watch(changes.Caller(None, None, tmp_path, ()))

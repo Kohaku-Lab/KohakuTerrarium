@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
-
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -24,6 +22,7 @@ from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.codegen.init import get_codegen
 from kohakuterrarium.studio.editors.utils_paths import ensure_in_root, sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import (
+    KNOWN_KINDS,
     compute_effective,
     find_module_file,
     load_sidecar_doc,
@@ -35,9 +34,6 @@ from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-KNOWN_KINDS = ("tools", "subagents", "triggers", "plugins", "inputs", "outputs")
 
 
 @dataclass
@@ -402,8 +398,8 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
 
 
 def _coerce_plain(obj: Any) -> Any:
-    if isinstance(obj, CommentedMap) or isinstance(obj, dict):
+    if isinstance(obj, dict):
         return {k: _coerce_plain(v) for k, v in obj.items()}
-    if isinstance(obj, CommentedSeq) or isinstance(obj, list):
+    if isinstance(obj, list):
         return [_coerce_plain(v) for v in obj]
     return obj

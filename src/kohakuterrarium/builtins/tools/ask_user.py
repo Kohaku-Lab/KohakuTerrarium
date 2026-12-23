@@ -51,7 +51,7 @@ class AskUserTool(BaseTool):
     def prompt_contribution(self) -> str | None:
         return (
             "Blocks the turn until the user answers; pass `timeout_s` to bound "
-            "the wait. Returns immediately when no UI is attached."
+            "the wait. Returns at once where no user can answer."
         )
 
     async def _execute(

@@ -34,6 +34,7 @@ class _MemoryDriveTransaction:
     def __init__(self, repo: "MemoryDriveRepository") -> None:
         self._repo = repo
         self._pending: list[Mutation] = []
+        self.changed = False
 
     async def begin(self) -> None:
         self._pending = []
@@ -55,6 +56,7 @@ class _MemoryDriveTransaction:
 
     async def apply(self, mutation: Mutation) -> None:
         self._pending.append(mutation)
+        self.changed = True
 
     # Copy mutable payloads on read so callers cannot bypass revisioned mutations;
     # SQLite receives equivalent isolation through deserialization.

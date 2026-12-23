@@ -29,19 +29,23 @@ from kohakuterrarium.studio.identity.api_keys import (
     remove_key,
     set_key,
 )
-from kohakuterrarium.studio.identity.codex.oauth import (
-    consume_reset_credit_async as codex_consume_reset_credit,
-    get_status as codex_get_status,
-    get_usage_async as codex_get_usage,
-    login_async as codex_login_async,
-)
 from kohakuterrarium.studio.identity.llm.profiles import list_profiles_payload
 from kohakuterrarium.studio.identity.grok.subscription import (
     get_status as grok_get_status,
     get_usage as grok_get_usage,
 )
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+codex_consume_reset_credit = deferred(
+    "kohakuterrarium.studio.identity.codex.oauth:consume_reset_credit_async"
+)
+codex_get_status = deferred("kohakuterrarium.studio.identity.codex.oauth:get_status")
+codex_get_usage = deferred(
+    "kohakuterrarium.studio.identity.codex.oauth:get_usage_async"
+)
+codex_login_async = deferred("kohakuterrarium.studio.identity.codex.oauth:login_async")
 
 logger = get_logger(__name__)
 

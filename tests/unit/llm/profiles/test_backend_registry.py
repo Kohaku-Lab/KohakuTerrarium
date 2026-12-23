@@ -63,6 +63,10 @@ class TestDescriptorFromManifest:
             ({"name": "e", "module": "m"}, "'class'"),
             ({"name": "e", "module": "m", "class": "C", "credentials": "x"}, "x"),
             (
+                {"name": "e", "module": "m", "class": "C", "subscription": "yes"},
+                "subscription",
+            ),
+            (
                 {
                     "name": "e",
                     "module": "m",
@@ -77,6 +81,22 @@ class TestDescriptorFromManifest:
         with pytest.raises(ConfigError) as exc:
             PackageBackendDescriptor.from_manifest("bad-pkg", entry)
         assert "bad-pkg" in str(exc.value) and needle in str(exc.value)
+
+    @pytest.mark.parametrize(
+        ("said", "covered"),
+        [
+            ({}, False),
+            ({"credentials": "external"}, True),
+            ({"credentials": "external", "subscription": False}, False),
+            ({"subscription": True}, True),
+        ],
+    )
+    def test_a_login_of_its_own_is_a_subscription_unless_it_says_so(
+        self, said, covered
+    ):
+        entry = {"name": "e", "module": "m", "class": "C", **said}
+        descriptor = PackageBackendDescriptor.from_manifest("pkg", entry)
+        assert descriptor.by_subscription is covered
 
     def test_to_backend_is_a_self_named_provider_record(self):
         d = PackageBackendDescriptor.from_manifest(

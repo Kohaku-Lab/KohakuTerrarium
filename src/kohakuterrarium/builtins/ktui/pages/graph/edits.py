@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import ask_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.tools.across import later_text
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -266,9 +267,11 @@ class GraphEdit:
         answer = await shell.panel(Picker(items=choices, title=question))
         if answer not in (ONLY, SUBTREE):
             return
-        await shell.engine.remove_creature(cid, subtree=answer == SUBTREE)
+        waiting = await shell.engine.remove_creature(cid, subtree=answer == SUBTREE)
         more = f" and {len(below)} below it" if answer == SUBTREE else ""
-        shell.app.notify(f"removed {name}{more}", "success")
+        later = later_text(waiting or ())
+        said = f"removed {name}{more}" + (f". {later}" if later else "")
+        shell.app.notify(said, "success")
 
 
 def _removals(name: str, team: Team, cid: str, all_may_go: bool) -> list[dict]:

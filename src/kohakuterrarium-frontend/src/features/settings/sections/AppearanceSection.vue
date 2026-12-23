@@ -1,7 +1,7 @@
 <template>
   <SectionShell :title="t('settings.section.appearance')" :hint="t('settings.desc.appearance')" bare>
     <div class="flex flex-col gap-6" data-test="settings-appearance">
-      <SettingsGroup :title="t('settings.appearance.look')">
+      <SettingsGroup data-place="look" :title="t('settings.appearance.look')">
         <SettingsRow :title="t('common.theme')" inline>
           <el-switch :model-value="theme.dark" :active-text="t('common.dark')" :inactive-text="t('common.light')" @change="theme.toggle()" />
         </SettingsRow>
@@ -15,13 +15,14 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup :title="t('settings.appearance.display')">
+      <SettingsGroup data-place="display" :title="t('settings.appearance.display')">
         <SettingsRow :title="isCompact ? t('settings.prefs.mobileZoom') : t('settings.prefs.desktopZoom')" :hint="t('settings.appearance.zoomHint')">
           <KButton size="sm" variant="ghost" icon="i-carbon-subtract" :aria-label="t('settings.appearance.zoomOut')" @click="setZoom(zoom - ZOOM_STEP)" />
           <input type="range" :value="zoom" :min="MIN_UI_ZOOM" :max="MAX_UI_ZOOM" :step="ZOOM_STEP" class="w-28 accent-iolite" :aria-label="t('settings.prefs.desktopZoom')" @input="setZoom(parseFloat($event.target.value))" />
           <KButton size="sm" variant="ghost" icon="i-carbon-add" :aria-label="t('settings.appearance.zoomIn')" @click="setZoom(zoom + ZOOM_STEP)" />
-          <span class="w-10 text-right font-mono text-xs text-warm-500">{{ Math.round(zoom * 100) }}%</span>
-          <KButton size="sm" variant="ghost" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
+          <span class="w-10 text-right font-mono kt-text-caption text-warm-500">{{ Math.round(zoom * 100) }}%</span>
+          <KButton v-if="isCompact" size="sm" variant="ghost" icon="i-carbon-reset" :aria-label="t('common.reset')" @click="setZoom(defaultZoom)" />
+          <KButton v-else size="sm" variant="ghost" @click="setZoom(defaultZoom)">{{ t("common.reset") }}</KButton>
         </SettingsRow>
         <SettingsRow :title="t('settings.prefs.readingSize')" :hint="t('settings.prefs.readingSizeHint')">
           <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />

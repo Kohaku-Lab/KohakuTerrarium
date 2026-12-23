@@ -37,8 +37,7 @@ async def attach_ktui(
     """
     following: tuple[str, str | None, str] | None = (session_id, creature, "")
     while following:
-        session_id = following[0]
-        code, following = await _attach_once(url, *following, renderer)
+        code, session_id, following = await _attach_once(url, *following, renderer)
     if code == 0:
         print(f"\n{attach_note(url, session_id)}")
     return code
@@ -50,8 +49,9 @@ async def _attach_once(
     creature: str | None,
     draft: str,
     renderer: str | None,
-) -> tuple[int, tuple[str, str, str] | None]:
-    """One session: the exit code, and where to go on (session, creature, draft)."""
+) -> tuple[int, str, tuple[str, str, str] | None]:
+    """One session: the exit code, what it is called at the end, and where to go on
+    (session, creature, draft)."""
     config = KtuiConfig.load()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
@@ -63,7 +63,7 @@ async def _attach_once(
     except RemoteError as exc:
         await session.close()
         print(f"cannot attach to {session_id} at {url}: {exc}", file=sys.stderr)
-        return 1, None
+        return 1, session_id, None
     creatures = list(session.creatures.values())
     focus = next((c for c in creatures if creature in (c.name, c.creature_id)), None)
     if focus is None:
@@ -73,7 +73,7 @@ async def _attach_once(
                 f"no creature {creature!r} in {session_id} ({names})", file=sys.stderr
             )
             await session.close()
-            return 1, None
+            return 1, session_id, None
         focus = creatures[0]
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
@@ -94,7 +94,7 @@ async def _attach_once(
         shell.chrome.release()
         link.cancel()
         await session.close()
-    return 0, shell.next_attach
+    return 0, session.session_id, shell.next_attach
 
 
 async def redraw(session: RemoteSession, shell: KtuiShell) -> None:

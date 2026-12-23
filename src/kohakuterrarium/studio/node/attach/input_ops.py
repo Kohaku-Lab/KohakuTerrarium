@@ -9,12 +9,12 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.studio.node.attach.kept_inputs import (
-    KeptInput,
-    NoClient,
-    run_detached,
-)
 from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.terrarium.creature.kept_inputs import (
+    KeptInput,
+    run_detached,
+    run_kept,
+)
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.utils.logging import get_logger
@@ -125,6 +125,7 @@ async def _process_input(
     source_name: str,
     pending_id: str,
     branch_view: dict | None = None,
+    viewing: dict | None = None,
     wake: Callable[[], Awaitable[Any]] | None = None,
     command: Callable[[], Awaitable[dict[str, Any]]] | None = None,
 ) -> bool:
@@ -153,7 +154,8 @@ async def _process_input(
             return True
         if wake is not None:
             await wake()
-        options = {"branch_view": branch_view} if branch_view is not None else {}
+        said = {"branch_view": branch_view, "viewing": viewing}
+        options = {key: value for key, value in said.items() if value is not None}
         processed = await agent.inject_input(
             content, source="web", pending_id=pending_id, **options
         )
@@ -201,29 +203,14 @@ def put_back(creature: Any, inputs: list[dict[str, Any]], *, send: bool) -> None
 
     Without ``send`` they stand in its chat as not sent, like those that already did.
     """
-
-    async def one(entry: dict[str, Any]) -> None:
-        kept = KeptInput(creature, entry["id"])
-        kept.entry = {key: entry.get(key) for key in ("content", "branch_view")}
-        if not send or entry.get("unsent"):
-            creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
-            await kept.leave_unsent()
-            return
-        await kept.take()
-        ran = await _process_input(
-            creature.agent,
-            entry["content"],
-            NoClient(),
-            creature.name,
-            entry["id"],
-            branch_view=entry.get("branch_view"),
-            wake=creature.wait_restoration_ready,
-        )
-        if ran:
-            await kept.settle()
-
+    run = [entry for entry in inputs if send and not entry.get("unsent")]
+    if run:
+        run_detached(run_kept(creature, run, creature.wait_restoration_ready))
     for entry in inputs:
-        run_detached(one(entry))
+        if entry in run:
+            continue
+        creature.agent.hold_unsent({"id": entry["id"], "content": entry["content"]})
+        run_detached(KeptInput.of(creature, entry).leave_unsent())
 
 
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:

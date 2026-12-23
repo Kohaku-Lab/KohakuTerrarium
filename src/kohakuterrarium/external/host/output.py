@@ -199,7 +199,8 @@ class HostOutputMixin:
         Keys: the usual ``prompt_tokens`` / ``completion_tokens`` /
         ``cached_tokens`` / ``total_tokens`` / ``reasoning_tokens``, plus
         ``context_used`` (tokens in the harness context, defaults to
-        ``prompt_tokens``) and ``context_size`` (its window).
+        ``prompt_tokens``), ``context_size`` (its window) and ``cost_usd`` (what
+        the round costs by API, when the harness knows it).
         """
         if self._drop("usage", "emit_usage"):
             return
@@ -213,6 +214,8 @@ class HostOutputMixin:
             "total_tokens",
             normalized["prompt_tokens"] + normalized["completion_tokens"],
         )
+        if usage.get("cost_usd") is not None:
+            normalized["cost_usd"] = float(usage["cost_usd"])
         size = usage.get("context_size")
         if size and int(size) != getattr(creature.llm, "_profile_max_context", 0):
             creature.llm._profile_max_context = int(size)

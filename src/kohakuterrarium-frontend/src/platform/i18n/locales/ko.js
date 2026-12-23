@@ -304,7 +304,6 @@ export default {
   "settings.models.storageHint":
     "사용자 지정 모델 프로필은 ~/.kohakuterrarium/llm_profiles.yaml에 저장됩니다",
   "settings.models.deleteConfirm": "이 프로필을 삭제할까요?",
-  "settings.models.backToList": "목록으로",
 
   "settings.models.update": "업데이트",
   "settings.models.saved": '프로필 "{name}"이 저장되었습니다',
@@ -373,7 +372,7 @@ export default {
   "settings.account.balance": "잔액: {value}",
   "settings.account.noCredits": "크레딧 없음",
   "settings.account.overageLimitReached": "초과 한도에 도달했습니다",
-  "settings.account.notLoggedIn": "Codex에 로그인되지 않았습니다. `kt login codex`를 실행하세요.",
+  "settings.account.notLoggedIn": "Codex에 로그인되지 않았습니다.",
   "settings.account.noDataYet":
     "아직 사용량 데이터가 없습니다. Codex 제공자로 채팅 한 번을 보내세요 — 데이터는 응답 헤더를 통해 전달됩니다(전용 엔드포인트 없음).",
   "settings.account.defaultLimit": "기본 제한",
@@ -466,6 +465,7 @@ export default {
   "chat.subagent.sendFailed": "메시지를 보내지 못했습니다.",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "답변을 기다리는 중",
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
   "chat.bgResultSubagent": "백그라운드 하위 에이전트 결과 도착: {label}",
   "chat.bgResultMany": "백그라운드 결과 {count}건 도착",

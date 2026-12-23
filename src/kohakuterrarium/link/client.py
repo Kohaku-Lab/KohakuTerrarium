@@ -70,6 +70,8 @@ person watches it in KT and can write to you there.
   command that printed nothing did not run: write it more plainly and run it again.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
+- Write a text on the command line without backticks: the shell takes them, and what
+  follows them, for itself.
 - `kt-link tools` lists what you may do to the group. To do it, write
   `kt-link call TOOL "NAME=VALUE" "NAME=two words"`, each in quotes as a whole; a value
   inside another is NAME.INNER.
@@ -81,6 +83,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
 
     kt-link who                       every running session and what its creatures do
     kt-link read SESSION --last 3     what was said in a session, running or saved
+    kt-link read 'SESSION/#channel'   what was said in a channel; the id behind each
+                                      sender is what `send ... --reply '#ID'` answers
     kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, or
                                       somebody `who` names
     kt-link send QUESTION "text"      answer a creature that asks, by the question's id
@@ -94,6 +98,22 @@ If you were invited to the whole KT, you sit in no session and manage all of the
 - `kt-link tools` lists the rest: kt_look finds saved sessions, projects and creatures to
   start, kt_change stops sessions and changes their graph, kt_work keeps your list.
 - `kt-link read` without a session is your own record, also of what you missed.
+- A question about KT ("why does it ask me first?", "what does this cost?", "where are my
+  sessions?") is about KT and its creatures, not about you. The user speaks with you in
+  KT, so its words mean the things of KT, in any language: creature (生物), terrarium
+  (生態瓶, 生态瓶), session, team. Help the user to know KT. Look it up each time, also
+  what you believe to know:
+    kt-link call kt_look "at=guide" "search=add a model"   finds the page
+    kt-link call kt_look "at=guide/NAME"                   reads it; it ends with what is
+                                                           set in this KT now
+    kt-link call kt_look "at=settings"                     all settings with their value
+    kt-link call kt_look "at=usage"                        tokens and cost, by day, session,
+                                                           creature and model
+  Answer in a few sentences: what it does, how it is set now, and where they change it,
+  with its link as kt_look gives it, `[words](/?open=...)`. It opens in the KT page;
+  elsewhere the words have to do. When you have changed something for the user for the
+  first time, add in one sentence how they do it themselves. No lectures, and no tips
+  nobody asked for.
 
 For everybody:
 
@@ -465,12 +485,10 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
 def send_cmd(args: argparse.Namespace) -> None:
     place, reply = my_place(args.as_name), {}
     if args.reply:
-        if place.load().get("whole_kt"):
-            raise LinkError("--reply works only in a session you were invited to.")
         reply = {"reply_to": args.reply}
     sent = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), **reply)
     said = sent.get("text") or f"Sent to {sent['to']}."
-    if reply and not sent.get("quoted"):
+    if sent.get("quoted") is False and reply:
         said += f" It quotes nothing: there is no message {args.reply}."
     print(json.dumps(sent) if args.json else said)
     _warn_if_deaf(place)

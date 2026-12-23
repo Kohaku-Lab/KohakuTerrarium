@@ -12,6 +12,10 @@
         <span class="text-[10px] text-warm-400">{{ t(cell.key) }}</span>
       </div>
     </div>
+    <div v-if="shares.length" class="kt-v2-line px-3 py-2.5 border-b flex justify-between gap-3 text-xs" data-test="usage-cost">
+      <span class="text-warm-500">{{ t("set.cost.estimate") }}</span>
+      <CostAmount class="text-right text-sm" :cost="totals.cost" />
+    </div>
 
     <div v-if="!shares.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.usage.empty") }}</div>
     <div v-for="r in shares" :key="r.key" class="px-3 py-2 flex flex-col gap-1 hover:bg-warm-100 dark:hover:bg-warm-800/60">
@@ -33,16 +37,18 @@ import { computed } from "vue"
 import { tabLabel } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { formatTokens, percentOf } from "@/features/session/model/status/statusModel"
-import { useUsage } from "@/features/session/model/status/useUsage"
+import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ContextBar from "@/features/session/status/ContextBar.vue"
+import CostAmount from "@/platform/cost/CostAmount.vue"
 
-/** Token use: each agent's own context fill, then the whole session's totals and each conversation's (and the sub-agents') share. */
+/** Token use: each agent's own context fill, then the whole session's totals, what they cost, and each conversation's (and the sub-agents') share. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { totals, totalTokens, rows, subagentTokens, contexts, activeContext } = useUsage(ctx)
+const { totals, totalTokens, rows, subagentTokens } = useUsage(ctx)
+const { contexts, activeContext } = useContextFill(ctx)
 
 const shares = computed(() => {
   const out = rows.value.map((r) => ({

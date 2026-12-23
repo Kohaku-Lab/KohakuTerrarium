@@ -123,8 +123,10 @@ class Lessons:
             await shell.panel(self._card(todo["card"]))
             await asyncio.to_thread(run.finish, now["id"])
         elif todo["send"]:
-            shell.send(shell.focused, todo["send"])
-            while shell.is_busy(shell.focused):
+            guide = shell.entries[lessons.guide().creature_id]
+            shell.focus(guide.creature.creature_id)
+            shell.send(guide, todo["send"])
+            while shell.is_busy(guide):
                 await asyncio.sleep(CHECK_SECONDS)
         return False
 

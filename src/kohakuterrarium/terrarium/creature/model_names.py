@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.model_name import find_model_name, nameless
+from kohakuterrarium.utils.file.look import one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,14 +43,17 @@ async def model_names_read(creatures: Iterable[Any]) -> AsyncIterator[None]:
 
 def _find_all(requests: list[dict[str, Any]]) -> list[str]:
     names: dict[str, str] = {}
-    for request in requests:
-        key = repr(request)
-        if key not in names:
-            try:
-                names[key] = find_model_name(request)
-            except Exception as e:
-                logger.warning("Model name lookup failed", error=str(e), exc_info=True)
-                names[key] = ""
+    with one_look():
+        for request in requests:
+            key = repr(request)
+            if key not in names:
+                try:
+                    names[key] = find_model_name(request)
+                except Exception as e:
+                    logger.warning(
+                        "Model name lookup failed", error=str(e), exc_info=True
+                    )
+                    names[key] = ""
     return [names[repr(request)] for request in requests]
 
 

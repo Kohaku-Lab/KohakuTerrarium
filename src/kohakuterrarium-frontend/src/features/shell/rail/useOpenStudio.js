@@ -1,5 +1,5 @@
 /**
- * The shell's one way into Studio: switching apps, and the Studio surface
+ * The shell's one way into Studio: switching apps, opening a workspace, and the Studio surface
  * and rail navigator the shell shows in Studio mode, loaded when first shown.
  */
 
@@ -8,6 +8,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 export { goStudio } from "@/features/studio/app/useStudioRoute"
+export { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 
 export const StudioApp = lazyView(() => import("@/features/studio/app/StudioApp.vue"), {
   prefetch: false,

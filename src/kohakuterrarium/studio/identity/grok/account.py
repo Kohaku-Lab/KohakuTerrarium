@@ -11,15 +11,16 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-import httpx
-
 from kohakuterrarium.llm.grok.auth import (
     GROK_CLI_SOURCE,
     GrokAuthError,
     GrokToken,
     GrokTokens,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -80,7 +81,7 @@ def parse_billing(body: Any) -> dict[str, Any] | None:
 async def fetch_billing(
     token: GrokToken,
     *,
-    transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
     timeout: float = BILLING_TIMEOUT,
 ) -> dict[str, Any]:
     """GET the fixed CLI billing endpoint with the owner's access headers."""

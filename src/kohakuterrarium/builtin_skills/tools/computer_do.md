@@ -74,6 +74,14 @@ Without `x` and `y` a click or scroll happens where the pointer is.
 `run` works beside the screen, in the home folder. A program with a window needs
 `&` at its end, or the step waits for it: `krita >/dev/null 2>&1 &`.
 
+On an Android phone `run` is the shell of the phone, without Python: `am start`,
+`pm list packages`, `input`. Nothing waits for the app it starts.
+
+### Phones
+
+A click is a tap, `ms` or the right button a long press, `drag` a swipe. `key` also
+takes `back`, `home`, `recents`, `volumeup` and `power`.
+
 ### What the user does
 
 The user sees the screen and can take over mouse and keyboard. A running list

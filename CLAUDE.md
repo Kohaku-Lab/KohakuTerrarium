@@ -451,6 +451,7 @@ src/kohakuterrarium/
 │   ├── user_commands/        # Slash commands (branch, channels, clear, compact, edit,
 │   │                         # env, exit, fork, help, jobs, model, module, plugin,
 │   │                         # regen, registry, scratchpad, …)
+│   ├── command_words/        # What those commands say, in the six languages of the web page
 │   ├── cli_rich/             # Rich-based CLI UI (default `kt run` frontend)
 │   │                         #: app/ (RichCLIApp + output, multi, pickers, drive parts), runtime,
 │   │                         #   input, output, composer, completer, live_region, blocks/,
@@ -587,7 +588,8 @@ src/kohakuterrarium/
 │   ├── attach/               # attach policies, I/O streams, pty/, workspace/
 │   ├── node/                 # what runs where the creature lives; code that touches an engine
 │   ├── manage/               # the operations (kt_look, kt_start, kt_send, ...) and news of
-│   │                         #   whoever manages a whole KT: gems/ and symbionts/
+│   │                         #   whoever manages a whole KT: gems/ and symbionts/; know/ = the
+│   │                         #   documentation and every group of settings, for their user
 │   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
 │   └── symbionts/            # agents outside KT that manage it through kt-link
 │

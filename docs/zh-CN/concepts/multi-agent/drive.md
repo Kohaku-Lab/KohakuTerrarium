@@ -27,7 +27,7 @@ Drive 是一种 **选用的、由 Terrarium 管理的运行时资源**，与
 Drive 刻意 **不是**：
 
 - 生物的第七个组件（Controller / Input / Trigger / Tool / Output /
-  子 Agent / 插件才是全部）；
+  子代理 / 插件才是全部）；
 - 由生物或 session 拥有的目标循环；
 - 一个 LLM、规划器、评估器或动机官能；
 - trigger、tool、插件、session 或频道的替代品；

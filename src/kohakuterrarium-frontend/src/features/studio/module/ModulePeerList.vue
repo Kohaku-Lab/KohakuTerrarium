@@ -4,7 +4,7 @@
       <div :class="[kindIcon, 'text-sm']" />
       <span class="font-medium">{{ t(`studio.module.kinds.${kind}`) }}</span>
       <div class="flex-1" />
-      <span class="text-[11px] opacity-70">{{ peers.length }}</span>
+      <span class="text-[11px]">{{ peers.length }}</span>
     </div>
     <div class="flex-1 min-h-0 overflow-auto">
       <div v-if="!peers.length" class="px-3 py-3 text-xs text-warm-500 italic">

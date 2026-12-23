@@ -4,6 +4,7 @@ from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.ops import agent_execute_command
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.utils.language import DEFAULT
 
 
 async def execute_command(
@@ -15,6 +16,7 @@ async def execute_command(
     *,
     principal: str | None = None,
     is_operator: bool = True,
+    language: str = DEFAULT,
 ) -> dict:
     """Run a slash command through the creature's live aggregated registry.
 
@@ -34,4 +36,5 @@ async def execute_command(
         creature_id=creature_id,
         principal=principal or "user:local",
         is_operator=is_operator,
+        language=language,
     )

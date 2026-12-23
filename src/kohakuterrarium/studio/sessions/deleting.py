@@ -7,7 +7,6 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
     WorkerCopy,
@@ -25,12 +24,16 @@ from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
+
+delete_desks_of = deferred("kohakuterrarium.computer.desks:delete_desks_of")
+desks_of = deferred("kohakuterrarium.computer.desks:desks_of")
 
 logger = get_logger(__name__)
 
@@ -133,6 +136,7 @@ async def delete_session(
         raise
     gone = {normalize_session_stem(path) for path in done.files}
     record_of(service).deleted_channels.forget(gone)
+    record_of(service).removed_creatures.forget(gone)
     record_of(service).heirs.settle(gone)
     if done.files and own:
         done = replace(done, desks_left=await delete_desks_of(own))

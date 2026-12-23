@@ -222,6 +222,10 @@ export const useTabsStore = defineStore("tabs", {
           this.byId[spec.id].project = spec.project
           this.byId[spec.id].projectRequest = (this.byId[spec.id].projectRequest || 0) + 1
         }
+        if (spec.kind === "catalog" && spec.view) {
+          this.byId[spec.id].view = spec.view
+          this.byId[spec.id].viewRequest = (this.byId[spec.id].viewRequest || 0) + 1
+        }
         if (["attach", "inspector"].includes(spec.kind)) this.updateSurfaceMeta(spec.target, spec)
         const gid = this._groupOf(spec.id)
         if (gid) {
@@ -632,6 +636,35 @@ export const useTabsStore = defineStore("tabs", {
         }
       }
       if (changed) this._dirty()
+    },
+
+    /** The session `from` goes on in `to`: its tabs show that one, each in its place. */
+    followSession(from, to, meta = {}) {
+      for (const prefix of ["attach", "inspect"]) {
+        const [id, next] = [`${prefix}:${from}`, `${prefix}:${to}`]
+        const gid = this._groupOf(id)
+        if (!gid) continue
+        const group = this.tabGroups[gid]
+        const at = group.tabIds.indexOf(id)
+        const focused = this.activeId === id
+        const spec = { ...this.byId[id], ...meta, id: next, target: to }
+        delete this.byId[id]
+        releaseScope(from)
+        if (this.byId[next]) {
+          group.tabIds.splice(at, 1)
+          if (group.activeId === id)
+            group.activeId = group.tabIds[at] ?? group.tabIds[at - 1] ?? null
+          if (!group.tabIds.length) this._removeGroup(gid)
+          if (focused) this.activateTab(next)
+          continue
+        }
+        this.byId[next] = spec
+        acquireScope(to)
+        group.tabIds.splice(at, 1, next)
+        if (group.activeId === id) group.activeId = next
+      }
+      this._syncFlat()
+      this._dirty()
     },
 
     /** Open a surface tab for a running target. */

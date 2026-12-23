@@ -1,0 +1,158 @@
+"""The commands say each sentence in every language, and English without one."""
+
+import ast
+from pathlib import Path
+from string import Formatter
+from types import SimpleNamespace
+
+import pytest
+
+import kohakuterrarium
+from kohakuterrarium.builtins.command_words import WORDS, Say, translations
+from kohakuterrarium.builtins.command_words.drive import last_change
+from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
+from kohakuterrarium.builtins.plugins.goal import plugin as goal
+from kohakuterrarium.builtins.plugins.goal.plugin import GoalCommand
+from kohakuterrarium.builtins.plugins.persistent.command import PersistentCommand
+from kohakuterrarium.builtins.user_commands import (
+    get_builtin_user_command,
+    list_builtin_user_commands,
+)
+from kohakuterrarium.builtins.user_commands import drives, help as help_command, memory
+from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.terrarium.drive import status_change
+from kohakuterrarium.utils.language import LANGUAGES
+
+ROOT = Path(kohakuterrarium.__file__).parent
+SOURCES = [
+    *(ROOT / "builtins/user_commands").glob("*.py"),
+    *(ROOT / "builtins/plugins").rglob("*.py"),
+    ROOT / "builtins/command_words/__init__.py",
+    ROOT / "builtins/command_words/drive.py",
+    ROOT / "terrarium/creature/ops.py",
+    ROOT / "terrarium/drive/status_change.py",
+    ROOT / "core/memory/render.py",
+    ROOT / "core/memory/model.py",
+]
+# Where a call names its sentences: the arguments that hold one.
+CALLS = {"say": slice(0, 1), "many": slice(1, 3), "_panel": slice(1, 2)}
+
+
+def _strings(node: ast.AST) -> list[str]:
+    match node:
+        case ast.Constant(value=str(text)):
+            return [text]
+        case ast.IfExp(body=body, orelse=orelse):
+            return [*_strings(body), *_strings(orelse)]
+    return []
+
+
+def _said_and_written() -> tuple[set[str], set[str]]:
+    """The sentences that commands say, and every text of their source."""
+    said, written = set(), set()
+    for path in SOURCES:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            written.update(_strings(node))
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "id", getattr(node.func, "attr", ""))
+            for argument in node.args[CALLS.get(name, slice(0, 0))]:
+                said.update(_strings(argument))
+    return said, written
+
+
+def _fields(sentence: str) -> set[str]:
+    return {name for _, name, _, _ in Formatter().parse(sentence) if name}
+
+
+def test_the_languages_are_those_of_the_page_without_english():
+    assert set(WORDS) == set(LANGUAGES) - {"en"}
+
+
+@pytest.mark.parametrize("language", WORDS)
+def test_every_sentence_of_the_source_is_translated(language):
+    said, written = _said_and_written()
+    assert len(said) > 200
+    words = WORDS[language]
+    assert said - set(words) == set()
+    # The sentences chosen from a table; the words of a Drive change get " by {who}".
+    chosen = {key.removesuffix(" by {who}") for key in words}
+    assert chosen - written == set()
+
+
+@pytest.mark.parametrize("language", WORDS)
+def test_a_translation_has_the_places_of_its_sentence(language):
+    differ = {
+        sentence
+        for sentence, text in WORDS[language].items()
+        if _fields(sentence) != _fields(text) or not text.strip()
+    }
+    assert differ == set()
+
+
+def test_every_sentence_of_a_table_is_translated():
+    chosen = [
+        *(row[1] for row in help_command._TERMINAL_KEYS if row),
+        *(text for texts in memory._DONE.values() for text in texts),
+        *(text for _, text in memory._MOVES.values()),
+        *(text for _, one, more in memory._STAY for text in (one, more)),
+        *drives._DONE.values(),
+        *goal._TRANSITION_TITLES.values(),
+        goal._USAGE_NOTE,
+        *(f"{word} by {{who}}" for word in status_change._WORDS.values()),
+    ]
+    assert [text for text in chosen if set(translations(text)) != set(WORDS)] == []
+
+
+def test_every_language_has_the_same_sentences():
+    first, *others = (set(words) for words in WORDS.values())
+    assert all(words == first for words in others)
+
+
+def test_every_command_is_described_in_every_language():
+    commands = [get_builtin_user_command(name) for name in list_builtin_user_commands()]
+    commands += [GoalCommand, ComputerCommand, PersistentCommand]
+    for command in commands:
+        assert set(translations(command.description)) == set(WORDS), command.name
+
+
+def test_a_sentence_without_a_translation_is_said_in_english():
+    say = Say("de")
+    assert say("Something {what}", what="new") == "Something new"
+    assert say("a {brace} of a third party") == "a {brace} of a third party"
+    assert translations("Something of a third party") == {}
+
+
+@pytest.mark.parametrize("language", ["en", "", None, "fr", "pt-BR"])
+def test_a_language_without_words_is_english(language):
+    assert Say(language)("The memory is empty") == "The memory is empty"
+
+
+def test_the_language_is_that_of_the_context():
+    assert UserCommandContext().language == "en"
+    context = UserCommandContext(language="ja")
+    assert Say.to(context)("The memory is empty") == "メモリは空です"
+    assert Say.to(SimpleNamespace())("The memory is empty") == "The memory is empty"
+
+
+def test_one_and_more_are_told_apart():
+    say = Say("de")
+    assert (say.messages(1), say.messages(2)) == ("1 Nachricht", "2 Nachrichten")
+
+
+@pytest.mark.parametrize(
+    "language, on, off",
+    [("en", " enabled", "disabled"), ("ko", "   사용 중", "사용 안 함")],
+)
+def test_enabled_and_disabled_fill_one_column(language, on, off):
+    say = Say(language)
+    assert (say.enabled(True), say.enabled(False)) == (on, off)
+
+
+def test_a_change_of_a_drive_names_who_did_it():
+    change = {"what": "paused", "by": "user:local", "at": "2026-12-23T10:00:00+00:00"}
+    by_creature = {**change, "by": "creature:scout"}
+    assert last_change(Say(), change) == "Paused by the user, 2026-12-23 10:00 UTC"
+    assert last_change(Say("zh-TW"), change).startswith("由使用者暫停, ")
+    assert last_change(Say("de"), by_creature).startswith("Pausiert von scout, ")
+    assert last_change(Say("de"), None) == "-"

@@ -1,7 +1,7 @@
 <template>
   <div class="kt-app overflow-hidden bg-warm-50 dark:bg-warm-950" :class="{ 'kt-app--phone': isCompact }">
     <AuthGate>
-      <MacroShell />
+      <MacroShell @vue:mounted="goToFirstPlace" />
       <DeviceRequest />
       <NodeStoppedBar />
     </AuthGate>
@@ -67,6 +67,7 @@ import { useInstancesStore } from "@/features/shell/store/instances"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useThemeStore } from "@/platform/theme/theme"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { installPlaceLinks, openPlace } from "@/features/shell/places/places"
 import { installDeepLinks } from "@/features/shell/desktop/deepLink"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
@@ -77,6 +78,14 @@ const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.v
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
+
+// The place of the app that its address named when it was opened.
+const props = defineProps({ place: { type: Array, default: null } })
+let firstPlace = props.place
+function goToFirstPlace() {
+  if (firstPlace) openPlace(firstPlace)
+  firstPlace = null
+}
 
 useDesktopPublisher(
   () => useWorkContext({ local: true, retainLast: true, includeSpeech: true }),
@@ -154,6 +163,7 @@ if (typeof window !== "undefined") {
   // dead end.
   const uninstallExternalLinkGuard = installExternalLinkGuard()
   const uninstallDeepLinks = installDeepLinks()
+  const uninstallPlaceLinks = installPlaceLinks()
   // Opens for a ``ktconnect://`` link of the Android app or of the page's own
   // address; the sheet's own watcher takes the link.
   const { pendingUri } = useConnectIntent()
@@ -169,6 +179,7 @@ if (typeof window !== "undefined") {
     window.removeEventListener("kt:open-saved-session-history", openSavedSessionHistory)
     uninstallExternalLinkGuard()
     uninstallDeepLinks()
+    uninstallPlaceLinks()
   })
 }
 </script>

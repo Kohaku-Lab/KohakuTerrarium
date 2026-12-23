@@ -15,6 +15,7 @@ from concurrent.futures import Future
 from typing import Any, Callable
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.output.activity import (
     SessionActivityMixin,
@@ -95,6 +96,7 @@ class SessionOutput(
         self._total_input_tokens: int = 0
         self._total_output_tokens: int = 0
         self._total_cached_tokens: int = 0
+        self._total_cost: dict[str, float] = {}
         # The agent's own namespace persists the agent's running totals carried
         # on ``token_usage`` frames; attached namespaces count their own.
         self._derive_totals: bool = event_key_prefix is None
@@ -247,6 +249,7 @@ class SessionOutput(
                 self._total_input_tokens = usage.get("total_input_tokens", 0)
                 self._total_output_tokens = usage.get("total_output_tokens", 0)
                 self._total_cached_tokens = usage.get("total_cached_tokens", 0)
+                self._total_cost = cost_fields(usage)
         except (KeyError, TypeError):
             pass
 
