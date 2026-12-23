@@ -4,6 +4,7 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook
+from kohakuterrarium.session.pearls.failed import forget_failure
 from kohakuterrarium.session.pearls.texts import changes_between
 
 SOURCE = "canvas"
@@ -19,6 +20,7 @@ async def tell_change(
     A pearl changed again while its note still waits has one note, from the version
     the creature knows; brought back to that one, it has none. Nobody is woken.
     """
+    forget_failure(agent, now.pearl_id)
     waiting = agent.waiting_slip(SOURCE, now.pearl_id)
     if waiting is not None:
         first = await book.version(now.pearl_id, waiting.meta.get("from"))

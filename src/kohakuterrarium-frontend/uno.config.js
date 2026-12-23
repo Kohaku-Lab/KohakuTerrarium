@@ -56,7 +56,8 @@ export default defineConfig({
             declarations.push(`--kt-color-${name}${suffix}: ${hex};`)
           }
         }
-        return `:root {\n  ${declarations.join("\n  ")}\n}\n${gemTokensCss()}`
+        const dark = "html.dark {\n  --kt-color-warm-500: var(--kg-muted);\n}"
+        return `:root {\n  ${declarations.join("\n  ")}\n}\n${gemTokensCss()}\n${dark}`
       },
     },
   ],
@@ -66,6 +67,9 @@ export default defineConfig({
       /^(border(?:-[trbl])?|outline|ring|stroke|fill|accent)-iolite(?:\/(\d+))?$/,
       ([, line, percent]) => ({ [LINES[line]]: token("mark-iolite", percent) }),
     ],
+    // The quiet grey of words is brighter on a dark page; lines and fills keep the stone.
+    [/^text-warm-500$/, () => ({ color: "var(--kt-color-warm-500)" })],
+    ["fill-warm-500", { fill: "var(--kt-color-warm-500)" }],
     [/^text-sage-ink$/, () => ({ color: token("ink-sage") })],
     ["bg-iolite-mark", { "background-color": token("mark-iolite") }],
   ],
@@ -158,6 +162,6 @@ export default defineConfig({
     "text-body": "text-sm text-warm-800 dark:text-warm-200",
     "text-secondary": "text-sm text-warm-600 dark:text-warm-400",
     "input-field":
-      "w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] dark:bg-warm-900 border border-warm-200 dark:border-warm-700 text-warm-800 dark:text-warm-200 placeholder-warm-500 dark:placeholder-warm-600 focus:outline-none focus:border-iolite dark:focus:border-iolite-light transition-colors text-sm",
+      "w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] dark:bg-warm-900 border border-warm-200 dark:border-warm-700 text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-iolite dark:focus:border-iolite-light transition-colors text-sm",
   },
 })

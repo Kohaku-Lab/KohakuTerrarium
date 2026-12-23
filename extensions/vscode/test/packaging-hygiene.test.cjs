@@ -5,12 +5,12 @@
 // .vscodeignore. A pre-fix baseline ignore file proves the temp/log fixtures are
 // otherwise packageable (RED); the real ignore file excludes them (GREEN).
 const assert = require('node:assert/strict')
-const os = require('node:os')
 const fs = require('node:fs')
 const path = require('node:path')
 const test = require('node:test')
 
 const { listFiles, PackageManager } = require('@vscode/vsce')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const EXT_ROOT = path.resolve(__dirname, '..')
 const IGNORE_FILE = path.join(EXT_ROOT, '.vscodeignore')
@@ -45,20 +45,16 @@ function requiredAssets() {
 }
 
 async function selectWith(ignoreContent) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kt-packaging-'))
-  try {
-    const manifest = { name: MANIFEST.name, version: MANIFEST.version, publisher: MANIFEST.publisher, engines: MANIFEST.engines }
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(manifest))
-    fs.writeFileSync(path.join(dir, '.vscodeignore'), ignoreContent)
-    for (const rel of [...requiredAssets(), ...TEMP_FIXTURES]) {
-      const target = path.join(dir, rel)
-      fs.mkdirSync(path.dirname(target), { recursive: true })
-      fs.writeFileSync(target, 'fixture')
-    }
-    return await listFiles({ cwd: dir, packageManager: PackageManager.None })
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
+  const dir = tempFolder('kt-packaging-')
+  const manifest = { name: MANIFEST.name, version: MANIFEST.version, publisher: MANIFEST.publisher, engines: MANIFEST.engines }
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(manifest))
+  fs.writeFileSync(path.join(dir, '.vscodeignore'), ignoreContent)
+  for (const rel of [...requiredAssets(), ...TEMP_FIXTURES]) {
+    const target = path.join(dir, rel)
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, 'fixture')
   }
+  return await listFiles({ cwd: dir, packageManager: PackageManager.None })
 }
 
 test('pre-fix baseline: temp/log fixtures are selectable by vsce (RED)', async () => {

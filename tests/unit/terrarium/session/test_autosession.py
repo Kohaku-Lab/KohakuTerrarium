@@ -70,7 +70,7 @@ class TestAutosessionViaSessionDir:
             await t.add_channel(c.graph_id, "tasks", description="Work")
             assert store.meta["live_graph_manifest"]["revision"] == 3
             assert store.meta["live_graph_manifest"]["channels"] == [
-                {"name": "tasks", "description": "Work"}
+                {"name": "tasks", "description": "Work", "attendance": []}
             ]
             await t.remove_creature(c)
             assert store.meta["live_graph_manifest"] is None
@@ -374,7 +374,8 @@ class TestSessionReplacement:
             assert c.graph_id in t._owned_sessions
             old.append_event("alice", "user_input", {"content": "after failure"})
             old.flush()
-            assert old.get_events("alice")[-1]["content"] == "after failure"
+            typed = [e for e in old.get_events("alice") if e["type"] == "user_input"]
+            assert [e["content"] for e in typed] == ["after failure"]
         finally:
             await t.shutdown()
 

@@ -119,7 +119,7 @@ export default {
     "node.goingOn": "Die Kreatur macht weiter",
     "settings.node.title": "Wo Kreaturen laufen",
     "settings.node.hint":
-      "In einem eigenen Prozess reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Sie kommen von selbst zurück, und ein abgebrochener Zug wartet auf dich.",
+      "In einem eigenen Prozess reißt eine Kreatur, die abstürzt oder hängt, diese Seite nicht mit: Die Kreaturen kommen von selbst zurück, und ein abgebrochener Zug wartet auf dich.",
     "settings.node.same": "Im Server",
     "settings.node.separate": "In einem eigenen Prozess",
     "settings.node.next": "Gilt ab dem nächsten Start von KohakuTerrarium",

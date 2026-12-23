@@ -1,7 +1,7 @@
 <template>
   <el-dialog v-model="visible" :title="t('cluster.wizard.title')" width="560px">
     <div class="space-y-3 text-[13px]">
-      <p class="text-warm-500 dark:text-warm-400">{{ t("cluster.wizard.description") }}</p>
+      <p class="text-warm-500">{{ t("cluster.wizard.description") }}</p>
 
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>

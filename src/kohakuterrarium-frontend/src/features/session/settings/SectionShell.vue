@@ -7,7 +7,7 @@
       </div>
       <slot name="aside" />
     </header>
-    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral" role="alert">{{ error }}</div>
+    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <div v-else-if="status" class="kt-v2-b rounded-lg border border-aquamarine/30 bg-aquamarine/10 px-3 py-2 text-sm text-aquamarine-shadow dark:text-aquamarine-light" role="status">{{ status }}</div>
     <slot v-if="bare" />
     <div v-else class="kt-v2-card p-5 max-md:p-3 overflow-x-auto"><slot /></div>

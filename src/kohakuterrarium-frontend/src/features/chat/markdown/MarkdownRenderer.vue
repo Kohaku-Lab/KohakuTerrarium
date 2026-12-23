@@ -18,8 +18,8 @@ import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
+import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
 import { applyTaskListRule } from "./taskList.js"
-import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
 import { usePlatformLinkOpener } from "../../../platform/links/platformLink.js"
 import "../message/code-theme.css"
 
@@ -417,7 +417,14 @@ watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas")], ()
   doRender(props.content)
 })
 
+// The blocks kept by `incremental` hold diagrams in the old colours.
+const stopThemeWatch = watchPageTheme(globalThis.document, () => {
+  incremental.reset()
+  redrawMermaid(rootEl.value)
+})
+
 onBeforeUnmount(() => {
+  stopThemeWatch()
   if (pendingTimer !== null) {
     clearTimeout(pendingTimer)
     pendingTimer = null

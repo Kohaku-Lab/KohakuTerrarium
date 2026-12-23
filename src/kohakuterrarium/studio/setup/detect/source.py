@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.studio.setup import providers
 from kohakuterrarium.studio.setup.texts import message, text
@@ -27,11 +28,22 @@ class Source:
     @property
     def id(self) -> str:
         """Unique among the sources of one view."""
+        if self.kind == "server":
+            return f"server:{self.port}"
         return ":".join(part for part in (self.kind, self.provider) if part)
+
+    @property
+    def port(self) -> int | None:
+        """The port of a server that was found."""
+        return urlsplit(self.base_url).port
 
     def view(self, lang: str) -> dict[str, Any]:
         """Everything a screen needs to offer this source, in ``lang``."""
         name = providers.info(self.provider).name if self.provider else ""
+        title = f"source.{self.kind}.title"
+        if self.kind == "server" and not self.provider:
+            title = "source.server.unnamed"
+            name = text(title, lang, port=self.port)
         values = {
             "provider": name,
             "name": name,
@@ -39,6 +51,7 @@ class Source:
             "variable": self.variable,
             "package": self.package,
             "count": len(self.models),
+            "port": self.port,
             **self.values,
         }
         shown = {
@@ -50,7 +63,7 @@ class Source:
             "base_url": self.base_url,
             "package": self.package,
             "models": list(self.models),
-            "title": message(f"source.{self.kind}.title", lang, **values),
+            "title": message(title, lang, **values),
             "detail": message(f"source.{self.kind}.{self.detail}", lang, **values),
         }
         if self.kind == "program":

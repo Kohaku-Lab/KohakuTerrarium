@@ -61,7 +61,7 @@ class RunEnd:
     ) -> None:
         """Decide while the engine still runs; a session that was used is announced at once.
 
-        ``removable`` is a file this run named itself, with no message waiting outside it.
+        ``removable`` is a file this run named itself.
         """
         self._path = Path(store.path)
         self._title = str(store.meta.get("name") or "")

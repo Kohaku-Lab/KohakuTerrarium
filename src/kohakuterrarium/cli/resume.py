@@ -19,6 +19,7 @@ from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
+    get_logger,
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
@@ -27,6 +28,8 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     resume_note,
     take_next_session,
 )
+
+logger = get_logger(__name__)
 
 if TYPE_CHECKING:
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
@@ -43,6 +46,11 @@ read_session_meta = deferred(
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
+put_back = deferred("kohakuterrarium.studio.node.attach.input_ops:put_back")
+read_waiting_inputs = deferred(
+    "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
+)
+record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
 resolve_resume_path = deferred(
     "kohakuterrarium.session.resume.target:resolve_resume_path"
 )
@@ -185,6 +193,7 @@ async def _run(
     surface = io_mode or "tui"
     mark_startup("engine_create_begin", surface=surface)
     register_group_hooks()
+    inputs = await asyncio.to_thread(_inputs_left, path)
     confirmation = None
     while True:
         try:
@@ -231,6 +240,9 @@ async def _run(
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
+        for creature_id in list(engine.get_graph(graph_id).creature_ids):
+            creature = engine.get_creature(creature_id)
+            put_back(creature, inputs.get(record_key(creature), []), send=False)
         # Resume rebuilds the focus creature with NoneInput and starts
         # it, so neither launcher's stdin-swap fires; both drive input
         # via ``inject_input``. ``plain`` has no distinct engine surface
@@ -242,6 +254,15 @@ async def _run(
         else:
             await run_engine_with_tui(engine, focus, store)
         return 0
+
+
+def _inputs_left(path) -> dict[str, list[dict]]:
+    """What was typed in the session and never reached a turn, by creature (blocking)."""
+    try:
+        return read_waiting_inputs(path)
+    except Exception as exc:
+        logger.warning("typed messages unreadable", path=str(path), error=str(exc))
+        return {}
 
 
 def _pick_focus(engine: "Terrarium", graph_id: str) -> str:

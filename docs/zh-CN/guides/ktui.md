@@ -126,7 +126,7 @@ Work 页面在列表旁边显示选中的条目：命令与它的输出、子代
 | --- | --- |
 | `/agents` | 生物、子代理、作业与等待审批的事。 |
 | `/config` | 设置。 |
-| `/setup`、`/login <provider>` | 连接模型；登录提供者。 |
+| `/setup`、`/login <provider>` | 连接模型；登录提供者。连接模型前发送的消息会等着；若你先离开，恢复会话时它会标示为“未发送”。 |
 | `/theme`、`/renderer` | 颜色与布局，会记住。 |
 | `/resume` | 继续另一个已保存的会话。 |
 | `/rename <title>`、`/export [md\|html\|jsonl] [path]` | 为会话命名；把对话写成文件。 |

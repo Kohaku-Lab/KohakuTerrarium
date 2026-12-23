@@ -6,22 +6,22 @@
         <p class="text-warm-700 dark:text-warm-300">{{ t("library.confirm.risk") }}</p>
 
         <dl class="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1 text-[12px]">
-          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.package") }}</dt>
+          <dt class="text-warm-500">{{ t("library.confirm.package") }}</dt>
           <dd class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ pkg.name }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.version") }}</dt>
+          <dt class="text-warm-500">{{ t("library.confirm.version") }}</dt>
           <dd class="font-mono text-warm-700 dark:text-warm-300">{{ versionLabel }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.author") }}</dt>
+          <dt class="text-warm-500">{{ t("library.confirm.author") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ pkg.author || "—" }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.license") }}</dt>
+          <dt class="text-warm-500">{{ t("library.confirm.license") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ pkg.license || "—" }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.framework") }}</dt>
+          <dt class="text-warm-500">{{ t("library.confirm.framework") }}</dt>
           <dd class="font-mono text-[11px] text-warm-700 dark:text-warm-300">{{ pkg.framework || t("library.confirm.any") }}</dd>
 
-          <dt class="text-warm-500 dark:text-warm-400">{{ t("library.confirm.source") }}</dt>
+          <dt class="text-warm-500">{{ t("library.confirm.source") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300 break-all">
             <a v-if="pkg.repo" :href="pkg.repo" target="_blank" rel="noopener noreferrer" class="text-iolite dark:text-iolite-light hover:underline inline-flex items-center gap-1">
               {{ pkg.repo }}
@@ -34,7 +34,7 @@
 
       <!-- Version selector (when multiple non-yanked versions exist) -->
       <section v-if="selectableVersions.length > 1">
-        <label class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400 block mb-1">{{ t("library.confirm.version") }}</label>
+        <label class="text-[11px] uppercase tracking-wider text-warm-500 block mb-1">{{ t("library.confirm.version") }}</label>
         <select v-model="selectedTag" class="input-field !text-[12px] cursor-pointer">
           <option v-for="v in selectableVersions" :key="v.tag" :value="v.tag">
             {{ v.tag }}<template v-if="v.released"> — {{ v.released }}</template>
@@ -48,7 +48,7 @@
       </p>
 
       <!-- Status -->
-      <section v-if="phase === 'installing'" class="flex items-center gap-2 py-2 text-warm-500 dark:text-warm-400 text-[12px]">
+      <section v-if="phase === 'installing'" class="flex items-center gap-2 py-2 text-warm-500 text-[12px]">
         <span class="i-carbon-renew text-[14px] kohaku-pulse" />
         <span>{{ t("library.installing", { name: `${pkg.name}@${selectedTag}` }) }}</span>
       </section>

@@ -118,6 +118,11 @@ for i in itertools.count():
 """
 
 
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C.UTF-8")
+
+
 def _printer(folder: Path) -> str:
     """The bracket call that runs :data:`PRINTER`."""
     path = folder / "printer.py"
@@ -404,7 +409,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
     creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "new-install"))
     monkeypatch.setenv("LC_ALL", "en")
-    monkeypatch.setattr(local_servers, "_SERVERS", {})
+    monkeypatch.setattr(local_servers, "_ADDRESSES", {})
     monkeypatch.setattr(logins.shutil, "which", lambda _name: None)
     app = App(backend="test", size=(110, 40), interrupt="event")
 
@@ -1327,6 +1332,24 @@ class TestKtuiWorkflow:
             await engine.remove_creature(late)
             await _until(lambda: "late" not in shell.entries, "the late creature gone")
 
+            # one whom only a channel held here goes on in a session of its own: told
+            # with how to reach it, and reached by its name like before
+            scout = _creature(monkeypatch, tmp_path, ["found it"], "scout")
+            await engine.add_creature(scout)
+            await engine.connect(helper, scout, channel="tips")
+            await _until(lambda: "scout" in shell.entries, "the scout attached")
+            await engine.disconnect(helper, scout, channel="tips")
+            told = "scout now lives in a session of its own · @scout opens it"
+            await _until(lambda: told in _seen(app), "where the scout is")
+            assert "scout left" not in _seen(app)
+            await _type(app, "@scout")
+            await _until(lambda: shell.focused.creature is scout, "the scout shown")
+            await _type(app, "@helper")
+            await _until(lambda: shell.focused.creature is helper, "back")
+            assert _seen(app).count("in a session of its own") == 1
+            await engine.remove_creature(scout)
+            await _until(lambda: "scout left" in _seen(app), "the scout gone")
+
             # full screen: pages on top, the rail lists agents and the graph's channels
             await engine.add_channel(helper.graph_id, "review", "review requests")
             await engine.add_channel(helper.graph_id, "helper", direct=True)
@@ -1996,6 +2019,20 @@ class TestKtuiWorkflow:
         assert load_presets()[("acme", "fresh-model")].max_context == 64000
         (info,) = await session.get(f"/api/sessions/active/{session_id}/creatures")
         assert info["llm_name"] == "acme/fresh-model"
+
+        # another session joined to this one and cut off again: ktui says where it went
+        config = tmp_path / "alice"
+        other = await session.post(
+            "/api/sessions/active/agents", {"config_path": str(config), "name": "bob"}
+        )
+        base = f"/api/sessions/topology/{session_id}"
+        await session.post(f"{base}/merge/{other['session_id']}?channel=tips")
+        await _until(lambda: len(shell.entries) == 2, "both in one session", 20)
+        await session.delete(f"{base}/channels/tips")
+        await _until(lambda: "of its own" in screen(), "where the other went", 20)
+        assert len(shell.entries) == 1
+        ((_, there),) = session.moved.items()
+        assert there.session_id not in ("", session_id)
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running

@@ -9,10 +9,10 @@
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">{{ pkg.name }}</h3>
-          <span class="text-[10px] font-mono text-warm-500 dark:text-warm-400">{{ versionLabel }}</span>
+          <span class="text-[10px] font-mono text-warm-500">{{ versionLabel }}</span>
           <span v-if="isOfficial" class="chip-amber !text-[9px]" :title="t('library.official.hint')">{{ t("library.official") }}</span>
         </div>
-        <div class="text-[10px] text-warm-500 dark:text-warm-400 mt-0.5 flex items-center gap-2 flex-wrap">
+        <div class="text-[10px] text-warm-500 mt-0.5 flex items-center gap-2 flex-wrap">
           <span v-if="pkg.author">{{ pkg.author }}</span>
           <span v-if="pkg.author && pkg.license">·</span>
           <span v-if="pkg.license">{{ pkg.license }}</span>

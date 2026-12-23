@@ -31,7 +31,7 @@ def server(monkeypatch, tmp_path):
             return known
 
         monkeypatch.setattr(backends, "_built_in_providers", moved)
-        monkeypatch.setattr(local_servers, "_SERVERS", {})
+        monkeypatch.setattr(local_servers, "_ADDRESSES", {})
         monkeypatch.setattr(logins.shutil, "which", lambda _name: None)
         monkeypatch.setenv("GROK_HOME", str(tmp_path / "grok"))
         fake.key = KEY
