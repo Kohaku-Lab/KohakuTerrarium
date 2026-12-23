@@ -46,6 +46,7 @@ from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
@@ -649,6 +650,10 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    # Use from other devices: closed until somebody opens it.
+    public_requests = PublicRequests(app.state)
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
+
     app.add_middleware(JsonCompressionMiddleware)
 
     app.add_middleware(CallerLimitsMiddleware)
@@ -675,6 +680,10 @@ def create_app(
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
     app.add_middleware(HostTokenMiddleware)
 
+    # Pages of other websites, while neither L2 nor L4 protects the server: only paired
+    # ones get in. Inside CORS as well, so that a refused page can read why.
+    app.add_middleware(PageGateMiddleware, pages=app.state.remote_access.pages)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -692,16 +701,15 @@ def create_app(
     )
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
-    public_requests = PublicRequests(app.state)
     app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.state.remote_access.pages.reachable = False
 
-    # Use from other devices: closed until somebody opens it.
-    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    # `kt serve tunnel` proves itself with a key file.
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.

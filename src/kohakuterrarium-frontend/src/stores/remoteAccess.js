@@ -3,6 +3,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
+import { useHostsStore } from "@/stores/hosts"
 import { useLocaleStore } from "@/stores/locale"
 import { watchRuntimeScope } from "@/stores/runtimeScope"
 import { apiErrorDetail } from "@/utils/apiErrors"
@@ -95,7 +96,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
 
   /** Close or change the address; a device that came in through it hears no answer. */
   async function actOnAddress(call) {
-    const cutsOff = self.value.device && status.value?.state === "open"
+    const cutsOff = self.value.device && !self.value.page && status.value?.state === "open"
     let refused = ""
     const done = await act(() =>
       call().catch((err) => {
@@ -129,6 +130,8 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     forgetSetup: (way) => actOnAddress(() => remoteAccessAPI.forgetSetup(way)),
     close: () => actOnAddress(() => remoteAccessAPI.close()),
     newCode: () => act(() => remoteAccessAPI.newCode()),
+    newPageCode: (page) =>
+      act(() => remoteAccessAPI.newPageCode(page, useHostsStore().loginHost.url)),
     postpone: (id) => (postponed.value = id),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
     setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),

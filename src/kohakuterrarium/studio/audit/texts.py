@@ -26,6 +26,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "refuse_public_without_login is off. If a tunnel or a proxy leads here, "
         "anyone who finds its address can run commands on this computer.",
     ),
+    "reach.page_refused": (
+        "Refused: requests of the website {page} ({count})",
+        "It is the website that was refused last since KohakuTerrarium started. If it is "
+        "yours, allow it with a code under Use from outside.",
+    ),
     "accounts.open_registration": (
         "Anyone who can open the page can make an account",
         "Registration is open. With an invitation link you decide who joins.",

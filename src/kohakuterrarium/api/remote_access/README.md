@@ -16,7 +16,8 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 | `entrance/gate.py` | every request: right address, paired device, own page; then the app |
 | `entrance/listener.py` | the socket; when it stops, the way closes |
 | `entrance/connections.py` | what a device has open, so removing it ends that |
-| `pairing/` | code, number and answer (`desk.py`), stored devices (`devices.py`), the page an unpaired device gets |
+| `pairing/` | code, number and answer (`desk.py`), stored devices (`devices.py`), the page an unpaired device gets, a small JSON body (`body.py`), a code as a picture (`qr.py`) |
+| `pages/` | pages of other websites on KT's own port: which are foreign (`rule.py`), what they get (`gate.py`), their code (`desk.py`) and link (`link.py`), all of it together (`pages.py`) |
 | `check/outside.py` | KT asks its own address unpaired; the gate signs its refusal |
 | `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
 | `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
@@ -42,6 +43,13 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
   An existing DNS entry at Cloudflare is never replaced.
 - The mark of a paired device is a key of the ASGI scope that only the gate sets. No header,
   cookie or query of a request to KT's own port is read as one.
+- A page of another website gets nothing of a KT without a login but the two pairing steps and
+  `/healthz`. Its code is shown at the KT first; without one, no request of a website leads to
+  a question. The check stands just inside CORS, so the page can read why it was refused, and
+  CORS itself allows no credentials.
+- A page's key counts only from the origin it was given to, and only as `X-KT-Page-Key`; its
+  socket tickets only from that page. Keys of pages and devices do not stand in for each other.
+- Pages do not depend on an address being open: closing it leaves them connected.
 - One server at a time has a fixed address open: a lock file per way in `remote-access/`.
 - A device secret is stored as a hash and is removed from the request before KT sees it.
 
