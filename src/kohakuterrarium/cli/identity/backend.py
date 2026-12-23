@@ -1,17 +1,25 @@
 """CLI provider/backend management — list/add/edit/delete."""
 
+import sys
+
+from kohakuterrarium.cli.config.prompts import confirm as _confirm
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.cli.config.prompts import prompt_choice as _prompt_choice
 from kohakuterrarium.cli.config.prompts import (
     prompt_native_tools as _prompt_native_tools,
 )
-from kohakuterrarium.llm.profiles.backends import effective_native_tools
+from kohakuterrarium.llm.profiles.backends import (
+    effective_native_tools,
+    is_builtin_backend,
+)
+from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.studio.identity.llm.backends import (
     get_backend,
     list_backends,
     remove_backend,
     save_backend_record,
 )
+from kohakuterrarium.studio.identity.llm.uses import told
 
 
 def list_cli() -> int:
@@ -72,10 +80,18 @@ def add_or_update_cli(name: str | None = None) -> int:
     return 0
 
 
-def delete_cli(name: str) -> int:
-    """Delete a configured LLM provider backend."""
+def delete_cli(name: str, presets: bool | None = None) -> int:
+    """Delete a configured LLM provider backend.
+
+    ``presets`` says whether its presets go too; without it a terminal is asked.
+    """
+    backend = get_backend(name)
+    own = presets_of(name) if backend and not is_builtin_backend(backend) else []
+    if presets is None and own and sys.stdin.isatty():
+        print(f"Presets of {name}: {', '.join(own)}")
+        presets = _confirm("Delete them too?")
     try:
-        deleted = remove_backend(name)
+        deleted = remove_backend(name, bool(presets))
     except ValueError as e:
         print(str(e))
         return 1
@@ -83,4 +99,6 @@ def delete_cli(name: str) -> int:
         print(f"Provider not found: {name}")
         return 1
     print(f"Deleted provider: {name}")
+    for line in told(deleted):
+        print(line)
     return 0

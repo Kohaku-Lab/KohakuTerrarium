@@ -23,6 +23,7 @@ from kohakuterrarium.llm.profiles import resolve as profiles_mod
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles.backends import load_yaml_store, save_yaml_store
+from kohakuterrarium.llm.profiles.removal import DeletedProvider, delete_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.resolve import (
     _find_profile_by_model,
@@ -30,7 +31,6 @@ from kohakuterrarium.llm.profiles.resolve import (
     _legacy_model_provider_hint,
     _split_provider_prefix,
     _upgrade_bare_default,
-    delete_backend,
     delete_profile,
     get_default_model,
     get_profile,
@@ -689,7 +689,7 @@ class TestBackendCrud:
         save_profile(LLMPreset(name="worker", model="m1", provider="proxy"))
         set_default_model("proxy/worker")
         save_backend(LLMBackend(name="spare", backend_type="openai"))
-        assert delete_backend("spare") is True
+        assert delete_backend("spare")
         save_profile(LLMPreset(name="temporary", model="m2", provider="proxy"))
         assert delete_profile("temporary", provider="proxy") is True
 
@@ -730,21 +730,15 @@ class TestBackendCrud:
             delete_backend("codex")
 
     def test_delete_missing_backend_returns_false(self):
-        assert delete_backend("never-existed") is False
+        assert delete_backend("never-existed") is None
 
     def test_delete_custom_backend_round_trip(self):
         save_backend(LLMBackend(name="temp", backend_type="openai"))
         from kohakuterrarium.llm.profiles.backends import load_backends
 
         assert "temp" in load_backends()
-        assert delete_backend("temp") is True
+        assert delete_backend("temp") == DeletedProvider("temp")
         assert "temp" not in load_backends()
-
-    def test_delete_backend_in_use_by_preset_rejected(self):
-        save_backend(LLMBackend(name="used", backend_type="openai"))
-        save_profile(LLMPreset(name="p1", model="m", provider="used"))
-        with pytest.raises(ValueError, match="still in use"):
-            delete_backend("used")
 
 
 # ---------------------------------------------------------------------------

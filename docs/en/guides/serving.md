@@ -103,7 +103,7 @@ Frontend HMR hits the daemon API, daemon outlives the terminal, you get both.
 
 All three surfaces expose the same FastAPI app:
 
-- REST endpoints under `/api/agents`, `/api/terrariums`, `/api/creatures`, `/api/channels`, `/api/configs`, `/api/sessions`
+- REST endpoints under `/api/sessions`, `/api/catalog`, `/api/projects`, `/api/files`, `/api/settings`
 - WebSocket endpoints for streaming chat, channel observation, log tailing
 
 Full endpoint list: [Reference / HTTP API](../reference/http.md).

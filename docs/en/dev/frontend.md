@@ -89,7 +89,7 @@ feature needs and that knows none of them. `platform` imports only `platform`; `
 
 ## WebSocket protocols
 
-### Chat (`/ws/creatures/{agent_id}` or `/ws/terrariums/{id}`)
+### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 Existing; managed by `features/chat/store/chat.js`. Streams text chunks, tool
 start/done, token usage, session info, compaction events.
 
@@ -106,7 +106,7 @@ describe the model connection, independently of the browser's `wsStatus`.
 Server process log tail. Messages: `{type: "meta"|"line"|"error", ...}`.
 Lines parsed into `{ts, level, module, text}`.
 
-### Terminal (`/ws/terminal/{agent_id}`)
+### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 PTY shell in the agent's working directory. Messages:
 - Client → Server: `{type: "input", data: "..."}`, `{type: "resize", rows, cols}`
 - Server → Client: `{type: "output", data: "..."}`, `{type: "error", data: "..."}`
@@ -132,7 +132,7 @@ The canvas detector observes tool-result replacements as well as transcript
 growth, so a background completion can update an older message while the
 controller is idle. Tool jobs retain their `canvas_preview` metadata in live
 events and persisted history. For earlier records missing that metadata,
-successful `canvas_image` results supply the image and path directly.
+successful `canvas` image results supply the image and path directly.
 
 Canvas dismissal records are browser-local and scoped by attach target. Tool
 job IDs identify publications across live/replayed messages and relative versus

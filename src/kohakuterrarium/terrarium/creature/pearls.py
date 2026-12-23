@@ -1,22 +1,36 @@
-"""List, read and restore the pearls of a running creature."""
+"""List, read, make, change and restore the pearls of a running creature."""
 
+import asyncio
+import hashlib
+from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.builtins.tools.app.documents import (
-    AppDocument,
-    AppDocumentStore,
-    app_spec,
-    digest,
+from kohakuterrarium.builtins.tools.canvas.page import (
+    RENDERER,
+    page_fallback,
+    page_spec,
 )
+from kohakuterrarium.builtins.tools.canvas.picture import load_picture
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.core.tools.output import artifact_served_url
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+)
+from kohakuterrarium.session.pearls.book import PearlBook, pearl_book
 from kohakuterrarium.session.pearls.read import (
     find_version,
     list_pearls,
+    pearl_with_content,
     version_content,
 )
-from kohakuterrarium.session.pearls.record import new_version, publish_version
+from kohakuterrarium.session.pearls.record import (
+    image_pearl_id,
+    new_pearl_id,
+    new_version,
+)
+from kohakuterrarium.session.pearls.texts import TEXT_TYPES, keep_text
+from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.terrarium.creature.naming import record_key
 
 
@@ -37,7 +51,7 @@ async def creature_pearls(
 async def pearl_version(
     creature: Any, store: Any, pearl_id: str, version_id: str
 ) -> dict[str, Any]:
-    """One version: page source, data and the app's saved state, or image facts."""
+    """One version: its text, a page's data and saved state, or image facts."""
 
     def read() -> dict[str, Any]:
         pearl, version = find_version(store, record_key(creature), pearl_id, version_id)
@@ -53,6 +67,8 @@ async def pearl_version(
             detail["data"] = version.get("data")
             detail["allowed_hosts"] = version.get("allowed_hosts") or []
             detail["state"] = pearl["state"]
+        elif pearl["kind"] != "image":
+            detail["text"] = version_content(store, version).decode("utf-8")
         return detail
 
     return await store.run(read)
@@ -78,59 +94,192 @@ async def restore_pearl(
 ) -> dict[str, Any]:
     """Append an earlier version as the newest one and return the pearls.
 
-    A page also becomes the running app's document, which the creature has to
-    read again before it can patch it.
+    A page also becomes the document of the running widget.
     """
-    agent, key = creature.agent, record_key(creature)
-    view = selected_branch_view(agent)
+    book = _own_book(creature)
 
-    def read() -> tuple[dict[str, Any], str]:
-        _, version = find_version(store, key, pearl_id, version_id)
-        shown = next(
-            (p for p in list_pearls(store, key, view) if p["pearl_id"] == pearl_id),
-            None,
-        )
-        if shown is not None and version_id in shown["versions"][-1]["ids"]:
+    def read() -> tuple[dict[str, Any], bytes]:
+        _, found = find_version(store, record_key(creature), pearl_id, version_id)
+        return found, version_content(store, found)
+
+    async with book.lock:
+        version, content = await store.run(read)
+        newest = await book.version(pearl_id)
+        if newest is not None and version_id in newest.ids:
             raise ConflictError("This is already the latest version.")
-        content = version_content(store, version)
-        return version, content.decode("utf-8") if version["kind"] == "page" else ""
-
-    version, html = await store.run(read)
-    page = {}
-    if version["kind"] == "page":
-        page = {
-            "data": version.get("data"),
-            "allowed_hosts": version.get("allowed_hosts") or [],
-        }
-        await _show_page(agent, store, pearl_id, version, html)
-    restored = new_version(
-        pearl_id,
-        version["kind"],
-        version["title"],
-        version["artifact"],
-        media_type=version["media_type"],
-        size=version.get("size"),
-        made_by="user",
-        change={"kind": "restored", "from": version["version_id"]},
-        **page,
-    )
-    await publish_version(agent, restored)
+        page = {}
+        if version["kind"] == "page":
+            page = {
+                "data": version.get("data"),
+                "allowed_hosts": version.get("allowed_hosts") or [],
+            }
+            await _show_page(creature.agent, store, pearl_id, version, content)
+        change = {"kind": "restored", "from": version["version_id"]}
+        restored = _by_user(pearl_id, version, version["artifact"], change, page)
+        await book.add(restored, content)
     return await creature_pearls(creature, store)
 
 
-async def _show_page(
-    agent: Any, store: Any, widget_id: str, version: dict[str, Any], html: str
-) -> None:
-    """Make ``version`` the document of the running app ``widget_id``."""
-    path = store.artifacts_dir / version["artifact"]
-    doc = AppDocument(
-        html=html,
-        sha256=digest(html),
-        url=artifact_served_url(store, version["artifact"], path),
-        data=version.get("data"),
+async def save_pearl(
+    creature: Any,
+    store: Any,
+    pearl_id: str,
+    based_on: str,
+    content: str | None = None,
+    title: str | None = None,
+) -> dict[str, Any]:
+    """Append the user's own text or title as the newest version; returns the pearls.
+
+    ``based_on`` is the version the user started from. When a newer one exists
+    nothing is saved and :class:`ConflictError` is raised.
+    """
+    book = _own_book(creature)
+    async with book.lock:
+        newest = await book.version(pearl_id)
+        if newest is None or newest.creature != book.creature:
+            raise NotFoundError("This pearl is not in the session.")
+        if based_on not in newest.ids:
+            raise ConflictError("There is a newer version of this pearl.")
+        if content is not None and newest.kind == "image":
+            raise InvalidRequestError("An image has no text to change.")
+        if content is not None and not content.strip():
+            raise InvalidRequestError("A pearl cannot be empty.")
+        text = newest.text if content is None else content
+        named = (title or "").strip() or newest.title
+        if named == newest.title and content in (None, newest.text):
+            return await creature_pearls(creature, store)
+        raw = newest.content if newest.kind == "image" else text.encode("utf-8")
+        artifact = newest.artifact
+        if newest.kind != "image":
+            artifact = keep_text(store, newest.kind, text)
+            if not artifact:
+                raise OSError("The new version could not be written to the session.")
+        version = {
+            "kind": newest.kind,
+            "title": named,
+            "artifact": artifact,
+            "media_type": newest.media_type,
+            "size": len(raw),
+        }
+        page = {}
+        if newest.kind == "page":
+            page = {
+                "data": newest.data,
+                "allowed_hosts": list(newest.allowed_hosts),
+                "surface": newest.surface,
+            }
+            await _show_page(creature.agent, store, pearl_id, {**version, **page}, raw)
+        saved = _by_user(pearl_id, version, artifact, {"kind": "edited"}, page)
+        await book.add(saved, raw)
+    return await creature_pearls(creature, store)
+
+
+async def make_pearl(
+    creature: Any,
+    store: Any,
+    kind: str,
+    title: str,
+    content: str | None = None,
+    artifact: str | None = None,
+) -> dict[str, Any]:
+    """Keep text, or a picture of the session, as a new pearl of the user's making.
+
+    Returns the pearls with ``pearl_id``, the new one. What a pearl of the same
+    kind already holds makes no second one.
+    """
+    agent = creature.agent
+    book, title = _own_book(creature), title.strip()
+    if kind == "image":
+        file = resolve_artifact_file(Path(store.artifacts_dir), artifact or "")
+        try:
+            picture = await asyncio.to_thread(load_picture, file)
+        except (OSError, ValueError) as exc:
+            raise InvalidRequestError(str(exc)) from exc
+        raw, media_type = picture.data, picture.media_type
+        title = title or file.name
+    elif kind in TEXT_TYPES:
+        if not title or not (content or "").strip():
+            raise InvalidRequestError("A new pearl needs a title and content.")
+        raw, media_type = content.encode("utf-8"), TEXT_TYPES[kind]
+    else:
+        raise InvalidRequestError(f"Unknown kind of pearl: {kind}")
+    digest, view = hashlib.sha256(raw).hexdigest(), selected_branch_view(agent)
+    async with book.lock:
+        known = await store.run(
+            pearl_with_content, store, book.creature, digest, view, kind
+        )
+        if known:
+            return {**await creature_pearls(creature, store), "pearl_id": known}
+        if kind == "image":
+            pearl_id = image_pearl_id(artifact)
+        else:
+            artifact = keep_text(store, kind, content)
+            if not artifact:
+                raise OSError("The new pearl could not be written to the session.")
+            pearl_id = new_pearl_id()
+            if kind == "page":
+                pearl_id = await _open_page(agent, store, title, content, artifact)
+        version = {
+            "kind": kind,
+            "title": title,
+            "media_type": media_type,
+            "size": len(raw),
+        }
+        await book.add(_by_user(pearl_id, version, artifact, {"kind": "made"}, {}), raw)
+    return {**await creature_pearls(creature, store), "pearl_id": pearl_id}
+
+
+def _own_book(creature: Any) -> PearlBook:
+    """The creature's pearls, when it has a session that can take new versions."""
+    book = pearl_book(creature.agent)
+    if book.store is None:
+        raise NotFoundError("This creature has no session.")
+    return book
+
+
+def _by_user(
+    pearl_id: str,
+    version: dict[str, Any],
+    artifact: str,
+    change: dict[str, Any],
+    page: dict[str, Any],
+) -> dict[str, Any]:
+    return new_version(
+        pearl_id,
+        version["kind"],
+        version["title"],
+        artifact,
+        media_type=version["media_type"],
+        size=version.get("size"),
+        made_by="user",
+        change=change,
+        **page,
     )
-    AppDocumentStore().bind(widget_id, doc, store)
+
+
+async def _open_page(
+    agent: Any, store: Any, title: str, html: str, artifact: str
+) -> str:
+    """Show ``html`` as a page of its own on the canvas; returns its id."""
+    handle = await agent.output_router.widgets.open(
+        RENDERER,
+        page_spec(html, store, artifact, None, ()),
+        title=title,
+        surface="canvas",
+        fallback=page_fallback(title),
+        unseen=True,
+    )
+    return handle.id
+
+
+async def _show_page(
+    agent: Any, store: Any, widget_id: str, version: dict[str, Any], content: bytes
+) -> None:
+    """Make ``version`` the document of the running page ``widget_id``."""
     handle = agent.output_router.widgets.handle(widget_id)
-    if handle is not None:
-        hosts = tuple(version.get("allowed_hosts") or ())
-        await handle.update(spec=app_spec(doc, hosts), title=version["title"])
+    if handle is None:
+        return
+    title, hosts = version["title"], tuple(version.get("allowed_hosts") or ())
+    html = content.decode("utf-8")
+    spec = page_spec(html, store, version["artifact"], version.get("data"), hosts)
+    await handle.update(spec=spec, title=title, fallback=page_fallback(title))

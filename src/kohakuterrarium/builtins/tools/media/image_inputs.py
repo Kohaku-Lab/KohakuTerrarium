@@ -1,6 +1,7 @@
 """Input images for ``image_gen`` edits: local files and recent conversation images."""
 
 import base64
+import hashlib
 import io
 from collections.abc import Iterable
 from pathlib import Path
@@ -22,6 +23,14 @@ _MIME = {
 
 class ImageInputError(ValueError):
     """An input image that cannot be sent; the message is for the model."""
+
+
+def file_digest(path: Path) -> str:
+    """The content hash of a local image, empty when it cannot be read."""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
 
 
 def file_data_url(path: Path) -> str:
@@ -59,17 +68,16 @@ def file_data_url(path: Path) -> str:
     return f"data:{_MIME[fmt]};base64,{base64.b64encode(data).decode('ascii')}"
 
 
-def recent_image_urls(
+def recent_image_references(
     messages: Iterable[Any],
     count: int,
     *,
     none_hint: str = "Pass referenced_image_paths or ask the user to attach them.",
 ) -> list[str]:
-    """The last ``count`` conversation images as inline URLs, newest first.
+    """The recorded URLs of the last ``count`` conversation images, newest first.
 
-    Looks through user messages and tool results; a reference that cannot be
-    inlined (a deleted artifact) is an error rather than a silent skip.
-    ``none_hint`` ends the error raised when the conversation has no image.
+    Looks through user messages and tool results. ``none_hint`` ends the error
+    raised when the conversation has no image.
     """
     found: list[str] = []
     for message in reversed(list(messages)):
@@ -80,7 +88,7 @@ def recent_image_urls(
             url = _image_url(part)
             if url is None:
                 continue
-            found.append(_inline(url))
+            found.append(url)
             if len(found) == count:
                 return found
     if not found:
@@ -102,7 +110,8 @@ def _image_url(part: Any) -> str | None:
     return url if isinstance(url, str) and url else None
 
 
-def _inline(url: str) -> str:
+def inline_url(url: str) -> str:
+    """A recorded image URL as one that a service can read; raises when it is gone."""
     resolved = resolve_artifact_url(url)
     if resolved.startswith(("data:image/", "https://")):
         return resolved

@@ -21,7 +21,7 @@ All three are signed via cosign keyless using the release workflow's OIDC
 identity. Verify with:
 
 ```bash
-cosign verify ghcr.io/kohaku-lab/kohakuterrarium:1.5.0 \
+cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
   --certificate-identity-regexp 'https://github.com/Kohaku-Lab/KohakuTerrarium/.github/workflows/release.yml@.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -39,7 +39,7 @@ volume.
 # examples/deployment/compose-all.yml
 services:
   kt:
-    image: ghcr.io/kohaku-lab/kohakuterrarium:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     ports:
       - "8001:8001"   # Studio web UI + API
       - "8100:8100"   # Lab; optional, only needed for external workers
@@ -92,7 +92,7 @@ Use Docker secrets so the shared token is never in `docker inspect`.
 # examples/deployment/compose-host-clients.yml (abridged)
 services:
   host:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-host:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports: ["8001:8001"]
     secrets: [kt_host_token]
     environment:
@@ -106,7 +106,7 @@ services:
       retries: 5
 
   worker-a:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     depends_on:
       host: { condition: service_healthy }
     secrets: [kt_host_token]
@@ -118,7 +118,7 @@ services:
       - kt-worker-a-data:/home/kt/.kohakuterrarium
 
   worker-b:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     depends_on:
       host: { condition: service_healthy }
     secrets: [kt_host_token]
@@ -169,7 +169,7 @@ is the only link the workers need.
 # examples/deployment/compose-distributed-host.yml
 services:
   host:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-host:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports:
       - "127.0.0.1:8001:8001"  # bind to loopback; nginx fronts it
     environment:
@@ -196,7 +196,7 @@ config in full.
 # examples/deployment/compose-distributed-client.yml
 services:
   worker:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     environment:
       KT_HOST_URL: wss://kt-host.example.com/lab
       KT_HOST_TOKEN: "${KT_HOST_TOKEN}"  # paste the host's token
@@ -239,8 +239,8 @@ do not share it between hosts.
 
 ## Upgrading
 
-Pin a version tag in production (`:1.5.0`), not `:latest`. Read the
-release notes for breaking changes, then:
+In production set `KT_VERSION` to a version, such as `KT_VERSION=2.2.7`, instead of
+taking `latest`. Read the release notes for breaking changes, change the version, then:
 
 ```bash
 docker compose pull
@@ -259,7 +259,7 @@ the four-layer auth config via Docker secrets.  Worked example:
 # compose.yml
 services:
   kohakuterrarium:
-    image: ghcr.io/kohaku-lab/kohakuterrarium:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     environment:
       KT_AUTH_HOST_TOKEN_FILE: /run/secrets/host_token
       KT_AUTH_ADMIN_TOKEN_FILE: /run/secrets/admin_token

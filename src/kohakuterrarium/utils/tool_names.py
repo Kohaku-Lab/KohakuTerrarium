@@ -10,13 +10,21 @@ from collections.abc import Iterable
 IMPLIED_ARGUMENTS = {
     f"group_{action}_node": {"action": action}
     for action in ("start", "stop", "pause", "resume", "kill")
-}
+} | {"canvas_image": {"action": "make", "kind": "image"}}
+
+# Former names of a part of a tool: one that was turned off leaves the tool on.
+PARTS = frozenset({"canvas_image"})
 
 # Former name -> current name.
 RENAMED_TOOLS = {
-    **dict.fromkeys(IMPLIED_ARGUMENTS, "group_control_node"),
+    **{
+        f"group_{action}_node": "group_control_node"
+        for action in ("start", "stop", "pause", "resume", "kill")
+    },
     "group_spawn_child": "group_add_node",
     "search_memory": "search_history",
+    "show_app": "canvas",
+    "canvas_image": "canvas",
 }
 
 

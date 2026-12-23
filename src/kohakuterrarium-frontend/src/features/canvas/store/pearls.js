@@ -138,6 +138,16 @@ function setupPearlStore(scope) {
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
+    /** Keep `{kind, title, content}` as a pearl of `creature`; returns its key. */
+    async function make(creature, pearl) {
+      const { session, creature: id } = lists.value[creature]
+      const scopeOf = { session, creature: id }
+      const current = begin(creature)
+      const data = await pearlsAPI.make(scopeOf, pearl)
+      if (current()) setList(creature, scopeOf, data)
+      return pearlKey(creature, data.pearl_id)
+    }
+
     return {
       lists,
       pearls,
@@ -153,6 +163,7 @@ function setupPearlStore(scope) {
       select,
       setOpen,
       restore,
+      make,
     }
   }
 }

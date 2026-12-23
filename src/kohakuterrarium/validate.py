@@ -42,8 +42,11 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     load_creature_class,
 )
 from kohakuterrarium.llm.profiles.resolve import (
+    get_default_model,
+    missing_provider,
     profile_to_identifier,
     resolve_controller_llm,
+    unresolved_model,
 )
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.utils.logging import get_logger
@@ -98,6 +101,9 @@ def llm(selector: str | None = None) -> str:
     """
     profile = resolve_controller_llm({}, llm=selector)
     if profile is None:
+        named = selector or get_default_model()
+        if missing_provider(named):
+            raise unresolved_model(named)
         raise LLMNotConfiguredError(
             f"No LLM profile resolves for {selector!r}"
             if selector

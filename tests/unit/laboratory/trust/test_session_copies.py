@@ -87,3 +87,28 @@ async def test_a_resumed_session_is_written_by_its_new_worker(tmp_path):
             assert texts(writer.store_for("s1")) == ["from the new one", "still here"]
         finally:
             writer.close()
+
+
+async def test_a_session_that_is_being_deleted_is_not_opened_again(tmp_path):
+    async with laboratory("home") as (host, home):
+        writer = SessionMirrorWriter(host, tmp_path / "mirror")
+        try:
+            await tell(home, "meta", meta={"name": "talk"})
+            await say(home, 0, "one")
+            assert (await held_by(home))["cat"][0] == 1
+            before = writer.store_for("s1")
+
+            writer.drop(["s1"])
+            await tell(home, "meta", meta={"name": "late"})
+            await say(home, 1, "late")
+            await tell(home, "withdraw", names=["cat"])
+            assert await held_by(home) is None
+            assert writer.path_of("s1").exists()
+
+            # It could not be deleted, so it is there with all it had.
+            writer.take_again(["s1"])
+            after = writer.store_for("s1")
+            assert after is not before
+            assert (texts(after), after.meta["name"]) == (["one"], "talk")
+        finally:
+            writer.close()

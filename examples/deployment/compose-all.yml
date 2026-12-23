@@ -12,7 +12,7 @@
 
 services:
   kt:
-    image: ghcr.io/kohaku-blueleaf/kohakuterrarium-all:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     container_name: kt
     restart: unless-stopped
     ports:

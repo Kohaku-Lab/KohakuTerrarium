@@ -4,9 +4,10 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.pearls.read import (
-    current_version,
+    find_pearl,
     find_version,
     list_pearls,
+    session_pearls,
     version_content,
 )
 from kohakuterrarium.session.pearls.record import new_version
@@ -46,8 +47,15 @@ def test_each_branch_lists_its_own_versions_and_any_can_be_read(store):
 
     assert ids({1: 1, 2: 1}) == [first, left]
     assert ids({1: 1, 2: 2}) == ids(None) == [first, right]
-    assert current_version(store, "a", "w1", {1: 1, 2: 1})["version_id"] == left
-    assert current_version(store, "a", "other") is None
+    name, _, newest, content = find_pearl(store, "b", "w1")
+    assert (name, newest["version_id"], content) == ("a", right, b"right")
+    found = find_pearl(store, "a", "w1", None, {1: 1, 2: 1})
+    assert found[2]["version_id"] == left
+    assert find_pearl(store, "a", "w1", 1)[3] == b"one"
+    assert find_pearl(store, "a", "w1", 3) is None is find_pearl(store, "a", "other")
+    assert [(p["creature"], p["latest"]) for p in session_pearls(store, "b")] == [
+        ("a", 2)
+    ]
     (listed,) = list_pearls(store, "a")
     assert "data" not in listed["versions"][0] and "state" not in listed
 

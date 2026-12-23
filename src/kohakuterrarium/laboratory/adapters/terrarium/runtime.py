@@ -19,10 +19,15 @@ from kohakuterrarium.laboratory.adapters.terrarium.spawned import (
     Prepare,
     spawn_creature,
 )
+from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
-from kohakuterrarium.llm.presets.store import preset_from_data, set_remote_preset
+from kohakuterrarium.llm.presets.store import (
+    forget_remote_preset,
+    preset_from_data,
+    set_remote_preset,
+)
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
@@ -263,6 +268,10 @@ class TerrariumRuntimeAdapter:
         try:
             base, _ = parse_variation_selector(selector)
             profile = await cache.get_profile(base)
+        except IdentityNotFound:
+            provider, sep, name = base.partition("/")
+            forget_remote_preset(provider if sep else "", name if sep else base)
+            return
         except Exception:  # pragma: no cover - best-effort
             return
         if not isinstance(profile, dict):
@@ -595,6 +604,8 @@ class TerrariumRuntimeAdapter:
                 | "read_pearl_version"
                 | "read_pearl_content"
                 | "restore_pearl"
+                | "save_pearl"
+                | "make_pearl"
             ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")

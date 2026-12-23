@@ -46,6 +46,12 @@ def _session_dir() -> str:
     return str(config_dir() / "sessions")
 
 
+def all_session_dirs() -> list[Path]:
+    """The session folder of the server itself and that of every account."""
+    accounts = sorted((config_dir() / "users").glob("*/sessions"))
+    return [Path(_session_dir()), *accounts]
+
+
 def shared_node() -> HostNode:
     """The node of a server without accounts, made at the first call."""
     global _node, _service

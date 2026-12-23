@@ -14,7 +14,12 @@ const FILE_TOOLS = new Set([
 ])
 const MAX_VALUE = 50
 // Tools whose result has its own card in the chat; only these arguments say anything beside it.
-const CARD_TOOL_ARGS = { show_app: ["title"], canvas_image: ["path"] }
+const CARD_TOOL_ARGS = {
+  canvas: ["title", "path"],
+  // Former names of `canvas`, in sessions recorded before.
+  show_app: ["title"],
+  canvas_image: ["path"],
+}
 
 function argsOf(call) {
   if (typeof call.args !== "string") return call.args || {}

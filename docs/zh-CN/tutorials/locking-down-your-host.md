@@ -80,7 +80,7 @@ kt serve restart
 从另一台机器：
 
 ```bash
-curl http://你的局域网IP:8001/api/version
+curl http://你的局域网IP:8001/api/sessions/active
 # → 401 Unauthorized
 ```
 
@@ -88,7 +88,7 @@ curl http://你的局域网IP:8001/api/version
 
 ```bash
 TOKEN=$(kt admin show-host-token --yes)
-curl -H "Authorization: Bearer $TOKEN" http://你的局域网IP:8001/api/version
+curl -H "Authorization: Bearer $TOKEN" http://你的局域网IP:8001/api/sessions/active
 # → 200 OK
 ```
 

@@ -93,7 +93,8 @@ remain independent of this selector.
 
 ## Canvas
 
-Shows the pages and images a creature made, and what you put there with **Open in canvas**. See
+Shows the pages, documents, code and images a creature made, and what you put there with
+**Open in canvas**. See
 [What the canvas shows](chat-widgets.md#what-the-canvas-shows).
 
 Closing an entry with × is remembered in this browser for the session. When the creature publishes it

@@ -84,7 +84,7 @@ kt serve restart
 From another machine:
 
 ```bash
-curl http://YOUR_LAN_IP:8001/api/version
+curl http://YOUR_LAN_IP:8001/api/sessions/active
 # → 401 Unauthorized
 ```
 
@@ -92,7 +92,7 @@ With the right token:
 
 ```bash
 TOKEN=$(kt admin show-host-token --yes)
-curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/version
+curl -H "Authorization: Bearer $TOKEN" http://YOUR_LAN_IP:8001/api/sessions/active
 # → 200 OK
 ```
 

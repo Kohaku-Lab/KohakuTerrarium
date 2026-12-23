@@ -1,5 +1,7 @@
 """Options of ``kt config``."""
 
+import argparse
+
 from kohakuterrarium.cli.parser.model import add_device_auth
 
 
@@ -35,6 +37,12 @@ def add_config_subparser(subparsers):
     p_edit.add_argument("name")
     p_del = provider_sub.add_parser("delete", help="Delete a provider")
     p_del.add_argument("name")
+    p_del.add_argument(
+        "--presets",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Delete its presets too, or keep them; asked in a terminal",
+    )
 
     llm_parser = sub.add_parser(
         "llm",

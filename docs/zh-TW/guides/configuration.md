@@ -51,6 +51,8 @@ kt run path/to/creature --llm codex/gpt-6-sol
 
 如果同名時也想保留目錄中的原始模型，在 **設定 → 模型 → 新增 → 空白預設** 選擇同一個 provider，另取一個名稱，模型 ID 填入目錄中的原值。儲存後，就能在 **Saved presets** 中依名稱切換這兩個模型。
 
+刪除自己加入的 provider 時，可以連同它的 preset 一起刪除，也可以保留 preset。保留的 preset 會有標記，使用時會說明它的 provider 已不存在；重新加入同名 provider 後就能繼續使用。使用這種 preset 的工作階段會保留所選的模型，不會自行換成別的模型。
+
 如果想全部寫死在 config 裡、不要 profile 檔，就用 `model` + `api_key_env` + `base_url`：
 
 ```yaml
