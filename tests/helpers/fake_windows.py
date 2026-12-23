@@ -36,6 +36,8 @@ class FakeApi:
     there: dict[int, FakeWindow] = field(default_factory=dict)
     order: list[int] = field(default_factory=list)
     front_window: int = 0
+    # Windows lets a process that is not in front set the front once
+    may_set_front: int = 1
     idle: int = 60_000
     pointer_at: tuple[int, int] = (0, 0)
     button: bool = False
@@ -126,8 +128,17 @@ class FakeApi:
         return self.front_window
 
     def bring_front(self, window):
+        if not self.may_set_front:
+            return False
+        self.may_set_front -= 1
         self.front_window = window
         return True
+
+    def minimise(self, window):
+        self.there[window].minimised = True
+        if self.front_window == window:
+            left = [w for w in self.order if not self.there[w].minimised]
+            self.front_window = left[0] if left else 0
 
     def idle_ms(self):
         return self.idle

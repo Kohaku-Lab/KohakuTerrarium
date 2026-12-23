@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ctypes import wintypes
 
 SHOW_NOT_ACTIVE = 4
+MINIMISE = 6
 BOTTOM = 1
 _KEEP_SIZE, _KEEP_PLACE, _KEEP_ACTIVE = 0x1, 0x2, 0x10
 _OWNER = 4
@@ -225,6 +226,10 @@ class WindowsApi:
 
     def is_minimised(self, window: int) -> bool:
         return bool(self._user.IsIconic(window))
+
+    def minimise(self, window: int) -> None:
+        """Minimise a window; the one behind it gets the front."""
+        self._user.ShowWindowAsync(window, MINIMISE)
 
     def show_behind(self, window: int) -> None:
         """Show a window under all others, without giving it the keyboard."""
