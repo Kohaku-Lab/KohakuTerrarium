@@ -306,7 +306,7 @@ Resume 依儲存對話執行 singleflight：兩個瀏覽器同時要求時只執
 
 ## HTTP 歷史分頁
 
-歷史端點每次回傳一頁，`limit` 預設與上限都是 400 筆記錄。請把 `history_page` 和記錄一起保存；一次回應不是完整的日誌。頁面不含 `plugin_hook_timing` 記錄，追蹤檢視器用的 `GET /api/sessions/{session_name}/events` 會回傳它們。
+歷史端點每次回傳一頁，`limit` 預設與上限都是 400 筆記錄。請把 `history_page` 和記錄一起保存；一次回應不是完整的日誌。頁面不含 `plugin_hook_timing` 記錄，追蹤檢視器用的 `GET /api/sessions/{session_name}/events` 會回傳它們。一筆記錄彙總一整輪的呼叫：`hooks` 依外掛與 hook 列出 `count`、`total_ms` 和 `longest_ms`；被攔下的呼叫單獨成一筆。
 
 - 執行中的生物：`GET /api/sessions/{session_id}/creatures/{creature_id}/history`。
 - 已儲存的目標：`GET /api/sessions/{session_name}/history/{target}`。

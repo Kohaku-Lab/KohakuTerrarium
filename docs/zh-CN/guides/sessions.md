@@ -318,7 +318,7 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 ## HTTP 历史分页
 
-历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。
+历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。一笔记录汇总一整轮的调用：`hooks` 按插件与 hook 列出 `count`、`total_ms` 和 `longest_ms`；被拦下的调用单独成一笔。
 
 - 运行中的生物：`GET /api/sessions/{session_id}/creatures/{creature_id}/history`。
 - 已保存的目标：`GET /api/sessions/{session_name}/history/{target}`。

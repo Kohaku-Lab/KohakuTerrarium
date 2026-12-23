@@ -451,7 +451,9 @@ History target endpoints return one bounded page, with a default and maximum
 `limit` of 400 records. Keep `history_page` alongside the records; a response is
 not the complete log.
 Pages leave out `plugin_hook_timing` records; the trace viewer's
-`GET /api/sessions/{session_name}/events` returns them.
+`GET /api/sessions/{session_name}/events` returns them. One record holds the
+calls of a whole turn: `hooks` lists each plugin and hook with `count`,
+`total_ms` and `longest_ms`. A call that blocked is a record of its own.
 
 - Live creature: `GET /api/sessions/{session_id}/creatures/{creature_id}/history`.
 - Saved target: `GET /api/sessions/{session_name}/history/{target}`.

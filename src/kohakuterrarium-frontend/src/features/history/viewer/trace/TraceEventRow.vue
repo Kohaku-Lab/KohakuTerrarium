@@ -96,6 +96,7 @@ const summary = computed(() => {
     const first = e._kt_assistant_segments.find((s) => s?.type === "reasoning")
     if (first?.text) return first.text
   }
+  if (Array.isArray(e.hooks)) return e.hooks.map((h) => `${h.plugin} ${h.hook} ×${h.count}`).join(", ")
   if (e.error) return String(e.error)
   if (e.summary) return String(e.summary)
   return ""

@@ -43,6 +43,7 @@ class SessionActivityMixin:
         "compact_decision": "_handle_compact_decision",
         "turn_token_usage": "_handle_turn_token_usage",
         "plugin_hook_timing": "_handle_plugin_hook_timing",
+        "session_info": "_handle_session_info",
         "cache_stats": "_handle_cache_stats",
         "assistant_reasoning": "_handle_assistant_reasoning",
         "scratchpad_write": "_handle_scratchpad_write",
@@ -520,15 +521,42 @@ class SessionActivityMixin:
     def _handle_plugin_hook_timing(
         self, name: str, detail: str, metadata: dict
     ) -> None:
+        """Record a call that blocked; the others are summed up for their turn."""
+        hook, plugin = metadata.get("hook", name), metadata.get("plugin", "")
+        duration_ms = metadata.get("duration_ms", 0)
+        if not metadata.get("blocked"):
+            turn_index, branch_id = self._current_turn_branch()
+            self._hook_times.add(
+                turn_index,
+                branch_id,
+                self._current_parent_path(),
+                plugin=plugin,
+                hook=hook,
+                duration_ms=duration_ms,
+            )
+            return
         self._record(
             "plugin_hook_timing",
             {
-                "hook": metadata.get("hook", name),
-                "plugin": metadata.get("plugin", ""),
-                "duration_ms": metadata.get("duration_ms", 0),
-                "blocked": bool(metadata.get("blocked", False)),
+                "hook": hook,
+                "plugin": plugin,
+                "duration_ms": duration_ms,
+                "blocked": True,
             },
         )
+
+    def _handle_session_info(self, name: str, detail: str, metadata: dict) -> None:
+        """Published when a creature has started, so its start hooks come first."""
+        self._write_hook_times()
+        self._record(
+            "activity:session_info", {"name": name, "detail": detail, **metadata}
+        )
+
+    def _write_hook_times(
+        self, *, but: tuple[int | None, int | None] | None = None
+    ) -> None:
+        for data, *stamp in self._hook_times.take(but=but):
+            self._append_event_at("plugin_hook_timing", data, *stamp)
 
     def _handle_cache_stats(self, name: str, detail: str, metadata: dict) -> None:
         self._record(

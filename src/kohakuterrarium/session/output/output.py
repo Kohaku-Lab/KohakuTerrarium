@@ -24,6 +24,7 @@ from kohakuterrarium.session.output.activity import (
     _token_metadata as _token_metadata,  # noqa: F401
 )
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
+from kohakuterrarium.session.output.hook_times import HookTimes
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker
@@ -84,6 +85,7 @@ class SessionOutput(
         )
         self._recovered_open_text: bool = False
         self._chunk_seq: int = 0
+        self._hook_times = HookTimes()
         # Number of the latest routed output handled here; see ``live_tail``.
         self.position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
@@ -265,6 +267,7 @@ class SessionOutput(
 
     async def stop(self) -> None:
         self._run.stopped()
+        self._write_hook_times()
         await self.flush()
 
     async def write(self, text: str) -> None:
@@ -354,6 +357,7 @@ class SessionOutput(
 
     def flush_sync(self) -> None:
         """Finalize output before a synchronous store handoff (requires blocking)."""
+        self._write_hook_times()
         self._flush_text_segment()
         pending, self._pending_writes = self._pending_writes, []
         for future in pending:
@@ -387,6 +391,7 @@ class SessionOutput(
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0
+        self._write_hook_times(but=self._current_turn_branch())
         payload = {"request_id": request_id} if request_id is not None else {}
         self._record("processing_start", payload)
         self._run.turn_started(turn_id=self._current_turn_branch()[0])
@@ -395,6 +400,8 @@ class SessionOutput(
         # The snapshot below must observe every event queued during the
         # turn, so drain before reading the store.
         await self.drain()
+        self._flush_text_segment()
+        self._write_hook_times()
         self._record("processing_end", {})
         self._run.turn_ended()
         # _record flushed the open text segment and queued processing_end
