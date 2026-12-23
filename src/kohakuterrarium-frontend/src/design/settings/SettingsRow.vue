@@ -27,6 +27,6 @@ const TONES = {
   muted: "text-warm-500",
   ok: "text-aquamarine-shadow dark:text-aquamarine-light",
   warn: "text-amber-shadow dark:text-amber-light",
-  error: "text-coral",
+  error: "text-coral-shadow dark:text-coral-light",
 }
 </script>

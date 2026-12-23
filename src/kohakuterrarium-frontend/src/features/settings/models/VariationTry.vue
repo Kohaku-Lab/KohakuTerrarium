@@ -3,7 +3,7 @@
     <div class="kt-text-caption uppercase tracking-wider text-warm-500">{{ t("settings.models.variations.try") }}</div>
 
     <div v-for="group in picks" :key="group.name" class="flex items-center gap-2 flex-wrap">
-      <span class="kt-text-caption font-mono text-warm-500 w-28 shrink-0 truncate">{{ group.name }}</span>
+      <span class="kt-text-caption font-mono text-warm-500 w-28 max-md:w-full shrink-0 truncate">{{ group.name }}</span>
       <div class="flex flex-wrap gap-1">
         <button type="button" class="chip" :class="chipClass(!selection[group.name])" :aria-pressed="!selection[group.name]" @click="delete selection[group.name]">{{ t("settings.models.variations.default") }}</button>
         <button v-for="option in group.options" :key="option.name" type="button" class="chip font-mono" :class="chipClass(selection[group.name] === option.name)" :aria-pressed="selection[group.name] === option.name" data-option-chip @click="selection[group.name] = option.name">{{ option.name }}</button>

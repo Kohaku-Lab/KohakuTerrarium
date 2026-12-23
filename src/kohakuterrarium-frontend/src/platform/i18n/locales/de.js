@@ -321,7 +321,6 @@ export default {
   "settings.models.storageHint":
     "Benutzerdefinierte Modellprofile werden in ~/.kohakuterrarium/llm_profiles.yaml gespeichert",
   "settings.models.deleteConfirm": "Diese Vorgabe löschen?",
-  "settings.models.backToList": "Zurück zur Liste",
 
   "settings.models.update": "Aktualisieren",
   "settings.models.saved": "Vorgabe „{name}“ gespeichert",
@@ -392,7 +391,7 @@ export default {
   "settings.account.balance": "Kontostand: {value}",
   "settings.account.noCredits": "Kein Guthaben",
   "settings.account.overageLimitReached": "Überziehungsgrenze erreicht",
-  "settings.account.notLoggedIn": "Nicht bei Codex angemeldet. Führe `kt login codex` aus.",
+  "settings.account.notLoggedIn": "Nicht bei Codex angemeldet.",
   "settings.account.noDataYet":
     "Noch keine Nutzungsdaten. Sende eine Codex-Anfrage — die Daten kommen aus Response-Headern, nicht aus einem separaten Endpunkt.",
   "settings.account.defaultLimit": "Standard-Limit",
