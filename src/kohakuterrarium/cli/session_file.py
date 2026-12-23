@@ -8,6 +8,11 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
+FILES = "kohakuterrarium.session.files"
+current_file = deferred("kohakuterrarium.session.resume.target:current_file")
+is_session_file_name = deferred(f"{FILES}:is_session_file_name")
+newest_sessions = deferred(f"{FILES}:newest_sessions")
+normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
 )
@@ -28,23 +33,16 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
     Accepts: full path, filename, name prefix, or None (list/pick).
     """
     if query and Path(query).exists():
-        return Path(query)
+        return current_file(query)
 
-    if query:
-        for ext in (".kohakutr", ".kt"):
-            if query.endswith(ext):
-                query = query[: -len(ext)]
-                break
+    if query and is_session_file_name(query):
+        query = normalize_session_stem(Path(query))
 
     session_root = session_dir()
     if not session_root.exists():
         return None
 
-    sessions = sorted(
-        [*session_root.glob("*.kohakutr"), *session_root.glob("*.kt")],
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
+    sessions = newest_sessions(session_root)
 
     if not sessions:
         return None
@@ -70,7 +68,7 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
             return None
         query = choice
 
-    matches = [s for s in sessions if s.stem.startswith(query) or query in s.stem]
+    matches = [s for s in sessions if query in normalize_session_stem(s)]
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
@@ -91,11 +89,7 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
 
     p = Path(query)
     if p.exists():
-        return p
-    for ext in (".kohakutr", ".kt"):
-        if (session_root / f"{query}{ext}").exists():
-            return session_root / f"{query}{ext}"
-
+        return current_file(p)
     return None
 
 

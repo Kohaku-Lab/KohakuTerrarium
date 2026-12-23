@@ -14,6 +14,7 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
@@ -22,12 +23,15 @@ from kohakuterrarium.testing.chat_app import FakeChat
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
+from tests.helpers.old_sessions import start_in_old_format
 
 pytestmark = pytest.mark.timeout(180)
 
 
 class TestGemsIntegration:
     async def test_a_gem_lives_through_weeks(self, tmp_path, monkeypatch):
+        # Every session is in the old format until a restart brings it back.
+        start_in_old_format(monkeypatch)
         life, minds = new_life(tmp_path, monkeypatch, MONDAY + 8 * HOUR)
         jewel, helper = str(tmp_path / "jewel"), str(tmp_path / "helper")
         clock = life.clock
@@ -124,6 +128,8 @@ class TestGemsIntegration:
         assert life.wakes()[-1]["outcome"] == "done"
         assert "the user woke you" in minds.read[-1]
         assert life.ruby.gem.state.session_path == own_file
+        assert _file_in_use(life) == f"{own_file}.v{FORMAT_VERSION}"
+        assert live_sessions().rows() == [], "in either format it is not listed"
 
         # Three days off are one wake, which says how late it is.
         await life.end()
@@ -137,7 +143,8 @@ class TestGemsIntegration:
 
         # Its session file is gone: it goes on in a new one and says so.
         await life.end()
-        Path(own_file).unlink()
+        for file in (own_file, f"{own_file}.v{FORMAT_VERSION}"):
+            Path(file).unlink()
         await life.begin()
         await life.settled()
         await life.pass_time(DAY)
@@ -353,6 +360,7 @@ class TestGemsIntegration:
         await life.pass_time(10)
         await until(lambda: line("dm", "Ruby: Good morning."))
         assert "late one" in said[-1] and said[-1].startswith("[")
+        assert _file_in_use(life).endswith(f".v{FORMAT_VERSION}")
         texts = chat.texts("dm")
         assert texts.count("Ruby: Yes, once.") == 1
         assert texts.count("Ruby: The build is green.") == 1
@@ -361,6 +369,11 @@ class TestGemsIntegration:
         await life.ruby.places.door.remove_link(link.id)
         assert not stored_key(link.token_name)
         assert chat.online == []
+
+
+def _file_in_use(life: Life) -> str:
+    """The file the session of the Gem is written to now."""
+    return str(life.ruby.session.creature.agent.session_store.path)
 
 
 async def _status(creature) -> str:

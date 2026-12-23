@@ -19,6 +19,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
@@ -42,11 +43,6 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-def _path_key(path: str | Path) -> str:
-    resolved = str(Path(path).expanduser().resolve(strict=False))
-    return os.path.normcase(resolved)
-
-
 def _live_rows(
     service: TerrariumService, facts: dict[str, dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], set[str], set[str]]:
@@ -68,7 +64,7 @@ def _live_rows(
         if fact.get("path"):
             meta = fact["meta"]
             path = Path(fact["path"])
-            live_paths.add(_path_key(path))
+            live_paths.add(session_key(path))
             saved_name = normalize_session_stem(path)
         else:
             registry_meta = meta_registry.get(listing.session_id) or {}
@@ -83,7 +79,7 @@ def _live_rows(
             member_meta = meta_registry.get(member_id) or {}
             member_path = str(member_meta.get("remote_session_path") or "")
             if member_path:
-                live_paths.add(_path_key(member_path))
+                live_paths.add(session_key(member_path))
             member_conversation_id = str(member_meta.get("conversation_id") or "")
             if member_conversation_id:
                 live_conversation_ids.add(member_conversation_id)
@@ -199,7 +195,7 @@ def _saved_conversation_paths(path: Path, session_dir: Path) -> list[Path]:
 
     unique: dict[str, Path] = {}
     for candidate in paths:
-        unique.setdefault(_path_key(candidate), candidate)
+        unique.setdefault(session_key(candidate), candidate)
     return list(unique.values())
 
 
@@ -267,7 +263,7 @@ def build_open_session_rows(
         if conversation_id in live_conversation_ids:
             continue
         path = resolve_session_path_in(saved_name, session_dir)
-        if path is not None and _path_key(path) in live_paths:
+        if path is not None and session_key(path) in live_paths:
             continue
         row = _dormant_row(indexed)
         if row["id"] in used_ids:

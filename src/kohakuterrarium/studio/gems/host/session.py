@@ -6,6 +6,8 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.plugin import DESK_KEY, GemsPlugin
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -71,7 +73,7 @@ class GemSession:
         async with self._lock:
             session_id = self.id
             path = session_path(self._service, session_id) if session_id else ""
-            if path and path != self._gem.state.session_path:
+            if path and path != lasting_path(self._gem.state.session_path):
                 await self._keep(session_id)
 
     def take_replaced(self) -> str:
@@ -105,10 +107,11 @@ class GemSession:
 
     async def _bring(self) -> None:
         path = self._gem.state.session_path
-        if path and Path(path).exists():
+        saved = await asyncio.to_thread(current_file, path) if path else None
+        if saved is not None and saved.exists():
             await asyncio.to_thread(keep, path)
             try:
-                session = await resume_session(self._service, path, restore_runs=False)
+                session = await resume_session(self._service, saved, restore_runs=False)
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
                 logger.exception("The session of a Gem cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"

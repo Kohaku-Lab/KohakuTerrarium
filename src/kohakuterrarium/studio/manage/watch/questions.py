@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.manage.watch.listener import Listener
 from kohakuterrarium.terrarium.service.direct import (
@@ -56,7 +57,8 @@ class Questions:
         store = self._engine._session_stores.get(session_id)
         if store is None:
             return False
-        own = str(store.path) == self._listener.state.session_path
+        home = self._listener.state.session_path
+        own = bool(home) and same_session(store.path, home)
         return own or started_by(store).get("id") == self._listener.id
 
 

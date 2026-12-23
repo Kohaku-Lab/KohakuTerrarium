@@ -76,3 +76,18 @@ def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
     assert resolve_session(None) is None and resolve_session("cat") is None
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
     assert resolve_session("cat") is None
+
+
+def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, capsys):
+    new = tmp_path / "cat_one.kohakutr.v4"
+    fork = tmp_path / "cat_one-fork.kohakutr.v4"
+    for age, path in ((8, fork), (9, new)):
+        SessionStore(path).close()
+        os.utime(path, (100 + age, 100 + age))
+    assert resolve_session(None, last=True) == new
+    assert resolve_session(str(saved[0])) == new, "the old path still finds it"
+    assert resolve_session("cat_one.kohakutr.v4") != saved[0]
+    assert resolve_session("fork") == fork
+    _answers(monkeypatch, "2")
+    assert resolve_session(None) == fork
+    assert "cat_one.kohakutr  " not in capsys.readouterr().out

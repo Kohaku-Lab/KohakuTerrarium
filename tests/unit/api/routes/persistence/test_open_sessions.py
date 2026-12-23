@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence import open_sessions, saved
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
@@ -95,8 +96,8 @@ class TestOpenSessions:
 
     def test_path_key_delegates_case_rules_to_the_platform(self, tmp_path, monkeypatch):
         monkeypatch.setattr(open_sessions.os.path, "normcase", lambda value: value)
-        upper = open_sessions._path_key(tmp_path / "CaseSensitive")
-        lower = open_sessions._path_key(tmp_path / "casesensitive")
+        upper = session_key(tmp_path / "CaseSensitive")
+        lower = session_key(tmp_path / "casesensitive")
         assert upper != lower
 
     def test_live_row_disappearing_during_snapshot_is_skipped(self, monkeypatch):
@@ -159,8 +160,8 @@ class TestOpenSessions:
 
         assert len(rows) == 1
         assert live_paths == {
-            open_sessions._path_key(primary_path),
-            open_sessions._path_key(peer_path),
+            session_key(primary_path),
+            session_key(peer_path),
         }
         assert conversation_ids == {
             "conversation-primary",

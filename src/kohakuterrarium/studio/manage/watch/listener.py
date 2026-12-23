@@ -8,7 +8,7 @@ class ListenerState(Protocol):
 
     # The file of the session it lives in; empty when it lives in none.
     session_path: str
-    # Session files it hears from: "always", or "once" until the next end.
+    # Lasting paths of the sessions it hears from: "always", or "once" until the next end.
     follows: dict[str, str]
 
 

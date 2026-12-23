@@ -94,7 +94,7 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
 
 async def _saved(app: App, path: str) -> tuple[str, str] | None:
     """Resume / rename / delete for one saved session; None goes back to the list."""
-    name = Path(path).stem
+    name = normalize_session_stem(Path(path))
     choice = await app.run_dialog_async(
         Picker(
             items=[

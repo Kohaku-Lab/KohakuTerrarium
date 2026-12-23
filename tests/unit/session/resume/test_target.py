@@ -10,6 +10,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.resume.target import (
     active_resume_graph,
+    current_file,
     resolve_resume_path,
 )
 from kohakuterrarium.session.store import SessionStore
@@ -35,6 +36,19 @@ def successor(source, target, **overrides):
         **overrides,
     }
     source.checkpoint()
+
+
+def test_a_noted_path_finds_the_file_in_use(tmp_path):
+    old, new = tmp_path / "a.kohakutr", tmp_path / "a.kohakutr.v4"
+    assert current_file(old) == old, "nothing is there"
+    saved(old).close(update_status=False)
+    assert current_file(old) == current_file(tmp_path / "a.kohakutr.v3") == old
+    saved(new).close(update_status=False)
+    (tmp_path / "a.kohakutr.v99").touch()
+    (tmp_path / "a-fork.kohakutr.v4").touch()
+    assert current_file(str(old)) == current_file(new) == new
+    old.unlink()
+    assert current_file(old) == new
 
 
 def test_chain_resolves_current_file_but_history_stays_original(tmp_path):

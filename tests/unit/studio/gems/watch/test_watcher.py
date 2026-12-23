@@ -97,3 +97,17 @@ async def test_what_a_new_branch_repeats_is_no_news(life, ruby):
         store.append_event("helper", "processing_end", dict(carried))
         await asyncio.sleep(0)
         assert len(touched) == (0 if carried else 1)
+
+
+async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    path = str(life.engine._session_stores[creature.graph_id].path)
+    ruby.gem.state.follows = {f"{path}.v3": "always"}
+    ruby.watcher.stop()
+    ruby.watcher.start()
+    assert ruby.gem.state.follows == {path: "always"}
+    start = life.clock.now() + 1
+    await creature.agent.run("hello")
+    assert len(await _wakes_after(life, start)) == 1
+    ruby.watcher.unfollow(f"{path}.v4")
+    assert ruby.gem.state.follows == {}

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.node.sessions.stopping as _here
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.here import sessions_here, stores_here
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
@@ -31,7 +32,7 @@ def persist_cluster_members_to_mirror(
     ``stores`` are the open files of the members on this computer.
     """
     saved_paths = {
-        sid: Path(entry["resumed_from"])
+        sid: current_file(entry["resumed_from"])
         for sid, entry in meta.items()
         if entry.get("resumed_from") and entry.get("remote_session_path")
     }

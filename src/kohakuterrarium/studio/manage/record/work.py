@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 
 OPEN_STATES = ("idea", "open", "waiting")
@@ -125,6 +126,7 @@ class WorkList:
             if not (isinstance(entry, dict) and entry.get("id") and entry.get("what")):
                 continue
             item = WorkItem(**{k: v for k, v in entry.items() if k in known})
+            item.session_path = lasting_path(item.session_path or "")
             self._items[item.id] = item
 
     def _save(self) -> None:

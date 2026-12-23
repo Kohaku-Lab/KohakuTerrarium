@@ -110,12 +110,12 @@ def _load_messages(
     file during a read-only diff.
     """
     if store is not None:
-        return _replay_messages(store, Path(path).stem, agent_arg)
+        return _replay_messages(store, normalize_session_stem(Path(path)), agent_arg)
     if not Path(path).exists():
         raise NotFoundError(f"Session not found: {path}")
     store = SessionStore(path)
     try:
-        return _replay_messages(store, path.stem, agent_arg)
+        return _replay_messages(store, normalize_session_stem(path), agent_arg)
     finally:
         store.close(update_status=False)
 

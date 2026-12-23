@@ -17,10 +17,13 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
 from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.old_sessions import start_in_old_format
 from tests.helpers.outside_agent import CLIENT, Machine
 from tests.helpers.waiting import wait_until
 
@@ -57,6 +60,8 @@ class _Server:
 class TestSymbionts:
     async def test_an_outside_agent_manages_kt(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        # The restart brings the sessions back in a new format, in new files.
+        start_in_old_format(monkeypatch)
         life, _minds = new_life(tmp_path, monkeypatch, MONDAY)
         helper = str(tmp_path / "helper")
         server = _Server(life)
@@ -186,6 +191,16 @@ class TestSymbionts:
             said = await waiting
             assert said.count("->") == 1 and "still there?" in said
             assert "how is it going?" in await kt_link("read", "--last", "50")
+
+            # The user goes on with the session its list names: it still hears from it.
+            await resume_session(life.service, tmp_path / f"sessions/{here}.kohakutr")
+            [mine] = [c for c in life.engine.list_creatures() if c.name == "Mine"]
+            store = life.engine._session_stores[mine.graph_id]
+            assert store.path.endswith(f"{here}.kohakutr.v{FORMAT_VERSION}")
+            waiting = asyncio.create_task(kt_link("wait", "--only", here))
+            await _is_waiting(page)
+            await mine.agent.run("hello")
+            assert f"{here}/Mine -> you: has finished its turn" in await waiting
 
             # The user ends it: the key opens nothing, the record stays until deleted.
             stand_in = await agent.start(CLIENT, "wait")

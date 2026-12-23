@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
@@ -17,7 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _LISTENER_ATTR = "_kt_live_listener"
-# Files of the sessions that somebody else in this process loads after a restart.
+# Keys of the sessions that somebody else in this process loads after a restart.
 _kept: set[str] = set()
 
 
@@ -30,19 +31,23 @@ def _store_path(store: Any) -> str | None:
 
 def keep(path: str) -> None:
     """The caller loads the session with that file itself whenever it is needed."""
-    _kept.add(path)
-    live_sessions().remove(path)
+    _kept.add(session_key(path))
+    rows = live_sessions()
+    for row in rows.rows():
+        if same_session(row["path"], path):
+            rows.remove(row["path"])
 
 
 def release(path: str) -> None:
     """The session with that file is like every other one again."""
-    _kept.discard(path)
+    if path:
+        _kept.discard(session_key(path))
 
 
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
     """Record ``store`` as a live session of ``engine`` (requires blocking)."""
     path = _store_path(store)
-    if path is None or path in _kept:
+    if path is None or session_key(path) in _kept:
         return None
     run_state.thaw(store)
     try:

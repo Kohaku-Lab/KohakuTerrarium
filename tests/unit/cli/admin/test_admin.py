@@ -385,6 +385,11 @@ class TestMigrate:
         (cfg / "ui_prefs.json").write_text('{"theme": "dark"}', encoding="utf-8")
         (cfg / "sessions").mkdir()
         (cfg / "sessions" / "alpha.kohakutr").write_bytes(b"hello-session")
+        # A converted session has its new file, its Drives and its pictures too.
+        with_it = ["alpha.kohakutr.v4", "alpha.kohakutr.v4.drives"]
+        for name in (*with_it, "alpha.kohakutr.lock", "note.txt"):
+            (cfg / "sessions" / name).write_bytes(b"x")
+        (cfg / "sessions" / "alpha.kohakutr.artifacts").mkdir()
 
         with connection() as conn:
             user = create_user(conn, "alice", "x", bcrypt_rounds=_TEST_ROUNDS)
@@ -405,6 +410,11 @@ class TestMigrate:
         assert dst_prefs.is_file()
         assert dst_session.is_file()
         assert dst_session.read_bytes() == b"hello-session"
+        assert {path.name for path in dst_session.parent.iterdir()} == {
+            "alpha.kohakutr",
+            "alpha.kohakutr.artifacts",
+            *with_it,
+        }
 
     def test_dry_run_does_not_move(self, cli_env, capsys):
         cfg = Path(cli_env)
