@@ -23,11 +23,13 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.media.reference import DELETED_PICTURE
 from kohakuterrarium.session.pearls.record import new_version
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
-from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.host_and_worker import another_worker, host_and_worker
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -365,3 +367,94 @@ async def test_a_deleted_pearl_stays_away_wherever_its_session_goes_on(
         await wait_until(
             lambda: texts(here) | texts(there) == {"# Late", *kept}, timeout=10
         )
+
+
+def recorded(path: Path) -> list[tuple]:
+    """What a session file records, in order."""
+    store = SessionStore.open_readonly(path)
+    try:
+        return [
+            (event["type"], event.get("version_id"), event.get("content"))
+            for event in store.get_events("far")
+        ]
+    finally:
+        store.close(update_status=False)
+
+
+async def same_records(one: Path, other: Path) -> None:
+    """Return once both files record the same; fail with the difference."""
+    with suppress(TimeoutError, AssertionError):
+        await wait_until(lambda: recorded(one) == recorded(other), timeout=10)
+    assert recorded(one) == recorded(other)
+
+
+async def test_what_a_machine_did_meanwhile_arrives_though_its_session_was_not_resumed(
+    tmp_path, monkeypatch, llm
+):
+    """A deletion that waits, then a resume that fails here and on another machine."""
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        _library(one) as http,
+        another_worker(one, "w2", tmp_path / "w2") as second,
+    ):
+        made = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        session, far = made.session_id, made.creatures[0]["creature_id"]
+        for title in ("Old", "Kept"):
+            await one.service.make_pearl(far, kind="doc", title=title, content=title)
+        there = Path(one.engine.get_creature(far).agent.session_store.path)
+        here = one.sessions / "mirror" / there.name
+
+        async def titles() -> list[str]:
+            found = await http.get("/api/pearls", params={"refresh": True})
+            return sorted(row["title"] for row in found.json()["pearls"])
+
+        async def delete(title: str) -> None:
+            rows = (await http.get("/api/pearls")).json()["pearls"]
+            (row,) = [row for row in rows if row["title"] == title]
+            place = f"{session}/far/{row['pearl_id']}"
+            assert (await http.delete(f"/api/pearls/{place}")).json()["node_waits"]
+
+        async def resume(node: str) -> httpx.Response:
+            asked = {"pwd": str(tmp_path), "on_node": node}
+            return await http.post(f"/api/sessions/{session}/resume", json=asked)
+
+        await wait_until_true(titles, ["Kept", "Old"])
+        await one.leave()
+        await delete("Old")
+        with monkeypatch.context() as broken:
+            broken.setattr(Creature, "start", _does_not_start)
+            with pytest.raises(RuntimeError, match="does not start"):
+                await resume("_host")
+            assert "does not start" in (await resume("w2")).json()["detail"]
+        assert await titles() == ["Kept"]
+        away = LocalTerrariumService(one.engine)
+        await away.make_pearl(far, kind="doc", title="Late", content="Late")
+        await one.restart_worker()
+        await wait_until_true(titles, ["Kept", "Late"])
+        await same_records(here, there)
+
+        # Moved for good, the creature there knows of the deletion, and so does this copy.
+        await one.leave()
+        await delete("Kept")
+        moved = await resume("w2")
+        assert moved.status_code == 200, moved.text
+        (creature,) = second.list_creatures()
+        found = await one.service.list_pearls(creature.creature_id)
+        assert [pearl["title"] for pearl in found["pearls"]] == ["Late"]
+        waiting = [
+            creature.agent.waiting_slip("canvas", pearl_id)
+            for pearl_id in found["deleted"]
+        ]
+        assert ["Kept" in slip.text for slip in waiting if slip] == [True]
+        await one.service.make_pearl(
+            creature.creature_id, kind="doc", title="Later", content="Later"
+        )
+        await wait_until_true(titles, ["Late", "Later"])
+        path = Path(creature.agent.session_store.path)
+        await same_records(here, path)
+
+
+async def _does_not_start(_creature):
+    raise RuntimeError("it does not start today")
