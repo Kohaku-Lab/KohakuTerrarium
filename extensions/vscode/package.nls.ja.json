@@ -6,5 +6,8 @@
   "openTab": "エディターのタブで開く",
   "reload": "再読み込み",
   "configure": "KohakuTerrarium のアドレスを設定",
-  "useAutomaticDiscovery": "KohakuTerrarium を自動で探す"
+  "useAutomaticDiscovery": "KohakuTerrarium を自動で探す",
+  "open": "KohakuTerrarium を開く",
+  "setting.startAutomatically": "KohakuTerrarium の画面を開いたとき、動いていなければ起動します。VS Code を閉じても動き続けます。",
+  "setting.command": "kt コマンドのフルパス。空のときは PATH にあるもの、またはインストーラーが置いたものを使います。"
 }

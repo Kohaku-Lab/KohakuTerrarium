@@ -65,26 +65,39 @@ function createFinder({ vscode, context, t }) {
       },
     })
 
-  /** `{endpoint, token, version}` of the KT to work with. */
+  /** `{endpoint, token, version, here}` of the KT to work with; `here` is false when it runs elsewhere. */
   async function find() {
     const { manual, endpoint } = context.workspaceState.get(ADDRESS_KEY) || {}
     let version = ''
+    let here = true
     const connection = await resolveLocalConnection({
       discover: () => (manual && endpoint ? known(localEndpoint(endpoint)) : discover()),
       getStoredToken: () => context.secrets.get(TOKEN_KEY),
       promptToken: (local) => askToken(local.endpoint),
       storeToken: (token) => context.secrets.store(TOKEN_KEY, token),
       async verify(one, { signal }) {
-        if (one.source === 'probe' && one.requiresToken && !(await verifyKtProbe(one.endpoint, 500, one.token)))
-          throw Error('KT identity verification failed')
+        if (one.source !== 'daemon') {
+          const identity = await verifyKtProbe(one.endpoint, 2000, one.token).catch((error) => {
+            // An address the user gave holds without it.
+            if (one.source === 'manual' && error.status !== 401) return { here: null }
+            throw error
+          })
+          if (!identity) throw Error('KT identity verification failed')
+          here = identity.here !== false
+        }
         version = await versionOf(one, signal)
       },
     })
-    return { ...connection, version }
+    return { ...connection, version, here }
   }
 
   return {
     find,
+    /** The address the user gave, or "". */
+    given() {
+      const { manual, endpoint } = context.workspaceState.get(ADDRESS_KEY) || {}
+      return (manual && endpoint) || ''
+    },
     /** Let the user give the address of a KT; false when they gave none. */
     async chooseAddress() {
       const { endpoint } = context.workspaceState.get(ADDRESS_KEY) || {}

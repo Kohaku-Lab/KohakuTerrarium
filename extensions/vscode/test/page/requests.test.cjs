@@ -73,8 +73,13 @@ test('a page works with its KT: login, a long answer, a request given up, socket
     } else if (request.url === '/api/endless') {
       response.write('first')
       response.on('close', dropped)
+    } else if (request.url === '/api/auth/capabilities' && isKt) {
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify({ schema: 1, auth: { host_token: off, admin_token: off, multi_user: off } }))
     } else response.end('hello')
   }
+  const off = { enabled: false }
+  let isKt = false
   let place = await serve(t, answer)
   let looks = 0
   const connection = new Connection(async () => {
@@ -125,6 +130,16 @@ test('a page works with its KT: login, a long answer, a request given up, socket
   assert.equal((await page.until('heard', 4)).data, 'ping')
   requests.handle({ kt: 'socket', id: 5, url: '/api/ws/new', protocols: [] })
   assert.equal((await page.until('closed', 5)).unknownRoute, '2.9.0')
+
+  // Another address is asked only when it is one of a KT.
+  const other = await serve(t, answer)
+  const ask = (id) => requests.handle({ kt: 'fetch', id, url: `${other.endpoint}/api/x`, method: 'GET', headers: [] })
+  ask(8)
+  await page.until('fail', 8)
+  isKt = true
+  ask(9)
+  await page.until('end', 9)
+  assert.equal(page.text(9), 'hello')
 
   await place.stop()
   assert.equal((await page.until('closed', 4)).code, 1006)

@@ -3,9 +3,10 @@ import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
+import { watchAway } from "@/platform/desktop/vscode/away"
 import { watchVersions } from "@/platform/desktop/vscode/versions"
 
-import VersionBar from "./VersionBar.vue"
+import EditorBar from "./EditorBar.vue"
 
 let heard
 let stop
@@ -21,10 +22,10 @@ function open(kt, made) {
     },
   }
   stop = watchVersions()
-  bar = mount(VersionBar)
+  bar = mount(EditorBar)
 }
 
-const line = () => (bar.find("[data-test=version-bar]").exists() ? bar.text() : "")
+const line = () => (bar.find("[data-test=editor-bar]").exists() ? bar.text() : "")
 
 async function missingIn(version) {
   window.dispatchEvent(new CustomEvent("kt:unknown-route", { detail: { version } }))
@@ -54,7 +55,7 @@ it.each([
 
 it("goes when closed, or when KT comes back in a version that fits", async () => {
   open("2.9.0", "3.0.0")
-  await bar.get("[data-test=version-bar-close]").trigger("click")
+  await bar.get("[data-test=editor-bar-close]").trigger("click")
   await missingIn("2.9.0")
   expect(line()).toBe("")
 
@@ -64,4 +65,27 @@ it("goes when closed, or when KT comes back in a version that fits", async () =>
   heard.server()
   await nextTick()
   expect(line()).toBe("")
+})
+
+it("says that KT runs elsewhere, until it is closed or one runs here", async () => {
+  open("3.0.0", "3.0.0")
+  const told = []
+  Object.assign(window.ktEditor, { here: false, server: "http://a:1", tell: (kind) => told.push(kind) })
+  const stopAway = watchAway()
+  await nextTick()
+  expect(line()).toContain("another computer")
+  await bar.get("[data-test=editor-bar-start]").trigger("click")
+  expect(told).toEqual(["start"])
+  await bar.get("[data-test=editor-bar-close]").trigger("click")
+  expect(line()).toBe("")
+
+  window.ktEditor.server = "http://b:1"
+  heard.server()
+  await nextTick()
+  expect(line()).not.toBe("")
+  Object.assign(window.ktEditor, { here: true, server: "http://c:1" })
+  heard.server()
+  await nextTick()
+  expect(line()).toBe("")
+  stopAway()
 })

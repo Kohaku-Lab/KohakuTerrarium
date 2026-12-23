@@ -5,18 +5,18 @@ const os = require('node:os')
 const path = require('node:path')
 const { pipeline } = require('node:stream/promises')
 const http = require('node:http')
+const https = require('node:https')
 
 const plainName = (name) => path.basename(String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')) || 'download'
 
 function answerOf(url, headers) {
   return new Promise((resolve, reject) => {
-    http
-      .get(url, { headers }, (answer) => {
-        if (answer.statusCode === 200) return resolve(answer)
-        answer.resume()
-        reject(Error(`KT answered ${answer.statusCode}`))
-      })
-      .on('error', reject)
+    const { get } = url.startsWith('https:') ? https : http
+    get(url, { headers }, (answer) => {
+      if (answer.statusCode === 200) return resolve(answer)
+      answer.resume()
+      reject(Error(`KT answered ${answer.statusCode}`))
+    }).on('error', reject)
   })
 }
 

@@ -4,6 +4,9 @@ const http = require('node:http')
 const https = require('node:https')
 const WebSocket = require('ws')
 
+const { probeCapabilities } = require('../connect/local.cjs')
+const { supported } = require('../connect/search.cjs')
+
 const UNKNOWN_ROUTE = 'x-kt-unknown-route'
 // Those of the connection between this extension and KT are its own.
 const NOT_PASSED_ON = /^(host|origin|referer|cookie|connection|content-length|accept-encoding|transfer-encoding|keep-alive|sec-.*)$/i
@@ -13,6 +16,14 @@ const MOST_UNDERWAY = 4 * 1024 * 1024
 
 const bytesOf = (buffer) => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
 const isPath = (url) => url.startsWith('/')
+const PROBE_MS = 10_000
+
+/** Whether a KT answers at `origin`; the answer is kept once it is yes. */
+const knownKt = new Set()
+async function isKt(origin) {
+  if (!knownKt.has(origin) && supported(await probeCapabilities(origin, PROBE_MS).catch(() => null))) knownKt.add(origin)
+  return knownKt.has(origin)
+}
 
 class PageRequests {
   /**
@@ -68,9 +79,16 @@ class PageRequests {
     this.waiting.clear()
   }
 
-  /** Where `url` of the page leads, with what KT has to know of the sender. */
+  /**
+   * Where `url` of the page leads, with what KT has to know of the sender. A whole
+   * address is one of another KT the user added; nothing else is asked for the page.
+   */
   async target(url, headers = {}) {
-    if (!isPath(url)) return { url, headers, own: null }
+    if (!isPath(url)) {
+      const { origin } = new URL(url.replace(/^ws/i, 'http'))
+      if (!(await isKt(origin))) throw Error(`${origin} is no KohakuTerrarium`)
+      return { url, headers, own: null }
+    }
     const connection = await this.connect()
     await this.cookies.load()
     const cookie = this.cookies.header(connection.endpoint)

@@ -1,17 +1,15 @@
 const fs = require('node:fs/promises')
-const os = require('node:os')
 const path = require('node:path')
 
+const { runFolder } = require('./folders.cjs')
 const { discoverLocalKt } = require('./search.cjs')
 
-function daemonStatePath() {
-  return path.join(os.homedir(), '.kohakuterrarium', 'run', 'web.json')
-}
+const daemonStatePath = (env) => path.join(runFolder(env), 'web.json')
 
-async function readDaemonState() {
+async function readDaemonState(env) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return JSON.parse(await fs.readFile(daemonStatePath(), 'utf8'))
+      return JSON.parse(await fs.readFile(daemonStatePath(env), 'utf8'))
     } catch {
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 25))
     }
@@ -24,9 +22,24 @@ function isPidAlive(pid) {
   try {
     process.kill(pid, 0)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    // It lives, and belongs to somebody else.
+    return error.code === 'EPERM'
   }
+}
+
+/**
+ * Whether the KT that says this of itself runs on this computer: a port of another
+ * one, or of WSL, may be answered at this address as well.
+ */
+async function runsHere({ platform, daemon, paths }) {
+  if (platform?.raw && platform.raw !== process.platform) return false
+  if (!isPidAlive(daemon.pid)) return false
+  if (!paths?.home) return true
+  return fs.stat(paths.home).then(
+    () => true,
+    () => false,
+  )
 }
 
 async function probeCapabilities(endpoint, timeoutMs = 500) {
@@ -45,6 +58,7 @@ async function probeCapabilities(endpoint, timeoutMs = 500) {
   }
 }
 
+/** `{here}` of a KT, `here` being null when only its login could tell; false when it is none. */
 async function verifyKtProbe(endpoint, timeoutMs = 500, token = '') {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -55,14 +69,15 @@ async function verifyKtProbe(endpoint, timeoutMs = 500, token = '') {
       headers: token ? { 'X-KT-Host-Token': token } : {},
     })
     // Only an account may ask further; its login is the page's work.
-    if (response.status === 401 && response.headers.get('x-auth-required') === 'user') return true
+    if (response.status === 401 && response.headers.get('x-auth-required') === 'user') return { here: null }
     if (!response.ok) {
       const error = Error(`KT identity verification failed: ${response.status}`)
       error.status = response.status
       throw error
     }
     const body = await response.json()
-    return typeof body?.version === 'string' && Number.isSafeInteger(body?.daemon?.pid) && typeof body?.daemon?.mode === 'string'
+    if (typeof body?.version !== 'string' || !Number.isSafeInteger(body.daemon?.pid) || typeof body.daemon.mode !== 'string') return false
+    return { here: await runsHere(body) }
   } finally {
     clearTimeout(timer)
     controller.abort()
@@ -71,7 +86,7 @@ async function verifyKtProbe(endpoint, timeoutMs = 500, token = '') {
 
 function discoverInstalledKt({ selectStrictCandidate } = {}) {
   return discoverLocalKt({
-    readState: readDaemonState,
+    readState: () => readDaemonState(),
     isPidAlive,
     probe: probeCapabilities,
     verifyProbe: verifyKtProbe,
