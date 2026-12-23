@@ -211,7 +211,7 @@ async def test_a_long_list_keeps_a_shared_place():
         started.set()
         await finish.wait()
 
-    place.desktops["alice@s1"].on["click"] = long
+    place.desktop.on["click"] = long
     working = asyncio.create_task(alice.do(CLICK))
     await asyncio.wait_for(started.wait(), 5)
     now[0] = KEPT_S * 3

@@ -11,6 +11,7 @@ export default {
     "computer.place.linux.direct.hint":
       "An invisible screen beside yours, with the programs of this computer. Nothing to set up.",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
+    "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
     "computer.settingUp": "Being set up; this takes some minutes.",
     "computer.failed": "Setting it up did not work: {detail}",
@@ -53,6 +54,7 @@ export default {
     "computer.place.linux.direct.hint":
       "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式，不用安裝。",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
+    "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
     "computer.settingUp": "安裝中，需要幾分鐘。",
     "computer.failed": "安裝沒成功：{detail}",
@@ -93,6 +95,7 @@ export default {
     "computer.place.linux.direct.hint":
       "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序，不用安装。",
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
+    "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
     "computer.settingUp": "安装中，需要几分钟。",
     "computer.failed": "安装没成功：{detail}",
@@ -135,6 +138,8 @@ export default {
       "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。準備は不要です。",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
+    "computer.shared":
+      "同時に使えるのは一匹だけです。ほかのクリーチャーには、誰が使用中かが伝わります。",
     "computer.setUp": "準備する",
     "computer.settingUp": "準備中です。数分かかります。",
     "computer.failed": "準備できませんでした: {detail}",
@@ -178,6 +183,8 @@ export default {
     "computer.place.linux.direct.hint":
       "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다. 설치할 것이 없습니다.",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
+    "computer.shared":
+      "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
     "computer.setUp": "설치",
     "computer.settingUp": "설치하는 중입니다. 몇 분 걸립니다.",
     "computer.failed": "설치하지 못했습니다: {detail}",
@@ -221,6 +228,8 @@ export default {
     "computer.place.linux.direct.hint":
       "Ein unsichtbarer Bildschirm neben deinem, mit den Programmen dieses Computers. Nichts einzurichten.",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
+    "computer.shared":
+      "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
     "computer.setUp": "Einrichten",
     "computer.settingUp": "Wird eingerichtet; das dauert einige Minuten.",
     "computer.failed": "Das Einrichten hat nicht geklappt: {detail}",

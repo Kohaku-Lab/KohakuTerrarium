@@ -11,6 +11,7 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
     checkpointed_agents,
     clear_checkpoints,
@@ -507,6 +508,7 @@ def perform_fork(
             and not is_digest_key(k)
             and not is_checkpoint_key(k)
             and not k.endswith(":branch_view")
+            and not stays_when_forked(k)
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
         for agent in checkpointed_agents(_iter_keys(source.state)):
