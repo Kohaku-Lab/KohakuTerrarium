@@ -40,14 +40,20 @@ class NotNow(KTError):
 
 @dataclass(frozen=True)
 class ChatAccount:
-    """Who the token belongs to; ``owner_id`` is the first one who is heard."""
+    """Who the token belongs to; ``owner_id`` is the first one who is heard.
+
+    An app that does not tell the owner leaves ``owner_id`` empty: then the first one
+    who sends the bot KT's code is. ``pair_url`` is a link that does so, with
+    ``{code}`` in it.
+    """
 
     id: str
     name: str
-    owner_id: str
+    owner_id: str = ""
     owner_name: str = ""
     # Where the user adds the bot to a place; empty when that is not needed.
     invite_url: str = ""
+    pair_url: str = ""
     # What does not work yet, in whole sentences that say what to click.
     problems: tuple[str, ...] = ()
 
@@ -65,6 +71,7 @@ class ChatFile:
 class ChatMessage:
     """One message somebody wrote in a place."""
 
+    # Unique in its place.
     id: str
     place: str
     author_id: str
@@ -86,6 +93,14 @@ class ChatMessage:
 @dataclass(frozen=True)
 class Connected:
     """The connection is new: messages may have been missed before it."""
+
+
+@dataclass(frozen=True)
+class Moved:
+    """A place has got another id."""
+
+    place: str
+    to: str
 
 
 @dataclass(frozen=True)
@@ -118,6 +133,10 @@ class Outgoing:
     quiet: bool = False
 
 
+# What a connection tells.
+ChatEvent = ChatMessage | Connected | Moved | Typing
+
+
 class ChatApp(ABC):
     """One bot of one chat app, made from its token."""
 
@@ -128,6 +147,11 @@ class ChatApp(ABC):
     # How many files go with one message, and how many bytes they are together.
     files_limit: int = 10
     upload_limit: int = 25 * 1024 * 1024
+    # The longest text in one message with files; None is ``text_limit``.
+    caption_limit: int | None = None
+    # Whether ``receive`` is asked for the next event only when KT has stored the last
+    # one. For apps that keep a message until the bot confirms it.
+    confirms: bool = False
     # Whether a text may appear there that the user wrote in KT.
     shows_user: bool = True
     # What the user does to get a token, one sentence each; links in Markdown.
@@ -141,7 +165,7 @@ class ChatApp(ABC):
         """Whose token it is, and what is missing; raises :class:`ChatRefused`."""
 
     @abstractmethod
-    def receive(self) -> AsyncIterator[ChatMessage | Connected | Typing]:
+    def receive(self) -> AsyncIterator[ChatEvent]:
         """Connect and yield what is written; connects again by itself."""
 
     @abstractmethod
@@ -153,9 +177,13 @@ class ChatApp(ABC):
         :class:`MessageRefused` passes over this message alone.
         """
 
-    @abstractmethod
     async def history(self, place: str, after: str) -> list[ChatMessage]:
-        """Messages after the id ``after``, oldest first; empty: the newest ones."""
+        """Messages after the id ``after``, oldest first; empty: the newest ones.
+
+        Without it KT cannot look whether a message has arrived, and sends it again
+        when that is unclear.
+        """
+        return []
 
     async def describe(self, place: str) -> PlaceInfo:
         """The name of a place and who reads it."""
@@ -175,11 +203,13 @@ class ChatApp(ABC):
 __all__ = [
     "ChatAccount",
     "ChatApp",
+    "ChatEvent",
     "ChatFile",
     "ChatMessage",
     "ChatRefused",
     "Connected",
     "MessageRefused",
+    "Moved",
     "NotNow",
     "Outgoing",
     "PlaceInfo",

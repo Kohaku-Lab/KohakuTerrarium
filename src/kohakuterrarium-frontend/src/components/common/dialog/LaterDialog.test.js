@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
 import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
@@ -12,8 +12,9 @@ const settle = async () => {
 const dialog = () => document.querySelector(".el-dialog.mine")
 
 describe("LaterDialog", () => {
+  beforeAll(() => loadView(ElementDialog), 60_000)
+
   it("draws nothing until it opens, then what a dialog draws, and stays after closing", async () => {
-    await loadView(ElementDialog)
     const wrapper = mount(LaterDialog, {
       props: {
         modelValue: false,

@@ -1,5 +1,9 @@
 """``studio/chat/wire.py``: who is heard, and what is caught up."""
 
+import asyncio
+
+from kohakuterrarium.modules.chat_app import Connected
+from kohakuterrarium.studio.chat import door
 from kohakuterrarium.studio.chat.wire import Wire
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
@@ -163,3 +167,120 @@ async def test_two_creatures_with_one_bot(house, chat, tmp_path):
     await other.leave()
     assert len(chat.online) == 1
     assert isinstance(next(iter(house.door._wires.values())), Wire)
+
+
+async def test_who_sends_the_code_is_the_owner(house, chat):
+    chat.bot("token-2", "Opal", "")
+    link = await house.link("token-2")
+    pair = house.door.show()[0]["pair"]
+    assert pair["url"] == f"https://fake/start?code={pair['code']}"
+    house.write("dm", "eve", "hi")
+    house.write("dm", "eve", "x" + pair["code"][1:])
+    house.write("dm", "robot", pair["code"], automatic=True)
+    house.write("dm", "ann", pair["code"])
+    await until(lambda: "Opal: ✅ Connected to KohakuTerrarium." in chat.texts("dm"))
+    assert (link.owner_id, house.listener.heard) == ("ann", [])
+    house.write("dm", "eve", pair["code"])
+    house.write("dm", "ann", "hi")
+    assert (await _heard(house, 1)) == [("dm", ["hi"], False)]
+    house.finish()
+    await house.door.check_link(link.id)
+    assert (link.owner_id, house.door.show()[0]["pair"]) == ("ann", None)
+
+
+async def test_the_code_with_words_around_it(house, chat):
+    chat.bot("token-2", "Opal", "")
+    await house.link("token-2")
+    code = house.door.show()[0]["pair"]["code"]
+    house.write("#work", "ann", f"{code} good morning")
+    assert (await _heard(house, 1)) == [("#work", ["good morning"], False)]
+
+
+async def test_ids_count_in_every_place_for_themselves(house, chat):
+    await _linked(house, "dm", "#work")
+    for place in ("dm", "#work"):
+        chat._next_id = 500
+        house.write(place, "ann", f"in {place}")
+    heard = await _heard(house, 2)
+    assert sorted(texts for _, texts, _ in heard) == [["in #work"], ["in dm"]]
+
+
+async def test_a_place_that_gets_another_id(house, chat):
+    await _linked(house, "#work")
+    chat.move("#work", "#work-2")
+    house.write("#work-2", "ann", "still here")
+    assert (await _heard(house, 1)) == [("#work", ["still here"], False)]
+    house.finish()
+    (place,) = house.door.record.places
+    house.door.say("yes", source="1", to=[place.key])
+    await until(lambda: "Ruby: yes" in chat.texts("#work-2"))
+    await house.leave()
+    house.write("#work-2", "ann", "after the start")
+    await house.enter()
+    assert (await _heard(house, 2))[1][1] == ["after the start"]
+
+
+class Post(FakeChatApp):
+    """Keeps what is written until the bot has confirmed it, and has no history."""
+
+    confirms = True
+    letters, confirmed, slow = [], [], None
+
+    async def receive(self):
+        self.chat.online.append(self)
+        yield Connected()
+        while True:
+            for letter in [one for one in self.letters if one not in self.confirmed]:
+                yield letter
+                self.confirmed.append(letter)
+            await asyncio.sleep(0.01)
+
+    async def fetch(self, file):
+        await self.slow.wait()
+        return b""
+
+    async def history(self, place, after):
+        return []
+
+
+async def test_a_message_is_confirmed_when_it_is_stored(house, chat, monkeypatch):
+    monkeypatch.setattr(door, "chat_app_class", lambda name: Post)
+    for name, value in (("letters", []), ("confirmed", []), ("slow", asyncio.Event())):
+        monkeypatch.setattr(Post, name, value)
+    await house.link()
+    Post.letters.append(house.write("dm", "ann", "look", files={"a.txt": b""}))
+    await until(lambda: house.door.record.places)
+    await asyncio.sleep(0.05)
+    assert Post.confirmed == [], "its file is still on the way"
+    await house.leave()
+    assert Post.confirmed == []
+    Post.slow.set()
+    await house.enter()
+    assert (await _heard(house, 1)) == [("dm", ["look"], False)]
+    await until(lambda: Post.confirmed == Post.letters)
+    # KT dies after storing it, and before the app has heard so.
+    await house.leave()
+    Post.confirmed.clear()
+    await house.enter()
+    await until(lambda: Post.confirmed == Post.letters)
+    await asyncio.sleep(0.2)
+    texts = [texts for _, texts, _ in house.listener.heard]
+    assert texts == [["look"], ["look"]], "once more, as it had no answer"
+    assert len(house.door.record.heard) == 1
+
+
+async def test_who_leaves_a_shared_bot_holds_up_nobody(
+    house, chat, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(door, "chat_app_class", lambda name: Post)
+    for name, value in (("letters", []), ("confirmed", []), ("slow", asyncio.Event())):
+        monkeypatch.setattr(Post, name, value)
+    other = type(house)(tmp_path / "other", chat)
+    await other.enter()
+    await house.link()
+    await other.link()
+    Post.letters.append(house.write("dm", "ann", "look", files={"a.txt": b""}))
+    await until(lambda: other.door.record.places and house.door.record.places)
+    await other.leave()
+    Post.slow.set()
+    await until(lambda: Post.confirmed == Post.letters)
