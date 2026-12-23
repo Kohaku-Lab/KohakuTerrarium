@@ -19,8 +19,9 @@ import { moduleAPI } from "@/features/studio/api/api"
  *       warnings: [{ code, message }]
  *     }
  *
- * Save body mirrors the load shape — only `mode`, `form`,
- * `execute_body`, `raw_source` reach the backend.
+ * Form (with `execute_body`) and `raw_source` are two views of one draft. Leaving a
+ * view with edits asks the backend to carry them into the other one; when it
+ * cannot, the view stays and `refusal` says why. A save writes the view shown.
  */
 
 const DRAFT_PREFIX = "studio:draft:module:"
@@ -34,6 +35,15 @@ function equalDeep(a, b) {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** What the two views show, without the envelope around it. */
+function content(env) {
+  return {
+    form: env.form || {},
+    execute_body: env.execute_body || "",
+    raw_source: env.raw_source || "",
+  }
+}
+
 function draftKeyFor(kind, name) {
   return `${DRAFT_PREFIX}${kind}:${name}`
 }
@@ -44,27 +54,32 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(null)
-  const roundTripError = ref("")
+  const switching = ref(false)
+  const refusal = ref(null)
 
   const saved = ref(null)
   const draft = ref(null)
+  // The last content in which form and source said the same; null when the form
+  // cannot show the source.
+  let agreed = null
+
+  function agreeOn(env) {
+    agreed = env.mode === "raw" ? null : cloneJSON(content(env))
+  }
 
   // ---- derived ------------------------------------------------
 
   // The mode is only the view of the draft: changing it edits nothing.
   const dirty = computed(() => {
     if (!saved.value || !draft.value) return false
-    if (!equalDeep(saved.value.form, draft.value.form)) return true
-    if ((saved.value.execute_body || "") !== (draft.value.execute_body || "")) return true
-    if ((saved.value.raw_source || "") !== (draft.value.raw_source || "")) return true
-    return false
+    return !equalDeep(content(saved.value), content(draft.value))
   })
 
   const mode = computed(() => draft.value?.mode || "simple")
   const form = computed(() => draft.value?.form || {})
   const executeBody = computed(() => draft.value?.execute_body || "")
   const rawSource = computed(() => draft.value?.raw_source || "")
-  const warnings = computed(() => saved.value?.warnings || [])
+  const warnings = computed(() => draft.value?.warnings || [])
   const path = computed(() => saved.value?.path || "")
 
   // ---- local autosave -----------------------------------------
@@ -78,7 +93,8 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
       if (!draft.value || !kind.value || !name.value) return
       if (!dirty.value) return clearLocalDraft()
       try {
-        localStorage.setItem(draftKeyFor(kind.value, name.value), JSON.stringify(draft.value))
+        const kept = { ...draft.value, base: saved.value.raw_source }
+        localStorage.setItem(draftKeyFor(kind.value, name.value), JSON.stringify(kept))
       } catch {
         /* noop — storage full / private mode */
       }
@@ -108,9 +124,11 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     }
     if (!raw) return
     try {
-      const parsed = JSON.parse(raw)
-      if (!parsed || typeof parsed !== "object") return
-      if (equalDeep(parsed, saved.value)) {
+      const { base, ...parsed } = JSON.parse(raw)
+      // Source that was not edited is the file as it is now.
+      const untouched = base === undefined ? parsed.mode === "simple" : parsed.raw_source === base
+      if (untouched) parsed.raw_source = saved.value.raw_source
+      if (equalDeep(content(parsed), content(saved.value))) {
         clearLocalDraft()
         return
       }
@@ -128,11 +146,12 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     name.value = moduleName
     loading.value = true
     error.value = null
-    roundTripError.value = ""
+    refusal.value = null
     try {
       const data = await moduleAPI.load(moduleKind, moduleName)
       saved.value = data
       draft.value = cloneJSON(data)
+      agreeOn(data)
       restoreLocalDraft()
     } catch (e) {
       error.value = e
@@ -153,13 +172,50 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     kind.value = ""
     name.value = ""
     error.value = null
-    roundTripError.value = ""
+    refusal.value = null
+    agreed = null
   }
 
-  function setMode(next) {
-    if (!draft.value) return
+  function edited() {
+    refusal.value = null
+    schedulePersist()
+  }
+
+  /** Whether the view shown has edits that the other one lacks. */
+  function ahead() {
+    if (!agreed) return true
+    const now = content(draft.value)
+    if (draft.value.mode === "raw") return now.raw_source !== agreed.raw_source
+    return !equalDeep([now.form, now.execute_body], [agreed.form, agreed.execute_body])
+  }
+
+  /** Show the other view, with the edits of this one. */
+  async function setMode(next) {
     if (next !== "simple" && next !== "raw") return
-    draft.value.mode = next
+    if (!draft.value || switching.value || next === draft.value.mode) return
+    refusal.value = null
+    const of = draft.value
+    if (ahead()) {
+      switching.value = true
+      try {
+        let sent, view
+        do {
+          sent = cloneJSON(content(of))
+          view = await moduleAPI.view(kind.value, name.value, { mode: of.mode, ...sent })
+          if (draft.value !== of) return
+        } while (!equalDeep(sent, content(of)))
+        of.warnings = view.warnings
+        if (next === "raw") of.raw_source = view.raw_source
+        else Object.assign(of, { form: view.form, execute_body: view.execute_body })
+        agreed = cloneJSON(content(of))
+      } catch (e) {
+        if (draft.value === of) refusal.value = e
+        return
+      } finally {
+        switching.value = false
+      }
+    }
+    of.mode = next
     schedulePersist()
   }
 
@@ -207,19 +263,19 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     } else {
       obj[leaf] = value
     }
-    schedulePersist()
+    edited()
   }
 
   function setExecuteBody(body) {
     if (!draft.value) return
     draft.value.execute_body = body ?? ""
-    schedulePersist()
+    edited()
   }
 
   function setRawSource(source) {
     if (!draft.value) return
     draft.value.raw_source = source ?? ""
-    schedulePersist()
+    edited()
   }
 
   async function save() {
@@ -227,33 +283,34 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
       return { ok: false }
     }
     saving.value = true
-    error.value = null
-    roundTripError.value = ""
+    refusal.value = null
+    const [of, k, n] = [draft.value, kind.value, name.value]
+    const { mode: view } = of
+    const sent = cloneJSON(content(of))
+    // The form goes into the source as edited here, else into the file as it is now.
+    const changed = view === "raw" || sent.raw_source !== saved.value?.raw_source
     try {
-      const body = {
-        mode: draft.value.mode,
-        form: draft.value.form || {},
-        execute_body: draft.value.execute_body || "",
-        raw_source: draft.value.raw_source || "",
-      }
-      const fresh = await moduleAPI.save(kind.value, name.value, body)
+      const fresh = await moduleAPI.save(k, n, {
+        mode: view,
+        ...sent,
+        raw_source: changed ? sent.raw_source : "",
+      })
+      if (kind.value !== k || name.value !== n) return { ok: true }
+      const { mode: shown, form: f, execute_body, raw_source } = draft.value
+      const typed = !equalDeep(sent, content(draft.value))
       saved.value = fresh
-      draft.value = cloneJSON(fresh)
-      clearLocalDraft()
+      agreeOn(fresh)
+      draft.value = { ...cloneJSON(fresh), mode: fresh.mode === "raw" ? "raw" : shown }
+      if (typed) {
+        // Edited during the save: those edits stay, unsaved.
+        Object.assign(draft.value, shown === "raw" ? { raw_source } : { form: f, execute_body })
+        schedulePersist()
+      } else {
+        clearLocalDraft()
+      }
       return { ok: true }
     } catch (e) {
-      if (e?.code === "roundtrip_failed") {
-        roundTripError.value = e.message || "round-trip failed"
-        if (draft.value) {
-          draft.value.mode = "raw"
-          if (!draft.value.raw_source && saved.value?.raw_source) {
-            draft.value.raw_source = saved.value.raw_source
-          }
-          schedulePersist()
-        }
-        return { ok: false, roundTrip: true }
-      }
-      error.value = e
+      if (draft.value === of) refusal.value = e
       return { ok: false, error: e }
     } finally {
       saving.value = false
@@ -263,12 +320,9 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
   function discard() {
     if (!saved.value) return
     draft.value = cloneJSON(saved.value)
+    agreeOn(saved.value)
     clearLocalDraft()
-    roundTripError.value = ""
-  }
-
-  function clearRoundTripError() {
-    roundTripError.value = ""
+    refusal.value = null
   }
 
   return {
@@ -278,7 +332,8 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     loading,
     saving,
     error,
-    roundTripError,
+    switching,
+    refusal,
     saved,
     draft,
     // derived
@@ -298,6 +353,5 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     setRawSource,
     save,
     discard,
-    clearRoundTripError,
   }
 })
