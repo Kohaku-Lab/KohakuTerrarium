@@ -72,8 +72,7 @@ Without `x` and `y` a click or scroll happens where the pointer is.
 ### Scripts
 
 `run` works beside the screen, in the home folder. A program with a window needs
-`&` at its end, or the step waits for it: `krita >/dev/null 2>&1 &`. On a
-Linux desktop `sudo apt-get install` works, and the project folder is `/work`.
+`&` at its end, or the step waits for it: `krita >/dev/null 2>&1 &`.
 
 ### What the user does
 

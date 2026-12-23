@@ -51,7 +51,10 @@ def shown(plugin) -> tuple:
 async def test_choosing_a_place_turns_it_on_for_a_running_creature(plugin):
     assert shown(plugin) == (TOOL_NAMES, None, False)
     save_settings({"places": ["desk.one"]})
-    assert shown(plugin) == (frozenset(), PROMPT, True)
+    hidden, prompt, service = shown(plugin)
+    assert (hidden, service) == (frozenset(), True)
+    assert prompt.startswith(PROMPT)
+    assert prompt.endswith("- `desk.one`: a desktop made of values")
     save_settings({"places": []})
     assert shown(plugin) == (TOOL_NAMES, None, False)
 

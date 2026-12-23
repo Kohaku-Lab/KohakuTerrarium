@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
+from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.errors import (
     ComputerError,
     PlaceUnavailableError,
@@ -189,6 +190,7 @@ class ComputerSession:
         async with self._opening:
             if self._screen is None:
                 await self._ready()
+                note_used(self.place.id)
                 self._screen = await self.place.open(self.desk)
             return self._screen
 

@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 
 from kohakuterrarium.computer.errors import ScreenLostError
 from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
     READY,
     Desk,
     DeskInfo,
@@ -108,7 +109,9 @@ class FakeScreen:
 class FakePlace:
     def __init__(self, id: str = "fake.desk", shared: bool = False) -> None:
         self.id = id
-        self.features = Features(steps=frozenset(KINDS), shared=shared)
+        self.features = Features(
+            steps=frozenset(KINDS), shared=shared, about="a desktop made of values"
+        )
         self.status = PlaceState(READY)
         self.desktops: dict[str, FakeDesktop] = {}
         self.asked: dict[str, Desk] = {}
@@ -139,6 +142,12 @@ class FakePlace:
         self.running.discard(desk_id)
         self.desktops.pop(desk_id, None)
         self.asked.pop(desk_id, None)
+
+    async def clear(self) -> None:
+        self.desktops.clear()
+        self.asked.clear()
+        self.running.clear()
+        self.status = PlaceState(CAN_SET_UP, "system_missing")
 
     async def desks(self, sizes: bool = True) -> list[DeskInfo]:
         return [

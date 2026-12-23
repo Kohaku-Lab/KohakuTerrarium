@@ -31,6 +31,7 @@ export async function deleteSession(t, name) {
 
 function outcome(t, done) {
   const said = [t(done?.artifacts === "kept" ? "sessionDelete.deletedKept" : "sessions.deleted")]
+  if (done?.desks_left) said[0] = t("sessionDelete.desksLeft")
   if (done?.node_waits) said.push(t("sessionDelete.machineWaits", { machine: done.node }))
   return said.join(" · ")
 }

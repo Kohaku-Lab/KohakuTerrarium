@@ -115,6 +115,7 @@ from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
 from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
+from kohakuterrarium.api.routes.identity import computer as identity_computer
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
 from kohakuterrarium.api.routes.identity import llm as identity_llm
 from kohakuterrarium.api.routes.identity import mcp as identity_mcp
@@ -723,6 +724,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         identity_session_summary.router, prefix="/api/settings", tags=["identity"]
     )
     app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(
+        identity_computer.router, prefix="/api/settings", tags=["identity"]
+    )
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )

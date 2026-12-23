@@ -106,6 +106,9 @@ class WslPlace:
         return PlaceState(CAN_SET_UP, "system_missing", work.fault, SYSTEM_MB)
 
     async def set_up(self, report: Report) -> None:
+        await self.distribution.set_up.run(self._set_up, report)
+
+    async def _set_up(self, report: Report) -> None:
         if await self.distribution.ready():
             return
         if not await _wsl_works():

@@ -59,10 +59,7 @@ class Distribution:
         return done == packages_version() and await self.exists()
 
     async def make(self, report: Report) -> None:
-        """Install the system and its programs, or wait for that; it survives the caller."""
-        await self.set_up.run(self._make, report)
-
-    async def _make(self, report: Report) -> None:
+        """Install the system and its programs."""
         if not await self.exists():
             report("getting Debian")
             self.folder.mkdir(parents=True, exist_ok=True)

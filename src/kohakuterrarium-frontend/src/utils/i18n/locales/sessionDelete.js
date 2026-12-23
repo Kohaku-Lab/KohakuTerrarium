@@ -2,6 +2,11 @@
 export default {
   en: {
     "sessionDelete.files": "Also delete its pictures, videos and other files ({n}, {size})",
+    "sessionDelete.filesAndDesks":
+      "Also delete its pictures, videos and other files ({n}, {size}) and its creatures' desktops ({desks})",
+    "sessionDelete.desks": "Also delete its creatures' desktops ({n})",
+    "sessionDelete.desksLeft":
+      "Session deleted; a desktop could not be deleted and stays in the settings",
     "sessionDelete.filesStay": "Otherwise they stay on the disk.",
     "sessionDelete.shared":
       "Another session may show its pictures and videos, so these files stay on the disk.",
@@ -13,6 +18,10 @@ export default {
   },
   "zh-TW": {
     "sessionDelete.files": "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}）",
+    "sessionDelete.filesAndDesks":
+      "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}），以及其中 creature 的桌面（{desks} 個）",
+    "sessionDelete.desks": "一併刪除其中 creature 的桌面（{n} 個）",
+    "sessionDelete.desksLeft": "工作階段已刪除，但有桌面沒刪掉，仍列在設定裡",
     "sessionDelete.filesStay": "不勾選的話，它們會留在磁碟上。",
     "sessionDelete.shared": "其他工作階段可能還會顯示它的圖片與影片，因此這些檔案會留在磁碟上。",
     "sessionDelete.pearls": "它的珍珠會跟著工作階段一起刪除。分叉出去的工作階段保有自己的珍珠。",
@@ -23,6 +32,10 @@ export default {
   },
   "zh-CN": {
     "sessionDelete.files": "同时删除它的图片、视频和其他文件（{n} 个，{size}）",
+    "sessionDelete.filesAndDesks":
+      "同时删除它的图片、视频和其他文件（{n} 个，{size}），以及其中 creature 的桌面（{desks} 个）",
+    "sessionDelete.desks": "同时删除其中 creature 的桌面（{n} 个）",
+    "sessionDelete.desksLeft": "会话已删除，但有桌面没删掉，仍列在设置里",
     "sessionDelete.filesStay": "不勾选的话，它们会留在磁盘上。",
     "sessionDelete.shared": "其他会话可能还会显示它的图片和视频，因此这些文件会留在磁盘上。",
     "sessionDelete.pearls": "它的珍珠会跟着会话一起删除。分叉出去的会话保有自己的珍珠。",
@@ -33,6 +46,11 @@ export default {
   },
   ja: {
     "sessionDelete.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
+    "sessionDelete.filesAndDesks":
+      "画像、動画、その他のファイルも削除する（{n} 件、{size}）、creature のデスクトップ（{desks} 件）も",
+    "sessionDelete.desks": "creature のデスクトップも削除する（{n} 件）",
+    "sessionDelete.desksLeft":
+      "セッションを削除しました。削除できなかったデスクトップは設定に残っています",
     "sessionDelete.filesStay": "選ばない場合、ディスクに残ります。",
     "sessionDelete.shared":
       "ほかのセッションが画像や動画を表示する可能性があるため、これらのファイルはディスクに残ります。",
@@ -46,6 +64,11 @@ export default {
   },
   ko: {
     "sessionDelete.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
+    "sessionDelete.filesAndDesks":
+      "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size}), creature의 데스크톱({desks}개) 포함",
+    "sessionDelete.desks": "creature의 데스크톱도 삭제 ({n}개)",
+    "sessionDelete.desksLeft":
+      "세션이 삭제되었습니다. 삭제하지 못한 데스크톱은 설정에 남아 있습니다",
     "sessionDelete.filesStay": "선택하지 않으면 디스크에 남습니다.",
     "sessionDelete.shared":
       "다른 세션이 이 이미지와 동영상을 표시할 수 있으므로 파일은 디스크에 남습니다.",
@@ -59,6 +82,11 @@ export default {
   },
   de: {
     "sessionDelete.files": "Auch Bilder, Videos und andere Dateien löschen ({n}, {size})",
+    "sessionDelete.filesAndDesks":
+      "Auch Bilder, Videos und andere Dateien löschen ({n}, {size}) sowie die Desktops der Creatures ({desks})",
+    "sessionDelete.desks": "Auch die Desktops der Creatures löschen ({n})",
+    "sessionDelete.desksLeft":
+      "Sitzung gelöscht; ein Desktop konnte nicht gelöscht werden und steht noch in den Einstellungen",
     "sessionDelete.filesStay": "Sonst bleiben sie auf der Festplatte.",
     "sessionDelete.shared":
       "Eine andere Sitzung zeigt die Bilder und Videos vielleicht noch, daher bleiben diese Dateien auf der Festplatte.",

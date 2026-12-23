@@ -1,10 +1,10 @@
 """The ``/computer`` user command: the desktops that are kept, and starting over."""
 
-import asyncio
 from typing import Any
 
+from kohakuterrarium.computer.desks import kept_desks
 from kohakuterrarium.computer.errors import ComputerError
-from kohakuterrarium.computer.places.protocol import DeskInfo, Place
+from kohakuterrarium.computer.places.protocol import DeskInfo
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
@@ -67,18 +67,6 @@ class ComputerCommand(BaseUserCommand):
                 await places[desk.place].remove(desk_id)
                 return UserCommandResult(output=f"{desk_id} is deleted.")
         return UserCommandResult(error=f"There is no desktop {desk_id!r}.")
-
-
-async def kept_desks(places: Any, sizes: bool = True) -> list[DeskInfo]:
-    """The desks of every place that can be asked now."""
-
-    async def ask(place: Place) -> list[DeskInfo]:
-        try:
-            return await place.desks(sizes=sizes)
-        except ComputerError:
-            return []
-
-    return [desk for some in await asyncio.gather(*map(ask, places)) for desk in some]
 
 
 def _megabytes(desk: DeskInfo) -> str:

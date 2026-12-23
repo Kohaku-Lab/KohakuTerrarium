@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
@@ -27,7 +28,7 @@ async def delete_saved(
 ) -> dict[str, Any]:
     """Delete the files of sessions, a running one after it was stopped.
 
-    ``artifacts`` includes their pictures, videos and other files.
+    ``artifacts`` includes their pictures, videos, other files and desktops.
     """
     engine = service.engine
     files: set[Path] = set()
@@ -37,12 +38,15 @@ async def delete_saved(
         if has_session(engine, session_id):
             await stop_session(service, session_id=session_id, end_conversation=True)
     files |= await asyncio.to_thread(_files_of, engine, session_ids)
+    if artifacts:
+        await delete_desks_of(session_ids)
     return {"files": await asyncio.to_thread(_delete, files, artifacts)}
 
 
 @node_op("sessions.saved_files")
 async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, int]:
-    """How many pictures, videos and other files sessions have here, and their size."""
+    """How many pictures, videos and other files sessions have here, their size, and
+    how many desktops."""
 
     def count() -> dict[str, int]:
         paths = _files_of(service.engine, session_ids)
@@ -52,7 +56,10 @@ async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, 
             "bytes": sum(size for _count, size in counts),
         }
 
-    return await asyncio.to_thread(count)
+    counts, desks = await asyncio.gather(
+        asyncio.to_thread(count), desks_of(session_ids)
+    )
+    return counts | {"desks": len(desks)}
 
 
 def _files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:

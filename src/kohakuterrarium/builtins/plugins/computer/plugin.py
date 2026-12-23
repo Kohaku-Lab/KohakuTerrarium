@@ -131,7 +131,12 @@ class ComputerPlugin(BasePlugin):
         return {COMPUTER_SERVICE: self} if self.places() else {}
 
     def get_prompt_content(self, context: PluginContext) -> str | None:
-        return PROMPT if self.places() else None
+        places = self.places()
+        if not places:
+            return None
+        known = self.known()
+        kinds = (f"- `{place}`: {known[place].features.about}" for place in places)
+        return "\n".join((PROMPT, "", *kinds))
 
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
         """A new answer of the model starts: lists it writes know of earlier stops."""

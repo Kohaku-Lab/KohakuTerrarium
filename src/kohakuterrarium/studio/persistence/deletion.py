@@ -51,11 +51,13 @@ class Deletion:
     """What was deleted, and the copy on another machine that still has to go.
 
     ``artifacts`` is ``none`` without such files, else ``deleted`` or ``kept``.
+    ``desks_left`` counts the desktops that should have gone and did not.
     """
 
     files: tuple[Path, ...]
     artifacts: str
     worker: WorkerCopy | None
+    desks_left: int = 0
 
 
 def describe_deletion(
@@ -80,6 +82,12 @@ def describe_deletion(
         "node": copy.node if copy else "",
         "session_ids": list(copy.session_ids) if copy else [],
     }
+
+
+def session_ids(targets: Collection[Path]) -> set[str]:
+    """The ids that the sessions in these files gave themselves."""
+    metas = (read_session_meta(path, keys=("session_id",)) for path in targets)
+    return {str(one) for meta in metas if (one := meta.get("session_id"))}
 
 
 def _pages(folder: Path) -> int:
@@ -175,6 +183,7 @@ __all__ = [
     "copy_deleted",
     "delete_saved",
     "describe_deletion",
+    "session_ids",
     "waiting_copies",
     "worker_copy",
 ]
