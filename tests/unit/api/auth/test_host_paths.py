@@ -200,6 +200,12 @@ class TestHostPaths:
             {"overrides": {ben: "x"}},
             {"content": [{"image_url": {"url": host.ben.as_uri()}}]},
             {"path": "@x/../host/config long name/users/2"},
+            {"name": "x/../host/config long name/users/2/new"},
+            {"path": "~nobody/../host/config long name/users/2"},
+            {"path": "~/../host/config long name/users/2"},
+            {"path": "file:/../host/config long name/users/2"},
+            {"path": "data:/../host/config long name/users/2"},
+            {"path": "x/../" * 7000 + "host/config long name/users/2"},
         ):
             assert paths.names_refused_path(body), body
         for body in (
@@ -213,6 +219,27 @@ class TestHostPaths:
         assert paths.names_refused_path({"config_path": "sessions"})
         assert not paths.names_refused_path({"name": "sessions", "path": "missing"})
         assert paths.names_refused_path({"base": "../2"}, base=host.root / "users/1")
+
+    def test_a_link_before_dots_counts_as_followed_and_as_text(self, host):
+        paths = HostPaths(ANN)
+        inside = Path(_symlink(host.root / "users" / "1" / "sessions"))
+        followed = f"{inside}/../../2"
+        as_text = f"{inside}/../config long name/users/2"
+        for spelled in (as_text, as_text.removeprefix(f"{host.outside}{os.sep}")):
+            assert paths.refuses(spelled), spelled
+            assert paths.names_refused_path({"path": spelled}), spelled
+        if not WINDOWS:
+            assert paths.refuses(followed)
+            assert paths.names_refused_path({"path": followed})
+
+    @pytest.mark.skipif(WINDOWS, reason="a share or a separator on Windows")
+    def test_slashes_on_posix(self, host):
+        paths = HostPaths(ANN)
+        for spelled in (f"/{host.ben}", str(host.ben).replace("/", "///")):
+            assert paths.refuses(spelled), spelled
+            assert paths.names_refused_path({"path": spelled}), spelled
+        # A backslash is an ordinary character of a name.
+        assert not paths.names_refused_path({"path": str(host.ben).replace("/", "\\")})
 
     def test_urls(self, host):
         paths = HostPaths(ANN)

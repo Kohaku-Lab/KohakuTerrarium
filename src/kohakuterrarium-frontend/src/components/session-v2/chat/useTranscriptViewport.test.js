@@ -153,6 +153,38 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
     expect(el.scrollTop).toBe(1900)
     s.wrapper.unmount()
   })
+
+  it("lets a finger that drags up slowly go, and follows again once back near the end", async () => {
+    const s = setup()
+    const el = fakeViewport()
+    let top = 0
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set: (value) => (top = Math.min(value, el.scrollHeight - el.clientHeight)),
+    })
+    s.viewport.handlers.onViewportReady(el)
+    const more = async (id) => {
+      s.chat.messagesByTab.lead.push({ id, role: "assistant", content: "more" })
+      el.scrollHeight += 40
+      for (let i = 0; i < 5; i += 1) await settle()
+    }
+    await more(2)
+    for (let i = 0; i < 24; i += 1) await settle()
+    expect(el.scrollTop).toBe(1640)
+
+    el.scrollTop = 1630
+    s.viewport.handlers.onScroll()
+    await settle()
+    await more(3)
+    expect(el.scrollTop).toBe(1630)
+
+    el.scrollTop = 1660
+    s.viewport.handlers.onScroll()
+    await settle()
+    await more(4)
+    expect(el.scrollTop).toBe(1720)
+    s.wrapper.unmount()
+  })
 })
 
 describe("useTranscriptViewport and rows that grow once in view", () => {
@@ -469,7 +501,7 @@ describe("useTranscriptViewport and content that loads late", () => {
 })
 
 describe("useTranscriptViewport width changes", () => {
-  function watchedViewport(rect) {
+  function watchedViewport(rect, { height: firstHeight = 400, content = 2000 } = {}) {
     const observed = []
     vi.stubGlobal(
       "ResizeObserver",
@@ -487,9 +519,9 @@ describe("useTranscriptViewport width changes", () => {
     const paragraph = document.createElement("p")
     el.appendChild(paragraph)
     let width = 800
-    let height = 400
+    let height = firstHeight
     Object.defineProperty(el, "clientWidth", { get: () => width })
-    Object.defineProperty(el, "scrollHeight", { value: 2000, configurable: true })
+    Object.defineProperty(el, "scrollHeight", { value: content, configurable: true })
     Object.defineProperty(el, "clientHeight", { get: () => height })
     el.getBoundingClientRect = () => ({ top: 100, bottom: 500, height: 400 })
     paragraph.getBoundingClientRect = () => ({
@@ -500,6 +532,8 @@ describe("useTranscriptViewport width changes", () => {
     document.body.appendChild(el)
     return {
       el,
+      /** A height the observers have not heard of yet. */
+      setHeight: (next) => (height = next),
       resize: (next, nextHeight = height) => {
         // The content is resized only by a new width.
         const reflows = next !== width
@@ -567,6 +601,30 @@ describe("useTranscriptViewport width changes", () => {
     expect(el.scrollTop).toBe(900)
     s.wrapper.unmount()
   })
+
+  it.each([["before"], ["after"]])(
+    "stays at the end when a closing keyboard makes the view taller and an approval lower again, its scroll event %s the resize",
+    async (order) => {
+      const s = setup()
+      const { el, resize, setHeight } = watchedViewport(
+        { top: 0, height: 100 },
+        { height: 214, content: 346 },
+      )
+      s.viewport.handlers.onViewportReady(el)
+      for (let i = 0; i < 24; i += 1) await settle()
+      expect(s.viewport.isNearBottom.value).toBe(true)
+      // Everything fitted for a moment, so the browser put the offset to 0.
+      el.scrollTop = 0
+      if (order === "after") resize(800, 259)
+      else setHeight(259)
+      s.viewport.handlers.onScroll()
+      if (order === "before") resize(800, 259)
+      for (let i = 0; i < 6; i += 1) await settle()
+      expect(el.scrollTop).toBe(346)
+      expect(s.viewport.isHistoryMode.value).toBe(false)
+      s.wrapper.unmount()
+    },
+  )
 
   it("ignores a resize that leaves the width as it was", async () => {
     const s = setup()

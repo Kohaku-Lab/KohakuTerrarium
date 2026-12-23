@@ -1,4 +1,4 @@
-"""Spawn a creature from a recipe when the focused creature is privileged."""
+"""Spawn a creature into the focused creature's graph when that one is privileged."""
 
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
@@ -15,6 +15,7 @@ class SpawnCommand(BaseUserCommand):
     aliases = []
     description = "Spawn a new creature from a recipe (privileged focus only)"
     layer = CommandLayer.AGENT
+    needs_engine = True
 
     async def _execute(
         self, args: str, context: UserCommandContext
@@ -35,7 +36,7 @@ class SpawnCommand(BaseUserCommand):
                 error="/spawn requires a privileged focused creature"
             )
         try:
-            spawned = await engine.add_creature(recipe, io="none")
+            spawned = await engine.add_creature(recipe, graph=focus.graph_id, io="none")
         except Exception as e:  # pragma: no cover
             return UserCommandResult(error=f"spawn failed: {e}")
         name = getattr(spawned, "name", recipe)

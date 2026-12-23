@@ -12,7 +12,7 @@ import os
 import sys
 from typing import Literal
 
-from kohakuterrarium.cli.run import _resolve_session
+from kohakuterrarium.cli.run import _resolve_session, _session_dir
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
@@ -31,7 +31,7 @@ from kohakuterrarium.utils.logging import (
 )
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
-    resume_command,
+    resume_note,
     take_next_session,
 )
 
@@ -113,8 +113,7 @@ def resume_cli(
     if result is None:
         return 0
     if result == 0 and path.exists():
-        print("\nSession saved. To resume:")
-        print(f"  {resume_command(io_mode)} {path.stem}")
+        print(f"\n{resume_note(io_mode, path, _session_dir(), _title(path))}")
     # ktui's /resume picked another session: resume it now, in the same surface
     following = take_next_session()
     if following:
@@ -128,6 +127,13 @@ def resume_cli(
             missing_images=missing_images,
         )
     return result
+
+
+def _title(path) -> str:
+    try:
+        return str(read_session_meta(path, keys=("name",)).get("name") or "")
+    except Exception:
+        return ""
 
 
 def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal[False]:

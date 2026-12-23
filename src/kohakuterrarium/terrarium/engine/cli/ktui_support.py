@@ -1,19 +1,29 @@
 """Whether the installed kohakutui can run ktui, checked before anything imports ktui.
 
-kohakutui comes with the ``ktui`` extra (``kohakutui>=0.2.0``), the release trees and the
-one-line installers; plain ``pip install kohakuterrarium`` leaves it out, so KT runs without
-it. The check looks for the features ktui uses rather than a version, so a source checkout that
-still reports an older version passes, and kohakutui 0.1.0 from PyPI does not.
+kohakutui comes with the ``ktui`` extra, the release trees and the one-line installers;
+plain ``pip install kohakuterrarium`` leaves it out, so KT runs without it. The check looks
+for the features ktui uses rather than a version, so any source checkout that has them passes.
 """
 
 import importlib
+from operator import attrgetter
+from pathlib import Path
+from types import ModuleType
 
-# what ktui needs beyond kohakutui 0.1.0: form controls, layout, bar, diff and image widgets
-REQUIRED = ("Field", "Columns", "Tabs", "Bars", "Diff", "Image")
+# what ktui needs that came with kohakutui 0.3.0
+REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url")
 INSTALL = (
-    'ktui needs kohakutui 0.2 or newer: pip install "kohakuterrarium[ktui]" (or KohakuTUI '
-    "from source: pip install -e <path to KohakuTUI>)."
+    'ktui needs kohakutui 0.3.0 or newer: pip install -U "kohakuterrarium[ktui]", or '
+    "KohakuTUI from source: pip install -e <path to KohakuTUI>."
 )
+
+
+def _has(module: ModuleType, name: str) -> bool:
+    try:
+        attrgetter(name)(module)
+    except AttributeError:
+        return False
+    return True
 
 
 def ktui_unavailable() -> str | None:
@@ -22,10 +32,7 @@ def ktui_unavailable() -> str | None:
         module = importlib.import_module("kohakutui")
     except ImportError:
         return f"--mode ktui: kohakutui is not installed. {INSTALL}"
-    missing = [name for name in REQUIRED if not hasattr(module, name)]
-    text = getattr(module, "Text", None)
-    if "link" not in getattr(text, "__dataclass_fields__", {}):
-        missing.append("Text.link")
+    missing = [name for name in REQUIRED if not _has(module, name)]
     if missing:
         version = getattr(module, "__version__", "?")
         return (
@@ -38,6 +45,16 @@ def ktui_unavailable() -> str | None:
 def resume_command(io_mode: str | None) -> str:
     """The command that resumes a session in the surface it ran in (ktui: ``kt-ui``)."""
     return "kt-ui resume" if io_mode == "ktui" else "kt resume"
+
+
+def resume_note(io_mode: str | None, path: Path, root: Path, title: str = "") -> str:
+    """What is said about a saved session on the way out: its title and the command that
+    resumes it, by name when it is in the session folder ``root``, else by path."""
+    session = path.stem if path.parent.resolve() == root.resolve() else str(path)
+    if any(c.isspace() for c in session):
+        session = f'"{session}"'
+    named = f' "{title}"' if title else ""
+    return f"Session{named} saved. To resume:\n  {resume_command(io_mode)} {session}"
 
 
 # ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
@@ -63,6 +80,7 @@ def take_next_session() -> str | None:
 __all__ = [
     "RENDERER_ENV",
     "resume_command",
+    "resume_note",
     "ktui_unavailable",
     "request_session",
     "take_next_session",

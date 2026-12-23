@@ -79,6 +79,7 @@ async def list_channels(
             "type": "broadcast",
             "description": c.description,
             "scope": "shared",
+            "direct": c.direct,
         }
         for c in channels
     ]

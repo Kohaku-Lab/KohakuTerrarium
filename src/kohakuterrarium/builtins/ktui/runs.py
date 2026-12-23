@@ -60,6 +60,10 @@ class ToolRuns:
             del self._batches[batch_id]
             node.seal()
 
+    def open_ids(self) -> set[int]:
+        """The batch cells that still change."""
+        return set(self._batches)
+
     def seal_all(self) -> None:
         """Seals every batch now (the view is left or the turn interrupted)."""
         self._open = None

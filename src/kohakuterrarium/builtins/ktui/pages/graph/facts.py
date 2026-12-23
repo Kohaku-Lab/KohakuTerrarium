@@ -1,0 +1,202 @@
+"""What the Graph page says in words: the row and the column it is on, the session's totals
+and the last messages on the channels."""
+
+import time
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+import kohakuterrarium.builtins.ktui.frame.data as data
+from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
+from kohakuterrarium.builtins.ktui.pages.graph.picture import state
+from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
+from kohakuterrarium.builtins.ktui.pages.sections import Section
+from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+EMPTY = "—"
+NOBODY = "nobody"
+LATEST = 5
+Rows = list[tuple[str, Any]]
+
+
+def sentence(team: Team, at: Spot) -> str:
+    """How the row and the column of ``at`` belong together; empty on a name."""
+    who = team.names.get(at.column or "")
+    if at.direct is not None:
+        return _reach(team, at.direct, at.column)
+    if who is None or at.channel is None:
+        return ""
+    sends, listens = (team.does(at.column, d, at.channel) for d in (SEND, LISTEN))
+    if sends and listens:
+        return f"{who} sends to and listens to #{at.channel}."
+    if sends:
+        return f"{who} sends to #{at.channel} and does not listen."
+    if listens:
+        return f"{who} listens to #{at.channel} and cannot send."
+    return f"{who} is not on #{at.channel}."
+
+
+def _reach(team: Team, cid: str, other: str | None) -> str:
+    name, to = team.names.get(cid, cid), team.reach.get(cid, ())
+    if other is not None and other != cid:
+        if other in to:
+            whom = team.names[other]
+            return f"{name} can message {whom} directly, and {whom} can answer."
+        return f"{name} cannot message {team.names.get(other, other)} directly."
+    if len(to) == len(team.names) - 1:
+        return f"{name} can message everyone here without a channel."
+    return (
+        f"{name} can message without a channel: {_list([team.names[c] for c in to])}."
+    )
+
+
+def about(shell: "KtuiShell", team: Team, at: Spot) -> list[Section]:
+    """The channel, then the creature."""
+    out: list[Section] = []
+    if at.channel is not None:
+        rows = channel_rows(team, at.channel)
+        out.append((f"# {at.channel}", rows))
+    cid = at.column or at.direct
+    entry = shell.entries.get(cid or "")
+    if entry is None:
+        return out
+    out.append((entry.view.name, _creature(shell, team, cid)))
+    pad = getattr(entry.agent, "scratchpad", None)
+    kept = pad.to_dict() if pad is not None else {}
+    if kept:
+        rows = [(key, one_line(str(value), 200)) for key, value in kept.items()]
+        out.append(("Scratchpad", rows))
+    return out
+
+
+def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
+    """:func:`about` in a few lines."""
+    lines = []
+    if at.channel is not None:
+        rows = channel_rows(team, at.channel)
+        lines.append(f"#{at.channel}  " + "  ·  ".join(f"{k}: {v}" for k, v in rows))
+    entry = shell.entries.get(at.column or at.direct or "")
+    if entry is not None:
+        usage, pct = entry.view.usage, entry.view.usage.context_pct()
+        parts = [entry.view.name, state(shell, entry)[2], _model(usage.model)[0]]
+        parts += [f"context {pct}%"] if pct is not None else []
+        parts.append(f"{tokens(usage.tokens_in + usage.tokens_out)} tokens")
+        lines.append(" · ".join(parts))
+        if at.row is None:
+            wired = _wired(team, at.column)
+            lines.append("  ·  ".join(f"{k}: {v}" for k, v in wired))
+    return lines
+
+
+def channel_rows(team: Team, name: str) -> Rows:
+    rows = [("for", team.channels[name])] if team.channels.get(name) else []
+    return rows + [
+        ("sends", _list(team.on(name, SEND))),
+        ("listens", _list(team.on(name, LISTEN))),
+    ]
+
+
+def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
+    entry = shell.entries[cid]
+    usage = entry.view.usage
+    pct = usage.context_pct()
+    model, provider = _model(usage.model)
+    cost = estimate(usage.model, usage.tokens_in, usage.cached, usage.tokens_out)
+    rows = [
+        ("state", state(shell, entry)[2]),
+        ("model", model),
+        ("provider", provider),
+        (
+            "context",
+            f"{pct}% of {tokens(usage.max_context)}" if pct is not None else EMPTY,
+        ),
+        ("prompt", f"{tokens(usage.tokens_in)} tokens, {tokens(usage.cached)} cached"),
+        ("completion", f"{tokens(usage.tokens_out)} tokens"),
+    ]
+    rows += [("cost", f"about ${cost:.3f}")] if cost else []
+    if entry.view.queued_count:
+        rows.append(("queued", f"{entry.view.queued_count} messages"))
+    return rows + _wired(team, cid)
+
+
+def _wired(team: Team, cid: str) -> Rows:
+    return [
+        ("sends", _list([f"#{c}" for c in team.channels if team.does(cid, SEND, c)])),
+        (
+            "listens",
+            _list([f"#{c}" for c in team.channels if team.does(cid, LISTEN, c)]),
+        ),
+    ]
+
+
+def session(shell: "KtuiShell", team: Team, started: float) -> list[Section]:
+    """Under the picture: the totals of the session, and what was said last."""
+    usages = [e.view.usage for e in shell.entries.values()]
+    prompt, out = sum(u.tokens_in for u in usages), sum(u.tokens_out for u in usages)
+    cached = sum(u.cached for u in usages) * 100 // prompt if prompt else 0
+    spent = [
+        estimate(u.model, u.tokens_in, u.cached, u.tokens_out) or 0.0 for u in usages
+    ]
+    rows = [
+        ("open for", clock(time.monotonic() - started)),
+        ("running", _where(shell)),
+        ("tokens", tokens(prompt + out) + (f", {cached}% cached" if cached else "")),
+    ]
+    rows += [("cost", f"about ${sum(spent):.3f}")] if sum(spent) else []
+    found: list[Section] = [("Session", rows)]
+    said = _latest(shell, team)
+    if said:
+        found.append(("Latest on the channels", said))
+    return found
+
+
+def _latest(shell: "KtuiShell", team: Team) -> Rows:
+    graph = data.graph_of(shell)
+    found = []
+    for name in team.channels:
+        try:
+            channel = shell.engine.channel(graph.graph_id, name)
+        except KeyError:
+            continue
+        for message in list(getattr(channel, "history", None) or [])[-LATEST:]:
+            found.append((_when(message.timestamp), name, message))
+    found.sort(key=lambda f: f[0], reverse=True)
+    return [
+        (f"{at:%H:%M} {m.sender} → #{name}", one_line(_text(m.content), 200))
+        for at, name, m in found[:LATEST]
+    ]
+
+
+def _when(at: Any) -> datetime:
+    if isinstance(at, str):
+        try:
+            at = datetime.fromisoformat(at)
+        except ValueError:
+            at = None
+    return at.astimezone() if isinstance(at, datetime) else datetime.now().astimezone()
+
+
+def _text(content: Any) -> str:
+    if isinstance(content, list):
+        parts = [p.get("text", "") for p in content if isinstance(p, dict)]
+        return " ".join(p for p in parts if p)
+    return str(content)
+
+
+def _list(names: list[str]) -> str:
+    return ", ".join(names) or NOBODY
+
+
+def _model(selector: str) -> tuple[str, str]:
+    provider, _, name = (selector or "?").partition("/")
+    return (name, provider) if name else (provider, EMPTY)
+
+
+def _where(shell: "KtuiShell") -> str:
+    if not getattr(shell.engine, "keeps_running", False):
+        return "in this process"
+    session = shell.engine.session
+    link = "connected" if session.connected else "reconnecting…"
+    return f"{session.base_url} · {link}"

@@ -1,0 +1,66 @@
+"""A shell over a real graph, without a terminal."""
+
+from types import SimpleNamespace
+
+from kohakuterrarium.builtins.ktui.view_state import Usage
+from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
+
+
+def entry(cid, privileged=False, busy=False, running=True):
+    view = SimpleNamespace(name=cid, usage=Usage(), jobs={}, queued_count=0)
+    agent = SimpleNamespace(_running=running, busy=busy)
+    creature = SimpleNamespace(
+        creature_id=cid, is_privileged=privileged, agent=agent, graph_id="g"
+    )
+    return SimpleNamespace(creature=creature, view=view, agent=agent)
+
+
+class Engine:
+    """The engine calls the Graph page makes, on ``graph``; ``history`` by channel."""
+
+    def __init__(self, graph):
+        self.graph = graph
+        self.history = {}
+
+    def get_graph(self, graph_id):
+        return self.graph
+
+    def channel(self, graph_id, name):
+        if name not in self.graph.channels:
+            raise KeyError(name)
+        return SimpleNamespace(history=self.history.get(name, []))
+
+    async def wire_creature(self, graph_id, cid, channel, direction, *, enabled=True):
+        if channel not in self.graph.channels:
+            raise KeyError(f"no #{channel}")
+        table = {"send": self.graph.send_edges, "listen": self.graph.listen_edges}
+        edges = table[direction].setdefault(cid, set())
+        (edges.add if enabled else edges.discard)(channel)
+
+    async def add_channel(self, graph_id, name, description=""):
+        self.graph.channels[name] = ChannelInfo(name, description)
+
+    async def remove_channel(self, graph_id, name):
+        del self.graph.channels[name]
+
+
+def shell(*entries, channels=("review", "tasks"), **graph):
+    """``entries`` in one graph with ``channels``; the notices are in ``said``."""
+    known = {e.creature.creature_id: e for e in entries}
+    made = GraphTopology(
+        "g",
+        creature_ids=list(known),
+        channels={c: ChannelInfo(c) for c in channels},
+        **graph,
+    )
+    said = []
+    return SimpleNamespace(
+        entries=known,
+        focus_id=next(iter(known), ""),
+        engine=Engine(made),
+        interactions=SimpleNamespace(items=[]),
+        is_busy=lambda e: e.agent.busy,
+        said=said,
+        app=SimpleNamespace(notify=lambda text, level: said.append(text)),
+        sync_creatures=lambda: None,
+    )

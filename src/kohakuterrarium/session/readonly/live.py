@@ -24,13 +24,15 @@ _T = TypeVar("_T")
 SLICE_SECONDS = 0.02
 # Sorts after every key of a prefix: UTF-8 text never contains this byte.
 _AFTER = b"\xff"
+# State keys that record which version of a conversation is chosen.
+_CHOSEN = ":branch_view"
 
 
 class LiveReadView(EventReadMixin):
     """An open store as it was at one moment, for a reader on another thread.
 
     Construction runs on the store's worker and fixes the metadata, the turn
-    rollups, and which event rows exist. The payloads of those rows, which are
+    rollups, the chosen branches, and which event rows exist. The payloads of those rows, which are
     never rewritten, are then read in short slices, so work queued on the
     store meanwhile runs between slices.
     """
@@ -41,6 +43,11 @@ class LiveReadView(EventReadMixin):
         self._keys = scan_keys(store.events)
         self._meta = dict(read_prefix(store.meta, what="meta key"))
         self._rollups = list(read_prefix(store.turn_rollup, what="turn rollup row"))
+        chosen = [k for k in scan_keys(store.state) if key_text(k).endswith(_CHOSEN)]
+        self.state = {
+            key_text(key): value
+            for key, value in read_values(store.state, chosen, what="branch view")
+        }
 
     def load_meta(self) -> dict[str, Any]:
         """Session metadata, with every event namespace listed as an agent."""
