@@ -7,13 +7,17 @@ Events are folded only after in-flight tool results arrive, preserving native
 session records, while background completions share a delivery banner.
 """
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.inbound import (
+    INPUT_EVENT,
     inbound_metadata,
+    inbound_row,
+    input_row,
     is_inbound,
-    record_inbound,
+    record_joined,
 )
 from kohakuterrarium.core.agent.turn.requests import (
     INPUT_TYPES,
@@ -255,12 +259,25 @@ class AgentMidTurnMixin:
         """Record and show each event a turn has taken, in the order they arrived.
 
         An input gets its record and its own frame, a message from elsewhere one
-        record that holds its text and its notice, and all completions share one
-        banner at the place of the first. ``primary`` was already shown as the
-        turn's input; ``opener`` is the input recorded as the start of the turn.
+        record that holds its text and its notice; these records are written
+        together before the first is shown. All completions share one banner at
+        the place of the first. ``primary`` was already shown as the turn's
+        input; ``opener`` is the input recorded as the start of the turn.
         ``contents`` maps ``id(event)`` to the text the model reads, if made.
         """
         self._publish_waiting()
+        frames = {
+            id(evt): self._input_frame(evt)
+            for evt in events
+            if record_inputs and evt.type in INPUT_TYPES and evt is not primary
+        }
+        rows: dict[int, dict | None] = {}
+        for evt in events:
+            if id(evt) in frames and evt is not opener:
+                rows[id(evt)] = input_row(self, evt, frames[id(evt)]["content"])
+            elif evt.type not in INPUT_TYPES and is_inbound(evt):
+                rows[id(evt)] = inbound_row(self, evt, (contents or {}).get(id(evt)))
+        recorded: bool | None = None
         banner_shown = False
         for evt in events:
             if evt.type in COMPLETION_TYPES:
@@ -268,16 +285,31 @@ class AgentMidTurnMixin:
                     self._emit_batch_background_banner(events)
                 banner_shown = True
                 continue
-            shown = dict(evt.notice.metadata) if evt.notice is not None else {}
-            if evt.type not in INPUT_TYPES and is_inbound(evt):
-                if await record_inbound(self, evt, (contents or {}).get(id(evt))):
-                    shown["logged"] = True
+            if recorded is None:
+                recorded = await record_joined(self, [r for r in rows.values() if r])
             if evt.notice is not None:
+                shown = dict(evt.notice.metadata)
+                if recorded and evt.type not in INPUT_TYPES and rows.get(id(evt)):
+                    shown["logged"] = True
                 self.output_router.notify_activity(
                     evt.notice.activity, evt.notice.detail, metadata=shown
                 )
-            if record_inputs and evt.type in INPUT_TYPES and evt is not primary:
-                await self._record_folded_user_event(evt, opens_turn=evt is opener)
+            if id(evt) in frames:
+                self.output_router.notify_activity(
+                    INPUT_EVENT, "", metadata=frames[id(evt)]
+                )
+                await asyncio.sleep(0)
+
+    def _input_frame(self, evt: TriggerEvent) -> dict[str, Any]:
+        """What clients need to show an input that joined and to unqueue it."""
+        frame = {
+            "content": _to_serializable_content(self._resolve_injected_content(evt)),
+            "turn_index": self._turn_index,
+            "branch_id": self._branch_id,
+        }
+        if pending_id := pending_id_of(evt):
+            frame["pending_id"] = pending_id
+        return frame
 
     def _resolve_injected_content(self, evt: TriggerEvent) -> Any:
         """Extract the injectable content string / parts list from a
@@ -345,38 +377,3 @@ class AgentMidTurnMixin:
             "NOT restart or duplicate them, and do NOT treat them as "
             "failed."
         )
-
-    async def _record_injected_input_event(
-        self, content: Any, *, pending_id: str | None = None, source: str = ""
-    ) -> None:
-        """Append a ``user_input_injected`` event at the current
-        ``(turn_index, branch_id)``. Distinct from ``user_input`` so
-        the FE replay's ``(turn, branch)`` dedupe doesn't drop it —
-        mid-turn injections share ids with the turn-starter and would
-        otherwise collide."""
-        store = getattr(self, "session_store", None)
-        if store is None:
-            return
-        try:
-            payload = {"content": content}
-            if pending_id:
-                payload["pending_id"] = pending_id
-            if source:
-                payload["source"] = source
-            await store.run(
-                store.append_event,
-                self.config.name,
-                "user_input_injected",
-                payload,
-                turn_index=self._turn_index,
-                branch_id=self._branch_id,
-                parent_branch_path=[
-                    tuple(p) for p in getattr(self, "_parent_branch_path", [])
-                ],
-            )
-        except Exception as exc:  # pragma: no cover - defensive
-            logger.warning(
-                "Mid-turn input session record failed",
-                error=str(exc),
-                exc_info=True,
-            )

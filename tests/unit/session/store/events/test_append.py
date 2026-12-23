@@ -67,6 +67,23 @@ def test_append_events_is_one_commit_and_notifies_each_row(store, monkeypatch):
     assert len({key for key, _ in seen}) == 100
 
 
+def test_rows_wait_for_the_gate_like_single_events_without_commit(store, monkeypatch):
+    commits, seen = [], []
+    commit = store._flush._commit
+    monkeypatch.setattr(store._flush, "_commit", lambda: (commits.append(1), commit()))
+    store.subscribe(lambda key, data: seen.append(data["n"]))
+    store.append_events(
+        "a", [{"type": "x", "n": 0}, {"type": "x", "n": 1}], commit=False
+    )
+    assert (commits, seen, store._unflushed_event_count) == ([], [0, 1], 2)
+    rows = [{"type": "x", "n": n, "turn_index": 3} for n in (2, 3)]
+    store.append_events("a", rows, commit=False)
+    assert commits == [1] and store._unflushed_event_count == 0
+    kept = store.get_events("a")
+    assert [e["n"] for e in kept] == [0, 1, 2, 3]
+    assert [e.get("spawned_in_turn") for e in kept] == [None, None, 3, 3]
+
+
 def test_append_together_is_one_commit_and_leaves_out_a_bad_row(store, monkeypatch):
     commits, seen = [], []
     commit = store._flush._commit
