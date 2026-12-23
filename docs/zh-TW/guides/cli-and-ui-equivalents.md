@@ -33,6 +33,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面 app 是同一個引擎的兩種介�
 | `kt login <openai/anthropic/...>` | 設定 → Providers → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP servers** | ✅ |
 | `kt config mcp edit` | 設定 → MCP servers → 列 **編輯** 按鈕 → 彈窗 | ✅ |
+| `kt config spawn show/set` | 設定 → **代理執行** → 生成生物的空間 | ✅ |
 | `kt config show / path` | 設定 → **進階** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 進階 → 列 **編輯** | ✅ |
 

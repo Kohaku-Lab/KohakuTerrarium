@@ -125,7 +125,7 @@ certbot 会自动写入续期 cron / systemd-timer。
 
 ### 限制 Studio 仅 VPN 访问
 
-没有设置[登录](authentication.md)时，任何能访问端口 `8001` 的人都能看到 UI，而且 KT 会拒绝以公开主机名发来的请求。如果由代理的规则负责把关，请设置 `refuse_public_without_login = false`，见[来自互联网的请求](authentication.md#来自互联网的请求)。推荐做法：将 `/` 与 `/api/*` 限制为只能通过 WireGuard / Tailscale 访问（或固定 IP 的 `allow … deny all;`），但 `/lab` 对外开放以便 worker 接入。两者可共用一个 `server { }` 块，只需切分 `location` 规则：
+没有设置[登录](authentication.md)时，任何能访问端口 `8001` 的人都能看到 UI，而且 KT 会拒绝以公开主机名发来的请求。如果由代理的规则负责把关，请运行 `kt serve tunnel allow-public`，见[来自互联网的请求](authentication.md#来自互联网的请求)。推荐做法：将 `/` 与 `/api/*` 限制为只能通过 WireGuard / Tailscale 访问（或固定 IP 的 `allow … deny all;`），但 `/lab` 对外开放以便 worker 接入。两者可共用一个 `server { }` 块，只需切分 `location` 规则：
 
 ```nginx
 location / {

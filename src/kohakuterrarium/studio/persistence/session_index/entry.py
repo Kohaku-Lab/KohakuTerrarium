@@ -245,12 +245,12 @@ class SessionIndexEntry:
     def to_listing_dict(self) -> dict[str, Any]:
         """Serialize public listing fields without the FTS row ID.
 
-        ``stop_reason`` (``user`` / ``shutdown`` / ``crash`` / None while live)
-        is judged now, against this server boot, not when the row was indexed.
+        ``stop_reason`` (``user`` / ``shutdown`` / ``crash`` / ``away`` / None while
+        live) is judged now, against this server boot, not when the row was indexed.
         """
         d = asdict(self)
         d.pop("_search_rowid", None)
-        d["stop_reason"] = run_state.stop_reason(self.lifecycle)
+        d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 
     def fingerprint(self) -> tuple[float, int]:

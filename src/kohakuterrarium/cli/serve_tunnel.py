@@ -15,6 +15,8 @@ from kohakuterrarium.utils.remote_control_key import sign_request
 
 _BASE = "/api/remote-access"
 _POLL_SECONDS = 1.0
+# Fixed addresses, which open again when KT starts.
+_REOPENING = ("cloudflare_fixed", "ngrok")
 DEFAULT_WAY = "home"
 WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
 
@@ -37,13 +39,13 @@ REASONS = {
     "not_supported": "there is no cloudflared for this computer",
     "not_protected": "KT could get in without pairing, so it was closed at once",
     "entrance_stopped": "the entrance stopped",
+    "open_elsewhere": "another KohakuTerrarium on this computer has it open",
     "program_missing": "its program is not on this computer",
     "request_over": "the device no longer waits",
     "setup_failed": "the setup failed; see `kt serve logs`",
     "tunnel_ended": "the tunnel program ended",
     "tunnel_failed": "the tunnel gave no address; see `kt serve logs`",
     "unreachable": "KT could not reach its own address",
-    "unused": "no device used it for 12 hours",
     "wrong_domain": "the login at Cloudflare is for another domain",
 }
 
@@ -112,6 +114,17 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 way = _way_id(args.forgotten_way)
                 server.ask("DELETE", f"/ways/{way}/setup")
                 print("Forgotten here. The address stays in your account there.")
+            case "allow-public":
+                server.ask("POST", "/public", {"allow": True})
+                print(
+                    "Allowed: requests from the internet reach this KT without a login."
+                )
+                print(
+                    "Your own tunnel or proxy decides who gets in. Undo: refuse-public"
+                )
+            case "refuse-public":
+                server.ask("POST", "/public", {"allow": False})
+                print("Requests from the internet are refused while KT has no login.")
             case "remove":
                 server.ask("DELETE", f"/devices/{args.device}")
                 print("Removed. That device has to pair again.")
@@ -129,7 +142,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
 
 
 def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
-    if status["state"] == "closed" or status["way"] != way:
+    if status["state"] in ("closed", "waiting") or status["way"] != way:
         if not _have_program(server, status, way) or not _set_up(server, way):
             return 1
         if way == "cloudflare_quick":
@@ -140,7 +153,7 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     while status["state"] in ("opening", "checking"):
         time.sleep(_POLL_SECONDS)
         status = server.ask("GET")
-    if status["state"] == "closed":
+    if status["state"] in ("closed", "waiting"):
         reason = status["reason"]
         said = _reason(reason, status["reason_detail"]) if reason else "it was closed"
         print(f"Not open: {said}.")
@@ -151,7 +164,7 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         _print_code(status["code"])
     if not sys.stdin.isatty():
         return 0
-    return _wait_for_device(server)
+    return _wait_for_device(server, way)
 
 
 def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
@@ -246,7 +259,7 @@ def _print_code(code: dict[str, Any]) -> None:
     print("The code is valid for 5 minutes and for one device.")
 
 
-def _wait_for_device(server: _Server) -> int:
+def _wait_for_device(server: _Server, way: str) -> int:
     """Ask about the device that brings the code; returns when that is settled."""
     while True:
         status = server.ask("GET")
@@ -267,6 +280,8 @@ def _wait_for_device(server: _Server) -> int:
         return 1
     print("Allowed. See it with `kt serve tunnel status`.")
     print("It stays open until `kt serve tunnel close` or until KT stops.")
+    if way in _REOPENING:
+        print("When KT starts again, it opens by itself.")
     return 0
 
 
@@ -276,13 +291,26 @@ def _print_status(status: dict[str, Any]) -> None:
         print(f"  address: {status['address']}")
     if status["reason"]:
         said = _reason(status["reason"], status["reason_detail"])
-        print(f"  closed because {said}")
+        tail = "; trying again by itself" if status["state"] == "waiting" else ""
+        print(f"  not open because {said}{tail}")
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         now = "connected" if device["connected"] else f"last used {used}"
+        now += ", not used for 90 days" if device["unused"] else ""
         print(f"  {device['id']}  {device['name'] or 'unknown device'}  ({now})")
     if not status["devices"]:
         print("  no paired devices")
+    public = status["public"]
+    if public["allowed"] and not public["login"]:
+        print(
+            "Requests from the internet reach this KT without a login (allow-public)."
+        )
+    elif public["refused"]:
+        name = public["refused"]["name"] or "a tunnel"
+        print(
+            f"A request from the internet through {name} was refused: KT has no login."
+        )
+        print("If something else checks who gets in: kt serve tunnel allow-public")
 
 
 def add_tunnel_subparser(serve_sub: Any) -> None:
@@ -307,6 +335,10 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     forget.add_argument(
         "forgotten_way", metavar="way", choices=("cloudflare-fixed", "ngrok")
     )
+    actions.add_parser(
+        "allow-public", help="Let your own tunnel or proxy reach KT without a login"
+    )
+    actions.add_parser("refuse-public", help="Undo allow-public")
     remove = actions.add_parser("remove", help="Remove a paired device")
     remove.add_argument("device", help="its id, as shown by status")
 

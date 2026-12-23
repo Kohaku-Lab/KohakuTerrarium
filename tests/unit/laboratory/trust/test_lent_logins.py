@@ -15,6 +15,10 @@ from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.limited import acting_as, addressed
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.utils.limits import Limits
 from tests.helpers.lab_sockets import join, laboratory
 from tests.helpers.waiting import wait_until
 
@@ -116,6 +120,20 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
             type="switch_model",
             body={"model": "openai/gpt-6"},
         ) == {"key": "refused"}
+
+
+async def test_the_creatures_of_a_limited_account_get_their_logins_too():
+    caller = CommandAuthority("user:1", False, {"worker": OpenFolders(("/work",))})
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        with acting_as(lambda: caller, Limits(lambda: None)):
+            switched = addressed("worker", "switch_model", {"model": "openai/gpt-6"})
+            resumed = addressed("worker", "resume", {"models": ["mine"]})
+        assert switched[0] != "switch_model"
+        assert await keys_during(host, worker, *switched) == {"openai"}
+        assert await keys_during(host, worker, *resumed, "terrarium.session") == {
+            "deepseek"
+        }
 
 
 async def test_a_job_has_its_logins_until_it_ends(monkeypatch):

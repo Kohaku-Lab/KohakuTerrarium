@@ -2,16 +2,19 @@
 
 The command proves that it runs as the owner of the config folder: it signs with
 the key in a file there. The server answers such a request itself, before the launch cookie,
-host token and account checks, and only for the paths of this package.
+host token and account checks, only for the paths of this package, and only when it comes
+from this computer.
 """
 
 from pathlib import Path
 
 from fastapi import FastAPI
 from starlette.datastructures import Headers
+from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.remote_access.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.routes import router
 from kohakuterrarium.utils.remote_control_key import CONTROL_HEADER, is_signed
@@ -44,7 +47,9 @@ class ControlMiddleware:
         if path != PREFIX and not path.startswith(PREFIX + "/"):
             return False
         header = Headers(scope=scope).get(CONTROL_HEADER, "")
-        return is_signed(self._folder, header, scope["method"], path)
+        return is_at_the_computer(HTTPConnection(scope)) and is_signed(
+            self._folder, header, scope["method"], path
+        )
 
 
 __all__ = ["ControlMiddleware"]

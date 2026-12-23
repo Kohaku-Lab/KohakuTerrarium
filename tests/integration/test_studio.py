@@ -1525,10 +1525,10 @@ class TestStudioIntegration:
                 await _topology.send_to_channel(
                     studio.service, session_id, "ghost-channel", "hi"
                 )
-            msg_id = await _topology.send_to_channel(
+            sent = await _topology.send_to_channel(
                 studio.service, session_id, "ops", "status check", sender="human"
             )
-            assert msg_id
+            assert sent.message_id
 
             # --- output wiring: list the creature's edges ---------------
             wiring = studio.sessions.list_output_wiring(creature_id)
@@ -1700,7 +1700,7 @@ class TestStudioIntegration:
             team_msg = await _topology.send_to_channel(
                 studio.service, team_sid, "ops-net", "all hands", sender="human"
             )
-            assert team_msg
+            assert team_msg.message_id
 
             # --- Studio.from_recipe: identical bookkeeping to
             # sessions.start_terrarium (the audit defect: it used to

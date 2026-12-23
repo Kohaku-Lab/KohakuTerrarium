@@ -9,7 +9,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex"
+CODEX_HOST = "chatgpt.com"
+CODEX_BASE_URL = f"https://{CODEX_HOST}/backend-api/codex"
 CODEX_MAX_IMAGES = 50
 _LIMIT_ERROR = re.compile(
     r"Exceeded maximum number of images\s*\((\d+)\)\s*allowed in the request",

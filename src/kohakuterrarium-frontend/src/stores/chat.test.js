@@ -7,6 +7,7 @@ import { useInstancesStore } from "./instances"
 import { subscribeAttentionEdges } from "./attention"
 import { _parseSlashCommand, _replayEvents, useChatStore } from "./chat.js"
 import { workForScope, clearAttentionRegistry } from "./attention.js"
+import { useNotificationsStore } from "./notifications"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -1421,10 +1422,21 @@ describe("chat store — slash commands", () => {
     chat._ws = { readyState: WebSocket.CLOSED, send: wsSend }
 
     const importActual = await vi.importActual("@/utils/api")
-    const channelSpy = vi.spyOn(importActual.terrariumAPI, "sendToChannel").mockResolvedValue({})
+    const channelSpy = vi
+      .spyOn(importActual.terrariumAPI, "sendToChannel")
+      .mockResolvedValueOnce({ message_id: "m1", held_for: ["desk", "lab"] })
+      .mockResolvedValueOnce({ message_id: "m2", not_delivered_to: ["desk"] })
+      .mockResolvedValue({ message_id: "m3" })
+    const notes = () => useNotificationsStore().toasts.map((note) => note.title)
 
     try {
       await chat.send([{ type: "text", text: "hello team" }])
+      expect(notes()).toEqual([expect.stringContaining("Not on desk, lab yet")])
+      await chat.send("again")
+      expect(notes()).toHaveLength(2)
+      expect(notes().some((title) => title.includes("Not delivered to desk"))).toBe(true)
+      await chat.send("and again")
+      expect(notes()).toHaveLength(2)
 
       expect(channelSpy).toHaveBeenCalledWith(
         "graph_1",

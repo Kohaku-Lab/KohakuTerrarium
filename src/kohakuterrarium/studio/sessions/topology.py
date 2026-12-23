@@ -12,6 +12,8 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -145,8 +147,8 @@ async def send_to_channel(
     channel: str,
     content: str | list[dict],
     sender: str = "human",
-) -> str:
-    """Send a message to a session channel.  Returns ``message_id``.
+) -> SentToChannel:
+    """Send a message to a session channel; the answer names the machines without it.
 
     Routes through the service Protocol so lab-host mode reaches the
     worker that hosts the channel object — the legacy host-engine
@@ -178,8 +180,7 @@ async def send_to_channel(
         available = env.shared_channels.list_channels()
         raise ValueError(f"Channel '{channel}' not found. Available: {available}")
     msg = ChannelMessage(sender=sender, content=content)
-    await channel_obj.send(msg)
-    return msg.message_id
+    return await send_and_confirm(channel_obj, msg)
 
 
 async def connect(

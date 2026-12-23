@@ -1,5 +1,5 @@
 <template>
-  <SettingsRow :title="device.name || t('remote.device.unknown')" :hint="used" :data-device="device.id" inline>
+  <SettingsRow :title="device.name || t('remote.device.unknown')" :hint="used" :status="device.unused ? t('remote.device.unused') : ''" tone="warn" :data-device="device.id" inline>
     <KButton size="sm" :disabled="remote.busy" :aria-label="t('remote.device.removeNamed', { name: device.name || t('remote.device.unknown') })" data-action="remove" @click="remove">{{ t("common.remove") }}</KButton>
   </SettingsRow>
 </template>

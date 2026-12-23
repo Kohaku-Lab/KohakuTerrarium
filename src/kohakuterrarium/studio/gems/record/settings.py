@@ -1,0 +1,124 @@
+"""The settings of one Gem, and what each may hold."""
+
+import re
+from dataclasses import asdict, dataclass, field, fields
+from typing import Any, Callable
+from zoneinfo import ZoneInfo
+
+from kohakuterrarium.errors import InvalidRequestError
+
+RHYTHMS = ("day", "patrol", "steady")
+IDEAS = ("branch", "in_place")
+CLOCK_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+@dataclass
+class GemSettings:
+    """Everything the user can set; every limit is a number here, none is fixed."""
+
+    # "day": a day of its own. "patrol": looks at fixed times. "steady": one thing after another.
+    rhythm: str = "day"
+    # Own times of day; empty means those of the rhythm.
+    slots: list[str] = field(default_factory=list)
+    # IANA name; empty means the time zone of this computer.
+    timezone: str = ""
+    steady_minutes: float = 60
+    # Where changes go that the Gem thought of itself; told in the prompt.
+    own_ideas: str = "branch"
+    # The creature of a session it starts without naming one; empty: its own kind.
+    worker: str = ""
+    quiet_from: str = "22:00"
+    quiet_to: str = "08:00"
+    # 0 leaves questions open for ever.
+    unanswered_minutes: float = 30
+    collect_seconds: float = 10
+    calm_wakes_per_hour: int = 6
+    longest_collect_seconds: float = 300
+    merge_minutes: float = 15
+    retry_minutes: list[float] = field(default_factory=lambda: [5, 30, 120])
+    longest_turn_hours: float = 12
+    unopened_results: int = 3
+    keep_done_days: float = 14
+    quote_chars: int = 600
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, saved: Any) -> "GemSettings":
+        """Settings from a file; a value that makes no sense keeps its default."""
+        settings = cls()
+        for name, value in (saved if isinstance(saved, dict) else {}).items():
+            if name in _CHECKS and _CHECKS[name](value):
+                setattr(settings, name, value)
+        return settings
+
+    def change(self, values: dict[str, Any]) -> None:
+        """Take over ``values``, all of them or none."""
+        for name, value in values.items():
+            if name not in _CHECKS:
+                raise InvalidRequestError(f"A Gem has no setting {name!r}")
+            if not _CHECKS[name](value):
+                raise InvalidRequestError(f"{value!r} does not fit {name!r}")
+        for name, value in values.items():
+            setattr(self, name, value)
+
+
+def is_clock_time(value: Any) -> bool:
+    return isinstance(value, str) and CLOCK_TIME.fullmatch(value) is not None
+
+
+def _number(low: float, high: float) -> Callable[[Any], bool]:
+    def check(value: Any) -> bool:
+        return (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and low <= value <= high
+        )
+
+    return check
+
+
+def _one_of(choices: tuple[str, ...]) -> Callable[[Any], bool]:
+    return lambda value: value in choices
+
+
+def _is_zone(value: Any) -> bool:
+    if value == "":
+        return True
+    try:
+        ZoneInfo(value)
+    except (KeyError, OSError, TypeError, ValueError):
+        return False
+    return True
+
+
+def _all(check: Callable[[Any], bool]) -> Callable[[Any], bool]:
+    return lambda value: isinstance(value, list) and all(map(check, value))
+
+
+_YEAR_MINUTES = 366 * 24 * 60
+_CHECKS: dict[str, Callable[[Any], bool]] = {
+    "rhythm": _one_of(RHYTHMS),
+    "slots": _all(is_clock_time),
+    "timezone": _is_zone,
+    "steady_minutes": _number(1, _YEAR_MINUTES),
+    "own_ideas": _one_of(IDEAS),
+    "worker": lambda value: isinstance(value, str),
+    "quiet_from": is_clock_time,
+    "quiet_to": is_clock_time,
+    "unanswered_minutes": _number(0, _YEAR_MINUTES),
+    "collect_seconds": _number(0, 86400),
+    "calm_wakes_per_hour": _number(1, 100000),
+    "longest_collect_seconds": _number(0, 86400),
+    "merge_minutes": _number(0, 720),
+    "retry_minutes": _all(_number(0.1, _YEAR_MINUTES)),
+    "longest_turn_hours": _number(0.01, 1000),
+    "unopened_results": _number(1, 100000),
+    "keep_done_days": _number(0, 100000),
+    "quote_chars": _number(50, 100000),
+}
+assert set(_CHECKS) == {f.name for f in fields(GemSettings)}
+
+
+__all__ = ["GemSettings", "IDEAS", "RHYTHMS", "is_clock_time"]
