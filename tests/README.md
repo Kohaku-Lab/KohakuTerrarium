@@ -576,7 +576,7 @@ testing otherwise.
 | `terrarium/engine/cli/tui.py`, `terrarium/engine/cli/rich.py`, `terrarium/engine/cli/output.py` | CLI / TTY UI |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
-| `session/memory/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
+| `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |
 | `laboratory/_internal/transport/ws.py` | `websockets` library: `InProcTransport` is the test transport |
 | `builtins/inputs/cli*.py`, `builtins/inputs/tui*.py`, `builtins/outputs/*` (terminal/audio) | CLI / TUI / audio UI |
 | `serving/web.py` (the pywebview / uvicorn boot path) | Desktop bundling, manual test only |

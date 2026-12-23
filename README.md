@@ -95,7 +95,7 @@ A terrarium composes multiple creatures horizontally through channels, lifecycle
 - **Agent-level abstraction.** The six-module creature model is the first-class concept. A new agent shape is "write a config and maybe a few custom modules," not "rebuild the runtime."
 - **A real Python API.** `Agent.build`, typed `TurnResult` turns with timeouts that actually cancel, streaming typed events, `@kt.tool` to turn any function into an agent tool, direct LLM-instance injection, strict-by-default errors instead of silent fallbacks.
 - **Built-in session persistence and resume.** The engine mints and owns session files (`session=` / `Terrarium(session_dir=)`); resume hours later with `kt resume` or `Terrarium.resume`. `SessionReader` replays any finished run offline.
-- **Searchable session history.** Every event is indexed. `kt search` and the `search_memory` tool let you (and the agent) look up past work.
+- **Searchable session history.** Every event is indexed. `kt search` and the `search_history` tool let you (and the agent) look up past work.
 - **Non-blocking context compaction.** Long-running agents keep working while context compacts in the background.
 - **Comprehensive built-in tools and sub-agents.** File, shell, web, JSON, notebook, search, editing, bounded exploration and review, plus the `group_*` graph-editor tools on privileged nodes.
 - **Context-aware side conversations.** The default-on inspection-only `fork` helper and `/btw` use an isolated snapshot of parent context. Ask, reopen, and continue a side question without feeding it or its answer into the main task; opt out with `fork_enabled: false`. [Guide](docs/en/guides/sub-agents.md#context-forks-and-btw).
@@ -471,7 +471,7 @@ kt embedding <session>                       # build FTS + vector indices
 kt search <session> "auth bug fix"           # hybrid/semantic/FTS search
 ```
 
-The agent can search its own history via the `search_memory` tool, and Python can replay any run:
+The agent can search its own history via the `search_history` tool, and Python can replay any run:
 
 ```python
 from kohakuterrarium import SessionReader
@@ -483,7 +483,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
 
 `.kohakutr` files store conversation, tool calls, events, scratchpad, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
 
-See [Sessions](docs/en/guides/sessions.md), [Memory](docs/en/guides/memory.md).
+See [Sessions](docs/en/guides/sessions.md), [History search](docs/en/guides/history-search.md).
 
 ## Packages, defaults, and examples
 
@@ -531,7 +531,7 @@ src/kohakuterrarium/
   terrarium/         # Runtime engine: creature graph, topology, channels, output wiring, hot-plug
   builtins/          # Built-in tools, sub-agents, I/O modules, TUI, user commands, CLI UI
   builtin_skills/    # Markdown skill manifests for on-demand docs
-  session/           # Session persistence, SessionReader, memory search, embeddings
+  session/           # Session persistence, SessionReader, history search, embeddings
   serving/           # Launch/transport helpers
   api/               # FastAPI HTTP + WebSocket adapters over Studio and Terrarium
   compose/           # Composition algebra primitives
@@ -559,7 +559,7 @@ Full docs live in [`docs/`](docs/en/README.md).
 [First Creature](docs/en/tutorials/first-creature.md) · [First Terrarium](docs/en/tutorials/first-terrarium.md) · [First Python Embedding](docs/en/tutorials/first-python-embedding.md) · [First Custom Tool](docs/en/tutorials/first-custom-tool.md) · [First Plugin](docs/en/tutorials/first-plugin.md)
 
 ### Guides
-[Getting Started](docs/en/guides/getting-started.md) · [Creatures](docs/en/guides/creatures.md) · [Terrariums](docs/en/guides/terrariums.md) · [Sessions](docs/en/guides/sessions.md) · [Memory](docs/en/guides/memory.md) · [Configuration](docs/en/guides/configuration.md) · [Programmatic Usage](docs/en/guides/programmatic-usage.md) · [Composition](docs/en/guides/composition.md) · [Custom Modules](docs/en/guides/custom-modules.md) · [Plugins](docs/en/guides/plugins.md) · [MCP](docs/en/guides/mcp.md) · [Packages](docs/en/guides/packages.md) · [Serving](docs/en/guides/serving.md) · [Laboratory](docs/en/guides/laboratory.md) · [Docker deployment](docs/en/guides/deployment-docker.md) · [systemd deployment](docs/en/guides/deployment-systemd.md) · [Reverse-proxy deployment](docs/en/guides/deployment-reverse-proxy.md) · [Examples](docs/en/guides/examples.md)
+[Getting Started](docs/en/guides/getting-started.md) · [Creatures](docs/en/guides/creatures.md) · [Terrariums](docs/en/guides/terrariums.md) · [Sessions](docs/en/guides/sessions.md) · [History search](docs/en/guides/history-search.md) · [Configuration](docs/en/guides/configuration.md) · [Programmatic Usage](docs/en/guides/programmatic-usage.md) · [Composition](docs/en/guides/composition.md) · [Custom Modules](docs/en/guides/custom-modules.md) · [Plugins](docs/en/guides/plugins.md) · [MCP](docs/en/guides/mcp.md) · [Packages](docs/en/guides/packages.md) · [Serving](docs/en/guides/serving.md) · [Laboratory](docs/en/guides/laboratory.md) · [Docker deployment](docs/en/guides/deployment-docker.md) · [systemd deployment](docs/en/guides/deployment-systemd.md) · [Reverse-proxy deployment](docs/en/guides/deployment-reverse-proxy.md) · [Examples](docs/en/guides/examples.md)
 
 ### Concepts
 [Glossary](docs/en/concepts/glossary.md) · [Why KohakuTerrarium](docs/en/concepts/foundations/why-kohakuterrarium.md) · [What is an agent](docs/en/concepts/foundations/what-is-an-agent.md) · [Composing an agent](docs/en/concepts/foundations/composing-an-agent.md) · [Modules](docs/en/concepts/modules/README.md) · [Agent as a Python object](docs/en/concepts/python-native/agent-as-python-object.md) · [Composition algebra](docs/en/concepts/python-native/composition-algebra.md) · [Multi-agent](docs/en/concepts/multi-agent/README.md) · [Patterns](docs/en/concepts/patterns.md) · [Boundaries](docs/en/concepts/boundaries.md)

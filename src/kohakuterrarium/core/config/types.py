@@ -223,6 +223,9 @@ class AgentConfig:
 
     memory: dict[str, Any] = field(default_factory=dict)
 
+    # Search of the session's history: ``embedding`` holds its model settings.
+    history: dict[str, Any] = field(default_factory=dict)
+
     # Targets that receive a ``creature_output`` TriggerEvent at turn-end.
     output_wiring: list[OutputWiringEntry] = field(default_factory=list)
 

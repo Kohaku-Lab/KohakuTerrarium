@@ -501,9 +501,11 @@ kt model show <name>
 
 ---
 
-## 记忆与搜索
+## 历史搜索：`kt history`
 
-### `kt embedding`
+`kt search` 与 `kt embedding` 是 `kt history search` 与 `kt history index` 的简写。
+
+### `kt history index`、`kt embedding`
 
 为已存的会话建 FTS 与向量索引。`<session>` 接受名字前缀、完整档名或路径；旧的 `.kt` 扩展名除了 `.kohakutr` 外也会辨识。
 
@@ -517,23 +519,23 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 | `--model` | str | 视 provider 而定 | 该 provider 对应的 model，含别名如 `@tiny`、`@best`、`@multilingual-best`。 |
 | `--dimensions` | int | （无） | Matryoshka 截断 (较短的向量)。 |
 
-### `kt memory rebuild`
+### `kt history rebuild`、`kt memory rebuild`
 
-离线重建整个 Session 的派生记忆索引。
+离线重建整个 Session 的搜索索引，并压缩文件。旧名 `kt memory rebuild` 仍可使用。
 
 ```bash
-kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
+kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
                           [--provider auto|model2vec|sentence-transformer|api]
                           [--model ...] [--dimensions N]
 ```
 
 存在旧向量时必须明确指定策略或交互确认。Provider、model 与 dimensions
 用于向量重建。若更新开始后维护失败，保持 Session 停止，直至重建成功或
-恢复备份。备份、兼容性和恢复说明见[记忆指南](../guides/memory.md)。
+恢复备份。备份、兼容性和恢复说明见[历史搜索指南](../guides/history-search.md)。
 
-### `kt search`
+### `kt history search`、`kt search`
 
-搜索会话的记忆。`<session>` 接受与 `kt embedding` 相同的形式 (旧的 `.kt` 也辨识)。
+搜索会话的历史。`<session>` 接受与 `kt embedding` 相同的形式 (旧的 `.kt` 也辨识)。会先索引新事件，会话运行中也一样。
 
 ```
 kt search <session> <query> [flags]
@@ -543,6 +545,8 @@ kt search <session> <query> [flags]
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | 搜索模式。Auto 在 Embedding 可用时使用 hybrid，否则使用 FTS。 |
 | `--agent` | str | （无） | 只看某只代理的事件。 |
+| `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` | （全部） | 只看这种类型的事件。可重复。 |
+| `--tool` | str | （无） | 只看这个工具或子代理的调用与结果。 |
 | `-k` | int | `10` | 最多返回几笔。 |
 
 ---

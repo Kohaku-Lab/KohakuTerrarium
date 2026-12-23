@@ -445,11 +445,12 @@ describe("LabPage on a desktop", () => {
 })
 
 describe("LabPage on a phone", () => {
+  // The first load compiles the touch pages, which takes long on a busy machine.
   beforeEach(async () => {
     _resetWaitingForTests()
     useDensity().setOverride("compact")
     await loadFirstTouchScreen()
-  })
+  }, 60_000)
 
   it("lists running and recent sessions as rows with one New session bar", async () => {
     const { w } = await mountLab()

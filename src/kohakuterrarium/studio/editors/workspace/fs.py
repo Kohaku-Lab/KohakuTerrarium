@@ -6,7 +6,6 @@ The public surface implements the ``Workspace`` protocol; manifest, sidecar,
 code-generation, and inheritance concerns remain delegated to sibling modules.
 """
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -408,8 +407,3 @@ def _coerce_plain(obj: Any) -> Any:
     if isinstance(obj, CommentedSeq) or isinstance(obj, list):
         return [_coerce_plain(v) for v in obj]
     return obj
-
-
-def _rmtree(path: Path) -> None:
-    """Recursively delete a workspace path through ``shutil.rmtree``."""
-    shutil.rmtree(path)

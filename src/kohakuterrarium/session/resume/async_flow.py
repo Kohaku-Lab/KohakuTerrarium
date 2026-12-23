@@ -1,6 +1,6 @@
-"""Async resume flow: heavy store work on the store's affinity thread.
+"""The resume flow: heavy store work on the store's affinity thread.
 
-Mirrors :mod:`kohakuterrarium.session.resume.resume` stage for stage. The injection
+Runs the stages of :mod:`kohakuterrarium.session.resume.resume`. The injection
 body — the single raw event scan plus the dedupe/replay CPU work — runs as
 one dispatched call so a large session cannot freeze the caller's event loop.
 The agent being resumed is not started yet, so no other coroutine touches it
@@ -8,6 +8,8 @@ while the affinity thread mutates it.
 """
 
 import asyncio
+import contextvars
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -109,11 +111,12 @@ async def resume_agent_async(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
 ) -> tuple[Agent, SessionStore]:
-    """Async twin of :func:`resume_agent`; the caller owns the store.
+    """Resume a standalone agent and return it with its writable store.
 
-    Preflight and store opening are blocking file work (legacy migration
-    may copy the session file) and run in a worker thread; any post-open
-    failure releases the writer lock off-loop as well.
+    Explicit input or output modules override ``io_mode``. The caller owns the
+    agent loop and must close the store. Preflight and store opening are
+    blocking file work (legacy migration may copy the session file) and run in
+    a worker thread; any post-open failure releases the writer lock off-loop.
     """
     pwd_override = await asyncio.to_thread(
         preflight_legacy_workspace, session_path, pwd_override
@@ -149,3 +152,42 @@ async def resume_agent_async(
                 exc_info=True,
             )
         raise
+
+
+def resume_agent(
+    session_path: str | Path,
+    pwd_override: str | None = None,
+    io_mode: str | None = None,
+    llm: Any = None,
+    *,
+    input_module: InputModule | None = None,
+    output_module: OutputModule | None = None,
+    mark_conversation_open: bool = True,
+    missing_images: MissingImagesPolicy = "warn",
+    image_repair_confirmation: str | None = None,
+) -> tuple[Agent, SessionStore]:
+    """Blocking form of :func:`resume_agent_async`, with or without a running loop."""
+    resuming = resume_agent_async(
+        session_path,
+        pwd_override,
+        io_mode,
+        llm,
+        input_module=input_module,
+        output_module=output_module,
+        mark_conversation_open=mark_conversation_open,
+        missing_images=missing_images,
+        image_repair_confirmation=image_repair_confirmation,
+    )
+    context = contextvars.copy_context()
+    with ThreadPoolExecutor(1, thread_name_prefix="kt-resume") as pool:
+        done = pool.submit(context.run, asyncio.run, resuming)
+        try:
+            agent, store = done.result()
+        except KeyboardInterrupt:
+            # The interrupted caller never receives the store to close it.
+            _, store = done.result()
+            store.close(update_status=False)
+            raise
+    # Plugins hear of the attached store on the caller's loop, if it runs one.
+    agent._announce_session_attach()
+    return agent, store

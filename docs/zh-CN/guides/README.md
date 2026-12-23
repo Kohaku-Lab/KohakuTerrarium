@@ -30,7 +30,7 @@ tags:
 ## 存续
 
 - [会话与恢复指南](sessions.md)：`.kohakutr` 文件如何工作、如何恢复 Creature、如何回放对话历史。
-- [记忆指南](memory.md)：会话上的 FTS5 + vector 搜索、embedding 提供者、检索模式。
+- [历史搜索指南](history-search.md)：会话上的 FTS5 + vector 搜索、embedding 提供者、检索模式。
 
 ## 扩展
 

@@ -1325,3 +1325,13 @@ class TestChildPolicy:
         parent = SandboxPlugin(**options)
         parent._context = SimpleNamespace(working_dir=cwd, host_agent=None)
         assert parent.refuses_child_workspace(str(outside.parent)) is None
+
+
+@pytest.mark.parametrize("called", ["search_history", "search_memory"])
+@pytest.mark.parametrize("written", ["search_history", "search_memory"])
+async def test_a_renamed_tool_is_blocked_under_either_name(paths, called, written):
+    _, _, context = paths
+    with pytest.raises(PluginBlockError, match="is blocked"):
+        await SandboxPlugin(blocked_tools=[written]).pre_tool_execute(
+            {"query": "x"}, tool_name=called, context=context
+        )

@@ -16,7 +16,6 @@ import hashlib
 import json
 import math
 import os
-import re
 import tempfile
 import threading
 import time
@@ -45,8 +44,6 @@ DISCOVERY_TTL_SECONDS = 600.0
 # variants collide on case-insensitive filesystems, and CON/NUL are
 # reserved), keeping the plain name inside the JSON.
 _DISK_SUBDIR = "provider-catalogs"
-_SAFE_NAME = re.compile(r"[A-Za-z0-9._-]+\Z")
-
 
 # Background refresh tasks, referenced so the loop cannot drop them early.
 _BACKGROUND_REFRESHES: set = set()
