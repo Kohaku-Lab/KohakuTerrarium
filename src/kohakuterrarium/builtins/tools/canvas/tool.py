@@ -309,6 +309,10 @@ class CanvasTool(BaseTool):
         size = f"{len(picture.data) // 1024}KB, {picture.suffix}"
         said = f"Canvas: {call.path} ({size})"
         pearl_id = pearl_id or image_pearl_id(resolved)
+        preview = build_image_canvas_preview(
+            resolved, url, lang=picture.suffix, nbytes=len(picture.data)
+        )
+        preview["pearl_id"] = pearl_id
         if artifact:
             earlier = None if call.title else await book.version(pearl_id)
             version = new_version(
@@ -322,10 +326,8 @@ class CanvasTool(BaseTool):
             kept = await book.add(version, picture.data)
             self._saw(kept)
             said = f"{_made(kept, context)}: {call.path} ({size})"
-        preview = build_image_canvas_preview(
-            resolved, url, lang=picture.suffix, nbytes=len(picture.data)
-        )
-        preview["pearl_id"] = pearl_id
+            # A layout with cards shows the picture there and not with the call.
+            preview["version_id"] = version["version_id"]
         return ToolResult(
             output=[TextPart(text=said), _image_part(url, file.name)],
             exit_code=0,

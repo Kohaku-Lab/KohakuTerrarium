@@ -62,7 +62,7 @@ async def _keep(agent: Any, store: Any, url: str, title: str, pearl_id: str) -> 
         return
     artifact = unquote(path)
     name = PurePosixPath(artifact)
-    # The page already shows the picture in the message, so no card is due.
+    # The page already shows the picture in the message.
     version = new_version(
         pearl_id or image_pearl_id(artifact),
         "image",
@@ -71,7 +71,7 @@ async def _keep(agent: Any, store: Any, url: str, title: str, pearl_id: str) -> 
         media_type=IMAGE_TYPES.get(name.suffix.lstrip(".").lower(), "image/png"),
         size=(Path(store.artifacts_dir) / artifact).stat().st_size,
         change={"kind": "edited"} if pearl_id else None,
-        surface="canvas" if pearl_id else "chat",
+        surface="chat",
     )
     await publish_version(agent, version)
 
