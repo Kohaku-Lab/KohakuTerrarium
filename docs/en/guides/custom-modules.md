@@ -487,6 +487,11 @@ class MyChat(ChatApp):
         )
 ```
 
+`steps` is what the page shows to somebody who has no bot yet, one sentence
+each, with links and bold text in Markdown. `steps_i18n` holds the same
+sentences in other languages, by locale (`zh-TW`); without the user's language
+the page shows `steps`.
+
 - `receive()` connects and yields messages. Yield `Connected()` after every new
   connection: KT then reads with `history()` what it missed. It may also yield
   `Typing(place, author_id)`, so that KT waits for somebody who is still writing, and

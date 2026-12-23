@@ -137,7 +137,8 @@ with `kt app`, end it with **Quit KT** in the settings of the Gem or with
 ## In Discord
 
 A Gem can be reached from Discord, through a bot that is yours. Discord
-support comes with `kt-biome` (`kt install @kt-biome`).
+support comes with `kt-biome` (`kt install @kt-biome`, or **Install** in
+the settings of the Gem, under Chat apps).
 
 ```
 kt gem connect Ruby

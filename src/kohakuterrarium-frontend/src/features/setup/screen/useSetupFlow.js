@@ -8,7 +8,7 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 import { openFirstSession, openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/requests"
 import { useAttempt } from "@/features/setup/screen/useAttempt"
-import { keepView, ownFolder, setup } from "@/features/setup/state"
+import { backToAsker, keepView, ownFolder, setup } from "@/features/setup/state"
 import { useAuditStore } from "@/features/settings/audit/audit"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -82,6 +82,7 @@ export function useSetupFlow({ again = false } = {}) {
 
   function afterModel() {
     if (!view.value.approvals.answered) stage.value = "approvals"
+    else if (again && backToAsker()) return
     else stage.value = asksHowToBegin() ? "start" : "done"
   }
 
@@ -143,6 +144,7 @@ export function useSetupFlow({ again = false } = {}) {
     guarded("later", async () => {
       await setupAPI.dismiss()
       keepView(await setupAPI.view())
+      if (again) backToAsker()
     })
 
   /** The question how to begin, with the tutorial as a third answer. */

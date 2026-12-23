@@ -5,6 +5,7 @@ import { onMounted, reactive, ref } from "vue"
 import { gemsAPI } from "@/features/gems/api"
 import { nameOf } from "@/features/gems/model/diary"
 import { configAPI, projectsAPI, settingsAPI } from "@/platform/api/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const LOCAL = "_host"
 
@@ -22,7 +23,7 @@ export function useChoices() {
   // One list that cannot be had leaves the others usable.
   const ask = (request, take) => request.then(take, () => {})
 
-  onMounted(async () => {
+  async function load() {
     await Promise.all([
       ask(configAPI.listCreatures(), (rows) => (choices.creatures = rows || [])),
       ask(configAPI.getModels(), (rows) => {
@@ -44,6 +45,9 @@ export function useChoices() {
       }),
     ])
     ready.value = true
-  })
+  }
+
+  onMounted(load)
+  useServerChanged(["settings", "packages"], load)
   return { choices, ready }
 }
