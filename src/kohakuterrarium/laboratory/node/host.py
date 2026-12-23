@@ -114,6 +114,7 @@ class HostNode:
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
             self.record.deleted_channels.keep_on(self._shelf.line("channels"))
+            self.record.heirs.keep_on(self._shelf.line("heirs"))
             for sender in self._senders:
                 sender.keep_on(self._shelf)
         return self.laboratory

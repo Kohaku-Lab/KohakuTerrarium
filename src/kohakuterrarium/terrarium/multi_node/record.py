@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.multi_node.deleted_channels import (
     DeletedChannel,
     DeletedChannels,
 )
+from kohakuterrarium.terrarium.multi_node.heirs import Heirs
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -81,6 +82,8 @@ class HostRecord:
     awaited: set[tuple[str, str]] = field(default_factory=set)
     # What graphs that did not run have to delete when they are back.
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
+    # Who has the children of removed creatures.
+    heirs: Heirs = field(default_factory=Heirs)
     # Worker -> the key of its process when it listed its creatures last.
     processes: dict[str, str] = field(default_factory=dict)
     # Workers that joined and are still asked what they run.
