@@ -19,6 +19,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     counted,
     is_set,
 )
+from kohakuterrarium.studio.manage.know.usage import in_short
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.symbionts.record import (
@@ -106,6 +107,13 @@ def _sessions(here: Here) -> str:
     return f"{index.list(limit=1).total} there, in {folder}"
 
 
+async def _spent(here: Here) -> str:
+    return (
+        f"{await in_short(here.reach)} (kt_look at='usage' has it by day, "
+        "session, creature and model, and what is left of subscriptions)"
+    )
+
+
 def _logins(here: Here) -> str:
     accounts = here.server.get("accounts")
     if accounts is None:
@@ -178,6 +186,15 @@ ENTRIES = (
         "sessions",
         host=False,
         words=("history", "old", "resume", "export"),
+    ),
+    Entry(
+        "spent",
+        "",
+        "Tokens used and what they cost.",
+        _spent,
+        "cost",
+        host=False,
+        words=("price", "money", "usage", "spend", "bill", "dollar"),
     ),
     Entry(
         "creatures",

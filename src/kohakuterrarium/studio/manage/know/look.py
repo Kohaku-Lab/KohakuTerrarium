@@ -1,4 +1,4 @@
-"""What a manager reads to help its user know KT: the guide and the settings."""
+"""What a manager reads to help its user know KT: guide, settings and usage."""
 
 import asyncio
 from typing import Any
@@ -8,8 +8,9 @@ from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.settings.entry import Here
 from kohakuterrarium.studio.manage.know.settings.page.system import machines
 from kohakuterrarium.studio.manage.know.settings.show import set_now, show, where
+from kohakuterrarium.studio.manage.know.usage import usage
 
-PLACES = ("guide", "settings", "machines")
+PLACES = ("guide", "settings", "machines", "usage")
 
 
 def place_of(at: str) -> tuple[str, str] | None:
@@ -19,13 +20,16 @@ def place_of(at: str) -> tuple[str, str] | None:
 
 
 async def know(service: Any, reach: Reach, place: str, name: str, search: str) -> str:
-    """The guide, the settings or the machines, or what fits ``search`` in them."""
+    """The guide, the settings, the machines or the usage, or what fits ``search``."""
     here = Here(service, reach)
     if place == "machines":
         return "\n".join(machines(here))
     if place == "settings":
         return await show(here, name, search)
     language = await asyncio.to_thread(guide.language_of_user, reach.user_id)
+    if place == "usage":
+        text = await usage(reach, name)
+        return f"{text}\n\n{await asyncio.to_thread(where, language, 'cost')}"
     if not search and not name:
         return await asyncio.to_thread(guide.contents, language)
     if search:

@@ -23,7 +23,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "A session, session/creature or project; or 'waiting', 'recent', "
                     "'catalog', 'projects', 'machines'; 'guide' (the documentation, "
                     "a page is 'guide/NAME'); 'settings' (all with their values, one "
-                    "is 'settings/NAME'). Empty: all running sessions."
+                    "is 'settings/NAME'); 'usage' (tokens and cost by day, session, "
+                    "creature and model, and what is left of subscriptions; "
+                    "'usage/30' for 30 days). Empty: all running sessions."
                 ),
                 "search": _text(
                     "Words to find in saved and running sessions; with at='guide' or "
