@@ -814,7 +814,7 @@ of their own. Choose in Settings (Creature runtime → Where creatures run), wit
 - `same` (default): one process does everything.
 - `separate`: the page keeps answering while a creature blocks its process, and when that
   process ends KT starts it again and opens its sessions. One process per account, about
-  115 MB each.
+  60 MB each; a creature takes about 5 MB in both modes.
 - `idle_minutes` (default 15; `0` for never): with [accounts](../guides/authentication.md),
   the process of an account ends after so many minutes without anything to do, and starts
   again when the account needs it. Without accounts it stays.
