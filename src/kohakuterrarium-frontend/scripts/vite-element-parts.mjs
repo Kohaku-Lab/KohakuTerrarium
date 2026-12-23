@@ -5,6 +5,8 @@
  * build cannot tell which view needs the table. Every such import becomes one of
  * the component's own folder, and brings the component's styles along. The dev
  * server keeps the library in one piece and only gets the styles.
+ *
+ * A dialog or drawer also brings the module that lets Back close it.
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs"
@@ -12,7 +14,10 @@ import { fileURLToPath } from "node:url"
 
 const LIBRARY = fileURLToPath(new URL("../node_modules/element-plus/es/", import.meta.url))
 const WHOLE = new Set(["element-plus", "element-plus/es"])
+const BACK = "/src/nav/dialogBack.js"
+const CLOSED_BY_BACK = new Set(["ElDialog", "ElDrawer"])
 
+const posix = (id) => id.replaceAll("\\", "/")
 const kebab = (name) => name.replace(/\B([A-Z])/g, "-$1").toLowerCase()
 
 /** Exported name → folder below `library`, for its components and hooks. */
@@ -45,6 +50,20 @@ export function styleImports(names) {
     .join("")
 }
 
+/** The import that lets Back close the dialogs and drawers among `names`, for the file `id`. */
+export function backImport(names, id = "") {
+  const needed = names.some((name) => CLOSED_BY_BACK.has(name)) && !posix(id).endsWith(BACK)
+  return needed ? 'import "@/nav/dialogBack";' : ""
+}
+
+/** The names a file imports from the library, whatever it calls them. */
+function importedNames(code, source) {
+  return [...code.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)]
+    .filter((match) => source(match[2]))
+    .flatMap((match) => match[1].split(","))
+    .map((part) => part.trim().split(/\s+as\s+/)[0])
+}
+
 /** `code` with each import of the whole library as imports of its parts. */
 export function withParts(code, ast, folders) {
   let out = code
@@ -74,11 +93,13 @@ export function elementParts() {
     transform(code, id) {
       if (id.includes("node_modules") || !/from\s*["']element-plus(\/es)?["']/.test(code))
         return null
-      if (folders) return { code: withParts(code, this.parse(code), folders), map: null }
-      const names = [...code.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["']element-plus["']/g)]
-        .flatMap((match) => match[1].split(","))
-        .map((part) => part.trim().split(/\s+as\s+/)[0])
-      return { code: `${styleImports(names)}${code}`, map: null }
+      const back = backImport(
+        importedNames(code, (source) => WHOLE.has(source)),
+        id,
+      )
+      if (folders) return { code: back + withParts(code, this.parse(code), folders), map: null }
+      const names = importedNames(code, (source) => source === "element-plus")
+      return { code: `${back}${styleImports(names)}${code}`, map: null }
     },
   }
 }
