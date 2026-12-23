@@ -32,7 +32,7 @@ class PairingRequest:
     id: str
     ticket: str
     number: str
-    agent: str
+    device: str
     expires_at: float
     # The website of a page; empty for a device.
     page: str = ""
@@ -107,7 +107,7 @@ class PairingDesk:
             id=secrets.token_hex(8),
             ticket=secrets.token_urlsafe(32),
             number=f"{secrets.randbelow(10_000):04d}",
-            agent=agent,
+            device=agent,
             expires_at=self._clock() + REQUEST_SECONDS,
             page=page,
         )

@@ -179,7 +179,7 @@ class EntranceGate:
         if request.answer == "allowed":
             address = self.address
             device, cookie = await run_in_io_executor(
-                self._devices.add, request.agent, address.place
+                self._devices.add, request.device, address.place
             )
             logger.info("Device paired", device_name=device.name)
             self._set_cookie(answer, cookie)

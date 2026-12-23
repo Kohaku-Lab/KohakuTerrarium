@@ -3994,6 +3994,12 @@ class TestCoreIntegration:
             roles = [m.role for m in agent.controller.conversation.get_messages()]
             # Only the system prompt survives a rewind to index 1.
             assert roles == ["system"]
+            # The log knows it too: a conversation rebuilt from it is empty.
+            rewound = store.get_events("solo")
+            assert rewound[-1]["type"] == "context_rewound"
+            assert [
+                m for m in replay_conversation(rewound) if m["role"] != "system"
+            ] == []
             # rewind does not invoke the LLM.
             assert agent.llm.call_count == 6
             assert [key for key, _ in agent.controller.pinned.pinned()] == ["persona"]
