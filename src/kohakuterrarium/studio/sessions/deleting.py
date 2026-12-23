@@ -1,4 +1,4 @@
-"""Delete the copy that another machine has of a deleted session."""
+"""Delete the copies that other machines have of a deleted session."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -13,7 +13,7 @@ from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
     describe_deletion,
     waiting_copies,
-    worker_copy,
+    worker_copies,
 )
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -52,18 +52,19 @@ def is_connected(service: Any, node: str) -> bool:
 async def describe(
     service: Any, name: str, session_dir: Path, *, run: Run = asyncio.to_thread
 ) -> dict[str, Any] | None:
-    """What deleting a session concerns, on this computer and on its machine.
+    """What deleting a session concerns, on this computer and on its machines.
 
-    ``node_away`` says that the copy there is deleted when the machine is back.
+    ``node`` names the machines with a copy. With ``node_away`` it names only those
+    that are away, whose copies are deleted when they are back.
     """
     found = await run(describe_deletion, name, session_dir)
     if found is None:
         return None
-    ids, node = found.pop("session_ids"), found["node"]
-    connected = is_connected(service, node)
-    if node and connected and not found["files"]:
-        found |= await _files_there(service, node, ids)
-    return found | {"node_away": bool(node) and not connected}
+    ids, nodes = found.pop("session_ids"), found.pop("nodes")
+    away = [node for node in nodes if not is_connected(service, node)]
+    if nodes and nodes[0] not in away and not found["files"]:
+        found |= await _files_there(service, nodes[0], ids)
+    return found | {"node": ", ".join(away or nodes), "node_away": bool(away)}
 
 
 async def _files_there(service: Any, node: str, ids: list[str]) -> dict[str, int]:
@@ -86,17 +87,17 @@ async def delete_session(
     *,
     artifacts: bool = False,
     run: Run = asyncio.to_thread,
-) -> tuple[Deletion, bool]:
-    """Delete a session that does not run, here and on the machine that ran it.
+) -> tuple[Deletion, list[str]]:
+    """Delete a session that does not run, here and on the machines that ran it.
 
-    Returns what was deleted and whether nothing is left to do on that machine.
+    Returns what was deleted and the machines that still have to delete their copy.
     """
     mirror = mirror_of(service, session_dir)
     ids: tuple[str, ...] = ()
     if mirror is not None:
         targets = await run(session_targets_of, name, session_dir)
-        if targets and (copy := await run(worker_copy, targets, session_dir)):
-            ids = copy.session_ids
+        if targets and (copies := await run(worker_copies, targets, session_dir)):
+            ids = copies[0].session_ids
             mirror.drop(ids)
     try:
         done = await run(partial(delete_saved, name, session_dir, artifacts=artifacts))
@@ -107,9 +108,12 @@ async def delete_session(
     gone = {normalize_session_stem(path) for path in done.files}
     record_of(service).deleted_channels.forget(gone)
     record_of(service).heirs.settle(gone)
-    if done.worker is None:
-        return done, True
-    return done, await delete_copy(service, session_dir, done.worker)
+    waiting = []
+    # One after the other: two workers of one computer may share their folders.
+    for copy in done.workers:
+        if not await delete_copy(service, session_dir, copy):
+            waiting.append(copy.node)
+    return done, waiting
 
 
 async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool:

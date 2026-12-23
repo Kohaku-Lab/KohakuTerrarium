@@ -26,6 +26,7 @@ from kohakuterrarium.laboratory.protocols import (
 )
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
+from kohakuterrarium.session.machines import MACHINE_KEYS
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -856,7 +857,7 @@ class SessionMirrorWriter:
         meta = body.get("meta")
         if not isinstance(meta, dict):
             return None
-        meta = {key: value for key, value in meta.items() if key != "on_node"}
+        meta = {key: value for key, value in meta.items() if key not in MACHINE_KEYS}
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None

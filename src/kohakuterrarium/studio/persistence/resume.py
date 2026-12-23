@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionNotFoundError
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -191,7 +192,7 @@ def _is_of_worker(path: Path) -> bool:
 
 def _take_from_worker(store: SessionStore) -> None:
     """Have the file of a session name this computer, without its former team."""
-    store.meta["on_node"] = HOST_NODE
+    store.meta.update(given_to(store.meta, HOST_NODE))
     store.meta.pop("cluster_members", None)
 
 

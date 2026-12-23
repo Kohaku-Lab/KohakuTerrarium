@@ -281,12 +281,12 @@ async def delete_session(
     A session that is still running is stopped first so its writer lock is
     released before the file family is detached. With ``artifacts`` its pictures,
     videos and other files go too, unless another session may show them. The
-    copy on the machine that ran it goes now, or when that machine is back.
+    copies on the machines that ran it go now, or when the machine is back.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
     await _stop_live_session_holders(session_name, session_dir, service)
     try:
-        done, complete = await _delete(
+        done, waiting = await _delete(
             service,
             session_name,
             session_dir,
@@ -327,6 +327,6 @@ async def delete_session(
         "name": session_name,
         "files": [p.name for p in deleted_paths],
         "artifacts": done.artifacts,
-        "node": done.worker.node if done.worker else "",
-        "node_waits": not complete,
+        "node": ", ".join(waiting or [copy.node for copy in done.workers]),
+        "node_waits": bool(waiting),
     }

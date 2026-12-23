@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.session.machines import MACHINE_KEYS, given_to
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
@@ -28,7 +29,7 @@ _MISSING = object()
 _MIRROR_KEYS = (
     "live_graph_manifest",
     "pwd",
-    "on_node",
+    *MACHINE_KEYS,
     "cluster_members",
     "conversation_open",
     "status",
@@ -76,14 +77,13 @@ def persist_remote_workspace_meta(
         )
         if key in worker_meta
     }
-    updates["on_node"] = on_node
     if cluster_members is not None:
         updates["cluster_members"] = cluster_members
     index = get_session_index_default(path.parent)
     snapshot = snapshot_mirror(path)
     store: SessionStore | None = SessionStore(path, writer_lock=True)
     try:
-        store.meta.update(updates)
+        store.meta.update(updates | given_to(store.meta, on_node))
         store.checkpoint()
         if push_index_update(store, index) is None:
             raise RuntimeError("session index update failed")

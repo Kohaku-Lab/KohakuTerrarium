@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
@@ -225,11 +226,33 @@ def test_a_deletion_without_a_server_leaves_a_note_for_it(tmp_path):
             store.meta["on_node"] = node
         store.close()
     for name in ("here", "back", "copy"):
-        assert delete_saved(name, tmp_path, artifacts=True).worker is None
+        assert delete_saved(name, tmp_path, artifacts=True).workers == ()
     assert delete_saved("nobody", tmp_path).files == ()
     assert waiting_copies(tmp_path) == []
-    noted = delete_saved("far", tmp_path, artifacts=True).worker
+    [noted] = delete_saved("far", tmp_path, artifacts=True).workers
     assert waiting_copies(tmp_path, "w1") == [noted]
     assert (noted.node, noted.session_ids, noted.artifacts) == ("w1", ("far",), True)
     assert waiting_copies(tmp_path, "w2") == []
     assert delete_session_files("far", tmp_path) == []
+
+
+@pytest.mark.parametrize("now", ["w1", "_host"])
+async def test_every_machine_that_ran_it_deletes_its_copy(
+    tmp_path, monkeypatch, scripted, now
+):
+    """One that is away does so later, and is the one that is named."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        sid, there, mirror = await _session_with_picture(one)
+        await lifecycle.stop_session(one.service, sid)
+        store = one.service.mirror.store_for(sid)
+        for node in ("w2", now):
+            store.meta.update(given_to(store.meta, node))
+        before = {"w1": ["w2"], "_host": ["w2", "w1"]}[now]
+        assert store.meta["former_nodes"] == before
+        one.service.mirror.release(sid)
+        about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
+        assert (about["node"], about["node_away"]) == ("w2", True)
+        answer = (await one.http.delete(f"/sessions/{sid}")).json()
+        assert (answer["node"], answer["node_waits"]) == ("w2", True)
+        assert not there.exists() and not mirror.exists()
+        assert [copy.node for copy in waiting_copies(one.sessions)] == ["w2"]
