@@ -48,6 +48,14 @@ async def _shows(page, *words):
     raise AssertionError(f"{words} not in\n{screen}")
 
 
+async def _shows_no_more(page, words):
+    for _ in range(100):
+        await asyncio.sleep(0.02)
+        if words not in "\n".join(page.shell.app.screen()):
+            return
+    raise AssertionError(f"{words} still on the screen")
+
+
 @pytest.mark.parametrize(
     "held, running, offered",
     [
@@ -107,8 +115,7 @@ async def test_the_letters_do_nothing_where_they_have_no_use(page):
     page.key("send")
     assert started == ["toggle"]
     page.show(Place(page=GRAPH))
-    await asyncio.sleep(0.1)
-    assert "A new channel: type its name" not in "\n".join(page.shell.app.screen())
+    await _shows_no_more(page, "A new channel: type its name")
 
 
 async def test_an_agent_outside_kt_is_invited_and_not_started_or_given_a_model(page):
