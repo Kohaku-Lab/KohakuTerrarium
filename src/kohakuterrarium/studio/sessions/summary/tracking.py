@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
 from kohakuterrarium.core.compact.manager import CompactConfig
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -47,7 +48,7 @@ def summary_llm(agent: Any, settings: SummarySettings) -> Any:
 
     The summary model when set, else a fresh instance of the agent's model.
     The agent's live provider is never returned: when no separate instance
-    can be built, the summary falls back to a non-model source.
+    can be built, or the demo plays, the summary falls back to a non-model source.
     """
     if settings.model:
         return create_llm_from_profile_name(settings.model)
@@ -55,7 +56,9 @@ def summary_llm(agent: Any, settings: SummarySettings) -> Any:
     if not callable(build):
         return None
     built = build(CompactConfig())
-    return None if built is getattr(agent, "llm", None) else built
+    if built is getattr(agent, "llm", None) or isinstance(built, DemoProvider):
+        return None
+    return built
 
 
 def hook_of(store: Any) -> SummaryHook | None:

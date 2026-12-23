@@ -25,7 +25,7 @@
             <template v-if="form.kind === 'creature'">
               <div class="flex flex-col gap-1 h-56">
                 <span class="text-xs font-medium text-warm-600 dark:text-warm-300">{{ t("add.config") }}</span>
-                <ConfigPicker v-model="form.configPath" kind="creature" class="flex-1" @picked="(row) => suggestFrom(row.name)" />
+                <ConfigPicker v-model="form.configPath" kind="creature" class="flex-1" @left="close" @picked="(row) => suggestFrom(row.name)" />
               </div>
               <LocalPathField v-model="form.configPath" :label="t('add.localPath')" :placeholder="t('add.localPathPlaceholder')" :browse-label="t('add.browse')" test-id="add-path" @picked="suggestFrom" />
               <span v-if="shown.config" class="-mt-3 text-[11px] text-coral">{{ t(errors.config) }}</span>
@@ -77,7 +77,7 @@
             <p class="text-xs text-warm-500">{{ t("add.recipeHint") }}</p>
             <div class="flex flex-col gap-1 h-72">
               <span class="text-xs font-medium text-warm-600 dark:text-warm-300">{{ t("add.recipe") }}</span>
-              <ConfigPicker v-model="form.recipePath" kind="terrarium" class="flex-1" />
+              <ConfigPicker v-model="form.recipePath" kind="terrarium" class="flex-1" @left="close" />
             </div>
             <LocalPathField v-model="form.recipePath" :label="t('add.localRecipe')" :placeholder="t('add.localRecipePlaceholder')" :browse-label="t('add.browse')" test-id="add-recipe-path" />
             <span v-if="shown.config" class="-mt-3 text-[11px] text-coral">{{ t(errors.config) }}</span>

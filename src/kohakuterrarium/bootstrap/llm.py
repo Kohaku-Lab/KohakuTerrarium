@@ -8,6 +8,8 @@ from typing import Any
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.llm.base import LLMConfig, LLMProvider
+from kohakuterrarium.llm.demo.profile import demo_language
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -200,6 +202,12 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
             model=profile.model or "fake-echo",
             script_path=str(script_path) if script_path else None,
         )
+        provider._profile_max_context = profile.max_context
+        _apply_backend_native_identity(provider, profile)
+        return provider
+
+    if profile.backend_type == "demo":
+        provider = DemoProvider(demo_language(profile.name))
         provider._profile_max_context = profile.max_context
         _apply_backend_native_identity(provider, profile)
         return provider

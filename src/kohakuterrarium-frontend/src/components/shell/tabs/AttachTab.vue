@@ -1,8 +1,11 @@
 <template>
-  <div v-if="instance" class="h-full overflow-hidden">
-    <SessionShellV2 v-if="isV2" :instance="instance" :instance-id="target" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
-    <CompactWorkspaceShell v-else-if="isCompact" :instance-id="target" />
-    <WorkspaceShell v-else :instance-id="target" @stop="confirmStop = true" />
+  <div v-if="instance" class="h-full flex flex-col overflow-hidden">
+    <SetupBar v-if="setupKind" :kind="setupKind" :instance="instance" />
+    <div class="flex-1 min-h-0">
+      <SessionShellV2 v-if="isV2" :instance="instance" :instance-id="target" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
+      <CompactWorkspaceShell v-else-if="isCompact" :instance-id="target" />
+      <WorkspaceShell v-else :instance-id="target" @stop="confirmStop = true" />
+    </div>
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
   <div v-else class="h-full flex flex-col">
@@ -20,6 +23,7 @@ import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } fr
 
 import WorkspaceShell from "@/components/layout/WorkspaceShell.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
+import { followed, isDemo } from "@/components/setup/state"
 import CompactWorkspaceShell from "@/components/shell/CompactWorkspaceShell.vue"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
@@ -41,6 +45,7 @@ import { lazyView } from "@/utils/lazyView"
 import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
 const SessionShellV2 = lazyView(() => import("@/components/session-v2/SessionShellV2.vue"), { prefetch: false })
+const SetupBar = lazyView(() => import("@/components/setup/lessons/SetupBar.vue"), { prefetch: false })
 
 const props = defineProps({ tab: { type: Object, required: true } })
 
@@ -126,6 +131,12 @@ const panelProps = computed(() =>
   }),
 )
 provide("panelProps", panelProps)
+
+// A practice session carries its lesson over it, the first session what waits for its answer.
+const setupKind = computed(() => {
+  const mine = followed.value && _matchesInstance(instance.value, followed.value.id)
+  return mine ? followed.value.kind : isDemo(instance.value) ? "demo" : ""
+})
 
 async function loadInstance() {
   const id = target.value

@@ -51,7 +51,13 @@ vi.mock("@/components/layout/WorkspaceShell.vue", () => ({
   default: { template: "<div data-test='shell-v1' />" },
 }))
 
+vi.mock("@/components/setup/lessons/SetupBar.vue", () => ({
+  __esModule: true,
+  default: { props: ["kind"], template: "<div data-test='setup-bar'>{{ kind }}</div>" },
+}))
+
 import AttachTab from "./AttachTab.vue"
+import { follow } from "@/components/setup/state"
 import { _resetUiVersionForTests, useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 
@@ -92,6 +98,27 @@ describe("AttachTab shell choice", () => {
     await flushPromises()
     expect(pending.init).not.toHaveBeenCalled()
     expect(pending.start).not.toHaveBeenCalled()
+  })
+
+  it("puts the bar of the guide over the session it follows, and over no other", async () => {
+    const bar = async () => {
+      const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+      await flushPromises()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const found = w.find("[data-test='setup-bar']")
+      const kind = found.exists() ? found.text() : ""
+      w.unmount()
+      return kind
+    }
+    expect(await bar()).toBe("")
+    follow("other")
+    expect(await bar()).toBe("")
+    follow("sid", "first")
+    expect(await bar()).toBe("first")
+    follow(null)
+    pending.load = { ...INSTANCE, llm_name: "demo/demo-en" }
+    expect(await bar()).toBe("demo")
   })
 
   it("on a phone shows v2 (with its own phone layout), or the classic phone shell under v1", async () => {

@@ -184,6 +184,7 @@ kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
 kt setup --source codex-cli
 kt setup --approvals free
+kt setup --tutorial
 kt setup --check [--json]
 ```
 
@@ -194,6 +195,7 @@ kt setup --check [--json]
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
 - `--approvals`：`ask` 或 `free`，creature 改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+- `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。

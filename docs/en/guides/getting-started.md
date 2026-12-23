@@ -19,7 +19,7 @@ Concept primer: [what is a creature](../concepts/foundations/what-is-an-agent.md
 
 ### With one line (recommended)
 
-One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 150 MB and uses about 600 MB on disk):
 
 ```bash
 # Linux / macOS
@@ -74,6 +74,10 @@ kt setup
 ```
 
 It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, Ollama or LM Studio, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you choose ready-made creatures or your own, and the first session opens.
+
+Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: `kt setup --tutorial`.
+
+The web dashboard and the desktop app ask the same on their start page until a first session has answered. Settings → Setup and tutorial changes the answers later. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
 
 The next two sections do the same by hand.
 

@@ -1,8 +1,9 @@
 /**
  * The message a new session was started with. It is left here under the
  * session's id and sent through the composer of its chat as soon as that chat
- * is connected; a message that cannot be sent stays there as a draft. What
- * the user has begun to write in that chat stays in the composer.
+ * is connected; a message that cannot be sent stays there as a draft, and so
+ * does one left with `send: false`. What the user has begun to write in that
+ * chat stays in the composer.
  */
 
 import { nextTick, shallowReactive, watch } from "vue"
@@ -10,11 +11,12 @@ import { nextTick, shallowReactive, watch } from "vue"
 const waiting = shallowReactive(new Map())
 
 /** Leave `{ text, attachments }` for the chat of session `id`; `onTaken` runs once the chat has it. */
-export function leaveFirstMessage(id, { text, attachments = [], onTaken }) {
-  if (id && (text.trim() || attachments.length)) waiting.set(id, { text, attachments, onTaken })
+export function leaveFirstMessage(id, { text, attachments = [], onTaken, send = true }) {
+  if (id && (text.trim() || attachments.length))
+    waiting.set(id, { text, attachments, onTaken, send })
 }
 
-/** Send what was left for `chat`'s session. */
+/** Take what was left for `chat`'s session. */
 export function useFirstMessage({ chat, tabKey, composer }) {
   const idOf = () => [chat._instanceId, chat._instanceGraphId].find((id) => waiting.has(id)) || null
 
@@ -22,7 +24,7 @@ export function useFirstMessage({ chat, tabKey, composer }) {
     () => (chat._historyLoaded && chat.wsStatus === "open" && tabKey.value ? idOf() : null),
     async (id) => {
       if (!id) return
-      const { text, attachments, onTaken } = waiting.get(id)
+      const { text, attachments, onTaken, send } = waiting.get(id)
       waiting.delete(id)
       const { inputText, attachments: files } = composer
       const begun = { text: inputText.value, files: files.value }
@@ -30,7 +32,7 @@ export function useFirstMessage({ chat, tabKey, composer }) {
       files.value = attachments
       onTaken?.()
       await nextTick()
-      await composer.send()
+      if (send) await composer.send()
       if (begun.text.trim())
         inputText.value = [inputText.value, begun.text].filter(Boolean).join("\n\n")
       if (begun.files.length) files.value = [...files.value, ...begun.files]
