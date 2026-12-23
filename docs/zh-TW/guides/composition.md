@@ -217,7 +217,8 @@ pipeline = (
   manager，所有呼叫都放在 `async with` 裡。
 - **Pipeline 意外回傳 tuple。** 你某處用了 `&`；結果就是 tuple。
   加 `>> (lambda results: ...)` 收斂。
-- **重試沒有重試。** `* N` 是由例外觸發的。用
+- **重試沒有重試。** `* N` 是由例外觸發的；agent 這一步的 turn
+  失敗時會拋 `TurnError`。用
   `.fails_when(pred)` 把長得不對的成功轉成例外。
 - **步驟之間型別不合。** 每一步的輸出就是下一步的輸入。插一個
   `pure` 函式 (或 lambda) 來轉接。

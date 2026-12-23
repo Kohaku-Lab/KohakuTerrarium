@@ -13,11 +13,13 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import DiffPage from "./DiffPage.vue"
+import FilePage from "./FilePage.vue"
 import FilesPage from "./FilesPage.vue"
 import TurnFiles from "./TurnFiles.vue"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
+import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { ElMessageBox } from "element-plus"
-import { filesAPI, terrariumAPI } from "@/platform/api/api"
+import api, { filesAPI, terrariumAPI } from "@/platform/api/api"
 
 const instance = {
   ...PHONE_INSTANCE,
@@ -254,7 +256,7 @@ describe("DiffPage", () => {
   const open = (at, chat) =>
     mountInSession(DiffPage, { instance, chat, props: { payload: { ...list[at], list, at } } })
 
-  it("quotes the picked lines to the creature that wrote the file", async () => {
+  it("points the picked lines out to the creature that wrote the file", async () => {
     const chat = chatWith({ root: [answer(write("a.py"))], worker: [] })
     chat.activeTab = "worker"
     const { wrapper, ctx } = open(0, chat)
@@ -265,8 +267,8 @@ describe("DiffPage", () => {
       root: "/w",
       context: 3,
     })
-    const insert = vi.fn()
-    ctx.column.actions.value = { insert }
+    const focus = vi.fn()
+    ctx.column.actions.value = { focus }
     await tap(wrapper, "diff-ask-0")
     expect(find(wrapper, "diff-place").text()).toBe("a.py:10")
     await tap(wrapper, "diff-line-up")
@@ -274,7 +276,14 @@ describe("DiffPage", () => {
     await tap(wrapper, "diff-ask")
     await flushPromises()
     expect(chat.activeTab).toBe("root")
-    expect(insert).toHaveBeenCalledWith("a.py:9\n```diff\n nine\n```\n")
+    expect(focus).toHaveBeenCalledOnce()
+    const [asked] = ctx.column.attachments.value
+    expect(asked.name).toBe("a.py:9")
+    expect(pointedFile(asked.existingPart)).toEqual({
+      path: "a.py",
+      machine: "",
+      place: { lines: [9, 9], text: " nine", diff: true },
+    })
   })
 
   it("shows more of the file on request and keeps what is shown until then", async () => {
@@ -350,5 +359,32 @@ describe("TurnFiles", () => {
       props: { messages, index: 0 },
     })
     expect(find(wrapper, "turn-files").exists()).toBe(false)
+  })
+})
+
+describe("FilePage", () => {
+  it("asks about tapped lines, or about the whole file", async () => {
+    const file = { path: "/w/src/a.py", content: "one\ntwo\nthree\n" }
+    api.get.mockImplementation((route) =>
+      route === "/files/read" ? Promise.resolve({ data: file }) : new Promise(() => {}),
+    )
+    const payload = { path: "src/a.py", scope: { session: "g1", creature: "worker" } }
+    const { wrapper, ctx } = mountInSession(FilePage, {
+      instance,
+      chat: chatWith({}),
+      props: { payload },
+    })
+    await flushPromises()
+    const asked = () => ctx.column.attachments.value.map((one) => pointedFile(one.existingPart))
+    await tap(wrapper, "file-ask")
+    expect(asked()).toEqual([{ path: "src/a.py", machine: "", place: null }])
+    const row = (n) => wrapper.get(`[data-line='${n}']`)
+    await row(3).trigger("click")
+    await row(2).trigger("click")
+    expect(wrapper.findAll(".kt-file-code__row--marked")).toHaveLength(2)
+    await tap(wrapper, "file-ask-lines")
+    expect(asked()[1].place).toEqual({ lines: [2, 3], text: "two\nthree" })
+    await tap(wrapper, "file-unpick")
+    expect(find(wrapper, "file-ask-bar").exists()).toBe(false)
   })
 })

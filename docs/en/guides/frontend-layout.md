@@ -52,6 +52,17 @@ Files, editor and chat stand side by side; files and chat fold away. A click on 
 opens its difference. Markdown files (`.md`, `.markdown`, `.mdx`) can be edited as code or as rich text.
 Ctrl+S saves.
 
+### Asking about lines of a file
+
+Select lines in the editor or in a file beside the chat, on a phone tap them, and press **Ask about this**.
+The message then carries a label such as `cart.py:13-15`. A click on it goes back to the lines, also when
+they moved; when they were changed, it shows what they said at the time. A place in an answer
+(`cart.py:13`) opens the same way.
+
+On a desktop a message also says which file is open and which lines are marked, once, and again only when
+that changed. The × in the line above the message box leaves a file out; the switch is in Settings,
+Appearance.
+
 ## A session in its own window
 
 The command "Session: pop out into its own window" and the menu of a tab open the session in a window of

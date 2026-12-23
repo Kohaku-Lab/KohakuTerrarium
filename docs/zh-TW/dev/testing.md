@@ -9,8 +9,7 @@ tags:
 # 測試
 
 測試套件在 `tests/` 底下，分成**三個層級**
-（`tests/unit/`、`tests/integration/`、`tests/e2e/`）。每個層級
-都是*不同形狀的測試*，而不只是不同大小，見下方
+（`tests/unit/`、`tests/integration/`、`tests/e2e/`），見下方
 [三層級紀律](#三層級紀律)。`src/kohakuterrarium/testing/`（與
 `tests/e2e/_lab_harness.py`）底下有一套可重用的 harness，
 涵蓋假 LLM、真實 lab worker 與 journey scaffolding。
@@ -20,29 +19,20 @@ tags:
 層級劃分由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的測試慣例強制。
 完整規格見 `tests/README.md`；摘要：
 
-### `tests/unit/`：一個原始檔 → 一個測試（或 test-class）
+### `tests/e2e/`：從外面看，使用者的一整個 session
 
-對單一 class / method 跑測試，依賴使用真實的依賴
-（真的有 I/O 時才用具決定性的 stub）。**形狀檢查**
-（`isinstance`、`key in dict`、`is not None`）在**這裡而且只在
-這裡**是合理的。目標：每個核心庫檔案 95–100% 行覆蓋率；任何
-低於 95% 的檔案需要在測試或追蹤 issue 中寫下書面理由。
+透過 HTTP、WebSocket、`kt` 指令或真正的頁面。使用者看得到的新功能，
+先加進這裡或 integration 的 journey。
 
-### `tests/integration/`：一個核心庫資料夾 → 一個 test-class
+### `tests/integration/`：一個資料夾的一個工作流程
 
-每個 test method 在**單一函式內**跑一個完整的功能 workflow
-end-to-end（init → drive → 讀回 → resume → 驗證），對映實際
-消費者驅動該資料夾的方式。把一個 workflow 切成各自獨立的
-「init」/「read」/「resume」測試是 unit-tier 的思維，沒辦法
-抓出跨步驟的 bug。一個資料夾的 integration 測試*就是*該資料夾
-最完整的使用範例。
+照實際使用者呼叫它的方式，在一個函式裡從頭跑到尾。
 
-### `tests/e2e/`：整個專案 → 少數幾個厚重的 journey 測試
+### `tests/unit/`：只給 journey 不容易測到的地方
 
-每個都是單一函式，模擬一整個使用者 session（chat → 切模型 →
-toggle plugin → interrupt → resume → branch …）。約 10 個
-journey 覆蓋 `{programmatic, HTTP+WS} × {生物, 生態瓶,
-studio}` 加上多節點。e2e 回答一個問題：*系統從頭到尾能跑嗎？*
+情況很多的邏輯、可能遺失的資料、安全性、傳輸格式、競爭條件。沒有
+覆蓋率目標，也不要求每個原始檔都有一個測試檔。寫測試之前，先說出它能
+抓到 KT 的哪一種錯誤；說不出來就不要寫。
 
 ### 層級規則
 
@@ -54,22 +44,10 @@ studio}` 加上多節點。e2e 回答一個問題：*系統從頭到尾能跑嗎
   `bootstrap.agent_init.create_llm_provider` 都做 monkeypatch。
   其他一切都是真的（真的 session store、真的引擎、真的 lab
   client）。
-- **要提升 integration / e2e 的覆蓋率，請把現有的 workflow
-  函式加厚，不要新增測試函式。** 這是給新貢獻者最常見的
-  review 評語。新場景透過
-  [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
-  fail-accumulator pattern 加進現有 journey 裡，不要做成新的
-  最上層測試。
-- **單元與整合測試會在 CI 上執行**，涵蓋 Linux、Windows 與 macOS
-  （Python 3.12+）。e2e 層級只在本機執行。
-
-### 排除項
-
-有些檔案被刻意排除在 95% per-file 覆蓋率目標之外：第三方
-provider（`llm/codex/provider.py`）、平台 PTY
-（`api/ws/pty.py`）、使用者端 CLI/UI（`builtins/cli_rich/*`、
-`builtins/tui/*`）、pywebview 啟動路徑。完整清單在
-`tests/README.md`。
+- **同一個故事的下一步，加進它的 journey。** 不同的故事就寫成另一個
+  測試，這樣一處失敗不會蓋住其他的。
+- **三個層級都在 CI 上執行**：unit 與 integration 在 Linux、Windows 與
+  macOS（Python 3.12+），e2e 在兩個 Linux 工作裡。
 
 ## Audit loop（多步驟實作必做）
 
@@ -77,8 +55,8 @@ provider（`llm/codex/provider.py`）、平台 PTY
 這個迴圈直到收斂：
 
 1. **實作**該切片。
-2. **寫新測試**把你加入的行為釘下來。負面案例（你會不小心
-   引入的 bug）比正面案例更重要。
+2. **把用到這次改動的 journey 往下寫。** journey 到不了的情況才加
+   單元測試，並說明每個測試能抓到哪一種錯誤。
 3. **執行受影響層級的完整測試套件**（unit/integration/e2e +
    前端 vitest）。也跑 lint（`black`、`ruff`、`prettier`）。
 4. **以批判眼光稽核** diff，分三個類別：
@@ -311,7 +289,7 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 測試放在哪
 
-`tests/unit/` 底下的資料夾與 `src/kohakuterrarium/` 相同，一個原始檔對應一個測試檔：
+`tests/unit/` 底下的資料夾與 `src/kohakuterrarium/` 相同：
 
 | 你改了 | 測試加在 |
 |---|---|
@@ -324,7 +302,7 @@ er.assert_before("tool_complete", "channel_message")
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
 每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `test_core.py`、
-`test_session.py` 和 `test_terrarium.py`。新的行為加進現有的流程，不要另外新增測試函式。
+`test_session.py` 和 `test_terrarium.py`。同一個流程的下一步，加進原本的函式。
 
 完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個厚重
 的函式。範例：
@@ -335,6 +313,9 @@ er.assert_before("tool_complete", "channel_message")
   connect、熱插拔、close、列舉 saved、resume、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驅動
   Studio + Terrarium API 的程式化 journey。
+- `test_page.py`：在真實伺服器上，用 Chromium 開啟真正的頁面。
+- `test_kt_command.py`：`kt` 指令，從市集一路到得到回答。
+- `test_multinode_host_killed.py`：真正的主機與 worker 行程，途中主機被強制結束。
 - `test_api_creature.py`：單一生物的 dashboard HTTP+WS 表面。
 
 ## 測試多節點程式碼
@@ -434,5 +415,5 @@ import 仍然要花時間。只有在同一台機器、相同設定下的結果�
 1. 沒有 in-function import（除非是選用相依，或為了處理
    init-order 故意延後）。
 2. Black + ruff + isort 乾淨。
-3. 新行為要有測試。
+3. 用到新行為的 journey 會測到它。
 4. Commit 依邏輯切開。除非被要求，草稿別 push。

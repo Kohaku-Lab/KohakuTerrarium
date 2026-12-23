@@ -11,6 +11,7 @@ from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.turn import Activity, AgentEventStream, TurnCapture
 from kohakuterrarium.core.agent.turn import run as agent_turn
+from kohakuterrarium.errors import TurnError
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -67,6 +68,33 @@ async def test_concurrent_runs_have_distinct_answers(tmp_path):
         one, two = await asyncio.gather(agent.run("ONE"), agent.run("TWO"))
         assert (one.text, two.text) == ("one answer", "two answer")
         assert llm.call_count == 2
+    finally:
+        await agent.stop()
+
+
+async def test_slash_commands_run_only_when_asked_for(tmp_path):
+    llm = ScriptedLLM(["literal", "after"])
+    agent = await _build(tmp_path, llm)
+    try:
+        assert (await agent.run("/clear")).text == "literal"
+        assert agent.conversation_history[-1]["content"] == "literal"
+
+        cleared = await agent.run("/clear", commands=True)
+        assert (cleared.status, cleared.text) == ("ok", "")
+        assert [m["role"] for m in agent.conversation_history] == ["system"]
+        assert llm.call_count == 1
+
+        failed = await agent.run(
+            "/model no-such-model", commands=True, raise_on_error=False
+        )
+        assert failed.status == "error"
+        assert "no-such-model" in failed.error
+        with pytest.raises(TurnError, match="no-such-model"):
+            await agent.run("/model no-such-model", commands=True)
+
+        # Text that names no command is a message.
+        assert (await agent.run("/usr/bin", commands=True)).text == "after"
+        assert llm.last_user_message == "/usr/bin"
     finally:
         await agent.stop()
 

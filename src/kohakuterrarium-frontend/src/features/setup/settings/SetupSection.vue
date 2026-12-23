@@ -45,7 +45,7 @@ import { ElMessageBox } from "element-plus"
 import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
-import { connecting, loadSetup, setup } from "@/features/setup/state"
+import { connecting, loadSetup, ownFolder, setup } from "@/features/setup/state"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
@@ -64,7 +64,7 @@ const view = computed(() => setup.view)
 const creatureName = computed(() => view.value.defaults.creature_text.text)
 
 const { isCompact } = useDensity()
-const leave = () => (connecting.value = false)
+const leave = () => (connecting.value = ownFolder.value = false)
 
 useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
 onBeforeUnmount(leave)

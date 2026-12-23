@@ -9,8 +9,7 @@ tags:
 # Testing
 
 The test suite lives under `tests/` and splits into **three tiers**
-(`tests/unit/`, `tests/integration/`, `tests/e2e/`). Each tier is a
-*different shape of test*, not just a different size; see
+(`tests/unit/`, `tests/integration/`, `tests/e2e/`); see
 [Three-tier discipline](#three-tier-discipline) below. A reusable
 harness under `src/kohakuterrarium/testing/` (and `tests/e2e/_lab_harness.py`)
 covers fake LLMs, real lab workers, and journey scaffolding.
@@ -20,32 +19,22 @@ covers fake LLMs, real lab workers, and journey scaffolding.
 The tiering is enforced by the [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) test
 convention. Read `tests/README.md` for the full spec; the summary:
 
-### `tests/unit/`: one source file → one test (or test-class)
+### `tests/e2e/`: a user's whole session, from the outside
 
-Tests an individual class / method against its real dependencies
-(deterministic stubs only for genuine I/O). **Shape checks**
-(`isinstance`, `key in dict`, `is not None`) are legitimate **here
-and only here**. Target: 95–100% line coverage per core-lib file;
-any sub-95% file needs a written justification in the test or a
-tracking issue.
+Over HTTP, WebSocket, the `kt` command or a real page. A new feature a
+user can see is added to a journey here or in integration first.
 
-### `tests/integration/`: one core-lib folder → one test-class
+### `tests/integration/`: one workflow of one folder
 
-Each test method runs a **complete feature workflow end-to-end in a
-single function** (init → drive → read back → resume → verify),
-mirroring how the real consumer drives that folder. Splitting a
-workflow into separate "init" / "read" / "resume" tests is
-unit-tier thinking and cannot catch cross-step bugs. The
-integration test for a folder *is* that folder's most comprehensive
-usage example.
+Driven the way its real consumer drives it, from start to end in one
+function.
 
-### `tests/e2e/`: whole project → a handful of fat journey tests
+### `tests/unit/`: only where a journey cannot reach well
 
-Each is a single function simulating an entire user session
-(chat → switch model → toggle plugin → interrupt → resume → branch
-…). ~10 journeys cover `{programmatic, HTTP+WS} × {creature,
-terrarium, studio}` plus multi-node. e2e answers one question:
-*is the system runnable, end to end?*
+Logic with many cases, data that could be lost, security, wire formats,
+races. There is no coverage target and no rule of one test file per
+source file. Before writing a test, name the fault in KT it would catch;
+if you cannot, do not write it.
 
 ### Tier rules
 
@@ -56,22 +45,11 @@ terrarium, studio}` plus multi-node. e2e answers one question:
   **both** `bootstrap.llm.create_llm_provider` and
   `bootstrap.agent_init.create_llm_provider`. Everything else is
   real (real session store, real engine, real lab clients).
-- **To raise integration / e2e coverage, fatten the existing
-  workflow functions; do NOT add more test functions.** This is
-  the most common review comment for new contributors. A new
-  scenario goes inside the existing journey via the
-  [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
-  fail-accumulator pattern, not a new top-level test.
-- **Unit and integration run in CI** on Linux, Windows and macOS
-  (Python 3.12+). The e2e tier runs locally only.
-
-### Carve-outs
-
-Some files are intentionally excluded from the 95% per-file
-coverage target: third-party providers (`llm/codex/provider.py`),
-platform PTY (`api/ws/pty.py`), the end-user CLI/UI
-(`builtins/cli_rich/*`, `builtins/tui/*`), the pywebview boot path.
-The full list is in `tests/README.md`.
+- **A further step of the same story goes into its journey.** A
+  different story is a test of its own, so that one failure does not
+  hide the rest.
+- **All three tiers run in CI**: unit and integration on Linux, Windows
+  and macOS (Python 3.12+), e2e in two Linux jobs.
 
 ## Audit loop (required for multi-step impl work)
 
@@ -79,9 +57,9 @@ For any task larger than a one-file change, do **not** stop at
 "tests pass." Run this loop until it converges:
 
 1. **Implement** the slice.
-2. **Write new tests** that pin the behaviour you added. Negative
-   cases (the bug you'd accidentally introduce) count more than
-   positive cases.
+2. **Extend the journey** that uses what you changed. Add a unit test
+   only for cases the journey cannot reach, and name the fault each one
+   catches.
 3. **Execute the full test suite** for the affected tiers
    (unit/integration/e2e + frontend vitest). Lint too (`black`,
    `ruff`, `prettier`).
@@ -324,8 +302,7 @@ the text content.
 
 ## Where to add tests
 
-The folders under `tests/unit/` are the folders of `src/kohakuterrarium/`, one test file for a
-source file:
+The folders under `tests/unit/` are the folders of `src/kohakuterrarium/`:
 
 | You changed | Add tests under |
 |---|---|
@@ -338,8 +315,8 @@ source file:
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
 Every core folder has one workflow file under `tests/integration/`, for example
-`test_core.py`, `test_session.py` and `test_terrarium.py`. A new behavior goes into the workflow
-that is there, not into a new test function.
+`test_core.py`, `test_session.py` and `test_terrarium.py`. A further step of a workflow
+goes into the function that is there.
 
 Full user journeys go under `tests/e2e/`: one fat function per
 journey. Examples:
@@ -350,6 +327,10 @@ journey. Examples:
   connect, hot-plug, close, list saved, resume, cluster resume.
 - `test_prog_studio.py`, `test_prog_terrarium.py`: programmatic
   journeys exercising the Studio + Terrarium APIs directly.
+- `test_page.py`: the real page in Chromium on a real server.
+- `test_kt_command.py`: the `kt` command, from the marketplace to an answer.
+- `test_multinode_host_killed.py`: real host and worker processes, with the
+  host killed.
 - `test_api_creature.py`: the dashboard's HTTP+WS surface for a
   single creature.
 
@@ -457,5 +438,5 @@ Cross-check [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/
 1. No in-function imports (except optional deps or deliberate lazy
    loading for init-order issues).
 2. Black + ruff + isort clean.
-3. New behavior has a test.
+3. The journey that uses the new behavior shows it.
 4. Logically separated commits. Don't push drafts unless asked.

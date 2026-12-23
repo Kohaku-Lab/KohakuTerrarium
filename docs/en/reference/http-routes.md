@@ -124,7 +124,7 @@ server shows the types.
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*}` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*, with_unused}` |
 | `GET /api/sessions/{session_id}/input` | As the list of one creature, for every creature of a session. |  |
 | `GET /api/sessions/{session_id}/pearls` | The pearls of every creature of the session, by creature id. |  |
 

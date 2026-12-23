@@ -97,13 +97,17 @@ class Window:
 
 @dataclass(frozen=True)
 class Words:
-    """Text read from the screen and the box it stands in."""
+    """Text read from the screen and the box it stands in.
+
+    ``parts`` are its single words with their own boxes, when the place knows them.
+    """
 
     text: str
     x: int
     y: int
     width: int
     height: int
+    parts: tuple["Words", ...] = ()
 
     @property
     def center(self) -> tuple[int, int]:
@@ -120,6 +124,11 @@ class Screen(Protocol):
     @property
     def alive(self) -> bool:
         """Whether the connection still stands."""
+        ...
+
+    @property
+    def away(self) -> bool:
+        """Whether the connection is being made again; steps wait for it."""
         ...
 
     @property

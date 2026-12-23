@@ -5,22 +5,27 @@ import json
 
 import pytest
 
-from kohakuterrarium.browser.actions import (
-    BATCH_MIN_S,
-    BATCH_SLOW_ACTIONS,
-    DONE,
-    FAILED,
+from kohakuterrarium.browser.actions.kinds import (
+    LONG_LIST_S,
     MAX_ACTIONS,
-    PENDING,
-    SKIPPED,
     WAIT_MAX_S,
     Action,
+)
+from kohakuterrarium.browser.actions.parse import parse_actions
+from kohakuterrarium.browser.actions.report import (
+    DONE,
+    FAILED,
+    PENDING,
+    SKIPPED,
     BatchReport,
     Outcome,
-    batch_deadline_s,
     format_details,
     format_report,
-    parse_actions,
+)
+from kohakuterrarium.browser.actions.run import (
+    BATCH_MIN_S,
+    BATCH_SLOW_ACTIONS,
+    batch_deadline_s,
     run_batch,
 )
 from kohakuterrarium.browser.errors import (
@@ -88,7 +93,7 @@ class TestValidation:
                 {"kind": "click", "ref": "e1", "value": 1},
                 r"actions\[0\] \(click\): unknown field 'value'; allowed:",
             ),
-            ({"kind": "click"}, r"field 'ref' is required \(or 'x' and 'y'"),
+            ({"kind": "click"}, r"\(or 'role' and 'name', or 'x' and 'y'"),
             ({"kind": "click", "ref": "button"}, "must be a ref from a snapshot"),
             ({"kind": "click", "x": 1}, "field 'y' is required"),
             ({"kind": "click", "x": -5, "y": 1}, "between 0 and 100000"),
@@ -108,7 +113,7 @@ class TestValidation:
             ({"kind": "drag", "ref": "e1"}, r"field 'to' is required \(or 'to_x'"),
             ({"kind": "drag", "to": "e1"}, r"field 'ref' is required \(or 'x' and 'y'"),
             ({"kind": "drag", "ref": "e1", "to_x": 1}, "field 'to_y' is required"),
-            ({"kind": "hover"}, r"field 'ref' is required \(or 'x' and 'y'"),
+            ({"kind": "hover"}, r"\(or 'role' and 'name', or 'x' and 'y'"),
             ({"kind": "hover", "x": 1}, "field 'y' is required"),
             ({"kind": "upload", "ref": "e1"}, "indexes into the call's 'files'"),
             ({"kind": "upload", "ref": "e1", "files": ["a"]}, "integer indexes"),
@@ -117,6 +122,27 @@ class TestValidation:
             ({"kind": "wait", "seconds": -1}, "between 0 and 10"),
             ({"kind": "wait", "seconds": WAIT_MAX_S + 1}, "between 0 and 10"),
             ({"kind": "dialog", "accept": "maybe"}, "true or false"),
+            ({"kind": "click", "nth": 2}, "goes with 'role' and 'name'"),
+            ({"kind": "click", "name": "Go", "nth": -1}, "'nth' must be a whole"),
+            ({"kind": "click", "name": "Go", "nth": "last"}, "'nth' must be a whole"),
+            ({"kind": "drag", "name": "Go", "to": "e1"}, "does not apply to drag"),
+            ({"kind": "wait", "until": {"title": "x"}}, "one of text, text_gone, cont"),
+            (
+                {"kind": "wait", "until": {"text": "a", "control": {"name": "b"}}},
+                "one of text, text_gone, control",
+            ),
+            ({"kind": "wait", "until": {"control": {"label": "b"}}}, "has no 'label'"),
+            ({"kind": "repeat", "times": 2}, "'steps' must be a list of actions"),
+            ({"kind": "repeat", "steps": [CLICK]}, "needs 'times' or 'until'"),
+            ({"kind": "repeat", "steps": [CLICK], "times": 1.5}, "whole number"),
+            (
+                {"kind": "repeat", "times": 2, "steps": [CLICK, {"kind": "press"}]},
+                r"actions\[0\].steps\[1\] \(press\): field 'key' is required",
+            ),
+            (
+                {"kind": "repeat", "times": 2, "steps": [CLICK] * MAX_ACTIONS},
+                f"at most {MAX_ACTIONS} actions per call, got {MAX_ACTIONS + 1}",
+            ),
         ],
     )
     def test_errors_name_index_and_field(self, item, message):
@@ -199,6 +225,18 @@ class TestValidation:
             ({"kind": "scroll", "dy": -100}, "scroll by (0, -100)"),
             ({"kind": "scroll", "ref": "e3"}, "scroll e3"),
             ({"kind": "hover", "ref": "e3"}, "hover e3"),
+            (
+                {"kind": "click", "role": "Button", "name": " Load  more", "nth": 2},
+                'click button "Load more" (nth 2)',
+            ),
+            (
+                {"kind": "wait", "until": {"control_gone": {"name": "Next"}}},
+                'wait for "Next" gone',
+            ),
+            (
+                {"kind": "repeat", "steps": [CLICK], "until": {"text": "x"}},
+                "repeat until text",
+            ),
             ({"kind": "hover", "x": 5, "y": 6}, "hover at (5, 6)"),
             ({"kind": "drag", "x": 1, "y": 2, "to": "e4"}, "drag (1, 2) to e4"),
             ({"kind": "drag", "ref": "e1", "to_x": 3, "to_y": 4}, "drag e1 to (3, 4)"),
@@ -263,7 +301,7 @@ class FakeContext:
         self.events.append(("answer", accept, text))
         return "answered"
 
-    def action_done(self):
+    def action_done(self, top):
         self.done += 1
         self.events.append(("done",))
 
@@ -486,6 +524,13 @@ class TestRunBatch:
     def test_the_default_deadline_leaves_room_for_slow_actions(self):
         assert batch_deadline_s(5.0) == BATCH_MIN_S
         assert batch_deadline_s(100.0) == BATCH_SLOW_ACTIONS * (100.0 + WAIT_MAX_S)
+
+    def test_a_repeat_and_a_long_wait_get_more_time(self):
+        wait = {"kind": "wait", "until": {"text": "x"}, "timeout": 120}
+        [long_wait] = parse_actions([wait])
+        [again] = parse_actions([{"kind": "repeat", "steps": [CLICK], "times": 2}])
+        assert batch_deadline_s(5.0, [long_wait]) == BATCH_MIN_S + 120
+        assert batch_deadline_s(5.0, [again]) == LONG_LIST_S
 
 
 class TestFormatReport:
