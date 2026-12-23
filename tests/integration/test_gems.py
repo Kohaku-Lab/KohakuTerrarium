@@ -14,8 +14,10 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.testing.chat_app import FakeChat
@@ -165,6 +167,10 @@ class TestGemsIntegration:
         kept, folder = life.ruby.gem.state.session_path, life.ruby.folder.path
         await life.host.remove("Ruby")
         assert Path(kept).exists() and not folder.exists()
+        # It is listed by what the user made the Gem for, not by its first wake.
+        left = SessionStore(kept)
+        assert saved_summary(left.load_meta())["text"] == "keep the project tidy"
+        left.close(update_status=False)
         assert life.host.living() == []
         with pytest.raises(NotFoundError):
             life.host.get("ruby")
