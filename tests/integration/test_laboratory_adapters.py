@@ -68,6 +68,8 @@ from kohakuterrarium.laboratory._internal.transport.inproc import InProcTranspor
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
     StudioDeployAdapter,
+    TeamNotesEar,
+    TeamNotesLink,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
     TerrariumNodeAdapter,
@@ -87,6 +89,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
 )
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.memory import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
@@ -95,6 +98,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.team_journey import exercise_team_on_two_machines
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -627,10 +631,12 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         files = TerrariumFilesAdapter(engine, client)
         StudioDeployAdapter(engine, client, files_adapter=files)
         TerrariumBroadcastAdapter(engine, client)
+        TeamNotesLink(engine, client)
         await _wait_joined(host, name)
         service.add_remote(name)
         workers[name] = (client, engine, attacher)
     TerrariumBroadcastAdapter(coordination, host)
+    TeamNotesEar(host, service.team_sync.wake)
     try:
         yield SimpleNamespace(
             host=host,
@@ -825,6 +831,10 @@ class TestWorkerSessionResume:
         """No creature id is used on two workers, so each request finds its own."""
         async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
             await self._same_recipe_twice(cluster, tmp_path, monkeypatch)
+            await exercise_team_on_two_machines(
+                cluster,
+                [AgentConfig(name=n, tool_format="bracket") for n in ("ada", "bob")],
+            )
 
     async def test_a_session_taken_over_while_its_worker_is_away(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
@@ -865,6 +875,9 @@ class TestWorkerSessionResume:
             assert (await creature.run(text, timeout=5)).ok
             return creature.agent.session_store
 
+        noted = workers["w1"][1].get_creature(alpha).agent
+        await agent_change_memory(noted, "rule", "old", where="team")
+        await agent_change_memory(noted, "rule", "FROM-W1", where="team")
         store = await say("w1", "first")
         await wait_until(
             lambda: mirror.store_for(graph_id).event_ends() == store.event_ends(),
@@ -954,7 +967,9 @@ class TestWorkerSessionResume:
         assert service._home[alpha] == "w2"
         await say("w1", "said to the old one")
         # What waited goes to the worker that has the creature now.
-        gone_on = workers["w2"][1].get_creature(alpha).agent.session_store
+        taken = workers["w2"][1].get_creature(alpha).agent
+        gone_on = taken.session_store
+        assert taken.team_notes.get("rule").text == "FROM-W1"
         await wait_until(
             lambda: told(gone_on) == ["first", "typed meanwhile"], timeout=15
         )

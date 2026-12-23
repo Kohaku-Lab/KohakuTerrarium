@@ -14,7 +14,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, T
 from kohakuterrarium.builtins.ktui.pages.sections import Section
 from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
-from kohakuterrarium.core.memory.model import KEPT
+from kohakuterrarium.core.memory.model import SESSION
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -77,7 +77,8 @@ def about(shell: "KtuiShell", team: Team, at: Spot) -> list[Section]:
 
 
 def _note_name(note: dict) -> str:
-    return f"{note['name']} (kept)" if note["where"] == KEPT else note["name"]
+    place = note["where"]
+    return note["name"] if place == SESSION else f"{note['name']} ({place})"
 
 
 def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:

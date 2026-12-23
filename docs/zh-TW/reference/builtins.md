@@ -167,8 +167,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 **`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
-- 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）、`where`（`session` | `kept`）。
-- 保留（`kept`）的筆記在以後的工作階段也有；是哪些由設定的 `memory.folder` 決定。不寫 `where` 時兩處都找，新的筆記屬於工作階段。
+- 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）、`where`（`session` | `team` | `kept`）。
+- 保留（`kept`）的筆記在以後的工作階段也有；是哪些由設定的 `memory.folder` 決定。團隊（`team`）的筆記由這個 graph 的所有生物共用，有一個以上的生物時才提供。不寫 `where` 時依序找工作階段、團隊、保留的筆記，新的筆記屬於工作階段。
 - 已知格式的金鑰在儲存筆記時會被遮住。
 
 **`search_history`**：搜尋本工作階段先前說過、做過的事。每個命中都附帶前後的事件；工具事件各佔一行。`search_memory` 是它的舊名，在設定與呼叫中仍然有效。

@@ -151,9 +151,7 @@ class RemoteAgent:
         self.remote_env: dict[str, str] | None = None
         self.system_prompt = ""
         # its memory as last read, the newest note first
-        self.remote_notes: list[dict[str, Any]] = []
-        # whether it can keep notes for later sessions
-        self.keeps_notes = False
+        self.remote_memory: dict[str, Any] = {"notes": [], "kept": None, "team": False}
         self._processing_task = _Running(self)
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
@@ -290,11 +288,14 @@ class RemoteAgent:
         self._take_memory(body or {})
 
     def _take_memory(self, body: dict[str, Any]) -> None:
-        self.remote_notes = list(body.get("notes") or [])
-        self.keeps_notes = bool(body.get("kept"))
+        self.remote_memory = {
+            "notes": list(body.get("notes") or []),
+            "kept": body.get("kept"),
+            "team": bool(body.get("team")),
+        }
 
     async def change_note(self, change: dict[str, Any]) -> dict | None:
-        """Save, keep or delete a note; returns the newer one that stopped it."""
+        """Save, move or delete a note; returns the newer one that stopped it."""
         body = await self.session.put(self._path("memory"), change)
         self._take_memory(body or {})
         return (body or {}).get("conflict")

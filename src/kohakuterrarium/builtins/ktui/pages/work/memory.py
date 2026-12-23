@@ -7,8 +7,7 @@ from kohakutui.ui import Node, Picker, Prompt, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
-from kohakuterrarium.core.memory.kept.notes import kept_of
-from kohakuterrarium.core.memory.model import KEPT, SESSION, USER
+from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM, USER
 from kohakuterrarium.core.memory.render import author_name
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
 from kohakuterrarium.utils.secrets import MASKED
@@ -17,14 +16,25 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 
-# How the list calls a note of the session and a kept one.
-NOTE_KINDS = ("note", KEPT)
+# How the list calls a note of the session, one of the team and a kept one.
+NOTE_KINDS = ("note", TEAM, KEPT)
+
+# Where a note can go: what the menu says, and what is said when it is there.
+MOVES = {
+    TEAM: ("share it with the team", "shared with the team"),
+    KEPT: ("keep it for later sessions", "kept for later sessions"),
+}
+
+
+def memory_in(entry: "Entry") -> dict[str, Any]:
+    """The memory of a creature here or in a server, as ``agent_memory`` gives it."""
+    remote = getattr(entry.agent, "remote_memory", None)
+    return remote if remote is not None else agent_memory(entry.agent)
 
 
 def notes_in(entry: "Entry") -> list[dict[str, Any]]:
-    """The notes of a creature here or in a server, the newest first."""
-    remote = getattr(entry.agent, "remote_notes", None)
-    return remote if remote is not None else agent_memory(entry.agent)["notes"]
+    """The notes of a creature, the newest first."""
+    return memory_in(entry)["notes"]
 
 
 def _who(note: dict[str, Any]) -> str:
@@ -48,29 +58,27 @@ class Memory:
     def find(self, cid: str, name: str, kind: str = "note") -> dict[str, Any] | None:
         entry = self.shell.entries.get(cid)
         notes = notes_in(entry) if entry is not None else []
-        kept = kind == KEPT
-        same = (n for n in notes if n["name"] == name and (n["where"] == KEPT) == kept)
+        where = SESSION if kind == "note" else kind
+        same = (n for n in notes if n["name"] == name and n["where"] == where)
         return next(same, None)
 
     async def menu(self, cid: str, name: str, kind: str = "note") -> None:
         items = [
             {"label": "edit", "value": "edit"},
+            *(
+                {"label": label, "value": place}
+                for place, (label, _) in MOVES.items()
+                if place != kind and memory_in(self.shell.entries[cid])[place]
+            ),
             {"label": "delete", "value": "delete"},
         ]
-        if kind != KEPT and self._can_keep(cid):
-            items.insert(1, {"label": "keep it for later sessions", "value": "keep"})
         picked = await self.shell.panel(Picker(items=items, title=one_line(name, 60)))
         if picked == "edit":
             await self.edit(cid, name, kind)
-        elif picked == "keep" and (note := self.find(cid, name)) is not None:
-            await self._write(cid, note, note["text"], KEPT)
-        elif picked == "delete" and (note := self.find(cid, name, kind)) is not None:
-            await self._write(cid, note, None, note["where"])
-
-    def _can_keep(self, cid: str) -> bool:
-        agent = self.shell.entries[cid].agent
-        remote = getattr(agent, "remote_notes", None)
-        return bool(agent.keeps_notes if remote is not None else kept_of(agent))
+        elif picked and (note := self.find(cid, name, kind)) is not None:
+            gone = picked == "delete"
+            text, where = (None, note["where"]) if gone else (note["text"], picked)
+            await self._write(cid, note, text, where)
 
     async def edit(self, cid: str, name: str, kind: str = "note") -> None:
         note = self.find(cid, name, kind)
@@ -88,12 +96,12 @@ class Memory:
     ) -> None:
         """Save ``text``, or delete the note; a newer one is shown and asked about."""
         notify = self.shell.app.notify
+        note_place = seen["where"] if seen is not None else where
         while seen is not None:
             change = {"name": seen["name"], "text": text, "base": seen["change_id"]}
             newer = await self._change(cid, {**change, "where": where})
             if newer is None:
-                moved = where == KEPT and seen["where"] != KEPT
-                done = "kept for later sessions" if moved else "saved"
+                done = "saved" if where == note_place else MOVES[where][1]
                 notify(f"note {'deleted' if text is None else done}", "success")
                 return
             question = f"{_changed(newer)}: {one_line(newer['text'], 200)}"
@@ -107,7 +115,7 @@ class Memory:
 
     async def _change(self, cid: str, change: dict[str, Any]) -> dict | None:
         agent = self.shell.entries[cid].agent
-        if getattr(agent, "remote_notes", None) is not None:
+        if getattr(agent, "remote_memory", None) is not None:
             return await agent.change_note(change)
         return (await agent_change_memory(agent, **change))["conflict"]
 
@@ -145,8 +153,8 @@ class NoteDetail(Detail):
         entry = self.shell.entries.get(self._cid)
         if not note or entry is None:
             return ""
-        kept = note["where"] != SESSION
-        parts = ["kept" if kept else f"memory of {entry.view.name}"]
+        places = {TEAM: "shared with the team", KEPT: "kept"}
+        parts = [places.get(note["where"], f"memory of {entry.view.name}")]
         who = _who(note)
         parts.append(
             f"{'changed by ' + who if who else 'written'} "
@@ -157,4 +165,6 @@ class NoteDetail(Detail):
             parts.append("a key was masked" if masked else "may contain a key")
         if note["after_web"]:
             parts.append("written after reading web pages")
+        if note["where"] == KEPT and (kept := memory_in(entry)["kept"]):
+            parts.append(f"a file in {kept['path']}, yours to open, copy or delete")
         return " · ".join(parts)

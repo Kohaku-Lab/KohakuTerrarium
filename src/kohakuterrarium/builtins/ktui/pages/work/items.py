@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.builtins.ktui.format import clock, one_line
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
-from kohakuterrarium.core.memory.model import KEPT
+from kohakuterrarium.core.memory.model import KEPT, SESSION, TEAM
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
 from kohakuterrarium.terrarium.drive.status_change import change_text
@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
 MEMORY = "memory"
+TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
 FINISHED, MEDIA = "finished", "pictures and sounds"
 FINISHED_SHOWN = 20
@@ -46,7 +47,8 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
             [_goal(shell, d) for d in drives if d["status"] not in TERMINAL_STATUSES],
         ),
         (MEMORY, memory(shell)),
-        (KEPT_MEMORY, kept_memory(shell)),
+        (TEAM_MEMORY, shared_memory(shell, TEAM)),
+        (KEPT_MEMORY, shared_memory(shell, KEPT)),
         (FINISHED, finished(shell, over)),
         (MEDIA, media(shell)),
     ]
@@ -142,20 +144,20 @@ def memory(shell: "KtuiShell") -> list[Entry]:
         )
         for cid, entry in shell.entries.items()
         for note in notes_in(entry)
-        if note["where"] != KEPT
+        if note["where"] == SESSION
     ]
 
 
-def kept_memory(shell: "KtuiShell") -> list[Entry]:
-    """The notes later sessions have too, once each, however many creatures share them."""
+def shared_memory(shell: "KtuiShell", place: str) -> list[Entry]:
+    """The notes of the team or the kept ones, once each, however many share them."""
     shared: dict[str, Entry] = {}
     for cid, entry in shell.entries.items():
         for note in notes_in(entry):
-            if note["where"] == KEPT:
+            if note["where"] == place:
                 row = Entry(
                     name=one_line(note["name"], 60),
                     about=one_line(note["text"], 120),
-                    action=f"{KEPT}:{cid}:{note['name']}",
+                    action=f"{place}:{cid}:{note['name']}",
                     icon="≡",
                 )
                 shared.setdefault(note["change_id"], row)

@@ -175,6 +175,8 @@ class AgentSessionMixin:
             self._announced_store = None
             return
         sync_pinned_with_store(self, store)
+        if self.environment is not None:
+            self.environment.team_notes.bind(store)
         if self.compact_manager:
             restore_compact_state_from_session(
                 self.compact_manager, store, self.config.name

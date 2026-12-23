@@ -84,6 +84,7 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQu
 
 from tests.helpers.fed_llm import FedLLM
 from tests.helpers.shown import ShownInOrder
+from tests.helpers.team_journey import exercise_team_notes
 from tests.helpers.waiting import wait_until
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.testing.llm import ScriptEntry
@@ -1668,6 +1669,7 @@ class TestTerrariumIntegration:
                 e.get("content") == "with persistence"
                 for e in original.get_events(retained.name)
             )
+        await exercise_team_notes(tmp_path / "team-notes")
 
     async def test_split_drive_lifecycle_no_repo_race(
         self, make_service, tmp_path, monkeypatch

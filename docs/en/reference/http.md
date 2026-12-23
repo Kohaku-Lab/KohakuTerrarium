@@ -612,15 +612,17 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
 "where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
-`creature`, `user`, or `earlier` for a note of an older session; for a kept note
-also `creature:<name>`, and `outside` when its file was edited by hand; `secret` is
+`creature`, `user`, or `earlier` for a note of an older session; for a team or kept
+note also `creature:<name>`, and `outside` when a kept note's file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
-content from the web was read. `where` is `session` or `kept`. Beside the notes,
-`kept` says who shares the kept ones: `{"kind": "project" | "creature" |
-"folder", "name"}`, or `null` when nothing can be kept.
+content from the web was read. `where` is `session`, `team` or `kept`. Beside the
+notes, `kept` says who shares the kept ones and in which folder they lie:
+`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
+nothing can be kept; `team` is true while others in the graph would see a team
+note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "kept"` moves there; `text: null`
+the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. A name that cannot be used is a 400.

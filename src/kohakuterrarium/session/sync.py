@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.core.memory.team.board import keep_from_events
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.client import LinkLostError
 from kohakuterrarium.laboratory.protocols import (
@@ -930,7 +931,9 @@ def _write_waiting(store: SessionStore, waiting: deque) -> None:
     """Write what waits, up to a limit; every waiting event has a call of its own."""
     count = min(len(waiting), _WRITE_BATCH)
     if count:
-        store.append_together([waiting.popleft() for _ in range(count)])
+        events = [waiting.popleft() for _ in range(count)]
+        store.append_together(events)
+        keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
 
 
 def _is_file_name(session_id: Any) -> bool:

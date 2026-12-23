@@ -223,6 +223,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("memory.write", **{**note, "text": "black"}, base="")
     kept = await ask("memory.read", creature_id=alice)
     assert [(n["name"], n["text"]) for n in kept["notes"]] == [("tea", "green")]
+    shared = {"note": "cup", "text": "blue", "by": "user", "ts": 1.0}
+    row = {**shared, "change_id": "team:c1:cup"}
+    assert await ask("memory.team_join", graph_id=sid, rows=[row]) is True
+    [held] = await ask("memory.team_read", graph_id=sid)
+    assert (held["text"], held["after"]) == ("blue", [])
+    found = (await ask("memory.read", creature_id=alice))["notes"]
+    assert [(n["name"], n["where"]) for n in found] == [
+        ("tea", "session"),
+        ("cup", "team"),
+    ]
 
     # Names and notes.
     await ask("sessions.set_title", name=sid, title="First talk")

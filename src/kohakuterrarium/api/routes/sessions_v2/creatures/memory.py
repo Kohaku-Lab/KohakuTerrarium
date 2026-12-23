@@ -14,8 +14,8 @@ class NoteWrite(BaseModel):
     """One note as the user leaves it; without ``text`` it is deleted.
 
     ``base`` is the ``change_id`` of the note the user edited, empty for a new
-    one. Without it the note is replaced whatever it says. ``where`` is ``kept``
-    for a note that later sessions have too.
+    one. Without it the note is replaced whatever it says. ``where`` is ``team``
+    for a note the whole graph has, ``kept`` for one later sessions have too.
     """
 
     name: str

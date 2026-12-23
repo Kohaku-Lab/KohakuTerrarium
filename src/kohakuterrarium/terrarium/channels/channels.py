@@ -34,6 +34,7 @@ from kohakuterrarium.terrarium.events import (
 from kohakuterrarium.terrarium.graph.identity_engine import (
     resolve_and_guard_connect,
 )
+from kohakuterrarium.terrarium.graph.team import connect_team
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
@@ -223,6 +224,7 @@ def register_engine_handle(env: Environment, engine: "Terrarium") -> None:
     :data:`TERRARIUM_ENGINE_KEY`. Idempotent — overwrites any prior
     registration with a fresh weakref."""
     env.register(TERRARIUM_ENGINE_KEY, weakref.ref(engine))
+    connect_team(env, engine)
 
 
 def inject_channel_trigger(
@@ -725,6 +727,7 @@ def _merge_environment_into(engine: "Terrarium", keep_gid: str, drop_gid: str) -
     # invoked on creatures that just got pulled into this graph can
     # resolve the engine.
     register_engine_handle(keep_env, engine)
+    keep_env.team_notes.join(drop_env.team_notes.rows())
 
     # Re-inject triggers for creatures whose graph_id is now keep_gid
     # but whose existing triggers still point at drop_env.

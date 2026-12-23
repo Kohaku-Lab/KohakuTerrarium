@@ -7,7 +7,8 @@
       <span class="flex-1" />
       <span class="shrink-0 text-[10px] text-warm-400">{{ facts }}</span>
       <template v-if="!editing">
-        <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="keep(note)"><span class="block i-carbon-bookmark" /></button>
+        <button v-if="canShare" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.share')" :aria-label="t('memory.share')" data-test="memory-share" @click="move('team', note)"><span class="block i-carbon-user-multiple" /></button>
+        <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="move('kept', note)"><span class="block i-carbon-bookmark" /></button>
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.edit')" :aria-label="t('memory.edit')" data-test="memory-edit" @click="edit"><span class="block i-carbon-edit" /></button>
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
       </template>
@@ -37,10 +38,11 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useLocaleStore } from "@/stores/locale"
 import { relativeTime } from "@/utils/relativeTime"
 
-/** One note; `write` saves it and answers with the newer note that stopped it. `canKeep`: it can be kept for later sessions. */
+/** One note; `write` saves it and answers with the newer note that stopped it. `canShare` with the team, `canKeep` for later sessions. */
 const props = defineProps({
   note: { type: Object, required: true },
   write: { type: Function, required: true },
+  canShare: { type: Boolean, default: false },
   canKeep: { type: Boolean, default: false },
 })
 
@@ -98,9 +100,9 @@ async function remove(seen) {
   newer.value = (await props.write({ name, text: null, base, where })) || null
 }
 
-async function keep(seen) {
-  again = keep
+async function move(where, seen) {
+  again = (over) => move(where, over)
   const { name, text } = props.note
-  newer.value = (await props.write({ name, text, base: seen.change_id, where: "kept" })) || null
+  newer.value = (await props.write({ name, text, base: seen.change_id, where })) || null
 }
 </script>

@@ -247,6 +247,7 @@ async def lifespan(app: FastAPI):
     catalog_adapter = None
     broadcast_adapter = None
     output_wire_adapter = None
+    team_ear = None
     mirror_writer = None
 
     if lab_mode == "lab-host":
@@ -262,6 +263,7 @@ async def lifespan(app: FastAPI):
         from kohakuterrarium.laboratory.adapters import (
             StudioCatalogAdapter,
             StudioIdentityAdapter,
+            TeamNotesEar,
             TerrariumBroadcastAdapter,
             TerrariumOutputWireAdapter,
         )
@@ -321,6 +323,7 @@ async def lifespan(app: FastAPI):
             lambda graph_id: record.team_of(multi_node_service, graph_id)
         )
         output_wire_adapter.set_is_away(record.is_away)
+        team_ear = TeamNotesEar(host_engine, multi_node_service.team_sync.wake)
         # Mirror worker events under the host session directory so Studio reads
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"
@@ -418,6 +421,8 @@ async def lifespan(app: FastAPI):
                 output_wire_adapter.detach()
             except Exception:  # pragma: no cover - defensive
                 logger.exception("output_wire_adapter.detach failed")
+        if team_ear is not None:
+            team_ear.detach()
         # Laboratory mode owns a separate coordination engine; standalone mode
         # instead owns the process-local agent engine.
         if multi_node_service is not None:

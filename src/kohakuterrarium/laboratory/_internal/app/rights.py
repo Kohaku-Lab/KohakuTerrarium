@@ -77,6 +77,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
             ("meta", "event", "withdraw", "ends"), always
         ),
         "terrarium.stream": {"frame": always},
+        "terrarium.team": {"changed": always},
     },
     WORKER: {
         "terrarium.broadcast": _CHANNELS,
