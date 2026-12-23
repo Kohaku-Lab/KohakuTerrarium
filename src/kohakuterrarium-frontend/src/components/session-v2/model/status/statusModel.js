@@ -175,6 +175,7 @@ export function jobRows(runningJobs = {}) {
       tab: job?.tab || "",
       startedAt: job?.startedAt || 0,
       cancelling: !!job?.cancelling,
+      waitingFor: job?.waitingFor || null,
     }))
     .sort((a, b) => b.startedAt - a.startedAt)
 }

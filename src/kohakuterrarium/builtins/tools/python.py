@@ -34,6 +34,7 @@ class PythonTool(BaseTool):
     """Execute Python code and capture its combined output and exit status."""
 
     supports_background = True
+    moves_to_background = True
 
     needs_context = True
 
@@ -71,7 +72,8 @@ class PythonTool(BaseTool):
         code = args.get("code", "")
         if not code:
             return ToolResult(error="No code provided")
-        timeout, timeout_error = resolve_timeout_arg(args, self.config.timeout)
+        default = 0 if getattr(context, "open_ended", False) else self.config.timeout
+        timeout, timeout_error = resolve_timeout_arg(args, default)
         if timeout_error is not None:
             return ToolResult(error=timeout_error)
 

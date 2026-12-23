@@ -38,6 +38,7 @@ import pytest
 from PIL import Image
 
 import kohakuterrarium.core.agent.history.message_history as branch_history
+import kohakuterrarium.core.jobs.serial_lock as serial_lock
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -57,6 +58,7 @@ from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
     OutputConfig,
+    ToolConfigItem,
 )
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.builtins.user_commands.repair_images import RepairImagesCommand
@@ -3254,6 +3256,73 @@ class TestCoreIntegration:
         finally:
             await resumed.stop()
             store.close()
+
+        # A command without a time limit moves to the background and keeps the lock:
+        # a write that waits too long says which job to wait for or stop.
+        monkeypatch.setattr(serial_lock, "SHOW_AFTER_SECONDS", 0.05)
+        build = "while [ ! -f go ]; do sleep 0.05; done; echo built"
+        note = {"path": "note.txt", "content": "hi"}
+        workspace = tmp_path / "long_command"
+        workspace.mkdir()
+        async with Terrarium(session_dir=tmp_path / "long_sessions") as engine:
+            builder = await engine.add_creature(
+                AgentConfig(
+                    name="builder",
+                    system_prompt="plain",
+                    tool_format="native",
+                    tools=[
+                        ToolConfigItem(name="bash", options={"background_after": 0.3}),
+                        ToolConfigItem(name="write"),
+                    ],
+                ),
+                llm=_HistoryReplayLLM(
+                    True,
+                    plan=[
+                        [
+                            NativeToolCall(
+                                "build", "bash", json.dumps({"command": build})
+                            )
+                        ],
+                        [NativeToolCall("early", "write", json.dumps(note))],
+                        "waiting for the build",
+                        [NativeToolCall("later", "write", json.dumps(note))],
+                        "built and written",
+                    ],
+                ),
+                io="headless",
+                pwd=str(workspace),
+                start=True,
+            )
+            agent = builder.agent
+            agent.executor.lock_wait_seconds = 0.5
+            waits = []
+            notify = agent.output_router.notify_activity
+
+            def seen(kind, detail, metadata=None):
+                if kind == "tool_waiting":
+                    waits.append(metadata["waiting_for"])
+                notify(kind, detail, metadata)
+
+            monkeypatch.setattr(agent.output_router, "notify_activity", seen)
+            turn = await builder.run("build it", timeout=30)
+            assert turn.text == "waiting for the build"
+            answers = {
+                m["tool_call_id"]: m["content"]
+                for m in agent.controller.conversation.to_messages()
+                if m.get("tool_call_id")
+            }
+            (job_id,) = agent._active_handles
+            assert f"running in background as job {job_id}" in answers["build"]
+            assert f'stop_task(job_id="{job_id}")' in answers["build"]
+            assert f"job {job_id} (bash: while" in answers["early"]
+            assert not (workspace / "note.txt").exists()
+            assert waits == [job_id, ""]
+            (workspace / "go").touch()
+            await wait_until(lambda: (workspace / "note.txt").exists(), timeout=15)
+            await wait_until(lambda: agent.llm.call_count == 5, timeout=15)
+            assert "built" in str(agent.llm.call_log[3])
+            recorded = agent.session_store.get_events("builder")
+            assert not [e for e in recorded if "tool_waiting" in e["type"]]
 
         # Bounded stop: a cooperative cleanup that never finishes returns at
         # the deadline, reports honestly, and cannot write history late.

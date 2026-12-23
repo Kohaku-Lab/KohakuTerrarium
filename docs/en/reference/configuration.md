@@ -438,7 +438,7 @@ List of tool entries. Each entry is a dict or a shorthand string
 | `module` | str | (none) | For `custom` (e.g. `./custom/tools/my_tool.py`) or `package`. |
 | `class` | str | (none) | Class to instantiate for `custom`/`package`. YAML key is `class`; stored on the `class_name` dataclass attribute. |
 | `doc` | str | (none) | Override for the skill documentation file. |
-| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; remaining keys stay in `config.extra`. |
+| `options` | dict | `{}` | Tool-specific options. For builtins, top-level keys such as `timeout`, `background_after`, `max_output`, `working_dir`, `env`, and `notify_controller_on_background_complete` are mapped into `ToolConfig`; `background_after` (default 60 seconds, 0 = off) is when `bash` or `python` without a `timeout` moves to the background; remaining keys stay in `config.extra`. |
 
 Tool types:
 

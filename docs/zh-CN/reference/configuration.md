@@ -197,7 +197,7 @@ Dict 字段：`{type, module?, class?, options?, ...型别专属 key}`。
 | `module` | str | （无） | 给 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str | （无） | `custom`/`package` 时要 instantiate 的类别。YAML key 是 `class`；存在 dataclass 的 `class_name` 属性上。 |
 | `doc` | str | （无） | 覆盖 skill 文件档。 |
-| `options` | dict | `{}` | 工具专属选项。 |
+| `options` | dict | `{}` | 工具专属选项。`bash`、`python` 的 `background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的命令转到后台的时间。 |
 
 工具 type：
 

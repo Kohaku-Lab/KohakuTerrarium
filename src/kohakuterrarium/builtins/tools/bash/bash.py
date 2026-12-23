@@ -260,6 +260,7 @@ class ShellTool(BaseTool):
     # Commands are opaque, so concurrent invocations cannot be proven independent.
     is_concurrency_safe = False
     supports_background = True
+    moves_to_background = True
 
     def __init__(self, config: ToolConfig | None = None):
         super().__init__(config)
@@ -329,7 +330,8 @@ class ShellTool(BaseTool):
         command = args.get("command", "")
         if not command:
             return ToolResult(error="No command provided")
-        timeout, timeout_error = resolve_timeout_arg(args, self.config.timeout)
+        default = 0 if getattr(context, "open_ended", False) else self.config.timeout
+        timeout, timeout_error = resolve_timeout_arg(args, default)
         if timeout_error is not None:
             return ToolResult(error=timeout_error)
 
