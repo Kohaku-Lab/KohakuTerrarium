@@ -37,7 +37,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.words import WORDS
+from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
@@ -301,6 +301,8 @@ async def _speak_another_language(shell: KtuiShell, app: App) -> None:
         app.inject({"key": "f2"})
         await shows(f"✗  {no}")
         assert "Allow" not in screen() and "Deny" not in screen()
+        assert say("enter select · esc cancel") in screen(), "the engine's own hint"
+        assert not _left_in_english(app), screen()
         app.inject({"key": "enter"})
         assert (await asyncio.wait_for(answer, 10)).action_id == "deny"
 
