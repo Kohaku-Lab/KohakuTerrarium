@@ -175,7 +175,7 @@ async def _resume_reserved_manifest(
                 creature_id=item.creature_id,
                 name=item.name,
                 is_privileged=item.is_privileged,
-                parent_creature_id=item.parent_creature_id,
+                parent_creature_id=item.parent_creature_id or item.parent_elsewhere,
                 _identity_reserved=True,
                 _generation=generations[item.creature_id],
             )
@@ -197,7 +197,7 @@ async def _resume_reserved_manifest(
                 channel.name,
                 description=channel.description,
                 direct=channel.direct,
-                creator=channel.creator,
+                creator=channel.creator or channel.creator_elsewhere,
                 closed=channel.closed,
             )
             _channels.register_channel_in_environment(
