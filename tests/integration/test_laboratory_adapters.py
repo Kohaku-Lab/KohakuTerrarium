@@ -70,6 +70,7 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
@@ -616,6 +617,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
+        TerrariumNodeAdapter(engine, client)
         sessions_of[name] = TerrariumSessionAdapter(
             engine, client, session_attacher=attacher
         )
@@ -866,14 +868,29 @@ class TestWorkerSessionResume:
             timeout=5,
         )
 
+        transport = httpx.ASGITransport(app=cluster.app)
+
+        async def active():
+            """What the session list and the session itself answer."""
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                rows = (await http.get("/active")).json()
+                one = await http.get(f"/active/{graph_id}")
+            listed = {row["session_id"]: row["node_id"] for row in rows}
+            shown = [c["creature_id"] for c in one.json().get("creatures", ())]
+            return listed, one.status_code, sorted(shown)
+
         # A short absence changes nothing, for the team neither.
+        before = await active()
+        assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
         assert cluster_groups(service) == {}
+        assert await active() == ({stays.session_id: "w3"}, 404, [])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team
-
-        transport = httpx.ASGITransport(app=cluster.app)
+        assert await active() == before
 
         async def resume_while_listed(node, *, lost=False):
             """Resume on ``node``; the creatures are listed before its answer is here."""
@@ -881,7 +898,8 @@ class TestWorkerSessionResume:
 
             async def answer_late(**message):
                 answer = await ask(**message)
-                if message["type"].startswith("resume"):
+                job = answer.get("job") if isinstance(answer, dict) else None
+                if job and job["state"] == "done":
                     assert workers[node][1].get_creature(alpha).is_running
                     listed.append(await service.list_creatures())
                     await wait_until(lambda: not service._retiring, timeout=10)

@@ -87,6 +87,9 @@ class _FakeHost:
         self._raises = raises or {}
         self.calls = []
 
+    def expect(self, *_request, within):
+        return SimpleNamespace(close=lambda: None)
+
     async def request(self, *, to_node, namespace, type, body, timeout):
         self.calls.append(
             {"namespace": namespace, "type": type, "to": to_node, "body": body}

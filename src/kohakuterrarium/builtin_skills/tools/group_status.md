@@ -27,4 +27,7 @@ Reports the current graph as the engine sees it.
 - A channel line reads `senders → listeners`, with who made it and whether it
   is closed. An output wire ends with the `[edge_id]` that `group_wire` takes
   to remove it.
+- It sees this machine only. When the group has more creatures on others, the
+  report starts with `INCOMPLETE` and names those machines and the channels
+  to them.
 - A snapshot, not a subscription. Do not poll it.

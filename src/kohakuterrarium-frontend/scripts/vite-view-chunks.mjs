@@ -4,6 +4,7 @@
  * - `startup`: what index.html needs before the first screen;
  * - `utilities`: the global sheets of main.js, which come after every
  *   component style and win over an equally specific one;
+ * - `soon`: the parts the app draws right after the first screen, whatever is open;
  * - `touch`: what the first screen of a phone or a tablet adds to that;
  * - `session`: what opening a session adds to that;
  * - `touch-session`: what a touch screen draws a session with;
@@ -27,6 +28,9 @@ const TOUCH_ROOTS = [
   "/src/components/shell/touch/TouchShell.vue",
   "/src/components/lab/touch/LabTouch.vue",
 ]
+
+/** Loaded with every page, so nothing of them may be in a chunk that brings a session or views. */
+const SOON_ROOTS = ["/src/components/settings/remote/DeviceRequest.vue"]
 
 const DIALOGS = ["/src/components/common/dialog/laterDialogs.js"]
 
@@ -72,6 +76,7 @@ export function viewStages(ids, getModuleInfo) {
       ids.filter((id) => listed(id, roots)),
       getModuleInfo,
     )
+  const soon = from(SOON_ROOTS)
   const touch = from(TOUCH_ROOTS)
   const session = from(SESSION_ROOTS)
   const touchSession = from(TOUCH_SESSION)
@@ -109,6 +114,7 @@ export function viewStages(ids, getModuleInfo) {
     if (startup.has(id)) return "startup"
     if (viewStyles.has(id))
       return touch.has(id) ? "styles-touch" : anySession(id) ? "styles-session" : "styles-views"
+    if (soon.has(id)) return "soon"
     if (dialogs.has(id)) return "dialogs"
     if (touch.has(id)) return "touch"
     if (session.has(id)) return "session"
@@ -140,6 +146,7 @@ export function viewChunks() {
       { name: only("styles-touch"), priority: 2.7 },
       { name: only("styles-session"), priority: 2.7 },
       { name: only("styles-views"), priority: 2.7 },
+      { name: only("soon"), priority: 2.65 },
       { name: only("dialogs"), priority: 2.6 },
       { name: only("touch"), priority: 2.5 },
       { name: only("session"), priority: 2 },

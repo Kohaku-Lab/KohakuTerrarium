@@ -1,5 +1,6 @@
 """List, read and restore the pearls a creature made."""
 
+import asyncio
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -9,9 +10,16 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.history.branch_paths import InvalidBranchViewError
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = APIRouter()
+
+# How long one creature may keep the pearls of the others waiting.
+SESSION_READ_SECONDS = 3.0
 
 _BASE = "/{session_id}/creatures/{creature_id}/pearls"
 _VERSION = _BASE + "/{pearl_id}/versions/{version_id}"
@@ -41,6 +49,33 @@ async def _call(service: TerrariumService, session_id: str, creature_id: str, op
         raise HTTPException(404, "This version is not in the session.") from exc
     except InvalidBranchViewError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/{session_id}/pearls")
+async def list_session_pearls(
+    session_id: str, service: TerrariumService = Depends(get_service)
+):
+    """The pearls of every creature of the session, by creature id.
+
+    One that cannot be read soon, such as a creature on a silent machine, is left
+    out; its own request says why.
+    """
+    scope = session_scope(service, session_id)
+    ids = [c.creature_id for c in await service.list_creatures() if c.graph_id in scope]
+    if not ids:
+        raise HTTPException(404, f"Session not found: {session_id}")
+
+    async def read(creature_id: str) -> dict | None:
+        try:
+            return await asyncio.wait_for(
+                service.list_pearls(creature_id), SESSION_READ_SECONDS
+            )
+        except Exception as exc:  # noqa: BLE001 - one creature never hides the others
+            logger.debug("Pearls not read", creature_id=creature_id, error=str(exc))
+            return None
+
+    lists = await asyncio.gather(*map(read, ids))
+    return {"creatures": {cid: one for cid, one in zip(ids, lists, strict=True) if one}}
 
 
 @router.get(_BASE)

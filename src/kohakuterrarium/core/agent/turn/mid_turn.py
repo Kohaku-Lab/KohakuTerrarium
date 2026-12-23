@@ -7,6 +7,7 @@ Events are folded only after in-flight tool results arrive, preserving native
 session records, while background completions share a delivery banner.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.inbound import (
@@ -80,9 +81,17 @@ class AgentMidTurnMixin:
 
     def cancel_pending(self, pending_id: str) -> bool:
         """Drop a queued message, returning ``False`` if already claimed."""
-        removed = self._event_inbox.remove_where(
-            lambda event: pending_id_of(event) == pending_id
+        return self._drop_queued(lambda event: pending_id_of(event) == pending_id)
+
+    def withdraw_queued(self, correlation_id: str) -> bool:
+        """Drop a queued event by its correlation id; ``False`` once a turn has it."""
+        return self._drop_queued(
+            lambda event: (event.context or {}).get("correlation_id") == correlation_id
         )
+
+    def _drop_queued(self, pred: Callable[[TriggerEvent], bool]) -> bool:
+        """Drop the queued events matching ``pred`` and tell who waits for them."""
+        removed = self._event_inbox.remove_where(pred)
         if not removed:
             return False
         for envelope in removed:

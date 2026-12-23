@@ -34,13 +34,14 @@ studio/
 │   ├── grok/                  account, subscription
 │   ├── mcp/                   servers, usage
 │   └── drive_settings/        settings, io
-├── sessions/                  live sessions on the engine
-│   ├── creature/              chat, command, ctl, model, modules, plugins, state, subagents
+├── sessions/                  live sessions of every node, as the callers see them
+│   ├── creature/              chat, ctl, subagents
 │   ├── drives/                drives operations, serde
 │   ├── search/                build, search
 │   ├── cluster/               fold, paths
 │   ├── live/  summary/        live run tracking, session summaries
-│   └── lifecycle.py  registry.py  topology.py  wiring.py  stop.py  ...
+│   ├── stop/                  marks of stopped sessions, stopping on other machines
+│   └── lifecycle.py  registry.py  topology.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,
 │                              projects (working-folder groups)
 ├── editors/                   creature / module / workspace editing
@@ -53,13 +54,15 @@ studio/
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
-│   │                          observer, trace, policies
+│   │                          trace, policies
 │   └── workspace/             files, roots, scoped, machine (files of a node), source
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
+    ├── creature/              command, model, modules, plugins, runtime, state
+    ├── sessions/              start, stopping, members, moving, recipe, reading, editing, ...
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
-    ├── files/                 actions (files.*: list, read, change, send), access
+    ├── files/                 actions (files.*: list, read, change, send), access, conversation
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
 
@@ -71,6 +74,16 @@ It is offered by name with `@node_op` / `@node_stream`
 `service.node_call(name, args, creature=...)`, `node_stream(...)`, `start_job(...)`.
 For the local engine that is a plain function call; for another node the call
 travels as `terrarium.node`. Arguments and answers are plain data either way.
+
+A running session is asked of the node that writes this machine's session folder:
+`ask_live(service, "sessions.<name>", session, ...)` (`persistence/live.py`). It
+raises `SessionNotLiveError` when the session does not run there; its file is then
+complete and is read instead.
+
+`tests/unit/studio/test_node_boundary.py` fails when code outside `node/` reaches
+an engine, an agent or an open store, and lists what still does.
+`tests/integration/test_studio_node.py` calls every operation directly and over a
+link and compares the answers.
 
 ## Dependency direction
 

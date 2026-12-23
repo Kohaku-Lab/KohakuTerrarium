@@ -105,7 +105,8 @@ one conformance file, `tests/fixtures/kt_ui_markup.json`.
 | Repeat | `each` (`items` expression, `as` name; adds `index`) |
 
 Each `accordion` is one collapsible panel with a required `title` and child
-components. Write several panels as siblings:
+components. `date="2026-12-01"` adds a date after the title, in the reader's
+own language and form. Write several panels as siblings:
 
 ```
 <ui>

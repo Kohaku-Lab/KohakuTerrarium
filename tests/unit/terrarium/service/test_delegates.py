@@ -523,10 +523,9 @@ class TestPoliciesAndSnapshot:
 
     async def test_session_attach_policies(self):
         svc, _ = _build_service()
-        # No graph in topology → returns baseline.
         svc._engine.get_graph = MagicMock(side_effect=KeyError("g"))
-        out = await svc.session_attach_policies("g")
-        assert "log" in out
+        with pytest.raises(KeyError):
+            await svc.session_attach_policies("g")
 
     async def test_runtime_graph_snapshot(self):
         svc, _ = _build_service()

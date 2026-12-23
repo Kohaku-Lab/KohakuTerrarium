@@ -1,11 +1,11 @@
 """``files.*``: list, read, change and send the files of this machine.
 
 ``private_closed`` keeps the node's own data closed, for a caller who is no operator;
-a limited caller is held to the open folders anyway.
+a limited caller is held to the open folders anyway. ``here`` names the caller's own
+places when the caller's host is this computer.
 """
 
 import asyncio
-import base64
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -15,11 +15,12 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     resolve_artifact_file,
 )
-from kohakuterrarium.studio.attach.workspace import files, scoped
+from kohakuterrarium.studio.attach.workspace import files
 from kohakuterrarium.studio.attach.workspace.source import read_part
-from kohakuterrarium.studio.node.files import access
+from kohakuterrarium.studio.node.files import access, conversation
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
+from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -98,12 +99,34 @@ async def part(
 
 @node_op("files.creature_text")
 async def creature_text(
-    service: LocalTerrariumService, *, creature_id: str, path: str, private_closed: bool
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    path: str,
+    private_closed: bool,
+    here: CallerPlaces | None = None,
 ) -> dict[str, Any]:
     """Read a text named in the conversation of ``creature_id``."""
     creature = service.engine.get_creature(creature_id)
-    check = access.checker(private_closed)
-    return await asyncio.to_thread(scoped.read_text, creature, path, check)
+    check = access.checker(private_closed, here=here)
+    return await asyncio.to_thread(conversation.read_text, creature, path, check)
+
+
+@node_op("files.creature_find")
+async def creature_find(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    path: str,
+    limit: int | None,
+    private_closed: bool,
+    here: CallerPlaces | None = None,
+) -> dict[str, Any]:
+    """The full path and type of a file named in the conversation of ``creature_id``."""
+    creature = service.engine.get_creature(creature_id)
+    check = access.checker(private_closed, here=here)
+    found = await asyncio.to_thread(conversation.find, creature, path, limit, check)
+    return {"path": str(found[0]), "type": found[1]}
 
 
 @node_op("files.creature_part")
@@ -121,7 +144,7 @@ async def creature_part(
     check = access.checker(private_closed)
 
     def read_it() -> dict[str, Any]:
-        found, media_type = scoped.find(creature, path, limit, check)
+        found, media_type = conversation.find(creature, path, limit, check)
         return {**read_part(found, offset), "type": media_type}
 
     return await asyncio.to_thread(read_it)
@@ -150,9 +173,8 @@ async def _sent(port: NodePort) -> AsyncIterator[bytes]:
     """
     port.ready()
     while "data" in (frame := await port.receive()):
-        data = base64.b64decode(frame["data"], validate=True)
-        yield data
-        await port.send({"taken": len(data)})
+        yield frame["data"]
+        await port.send({"taken": len(frame["data"])})
 
 
 @node_stream("files.upload")
@@ -181,18 +203,20 @@ async def creature_attachment(
     creature_id: str,
     name: str,
     private_closed: bool,
+    here: CallerPlaces | None = None,
 ) -> None:
     """:func:`upload` of a file attached to a message for ``creature_id``.
 
     The last answer also carries the ``path`` it got.
     """
     creature = service.engine.get_creature(creature_id)
-    check = access.checker(private_closed, "write")
-    await port.send(await scoped.attach(creature, name, _sent(port), check))
+    check = access.checker(private_closed, "write", here)
+    await port.send(await conversation.attach(creature, name, _sent(port), check))
 
 
 __all__ = [
     "creature_attachment",
+    "creature_find",
     "creature_part",
     "creature_text",
     "delete",

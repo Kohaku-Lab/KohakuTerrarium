@@ -121,8 +121,7 @@ import SideConversationHost from "@/components/subagents/SideConversationHost.vu
 import { useSideConversation } from "@/composables/useSideConversation"
 import StatusDot from "@/components/common/StatusDot.vue"
 import ChatMessage from "@/components/chat/ChatMessage.vue"
-import WaitingEventRow from "@/components/chat/shared/WaitingEventRow.vue"
-import { ChatComposer, ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import { ChatComposer, ChatTranscriptSection, WaitingEventRow } from "@kohakuterrarium/chat-ui"
 import { chatViewState, isTailRenderBudgetFull, useChatRenderWindow, CHAT_RENDER_EXPAND_MESSAGE_LIMIT, CHAT_RENDER_EXPAND_UNIT_BUDGET, CHAT_RENDER_MESSAGE_LIMIT, CHAT_RENDER_UNIT_BUDGET } from "@/components/chat/chatRenderWindow"
 import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_PX, EMPTY_BATCH } from "@/components/chat/chatHistoryExpand"
 import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler"
@@ -146,7 +145,7 @@ import { attachmentSaver } from "@/utils/attachmentSaver"
 import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { shouldSendOnEnter } from "@/utils/chatInput"
-import { waitingRows } from "@/utils/waitingEvents"
+import { waitingCount, waitingRows } from "@/utils/waitingEvents"
 import { handleSlashKeydown } from "@kohakuterrarium/chat-ui"
 const QUEUE_VISIBLE = 5
 
@@ -304,7 +303,7 @@ const visibleQueued = computed(() => {
   if (queueExpanded.value || queue.length <= QUEUE_VISIBLE) return queue
   return queue.slice(0, QUEUE_VISIBLE)
 })
-const hiddenQueuedCount = computed(() => Math.max(0, activeQueue.value.length - QUEUE_VISIBLE))
+const hiddenQueuedCount = computed(() => waitingCount(activeQueue.value.slice(QUEUE_VISIBLE)))
 
 const editingQueueId = ref(null)
 const editQueueText = ref("")

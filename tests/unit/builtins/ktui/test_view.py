@@ -18,7 +18,8 @@ LINE = {
     "layout": "line",
     "root": {
         "type": "accordion",
-        "title": "↺ A note",
+        "title": "A note",
+        "date": "2026-12-01",
         "children": [{"type": "code", "value": "what it holds\n  *as it is*"}],
     },
 }
@@ -105,14 +106,20 @@ def app():
     app.stop()
 
 
-@pytest.mark.parametrize("how", ["live", "recorded"])
-def test_a_line_can_be_opened_and_closed_in_full_screen(app, how):
+@pytest.mark.parametrize(
+    "how, lang, day",
+    [("live", "en_US", "Dec 1, 2026"), ("recorded", "zh_TW", "2026年12月1日")],
+)
+def test_a_line_can_be_opened_and_closed_in_full_screen(
+    app, how, lang, day, monkeypatch
+):
+    monkeypatch.setenv("LC_ALL", lang)
     lines = Lines(app, inline=False)
     getattr(lines, how)()
     shown = lines.screen()
-    assert shown.count("▸ ↺ A note") == 1 and "what it holds" not in shown
+    assert shown.count(f"▸ A note · {day}") == 1 and "what it holds" not in shown
     lines.press()
-    assert "▾ ↺ A note" in lines.screen() and "what it holds" in lines.screen()
+    assert "▾ A note" in lines.screen() and "what it holds" in lines.screen()
     assert "  *as it is*" in lines.screen()
     lines.press()
     assert "what it holds" not in lines.screen()
@@ -123,7 +130,7 @@ def test_a_line_in_scrollback_is_its_title_only(app, how):
     lines = Lines(app, inline=True)
     getattr(lines, how)()
     shown = lines.screen()
-    assert shown.count("↺ A note") == 1 and "what it holds" not in shown
+    assert shown.count("A note") == 1 and "what it holds" not in shown
     assert "▸" not in shown and not lines.host.controls
 
 
@@ -135,5 +142,5 @@ def test_going_inline_closes_a_line_for_good(app):
     lines.inline = True
     lines.view.mode_changed(True)
     shown = lines.screen()
-    assert "↺ A note" in shown and "▾" not in shown and "what it holds" not in shown
+    assert "A note" in shown and "▾" not in shown and "what it holds" not in shown
     assert not lines.host.controls

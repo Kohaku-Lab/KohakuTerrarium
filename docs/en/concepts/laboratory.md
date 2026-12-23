@@ -560,10 +560,11 @@ Two invariants carry over from the rest of the Lab design:
   recipe doesn't redownload it.
 - **`terrarium.node`**: node operations. Studio asks them by name and
   they run on the node that hosts the creature, with the same code for
-  the local engine and for a worker: chat, terminal, file watching, and
-  the pages of plugins, tools and triggers. When a node is lost, the
-  WebSockets of its creatures close with code 1012 and the shells it ran
-  for the host end.
+  the local engine and for a worker: chat, terminal, reading and watching
+  files, sub-agent conversations, and the pages of plugins, tools and
+  triggers. When a node is lost, the WebSockets of its creatures close
+  with code 1012, a chat answer it was giving over HTTP ends with 503,
+  and the shells it ran for the host end.
 - Path-form `add_creature("./my-creature/")` is REJECTED if the
   worker's filesystem can't see the path. Use `studio.deploy` to
   push the bundle first, then spawn with the worker-side

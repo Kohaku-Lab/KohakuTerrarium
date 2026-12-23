@@ -20,7 +20,7 @@
         </div>
       </template>
       <button v-if="queue.length > QUEUE_VISIBLE" class="self-start text-xs text-amber-shadow dark:text-amber-light hover:underline" @click="queueExpanded = !queueExpanded">
-        {{ queueExpanded ? it("chat.queueCollapse") : it("chat.queueShowMore", { count: queue.length - QUEUE_VISIBLE }) }}
+        {{ queueExpanded ? it("chat.queueCollapse") : it("chat.queueShowMore", { count: waitingCount(queue.slice(QUEUE_VISIBLE)) }) }}
       </button>
     </div>
 
@@ -76,7 +76,7 @@ import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterr
 import { clipboardFilePaths, hasDesktopHost } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 import { PROJECT_MOVE_HINT } from "@/utils/projectMove"
-import { waitingRows } from "@/utils/waitingEvents"
+import { waitingCount, waitingRows } from "@/utils/waitingEvents"
 
 /**
  * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the

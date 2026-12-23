@@ -64,7 +64,7 @@ const COMPONENTS = {
   tabs: { children: "tabs!" },
   tab: { label: "text!", children: "children" },
   divider: {},
-  accordion: { title: "text!", open: "bool", children: "children!" },
+  accordion: { title: "text!", date: "text", open: "bool", children: "children!" },
   text: { value: "text!", size: "enum|sm|md|lg", muted: "bool" },
   heading: { value: "text!", level: "num" },
   badge: { value: "text!", tone: `enum|${TONE.join("|")}` },

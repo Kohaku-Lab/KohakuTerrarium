@@ -1,8 +1,12 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from "vitest"
 
+import "@/components/common/dialog/elementDialog"
 import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
+import DialogFrame from "@/components/common/DialogFrame.vue"
+import { _resetShellKindForTests, useShellKind } from "@/composables/useShellKind"
+import { _resetTouchHistoryForTests } from "@/nav/touchHistory"
 import { loadView } from "@/utils/lazyView"
 
 const settle = async () => {
@@ -12,8 +16,9 @@ const settle = async () => {
 const dialog = () => document.querySelector(".el-dialog.mine")
 
 describe("LaterDialog", () => {
+  beforeAll(() => loadView(ElementDialog), 60_000)
+
   it("draws nothing until it opens, then what a dialog draws, and stays after closing", async () => {
-    await loadView(ElementDialog)
     const wrapper = mount(LaterDialog, {
       props: {
         modelValue: false,
@@ -42,5 +47,20 @@ describe("LaterDialog", () => {
     await settle()
     expect(dialog().querySelector("input")).toBe(field)
     wrapper.unmount()
+  })
+})
+
+describe("DialogFrame", () => {
+  it("is closed by Back on a phone, like the dialog it stands in for", async () => {
+    useShellKind().setOverride("compact")
+    const wrapper = mount(DialogFrame)
+    await settle()
+    window.history.back()
+    await settle()
+    expect(wrapper.emitted("close")).toHaveLength(1)
+    wrapper.unmount()
+    _resetTouchHistoryForTests()
+    _resetShellKindForTests()
+    window.localStorage.clear()
   })
 })

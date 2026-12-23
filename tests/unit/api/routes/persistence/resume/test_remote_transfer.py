@@ -14,6 +14,13 @@ from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
 from kohakuterrarium.session.store import SessionStore
 
 
+class _Host:
+    """A host that keeps no login open; each test answers its requests."""
+
+    def expect(self, *_request, within):
+        return SimpleNamespace(close=lambda: None)
+
+
 def _request_without_mirror():
     return SimpleNamespace(
         app=SimpleNamespace(state=SimpleNamespace(session_mirror=None))
@@ -61,7 +68,7 @@ async def test_cancel_after_transfer_deletes_staged_store(monkeypatch, tmp_path)
     async def write(*args):
         transferred.append(args)
 
-    class Host:
+    class Host(_Host):
         def __init__(self):
             self.calls = []
 
@@ -116,7 +123,7 @@ async def test_cancel_after_resume_rolls_back_adopted_graph(monkeypatch, tmp_pat
                 raise asyncio.CancelledError
             return super().get(key, default)
 
-    class Host:
+    class Host(_Host):
         def __init__(self):
             self.calls = []
 
@@ -149,7 +156,7 @@ async def test_cancel_after_resume_rolls_back_adopted_graph(monkeypatch, tmp_pat
 
 
 async def test_missing_source_is_404_without_starting_worker_transfer(tmp_path):
-    class Host:
+    class Host(_Host):
         async def request(self, **kwargs):
             raise AssertionError("missing source must not reach worker")
 
@@ -174,7 +181,7 @@ async def test_source_close_error_is_404_and_aborts_before_commit(
         await original_exit(manager, *args)
         raise OSError("source close failed")
 
-    class Host:
+    class Host(_Host):
         def __init__(self):
             self.calls = []
 
@@ -205,7 +212,7 @@ async def test_transport_os_error_is_502_and_source_handle_is_closed(tmp_path):
     source = tmp_path / "source.kohakutr"
     source.write_bytes(b"archive")
 
-    class Host:
+    class Host(_Host):
         async def request(self, **kwargs):
             raise OSError("transport disconnected")
 

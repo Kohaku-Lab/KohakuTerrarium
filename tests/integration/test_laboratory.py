@@ -289,6 +289,7 @@ class TestLaboratoryMultiNodeService:
         service = MultiNodeTerrariumService(
             host=host_engine_lab, coordination_engine=host_terrarium
         )
+        TerrariumBroadcastAdapter(host_terrarium, host_engine_lab)
 
         # ── 2. Start two clients and wire the full adapter stack ──
         async def start_worker(name: str, session_dir):
@@ -906,6 +907,16 @@ class TestLaboratoryMultiNodeService:
             await service.connect(
                 bravo_info.creature_id, alpha_info.creature_id, channel="ch2"
             )
+            # Each side's own tool says that the group goes on elsewhere.
+            for engine, info, other in (
+                (w1_engine, alpha_info, "machine w2"),
+                (w2_engine, bravo_info, "machine w1"),
+            ):
+                agent = engine.get_creature(info.creature_id).agent
+                told = await agent.registry.get_tool("group_status").execute(
+                    {}, context=agent.executor._build_tool_context()
+                )
+                assert f"more creatures on {other} (channels: ch2)" in told.output
 
             # ── 19b. an unrelated session shares alpha's worker ──
             # The cluster's tab neither shows it nor reaches it, by id or by name.

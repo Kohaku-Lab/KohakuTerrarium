@@ -162,8 +162,8 @@ async def read_file(
         session,
         creature,
         path,
-        check=paths.check,
         private_closed=not paths.everything,
+        here=paths.places(),
     )
 
 
@@ -190,8 +190,8 @@ async def read_file_raw(
         creature,
         path,
         limit=None if download else scoped_files.MAX_SHOWN_BYTES,
-        check=paths.check,
         private_closed=not paths.everything,
+        here=paths.places(),
     )
     return file_answer(source)
 
@@ -235,8 +235,8 @@ async def upload_file(
         creature,
         path,
         request.stream(),
-        check=lambda target: paths.check(target, "write"),
         private_closed=not paths.everything,
+        here=paths.places(),
     )
 
 

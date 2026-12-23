@@ -1463,9 +1463,9 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `${n} 体のクリーチャー`,
   "cluster.chat.crossSiteBadge": "サイト間",
   "cluster.spawn.label": "実行先",
-  "cluster.disconnect.title": "ワーカーが切断されました",
+  "cluster.disconnect.title": "マシン未接続",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} はオフラインです。ワーカー再接続後にチャットが再開されます。`,
+    `${site} は接続されていません。戻るとチャットが続きます。`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 経由のサイト間チャネル",
   "cluster.settings.title": "サイト",
   "cluster.settings.empty": "スタンドアロンモード — クラスターサイトなし。",
@@ -1572,7 +1572,10 @@ export default {
   "software.rollbackFailed": "元に戻せませんでした。",
   "software.rolledBack": "{version} に戻しました。アプリを再起動すると使えます。",
   "software.progress.starting": "開始しています…",
-  "software.progress.working": "処理中…",
+  "software.progress.background": "バックグラウンドで続ける",
+  "software.progress.line": "KT を更新中、{percent}%",
+  "software.progress.lost":
+    "接続が切れたため、進み具合を表示できません。ページを再読み込みして、インストール済みのバージョンを確認してください。",
   "software.restart": "新しいバージョンを使うには、アプリを終了して起動し直してください。",
   "software.build": "ビルド {id}",
   "software.status.current": "最新の状態です",

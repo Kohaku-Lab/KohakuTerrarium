@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, reactive, ref } from "vue"
 
-vi.mock("@/utils/pearlsApi", () => ({ pearlsAPI: { list: vi.fn() } }))
+vi.mock("@/utils/pearlsApi", () => ({ pearlsAPI: { session: vi.fn(), list: vi.fn() } }))
 
 import { provideSessionCanvas } from "./sessionCanvas.js"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
@@ -29,6 +29,12 @@ beforeEach(() => {
   vi.useFakeTimers()
   listed = {}
   pearlsAPI.list.mockReset()
+  pearlsAPI.session.mockReset()
+  pearlsAPI.session.mockImplementation(async () =>
+    Object.fromEntries(
+      ["c1", "c2"].map((id) => [id, { recorded: true, pearls: listed[id] || [] }]),
+    ),
+  )
   pearlsAPI.list.mockImplementation(async ({ creature }) => ({
     recorded: true,
     pearls: listed[creature] || [],
@@ -137,7 +143,7 @@ describe("session canvas", () => {
     expect(canvas.version.value.number).toBe(1)
   })
 
-  it("reads each creature's list for the branch on view, and offers no restore while browsing", async () => {
+  it("reads a session's lists with one request, a browsed branch alone, and offers no restore while browsing", async () => {
     listed.c1 = [pearl("w1", 2)]
     const { canvas, chat, instance, made } = await open({
       creatures: [
@@ -145,23 +151,41 @@ describe("session canvas", () => {
         { name: "worker", creature_id: "c2" },
       ],
     })
-    expect(pearlsAPI.list.mock.calls).toEqual([
-      [{ session: "g1", creature: "c1" }, null],
-      [{ session: "g1", creature: "c2" }, null],
-    ])
+    expect(pearlsAPI.session.mock.calls).toEqual([["g1"]])
+    expect(pearlsAPI.list).not.toHaveBeenCalled()
     const [{ pearl: shown }] = canvas.entries.value
     expect(canvas.canRestore(shown)).toBe(true)
 
     chat._browsedBranchByTab.root = true
     chat.branchViewByTab.root = { 1: 1 }
     await made()
-    expect(pearlsAPI.list).toHaveBeenCalledTimes(3)
+    expect(pearlsAPI.list).toHaveBeenCalledTimes(1)
     expect(pearlsAPI.list).toHaveBeenLastCalledWith({ session: "g1", creature: "c1" }, { 1: 1 })
     expect(canvas.canRestore(shown)).toBe(false)
 
     chat._browsedBranchByTab.root = false
     instance.value = { ...instance.value, state: "paused" }
     expect(canvas.canRestore(shown)).toBe(false)
+  })
+
+  it("reads changes that come together with one request, a single one alone", async () => {
+    const creatures = [
+      { name: "lead", creature_id: "c1" },
+      { name: "worker", creature_id: "c2" },
+    ]
+    const { canvas, chat, instance, made } = await open({ creatures })
+    listed.c2 = [pearl("w2")]
+    chat.pearlRevisionByTab.worker = 1
+    await made()
+    expect(pearlsAPI.session).toHaveBeenCalledTimes(2)
+    expect(canvas.entries.value.map((entry) => entry.pearl.creature)).toEqual(["worker"])
+    await made("worker")
+    expect(pearlsAPI.session).toHaveBeenCalledTimes(2)
+    expect(pearlsAPI.list.mock.calls).toEqual([[{ session: "g1", creature: "c2" }, null]])
+
+    instance.value = { ...instance.value, creatures: [creatures[0]] }
+    await flushPromises()
+    expect(canvas.entries.value).toEqual([])
   })
 
   it("shows a block the user pins", async () => {
