@@ -668,7 +668,7 @@ async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的干跑构建（`strict=True`、headless IO、从不启动）。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`。
+  `tools`、`plugins`、`subagents`、`warnings`（没有意义的子代理字段）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   唯一会触网的验证器：一次最小的 LLM 往返；返回回复文本。
 

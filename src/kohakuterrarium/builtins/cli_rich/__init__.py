@@ -3,8 +3,14 @@
 Exposes the application orchestrator and its input/output modules.
 """
 
-from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
-from kohakuterrarium.builtins.cli_rich.input import RichCLIInput
-from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = ["RichCLIApp", "RichCLIInput", "RichCLIOutput"]
+_EXPORTS = {
+    "RichCLIApp": "kohakuterrarium.builtins.cli_rich.app.app",
+    "RichCLIInput": "kohakuterrarium.builtins.cli_rich.input",
+    "RichCLIOutput": "kohakuterrarium.builtins.cli_rich.output",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

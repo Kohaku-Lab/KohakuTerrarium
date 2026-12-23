@@ -1,14 +1,15 @@
 """Export autonomous trigger protocols and built-in trigger implementations."""
 
-from kohakuterrarium.modules.trigger.base import BaseTrigger, TriggerModule
-from kohakuterrarium.modules.trigger.channel import ChannelTrigger
-from kohakuterrarium.modules.trigger.context import ContextUpdateTrigger
-from kohakuterrarium.modules.trigger.timer import TimerTrigger
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = [
-    "TriggerModule",
-    "BaseTrigger",
-    "ChannelTrigger",
-    "ContextUpdateTrigger",
-    "TimerTrigger",
-]
+_EXPORTS = {
+    "BaseTrigger": "kohakuterrarium.modules.trigger.base",
+    "TriggerModule": "kohakuterrarium.modules.trigger.base",
+    "ChannelTrigger": "kohakuterrarium.modules.trigger.channel",
+    "ContextUpdateTrigger": "kohakuterrarium.modules.trigger.context",
+    "TimerTrigger": "kohakuterrarium.modules.trigger.timer",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

@@ -70,11 +70,14 @@ vi.mock("@/components/setup/lessons/SetupBar.vue", () => ({
 }))
 
 import AttachTab from "./AttachTab.vue"
-import { follow } from "@/components/setup/state"
+import { follow, followedReturns } from "@/components/setup/state"
 import { _resetUiVersionForTests, useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
+import { useI18n } from "@/utils/i18n"
+
+const t = (key) => useI18n().t(key)
 
 async function shellShown() {
   const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
@@ -134,6 +137,20 @@ describe("AttachTab shell choice", () => {
     follow(null)
     pending.load = { ...INSTANCE, llm_name: "demo/demo-en" }
     expect(await bar()).toBe("demo")
+  })
+
+  it("waits for the session the tutorial brings back, and says when one is gone", async () => {
+    pending.load = null
+    follow("sid")
+    const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    followedReturns(true)
+    await flushPromises()
+    expect(w.text()).toBe(t("touch.session.loading"))
+    followedReturns(false)
+    await flushPromises()
+    expect(w.text()).toContain(t("touch.session.gone"))
+    follow(null)
+    w.unmount()
   })
 
   it("on a phone shows v2 (with its own phone layout), or the classic phone shell under v1", async () => {

@@ -111,8 +111,27 @@ what you changed with its next request, and shown a note that changed
 under it before its own edit of that note is accepted.
 
 Every change is an event of the log, stamped with its turn and branch:
-going back to an earlier branch goes back to its notes. The notes belong
-to the session. `memory: false` in a creature's config leaves the tool out.
+going back to an earlier branch goes back to its notes. `memory: false` in
+a creature's config leaves the tool out.
+
+A note belongs to its session unless it is **kept**: then later sessions
+have it too. The creature keeps one with `where: kept`, you with the
+bookmark in the Memory panel, in the note's menu in `ktui`, or with
+`/memory keep <name>`. Kept notes are Markdown files in the KT folder, by
+default one folder per project the creatures work in
+(`~/.kohakuterrarium/memory/projects/`), and with accounts one per account.
+`memory: {folder: creature}` makes them follow the creature through all
+projects instead, and a path names a folder of your own. You may edit the
+files by hand.
+
+- Kept notes come at the start of a session and after a summary, behind the
+  session's own, and take half of the space at most.
+- When another session, or you, change a kept note, a running creature is
+  told with its next request.
+- Nobody writes over words they have not seen: of two sessions that change
+  the same note, the second is shown what the first wrote and decides anew.
+- Kept notes follow no branch. When an answer is run again, a note it kept
+  stays, and the new answer is told.
 
 ## How we implement it
 

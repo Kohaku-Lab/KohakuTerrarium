@@ -26,30 +26,27 @@ class ContextUpdateMode(Enum):
     FLUSH_REPLACE = "flush_replace"
 
 
-def warn_interactive_ignored(name: str) -> None:
-    """Report that a config asks for ``interactive``, which has no effect."""
-    logger.warning(
+def interactive_ignored(name: str) -> str:
+    """What to say of a config that asks for ``interactive``."""
+    return (
         f"Sub-agent {name!r} sets interactive, which has no effect: it runs as a "
-        "normal sub-agent. Remove interactive and context_mode from its config.",
-        subagent_name=name,
+        "normal sub-agent. Remove interactive and context_mode from its config."
     )
 
 
-def warn_output_to_ignored(name: str) -> None:
-    """Report that a config asks for ``output_to``, which has no effect."""
-    logger.warning(
+def output_to_ignored(name: str) -> str:
+    """What to say of a config that asks for ``output_to`` or ``output_module``."""
+    return (
         f"Sub-agent {name!r} sets output_to or output_module, which have no effect: "
-        "its result goes to its parent. Remove them from its config.",
-        subagent_name=name,
+        "its result goes to its parent. Remove them from its config."
     )
 
 
-def warn_return_as_context_ignored(name: str) -> None:
-    """Report that a config asks for ``return_as_context``, which has no effect."""
-    logger.warning(
+def return_as_context_ignored(name: str) -> str:
+    """What to say of a config that asks for ``return_as_context``."""
+    return (
         f"Sub-agent {name!r} sets return_as_context, which has no effect: its "
-        "result always goes to its parent. Remove it from its config.",
-        subagent_name=name,
+        "result always goes to its parent. Remove it from its config."
     )
 
 
@@ -102,14 +99,19 @@ class SubAgentConfig:
         return_as_context: bool,
     ) -> None:
         if interactive:
-            warn_interactive_ignored(self.name)
+            logger.warning(interactive_ignored(self.name), subagent_name=self.name)
         if output_to is not None or output_module is not None:
-            warn_output_to_ignored(self.name)
+            logger.warning(output_to_ignored(self.name), subagent_name=self.name)
         if return_as_context:
-            warn_return_as_context_ignored(self.name)
+            logger.warning(
+                return_as_context_ignored(self.name), subagent_name=self.name
+            )
 
     def load_prompt(self, agent_path: Path | None = None) -> str:
-        """Load the prompt with inline override, extras, and optional path context."""
+        """The role text, followed by the extra instructions and the memory path.
+
+        The role is ``system_prompt``, else the text of ``prompt_file``.
+        """
         prompt = ""
 
         if self.system_prompt:
@@ -124,16 +126,14 @@ class SubAgentConfig:
         else:
             prompt = f"You are a {self.name} sub-agent."
 
-        # Inline system prompts are complete overrides and exclude extra fragments.
-        if not self.system_prompt:
-            extra = self.extra_prompt
-            if self.extra_prompt_file and agent_path:
-                extra_path = agent_path / self.extra_prompt_file
-                if extra_path.exists() and is_open(extra_path):
-                    extra = extra_path.read_text(encoding="utf-8")
+        extra = self.extra_prompt
+        if self.extra_prompt_file and agent_path:
+            extra_path = agent_path / self.extra_prompt_file
+            if extra_path.exists() and is_open(extra_path):
+                extra = extra_path.read_text(encoding="utf-8")
 
-            if extra:
-                prompt = f"{prompt}\n\n## Additional Instructions\n\n{extra}"
+        if extra:
+            prompt = f"{prompt}\n\n## Additional Instructions\n\n{extra}"
 
         if self.memory_path and agent_path:
             full_memory_path = agent_path / self.memory_path

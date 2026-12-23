@@ -5,64 +5,30 @@ import importlib
 import json
 import shutil
 import subprocess
-from dataclasses import dataclass
 
 from kohakuterrarium.llm.profiles.backend_registry import (
     backend_doctor,
     bound_backend,
     package_backend,
 )
-from kohakuterrarium.packages.install import ensure, install_package_spec
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
     MarketplaceNotFoundError,
 )
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.problems import (
     SetupProblem,
     action,
     problem,
     without_secrets,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+ensure = deferred("kohakuterrarium.packages.install:ensure")
+install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
 
 _STATUS_SECONDS = 8
-
-
-@dataclass(frozen=True)
-class Program:
-    """A command line program with its own login, and the package that uses it."""
-
-    provider: str
-    name: str
-    command: str
-    package: str
-    repo: str
-    sign_in: str
-    model: str = ""
-    creature: str = ""
-    status: tuple[str, ...] = ()
-
-
-CLAUDE_CODE = Program(
-    provider="claude-code",
-    name="Claude Code",
-    command="claude",
-    package="kt-claude-code",
-    repo="https://github.com/Kohaku-Lab/kt-claude-code",
-    sign_in="claude auth login",
-    model="claude-code-sonnet",
-    status=("auth", "status", "--json"),
-)
-ANTIGRAVITY = Program(
-    provider="agy",
-    name="Google Antigravity",
-    command="agy",
-    package="kt-agy",
-    repo="https://github.com/Kohaku-Lab/kt-agy",
-    sign_in="agy acp --login",
-    creature="@kt-agy/creatures/agy",
-)
-PROGRAMS: dict[str, Program] = {p.provider: p for p in (CLAUDE_CODE, ANTIGRAVITY)}
 
 
 def signed_in(program: Program) -> bool | None:

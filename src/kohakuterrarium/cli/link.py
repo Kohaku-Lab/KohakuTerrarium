@@ -19,27 +19,6 @@ class _Failed(Exception):
     """What went wrong, as one line for the user."""
 
 
-def add_link_subparser(subparsers: argparse._SubParsersAction) -> None:
-    about = "Invite an agent outside KT (Claude Code, Codex, ...) into a session"
-    parser = subparsers.add_parser("link", help=about, description=about)
-    commands = parser.add_subparsers(dest="link_command", required=True)
-    invite = commands.add_parser("invite", help="Make a one-time invitation")
-    invite.add_argument(
-        "--privileged",
-        action="store_true",
-        help="the agent may change the whole group, like a creature you add",
-    )
-    invite.add_argument("--at", metavar="URL", help="address the agent reaches KT at")
-    listing = commands.add_parser("list", help="Show who was invited")
-    remove = commands.add_parser("remove", help="Take an agent out of a session")
-    remove.add_argument("guest", help="its name")
-    for command in (invite, listing, remove):
-        command.add_argument(
-            "--session", default="", help="id or name; not needed when one is open"
-        )
-        command.add_argument("--url", default="", help="the KT server to ask")
-
-
 def _server(url: str) -> str:
     if url:
         return url.rstrip("/")

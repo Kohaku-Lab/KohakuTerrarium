@@ -7,7 +7,6 @@ drives (``remote_drives.py``).
 """
 
 import asyncio
-import os
 from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -152,6 +151,8 @@ class RemoteAgent:
         self.system_prompt = ""
         # its memory as last read, the newest note first
         self.remote_notes: list[dict[str, Any]] = []
+        # whether it can keep notes for later sessions
+        self.keeps_notes = False
         self._processing_task = _Running(self)
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
@@ -285,14 +286,16 @@ class RemoteAgent:
         except RemoteError as exc:
             logger.debug("memory not read", creature=self.config.name, error=str(exc))
             return
-        self.remote_notes = list((body or {}).get("notes") or [])
+        self._take_memory(body or {})
 
-    async def change_note(self, name: str, text: str | None, base: str) -> dict | None:
-        """Save or delete a note; returns the newer one that stopped it."""
-        body = await self.session.put(
-            self._path("memory"), {"name": name, "text": text, "base": base}
-        )
-        self.remote_notes = list((body or {}).get("notes") or [])
+    def _take_memory(self, body: dict[str, Any]) -> None:
+        self.remote_notes = list(body.get("notes") or [])
+        self.keeps_notes = bool(body.get("kept"))
+
+    async def change_note(self, change: dict[str, Any]) -> dict | None:
+        """Save, keep or delete a note; returns the newer one that stopped it."""
+        body = await self.session.put(self._path("memory"), change)
+        self._take_memory(body or {})
         return (body or {}).get("conflict")
 
     # -- commands -------------------------------------------------------
@@ -556,8 +559,3 @@ def _raise_failed(body: Any) -> None:
     error = body.get("execution_error") if isinstance(body, dict) else None
     if error:
         raise RuntimeError(str(error))
-
-
-def server_token() -> str | None:
-    """A host token for a server that asks for one (``KT_HOST_TOKEN``)."""
-    return os.environ.get("KT_HOST_TOKEN") or None

@@ -1,18 +1,24 @@
 # cli/
 
-`kt` command dispatcher. One handler file per subcommand, with a lightweight
-`cli/__init__.py:main()` for common startup paths and `_main.py` for the full
-argparse command catalog.
+`kt` command dispatcher. One handler file per subcommand; `commands.py` lists
+every command with the function that defines its options (`parser/`) and the one
+that runs it. The code of a command is imported when that command runs, so
+`kt --help`, `kt list` or `kt --version` never load the engine, the web server
+or a terminal UI (`tests/unit/cli/test_import_contract.py`).
+
+To add a command: its options in `parser/`, which imports nothing but light
+constants, its handler in a module here, and one line in `COMMANDS`.
 
 ## Files
 
 | File            | Subcommand(s)                                                                                                           |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `__init__.py`    | Lightweight `main()` dispatch for version, desktop, web, CLI, and TUI startup paths                                      |
-| `_main.py`       | Full argparse setup and `COMMANDS` dispatch table for the complete command catalog                                      |
+| `__init__.py`    | `main()`: `kt` alone, `--version`, the terminal front doors, and every command of the table                               |
+| `commands.py`    | `COMMANDS` (name, options, handler) and `build_parser()`                                                                 |
+| `parser/`        | The options and help texts of all commands, by topic                                                                     |
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
-| `_main.py` `attach` | `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
+| `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
 | `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
 | `setup/`         | `kt setup`: connect a model by questions (`dialog.py`) or flags (`headless.py`), then start (`command.py`)             |
@@ -51,6 +57,7 @@ Nothing inside the framework imports `cli/`; it is the top of the graph.
 ## Key entry points
 
 - `cli/__init__.py:main()`: argparse + dispatch
+- `cli/commands.py:COMMANDS`: every command
 - `cli/run.py:run_agent_cli()`: creature / recipe launcher via the engine
 - `cli/resume.py:resume_cli()`: session resume
 - `cli/serve.py:serve_cli()`: detached web server control
@@ -63,9 +70,10 @@ Nothing inside the framework imports `cli/`; it is the top of the graph.
   lightweight pywebview loading shell before the server graph is imported.
 - `__run-server` is a hidden internal subcommand used by `kt serve start`
   to spawn the detached worker process with the right environment.
-- `_dispatch_*` helpers in `__init__.py` exist only to adapt between the
-  argparse `Namespace` and the handler signatures; the real logic is in
-  the per-command modules.
+- `Command.takes` in `commands.py` names the arguments a handler gets; without
+  it the handler gets the parsed `Namespace`.
+- A handler module that needs something heavy on one path only names it with
+  `utils/deferred.py:deferred("package.module:function")` at its top.
 - `@package/path` syntax (e.g. `@kt-biome/creatures/swe`) passes through
   the dispatchers verbatim; resolution happens once, inside the config
   loaders (`core/config/load.py:load_agent_config` /

@@ -1,32 +1,22 @@
 """Export plugin lifecycle, context, management, and option validation APIs."""
 
-from kohakuterrarium.llm.profiles.background import BackgroundModel
-from kohakuterrarium.llm.profiles.types import ModelIdentity
-from kohakuterrarium.modules.plugin.base import (
-    BasePlugin,
-    PluginBlockError,
-    PluginContext,
-)
-from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
-from kohakuterrarium.modules.plugin.creature import CreatureInfo
-from kohakuterrarium.modules.plugin.manager.manager import PluginManager
-from kohakuterrarium.modules.plugin.option_validation import (
-    PluginOptionError,
-    validate_plugin_options,
-)
-from kohakuterrarium.session.history.conversation_log import ConversationRecord
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = [
-    "BackgroundModel",
-    "BasePlugin",
-    "CallEnd",
-    "ConversationRecord",
-    "CreatureInfo",
-    "ModelIdentity",
-    "PluginBlockError",
-    "PluginContext",
-    "PluginManager",
-    "PluginOptionError",
-    "StopTurn",
-    "validate_plugin_options",
-]
+_EXPORTS = {
+    "BackgroundModel": "kohakuterrarium.llm.profiles.background",
+    "ModelIdentity": "kohakuterrarium.llm.profiles.types",
+    "BasePlugin": "kohakuterrarium.modules.plugin.base",
+    "PluginBlockError": "kohakuterrarium.modules.plugin.base",
+    "PluginContext": "kohakuterrarium.modules.plugin.base",
+    "CallEnd": "kohakuterrarium.modules.plugin.calls",
+    "StopTurn": "kohakuterrarium.modules.plugin.calls",
+    "CreatureInfo": "kohakuterrarium.modules.plugin.creature",
+    "PluginManager": "kohakuterrarium.modules.plugin.manager.manager",
+    "PluginOptionError": "kohakuterrarium.modules.plugin.option_validation",
+    "validate_plugin_options": "kohakuterrarium.modules.plugin.option_validation",
+    "ConversationRecord": "kohakuterrarium.session.history.conversation_log",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

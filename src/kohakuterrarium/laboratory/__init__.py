@@ -9,29 +9,21 @@ Transport, framing, and coordination modules under
 user code should import the public API from this package.
 """
 
-from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
-from kohakuterrarium.laboratory._internal.app.app import (
-    AppMessage,
-    AppMessageError,
-    ExtensionHandler,
-    ExtensionNotFoundError,
-)
-from kohakuterrarium.laboratory.verbs import (
-    AckTimeoutError,
-    Channel,
-    LabNode,
-    Topic,
-)
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = [
-    "AckTimeoutError",
-    "AppMessage",
-    "AppMessageError",
-    "Channel",
-    "ClientConfig",
-    "ExtensionHandler",
-    "ExtensionNotFoundError",
-    "HostConfig",
-    "LabNode",
-    "Topic",
-]
+_EXPORTS = {
+    "ClientConfig": "kohakuterrarium.laboratory.config",
+    "HostConfig": "kohakuterrarium.laboratory.config",
+    "AppMessage": "kohakuterrarium.laboratory._internal.app.app",
+    "AppMessageError": "kohakuterrarium.laboratory._internal.app.app",
+    "ExtensionHandler": "kohakuterrarium.laboratory._internal.app.app",
+    "ExtensionNotFoundError": "kohakuterrarium.laboratory._internal.app.app",
+    "AckTimeoutError": "kohakuterrarium.laboratory.verbs",
+    "Channel": "kohakuterrarium.laboratory.verbs",
+    "LabNode": "kohakuterrarium.laboratory.verbs",
+    "Topic": "kohakuterrarium.laboratory.verbs",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

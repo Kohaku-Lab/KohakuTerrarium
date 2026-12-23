@@ -114,7 +114,7 @@ creature 的历史，而不是所有 creature 的交错日志：
 | `/spawn <recipe>` | 启动一个新 creature（仅特权焦点） |
 | `/jobs` | 列出焦点 creature 正在运行的 jobs |
 | `/channels` | 列出焦点 creature 参与的 channels |
-| `/memory` | 显示焦点 creature 记忆里的笔记；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看与修改 |
+| `/memory` | 显示焦点 creature 记忆里的笔记；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看与修改，`keep <name>` 让以后的会话也有这条笔记 |
 
 ## Ctrl+A：agent 总览
 

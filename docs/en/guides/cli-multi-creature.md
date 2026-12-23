@@ -129,7 +129,7 @@ commands new in 1.5:
 | `/spawn <recipe>` | Spawn a new creature (privileged focus only) |
 | `/jobs` | List the focused creature's running jobs |
 | `/channels` | List channels the focused creature participates in |
-| `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them |
+| `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `keep <name>` gives a note to later sessions too |
 
 ## Ctrl+A: agent overlay
 

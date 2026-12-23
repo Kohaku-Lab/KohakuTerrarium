@@ -597,7 +597,7 @@ async def test_slow_download_hits_overall_budget(monkeypatch):
 
 
 def test_is_local_endpoint():
-    from kohakuterrarium.llm.model_registry import is_local_endpoint
+    from kohakuterrarium.llm.endpoint import is_local_endpoint
 
     assert is_local_endpoint("http://localhost:11434/v1")
     assert is_local_endpoint("http://foo.localhost/v1")

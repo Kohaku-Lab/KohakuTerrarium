@@ -59,7 +59,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
-| `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。`folder` 决定谁共用保留的笔记：`project`（默认，同一个项目文件夹的所有会话）、`creature`（这个 Creature 的所有会话），或一个文件夹的路径（相对于 Creature 的文件夹）。 |
 | `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding.{provider,model}`。见 [历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | Creature 下面可以活着多少 Creature：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每只Creature的回合输出自动路由。见 [输出接线](#输出接线)。 |
@@ -224,22 +224,27 @@ tools:
 | `module` | str | （无） | 给 `custom`/`package` 用。 |
 | `config` | str | （无） | 模组里具名的 config 对象 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存在 dataclass 的 `config_name` 属性上。 |
 | `description` | str | （无） | 父代理 prompt 里用到的描述。 |
-| `tools` | list[str] | `[]` | 子代理被允许使用的工具。 |
-| `can_modify` | bool | `false` | 子代理能不能做会改东西的操作。 |
+| `tools` | list[str] | preset 的值，否则 `[]` | 子代理被允许使用的工具。对内置子代理写 `[]` 表示没有工具。 |
+| `can_modify` | bool | preset 的值，否则 `false` | 在父代理的列表中标明这个子代理会改文件。它不限制任何东西，限制靠 `tools`。 |
 | `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
 | `output_to`、`output_module` | str | — | 没有作用。设置了它们的旧配置仍可加载，会记录一条警告；结果交给父 Creature。 |
 | `return_as_context` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告；结果总是交给父 Creature。 |
-| `options` | dict | `{}` | 子代理专属选项。 |
+| 其他内联字段 | 各异 | 各异 | `system_prompt`、`model`、`timeout`、`max_turns`、`plugins`、`notify_controller_on_background_complete` 等 `SubAgentConfig` 字段，直接写在条目上。 |
+| `options` | dict | `{}` | 内联字段的另一个位置。条目上直接写的字段优先。 |
 
 简写：裸字符串会被视为内置子代理名称：
 
 ```yaml
 subagents:
   - explore
-  - worker
+  - critic
 ```
 
-纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会转发给 `SubAgentConfig.from_dict`。条目有自己的 prompt、module 或 tools 却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
+对内置名称，以及带 `module` 与 `config` 的条目，写出的每个字段会取代 preset 或模块里的同一字段，其余保持不变。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它后面；`tools`、`plugins` 这类列表会取代整个列表。留空的字段不改变任何东西；`model:` 留空表示使用父代理的模型。
+
+没有意义的字段会在 Creature 加载时的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 里写明，包括未知的名称，以及没有任何地方读取的 `temperature`、`stateless: false`、`modifying_tools` 与 `context_mode`。
+
+纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会保留在 `SubAgentConfig.extra`。条目有自己的 prompt、module 或 tools 却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
 
 ```yaml
 subagents:
@@ -255,7 +260,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-内置子代理已经声明 `default_plugins: ["auto-compact"]`，并配置 `budget` 插件：`turn_budget: [40, 60]`、`tool_call_budget: [75, 100]`，且没有 `walltime_budget`。
+检查型 preset `explore`、`critic` 与 `fork` 只使用 `read`、`glob`、`grep` 与 `tree`，预算为 `turn_budget: [12, 0]`、`tool_call_budget: [40, 0]`（只提醒，没有硬限制），没有 `max_turns` 或 `timeout`，也不自动压缩。服务型 preset（`summarize`、`memory_read`、`memory_write`）使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。见[子代理指南](../guides/sub-agents.md)。
 
 子代理选项字段还包括运行时与共享预算控制：
 

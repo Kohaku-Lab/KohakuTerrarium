@@ -8,20 +8,9 @@ from typing import Any
 
 from kohakuterrarium.cli.setup.attempt import print_problem, run_attempt
 from kohakuterrarium.cli.setup.prompts import Prompts
-from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.studio.setup.programs import PROGRAMS
-
-SOURCES = (
-    "key",
-    "env",
-    "server",
-    "codex",
-    "openrouter",
-    *login_consent.SOURCES,
-    *PROGRAMS,
-)
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS
 
 
 def check(flow: SetupFlow, prompts: Prompts, lang: str, *, as_json: bool) -> int:
@@ -92,4 +81,4 @@ def _print(event: dict[str, Any], prompts: Prompts) -> None:
             prompts.say(event["text"]["text"])
 
 
-__all__ = ["SOURCES", "check", "connect"]
+__all__ = ["check", "connect"]

@@ -3973,12 +3973,8 @@ class TestCoreIntegration:
 
             # --- regenerate_last_response(turn_index=2): retry an
             #     explicit turn ---------------------------------------
-            # Passing ``turn_index`` routes through ``edit_and_rerun``
-            # with the turn's recorded user content — the "click retry
-            # on a specific assistant message" path. It opens a new
-            # branch on turn 2 and exercises the branch-resolution
-            # helpers (_user_message_content_for_turn,
-            # _user_position_for_turn_index, _live_user_turns).
+            # The "click retry on a specific assistant message" path. It
+            # opens a new branch on turn 2 with the recorded user content.
             await agent.regenerate_last_response(turn_index=2)
             assert "turn2 regen reply" in _assistant_text(agent)
             assert agent._turn_index == 2

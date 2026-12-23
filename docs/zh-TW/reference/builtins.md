@@ -167,7 +167,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 **`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
-- 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）。
+- 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）、`where`（`session` | `kept`）。
+- 保留（`kept`）的筆記在以後的工作階段也有；是哪些由設定的 `memory.folder` 決定。不寫 `where` 時兩處都找，新的筆記屬於工作階段。
 - 已知格式的金鑰在儲存筆記時會被遮住。
 
 **`search_history`**：搜尋本工作階段先前說過、做過的事。每個命中都附帶前後的事件；工具事件各佔一行。`search_memory` 是它的舊名，在設定與呼叫中仍然有效。
@@ -230,10 +231,11 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的創建者、自己的團隊或
-  特權節點。
+  特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
   參數：`to`（必填）、`message`（必填）。
 - **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰
-  建立、是否關閉）、輸出接線、還能生成多少，以及可生成的生物。
+  建立、是否關閉）、輸出接線、還能生成多少，以及可生成的生物。列出所有機器上的
+  成員，以及機器從何時起離線。
   參數：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下
   不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。
@@ -274,8 +276,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 | `explore` | `glob`, `grep`, `read`, `tree` | 範圍有限的工作區查詢，附上證據。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 範圍有限的獨立審查；不修改，也不跑測試套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 帶著父代理上下文快照的小型支線任務，預設啟用。不能寫入、不能用 shell、不能協調圖，也不能再往下委派。 |
-| `memory_read` | 在 memory 資料夾上使用 `tree`、`read`、`grep` | 從 agent 記憶中回想內容。 |
-| `memory_write` | `tree`, `read`, `write` | 將發現持久化到記憶中。 |
+| `memory_read` | 在 memory 資料夾上使用 `tree`、`read`、`grep` | 從記憶資料夾（`memory.path`）的檔案裡找出事實。 |
+| `memory_write` | `tree`, `read`, `write` | 把事實寫進那些檔案。 |
 | `summarize` | （無工具） | 為交接或重置濃縮對話。 |
 
 ---

@@ -1,6 +1,7 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
 import json
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
@@ -41,29 +42,49 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
 
 
 def _elsewhere(snapshot: dict[str, Any]) -> str:
-    """What of the group is on other machines and therefore missing below."""
-    machines = snapshot.get("machines") or {}
+    """The machines of a group on several, and what is missing below."""
     lines = []
-    if machines:
+    own, *others = snapshot.get("machines") or [{}]
+    if others:
+        machines = [f"{own['machine']} (yours)", *(_machine(part) for part in others)]
+        lines.append(f"This group runs on several machines: {', '.join(machines)}.")
+        if any("away_since" in part or part.get("silent") for part in others):
+            lines.append("Of a machine that is away you see what was known last.")
+    unseen = snapshot.get("unseen") or {}
+    if unseen:
         parts = [
             f"{'the host' if name == '_host' else f'machine {name}'}"
             f" (channels: {', '.join(channels)})"
-            for name, channels in machines.items()
+            for name, channels in unseen.items()
         ]
         lines.append(
             f"INCOMPLETE: this group has more creatures on {'; '.join(parts)}. They "
-            f"are not listed below. Channels reach them; group_send, "
-            f"group_control_node and group_remove_node do not."
+            f"are not listed below, because the host gave no list of them. Channels "
+            f"and group_send still reach them."
         )
     here = {ROOT_TARGET}.union(
         *({c["creature_id"], c["name"]} for c in snapshot["creatures"])
     )
     targets = {str(e.get("to")) for e in snapshot["output_edges"]} - here
     if snapshot.get("in_cluster") and targets:
-        lines.append(
-            f"Wired to, but not on this machine: {', '.join(sorted(targets))}."
-        )
+        lines.append(f"Wired to, but not listed: {', '.join(sorted(targets))}.")
     return "\n".join(lines)
+
+
+def _machine(part: dict[str, Any]) -> str:
+    """The name of a machine, and since when it is away."""
+    if "away_since" in part:
+        return f"{part['machine']} (away{_since(part['away_since'])})"
+    return f"{part['machine']} (no answer)" if part.get("silent") else part["machine"]
+
+
+def _since(at: float) -> str:
+    """`` since 10:32`` in local time, with the date when that was another day."""
+    if not at:
+        return ""
+    then = datetime.fromtimestamp(at)
+    today = then.date() == datetime.now().date()
+    return f" since {then:%H:%M}" if today else f" since {then:%Y-%m-%d %H:%M}"
 
 
 def _room(snapshot: dict[str, Any]) -> str:
@@ -74,7 +95,7 @@ def _room(snapshot: dict[str, Any]) -> str:
     if room.limit is not None and room.left < room.limit - room.used:
         text += f" Those above you leave room for {room.left} more."
     if snapshot["max_creatures"]:
-        group = sum(1 for c in snapshot["creatures"] if c.get("in_my_graph", True))
+        group = sum(1 for c in snapshot["creatures"] if "machine" not in c)
         text += f" Group: {group} of {snapshot['max_creatures']}."
     return text
 
@@ -102,8 +123,8 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
             facts.append("cannot spawn")
         elif limit is not None:
             facts.append(f"at most {limit} below it")
-        if not c.get("in_my_graph", True):
-            facts.append(f"other graph {c['graph_id']}")
+        if c.get("machine"):
+            facts.append(f"on {c['machine']}")
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")
         listens = ", ".join(c["listen_channels"]) or NONE
         sends = ", ".join(c["send_channels"]) or NONE

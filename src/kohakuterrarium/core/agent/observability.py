@@ -7,6 +7,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
+from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CHANGED_EVENT, NoteChange, Pair
 from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.utils.logging import get_logger
@@ -50,6 +51,10 @@ def _record_note(agent: Any, change: NoteChange) -> None:
     output = getattr(agent, "_session_output", None)
     if output is not None:
         output.record_note(change)
+    _tell_clients(agent, change)
+
+
+def _tell_clients(agent: Any, change: NoteChange) -> None:
     router = getattr(agent, "output_router", None)
     if router is not None:
         name = agent.config.name
@@ -74,11 +79,19 @@ _NOTES_HOST = NotesHost(
 )
 
 
+# The session that changes a kept note records it; the others only show it.
+_KEPT_HOST = KeptHost(changed=_record_note, noticed=_tell_clients)
+
+
 def wire_memory(agent: Any) -> None:
     """Let the notes follow the agent's branches and report every change."""
     notes = notes_of(agent)
-    if notes is not None:
-        notes.bind(agent, _NOTES_HOST)
+    agent.kept_notes = None
+    if notes is None:
+        return
+    notes.bind(agent, _NOTES_HOST)
+    if (agent.config.memory or {}).get("enabled", True):
+        agent.kept_notes = KeptNotes(agent, notes, _KEPT_HOST)
 
 
 def wire_scratchpad_observer(agent: Any) -> None:

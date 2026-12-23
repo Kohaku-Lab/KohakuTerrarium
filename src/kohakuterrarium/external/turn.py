@@ -116,6 +116,7 @@ class ExternalTurnMixin:
         self._prepare_processing_cycle(primary, controller)
         inputs = self._external_inputs(events)
         self._mirror_user_message(controller, events)
+        await self.refresh_kept_notes()
         inputs = self._with_slips(inputs)
         await self.output_router.emit(
             OutputEvent(

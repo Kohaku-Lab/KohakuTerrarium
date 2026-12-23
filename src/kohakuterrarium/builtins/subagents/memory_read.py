@@ -14,8 +14,8 @@ MEMORY_READ_SYSTEM_PROMPT = render_subagent_prompt(
 MEMORY_READ_CONFIG = SubAgentConfig(
     name="memory_read",
     description=(
-        "Search session memory and report what it found. Dispatch it to recall earlier "
-        "notes and decisions. Not for searching files - use grep."
+        "Find what the agent wrote down in its memory folder. Dispatch it to recall "
+        "facts from earlier sessions. Not for searching files - use grep."
     ),
     tools=["tree", "read", "grep"],
     system_prompt=MEMORY_READ_SYSTEM_PROMPT,

@@ -5,25 +5,20 @@ framework. This module centralizes the router, configuration, user dependencies,
 and public user model consumed by sibling API modules.
 """
 
-from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
-from kohakuterrarium.api.auth.dependencies import (
-    SESSION_COOKIE_NAME,
-    get_auth_config,
-    get_current_user,
-    get_optional_user,
-    verify_admin_token,
-)
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.routes import router
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = [
-    "AuthConfig",
-    "SESSION_COOKIE_NAME",
-    "User",
-    "get_auth_config",
-    "get_current_user",
-    "get_optional_user",
-    "load_auth_config",
-    "router",
-    "verify_admin_token",
-]
+_EXPORTS = {
+    "AuthConfig": "kohakuterrarium.api.auth.config",
+    "load_auth_config": "kohakuterrarium.api.auth.config",
+    "SESSION_COOKIE_NAME": "kohakuterrarium.api.auth.dependencies",
+    "get_auth_config": "kohakuterrarium.api.auth.dependencies",
+    "get_current_user": "kohakuterrarium.api.auth.dependencies",
+    "get_optional_user": "kohakuterrarium.api.auth.dependencies",
+    "verify_admin_token": "kohakuterrarium.api.auth.dependencies",
+    "User": "kohakuterrarium.api.auth.models",
+    "router": "kohakuterrarium.api.auth.routes",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

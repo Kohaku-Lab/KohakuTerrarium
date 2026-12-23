@@ -45,7 +45,8 @@ with tables:
 - `messages`: the message list saved last for each agent and branch, in
   shared segments (via msgpack, preserves tool-call structures).
 - `state`: the notes of the memory, for a quick start, and per-agent
-  counters. The log of `memory_changed` events is what counts.
+  counters. The log of `memory_changed` events is what counts. Kept notes are
+  files outside the session; it only records which of them the creature read.
 - `channels`: channel message history.
 - `subagents`: conversation snapshots for spawned sub-agents, saved
   before destruction.

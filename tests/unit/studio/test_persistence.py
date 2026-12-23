@@ -163,34 +163,6 @@ class TestHistoryPayload:
 # ── resume ──────────────────────────────────────────────────
 
 
-class TestAnnounceMigration:
-    def test_no_candidates_silent(self, monkeypatch, tmp_path, capsys):
-        monkeypatch.setattr(resume_mod, "discover_versions", lambda p: [])
-        resume_mod.announce_migration_if_needed(tmp_path / "x.kohakutr")
-        out = capsys.readouterr()
-        assert "upgrading" not in out.out
-
-    def test_already_latest_silent(self, monkeypatch, tmp_path, capsys):
-        monkeypatch.setattr(
-            resume_mod,
-            "discover_versions",
-            lambda p: [(resume_mod.MAX_SUPPORTED_VERSION, p)],
-        )
-        resume_mod.announce_migration_if_needed(tmp_path / "x.kohakutr")
-        out = capsys.readouterr()
-        assert "upgrading" not in out.out
-
-    def test_outdated_prints(self, monkeypatch, tmp_path, capsys):
-        p_old = tmp_path / "x.v1.kohakutr"
-        p_new = tmp_path / "x.v2.kohakutr"
-        monkeypatch.setattr(resume_mod, "discover_versions", lambda p: [(1, p_old)])
-        monkeypatch.setattr(resume_mod, "MAX_SUPPORTED_VERSION", 2)
-        monkeypatch.setattr(resume_mod, "path_for_version", lambda p, v: p_new)
-        resume_mod.announce_migration_if_needed(p_old)
-        out = capsys.readouterr()
-        assert "upgrading" in out.out
-
-
 class TestResolveSessionKind:
     def test_agent_config_is_creature(self):
         assert resume_mod._resolve_session_kind({"config_type": "agent"}) == "creature"

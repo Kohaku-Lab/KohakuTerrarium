@@ -91,7 +91,7 @@ async def test_a_cluster_member_says_where_an_unknown_creature_may_be(engine):
     engine._broadcast_adapter = object()
     _, member = await _control(engine, "root", "stop", "bravo")
     assert member.startswith(alone)
-    assert "another worker" in member and "another worker" not in alone
+    assert "another machine" in member and "another machine" not in alone
 
 
 async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
