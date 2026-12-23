@@ -659,7 +659,8 @@ class TestNodeProcessIntegration:
                 await wait_until(lambda: not node.service.connected_nodes())
 
                 async def away():
-                    (graph,) = (await node.service.runtime_graph_snapshot())["graphs"]
+                    graphs = (await node.service.runtime_graph_snapshot())["graphs"]
+                    (graph,) = [one for one in graphs if len(one["creatures"]) > 1]
                     return {
                         row["name"]: "away_since" in row for row in graph["creatures"]
                     }
@@ -677,7 +678,11 @@ class TestNodeProcessIntegration:
                 asking = node.service.inject_input(lead.creature_id, "tell bob")
                 asked = asyncio.create_task(asking)
                 await wait_until(lambda: waiting() == ["the first word"], timeout=30)
-                # Its long answer is cut off, so it is told to go on once it is back.
+                # Its long answer is cut off, so it is told to go on once it is back,
+                # which is before the next session is.
+                await lifecycle.start_creature(
+                    node.service, config_path=str(tmp_path / "alice"), pwd=str(tmp_path)
+                )
                 world(tells_bob("the second word"), "told")
                 await node.keeper.restart()
                 await asyncio.wait({asked})
