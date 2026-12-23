@@ -75,17 +75,41 @@ function setupPearlStore(scope) {
       }
     }
 
-    /** Load one creature's list; an answer overtaken by a later request is dropped. */
-    async function load(name, scopeOf, branchView = null) {
+    function begin(name) {
       const request = (requests.get(name) || 0) + 1
       requests.set(name, request)
-      try {
-        const data = await pearlsAPI.list(scopeOf, branchView)
-        if (requests.get(name) === request) setList(name, scopeOf, data)
-      } catch {
-        // A creature that is stopping or unreachable keeps the list it had.
-        if (requests.get(name) === request && !lists.value[name]) setList(name, scopeOf, null)
+      return () => requests.get(name) === request
+    }
+
+    /**
+     * Take `data` as the creature's list unless a later request overtook it. A
+     * creature that is stopping or unreachable (`null`) keeps the list it had.
+     */
+    function take(name, scopeOf, data, current) {
+      if (current() && (data || !lists.value[name])) setList(name, scopeOf, data)
+    }
+
+    /** Load one creature's list. */
+    async function load(name, scopeOf, branchView = null) {
+      const current = begin(name)
+      const data = await pearlsAPI.list(scopeOf, branchView).catch(() => null)
+      take(name, scopeOf, data, current)
+    }
+
+    /**
+     * Load the lists of several creatures (`{name, id}`) with one request; a
+     * creature missing in the answer is asked for by itself.
+     */
+    async function loadSession(session, creatures) {
+      const asked = creatures.map((creature) => ({ ...creature, current: begin(creature.name) }))
+      const found = await pearlsAPI.session(session).catch(() => ({}))
+      const alone = []
+      for (const { name, id, current } of asked) {
+        const scopeOf = { session, creature: id }
+        if (found[id]) take(name, scopeOf, found[id], current)
+        else if (current()) alone.push(load(name, scopeOf))
       }
+      await Promise.all(alone)
     }
 
     /** Forget creatures that left the session. */
@@ -108,10 +132,9 @@ function setupPearlStore(scope) {
 
     /** Make an earlier version the newest one and show it. */
     async function restore(pearl, versionId) {
-      const request = (requests.get(pearl.creature) || 0) + 1
-      requests.set(pearl.creature, request)
+      const current = begin(pearl.creature)
       const data = await pearlsAPI.restore(pearl.scope, pearl.pearl_id, versionId)
-      if (requests.get(pearl.creature) === request) setList(pearl.creature, pearl.scope, data)
+      if (current()) setList(pearl.creature, pearl.scope, data)
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
@@ -125,6 +148,7 @@ function setupPearlStore(scope) {
       versionOf,
       recorded,
       load,
+      loadSession,
       keepOnly,
       select,
       setOpen,

@@ -11,13 +11,12 @@ import { useNotificationsStore } from "./notifications"
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  // Production getHistory delegates to getHistoryPage, so the fixture pages
-  // the other way: per-test leaf mocks on getHistory keep feeding every
-  // history test through the paged path. The cycle cannot close — tests
-  // either replace getHistory with a leaf mock or never load history.
-  vi.spyOn(terrariumAPI, "getHistoryPage").mockImplementation((id, tab) =>
-    terrariumAPI.getHistory(id, tab),
-  )
+  // Per-test leaf mocks on getHistory feed the paged path. The real getHistory calls
+  // getHistoryPage, so a load without a leaf mock is refused here.
+  vi.spyOn(terrariumAPI, "getHistoryPage").mockImplementation(async (id, tab) => {
+    if (!vi.isMockFunction(terrariumAPI.getHistory)) throw new Error("no history in this test")
+    return terrariumAPI.getHistory(id, tab)
+  })
 })
 afterEach(() => {
   for (const store of getActivePinia()._s.values()) store._cleanup?.()
@@ -1765,6 +1764,23 @@ describe("chat store — interrupted task handling", () => {
     expect(tool.status).toBe("interrupted")
     expect(tool.result).toBe("User manually interrupted this job.")
     expect(pendingJobs).toEqual({})
+  })
+
+  it("replays a call that never started as that", () => {
+    useChatStore().messagesByTab = { main: [] }
+    const result = { type: "tool_result", name: "bash", call_id: "job_1", error: "Not started." }
+    for (const final_state of ["not_started", "error"]) {
+      const { messages } = _replayEvents(
+        [],
+        [
+          { type: "processing_start" },
+          { type: "tool_call", name: "bash", call_id: "job_1", args: {} },
+          { ...result, final_state },
+          { type: "processing_end" },
+        ],
+      )
+      expect(!!messages[0].parts[0].notStarted).toBe(final_state === "not_started")
+    }
   })
 
   it("replays interrupted subagent_result as interrupted instead of running", () => {

@@ -1,6 +1,9 @@
 <template>
   <SettingsGroup v-if="pages?.offered" :title="t('remote.pages.title')" :description="t('remote.pages.hint')" data-test="remote-pages">
-    <SettingsRow v-if="!code" :title="t('remote.pages.allow')" :hint="waitsThere ? t('remote.pages.compareThere') : t('remote.pages.allowHint')">
+    <SettingsRow v-if="asks" :title="t('remote.ask.waits', { name: asks.page })">
+      <KButton size="sm" variant="primary" data-action="answer-page" @click="remote.postpone(null)">{{ t("remote.ask.answer") }}</KButton>
+    </SettingsRow>
+    <SettingsRow v-else-if="!code" :title="t('remote.pages.allow')" :hint="waitsThere ? t('remote.pages.compareThere') : t('remote.pages.allowHint')">
       <KButton size="sm" :disabled="remote.busy" data-action="page-code" @click="remote.newPageCode('')">{{ t("remote.pages.show") }}</KButton>
     </SettingsRow>
     <div v-else class="p-4 flex gap-5 max-md:flex-col max-md:items-center">
@@ -53,7 +56,9 @@ const pages = computed(() => remote.status.pages)
 const code = computed(() => pages.value?.code)
 /** A page waits for its answer, which only somebody at the computer can give. */
 const waitsThere = computed(() => remote.status.request?.page && !remote.self.at_computer)
+/** The same at the computer, once the question was put off. */
+const asks = computed(() => (remote.self.at_computer && remote.status.request?.page ? remote.status.request : null))
 const refusedName = computed(() => (pages.value.refused.name === "null" ? t("remote.pages.nameless") : pages.value.refused.name))
-const left = useSecondsLeft((status) => status?.pages?.code?.seconds_left)
+const left = useSecondsLeft((status) => (status?.pages?.code ?? status?.request)?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)
 </script>

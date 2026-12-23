@@ -95,8 +95,9 @@ const stubs = {
       '<input :value="modelValue" @input="$emit(`update:modelValue`, $event.target.value)" />',
   },
   "el-dialog": {
-    props: ["modelValue", "title"],
-    template: '<div v-if="modelValue"><h1>{{ title }}</h1><slot /><slot name="footer" /></div>',
+    props: ["modelValue", "title", "beforeClose"],
+    template:
+      '<div v-if="modelValue"><h1>{{ title }}</h1><button data-action="close-window" @click="beforeClose?.()" /><slot /><slot name="footer" /></div>',
   },
 }
 let mounted = []
@@ -170,6 +171,33 @@ describe("at the computer", () => {
     await flushPromises()
     expect(server.asked).toContainEqual(["answer", "r1", allow])
     expect(dialog.find("[data-number]").exists()).toBe(false)
+  })
+
+  it("lets the question wait, and asks it again from the settings", async () => {
+    const dialog = await show(DeviceRequest)
+    server.status = { ...OPEN, code: null, request: REQUEST }
+    await poller.callback()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    await button(dialog, "close-window").trigger("click")
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    await poller.callback()
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    expect(server.asked.some(([what]) => what === "answer")).toBe(false)
+
+    const section = await show(RemoteSection)
+    expect(section.text()).toContain("iPhone, Safari waits for your answer")
+    expect(button(section, "code").exists()).toBe(false)
+    await button(section, "answer").trigger("click")
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+
+    await button(dialog, "close-window").trigger("click")
+    server.status = { ...server.status, request: { ...REQUEST, id: "r2", number: "1111" } }
+    await poller.callback()
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("1111")
   })
 
   it("says why it is closed or cannot open", async () => {
@@ -500,6 +528,15 @@ describe("a page of another website", () => {
     expect(dialog.text()).toContain(SITE)
     expect(dialog.get("[data-number]").text()).toBe("4821")
     const section = await show(RemoteSection)
+    // Put off, the question waits in the settings, with no address open.
+    const { request } = server.status
+    useRemoteAccessStore().postpone(request.id)
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    expect(section.get('[data-test="remote-pages"]').text()).toContain(SITE)
+    await button(section, "answer-page").trigger("click")
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(true)
     expect(section.get('[data-device="p1"]').text()).toContain(`${SITE} (Windows, Chrome)`)
     const line = section.get("[data-page-refused]")
     expect(line.text()).toContain("https://evil.example")

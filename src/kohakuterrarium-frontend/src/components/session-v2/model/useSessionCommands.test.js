@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { nextTick, ref } from "vue"
 
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
+import "@/components/common/dialog/elementDialog"
 import { ElementDialog } from "@/components/common/dialog/laterDialogs"
 import { phoneChat, PHONE_INSTANCE } from "@/components/session-v2/phone/phoneHost"
 import { createSessionV2 } from "@/components/session-v2/model/sessionContext"

@@ -17,7 +17,12 @@ from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, Promoti
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import create_tool_complete_event
-from kohakuterrarium.core.jobs.job import JobResult, JobState
+from kohakuterrarium.core.jobs.job import (
+    FINAL_STATE_LABELS,
+    JobResult,
+    JobState,
+    failed_final_state,
+)
 from kohakuterrarium.core.tools.dispatch import start_tool_task
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import content_parts_to_dicts
@@ -581,8 +586,8 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             output = render_content_text(result.output or "")
             interrupted = bool(getattr(result, "interrupted", False))
             cancelled = bool(getattr(result, "cancelled", False))
-            final_state = (
-                "interrupted" if interrupted else "cancelled" if cancelled else "error"
+            final_state = failed_final_state(
+                interrupted, cancelled, getattr(result, "metadata", None)
             )
             metadata = {
                 "job_id": job_id,
@@ -602,12 +607,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 metadata["tools_used"] = getattr(result, "metadata", {}).get(
                     "tools_used", []
                 )
-            state_label = (
-                "INTERRUPTED" if interrupted else "CANCELLED" if cancelled else "ERROR"
-            )
             self.output_router.notify_activity(
                 error_activity,
-                f"[{label}] {state_label}: {result.error}",
+                f"[{label}] {FINAL_STATE_LABELS[final_state]}{result.error}",
                 metadata=metadata,
             )
             _emit_completion_metrics(is_subagent, metric_name, final_state, duration_ms)

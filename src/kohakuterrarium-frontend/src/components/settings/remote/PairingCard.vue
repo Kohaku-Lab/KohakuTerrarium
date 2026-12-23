@@ -18,6 +18,12 @@
           <p class="kt-text-caption text-warm-500" data-left>{{ t("remote.pair.left", { time }) }}</p>
         </template>
         <p v-else-if="waitsThere" class="kt-text-body text-warm-600 dark:text-warm-300" data-waits-there>{{ t("remote.pair.compareThere") }}</p>
+        <template v-else-if="asks">
+          <p class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("remote.ask.waits", { name: asks.device || t("remote.device.unknown") }) }}</p>
+          <div>
+            <KButton variant="primary" data-action="answer" @click="remote.postpone(null)">{{ t("remote.ask.answer") }}</KButton>
+          </div>
+        </template>
         <template v-else>
           <p v-if="remote.status.code_voided" class="kt-text-body text-coral" role="alert">{{ t("remote.pair.voided") }}</p>
           <p v-else class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("remote.pair.another") }}</p>
@@ -44,8 +50,11 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 
 const code = computed(() => remote.status.code)
+const waiting = computed(() => (remote.status.request?.page ? null : remote.status.request))
 /** A device waits for its answer, which only somebody at the computer can give. */
-const waitsThere = computed(() => remote.status.request && !remote.status.request.page && !remote.self.at_computer)
-const left = useSecondsLeft((status) => status?.code?.seconds_left)
+const waitsThere = computed(() => waiting.value && !remote.self.at_computer)
+/** The same at the computer, once the question was put off. */
+const asks = computed(() => (remote.self.at_computer ? waiting.value : null))
+const left = useSecondsLeft((status) => (status?.code ?? status?.request)?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)
 </script>

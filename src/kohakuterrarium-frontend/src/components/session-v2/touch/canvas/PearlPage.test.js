@@ -3,7 +3,14 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/utils/pearlsApi", () => ({
-  pearlsAPI: { list: vi.fn(), version: vi.fn(), blob: vi.fn(), image: vi.fn(), restore: vi.fn() },
+  pearlsAPI: {
+    session: vi.fn(),
+    list: vi.fn(),
+    version: vi.fn(),
+    blob: vi.fn(),
+    image: vi.fn(),
+    restore: vi.fn(),
+  },
 }))
 vi.mock("@/composables/useDensity", () => ({ useDensity: () => ({ isCompact: { value: true } }) }))
 
@@ -50,6 +57,7 @@ afterEach(() => {
 })
 
 async function open(component, pearls) {
+  pearlsAPI.session.mockResolvedValue({})
   pearlsAPI.list.mockImplementation(async ({ creature }) => ({
     recorded: true,
     pearls: creature === "lead" ? pearls : [],

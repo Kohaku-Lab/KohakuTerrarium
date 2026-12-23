@@ -63,7 +63,7 @@ from kohakuterrarium.terrarium.drive.store.store import (
     SqliteDriveRepository,
 )
 from kohakuterrarium.session.history.inbound import as_shown
-from kohakuterrarium.studio.sessions.naming import rename_creature
+from kohakuterrarium.studio.sessions.lifecycle import rename_creature
 from kohakuterrarium.terrarium.config import (
     ChannelConfig,
     CreatureConfig,
@@ -1902,8 +1902,8 @@ class TestTerrariumIntegration:
         host_policies = await service.attach_policies("host")
         assert "log" in host_policies and "trace" in host_policies
         assert "observer" in host_policies
-        # An unknown creature still gets the safe base policy list.
-        assert set(await service.attach_policies("ghost")) == {"log", "trace"}
+        with pytest.raises(KeyError):
+            await service.attach_policies("ghost")
         # session_attach_policies — graph-level; a privileged creature in
         # the graph means ``io`` is offered.
         sess_policies = await service.session_attach_policies(gid)

@@ -132,6 +132,8 @@ class RemoteStream:
         self._cancel_namespace = cancel_namespace
         self._queue = demux.register(stream_id, target_node=target_node)
         self._closed = False
+        # Set when the stream ended because its node went away.
+        self.disconnected = False
 
     @classmethod
     async def open(
@@ -190,6 +192,7 @@ class RemoteStream:
             raise StopAsyncIteration
         frame = await self._queue.get()
         if frame.get("eof"):
+            self.disconnected = bool(frame.get("disconnected"))
             await self._close_local()
             raise StopAsyncIteration
         if "type" not in frame and isinstance(frame.get("error"), dict):

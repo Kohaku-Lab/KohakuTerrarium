@@ -8,8 +8,12 @@ vi.mock("@/utils/api", async (original) => ({
 }))
 vi.mock("@/utils/clipboardMedia", () => ({ copyText: vi.fn(async () => {}) }))
 
+import AgentsTable from "./AgentsTable.vue"
+import ChannelsTable from "./ChannelsTable.vue"
 import CompactionsTable from "./CompactionsTable.vue"
+import JobsTable from "./JobsTable.vue"
 import SessionCard from "./SessionCard.vue"
+import UsageCard from "./UsageCard.vue"
 import { mountInSession, phoneChat } from "@/components/session-v2/phone/phoneHost"
 import { sessionAPI } from "@/utils/api"
 import { copyText } from "@/utils/clipboardMedia"
@@ -101,4 +105,25 @@ it("copies the id the session is saved under", async () => {
   await flushPromises()
   expect(copyText).toHaveBeenCalledWith("team_42")
   expect(wrapper.get("[data-test='status-copy-id']").attributes("title")).toBe("Copied")
+})
+
+describe("cards while the session loads", () => {
+  it("show neither a number nor that there is nothing", async () => {
+    const instance = { id: "g1", creatures: [], creature_count: 3, channels: [] }
+    for (const [table, id] of [
+      [AgentsTable, "agents"],
+      [ChannelsTable, "channels"],
+      [CompactionsTable, "compactions"],
+      [JobsTable, "jobs"],
+    ]) {
+      const { wrapper } = mountInSession(table, { instance, tab: "status" })
+      expect(wrapper.find(`[data-test='status-loading-${id}']`).text()).toMatch(/Loading\.\.\.$/)
+      expect(wrapper.text()).not.toMatch(/0|No /)
+      const empty = mountInSession(table, { instance: { id: "g1", creatures: [] }, tab: "status" })
+      await flushPromises()
+      expect(empty.wrapper.find(`[data-test='status-empty-${id}']`).exists()).toBe(true)
+    }
+    const { wrapper } = mountInSession(UsageCard, { instance, tab: "status" })
+    expect(wrapper.text()).not.toMatch(/0/)
+  })
 })

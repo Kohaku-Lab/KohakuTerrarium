@@ -3,6 +3,8 @@
 import json
 from typing import Any
 
+from kohakuterrarium.core.output_wiring import ROOT_TARGET
+
 NONE = "(none)"
 CONTINUATION = "  "
 
@@ -20,6 +22,9 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     sections = [
         f"Group {snapshot['graph_id']}. You are {name}{role}. {_room(snapshot)}"
     ]
+    elsewhere = _elsewhere(snapshot)
+    if elsewhere:
+        sections.append(elsewhere)
     sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
     sections.append(_channels(snapshot["channels"], labels))
     if snapshot["output_edges"]:
@@ -33,6 +38,32 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     if "spawnable" in snapshot:
         sections.append(_spawnable(snapshot["spawnable"]))
     return "\n\n".join(sections)
+
+
+def _elsewhere(snapshot: dict[str, Any]) -> str:
+    """What of the group is on other machines and therefore missing below."""
+    machines = snapshot.get("machines") or {}
+    lines = []
+    if machines:
+        parts = [
+            f"{'the host' if name == '_host' else f'machine {name}'}"
+            f" (channels: {', '.join(channels)})"
+            for name, channels in machines.items()
+        ]
+        lines.append(
+            f"INCOMPLETE: this group has more creatures on {'; '.join(parts)}. They "
+            f"are not listed below. Channels reach them; group_send, "
+            f"group_control_node and group_remove_node do not."
+        )
+    here = {ROOT_TARGET}.union(
+        *({c["creature_id"], c["name"]} for c in snapshot["creatures"])
+    )
+    targets = {str(e.get("to")) for e in snapshot["output_edges"]} - here
+    if snapshot.get("in_cluster") and targets:
+        lines.append(
+            f"Wired to, but not on this machine: {', '.join(sorted(targets))}."
+        )
+    return "\n".join(lines)
 
 
 def _room(snapshot: dict[str, Any]) -> str:

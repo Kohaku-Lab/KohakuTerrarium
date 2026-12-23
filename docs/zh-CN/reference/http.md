@@ -463,6 +463,18 @@ Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔
 
 Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会用 live embedder，否则从 config 加载。
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+建立会话的搜索索引并发送进度。Query 参数：`embedder`、`model`、`dimensions`、`force`。一个会话同时只能有一次建立。每个 frame 是 `{"phase", "percent", "blocks_indexed", "blocks_total", "agent", "job_id"}`，最后一个是 `{"status": "ok"|"failed"|"cancelled", "error", "stats", "job_id"}`。连接关闭后建立仍会继续。
+
+### `GET /api/jobs/{job_id}`
+
+长时间工作（例如建立索引）的状态：`{"job_id", "operation", "state", "version", "progress", "started_at", "finished_at", "error", "result"}`。`state` 为 `running`、`done`、`failed` 或 `cancelled`；`done` 时才有 `result`。加上 `wait`（秒，最多 20）时，要等到工作比版本 `seen` 更新才返回。结束的工作可读取十分钟；未知的编号返回 `404`。
+
+### `DELETE /api/jobs/{job_id}`
+
+停止执行中的工作，返回它最后的状态。
+
 ---
 
 ### 运行中 creature 的模块
@@ -547,6 +559,7 @@ job 不存在时返回 404。
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。creature 没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用 creature 当前选中的分支。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
+| `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有 creature 的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的 creature 不会列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 
 版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
@@ -1372,7 +1385,7 @@ Request / response 用到的 Pydantic 模型。
 - `text`：流式文本 chunk。
   - `content: str`。
 - `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`timestamp`。

@@ -1,10 +1,10 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.creature.plugins`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.creature.plugins`."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.studio.sessions.creature import plugins as plug_mod
+from kohakuterrarium.studio.node.creature import plugins as plug_mod
 
 
 class _FakePlugin:

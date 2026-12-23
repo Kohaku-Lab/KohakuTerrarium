@@ -9,7 +9,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium.creature.memory import agent_patch_scratchpad
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService

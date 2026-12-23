@@ -113,6 +113,9 @@ export default {
     "remote.device.removeNamed": "Remove {name}",
     "remote.device.removeTitle": "Remove this device?",
     "remote.device.removeConfirm": "It is disconnected at once and has to pair again.",
+    "remote.ask.later": "You can still answer in Settings, under “Use from outside”.",
+    "remote.ask.waits": "{name} waits for your answer.",
+    "remote.ask.answer": "Answer",
     "remote.ask.title": "Allow {name}?",
     "remote.ask.compare": "The device must show the same number:",
     "remote.ask.means":
@@ -252,6 +255,9 @@ export default {
     "remote.device.removeNamed": "移除 {name}",
     "remote.device.removeTitle": "移除這台裝置？",
     "remote.device.removeConfirm": "它會立刻斷線，之後需要重新配對。",
+    "remote.ask.later": "之後仍可到設定的「在外面使用」回答。",
+    "remote.ask.waits": "{name} 正在等你回答。",
+    "remote.ask.answer": "回答",
     "remote.ask.title": "允許 {name}？",
     "remote.ask.compare": "裝置上必須顯示相同的數字：",
     "remote.ask.means":
@@ -388,6 +394,9 @@ export default {
     "remote.device.removeNamed": "移除 {name}",
     "remote.device.removeTitle": "移除这台设备？",
     "remote.device.removeConfirm": "它会立刻断开，之后需要重新配对。",
+    "remote.ask.later": "之后仍可到设置的“在外面使用”回答。",
+    "remote.ask.waits": "{name} 正在等你回答。",
+    "remote.ask.answer": "回答",
     "remote.ask.title": "允许 {name}？",
     "remote.ask.compare": "设备上必须显示相同的数字：",
     "remote.ask.means":
@@ -538,6 +547,9 @@ export default {
     "remote.device.removeNamed": "{name} を削除",
     "remote.device.removeTitle": "この端末を削除しますか？",
     "remote.device.removeConfirm": "すぐに切断され、もう一度ペアリングが必要になります。",
+    "remote.ask.later": "あとで設定の「外出先で使う」から答えられます。",
+    "remote.ask.waits": "{name} が返事を待っています。",
+    "remote.ask.answer": "答える",
     "remote.ask.title": "{name} を許可しますか？",
     "remote.ask.compare": "端末に同じ番号が表示されている必要があります:",
     "remote.ask.means":
@@ -687,6 +699,9 @@ export default {
     "remote.device.removeNamed": "{name} 제거",
     "remote.device.removeTitle": "이 기기를 제거할까요?",
     "remote.device.removeConfirm": "바로 연결이 끊기며 다시 페어링해야 합니다.",
+    "remote.ask.later": "나중에 설정의 ‘밖에서 사용’에서 답할 수 있습니다.",
+    "remote.ask.waits": "{name}이(가) 답을 기다리고 있습니다.",
+    "remote.ask.answer": "답하기",
     "remote.ask.title": "{name}을(를) 허용할까요?",
     "remote.ask.compare": "기기에 같은 숫자가 표시되어야 합니다:",
     "remote.ask.means":
@@ -844,6 +859,9 @@ export default {
     "remote.device.removeNamed": "{name} entfernen",
     "remote.device.removeTitle": "Dieses Gerät entfernen?",
     "remote.device.removeConfirm": "Es wird sofort getrennt und muss neu gekoppelt werden.",
+    "remote.ask.later": "Du kannst noch in den Einstellungen unter „Von außen nutzen“ antworten.",
+    "remote.ask.waits": "{name} wartet auf deine Antwort.",
+    "remote.ask.answer": "Antworten",
     "remote.ask.title": "{name} erlauben?",
     "remote.ask.compare": "Das Gerät muss dieselbe Zahl zeigen:",
     "remote.ask.means":

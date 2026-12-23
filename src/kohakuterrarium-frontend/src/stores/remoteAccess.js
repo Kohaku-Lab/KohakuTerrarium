@@ -22,6 +22,8 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   const busy = ref(false)
   /** When `status` arrived; its remaining seconds count from here. */
   const readAt = ref(0)
+  /** The id of the waiting device whose question was put off. */
+  const postponed = ref(null)
   let stopScopeWatch = null
   let asked = 0
 
@@ -116,6 +118,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     error,
     busy,
     readAt,
+    postponed,
     relevant,
     start,
     stop,
@@ -129,6 +132,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     newCode: () => act(() => remoteAccessAPI.newCode()),
     newPageCode: (page) =>
       act(() => remoteAccessAPI.newPageCode(page, useHostsStore().loginHost.url)),
+    postpone: (id) => (postponed.value = id),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
     setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),
     removeDevice: (id) => act(() => remoteAccessAPI.removeDevice(id)),

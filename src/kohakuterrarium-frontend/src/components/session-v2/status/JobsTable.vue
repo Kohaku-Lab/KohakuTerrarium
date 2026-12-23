@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="jobs" :title="t('status.jobs')" icon="i-carbon-in-progress" :count="rows.length" :empty="!rows.length" :empty-label="t('status.none.jobs')">
+  <StatusSection id="jobs" :title="t('status.jobs')" icon="i-carbon-in-progress" :count="rows.length" :empty="!rows.length" :loading="rosterPending(ctx.instance.value)" :empty-label="t('status.none.jobs')">
     <div v-if="error" class="px-4 py-2 text-xs text-coral" role="alert">{{ error }}</div>
     <div v-if="isCompact">
       <div v-for="row in rows" :key="row.id" class="kt-v2-line min-h-14 flex items-center gap-3 pl-4 pr-2 py-2 border-b last:border-b-0" :data-test="`status-job-${row.id}`">
@@ -48,6 +48,7 @@ import { computed } from "vue"
 import WaitingLine from "@/components/chat/WaitingLine.vue"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { jobRows } from "@/components/session-v2/model/status/statusModel"
 import { useStopJob } from "@/components/session-v2/model/status/useStopJob"
 import { useV2T } from "@/components/session-v2/model/v2Strings"

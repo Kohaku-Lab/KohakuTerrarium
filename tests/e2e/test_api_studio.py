@@ -247,11 +247,11 @@ class TestApiStudioJourney:
         assert resp.status_code == 200
         assert resp.json()["name"] == "bash"
 
-        # Builtin sub-agents — the ``response`` output sub-agent ships.
+        # Builtin sub-agents — the catalog names the ones that ship.
         resp = client.get("/api/studio/catalog/subagents")
         assert resp.status_code == 200
         subagent_names = {s["name"] for s in resp.json()}
-        assert "response" in subagent_names
+        assert {"explore", "summarize"} <= subagent_names
 
         # Triggers catalog — the universal setup-tool triggers always
         # ship; ``add_timer`` is one of them.
