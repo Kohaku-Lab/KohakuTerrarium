@@ -737,6 +737,8 @@ NO_FOLDER = {
     ("GET", "/diff", "root"): "a repository of the creature's folder",
     ("GET", "/diff", "path"): "relative to the repository",
     ("GET", "/diff", "old_path"): "relative to the repository",
+    ("GET", "/history", "shared_paths"): "yes or no",
+    ("GET", "/history/{target}", "shared_paths"): "yes or no",
 }
 
 

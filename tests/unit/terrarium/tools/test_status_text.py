@@ -1,5 +1,7 @@
 """The text report ``group_status`` returns."""
 
+from datetime import datetime
+
 from kohakuterrarium.terrarium.spawn.budget import Room
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
@@ -12,7 +14,6 @@ def _member(cid, **over):
         "paused": False,
         "killed": False,
         "is_privileged": False,
-        "in_my_graph": True,
         "parent_id": None,
         "graph_id": "g1",
         "listen_channels": [],
@@ -45,7 +46,7 @@ def test_a_lone_member_reports_only_what_is_set():
     )
 
 
-def test_member_lines_carry_flags_parents_ids_and_foreign_graphs():
+def test_member_lines_carry_flags_parents_ids_and_machines():
     text = render_group_status(
         _snapshot(
             creatures=[
@@ -58,7 +59,7 @@ def test_member_lines_carry_flags_parents_ids_and_foreign_graphs():
                     listen_channels=["tasks", "chat"],
                 ),
                 _member("rev", paused=True, killed=True, parent_id="c_1"),
-                _member("far", in_my_graph=False, graph_id="g2", parent_id="gone"),
+                _member("far", machine="box2", graph_id="g2", parent_id="gone"),
             ]
         )
     )
@@ -66,7 +67,7 @@ def test_member_lines_carry_flags_parents_ids_and_foreign_graphs():
     assert "- root (you): idle, privileged\n    listens: (none) | sends: tasks" in text
     assert "- coder [c_1]: busy, child of you\n    listens: tasks, chat" in text
     assert "- rev: idle, paused, killed, child of coder [c_1]" in text
-    assert "- far: idle, child of gone, other graph g2" in text
+    assert "- far: idle, child of gone, on box2" in text
 
 
 def test_an_unprivileged_caller_is_not_called_privileged():
@@ -171,7 +172,7 @@ def test_room_limits_and_channel_owner_are_told():
                 _member("root", is_privileged=True),
                 _member("a", spawn_limit=1),
                 _member("b", spawn_limit=0),
-                _member("far", in_my_graph=False, graph_id="g2"),
+                _member("far", machine="box2", graph_id="g2"),
             ],
             channels=[
                 {
@@ -201,10 +202,10 @@ def test_names_outside_the_group_only_when_there_are_any():
     assert text.endswith("## Outside the group, group_send reaches\n- Ruby\n- Opal")
 
 
-def test_creatures_on_other_machines_are_told_before_the_members():
+def test_machines_that_gave_no_list_are_told_before_the_members():
     text = render_group_status(
         _snapshot(
-            machines={"_host": ["tasks"], "box2": ["review", "tasks"]},
+            unseen={"_host": ["tasks"], "box2": ["review", "tasks"]},
             in_cluster=True,
             output_edges=[
                 {"from": "root", "to": "bravo"},
@@ -217,12 +218,35 @@ def test_creatures_on_other_machines_are_told_before_the_members():
     assert "on the host (channels: tasks); machine box2 (channels: review, tasks)" in (
         text[missing:members]
     )
-    assert "not on this machine: bravo.\n" in text[missing:members]
+    assert "but not listed: bravo.\n" in text[missing:members]
 
 
-def test_a_group_on_one_machine_is_not_called_incomplete():
+def test_the_machines_of_a_group_come_with_the_time_they_left():
+    now = datetime.now()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    before = datetime(2020, 5, 4, 10, 32)
+    text = render_group_status(
+        _snapshot(
+            machines=[
+                {"machine": "box1"},
+                {"machine": "box2", "away_since": today.timestamp()},
+                {"machine": "box3", "away_since": before.timestamp()},
+                {"machine": "box4", "away_since": 0.0},
+                {"machine": "box5", "silent": True},
+                {"machine": "box6"},
+            ]
+        )
+    )
+    assert (
+        "several machines: box1 (yours), box2 (away since 00:00), box3 (away since "
+        "2020-05-04 10:32), box4 (away), box5 (no answer), box6.\n"
+    ) in text
+    assert "INCOMPLETE" not in text
+
+
+def test_a_group_on_one_machine_says_nothing_of_machines():
     edges = [{"from": "root", "to": "gone"}]
-    alone = render_group_status(_snapshot(output_edges=edges, machines={}))
-    member = render_group_status(_snapshot(machines={}, in_cluster=True))
+    alone = render_group_status(_snapshot(output_edges=edges, machines=[{}]))
+    member = render_group_status(_snapshot(machines=[{}], in_cluster=True))
     for text in (alone, member):
-        assert "INCOMPLETE" not in text and "this machine" not in text
+        assert "INCOMPLETE" not in text and "machine" not in text

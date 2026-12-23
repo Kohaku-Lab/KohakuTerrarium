@@ -266,7 +266,11 @@ Interrupt current processing.
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-Re-run the last assistant response using current model/settings.
+Re-run the last assistant response using current model/settings. The new answer
+starts where the old one began: the question, the messages that joined the turn
+and the turn's earlier answers stay. The optional body fields `turn_index` and
+`target` name an older turn; the same rule holds for it, and the turns after it
+are not part of the new branch.
 Response: `{"status": "regenerating"}`.
 
 - Optional body field `on_busy`: `"reject"` (default) or `"clear"`. See the edit route below.

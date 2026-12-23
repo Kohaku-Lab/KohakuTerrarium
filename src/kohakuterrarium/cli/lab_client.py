@@ -27,6 +27,7 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumGroupAdapter,
     TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
@@ -233,6 +234,8 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # Workers receive forwarded output events; the controller owns cluster-wide
     # target resolution. The engine reference avoids an import cycle.
     TerrariumOutputWireAdapter(engine, client)
+    # The group tools ask the controller for the parts of a graph on other workers.
+    TerrariumGroupAdapter(engine, client)
     # Deploy and file operations must share one adapter to avoid registering the
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
