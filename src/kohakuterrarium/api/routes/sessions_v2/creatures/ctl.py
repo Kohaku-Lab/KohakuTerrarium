@@ -76,12 +76,13 @@ async def stop_creature(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ):
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    """Stop a creature; ``waiting`` names it when its machine is away: it stops then."""
+    cid = await resolve_creature_id(service, creature_id, session_id, or_absent=True)
     try:
-        await creature_ctl.stop(service, session_id, cid)
+        waiting = await creature_ctl.stop(service, session_id, cid)
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
-    return {"status": "stopped", "creature_id": cid}
+    return {"status": "stopped", "creature_id": cid, "waiting": waiting}
 
 
 @router.get("/{session_id}/creatures/{creature_id}/jobs")

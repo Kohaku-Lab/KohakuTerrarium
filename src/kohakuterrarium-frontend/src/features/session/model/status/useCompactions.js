@@ -1,7 +1,7 @@
 /**
  * Every context compaction of a session, newest first, from its saved
  * events: {key, creature, ts, round, messages, status, summary}, `status`
- * being "done" or "skipped" (then `summary` is the reason).
+ * being "done" or "skipped" (then `summary` is the reason), and who wrote it.
  *
  * `load()` reads each creature's events; it is asked again when the session
  * or its creatures change and when a compaction ends while `shown`.
@@ -9,6 +9,7 @@
 
 import { computed, ref, watch } from "vue"
 
+import { writerOf } from "@/features/chat/message/compaction"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { sessionAPI } from "@/platform/api/api"
 
@@ -40,6 +41,7 @@ export function compactionRows(creature, events) {
     messages: event.messages_compacted || 0,
     status: ENDED[event.type],
     summary: event.summary || event.reason || "",
+    ...writerOf(event),
   }))
 }
 

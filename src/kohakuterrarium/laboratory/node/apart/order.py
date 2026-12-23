@@ -48,6 +48,8 @@ class NodeOrder:
     # Whether creatures of other machines can belong to its teams.
     has_peers: bool = False
     log_level: str = "INFO"
+    # The file it logs to, in the log folder.
+    log_name: str | None = None
 
     def to_line(self) -> bytes:
         return json.dumps(asdict(self)).encode("utf-8") + b"\n"

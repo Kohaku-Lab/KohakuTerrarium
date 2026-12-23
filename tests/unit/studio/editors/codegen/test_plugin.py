@@ -49,7 +49,8 @@ class TestRenderNew:
 class TestSidecarFiles:
     def test_empty_schema_returns_empty(self):
         assert cg.sidecar_files({}) == {}
-        assert cg.sidecar_files({"options_schema": []}) == {}
+        # The last option was removed: so is its file.
+        assert cg.sidecar_files({"options_schema": []}) == {".schema.json": None}
 
     def test_with_schema(self):
         out = cg.sidecar_files(

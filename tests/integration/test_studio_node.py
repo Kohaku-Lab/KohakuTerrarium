@@ -136,7 +136,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
-    assert await ask("sessions.at_work") is False
+    assert await ask("sessions.at_work") == []
     await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
@@ -145,6 +145,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.note_team", name=sid, members=[])
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
+    assert await ask("creatures.running_jobs") == 0
     await ask("creatures.reload_credentials")
 
     # What it has said.
@@ -208,6 +209,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.read", path=note, **closed)
     await ask("files.part", path=note, offset=1, size=9000, **closed)
     await ask("files.rename", old_path=note, new_path=note + "2", **closed)
+    found = await ask("files.find", root=folder, query="a.t", **closed)
+    assert [one["name"] for one in found["children"]] == ["a.txt2"]
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0
@@ -386,6 +389,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
     return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+        "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
         "sessions.resume",

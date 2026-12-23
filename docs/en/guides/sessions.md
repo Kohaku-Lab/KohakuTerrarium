@@ -551,6 +551,17 @@ Resume reconstructs topology from the config path recorded in the
 session metadata (`@pkg` refs included) and runs with a per-agent
 working directory; it does not `os.chdir` your process.
 
+A file cannot hold Python objects. A creature that was given a model, tools
+or plugins as objects (`llm=provider`, `tools=[...]`) opens with its
+configured model and without those tools and plugins, and a
+`NotRestoredWarning` names what is missing. Pass `llm=` to `resume` to give
+all creatures a model again; `creature.agent.add_tool(...)` and
+`await creature.agent.add_plugin(...)` give the rest back.
+
+A team built in Python and saved by an earlier version may hold the settings
+of its first creature only. The others then keep their conversation and last
+system prompt, and get the default model and tools.
+
 ### Reading: `SessionReader`
 
 `SessionReader` is the read-only inspection surface over a
@@ -600,6 +611,8 @@ compact:
 ```
 
 Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
+
+The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
 
 Manual compaction:
 
@@ -717,7 +730,7 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
   active branch's context; recorded events and sibling branches remain intact.
   Restore or reattach images from interrupted, unfinished, or unidentified turns
   rather than replacing them automatically.
-- **Compaction runs forever / OOMs.** The compact model is the same heavy controller model. Set `compact_model` to something cheap (`gpt-4o-mini`, `claude-haiku`).
+- **Compaction runs forever / OOMs.** The summary is written by the creature's own heavy model. Choose a cheap **Model for compaction** in Settings → **Models**.
 - **Resume errors with `tool not registered`.** The creature config changed (a tool was removed) but the conversation still references it. Manually edit `config.yaml` to re-add the tool, or start a fresh session.
 - **`kt resume` can't find a session I just saw.** Sessions are resolved by prefix against filenames in `~/.kohakuterrarium/sessions/`. If you renamed the file or moved it, pass the full path.
 - **Generated images are missing after copying a session.** Copy the sibling `<session>.artifacts/` directory too, not just the `.kohakutr` file.

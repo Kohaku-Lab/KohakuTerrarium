@@ -132,7 +132,8 @@ def write_codegen_sidecars(cg: Any, form: dict, py_path: Path) -> None:
     """Write optional sidecars supplied by a code-generation module.
 
     Dot-prefixed suffixes replace the Python suffix; other suffixes append after
-    the stem. Missing, failing, or invalid writers are treated as no sidecars.
+    the stem; None as content removes the file. Missing, failing, or invalid
+    writers are treated as no sidecars.
     """
     writer = getattr(cg, "sidecar_files", None)
     if writer is None:
@@ -144,13 +145,16 @@ def write_codegen_sidecars(cg: Any, form: dict, py_path: Path) -> None:
     if not isinstance(files, dict):
         return
     for suffix, content in files.items():
-        if not isinstance(content, str):
+        if content is not None and not isinstance(content, str):
             continue
         if suffix.startswith("."):
             target = py_path.with_suffix(suffix)
         else:
             target = py_path.parent / (py_path.stem + "." + suffix.lstrip("."))
-        target.write_text(content, encoding="utf-8")
+        if content is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.write_text(content, encoding="utf-8")
 
 
 def sync_manifest_entry(

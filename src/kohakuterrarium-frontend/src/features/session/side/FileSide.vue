@@ -23,7 +23,7 @@
       <div v-else-if="view === 'code' && text" class="h-full flex flex-col">
         <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
         <CodeFileView class="flex-1 min-h-0" :text="text.content" :language="text.language" :line="place?.from ?? null" :end-line="place?.to ?? null" :wrap="wrap" :asks="ctx.phone.value ? 'tap' : 'mark'" :chosen="chosen" @mark="mark = $event" @tap="$emit('tap', $event)">
-          <template #mark><AskAboutButton @ask="askAbout(fileAt(mark))" /></template>
+          <template #mark><AskAboutButton @ask="about.ask(fileAt(mark))" @say="about.say(fileAt(mark), $event)" /></template>
         </CodeFileView>
       </div>
       <div v-else-if="view === 'markdown' && text" class="kt-file-markdown h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
@@ -140,7 +140,7 @@ const machine = computed(() => {
 const BLOB_TYPES = { pdf: "application/pdf" }
 
 // Where the file lies, and what of it the user marked.
-const askAbout = useAskAbout(ctx)
+const about = useAskAbout(ctx)
 const own = computed(() => creaturePlace(ctx, props.payload.scope?.creature || ""))
 const mark = shallowRef(null)
 const fileAt = (lines) => ({

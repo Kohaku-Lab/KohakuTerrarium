@@ -31,6 +31,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
@@ -55,6 +56,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
@@ -1123,6 +1125,19 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: KtuiConfig.load().theme == "tokyo-night", "the saved theme"
             )
+            # what a Gem or an outside agent set for every screen is taken, once
+            save_prefs(
+                {"theme": "light", "kt.attention.attentionSound": True}, everywhere=True
+            )
+            await _until(
+                lambda: (KtuiConfig.load().theme, KtuiConfig.load().attention["bell"])
+                == ("kohaku-light", True),
+                "the light theme and the bell",
+            )
+            await _type(app, "/theme tokyo-night")
+            save_prefs({"theme": "light"})
+            await asyncio.sleep(LOOKS_EVERY + 0.5)
+            assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
             await _type(app, "/definitely-not-a-command")
             await _until(
                 lambda: "unknown command" in _seen(app), "the unknown-command error"

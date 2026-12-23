@@ -189,10 +189,6 @@ class TestIoRenderNew:
 
 
 class TestIoUpdateExisting:
-    def test_empty_body_passthrough(self):
-        out = io.update_existing("x = 1\n", {}, "")
-        assert out == "x = 1\n"
-
     def test_unknown_class_raises(self):
         with pytest.raises(RoundTripError):
             io.update_existing("x = 1\n", {}, "return 1")

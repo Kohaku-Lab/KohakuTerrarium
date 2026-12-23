@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
-from kohakuterrarium.api.deps import get_service, live_services
+from kohakuterrarium.api.deps import awake_services, get_service
 from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
@@ -34,7 +34,7 @@ async def _reload_provider_credentials(
 
     A change of a worker's own keys is handled on that worker.
     """
-    here = {id(one): one for one in (service, *live_services(request.app.state))}
+    here = {id(one): one for one in (service, *awake_services(request.app.state))}
     running = [one for one in here.values() if files_node(one) is not None]
     return sum(await tell_nodes(running, "creatures.reload_credentials"))
 

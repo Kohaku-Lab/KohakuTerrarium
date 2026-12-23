@@ -222,7 +222,10 @@ class TerrariumService(
 
     async def start_creature(self, creature_id: str) -> None: ...
 
-    async def stop_creature(self, creature_id: str) -> None: ...
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
+        """Stop a creature in place; returns it as :meth:`remove_creature` does when
+        its machine stops it later."""
+        ...
 
     async def shutdown(self) -> None: ...
 
@@ -710,8 +713,9 @@ class LocalTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         await self._engine.start(creature_id)
 
-    async def stop_creature(self, creature_id: str) -> None:
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         await self._engine.stop(creature_id)
+        return []
 
     async def shutdown(self) -> None:
         await self._engine.shutdown()

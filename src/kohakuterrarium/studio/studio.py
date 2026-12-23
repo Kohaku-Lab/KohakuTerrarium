@@ -505,13 +505,16 @@ class _EditorCreatures:
 
 
 class _EditorModules:
-    """Workspace module scaffold / save / delete / doc."""
+    """Workspace module scaffold / view / save / delete / doc."""
 
     def scaffold(self, *args, **kwargs) -> Any:
         return _editor_modules.scaffold_module(*args, **kwargs)
 
     def save(self, *args, **kwargs) -> Any:
         return _editor_modules.save_module(*args, **kwargs)
+
+    def view(self, *args, **kwargs) -> Any:
+        return _editor_modules.view_module(*args, **kwargs)
 
     def delete(self, *args, **kwargs) -> Any:
         return _editor_modules.delete_module(*args, **kwargs)

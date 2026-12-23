@@ -7,6 +7,8 @@ package, which is the documented primary install route.
 """
 
 import json
+import shutil
+import subprocess
 from dataclasses import replace
 
 import pytest
@@ -219,3 +221,34 @@ class TestIntentRecording:
             tmp_path, source="u", ref="r", spec="@demo@v1", pinned=True, version="v1"
         )
         assert install_mod._read_install_info(tmp_path)["pinned"] is True
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def test_a_package_installed_from_an_address_can_be_updated(tmp_path):
+    """With real git: the record KT keeps in the clone is no change of the user."""
+    repo = tmp_path / "origin" / "walker"
+    manifest = repo / "kohaku.yaml"
+
+    def git(*words):
+        signed = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+        plain = ("-c", "commit.gpgsign=false")
+        subprocess.run(["git", "-C", str(repo), *signed, *plain, *words], check=True)
+
+    def publish(version):
+        manifest.write_text(f"name: walker\nversion: {version}\n", encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-qm", version)
+
+    repo.mkdir(parents=True)
+    git("init", "-q")
+    publish("1.0.0")
+    assert install_mod._install_from_git(repo.as_posix(), None) == "walker"
+    root = install_mod.get_package_root("walker")
+    publish("1.1.0")
+    assert install_mod.update_package("walker") == "walker"
+    assert "1.1.0" in (root / "kohaku.yaml").read_text(encoding="utf-8")
+    # What the user changed in it is still not overwritten.
+    (root / "kohaku.yaml").write_text("name: walker\nversion: mine\n", encoding="utf-8")
+    publish("1.2.0")
+    with pytest.raises(PackageError, match="local modifications"):
+        install_mod.update_package("walker")

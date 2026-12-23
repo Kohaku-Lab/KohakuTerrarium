@@ -29,7 +29,7 @@ from kohakuterrarium.utils.log_files import (
     remove_old_log_files,
     save_settings,
 )
-from kohakuterrarium.utils.logging import LOG_NAME, _make_log_filename
+from kohakuterrarium.utils.logging import LOG_NAME, log_file_name
 
 DAY = 24 * 60 * 60
 
@@ -62,7 +62,7 @@ def named(pid, number=0):
 
 
 def test_the_names_kt_gives_are_the_ones_it_deletes():
-    assert LOG_NAME.fullmatch(_make_log_filename())["pid"] == str(os.getpid())
+    assert LOG_NAME.fullmatch(log_file_name())["pid"] == str(os.getpid())
 
 
 def test_what_is_older_than_the_settings_say_goes_and_the_rest_stays(folder, ended):

@@ -85,7 +85,7 @@ class TestIdentity:
     def test_compaction_is_off_and_the_command_says_so(self):
         creature, _ = build()
         assert creature.compact_manager is None
-        assert creature._build_compact_llm(None) is creature.llm
+        assert creature._build_own_llm() is creature.llm
 
     async def test_compact_command_answers_not_configured(self):
         creature, _ = build()

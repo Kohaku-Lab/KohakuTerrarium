@@ -405,7 +405,7 @@ subagents:
 | `threshold` | float | `0.8` | 达到 `max_tokens` 多少比例时启动压缩。 |
 | `target` | float | `0.5` | 压缩后的目标比例；预算允许时近期回合仍原样保留。 |
 | `keep_recent_turns` | int | `8` | 原样保留的回合数。 |
-| `compact_model` | str | 控制器的 model | 摘要用的 LLM 覆盖。 |
+| `compact_model` | str | 设置里的 | 撰写摘要的模型。没有写时用设置里**压缩用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再没有就用生物自己的；`inherit` 一律是生物自己的。 |
 
 ### 输出接线
 
@@ -593,12 +593,14 @@ spawn:
 或在 `~/.kohakuterrarium/node.json` 里选择：
 
 ```json
-{ "process": "separate" }
+{ "process": "separate", "idle_minutes": 15 }
 ```
 
 - `same`（默认）：一个进程做所有事。
 - `separate`：生物卡住自己的进程时页面仍然有反应；那个进程结束时，KT 会重新启动它并打开
-  它的会话。每个账号一个进程，各约 115 MB。
+  它的会话。每个账号一个进程，各约 60 MB；两种方式下一只生物都约占 5 MB。
+- `idle_minutes`（默认 15；`0` 表示从不）：有[账号](../guides/authentication.md)时，账号的进程这么多
+  分钟没有事做就会结束，账号需要时再启动。没有账号时它一直运行。
 
 服务器在启动时读取；环境变量 `KT_NODE_PROCESS` 优先于文件。Android 上一切都在同一个进程里。
 `kt run` 不使用它。进程结束时会发生什么，见

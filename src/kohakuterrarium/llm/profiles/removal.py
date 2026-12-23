@@ -9,16 +9,14 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from kohakuterrarium.llm.presets.store import (
-    get_child_models,
-    get_subagent_models,
     load_presets,
+    model_settings,
     serialize_user_data,
 )
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
     load_backends,
-    load_yaml_store,
     profile_trial,
     profile_update,
     write_yaml_locked,
@@ -32,6 +30,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 DEFAULT = "default"
 SUBAGENT = "subagent"
 CHILD = "child"
+COMPACT = "compact"
 
 
 @dataclass(frozen=True)
@@ -74,9 +73,9 @@ def delete_backend(
 ) -> DeletedProvider | None:
     """Delete the user's provider ``name`` and its key; ``None`` when there is none.
 
-    With ``presets`` its presets go in the same write, and so do the default
-    model and the sub-agent and child models that named one of them. ``uses``
-    are settings kept elsewhere: they are only looked at for the answer.
+    With ``presets`` its presets go in the same write, and so does every model
+    setting of this file that named one of them. ``uses`` are settings kept
+    elsewhere: they are only looked at for the answer.
 
     Raises:
         ValueError: ``name`` is a built-in provider.
@@ -92,24 +91,29 @@ def delete_backend(
     own = tuple(f"{name}/{preset}" for owner, preset in saved if owner == name)
     if presets:
         saved = {key: preset for key, preset in saved.items() if key[0] != name}
-    default = load_yaml_store().get("default_model", "")
-    tables = {SUBAGENT: get_subagent_models(), CHILD: get_child_models()}
-    named = [ModelUse(DEFAULT, "", get_default_model())] if default else []
+    settings = model_settings()
+    tables = {SUBAGENT: settings["subagent_models"], CHILD: settings["child_models"]}
+    single = {DEFAULT: "default_model", COMPACT: "compact_model"}
+    named = []
+    if settings["default_model"]:
+        named.append(ModelUse(DEFAULT, "", get_default_model()))
+    if settings["compact_model"]:
+        named.append(ModelUse(COMPACT, "", settings["compact_model"]))
     for kind, table in tables.items():
         named += [ModelUse(kind, entry, model) for entry, model in table.items()]
     named = [use for use in (*named, *uses) if preset_provider(use.model) == name]
 
-    store = serialize_user_data(saved, backends, default, *tables.values())
+    store = serialize_user_data(saved, backends, **settings)
     with profile_trial(store):
         lost = tuple(use for use in named if not _resolves(use.model))
         replaced = name in load_backends(include_remote=False)
     if presets:
         for use in lost:
-            if use.kind == DEFAULT:
-                default = ""
+            if use.kind in single:
+                settings[single[use.kind]] = ""
             elif use.kind in tables:
                 del tables[use.kind][use.name]
-        store = serialize_user_data(saved, backends, default, *tables.values())
+        store = serialize_user_data(saved, backends, **settings)
     write_yaml_locked(store)
     save_api_key(name, "")
     return DeletedProvider(
@@ -129,6 +133,7 @@ def _resolves(selector: str) -> bool:
 
 __all__ = [
     "CHILD",
+    "COMPACT",
     "DEFAULT",
     "DeletedProvider",
     "ModelUse",

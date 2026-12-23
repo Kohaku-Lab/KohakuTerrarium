@@ -34,11 +34,11 @@ class _MockController:
 
 class TestStripExistingBlock:
     def test_no_block(self):
-        assert rp._strip_existing_block("hi") == "hi"
+        assert rp.strip_group_section("hi") == "hi"
 
     def test_strips_block(self):
         text = "You are X.\n\n" f"{rp._BEGIN}\nGRAPH\n{rp._END}\n\nMore content."
-        out = rp._strip_existing_block(text)
+        out = rp.strip_group_section(text)
         assert rp._BEGIN not in out
         assert rp._END not in out
         assert "You are X." in out
@@ -46,7 +46,7 @@ class TestStripExistingBlock:
 
     def test_unclosed_block_returns_as_is(self):
         text = f"You are X.{rp._BEGIN} hanging"
-        out = rp._strip_existing_block(text)
+        out = rp.strip_group_section(text)
         assert out == text
 
 

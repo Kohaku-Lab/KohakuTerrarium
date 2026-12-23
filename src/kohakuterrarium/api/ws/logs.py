@@ -1,30 +1,33 @@
-"""WebSocket endpoint for tailing the API server's log file.
+"""WebSocket of the log lines of the server and of the process of its creatures.
 
-Thin shell over :mod:`kohakuterrarium.studio.attach.log`. The URL
-``/ws/logs`` is preserved to keep the existing frontend
-``useLogStream`` composable working without changes.
-
-The logger names the file; tailing lives in the Studio attach layer.
+Thin shell over :mod:`kohakuterrarium.studio.attach.log`; who runs says which files.
 """
 
-import os
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
+from kohakuterrarium.api.deps import present_node
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.studio.attach.log import _tail_file
+from kohakuterrarium.studio.attach.log import follow_logs
 from kohakuterrarium.utils.logging import current_log_path, get_logger
 
 logger = get_logger(__name__)
 
 router = APIRouter()
 
+SERVER = "server"
+CREATURES = "creatures"
+
 
 @router.websocket("/ws/logs", dependencies=[Depends(require_unlimited)])
-async def tail_logs(websocket: WebSocket):
-    """Live tail of the current API server process log file."""
+async def tail_logs(
+    websocket: WebSocket, user: User | None = Depends(get_optional_user)
+):
+    """The last lines of the server and of the caller's node process, then new ones."""
     await accept_with_auth_echo(websocket)
     path = current_log_path()
     if path is None:
@@ -34,10 +37,13 @@ async def tail_logs(websocket: WebSocket):
         await websocket.close()
         return
 
-    await websocket.send_json({"type": "meta", "path": str(path), "pid": os.getpid()})
+    def files() -> list[tuple[str, Path]]:
+        node = present_node(websocket.app.state, user)
+        creatures = [] if node is None else node.log_paths()
+        return [(SERVER, path), *((CREATURES, one) for one in creatures)]
 
     try:
-        await _tail_file(path, websocket)
+        await follow_logs(files, websocket.send_json)
     except WebSocketDisconnect:
         pass
     except Exception as e:

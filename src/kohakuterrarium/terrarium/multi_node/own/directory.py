@@ -36,6 +36,8 @@ class OwnDirectory:
     graphs: dict[str, KnownGraph] = field(default_factory=dict)
     # What Studio told of the node itself.
     about: Mapping[str, Any] = field(default_factory=dict)
+    # The node has ended until somebody needs it, and brings all of this back then.
+    asleep: bool = False
     # A graph that ended -> the one its creatures were in after that.
     went_on: dict[str, str] = field(default_factory=dict)
     # Called after a report, with the ids of the graphs that changed or went.

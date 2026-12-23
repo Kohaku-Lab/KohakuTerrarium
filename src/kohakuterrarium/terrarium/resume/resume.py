@@ -51,6 +51,7 @@ from kohakuterrarium.terrarium.creature.host import (
 )
 from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.terrarium.resume.lost_manifest import rebuild_lost_manifest
 from kohakuterrarium.terrarium.resume.manifest import (
     resume_manifest_into_engine as _resume_manifest_into_engine,
     schedule_drive_reconcile as _schedule_drive_reconcile,
@@ -230,6 +231,9 @@ async def resume_into_engine(
             "Session has an incomplete workspace rollback and must be repaired before resume"
         )
     raw_manifest = meta.get(_manifest.MANIFEST_KEY)
+    if raw_manifest is None and await rebuild_lost_manifest(path, meta):
+        meta = await asyncio.to_thread(read_session_meta, path)
+        raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is not None:
         manifest = _manifest.parse_manifest(raw_manifest)
         replacements = workspace_overrides
@@ -576,7 +580,6 @@ async def _resume_terrarium_body(
         for cid in created:
             creature = engine.get_creature(cid)
             creature.agent._llm_spec = None
-            creature.injected_runtime = ()
 
     # Per-creature state injection.
     #

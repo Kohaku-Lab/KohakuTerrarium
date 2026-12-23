@@ -29,6 +29,11 @@
           </button>
         </li>
       </ul>
+      <ul v-if="done.set.length" class="m-0 mt-1.5 p-0 list-none kt-text-caption">
+        <li v-for="(one, i) in done.set" :key="i">
+          <a :href="`/?open=${one.page}`" class="kt-tap-around text-warm-600 dark:text-warm-400 hover:underline" data-test="diary-set"><span class="i-carbon-settings-adjust mr-1.5" />{{ t("gems.did.set", { what: changedText(one, t) }) }}</a>
+        </li>
+      </ul>
       <ul v-if="open && done.others.length" class="m-0 mt-1.5 pl-4 kt-text-caption text-warm-600 dark:text-warm-400">
         <li v-for="(one, i) in done.others" :key="i">{{ deedText(one) }}</li>
       </ul>
@@ -47,6 +52,7 @@ import { computed, ref } from "vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { clockTime } from "@/features/gems/model/times"
+import { changedText } from "@/features/settings/changed/changedText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One wake of the diary: what it told or did, its sessions and why it woke; or several that found nothing. */

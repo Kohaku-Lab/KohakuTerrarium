@@ -32,6 +32,12 @@ require_scripted_server = deferred(
 run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 
 
+if sys.platform == "win32":
+    from kohakuterrarium.utils.stop_event import ask_to_stop
+
+KILLED_WITHIN_SECONDS = 5.0
+
+
 def pid_path() -> Path:
     """The background server's process id file."""
     return server_run_dir() / "web.pid"
@@ -390,7 +396,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
 
 
 def serve_stop_cli(args: argparse.Namespace) -> int:
-    """Stop the managed web daemon, escalating after a timeout."""
+    """Have the web daemon end in order, and end it when that takes too long."""
     runtime = _current_runtime()
     pid = runtime["pid"]
     if runtime["found"] is Match.UNKNOWN:
@@ -404,42 +410,59 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
         return 0
 
     try:
-        if sys.platform == "win32":
-            subprocess.run(
-                ["taskkill", "/F", "/PID", str(pid), "/T"],
-                capture_output=True,
-                text=True,
-                errors="replace",
-                check=False,
-            )
-        else:
-            os.kill(pid, signal.SIGTERM)
+        _ask_to_end(runtime["state"], pid)
     except OSError as e:
         print(f"Failed to stop daemon: {e}")
         return 1
 
-    deadline = time.time() + float(args.timeout)
-    while time.time() < deadline:
-        if _find_server(runtime["state"], pid).ended:
-            _remove_runtime_files()
-            print(f"Stopped daemon pid {pid}.")
-            return 0
+    if not _has_ended(runtime["state"], pid, float(args.timeout), tell=True):
+        print(f"It did not end within {args.timeout:g} seconds, so it is ended now.")
+        try:
+            _end_at_once(pid)
+        except OSError:
+            pass
+        if not _has_ended(runtime["state"], pid, KILLED_WITHIN_SECONDS):
+            print(f"Daemon pid {pid} did not stop.")
+            return 1
+
+    _remove_runtime_files()
+    print(f"Stopped daemon pid {pid}.")
+    return 0
+
+
+def _ask_to_end(state: dict, pid: int) -> None:
+    """Have the server save its sessions and end."""
+    if sys.platform != "win32":
+        os.kill(pid, signal.SIGTERM)
+    # One of an earlier version, or one that still starts, cannot be asked.
+    elif not (state.get("stop_event") and ask_to_stop(state["stop_event"])):
+        _end_at_once(pid)
+
+
+def _end_at_once(pid: int) -> None:
+    if sys.platform != "win32":
+        os.kill(pid, signal.SIGKILL)
+        return
+    subprocess.run(
+        ["taskkill", "/F", "/PID", str(pid), "/T"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+
+
+def _has_ended(state: dict, pid: int, seconds: float, tell: bool = False) -> bool:
+    """Wait until the server has ended; ``tell`` prints whose work it saves meanwhile."""
+    deadline = time.monotonic() + seconds
+    while not _find_server(state, pid).ended:
+        if time.monotonic() >= deadline:
+            return False
+        if tell and (names := _load_state().get("ending")):
+            print(f"Waiting for {', '.join(names)} to stop and save the work so far.")
+            tell = False
         time.sleep(0.1)
-
-    try:
-        if sys.platform != "win32":
-            os.kill(pid, signal.SIGKILL)
-    except OSError:
-        pass
-
-    time.sleep(0.2)
-    if _find_server(runtime["state"], pid).ended:
-        _remove_runtime_files()
-        print(f"Stopped daemon pid {pid}.")
-        return 0
-
-    print(f"Daemon pid {pid} did not stop within {args.timeout} seconds.")
-    return 1
+    return True
 
 
 def serve_status_cli() -> int:

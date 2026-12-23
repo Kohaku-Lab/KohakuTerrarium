@@ -2,9 +2,10 @@
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -22,12 +23,28 @@ def valid_image_count(value: Any) -> bool:
     return type(value) is int and 1 <= value <= 9_007_199_254_740_991
 
 
+def image_count_path() -> Path:
+    return config_path() / "image-context.json"
+
+
 def global_image_count() -> int:
     try:
-        count = json.loads((config_dir() / "image-context.json").read_bytes())["count"]
+        count = json.loads(image_count_path().read_bytes())["count"]
         return count if valid_image_count(count) else CODEX_MAX_IMAGES
     except (OSError, ValueError, KeyError, TypeError):
         return CODEX_MAX_IMAGES
+
+
+def save_image_count(count: int | None) -> None:
+    """Store how many pictures a request may carry; None brings the default back."""
+    if count is not None and not valid_image_count(count):
+        raise ValueError(f"count must be a whole number from 1, not {count!r}")
+    path = image_count_path()
+    if count is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"count": count}), encoding="utf-8")
 
 
 def reported_image_limit(
