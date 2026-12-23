@@ -1353,7 +1353,7 @@ export default {
   "cluster.wizard.title": "启动 lab 客户端",
   "cluster.wizard.description":
     "在 worker 主机上运行以下命令。向导从不远程执行任何操作 — 您将命令粘贴到 worker 自己的终端。",
-  "cluster.wizard.hostUrl": "主机 URL (wss://…)",
+  "cluster.wizard.hostUrl": "主机 URL (ws://…)",
   "cluster.wizard.token": "配对令牌",
   "cluster.wizard.tokenPlaceholder": "粘贴新轮换的令牌",
   "cluster.wizard.tokenHint": "令牌通过 TLS 传输 — 不要粘贴到聊天或提交到仓库。",

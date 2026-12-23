@@ -5,7 +5,7 @@
 
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
-        <el-input v-model="hostUrl" size="small" placeholder="wss://10.0.0.1:8100" />
+        <el-input v-model="hostUrl" size="small" placeholder="ws://10.0.0.1:8100" />
       </div>
 
       <div>
@@ -44,13 +44,17 @@ import { computed, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { useClusterStore } from "@/stores/cluster"
+import { useHostsStore } from "@/stores/hosts"
 import { copyText } from "@/public/chat/clipboard"
+import { nodesAPI } from "@/utils/api"
 import { useI18n } from "@/utils/i18n"
+import { labJoinAddress } from "@/utils/lab/joinAddress"
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })
 const emit = defineEmits(["update:modelValue"])
 const { t } = useI18n()
 const cluster = useClusterStore()
+const hosts = useHostsStore()
 
 const visible = computed({
   get: () => props.modelValue,
@@ -61,18 +65,15 @@ const hostUrl = ref("")
 const token = ref("")
 const workerName = ref("worker-1")
 
+async function fillAddress() {
+  const page = hosts.activeHost?.url || window.location.href
+  const { lab_bind: labBind } = await nodesAPI.labStatus().catch(() => ({}))
+  if (!hostUrl.value) hostUrl.value = labJoinAddress(page, labBind)
+}
+
 watch(visible, (v) => {
   if (!v) return
-  // Pre-fill from cluster store / current host info.
-  if (!hostUrl.value) {
-    try {
-      const u = new URL(window.location.href)
-      const proto = u.protocol === "https:" ? "wss" : "ws"
-      hostUrl.value = `${proto}://${u.hostname}:8100`
-    } catch {
-      hostUrl.value = ""
-    }
-  }
+  if (!hostUrl.value) fillAddress()
   if (!token.value && cluster.latestToken) {
     token.value = cluster.latestToken
   }
@@ -80,7 +81,7 @@ watch(visible, (v) => {
 
 const commandText = computed(() => {
   const t1 = token.value || "<paste-token-here>"
-  const u = hostUrl.value || "wss://<host>:8100"
+  const u = hostUrl.value || "ws://<host>:8100"
   const n = workerName.value || "worker-1"
   return `kt client --host ${u} --token ${t1} --name ${n}`
 })

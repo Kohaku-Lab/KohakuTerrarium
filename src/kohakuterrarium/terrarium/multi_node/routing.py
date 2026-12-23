@@ -28,6 +28,7 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -39,6 +40,9 @@ if TYPE_CHECKING:
     )
 
 logger = get_logger(__name__)
+
+# How long a worker has to say whether it has a graph nobody is known to hold.
+_FIND_SECONDS = 5.0
 
 
 class GraphHomeIntegrityError(ConflictError):
@@ -261,22 +265,37 @@ async def resolve_graph_home(
 ) -> str:
     """The single worker that homes ``graph_id``.
 
-    Probes every connected worker (not just the first) so two workers claiming
-    the same graph fail closed with :class:`GraphHomeIntegrityError` rather than
-    letting a create pick an arbitrary writer. ``KeyError`` when no worker hosts
-    the graph.
+    The worker known to hold the graph is asked alone. For an unknown graph every
+    connected worker is asked at once, so two workers claiming it fail closed with
+    :class:`GraphHomeIntegrityError` rather than letting a create pick an arbitrary
+    writer. ``KeyError`` when no worker hosts the graph; the timeout of a worker
+    when none of the others does.
     """
+    holder = graph_homes(service).get(graph_id)
+    if holder is not None:
+        try:
+            if await service._remotes[holder].get_graph(graph_id) is not None:
+                return holder
+        except (KeyError, ServiceNotAvailableError):
+            pass
     for attempt in range(2):
         epoch = getattr(service, "_membership_epoch", 0)
         nodes = list(service._remotes.items())
+        answers = await ask_each(
+            ((node_id, svc.get_graph(graph_id)) for node_id, svc in nodes),
+            within=_FIND_SECONDS,
+        )
         homes: list[str] = []
-        for node_id, svc in nodes:
-            try:
-                g = await svc.get_graph(graph_id)
-            except ServiceNotAvailableError:
-                # A worker without a runtime hosts no graph.
+        silent: BaseException | None = None
+        for node_id, answer in answers:
+            # A worker without a runtime hosts no graph.
+            if isinstance(answer, ServiceNotAvailableError):
                 continue
-            if g is not None:
+            if isinstance(answer, TimeoutError):
+                silent = answer
+            elif isinstance(answer, BaseException):
+                raise answer
+            elif answer is not None:
                 homes.append(node_id)
         if getattr(service, "_membership_epoch", 0) != epoch:
             if attempt == 0:
@@ -292,6 +311,8 @@ async def resolve_graph_home(
             )
         if homes:
             return homes[0]
+        if silent is not None:
+            raise silent
         raise KeyError(f"graph {graph_id!r} not found on any connected worker")
     raise AssertionError("unreachable")
 
@@ -434,11 +455,16 @@ async def runtime_graph_snapshot_fanout(
     skipped.
     """
     snaps: list[dict[str, Any]] = []
-    for node_id, svc in list(service._remotes.items()):
-        try:
-            snaps.append(await svc.runtime_graph_snapshot())
-        except Exception:
-            logger.exception("runtime_graph_snapshot failed on %s", node_id)
+    for node_id, answer in await ask_each(
+        (node_id, svc.runtime_graph_snapshot())
+        for node_id, svc in service._remotes.items()
+    ):
+        if isinstance(answer, BaseException):
+            logger.warning(
+                "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
+            )
+        else:
+            snaps.append(answer)
     engine_graphs: list[dict[str, Any]] = []
     version = 0
     for snap in snaps:
