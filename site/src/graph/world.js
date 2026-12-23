@@ -1,0 +1,400 @@
+/** A stage that shows creatures, channels and wires, and the glass around each connected group. */
+import { glass } from './field.js'
+import { gemMarkup } from './gem.js'
+
+const NS = 'http://www.w3.org/2000/svg'
+const svg = (tag, cls, parent) => {
+  const el = document.createElementNS(NS, tag)
+  if (cls) el.setAttribute('class', cls)
+  parent?.append(el)
+  return el
+}
+const div = (cls, parent, tag = 'div') => {
+  const el = document.createElement(tag)
+  el.className = cls
+  parent?.append(el)
+  return el
+}
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+const GENERAL = { tools: 20, genes: 8, prompts: 1 }
+
+export class World {
+  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName } = {}) {
+    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName })
+    host.classList.add('world')
+    this.svg = svg('svg', 'w-svg', host)
+    this.svg.setAttribute('aria-hidden', 'true')
+    this.gGlass = svg('g', 'w-glass', this.svg)
+    this.gEdges = svg('g', 'w-edges', this.svg)
+    this.gBeads = svg('g', 'w-beads', this.svg)
+    this.gGems = svg('g', 'w-gems', this.svg)
+    this.html = div('w-html', host)
+    this.reset()
+    this.size()
+  }
+
+  reset() {
+    for (const g of [this.gGlass, this.gEdges, this.gBeads, this.gGems]) g.replaceChildren()
+    this.html.replaceChildren()
+    this.nodes = new Map()
+    this.edges = new Map()
+    this.beads = []
+    this.groups = new Map()
+    this.bubble = null
+    this.bubbleLeft = 0
+    this.time = 0
+    this.still = false
+  }
+
+  size() {
+    this.w = this.host.clientWidth
+    this.h = this.host.clientHeight
+    this.svg.setAttribute('viewBox', `0 0 ${this.w} ${this.h}`)
+    for (const n of this.nodes.values()) this.aim(n)
+    this.still = false
+  }
+
+  aim(n) {
+    n.tx = n.at[0] * this.w
+    n.ty = n.at[1] * this.h
+  }
+
+  // ── structure ──────────────────────────────────────────────
+
+  creature(id, at, { from, home, gem = GENERAL, name = id, lead = false, state = 'idle' } = {}) {
+    if (this.nodes.has(id)) return this.move(id, at)
+    const g = svg('g', 'gem', this.gGems)
+    g.innerHTML = `<circle class="ring" r="${this.r + 6}"/>${gemMarkup(gem, this.r)}`
+    if (lead) g.classList.add('lead')
+    const el = div('w-name', this.html, this.onTap ? 'button' : 'div')
+    el.innerHTML = `<b>${name}</b><span></span>`
+    if (this.onTap) {
+      el.type = 'button'
+      el.addEventListener('click', () => this.onTap(id))
+    }
+    const n = { id, kind: 'creature', at, g, el, scale: 0, goal: 1, home: home ?? from ?? id, x: 0, y: 0 }
+    this.nodes.set(id, n)
+    this.place(n, from)
+    this.state(id, state)
+    return n
+  }
+
+  channel(id, at, { name = `#${id}`, home, from, kind = 'channel' } = {}) {
+    if (this.nodes.has(id)) return this.move(id, at)
+    const el = div(`w-pill ${kind}`, this.html)
+    el.textContent = name
+    const g = this.labels ? null : svg('circle', `dot ${kind}`, this.gGems)
+    g?.setAttribute('r', 3.2)
+    const [hw, hh] = this.labels ? [el.offsetWidth / 2, el.offsetHeight / 2] : [4, 4]
+    const n = { id, kind, at, el, g, scale: 0, goal: 1, home, x: 0, y: 0, hw, hh }
+    this.nodes.set(id, n)
+    this.place(n, from)
+    return n
+  }
+
+  place(n, from) {
+    this.aim(n)
+    const src = from && this.nodes.get(from)
+    n.x = src ? src.x : n.tx
+    n.y = src ? src.y : n.ty
+    this.still = false
+  }
+
+  move(id, at) {
+    const n = this.nodes.get(id)
+    if (!n) return
+    n.at = at
+    this.aim(n)
+    this.still = false
+    return n
+  }
+
+  state(id, state) {
+    const n = this.nodes.get(id)
+    if (!n || n.kind !== 'creature') return
+    n.state = state
+    n.g.classList.toggle('busy', state === 'busy')
+    n.el.classList.toggle('busy', state === 'busy')
+    n.el.lastChild.textContent = this.words[state] ?? state
+    this.still = false
+  }
+
+  /** kind: send (creature→channel), listen (channel→creature), both, wire, parent, plain */
+  edge(a, b, kind, { bend = 0, faint = false } = {}) {
+    const key = `${kind}:${a}>${b}`
+    if (this.edges.has(key)) {
+      const e = this.edges.get(key)
+      e.goal = 1
+      return e
+    }
+    const g = svg('g', `e ${kind}${faint ? ' faint' : ''}`, this.gEdges)
+    const e = { key, a, b, kind, bend, p: 0, goal: 1, g, line: svg('path', 'l', g), tip: svg('path', 'tip', g), tip2: kind === 'both' ? svg('path', 'tip', g) : null }
+    this.edges.set(key, e)
+    this.still = false
+    return e
+  }
+
+  /** Removes a creature or channel with its edges, or the edges between two nodes. */
+  cut(a, b) {
+    for (const e of this.edges.values()) {
+      if (b === undefined ? e.a === a || e.b === a : (e.a === a && e.b === b) || (e.a === b && e.b === a)) e.goal = 0
+    }
+    if (b === undefined && this.nodes.has(a)) this.nodes.get(a).goal = 0
+    this.still = false
+  }
+
+  // ── traffic ────────────────────────────────────────────────
+
+  /** A message: into the channel once, out of it once for every listener. */
+  send(from, channel) {
+    const into = [...this.edges.values()].find((e) => e.a === from && e.b === channel && (e.kind === 'send' || e.kind === 'both'))
+    const out = () => {
+      for (const e of this.edges.values()) {
+        if (e.kind === 'listen' && e.a === channel && e.b !== from) this.bead(e, false)
+        if (e.kind === 'both' && e.b === channel && e.a !== from) this.bead(e, true)
+      }
+    }
+    if (into) this.bead(into, false, out)
+    else out()
+  }
+
+  wire(from, to) {
+    const e = this.edges.get(`wire:${from}>${to}`)
+    if (e) this.bead(e, false)
+  }
+
+  bead(e, back, then) {
+    if (this.instant) return then?.()
+    this.beads.push({ e, back, then, t: 0, el: svg('circle', `bead ${e.kind === 'wire' ? 'wire' : ''}`, this.gBeads) })
+    this.still = false
+  }
+
+  say(id, text, seconds = 3.2, who = '', below = false) {
+    this.hush()
+    if (this.instant || !this.nodes.has(id)) return
+    const el = div('w-say', this.html)
+    if (who) div('who', el).textContent = who
+    div('txt', el).textContent = text
+    this.bubble = { id, el, below, w: el.offsetWidth, h: el.offsetHeight }
+    this.bubbleLeft = seconds
+    this.still = false
+  }
+
+  hush() {
+    this.bubble?.el.remove()
+    this.bubble = null
+  }
+
+  // ── groups ─────────────────────────────────────────────────
+
+  /** Connected groups, the way KT derives graphs: whatever is linked shares one. */
+  components(counted = (e) => e.goal > 0) {
+    const root = new Map([...this.nodes.keys()].map((id) => [id, id]))
+    const find = (id) => (root.get(id) === id ? id : find(root.get(id)))
+    for (const e of this.edges.values()) if (counted(e) && root.has(e.a) && root.has(e.b)) root.set(find(e.a), find(e.b))
+    const out = new Map()
+    for (const id of this.nodes.keys()) {
+      const key = find(id)
+      if (!out.has(key)) out.set(key, [])
+      out.get(key).push(id)
+    }
+    return [...out.values()]
+  }
+
+  // ── frame ──────────────────────────────────────────────────
+
+  step(dt) {
+    if (this.still && !this.beads.length && !this.bubble) return
+    this.time += dt
+    let moving = false
+    const k = this.instant ? 1 : 1 - Math.exp(-dt * 5.2)
+    const grow = this.instant ? 1 : dt / 0.55
+    for (const n of this.nodes.values()) {
+      const dx = n.tx - n.x
+      const dy = n.ty - n.y
+      n.x += dx * k
+      n.y += dy * k
+      const ds = n.goal - n.scale
+      n.scale += Math.sign(ds) * Math.min(Math.abs(ds), grow)
+      if (Math.abs(dx) + Math.abs(dy) > 0.2 || ds) moving = true
+      if (!n.goal && n.scale <= 0) {
+        n.g?.remove()
+        n.el.remove()
+        this.nodes.delete(n.id)
+      }
+    }
+    for (const e of this.edges.values()) {
+      const d = e.goal - e.p
+      e.p += Math.sign(d) * Math.min(Math.abs(d), grow * 0.9)
+      if (d) moving = true
+      if (!this.nodes.has(e.a) || !this.nodes.has(e.b) || (!e.goal && e.p <= 0)) {
+        e.g.remove()
+        this.edges.delete(e.key)
+      }
+    }
+    if (this.bubble && (this.bubbleLeft -= dt) <= 0) this.hush()
+    this.draw(dt)
+    this.still = !moving
+  }
+
+  /** How far a creature extends in a direction: its gem, or the name below it. */
+  reach(ux, uy) {
+    if (!this.labels || uy < 0.3) return this.r
+    return Math.max(this.r, Math.min((this.r + 34) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
+  }
+
+  /** The curve of an edge, cut where it meets its two ends. */
+  curve(e) {
+    const a = this.nodes.get(e.a)
+    const b = this.nodes.get(e.b)
+    const mx = (a.x + b.x) / 2 + (b.y - a.y) * e.bend
+    const my = (a.y + b.y) / 2 - (b.x - a.x) * e.bend
+    const trim = (n, x, y, gap) => {
+      const dx = x - n.x
+      const dy = y - n.y
+      const len = Math.hypot(dx, dy) || 1
+      const reach =
+        n.kind === 'creature'
+          ? this.reach(dx / len, dy / len) * n.scale + gap
+          : Math.min((n.hw + gap) / Math.max(Math.abs(dx / len), 1e-3), (n.hh + gap) / Math.max(Math.abs(dy / len), 1e-3))
+      const m = Math.min(reach, len * 0.9)
+      return [n.x + (dx / len) * m, n.y + (dy / len) * m]
+    }
+    const [ax, ay] = trim(a, mx, my, e.kind === 'both' ? 6 : 3)
+    const [bx, by] = trim(b, mx, my, 6)
+    return { ax, ay, bx, by, mx, my }
+  }
+
+  draw(dt) {
+    for (const n of this.nodes.values()) {
+      const s = ease(Math.max(0, Math.min(1, n.scale)))
+      const at = `translate(${n.x.toFixed(1)}px,${n.y.toFixed(1)}px)`
+      if (n.kind === 'creature') {
+        n.g.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${s.toFixed(3)})`)
+        n.el.style.transform = `${at} translate(-50%,${(-this.r).toFixed(0)}px)`
+        n.el.style.paddingTop = `${this.r * 2 + 5}px`
+        n.el.style.opacity = s
+      } else {
+        n.el.style.transform = `${at} translate(-50%,-50%) scale(${s.toFixed(3)})`
+        n.g?.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${s.toFixed(3)})`)
+      }
+    }
+    for (const e of this.edges.values()) {
+      const c = this.curve(e)
+      e.c = c
+      const p = ease(e.p)
+      e.line.setAttribute('d', `M${c.ax.toFixed(1)} ${c.ay.toFixed(1)}Q${c.mx.toFixed(1)} ${c.my.toFixed(1)} ${c.bx.toFixed(1)} ${c.by.toFixed(1)}`)
+      if (p < 1) e.line.setAttribute('pathLength', '1')
+      else e.line.removeAttribute('pathLength')
+      e.line.style.strokeDasharray = p < 1 ? `${p} 1` : ''
+      this.tip(e.tip, c.mx, c.my, c.bx, c.by, e.kind === 'parent' || p < 0.98)
+      if (e.tip2) this.tip(e.tip2, c.mx, c.my, c.ax, c.ay, p < 0.98)
+    }
+    for (const b of this.beads) {
+      b.t += dt / 0.8
+      const c = b.e.c
+      if (b.t >= 1 || !this.edges.has(b.e.key)) {
+        b.el.remove()
+        b.done = true
+        if (b.t >= 1) b.then?.()
+        continue
+      }
+      const t = b.back ? 1 - ease(b.t) : ease(b.t)
+      const q = (p0, p1, p2) => (1 - t) ** 2 * p0 + 2 * t * (1 - t) * p1 + t * t * p2
+      b.el.setAttribute('cx', q(c.ax, c.mx, c.bx).toFixed(1))
+      b.el.setAttribute('cy', q(c.ay, c.my, c.by).toFixed(1))
+      b.el.setAttribute('r', 4.5)
+    }
+    this.beads = this.beads.filter((b) => !b.done)
+    if (this.bubble) this.drawBubble()
+    this.drawGlass()
+  }
+
+  tip(el, fx, fy, x, y, hide) {
+    if (hide) return el.setAttribute('d', '')
+    const a = Math.atan2(y - fy, x - fx)
+    const p = (d, o) => `${(x + d * Math.cos(a) - o * Math.sin(a)).toFixed(1)} ${(y + d * Math.sin(a) + o * Math.cos(a)).toFixed(1)}`
+    el.setAttribute('d', `M${p(3, 0)}L${p(-5.5, 4.2)}L${p(-5.5, -4.2)}Z`)
+  }
+
+  drawBubble() {
+    const { id, el, w, h, below } = this.bubble
+    const n = this.nodes.get(id)
+    if (!n) return this.hush()
+    const x = Math.max(8, Math.min(this.w - w - 8, n.x - w / 2))
+    const above = n.y - this.r - 14 - h
+    const under = below || above <= 4
+    const y = under ? n.y + this.r + 44 : above
+    el.classList.toggle('below', under)
+    el.style.setProperty('--tail', `${Math.max(16, Math.min(w - 16, n.x - x)).toFixed(0)}px`)
+    el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`
+  }
+
+  drawGlass() {
+    const seen = new Set()
+    for (const ids of this.components((e) => e.p > 0)) {
+      const prims = []
+      for (const id of ids) {
+        const n = this.nodes.get(id)
+        const s = ease(Math.max(0, Math.min(1, n.scale)))
+        if (n.kind === 'creature') {
+          const drop = this.labels ? 26 : 0
+          prims.push({ ax: n.x, ay: n.y, bx: n.x, by: n.y + drop * s, r: (this.r + this.glassPad) * s })
+        } else {
+          const half = Math.max(0, n.hw - 10)
+          prims.push({ ax: n.x - half * s, ay: n.y, bx: n.x + half * s, by: n.y, r: (n.hh + this.glassPad * 0.6) * s })
+        }
+      }
+      for (const e of this.edges.values()) {
+        if (!ids.includes(e.a) || !e.c) continue
+        const p = ease(e.p)
+        const { ax, ay, bx, by, mx, my } = e.c
+        const cx = (ax + 2 * mx + bx) / 4
+        const cy = (ay + 2 * my + by) / 4
+        const r = (this.glassPad * 0.55 + 3) * (e.goal ? 1 : 0.35 + 0.65 * p)
+        const lerp = (a, b, t) => a + (b - a) * t
+        if (p === 1 && !e.bend) {
+          prims.push({ ax, ay, bx, by, r })
+          continue
+        }
+        const h1 = Math.min(1, p * 2)
+        prims.push({ ax, ay, bx: lerp(ax, cx, h1), by: lerp(ay, cy, h1), r })
+        if (p > 0.5) prims.push({ ax: cx, ay: cy, bx: lerp(cx, bx, p * 2 - 1), by: lerp(cy, by, p * 2 - 1), r })
+      }
+      const key = ids[0]
+      seen.add(key)
+      if (!this.groups.has(key)) this.groups.set(key, { tag: this.groupName ? div('w-group', this.html) : null, out: svg('path', 'g-out', this.gGlass), in: svg('path', 'g-in', this.gGlass) })
+      const g = this.groups.get(key)
+      const [outer, inner] = glass(prims, [0, -6], this.cell, this.glassPad * 2)
+      g.out.setAttribute('d', outer)
+      g.in.setAttribute('d', inner)
+      if (g.tag) this.nameGroup(g, ids, prims)
+    }
+    for (const [key, g] of this.groups) {
+      if (seen.has(key)) continue
+      g.out.remove()
+      g.in.remove()
+      g.tag?.remove()
+      this.groups.delete(key)
+    }
+  }
+
+  nameGroup(g, ids, prims) {
+    const kept = this.components().find((c) => c.includes(ids[0])) ?? ids
+    const text = this.groupName(kept.map((id) => this.nodes.get(id)).filter((n) => n.kind === 'creature' && n.goal))
+    if (g.tag.textContent !== text) g.tag.textContent = text
+    let low = prims[0]
+    for (const p of prims) if (p.by + p.r > low.by + low.r) low = p
+    const x = Math.max(60, Math.min(this.w - 60, (low.ax + low.bx) / 2))
+    g.tag.style.transform = `translate(${x.toFixed(0)}px,${Math.min(this.h - 24, low.by + low.r + 8).toFixed(0)}px) translate(-50%,0)`
+  }
+
+  /** Runs `fn` and shows its result without the movement in between. */
+  jump(fn) {
+    this.instant = true
+    fn()
+    this.step(1)
+    this.step(1)
+    this.instant = false
+  }
+}
