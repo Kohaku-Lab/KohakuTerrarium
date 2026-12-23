@@ -16,6 +16,7 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
+    <PointLayer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
@@ -28,6 +29,7 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
+import PointLayer from "@/features/pointing/PointLayer.vue"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
