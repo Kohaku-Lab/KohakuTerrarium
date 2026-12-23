@@ -19,7 +19,7 @@ from kohakuterrarium.studio.attach.workspace.files import (
     detect_language,
     upload_file,
 )
-from kohakuterrarium.studio.attach.workspace.source import media_type_of
+from kohakuterrarium.utils.media_types import media_type
 
 # Raises when the caller may not use a resolved path of the working directory.
 PathCheck = Callable[[Path], None]
@@ -131,7 +131,7 @@ def find(
         raise WorkspaceFileError("denied", f"{raw} cannot be read.") from None
     if limit is not None and size > limit:
         raise _too_large(raw, limit)
-    mime = media_type_of(path)
+    mime = media_type(path)
     return path, "text/plain" if mime in _ACTIVE_TYPES else mime
 
 

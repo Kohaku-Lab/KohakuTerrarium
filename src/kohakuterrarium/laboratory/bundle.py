@@ -1,0 +1,146 @@
+"""A creature's folder as one hash-verified bundle, and sending it to a machine."""
+
+import base64
+import hashlib
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+
+from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
+from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
+from kohakuterrarium.laboratory.protocols import LabSender
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# Base64 and request metadata expand the payload, so the ceiling for one file lies
+# below what one request takes.
+MAX_BUNDLE_FILE_BYTES = MAX_ONESHOT_BYTES // 2
+# How much base64 one request of a bundle carries; a larger one takes several.
+REQUEST_CHARS = 4 * 1024 * 1024
+
+_SKIP_NAMES = {".git", "__pycache__", ".DS_Store", ".staging"}
+
+# Path in the bundle -> [sha256, base64].
+WireFiles = dict[str, list[str]]
+
+
+class DeployError(RuntimeError):
+    """Raised when a creature bundle cannot be safely deployed."""
+
+
+def read_folder(root: Path) -> dict[str, bytes]:
+    """The files of a folder by portable relative path.
+
+    Repository metadata, caches, and staging state are excluded.
+    """
+    if not root.exists():
+        raise DeployError(f"creature path does not exist: {root}")
+    if not root.is_dir():
+        raise DeployError(f"creature path is not a directory: {root}")
+    files: dict[str, bytes] = {}
+    for entry in root.rglob("*"):
+        if any(part in _SKIP_NAMES for part in entry.relative_to(root).parts):
+            continue
+        if not entry.is_file():
+            continue
+        size = entry.stat().st_size
+        if size > MAX_BUNDLE_FILE_BYTES:
+            raise DeployError(
+                f"file {entry.relative_to(root)} exceeds {MAX_BUNDLE_FILE_BYTES} bytes; "
+                "chunked upload not yet supported"
+            )
+        files[entry.relative_to(root).as_posix()] = entry.read_bytes()
+    if not files:
+        raise DeployError(f"no files found under {root}")
+    return files
+
+
+def wire_files(files: Mapping[str, bytes]) -> WireFiles:
+    """The files as they travel."""
+    return {
+        rel: [hashlib.sha256(data).hexdigest(), base64.b64encode(data).decode("ascii")]
+        for rel, data in files.items()
+    }
+
+
+def in_requests(files: WireFiles) -> Iterator[WireFiles]:
+    """The files in groups that one request can carry each."""
+    group: WireFiles = {}
+    chars = 0
+    for rel, (digest, data) in files.items():
+        if group and chars + len(data) > REQUEST_CHARS:
+            yield group
+            group, chars = {}, 0
+        group[rel] = [digest, data]
+        chars += len(data)
+    yield group
+
+
+async def push_bundle(
+    sender: LabSender,
+    target_node: str,
+    name: str,
+    files: WireFiles,
+    *,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+) -> str:
+    """Put a bundle into the folder ``name`` of a machine; returns its path there.
+
+    The machine rejects files that differ from what the folder holds already.
+    Conflicts, partial commits and errors there surface as :class:`DeployError`.
+    """
+    target = ""
+    for group in in_requests(files):
+        target = await _push(sender, target_node, name, group, timeout)
+    return target
+
+
+async def _push(
+    sender: LabSender, target_node: str, name: str, files: WireFiles, timeout: float
+) -> str:
+    response = await sender.request(
+        to_node=target_node,
+        namespace="studio.deploy",
+        type="push_creature_bundle",
+        body={"name": name, "files": files},
+        timeout=timeout,
+    )
+    if isinstance(response, dict) and "error" in response:
+        err = response["error"]
+        raise DeployError(
+            f"deploy to {target_node!r} failed: "
+            f"{err.get('kind', 'unknown')} — {err.get('message', '')}"
+        )
+    conflicts = response.get("conflicts", [])
+    if conflicts:
+        raise DeployError(
+            f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}"
+        )
+    # A partially committed directory is not a valid creature snapshot.
+    if response.get("partial"):
+        raise DeployError(
+            f"deploy to {target_node!r} partial; deployed={response.get('deployed', [])} "
+            f"remaining={response.get('remaining', [])}: {response.get('error', '')}"
+        )
+    target = response.get("target_path")
+    if not isinstance(target, str):
+        raise DeployError("worker did not return a target_path")
+    logger.info(
+        "deployed creature %r to %s (%d files, %d new)",
+        name,
+        target_node,
+        len(files),
+        len(response.get("deployed", [])),
+    )
+    return target
+
+
+__all__ = [
+    "MAX_BUNDLE_FILE_BYTES",
+    "DeployError",
+    "WireFiles",
+    "in_requests",
+    "push_bundle",
+    "read_folder",
+    "wire_files",
+]

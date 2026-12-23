@@ -24,6 +24,7 @@ def make_node(session_dir: str | Path, **engine: Any) -> HostNode:
         version=__version__,
         on_join=learn_sessions,
     )
+    node.service.group.learn = partial(learn_sessions, node.service)
     # The metadata is found through the service, which the Terrarium cannot import.
     node.service.set_runtime_graph_meta_lookup(partial(get_session_meta, node.service))
     return node

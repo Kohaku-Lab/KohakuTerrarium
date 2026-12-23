@@ -1,9 +1,10 @@
 """Pass a spawning creature's plugin policies on to the creature it spawns."""
 
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
+from kohakuterrarium.builtins.plugin_catalog import is_default_on, resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
 from kohakuterrarium.utils.limits import limits_of
 
@@ -29,13 +30,19 @@ def child_working_dir(parent_dir: str, pwd: str) -> str:
     return str(path.resolve())
 
 
-def child_workspace_refusal(parent_agent: Any, pwd: str) -> str | None:
-    """Why ``parent_agent`` may not spawn a creature working in ``pwd``."""
+def child_workspace_refusal(
+    parent_agent: Any, pwd: str, *, elsewhere: bool = False
+) -> str | None:
+    """Why ``parent_agent`` may not spawn a creature working in ``pwd``.
+
+    With ``elsewhere`` the folder is on another machine, which judges by itself
+    whether it is open to the account.
+    """
     if not pwd:
         return None
     if "$" in pwd:
         return "a working directory may not contain '$'"
-    limits = limits_of(parent_agent)
+    limits = None if elsewhere else limits_of(parent_agent)
     if limits is not None and limits.refusal(pwd, "write"):
         return "this folder is not open to your account"
     for plugin in _enabled_plugins(parent_agent):
@@ -45,16 +52,73 @@ def child_workspace_refusal(parent_agent: Any, pwd: str) -> str | None:
     return None
 
 
-def _configured_options(agent: Any, plugin_name: str) -> dict[str, Any]:
-    """The options ``agent``'s own config sets for ``plugin_name``."""
-    config = getattr(agent, "config", None)
+def _specs(config: Any) -> list[Any]:
+    """The plugin entries of a config; a later one of a name overrides."""
     specs = resolve_plugin_specs(list(getattr(config, "default_plugins", None) or []))
     specs.extend(getattr(config, "plugins", None) or [])
+    return specs
+
+
+def _configured_options(config: Any, plugin_name: str) -> dict[str, Any]:
+    """The options a creature's config sets for ``plugin_name``."""
     configured: dict[str, Any] = {}
-    for spec in specs:
+    for spec in _specs(config):
         if isinstance(spec, dict) and spec.get("name") == plugin_name:
             configured.update(spec.get("options") or {})
     return configured
+
+
+def runs_plugin(config: Any, plugin_name: str) -> bool:
+    """Whether a creature built from ``config`` starts with the plugin on."""
+    runs = is_default_on(plugin_name)
+    for spec in _specs(config):
+        if spec == plugin_name:
+            runs = True
+        elif isinstance(spec, dict) and spec.get("name") == plugin_name:
+            runs = spec.get("enabled") is not False
+    return runs
+
+
+def passed_on(
+    parent_agent: Any,
+    child_config: Any,
+    working_dir: str,
+    is_active: Callable[[str], bool],
+    *,
+    only: tuple[str, ...] | None = None,
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Each plugin of the parent that passes options on, with those options.
+
+    ``working_dir`` is the child's absolute working directory, ``only`` limits
+    the plugins; ``is_active`` tells whether the child itself runs one.
+    """
+    for plugin in _enabled_plugins(parent_agent):
+        name = plugin.name
+        if only is not None and name not in only:
+            continue
+        options = plugin.options_for_child(
+            _configured_options(child_config, name),
+            working_dir,
+            active=is_active(name),
+        )
+        if options is not None:
+            yield name, options
+
+
+async def take_options(child_agent: Any, passed: Mapping[str, dict[str, Any]]) -> None:
+    """Run a child under the options its parent passes on; raises when it cannot."""
+    manager = getattr(child_agent, "plugins", None)
+    for name, options in passed.items():
+        if manager is None or manager.get_plugin(name) is None:
+            raise KeyError(f"the spawned creature has no {name!r} plugin")
+        if not manager.is_enabled(name):
+            manager.enable(name, by_hand=False)
+            await manager.load_pending()
+        child_agent.plugin_options.set(name, options)
+    if passed:
+        persist_plugin_selection(
+            child_agent, [p["name"] for p in manager.list_plugins() if p.get("enabled")]
+        )
 
 
 async def inherit_plugin_options(
@@ -70,30 +134,16 @@ async def inherit_plugin_options(
     the plugins that pass something on. Raises when
     the child cannot take an option set, so the caller can undo the spawn.
     """
-    inherited: list[str] = []
     manager = getattr(child_agent, "plugins", None)
-    for plugin in _enabled_plugins(parent_agent):
-        name = plugin.name
-        if only is not None and name not in only:
-            continue
-        options = plugin.options_for_child(
-            _configured_options(child_agent, name),
-            working_dir,
-            active=manager is not None
+
+    def is_active(name: str) -> bool:
+        return (
+            manager is not None
             and manager.get_plugin(name) is not None
-            and manager.is_enabled(name),
+            and manager.is_enabled(name)
         )
-        if options is None:
-            continue
-        if manager is None or manager.get_plugin(name) is None:
-            raise KeyError(f"the spawned creature has no {name!r} plugin")
-        if not manager.is_enabled(name):
-            manager.enable(name, by_hand=False)
-            await manager.load_pending()
-        child_agent.plugin_options.set(name, options)
-        inherited.append(name)
-    if inherited:
-        persist_plugin_selection(
-            child_agent, [p["name"] for p in manager.list_plugins() if p.get("enabled")]
-        )
-    return inherited
+
+    config = getattr(child_agent, "config", None)
+    passed = dict(passed_on(parent_agent, config, working_dir, is_active, only=only))
+    await take_options(child_agent, passed)
+    return list(passed)

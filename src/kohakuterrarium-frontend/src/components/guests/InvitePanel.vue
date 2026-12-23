@@ -27,9 +27,9 @@
       <p class="text-[11px] text-warm-500">{{ t("guests.once", { time: expires }) }}</p>
     </section>
 
-    <section v-if="guests.length || openInvitations" class="flex flex-col gap-1" data-test="invite-list">
+    <section v-if="invited.length || openInvitations" class="flex flex-col gap-1" data-test="invite-list">
       <h4 class="font-medium text-warm-600 dark:text-warm-300">{{ t("guests.list") }}</h4>
-      <div v-for="guest in guests" :key="guest.id" class="flex items-center gap-2 min-h-8 max-sm:min-h-11">
+      <div v-for="guest in invited" :key="guest.id" class="flex items-center gap-2 min-h-8 max-sm:min-h-11">
         <GuestMark />
         <span class="truncate text-[13px] text-warm-800 dark:text-warm-100">{{ guest.name }}</span>
         <span v-if="guest.privileged" class="i-carbon-security text-iolite shrink-0" :title="t('guests.privileged')" />
@@ -48,6 +48,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from "vue"
 
 import GuestMark from "@/components/common/GuestMark.vue"
 import { symbiontsAPI } from "@/features/symbionts/api"
+import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { copyText } from "@/public/chat/clipboard"
 import { useHostsStore } from "@/stores/hosts"
 import { useTabsStore } from "@/stores/tabs"
@@ -84,6 +85,8 @@ const made = ref(null)
 const withoutKt = ref(false)
 const copied = ref("")
 const guests = ref([])
+const symbionts = useSymbiontsStore()
+const invited = computed(() => guests.value.filter((guest) => !symbionts.forgotten.includes(guest.id)))
 const openInvitations = ref(0)
 
 const lines = computed(() => (made.value ? joinLines(made.value.code, hosts.activeBaseURL || window.location.origin) : null))
@@ -103,8 +106,8 @@ async function listed(place) {
     const { guests: rows, invitations } = await guestsAPI.list(place)
     return { rows: rows.map((g) => ({ ...g, id: g.guest_id })), invitations }
   }
-  const { symbionts, invitations } = await symbiontsAPI.list()
-  return { rows: symbionts, invitations }
+  const { symbionts: rows, invitations } = await symbiontsAPI.list()
+  return { rows, invitations }
 }
 
 async function refresh() {

@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.skills import discover_skills
 from kohakuterrarium.studio.editors.skills_state import (
     load_state,
@@ -38,7 +39,7 @@ async def list_skills(
         return await asyncio.to_thread(_discover_with_state, cwd)
     except Exception as exc:
         raise HTTPException(
-            500, detail={"code": "discovery_failed", "message": str(exc)}
+            500, detail={"code": "discovery_failed", "message": error_text(exc)}
         ) from exc
 
 
@@ -73,5 +74,5 @@ async def toggle_skill(
         )
     except Exception as exc:
         raise HTTPException(
-            500, detail={"code": "discovery_failed", "message": str(exc)}
+            500, detail={"code": "discovery_failed", "message": error_text(exc)}
         ) from exc

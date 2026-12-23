@@ -10,6 +10,8 @@ from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
+from kohakuterrarium.utils.media_types import media_type
+
 COMPRESSIBLE_SUFFIXES = frozenset(
     {".css", ".html", ".js", ".json", ".map", ".mjs", ".svg", ".txt", ".ttf", ".wasm"}
 )
@@ -50,6 +52,8 @@ class HashedAssets(StaticFiles):
         if response.status_code not in (200, 206, 304):
             return response
         response.headers["Cache-Control"] = IMMUTABLE
+        if isinstance(response, FileResponse):
+            response.headers["Content-Type"] = _content_type(path)
         if Path(path).suffix.lower() not in COMPRESSIBLE_SUFFIXES:
             return response
         response.headers.add_vary_header("Accept-Encoding")
@@ -82,6 +86,11 @@ class HashedAssets(StaticFiles):
         body = await asyncio.to_thread(_gzip_file, file)
         self._gzipped[file] = (stat.st_mtime_ns, stat.st_size, body)
         return body
+
+
+def _content_type(path: str) -> str:
+    kind = media_type(path)
+    return f"{kind}; charset=utf-8" if kind.startswith("text/") else kind
 
 
 def _encoded_headers(plain: Response, coding: str) -> dict[str, str]:

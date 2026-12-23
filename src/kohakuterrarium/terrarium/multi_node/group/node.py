@@ -17,9 +17,11 @@ PART = "group.part"
 DELIVER = "group.deliver"
 CHANGE = "group.change"
 DRIVES = "group.drives"
+KIN = "group.kin"
 
 _CHANGES = frozenset(
     {
+        "adopt",
         "control",
         "create_channel",
         "delete_channel",
@@ -128,4 +130,16 @@ async def drives(
     }
 
 
-__all__ = ["CHANGE", "DELIVER", "DRIVES", "PART", "RemoteSender"]
+@node_op(KIN)
+async def kin(service: LocalTerrariumService, *, kin: dict[str, Any]) -> None:
+    """Take in which creatures here have a creator or children on other machines."""
+    engine = service.engine
+    before = getattr(engine, "_kin_elsewhere", {})
+    engine._kin_elsewhere = kin
+    for creature_id in {*before, *kin}:
+        creature = engine._creatures.get(creature_id)
+        if creature is not None and before.get(creature_id) != kin.get(creature_id):
+            engine._emit_parent_link(creature, "elsewhere")
+
+
+__all__ = ["CHANGE", "DELIVER", "DRIVES", "KIN", "PART", "RemoteSender"]

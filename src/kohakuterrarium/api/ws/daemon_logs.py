@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.logging import get_logger
 
@@ -176,7 +177,7 @@ async def ws_daemon_logs(ws: WebSocket) -> None:
     except Exception as e:  # pragma: no cover - defensive
         logger.exception("daemon-logs WS crashed")
         try:
-            await ws.send_text(json.dumps({"status": "error", "reason": str(e)}))
+            await ws.send_text(json.dumps({"status": "error", "reason": error_text(e)}))
         except Exception:
             pass
     finally:

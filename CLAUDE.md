@@ -251,6 +251,9 @@ not which exist:
   further generation `spawn.ratio` (default 0.5) times as many: 16, 8, 4, 2, 1, 0;
   at 0 there is no `group_add_node`. A privileged creature has no limit;
   `spawn.limit` sets the number of one creature.
+- `group_add_node` with `machine` starts the child on a connected worker, never on the
+  host for a creature of a worker (`terrarium/tools/spawn_elsewhere.py`). The host checks
+  the rules and counts the creatures of all machines (`terrarium/multi_node/group/spawns.py`).
 - A channel has a creator and may be closed. A removed creature's children and
   channels go to its creator.
 
@@ -572,7 +575,8 @@ src/kohakuterrarium/
 │   │                         #   may do what), spawn, lifecycle, channel, send, status,
 │   │                         #   wire + base, deliver, common, hooks, context
 │   ├── multi_node/           # Multi-node service: service, cluster fold, routing,
-│   │                         #   replication, channels, runtime_options (lab-host mode)
+│   │                         #   replication, channels, runtime_options (lab-host mode); group/ = the group tools
+│   │                         #   across machines
 │   ├── service/              # TerrariumService: runtime abstraction Studio depends on
 │   │                         #   (service, remote via Lab APP calls, dto, wire, history,
 │   │                         #   subagent, local_command, command_inventory)

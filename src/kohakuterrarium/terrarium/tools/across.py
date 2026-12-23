@@ -8,6 +8,7 @@ from kohakuterrarium.terrarium.graph.part import graph_part
 from kohakuterrarium.terrarium.tools.context import GroupContext, machine_links
 
 HOST_MACHINE = "_host"
+HOST_SILENT = "The host cannot be asked now, so no creature was started."
 HELD_NOTE = (
     "The machine is away or cannot be reached. The message waits until it is back; "
     "you are told if the receiver is gone by then."
@@ -71,6 +72,30 @@ class GroupLink(Protocol):
     ) -> DrivesElsewhere | None:
         """Use a Drive tool on the other machines; None when the host cannot be asked."""
 
+    async def machines(self, caller: Any) -> list[str]:
+        """The connected machines ``caller`` may start creatures on."""
+
+    async def reserve(
+        self, caller: Any, name: str, channels: list[str]
+    ) -> dict[str, Any] | None:
+        """Hold a place for a child that starts here: ``ticket`` and ``team_size``.
+
+        ``refused`` says why there is none; None when the host cannot be asked.
+        """
+
+    async def release(self, ticket: str) -> None:
+        """Give a place back once the child runs or was not started."""
+
+    async def send_folder(
+        self, caller: Any, to: str, folder: str, files: dict[str, Any]
+    ) -> str:
+        """Bring the config folder of a child to the machine ``to``; why not, or empty."""
+
+    async def spawn(
+        self, caller: Any, to: str, order: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """Start a child on the machine ``to``; None when the host cannot be asked."""
+
 
 @dataclass(frozen=True)
 class WholeGroup:
@@ -83,11 +108,16 @@ class WholeGroup:
     unseen: dict[str, list[str]]
 
 
+def host_link(gctx: GroupContext) -> GroupLink | None:
+    """The way to the host, for any group of a machine that is connected to one."""
+    return getattr(gctx.engine, "_group_link", None)
+
+
 def link_of(gctx: GroupContext) -> GroupLink | None:
     """The way to the host, for a group that has a part on another machine."""
     if not machine_links(gctx.engine, gctx.graph.graph_id):
         return None
-    return getattr(gctx.engine, "_group_link", None)
+    return host_link(gctx)
 
 
 async def whole_group(gctx: GroupContext) -> WholeGroup:
@@ -118,8 +148,10 @@ def _marked(part: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "DrivesElsewhere",
     "GroupLink",
+    "HOST_SILENT",
     "SentDirect",
     "WholeGroup",
+    "host_link",
     "link_of",
     "whole_group",
 ]
