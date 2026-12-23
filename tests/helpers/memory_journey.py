@@ -6,9 +6,9 @@ from typing import Any
 
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.notes.model import USER
-from kohakuterrarium.core.notes.render import AFTER_SUMMARY, END, PLAIN
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.model import USER
+from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END, PLAIN
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.resume.branch import replayed_messages_for
@@ -144,7 +144,7 @@ async def _exercise_slips(
     assert "WHILE" not in request and "NOTE-ONE" in request
 
 
-async def exercise_notes(root: Path, tool_format: str) -> None:
+async def exercise_memory(root: Path, tool_format: str) -> None:
     """Drive one creature that lists no tools through the life of its notes."""
     call = _native if tool_format == "native" else _bracket
     folder = root / tool_format
@@ -180,7 +180,7 @@ async def exercise_notes(root: Path, tool_format: str) -> None:
         noted = [
             event["text"]
             for event in agent.session_store.get_events("keeper")
-            if event["type"] == "note_changed"
+            if event["type"] == "memory_changed"
         ]
         assert noted == ["NOTE-ONE\nkey sk-a...[masked]", "NOTE-TWO"]
 

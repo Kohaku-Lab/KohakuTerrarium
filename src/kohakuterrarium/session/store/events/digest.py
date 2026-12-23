@@ -19,7 +19,7 @@ CALL_TYPES = ("tool_call", "subagent_call")
 RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
 COMPACT_TYPES = ("compact_replace", "compact_complete")
 PEARL_TYPE = "pearl_version"
-NOTE_TYPES = ("note_changed", "note_seen")
+MEMORY_TYPES = ("memory_changed", "memory_seen")
 APP_RENDERER = "kt.app"
 
 
@@ -111,7 +111,7 @@ class EventDigest(LineageTree):
         kind = event.get("type")
         if kind in COMPACT_TYPES:
             self.compacts.append([seq, eid if type(eid) is int else 0])
-        if kind in NOTE_TYPES:
+        if kind in MEMORY_TYPES:
             self.notes.append([seq])
         self._fold_pearl(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
@@ -168,7 +168,7 @@ class EventDigest(LineageTree):
         states = {seq for seq in self.apps.values() if seq}
         return sorted({seq for seq, _ in self.pearls} | states)
 
-    def note_seqs(self) -> list[int]:
+    def memory_seqs(self) -> list[int]:
         """Sequences of every event the notes are read from, ascending."""
         return [seq for (seq,) in self.notes]
 

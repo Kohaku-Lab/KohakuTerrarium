@@ -33,7 +33,7 @@ from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
     SingleFlightLease,
 )
-from kohakuterrarium.core.notes.compaction import (
+from kohakuterrarium.core.memory.compaction import (
     NOTES_CHARS,
     notes_reserve,
     with_notes,

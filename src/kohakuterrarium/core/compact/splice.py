@@ -12,7 +12,7 @@ from operator import is_
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import estimate_message_tokens
-from kohakuterrarium.core.notes.compaction import NOTES_CHARS
+from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.llm.message import create_message
 
 _COPY_SLICE = 256  # messages copied before the event loop gets its turn

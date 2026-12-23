@@ -1,14 +1,14 @@
-"""Unit tests for :mod:`kohakuterrarium.core.notes.slips`."""
+"""Unit tests for :mod:`kohakuterrarium.core.memory.slips`."""
 
 import pytest
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.notes.model import CREATURE, USER, subagent_author
-from kohakuterrarium.core.notes.render import PLAIN
-from kohakuterrarium.core.notes.slips import REMINDER
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
+from kohakuterrarium.core.memory.render import PLAIN
+from kohakuterrarium.core.memory.slips import REMINDER
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 

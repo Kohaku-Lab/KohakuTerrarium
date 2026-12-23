@@ -40,7 +40,7 @@ tools:
     type: builtin
   - name: tree
     type: builtin
-  - name: scratchpad
+  - name: memory
     type: builtin
   - name: send_message
     type: builtin

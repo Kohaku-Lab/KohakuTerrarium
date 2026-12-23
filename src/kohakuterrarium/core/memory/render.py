@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from datetime import datetime
 
 from kohakuterrarium.core.conversation.text_size import text_tokens
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CREATURE,
     EARLIER,
     USER,

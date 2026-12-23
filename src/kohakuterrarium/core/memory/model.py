@@ -11,8 +11,8 @@ from typing import Any
 TOOL_NAME = "memory"
 FORMER_TOOL_NAME = "scratchpad"  # with its own arguments, for old configurations
 
-CHANGED_EVENT = "note_changed"
-SEEN_EVENT = "note_seen"
+CHANGED_EVENT = "memory_changed"
+SEEN_EVENT = "memory_seen"
 
 SESSION = "session"
 

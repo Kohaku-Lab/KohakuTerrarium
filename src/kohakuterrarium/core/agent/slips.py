@@ -5,13 +5,13 @@ from typing import Any
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
-from kohakuterrarium.core.notes.slips import (
+from kohakuterrarium.core.memory.slips import (
     NOTES_SOURCE,
     block_slip,
     note_slips,
     slip_changes,
 )
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Pair, Slip
 
 

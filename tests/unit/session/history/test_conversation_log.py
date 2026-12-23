@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.session.history.conversation_log import (
     conversation_records,
     main_argument,
@@ -184,8 +185,8 @@ def test_slips_and_memory_changes_keep_what_they_are_about():
     log = Log()
     log.ask("hi")
     log.add("slip", slip_id="s", slip_text="you said x", source="p", key="r-0001")
-    log.add("note_changed", note="plan", text="do it", by="creature", action="write")
-    log.add("note_changed", note="plan", text=None, by="user", action="delete")
+    log.add(CHANGED_EVENT, note="plan", text="do it", by="creature", action="write")
+    log.add(CHANGED_EVENT, note="plan", text=None, by="user", action="delete")
 
     records = log.read()[1:]
     assert [r.source for r in records] == ["p", "", ""]
