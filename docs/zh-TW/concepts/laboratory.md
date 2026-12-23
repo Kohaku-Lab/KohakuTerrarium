@@ -65,7 +65,7 @@ user-facing UI (web / CLI / TUI / desktop)
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -518,9 +518,10 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   資料夾、計算每個檔案的 SHA、透過 `terrarium.files` 推送、
   atomic rename 到 `recipe://<name>/...`。重新推送透過 hash 檢查
   做冪等，所以已經有 recipe 的 worker 不會重新下載。
-- **`terrarium.pty`**：把 worker 的 shell session 代理到主機側
-  的 WebSocket。前端的 terminal 面板對著遠端生物的工作目錄可以
-  完全不變地運作。
+- **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在
+  的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、
+  檔案監看，以及外掛、工具和觸發器的頁面。節點斷線時，其生物的
+  WebSocket 以代碼 1012 關閉，它為主機執行的 shell 也隨之結束。
 - 路徑形式的 `add_creature("./my-creature/")` 在 worker 檔案系統
   看不到該路徑時會被拒絕。請先用 `studio.deploy` 推送 bundle，
   然後用 worker 側的 `recipe://` 路徑生成。

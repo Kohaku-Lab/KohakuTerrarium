@@ -66,7 +66,7 @@ One process, no network, no Lab module imported. This is what
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -558,9 +558,12 @@ Two invariants carry over from the rest of the Lab design:
   atomic rename into `recipe://<name>/...`. Re-pushes are
   idempotent via the hash check, so a worker that already has a
   recipe doesn't redownload it.
-- **`terrarium.pty`**: proxy a worker shell session to a host-side
-  WebSocket. Frontend's terminal panel works against a remote
-  creature's working directory unchanged.
+- **`terrarium.node`**: node operations. Studio asks them by name and
+  they run on the node that hosts the creature, with the same code for
+  the local engine and for a worker: chat, terminal, file watching, and
+  the pages of plugins, tools and triggers. When a node is lost, the
+  WebSockets of its creatures close with code 1012 and the shells it ran
+  for the host end.
 - Path-form `add_creature("./my-creature/")` is REJECTED if the
   worker's filesystem can't see the path. Use `studio.deploy` to
   push the bundle first, then spawn with the worker-side
