@@ -1,13 +1,13 @@
 <template>
   <!-- The parts every kt.ui chart has: title, unit, legend, the drawing and its table of values. -->
   <figure class="ktui-chart" data-test="ktui-chart" :data-kind="kind">
-    <div class="ktui-chart-head">
-      <figcaption>
+    <figcaption class="ktui-chart-head">
+      <div class="ktui-chart-names">
         <span v-if="title" class="ktui-section-title">{{ title }}</span>
         <span v-if="note && !empty" class="ktui-chart-note">{{ note }}</span>
-      </figcaption>
+      </div>
       <button v-if="!empty" type="button" class="ktui-chart-switch" :aria-pressed="asTable" :title="t('chat.chart.table')" :aria-label="t('chat.chart.table')" data-test="ktui-chart-switch" @click="asTable = !asTable"><span :class="asTable ? 'i-carbon-chart-bar' : 'i-carbon-table'" /></button>
-    </div>
+    </figcaption>
     <div v-if="empty" class="ktui-chart-empty" data-test="ktui-chart-empty">{{ t("chat.chart.empty") }}</div>
     <div v-else-if="asTable" class="ktui-chart-table" tabindex="0">
       <table class="ktui-table">

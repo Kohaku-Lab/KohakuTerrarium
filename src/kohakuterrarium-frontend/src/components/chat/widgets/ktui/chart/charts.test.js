@@ -82,6 +82,15 @@ describe("kt.ui charts", () => {
     expect(new Set(ys).size).toBe(3)
   })
 
+  it("keeps the first number of the axis inside where long names stand above their bars", async () => {
+    const labels = ["Reading the whole source tree", "Writing the first draft"]
+    const w = await atWidth(234)({ kind: "bar", labels, series: [{ data: [30, 20] }] })
+    expect(w.find('[data-test="ktui-chart-place"]').attributes("x")).toBe("0")
+    const zero = w.find('[data-test="ktui-chart-value-tick"]')
+    expect(zero.text()).toBe("0")
+    expect(Number(zero.attributes("x"))).toBeGreaterThan(3)
+  })
+
   it("shows only the names that fit of a long row", async () => {
     const many = Array.from({ length: 200 }, (_, i) => i)
     const w = await atWidth(340)({

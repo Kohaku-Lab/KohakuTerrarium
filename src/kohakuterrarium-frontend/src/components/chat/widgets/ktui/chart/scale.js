@@ -95,7 +95,7 @@ export function valueFormat(unit, locale) {
 function charWidth(char) {
   if (char.codePointAt(0) > 0x2e7f) return 1
   if (/[.,:;'|!ijlt ]/.test(char)) return 0.34
-  return /[0-9A-Z%$€£¥mw]/.test(char) ? 0.68 : 0.58
+  return /[0-9A-Z%$€£¥mw]/.test(char) ? 0.68 : 0.63
 }
 
 /** About how wide `text` is at `size` pixels; CJK characters are square. */

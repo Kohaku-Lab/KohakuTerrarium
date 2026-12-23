@@ -11,10 +11,10 @@
 <script setup>
 import { useReload } from "@/components/chrome/update/useReload"
 import { pageIsOld } from "@/utils/pageVersion/pageVersion"
-import { useI18n } from "@/utils/i18n"
+import { useSharedT } from "@/utils/i18n/sharedT"
 
 defineOptions({ inheritAttrs: false })
 
-const { t } = useI18n()
+const t = useSharedT()
 const { losing, reload, stay } = useReload()
 </script>

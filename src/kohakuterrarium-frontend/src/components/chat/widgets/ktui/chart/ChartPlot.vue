@@ -183,7 +183,8 @@ const valueTicks = computed(() =>
   scale.value.ticks.map((v) => {
     const at = Math.round(along(v)) + 0.5
     const text = axisText.value(v)
-    if (flat.value) return { v, text, line: `M${at},0V${fullHeight.value - FOOT}`, x: at, y: fullHeight.value - 6, anchor: "middle" }
+    const x = Math.max(textWidth(text, FONT) / 2, at)
+    if (flat.value) return { v, text, line: `M${at},0V${fullHeight.value - FOOT}`, x, y: fullHeight.value - 6, anchor: "middle" }
     return { v, text, line: `M${left.value},${at}H${right.value}`, x: left.value - EDGE, y: at + 4, anchor: "end" }
   }),
 )
