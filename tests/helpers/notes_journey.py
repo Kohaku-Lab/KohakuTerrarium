@@ -4,13 +4,17 @@ import json
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.notes.model import CREATURE, USER
-from kohakuterrarium.core.notes.render import AFTER_SUMMARY, END
+from kohakuterrarium.builtins.user_commands.clear import ClearCommand
+from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.notes.model import USER
+from kohakuterrarium.core.notes.render import AFTER_SUMMARY, END, PLAIN
 from kohakuterrarium.core.notes.store import notes_of
 from kohakuterrarium.llm.base import NativeToolCall
+from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.resume.branch import replayed_messages_for
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 SUMMARY = "SUMMARY-FROM-SCRIPT"
 KEY = "sk-" + "a1B2" * 8
@@ -21,10 +25,14 @@ class NativeNotesLLM(ScriptedLLM):
 
     provider_name = "scripted"
     last_tool_calls = ()
+    during = None
 
     async def chat(self, messages, **kwargs):
         text = "".join([part async for part in super().chat(messages, **kwargs)])
         self.last_tool_calls = []
+        if self.during is not None:
+            self.during()
+            self.during = None
         if text.startswith("CALL "):
             self.last_tool_calls = [
                 NativeToolCall(
@@ -66,6 +74,76 @@ async def _compact(agent: Any, summaries: ScriptedLLM) -> str:
     return summary
 
 
+def _rebuilt(agent: Any) -> Conversation:
+    """The conversation as the event log alone gives it."""
+    conversation = Conversation()
+    for message in replayed_messages_for(agent.session_store, "keeper"):
+        conversation.append(**message)
+    return conversation
+
+
+def _say(llm: ScriptedLLM, *answers: str) -> None:
+    """Let the model answer with ``answers`` from its next call on."""
+    done = [ScriptEntry("ok")] * llm.call_count
+    llm.script = [*done, *map(ScriptEntry, answers)]
+
+
+async def _exercise_slips(
+    agent: Any, creature: Any, llm: ScriptedLLM, call: Any
+) -> None:
+    """The user changes notes between turns, during a turn, and after a clear."""
+    notes = notes_of(agent)
+    said = "The user changed your notes"
+
+    def placed() -> list[dict]:
+        events = agent.session_store.get_events("keeper")
+        return [event for event in events if event["type"] == "slip"]
+
+    # Before the next message, once, and in every later request at that place.
+    change = notes.write("wish", "LONGER", USER)
+    earlier = len(placed())
+    _say(llm, "read", "read anew", "again")
+    await creature.run("turn A", timeout=5)
+    assert str(llm.last_messages[-1]["content"]).startswith(f"[{said}")
+    assert str(llm.last_messages[-1]["content"]).endswith("turn A")
+    first = llm.last_messages
+    # A new answer to the same message: the model reads the same request.
+    await agent.regenerate_last_response()
+    assert llm.last_messages == first and notes.has_seen(change)
+    await creature.run("turn B", timeout=5)
+    assert llm.last_messages[: len(first)] == first
+    assert _request(llm).count("LONGER") == 1
+    changes = [event["meta"]["changes"] for event in placed()[earlier:]]
+    assert changes == [[change.id]] * 2
+    rebuilt = _rebuilt(agent).to_messages(slips=True)
+    assert rebuilt[-4:-1] == llm.last_messages[-3:]
+
+    # While a tool runs: behind its result, and the new branch hears it anew.
+    llm.during = lambda: notes.write("wish", "WHILE", USER)
+    _say(llm, call(action="list"), "seen", "new")
+    await creature.run("turn C", timeout=5)
+    assert "WHILE" in str(llm.last_messages[-1]["content"])
+    assert llm.last_messages[-1]["role"] == "user"
+    assert str(_rebuilt(agent).to_messages(slips=True)).count("WHILE") == 1
+    assert "WHILE" not in str(agent.controller.conversation.snapshot_messages()[-1])
+    await agent.regenerate_last_response()
+    # A text format keeps the tool results of the answer it replaces.
+    if call is _native:
+        assert str(llm.last_messages[-1]["content"]).endswith("turn C")
+    assert _request(llm).count("WHILE") == 1
+
+    # After a clear the notes come back whole, a deleted one does not.
+    notes.write("late", "AFTER-CLEAR", USER)
+    notes.delete("wish", USER)
+    clear = ClearCommand()
+    await clear.execute("--force", UserCommandContext(agent=agent))
+    _say(llm, "fresh")
+    await creature.run("turn D", timeout=5)
+    request = _request(llm)
+    assert request.count(PLAIN) == 1 and request.count("AFTER-CLEAR") == 1
+    assert "WHILE" not in request and "NOTE-ONE" in request
+
+
 async def exercise_notes(root: Path, tool_format: str) -> None:
     """Drive one creature that lists no tools through the life of its notes."""
     call = _native if tool_format == "native" else _bracket
@@ -88,8 +166,6 @@ async def exercise_notes(root: Path, tool_format: str) -> None:
             call(action="write", name="plan", content="NOTE-TWO"),
             "saved",
         ]
-        + ["ok"] * 5
-        + [call(action="write", name="wish", content="MINE"), "seen"]
         + ["ok"] * 20
     )
     summaries = ScriptedLLM([SUMMARY] * 10)
@@ -129,7 +205,7 @@ async def exercise_notes(root: Path, tool_format: str) -> None:
         assert _texts(agent)["plan"].startswith("NOTE-ONE")
         request = _request(llm)
         assert "NOTE-TWO" not in request and "NOTE-ONE" in request
-        assert (SUMMARY in request) == native == ("SHORT" in request)
+        assert (SUMMARY in request) == native and "SHORT" in request
         await agent.select_branch(5, 1)
         assert _texts(agent)["plan"] == "NOTE-TWO"
         await agent.select_branch(5, 2)
@@ -144,14 +220,7 @@ async def exercise_notes(root: Path, tool_format: str) -> None:
         assert AFTER_SUMMARY not in asked and (SUMMARY in asked) == native
         assert summary.count(AFTER_SUMMARY) == 1 and summary.count("NOTE-ONE") == 1
 
-        # The creature does not write over a change of the user it has not seen.
-        note = notes_of(agent).write("wish", "LONGER", USER)
-        while "MINE" not in _request(llm):
-            await creature.run("write it", timeout=5)
-        assert _texts(agent)["wish"] == "LONGER"
-        assert "LONGER" in _request(llm)
-        assert notes_of(agent).has_seen(note)
-        assert notes_of(agent).write("wish", "MINE", CREATURE)
+        await _exercise_slips(agent, creature, llm, call)
         kept = _texts(agent)
         path = Path(agent.session_store.path)
 
@@ -160,7 +229,9 @@ async def exercise_notes(root: Path, tool_format: str) -> None:
         assert _texts(restored.agent) == kept
         assert (await restored.run("and now?", timeout=5)).ok
         request = _request(restored.agent.llm)
-        assert AFTER_SUMMARY in request and "NOTE-TWO" not in request
+        assert AFTER_SUMMARY not in request and request.count(PLAIN) == 1
+        assert request.count("AFTER-CLEAR") == 1 and "WHILE" not in request
+        await _compact(restored.agent, ScriptedLLM([SUMMARY] * 5))
         # The notes behind a restored summary are recognized as such.
         await restored.run("and then?", timeout=5)
         again = ScriptedLLM([SUMMARY] * 5)

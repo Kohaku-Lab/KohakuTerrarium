@@ -8,9 +8,11 @@ from kohakuterrarium.core.compact.branch import (
     CompactRule,
     compact_rule_from_event,
 )
+from kohakuterrarium.core.conversation.slips import replay_slip
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.notes.compaction import NOTES_CHARS
 from kohakuterrarium.core.notes.model import CHANGED_EVENT, SEEN_EVENT
+from kohakuterrarium.core.slips.model import SLIP_EVENT, slip_from_info
 from kohakuterrarium.llm.message import coalesce_user_contents
 from kohakuterrarium.session.history.assistant import (
     _coerce_tool_args_to_json,
@@ -707,6 +709,10 @@ def replay_conversation(
                     "tool_result_phase": "final",
                 }
             messages.append(message)
+        elif etype == SLIP_EVENT:
+            if include_metadata:
+                slip = slip_from_info(str(evt.get("slip_text") or ""), evt)
+                replay_slip(messages, slip)
         elif etype == "workspace_moved" and evt.get("notice"):
             message = {"role": "user", "content": evt["notice"]}
             if include_metadata:

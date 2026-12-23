@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.core.agent.observability import init_branch_state, wire_notes
 from kohakuterrarium.core.agent.session import AgentSessionMixin
+from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
 from kohakuterrarium.core.agent.tools.enablement import AgentToolEnablementMixin
 from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
@@ -61,6 +62,7 @@ class Agent(
     AgentMessagesMixin,
     AgentModelMixin,
     AgentCompactMixin,
+    AgentSlipsMixin,
     AgentLifecycleMixin,
     AgentToolGateMixin,
     AgentPluginToolsMixin,
@@ -170,6 +172,7 @@ class Agent(
         attach_session_helpers(self)
 
         init_branch_state(self)
+        self._init_slips_state()
 
         # Environment and session (explicit or auto-created in _init_executor)
         self.environment: "Environment | None" = environment

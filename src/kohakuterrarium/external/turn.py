@@ -9,6 +9,7 @@ turn and cancels the KT jobs the harness is awaiting.
 """
 
 import asyncio
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
@@ -83,6 +84,17 @@ class ExternalTurnMixin:
         inputs = (self._external_input(event) for event in events)
         return [item for item in inputs if item is not None]
 
+    def _with_slips(self, inputs: list[ExternalInput]) -> list[ExternalInput]:
+        """Put what waits for the model in front of the turn's first input."""
+        if not inputs:
+            return inputs
+        slips = [slip.text for slip in self.place_slips()]
+        if not slips:
+            return inputs
+        first = inputs[0]
+        text = "\n\n".join([*slips, first.text] if first.text else slips)
+        return [replace(first, text=text), *inputs[1:]]
+
     def _mirror_user_message(self, controller: Any, events: list[TriggerEvent]) -> None:
         """Keep KT's transcript view (history API, snapshots) in step with the harness."""
         content = format_events_for_context(events)
@@ -107,6 +119,7 @@ class ExternalTurnMixin:
         self._prepare_processing_cycle(primary, controller)
         inputs = self._external_inputs(events)
         self._mirror_user_message(controller, events)
+        inputs = self._with_slips(inputs)
         await self.output_router.emit(
             OutputEvent(
                 type="processing_start",

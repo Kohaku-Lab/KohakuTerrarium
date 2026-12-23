@@ -6,6 +6,7 @@ from typing import Any, Callable, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
+from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
@@ -797,9 +798,10 @@ def prepare_snapshot(
             for event in open_results
         ):
             continue
-        messages.extend(
-            replay(tail, branch_view=selected, include_metadata=True, resumable=True)
+        replayed_tail = replay(
+            tail, branch_view=selected, include_metadata=True, resumable=True
         )
+        messages.extend(join_loose_slips(messages, replayed_tail))
         if before_turn is not None:
             call_ids = {
                 call.get("id")
@@ -843,9 +845,10 @@ def prepare_snapshot(
             for message in record["messages"]
             if message["role"] == "system"
         ]
-        messages.extend(
-            _replay_context(events, selected, cutoff, before_turn, replay, parent_paths)
+        replayed_tail = _replay_context(
+            events, selected, cutoff, before_turn, replay, parent_paths
         )
+        messages.extend(join_loose_slips(messages, replayed_tail))
         return {
             "messages": messages,
             "compact_state": replayed_compact_state(messages),

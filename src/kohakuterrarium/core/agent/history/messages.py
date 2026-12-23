@@ -369,6 +369,7 @@ class AgentMessagesMixin:
                 ppath,
             )
             conv.get_messages()[last_user].metadata["event_id"] = event_id
+        self._carry_slips(conv.get_messages()[last_user])
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)
         )

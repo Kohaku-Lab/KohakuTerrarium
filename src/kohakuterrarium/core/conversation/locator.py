@@ -2,13 +2,15 @@
 
 import json
 
+from kohakuterrarium.core.conversation.slips import LOOSE_KIND
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
+
+_NOT_THE_USERS = ("workspace_moved", LOOSE_KIND)
 
 
 def is_user_turn_message(message: object) -> bool:
-    return getattr(message, "role", None) == "user" and (
-        (getattr(message, "metadata", None) or {}).get("kind") != "workspace_moved"
-    )
+    kind = (getattr(message, "metadata", None) or {}).get("kind")
+    return getattr(message, "role", None) == "user" and kind not in _NOT_THE_USERS
 
 
 def _content_signature(content: object) -> tuple[str, str]:

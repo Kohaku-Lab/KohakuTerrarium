@@ -113,6 +113,10 @@ class Notes:
         """The note ``name`` on the live branch."""
         return self.current().get(name)
 
+    def by_ids(self, ids: Collection[str]) -> list[NoteChange]:
+        """The changes with these ids, on any branch."""
+        return [change for change in self._changes if change.id in ids]
+
     def changes_by(self, author: str) -> list[NoteChange]:
         """Every change ``author`` made, on any branch."""
         return [change for change in self._changes if change.by == author]

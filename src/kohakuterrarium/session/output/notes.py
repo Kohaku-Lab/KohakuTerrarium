@@ -1,4 +1,6 @@
-"""Record changes of notes, and which of them the model has read."""
+"""Record changes of notes, which of them the model has read, and slips."""
+
+from typing import Any
 
 from kohakuterrarium.core.notes.model import (
     CHANGED_EVENT,
@@ -6,6 +8,7 @@ from kohakuterrarium.core.notes.model import (
     NoteChange,
     Pair,
 )
+from kohakuterrarium.core.slips.model import SLIP_EVENT, Slip
 
 
 class SessionNotesMixin:
@@ -22,3 +25,8 @@ class SessionNotesMixin:
         # Filed under no turn: the turn may be long past when this is written.
         data = {"change_ids": ids, "pair": list(pair) if pair else None}
         self._append_event_at(SEEN_EVENT, data, None, None, None)
+
+    def record_slip(self, slip: Slip, turn: Any, branch: Any, path: Any) -> None:
+        """Record a slip at the place where the model reads it."""
+        path = [tuple(pair) for pair in path] if path is not None else None
+        self._append_event_at(SLIP_EVENT, slip.payload(), turn, branch, path)
