@@ -7,13 +7,11 @@ raised ``BrowserError`` into a ``ToolResult``.
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser.access import browser_access
 from kohakuterrarium.browser.actions.parse import is_neutral
 from kohakuterrarium.browser.errors import BrowserError
-from kohakuterrarium.browser.results import wrap_untrusted
-from kohakuterrarium.browser.session.types import BrowserResult
 from kohakuterrarium.builtins.tools.arguments import (
     ArgumentError,
     bool_arg,
@@ -28,8 +26,14 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.scope import Access
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.browser.session.types import BrowserResult
+
+wrap_untrusted = deferred("kohakuterrarium.browser.results:wrap_untrusted")
 
 logger = get_logger(__name__)
 
@@ -168,7 +172,7 @@ class BrowserTool(BaseTool):
         meta = {"tool": self.tool_name, "ok": False, "error": type(exc).__name__}
         return ToolResult(error=text, metadata=session_metadata(meta))
 
-    def to_result(self, result: BrowserResult) -> ToolResult:
+    def to_result(self, result: "BrowserResult") -> ToolResult:
         """A session result as text output; ``is_error`` adds the failure line."""
         meta = {"tool": self.tool_name, "ok": not result.is_error, **result.meta}
         if result.is_error:

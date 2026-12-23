@@ -10,10 +10,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
-from kohakuterrarium.session.search.embedding import create_embedder
-from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
+HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
 
 logger = get_logger(__name__)
 

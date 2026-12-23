@@ -35,6 +35,7 @@ from kohakuterrarium.builtins.ktui.format import (
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
@@ -44,7 +45,6 @@ from kohakuterrarium.builtins.ktui.view_state import (
     VERSION_ACTIONS,
     Job,
     Message,
-    Usage,
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces

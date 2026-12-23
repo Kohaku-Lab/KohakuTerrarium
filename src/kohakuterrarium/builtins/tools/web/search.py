@@ -1,9 +1,8 @@
 """Web search with Codex-subscription, DuckDuckGo, and DeepSeek backends."""
 
+import asyncio
 import time
 from typing import Any
-
-import httpx
 
 from kohakuterrarium.builtins.tools.network import policy_of
 from kohakuterrarium.builtins.tools.web.deepseek import (
@@ -23,12 +22,12 @@ from kohakuterrarium.builtins.tools.web.search_deepseek_response import (
     _raise_for_deepseek_response_status,
 )
 from kohakuterrarium.builtins.tools.web.search_duckduckgo import (
-    DDGS,
     DUCKDUCKGO_HOST,
     _parse_ddg_html as _parse_ddg_html,
     _search_ddg,
     _search_httpx_ddg,
     _unwrap_ddg_redirect as _unwrap_ddg_redirect,
+    ddgs_package,
     duckduckgo_refusal,
 )
 from kohakuterrarium.builtins.tools.web.search_types import (
@@ -48,7 +47,10 @@ from kohakuterrarium.llm.codex.web_search import (
     codex_search_available,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -66,7 +68,8 @@ DEEPSEEK_MODEL_ALIASES = {"deepseek-v4-flash": "deepseek-flash"}
 
 
 def _has_ddg() -> bool:
-    return DDGS is not None
+    """Whether the package can be used; it is imported here (requires blocking)."""
+    return ddgs_package.DDGS is not None
 
 
 class DuckDuckGoSearchBackend:
@@ -75,7 +78,7 @@ class DuckDuckGoSearchBackend:
     async def search(self, query: str, max_results: int, region: str) -> SearchResponse:
         results: list[dict] = []
         ddgs_error: Exception | None = None
-        if _has_ddg():
+        if await asyncio.to_thread(_has_ddg):
             try:
                 results = await _search_ddg(query, max_results, region)
             except Exception as exc:  # noqa: BLE001 - selects the HTTP fallback

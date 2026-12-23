@@ -395,6 +395,9 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # bypass the autouse intent.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+    # ``setenv`` first: what a test starts through the launcher ends with the test.
+    monkeypatch.setenv("KT_LAUNCHER_EXEC", "")
+    monkeypatch.delenv("KT_LAUNCHER_EXEC")
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield

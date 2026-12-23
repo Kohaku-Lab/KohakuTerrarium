@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from kohakuterrarium.api.managers.keeper import Keeper
-from kohakuterrarium.studio.gems.record.folder import gems_folder, saved_gems
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 
 
 class GemKeeper(Keeper):

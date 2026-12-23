@@ -6,10 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, UnidentifiedImageError
-
 from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+PIL = deferred_module("PIL")
+Image = deferred_module("PIL.Image")
 
 logger = get_logger(__name__)
 
@@ -80,7 +82,7 @@ def _format_of(data: bytes) -> str | None:
             found = image.format
             image.load()
         return found
-    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as e:
+    except (PIL.UnidentifiedImageError, OSError, ValueError, SyntaxError) as e:
         logger.debug("Image verification failed", error=str(e))
         return None
 

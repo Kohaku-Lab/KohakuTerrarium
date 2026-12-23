@@ -170,6 +170,7 @@ llm_backends:
     display_name: My transport      # 選填，顯示在設定頁
     description: 設定頁上的一行說明。
     credentials: api_key            # api_key (預設) | external | none
+    subscription: false             # 選填：由固定方案支付（預設：只有 external）
 
 llm_presets:
   - name: my-model

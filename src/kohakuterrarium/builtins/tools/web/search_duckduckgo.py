@@ -6,31 +6,15 @@ import re
 from typing import Any
 from urllib.parse import unquote
 
-import httpx
-
 from kohakuterrarium.builtins.tools.network import (
     HopRefused,
     active_policy,
     refusal,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 
-DDGS: Any = None
-try:
-    from ddgs import DDGS  # type: ignore[no-redef]
-except ImportError:
-    try:
-        from duckduckgo_search import DDGS  # type: ignore[no-redef]
-    except ImportError:
-        pass
-
-# The engines the ``ddgs`` package can ask; the older package has no such list.
-ENGINES: dict[str, Any] = {}
-try:
-    from ddgs.engines import ENGINES as _DDGS_ENGINES
-
-    ENGINES = _DDGS_ENGINES.get("text", {})
-except ImportError:
-    pass
+ddgs_package = deferred_module("kohakuterrarium.builtins.tools.web.ddgs_package")
+httpx = deferred_module("httpx")
 
 DUCKDUCKGO_HOST = "duckduckgo.com"
 
@@ -46,13 +30,13 @@ def _allowed_engines() -> str | None:
         return None
     allowed = [
         name
-        for name, engine in ENGINES.items()
+        for name, engine in ddgs_package.ENGINES.items()
         if name == "duckduckgo" or refusal(engine.search_url) is None
     ]
-    return None if len(allowed) == len(ENGINES) else ",".join(allowed)
+    return None if len(allowed) == len(ddgs_package.ENGINES) else ",".join(allowed)
 
 
-async def _check_search_hop(request: httpx.Request) -> None:
+async def _check_search_hop(request: "httpx.Request") -> None:
     """Judge a request; the pages of DuckDuckGo count as ``duckduckgo.com``."""
     host = request.url.host
     if host == DUCKDUCKGO_HOST or host.endswith(f".{DUCKDUCKGO_HOST}"):
@@ -74,7 +58,7 @@ async def _search_ddg(query: str, max_results: int, region: str) -> list[dict]:
             kwargs["backend"] = engines
         if region:
             kwargs["region"] = region
-        with DDGS() as ddgs:
+        with ddgs_package.DDGS() as ddgs:
             return list(ddgs.text(query, **kwargs))
 
     loop = asyncio.get_running_loop()

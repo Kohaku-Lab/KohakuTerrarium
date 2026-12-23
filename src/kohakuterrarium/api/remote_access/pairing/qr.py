@@ -2,7 +2,9 @@
 
 from typing import Any
 
-import segno
+from kohakuterrarium.utils.deferred import deferred_module
+
+segno = deferred_module("segno")
 
 
 def qr_path(link: str) -> dict[str, Any]:

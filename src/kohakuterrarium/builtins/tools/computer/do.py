@@ -1,27 +1,31 @@
 """``computer_do``: a list of operations on the screen in one call."""
 
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError, text_arg
 from kohakuterrarium.builtins.tools.computer.common import ComputerTool
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.computer.steps.kinds import (
     BUTTONS,
     CONDITION,
     CONDITIONS,
     FIELDS,
+    GO,
     KINDS,
     LANGUAGES,
     NUMBER,
     POINT_LIST,
     REGION,
     STEPS,
+    STOP,
     WHOLE,
 )
-from kohakuterrarium.computer.steps.run import GO, STOP, StepReport
 from kohakuterrarium.modules.tool.base import ToolResult
+
+if TYPE_CHECKING:
+    from kohakuterrarium.computer.session import ComputerSession
+    from kohakuterrarium.computer.steps.run import StepReport
 
 _TYPES: dict[str, dict[str, Any]] = {
     NUMBER: {"type": "number"},
@@ -93,7 +97,7 @@ class ComputerDoTool(ComputerTool):
 
     async def work(
         self,
-        session: ComputerSession,
+        session: "ComputerSession",
         args: dict[str, Any],
         sees: bool,
         on_wait: Callable[[bool], None],
@@ -132,7 +136,7 @@ def _field(name: str) -> dict[str, Any]:
     return field
 
 
-def _told(report: StepReport) -> list[str]:
+def _told(report: "StepReport") -> list[str]:
     steps = "1 step" if report.done == 1 else f"{report.done} steps"
     lines = [f"{steps} done in {report.seconds:.1f} s."]
     if report.stopped:

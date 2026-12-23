@@ -12,6 +12,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     missing_provider,
     unresolved_model,
 )
+from kohakuterrarium.llm.profiles.types import model_identity_for
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -77,6 +78,9 @@ def resolve_subagent_llm(
 
     try:
         sibling = parent_llm.with_model(name)
+        if sibling is not parent_llm:
+            identity = model_identity_for(parent_llm).with_model(name)
+            sibling._model_identity = identity
     except Exception as exc:
         logger.warning(
             "Sub-agent raw model override failed; inheriting parent LLM",

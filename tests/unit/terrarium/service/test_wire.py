@@ -104,6 +104,7 @@ class TestCreatureInfoRoundTrip:
 
     def test_running_usage_crosses_the_wire(self):
         usage = {"prompt": 900, "completion": 100, "cached": 40, "total": 1000}
+        usage |= {"cost_usd": 0.0125, "covered_tokens": 7}
         c = CreatureInfo(
             creature_id="cid",
             name="n",

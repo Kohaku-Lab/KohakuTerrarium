@@ -14,7 +14,6 @@ from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
 )
-from kohakuterrarium.mcp.diagnose import leaf_exceptions
 from kohakuterrarium.mcp.transports import MCPTransportName
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
@@ -23,6 +22,9 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     upsert_server,
 )
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
+from kohakuterrarium.utils.deferred import deferred
+
+leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
 router = APIRouter()
 

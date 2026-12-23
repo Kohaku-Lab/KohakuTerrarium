@@ -12,7 +12,7 @@
       <span v-if="model">{{ model }}</span>
       <span v-if="contextPercent > 0">{{ t("shell.watch.context", { n: contextPercent }) }}</span>
       <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>
-      <span v-if="costLine">{{ t("shell.watch.cost", { n: costLine }) }}</span>
+      <span v-if="tokenCount > 0" :title="costTitle" data-test="watch-cost">{{ costWords.main.text }}</span>
       <span v-if="jobCount > 0" :title="jobTitle">{{ t("shell.watch.jobs", { n: jobCount }) }}</span>
       <span v-if="age">{{ age }}</span>
     </div>
@@ -28,6 +28,8 @@ import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useStatusStore } from "@/features/session/store/status"
+import { costIn } from "@/platform/cost/cost"
+import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -81,10 +83,13 @@ const contextPercent = computed(() => {
   return percentOf(chat.tokenUsage[creatureTab.value]?.lastPrompt || 0, maxContext)
 })
 
-const costLine = computed(() => {
-  const cost = props.instance?.cost ?? 0
-  return cost > 0 ? cost.toFixed(2) : ""
+const wordsOf = useCostWords()
+const costWords = computed(() => {
+  const totals = detail.summary?.totals
+  const cost = totals?.tokens ? costIn(totals, tokenCount.value) : chat.sessionTokenTotals.cost
+  return wordsOf(cost, 4)
 })
+const costTitle = computed(() => costWords.value.notes.map((note) => note.text).join(" · ") || undefined)
 
 const jobCount = computed(() => status.runningJobs.length)
 

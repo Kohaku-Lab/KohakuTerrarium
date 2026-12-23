@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+# What a list of steps does when a new window appears.
+GO, STOP = "go", "stop"
 BUTTONS = ("left", "middle", "right")
 LANGUAGES = ("bash", "python")
 
