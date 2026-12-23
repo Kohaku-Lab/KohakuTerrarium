@@ -3,6 +3,8 @@
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.session.resume.joined import home_of
+
 Row = dict[str, Any]
 Place = tuple[str, str]
 
@@ -54,13 +56,11 @@ def _place_of(row: Row) -> Place:
 
 
 def _home_of(name: str, by_name: dict[str, Row]) -> str:
-    """The session at the end of the merges of ``name``; itself when they form a loop."""
-    seen = [name]
-    while (following := by_name[seen[-1]].get("merged_into")) in by_name:
-        if following in seen:
-            return name
-        seen.append(following)
-    return seen[-1]
+    def following(one: str) -> str | None:
+        after = by_name[one].get("merged_into")
+        return after if after in by_name else None
+
+    return home_of(name, following)
 
 
 __all__ = ["PLACES", "fold", "merged_under", "places_of"]

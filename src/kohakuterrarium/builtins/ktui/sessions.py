@@ -7,6 +7,7 @@ the shell, and the launcher (``terrarium/engine/cli/ktui.py``) resumes it in a n
 
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +18,7 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     same_session,
 )
+from kohakuterrarium.session.resume.joined import listed_files
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -47,13 +49,24 @@ def session_dir() -> Path:
 
 def saved_sessions(limit: int = RECENT) -> list[Entry]:
     """The newest sessions, read from their files: what each is about, who and how far, when.
-    Blocking."""
+    One that was merged into another is found under that one. Blocking."""
     root = session_dir()
     if not root.exists():
         return []
-    files = newest_sessions(root)[:limit]
+    files = newest_sessions(root)
     now = time.time()
-    return [_entry(p, read_entry_from_disk(p), now - p.stat().st_mtime) for p in files]
+    entries = []
+    for path, inside in listed_files(files, files, limit).items():
+        entry = _entry(path, read_entry_from_disk(path), now - path.stat().st_mtime)
+        more = [_words(saved) for p in inside if (saved := read_entry_from_disk(p))]
+        entries.append(replace(entry, words=" ".join((entry.words, *more))))
+    return entries
+
+
+def _words(saved: SessionIndexEntry) -> str:
+    """What a search in the list finds the session by."""
+    said = (saved.title, saved.summary, saved.last_user, saved.preview)
+    return " ".join((*said, saved.last_reply, saved.config_path, saved.pwd))
 
 
 def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry:
@@ -69,7 +82,7 @@ def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry
         about=" · ".join(p for p in (who, turns if about else "nothing said yet") if p),
         kind=_age(seconds),
         action=str(path),
-        words=" ".join((*said, saved.last_reply, saved.config_path, saved.pwd)),
+        words=_words(saved),
     )
 
 
