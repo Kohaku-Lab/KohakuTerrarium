@@ -6,7 +6,10 @@ from functools import partial
 from typing import Any
 
 from kohakuterrarium.terrarium.creature.ops import agent_working_dir
-from kohakuterrarium.utils.gitview import file_diff, list_changes
+from kohakuterrarium.utils.deferred import deferred
+
+file_diff = deferred("kohakuterrarium.utils.gitview:file_diff")
+list_changes = deferred("kohakuterrarium.utils.gitview:list_changes")
 
 # Requests beyond this many wait, so slow repositories cannot use up other pools.
 _POOL = ThreadPoolExecutor(max_workers=3, thread_name_prefix="kt-gitview")

@@ -20,16 +20,23 @@ from kohakuterrarium.errors import (
     SessionError,
     SessionNotFoundError,
 )
-from kohakuterrarium.session.search.embedding import create_embedder, session_embedding
-from kohakuterrarium.session.search.index import HistoryIndex
-from kohakuterrarium.session.search.async_search import live_history_for_store
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import (
     build_index as _build_index,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+create_embedder = deferred("kohakuterrarium.session.search.embedding:create_embedder")
+session_embedding = deferred(
+    "kohakuterrarium.session.search.embedding:session_embedding"
+)
+HistoryIndex = deferred("kohakuterrarium.session.search.index:HistoryIndex")
+live_history_for_store = deferred(
+    "kohakuterrarium.session.search.async_search:live_history_for_store"
+)
 
 logger = get_logger(__name__)
 

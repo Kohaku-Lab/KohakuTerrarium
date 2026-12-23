@@ -7,7 +7,7 @@ because only standalone and lab-host processes own their installation.
 
 import asyncio
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import (
     APIRouter,
@@ -20,30 +20,30 @@ from fastapi import (
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes._local import is_source_development
-from kohakuterrarium.launcher import settings as _launcher_settings
-from kohakuterrarium.launcher.feeds import (
-    FeedError,
-    current_platform_tag,
-    current_py_abi_tag,
-    fetch_manifest,
-    list_available_releases,
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+if TYPE_CHECKING:
+    from kohakuterrarium.launcher.update_runner import UpdateResult
+
+_launcher_settings = deferred_module("kohakuterrarium.launcher.settings")
+feeds = deferred_module("kohakuterrarium.launcher.feeds")
+current_platform_tag = deferred("kohakuterrarium.launcher.feeds:current_platform_tag")
+current_py_abi_tag = deferred("kohakuterrarium.launcher.feeds:current_py_abi_tag")
+fetch_manifest = deferred("kohakuterrarium.launcher.feeds:fetch_manifest")
+list_available_releases = deferred(
+    "kohakuterrarium.launcher.feeds:list_available_releases"
 )
-from kohakuterrarium.launcher.migration import (
-    is_launcher_install,
-    is_legacy_bundle,
+is_launcher_install = deferred("kohakuterrarium.launcher.migration:is_launcher_install")
+is_legacy_bundle = deferred("kohakuterrarium.launcher.migration:is_legacy_bundle")
+describe_runtime = deferred("kohakuterrarium.launcher.runtime_info:describe")
+list_installed_versions = deferred(
+    "kohakuterrarium.launcher.tree_ops:list_installed_versions"
 )
-from kohakuterrarium.launcher.runtime_info import describe as describe_runtime
-from kohakuterrarium.launcher.tree_ops import (
-    list_installed_versions,
-    read_active_pointer,
-)
-from kohakuterrarium.launcher.update_runner import (
-    UpdateResult,
-    probe_only,
-    rollback,
-    run_update,
-)
-from kohakuterrarium.launcher.versions import is_newer
+read_active_pointer = deferred("kohakuterrarium.launcher.tree_ops:read_active_pointer")
+probe_only = deferred("kohakuterrarium.launcher.update_runner:probe_only")
+rollback = deferred("kohakuterrarium.launcher.update_runner:rollback")
+run_update = deferred("kohakuterrarium.launcher.update_runner:run_update")
+is_newer = deferred("kohakuterrarium.launcher.versions:is_newer")
 
 router = APIRouter()
 # The WebSocket uses a separate router to preserve its root-level canonical
@@ -62,7 +62,7 @@ def _wrapper_mode_only(request: Request) -> None:
         )
 
 
-def _result_to_dict(r: UpdateResult) -> dict[str, Any]:
+def _result_to_dict(r: "UpdateResult") -> dict[str, Any]:
     """Convert an update result to the public response schema."""
     return {
         "ok": r.ok,
@@ -143,7 +143,7 @@ async def post_feeds_probe(request: Request) -> dict[str, Any]:
     abi = current_py_abi_tag()
     try:
         manifest = await asyncio.to_thread(fetch_manifest, cfg, force_refresh=True)
-    except FeedError as e:
+    except feeds.FeedError as e:
         raise HTTPException(502, f"feed probe failed: {e}") from e
     releases = list_available_releases(manifest, platform_tag=plat, py_abi_tag=abi)
     latest = releases[0]["version"] if releases else None
