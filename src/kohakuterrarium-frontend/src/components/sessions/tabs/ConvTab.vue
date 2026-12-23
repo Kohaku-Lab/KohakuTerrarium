@@ -1,6 +1,6 @@
 <template>
   <div class="h-full min-h-0">
-    <SessionHistoryViewer :embedded="true" />
+    <SessionHistoryViewer />
   </div>
 </template>
 

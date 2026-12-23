@@ -51,16 +51,16 @@
 
 <script setup>
 import { computed } from "vue"
-import { useRouter } from "vue-router"
 
 import { useSessionDetailStore } from "@/stores/sessionDetail"
+import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 
 defineProps({ displayName: { type: String, default: "" } })
 
 const { t } = useI18n()
-const router = useRouter()
 const detail = useSessionDetailStore()
+const tabs = useTabsStore()
 
 const focus = computed(() => {
   const tree = detail.tree
@@ -90,6 +90,6 @@ const attached = computed(() => {
 
 function goTo(sessionId) {
   if (!sessionId) return
-  router.push(`/sessions/${encodeURIComponent(sessionId)}`)
+  tabs.openTab({ kind: "session-viewer", id: `session:${sessionId}`, name: sessionId })
 }
 </script>

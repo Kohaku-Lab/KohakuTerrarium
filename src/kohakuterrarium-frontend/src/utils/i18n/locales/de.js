@@ -705,9 +705,6 @@ export default {
       ? "1 Fehler – vor dem Speichern beheben"
       : `${count} Fehler – vor dem Speichern beheben`,
 
-  "studio.creature.confirm.unsavedLeave":
-    "Es gibt ungespeicherte Änderungen. Ohne Speichern verlassen?",
-
   "studio.picker.title": "Arbeitsbereich-Ordner wählen",
   "studio.picker.up": "Up",
   "studio.picker.roots": "Startordner",
@@ -743,8 +740,6 @@ export default {
   "studio.module.notFound.title": ({ kind, name }) =>
     `Keine Arbeitsbereichsdatei für ${kind}/${name}.`,
   "studio.module.notFound.hint": "Erstelle es über das Dashboard oder prüfe den Namen.",
-
-  "studio.module.confirm.unsavedLeave": "Es gibt ungespeicherte Änderungen. Diese Seite verlassen?",
 
   "studio.module.preview.title": "Verbraucher-Vorschau",
   "studio.module.preview.hint":

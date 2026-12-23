@@ -44,9 +44,7 @@ const { t } = useI18n()
 
 const kind = computed(() => props.tab.entityKind || "home")
 
-// v2 navigation — every router.push inside the studio pages becomes a
-// macro-shell tab.openTab call. Tab ids are stable so opening the
-// same workspace/creature/module twice activates the existing tab.
+// One page opens another as a tab; the ids are stable, so what is open already comes to the front.
 provide(STUDIO_NAV_INJECT_KEY, {
   openHome() {
     tabs.openTab({

@@ -50,8 +50,7 @@
 </template>
 
 <script setup>
-import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue"
-import { onBeforeRouteLeave, useRoute } from "vue-router"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import KButton from "@/components/studio/common/KButton.vue"
 import EditorFrame from "@/components/studio/frame/EditorFrame.vue"
@@ -65,29 +64,25 @@ import SourceGuard from "@/components/studio/module/SourceGuard.vue"
 import { useStudioModuleStore } from "@/stores/studio/module"
 import { useStudioWorkspaceStore } from "@/stores/studio/workspace"
 import { moduleAPI } from "@/utils/studio/api"
-import { useStudioNav, STUDIO_NAV_INJECT_KEY } from "@/composables/useStudioNav"
+import { useStudioNav } from "@/composables/useStudioNav"
 import { useI18n } from "@/utils/i18n"
 import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 
 const KNOWN_KINDS = new Set(["tools", "subagents", "triggers", "plugins", "inputs", "outputs"])
 
-// Optional embed props — v2's StudioEditorTab passes kind/name directly
-// because route.params is empty when the page mounts as a tab. v1
-// page-routed instances fall back to route.params.
 const props = defineProps({
-  moduleKindProp: { type: String, default: null },
-  moduleNameProp: { type: String, default: null },
+  moduleKindProp: { type: String, required: true },
+  moduleNameProp: { type: String, required: true },
 })
 
 const { t } = useI18n()
-const route = useRoute()
 const studioNav = useStudioNav()
 
 const ws = useStudioWorkspaceStore()
 const mod = useStudioModuleStore()
 
-const kindParam = computed(() => props.moduleKindProp ?? String(route.params.kind || ""))
-const nameParam = computed(() => props.moduleNameProp ?? decodeURIComponent(String(route.params.name || "")))
+const kindParam = computed(() => props.moduleKindProp)
+const nameParam = computed(() => props.moduleNameProp)
 
 // Tab state — the middle column swaps between the editor tab and the
 // skill-doc tab. Mirrors the plan's "system prompt → Edit ⟶" flow.
@@ -154,21 +149,9 @@ const loadError404 = computed(() => {
   return mod.error?.status === 404
 })
 
-// In v2 don't redirect to Home on missing-workspace / unknown-kind —
-// see creature/[name].vue for full reasoning. We just render the
-// "loading" state and let the user navigate via the rail.
-const isEmbed = inject(STUDIO_NAV_INJECT_KEY, null) !== null
-
 onMounted(async () => {
   await ws.hydrate()
-  if (!ws.isOpen) {
-    if (!isEmbed) studioNav.openHome()
-    return
-  }
-  if (!KNOWN_KINDS.has(kindParam.value)) {
-    if (!isEmbed) studioNav.openHome()
-    return
-  }
+  if (!ws.isOpen || !KNOWN_KINDS.has(kindParam.value)) return
   await reload()
   window.addEventListener("keydown", onKeyDown, { capture: true })
   window.addEventListener("beforeunload", onBeforeUnload)
@@ -334,10 +317,4 @@ function onBeforeUnload(e) {
     e.returnValue = ""
   }
 }
-
-onBeforeRouteLeave((to, from, next) => {
-  if (!mod.dirty && !docDirty.value) return next()
-  const ok = window.confirm(t("studio.module.confirm.unsavedLeave"))
-  next(ok)
-})
 </script>

@@ -223,3 +223,25 @@ describe("AttachTab while the session's machine is away", () => {
     w.unmount()
   })
 })
+
+describe("somebody who had chosen the earlier session view", () => {
+  it("gets the session view, and the layouts they saved stay stored", async () => {
+    const saved = {
+      "kt-session-shell": "v1",
+      "kt.presets.user": '{"mine":{"id":"mine"}}',
+      "kt.layout.activePreset": "mine",
+      "kt.attach.sid.preset": "mine",
+    }
+    for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value)
+    const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(w.find("[data-test='shell-v2']").exists()).toBe(true)
+    w.unmount()
+    for (const [key, value] of Object.entries(saved)) {
+      expect(localStorage.getItem(key)).toBe(value)
+      localStorage.removeItem(key)
+    }
+  })
+})

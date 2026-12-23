@@ -1141,9 +1141,6 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count}개의 검증 오류 — 저장하기 전에 수정하세요`,
 
-  "studio.creature.confirm.unsavedLeave":
-    "저장되지 않은 변경 사항이 있습니다. 저장하지 않고 나갈까요?",
-
   "studio.picker.title": "워크스페이스 폴더 선택",
   "studio.picker.up": "상위로",
   "studio.picker.roots": "루트",
@@ -1178,8 +1175,6 @@ export default {
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name}에 해당하는 워크스페이스 파일이 없습니다.`,
   "studio.module.notFound.hint": "대시보드에서 생성하거나 이름이 올바른지 확인하세요.",
-
-  "studio.module.confirm.unsavedLeave": "저장되지 않은 변경 사항이 있습니다. 이 페이지를 나갈까요?",
 
   "studio.module.preview.title": "사용자 측 미리보기",
   "studio.module.preview.hint":

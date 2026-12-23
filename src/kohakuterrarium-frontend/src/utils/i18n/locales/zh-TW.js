@@ -865,8 +865,6 @@ export default {
   "studio.creature.validation.warnings": ({ count }) => `${count} 項設定沒有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 項驗證錯誤,請在儲存前修正`,
 
-  "studio.creature.confirm.unsavedLeave": "有尚未儲存的變更,確定要離開嗎?",
-
   "studio.picker.title": "選擇工作區資料夾",
   "studio.picker.up": "上一層",
   "studio.picker.roots": "根目錄",
@@ -896,8 +894,6 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) => `找不到 ${kind}/${name} 的工作區檔案。`,
   "studio.module.notFound.hint": "可從儀表板建立,或確認名稱是否正確。",
-
-  "studio.module.confirm.unsavedLeave": "尚有未儲存的變更。確定要離開此頁?",
 
   "studio.module.preview.title": "消費端預覽",
   "studio.module.preview.hint": ({ kind }) =>

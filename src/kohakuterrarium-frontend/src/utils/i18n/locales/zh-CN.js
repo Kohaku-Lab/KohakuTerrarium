@@ -897,8 +897,6 @@ export default {
   "studio.creature.validation.warnings": ({ count }) => `${count} 项设置没有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 项验证错误——请在保存前修正`,
 
-  "studio.creature.confirm.unsavedLeave": "有尚未保存的更改。要不保存就离开吗？",
-
   "studio.picker.title": "选择工作区文件夹",
   "studio.picker.up": "上一层",
   "studio.picker.roots": "根目录",
@@ -928,8 +926,6 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) => `找不到 ${kind}/${name} 的工作区文件。`,
   "studio.module.notFound.hint": "可从仪表板创建，或检查名称是否正确。",
-
-  "studio.module.confirm.unsavedLeave": "有尚未保存的更改。要离开此页面吗？",
 
   "studio.module.preview.title": "使用方预览",
   "studio.module.preview.hint": "生物接入此模块时看到的内容。每次保存后更新。",

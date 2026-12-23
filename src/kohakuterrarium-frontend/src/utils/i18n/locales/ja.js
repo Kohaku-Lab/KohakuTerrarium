@@ -1161,8 +1161,6 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count} 件の検証エラー — 保存前に修正してください`,
 
-  "studio.creature.confirm.unsavedLeave": "未保存の変更があります。保存せずに移動しますか？",
-
   "studio.picker.title": "ワークスペースフォルダーを選択",
   "studio.picker.up": "上へ",
   "studio.picker.roots": "ルート",
@@ -1199,8 +1197,6 @@ export default {
   "studio.module.notFound.title": ({ kind, name }) =>
     `${kind}/${name} のワークスペースファイルがありません。`,
   "studio.module.notFound.hint": "ダッシュボードから作成するか、名前を確認してください。",
-
-  "studio.module.confirm.unsavedLeave": "未保存の変更があります。このページを離れますか？",
 
   "studio.module.preview.title": "利用側プレビュー",
   "studio.module.preview.hint":

@@ -895,8 +895,6 @@ export default {
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 
-  "studio.creature.confirm.unsavedLeave": "You have unsaved changes. Leave without saving?",
-
   "studio.picker.title": "Pick workspace folder",
   "studio.picker.up": "Up",
   "studio.picker.roots": "Roots",
@@ -929,8 +927,6 @@ export default {
 
   "studio.module.notFound.title": ({ kind, name }) => `No workspace file for ${kind}/${name}.`,
   "studio.module.notFound.hint": "Create it from the dashboard, or check the name.",
-
-  "studio.module.confirm.unsavedLeave": "You have unsaved changes. Leave this page?",
 
   "studio.module.preview.title": "Consumer preview",
   "studio.module.preview.hint": ({ kind }) =>
