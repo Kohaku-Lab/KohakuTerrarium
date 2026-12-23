@@ -7,7 +7,7 @@
       <span v-if="agent" class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ agent }}</span>
       <span v-if="durationS != null" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.duration", { s: durationS }) }}</span>
       <span v-if="tokenStr" class="font-mono text-warm-500 shrink-0">{{ tokenStr }}</span>
-      <span v-if="costStr" class="text-warm-700 dark:text-warm-300 shrink-0">{{ costStr }}</span>
+      <CostShort v-if="turn.cost_usd != null" class="text-warm-700 dark:text-warm-300 shrink-0" :record="turn" />
       <span v-if="subagentCount" class="px-1 py-0 rounded bg-iolite/10 text-iolite text-[10px] font-mono shrink-0">{{ t("sessionViewer.trace.turn.subagents", { n: subagentCount }) }}</span>
       <span v-if="toolCount" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.toolCalls", { n: toolCount }) }}</span>
       <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
@@ -33,6 +33,7 @@ import TraceEventRow from "@/features/history/viewer/trace/TraceEventRow.vue"
 import { isTraceErrorEvent } from "@/features/history/viewer/trace/traceErrors"
 import { matchesSearch, parseSearchTerms } from "@/features/history/viewer/trace/traceSearch"
 import { disposeEventStreamStore, useEphemeralEventStreamStore } from "@/features/history/store/eventStream"
+import CostShort from "@/platform/cost/CostShort.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -96,11 +97,6 @@ const tokenStr = computed(() => {
   if (!tin && !tout && !cached) return ""
   const shown = { in: formatTokens(tin), out: formatTokens(tout), cached: formatTokens(cached) }
   return t(cached ? "sessionViewer.tokens.inOutCached" : "sessionViewer.tokens.inOut", shown)
-})
-
-const costStr = computed(() => {
-  if (props.turn.cost_usd != null) return `$${Number(props.turn.cost_usd).toFixed(3)}`
-  return ""
 })
 
 const subagentCount = computed(() => (props.turn.subagent_breakdown || []).length)

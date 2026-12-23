@@ -23,7 +23,10 @@
         <Stat :label="t('common.in')" :value="formatTokens(totalIn)" />
         <Stat :label="t('common.completion')" :value="formatTokens(totalOut)" />
         <Stat :label="t('common.cached')" :value="formatTokens(totalCached)" />
-        <Stat :label="t('sessionViewer.cost.total')" :value="costAvailable ? `$${totalCost.toFixed(2)}` : t('sessionViewer.overview.noCost')" />
+        <div class="flex flex-col gap-0.5" data-test="cost-total">
+          <span class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.cost.total") }}</span>
+          <CostAmount class="font-medium" :cost="totalCost" :digits="2" />
+        </div>
       </div>
 
       <!-- Per-turn bar chart -->
@@ -60,7 +63,7 @@
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_in) }}</span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_out) }}</span>
             <span class="text-right font-mono" :class="t2.tokens_cached ? 'text-aquamarine' : 'text-warm-400'">{{ formatTokens(t2.tokens_cached) }}</span>
-            <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ t2.cost_usd != null ? `$${Number(t2.cost_usd).toFixed(3)}` : "—" }}</span>
+            <span class="text-right font-mono text-warm-700 dark:text-warm-300"><CostShort :record="t2" /></span>
             <span class="i-carbon-chevron-right transition-transform shrink-0 justify-self-end" :class="expandedTurns.has(t2.turn_index) ? 'rotate-90 text-iolite' : 'text-warm-400'" />
           </button>
           <!-- Per-agent breakdown when expanded -->
@@ -71,7 +74,7 @@
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
               <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>
-              <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ b.cost_usd != null ? `$${Number(b.cost_usd).toFixed(3)}` : "—" }}</span>
+              <span class="text-right font-mono text-warm-600 dark:text-warm-400"><CostShort :record="b" /></span>
               <span></span>
             </div>
           </div>
@@ -99,6 +102,9 @@ import { useRoute, useRouter } from "vue-router"
 
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
+import { costIn, hasCost, sumCosts } from "@/platform/cost/cost"
+import CostAmount from "@/platform/cost/CostAmount.vue"
+import CostShort from "@/platform/cost/CostShort.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -126,10 +132,11 @@ const useSummary = computed(() => aggregateMode.value && !!summaryTotals.value)
 const totalIn = computed(() => (useSummary.value ? Number(summaryTotals.value.tokens?.prompt) || 0 : turns.value.reduce((s, r) => s + (Number(r.tokens_in) || 0), 0)))
 const totalOut = computed(() => (useSummary.value ? Number(summaryTotals.value.tokens?.completion) || 0 : turns.value.reduce((s, r) => s + (Number(r.tokens_out) || 0), 0)))
 const totalCached = computed(() => (useSummary.value ? Number(summaryTotals.value.tokens?.cached) || 0 : turns.value.reduce((s, r) => s + (Number(r.tokens_cached) || 0), 0)))
-const totalCost = computed(() => (useSummary.value && summaryTotals.value.cost_usd != null ? Number(summaryTotals.value.cost_usd) || 0 : turns.value.reduce((s, r) => s + (Number(r.cost_usd) || 0), 0)))
+const costOf = (r) => costIn(r, (Number(r.tokens_in) || 0) + (Number(r.tokens_out) || 0))
+const totalCost = computed(() => (useSummary.value && hasCost(summaryTotals.value) ? costIn(summaryTotals.value) : sumCosts(turns.value.map(costOf))))
 // Left rollup-based: it drives the per-turn bar chart's cost-vs-tokens
 // mode, which must match the per-turn rows (not the summary header).
-const costAvailable = computed(() => turns.value.some((r) => r.cost_usd != null))
+const costAvailable = computed(() => turns.value.some((r) => Number(r.cost_usd) > 0))
 
 const maxCost = computed(() => Math.max(...turns.value.map((r) => Number(r.cost_usd) || 0), 1e-9))
 const maxTok = computed(() => Math.max(...turns.value.map((r) => (Number(r.tokens_in) || 0) + (Number(r.tokens_out) || 0)), 1))

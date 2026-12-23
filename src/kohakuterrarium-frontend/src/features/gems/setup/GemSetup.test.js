@@ -24,7 +24,13 @@ vi.mock("@/platform/api/api", () => ({
     listCreatures: async () => [{ name: "swe", path: "@kt-biome/creatures/swe" }],
     getModels: async () => [],
   },
-  settingsAPI: { getDefaultModel: async () => ({ default_model: config.model }) },
+  settingsAPI: {
+    getDefaultModel: async () => ({ default_model: config.model }),
+    getModelPrice: async (model) => ({
+      price: /opus|gpt/.test(model) ? { input: 4, cached: 0.2, cache_write: 5, output: 20 } : null,
+      subscription: model.startsWith("codex/"),
+    }),
+  },
   projectsAPI: { list: async () => ({ projects: [{ path: "/work/site", name: "site" }] }) },
 }))
 
@@ -177,6 +183,13 @@ it("says what each rhythm costs, or how often it wakes when the price is not kno
   await open()
   await step(3)
   expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
+  expect(wrapper.text()).not.toContain("subscription")
+  wrapper.unmount()
+  config.model = "codex/gpt-6-sol"
+  await open()
+  await step(3)
+  expect(part("gem-rhythm-day").text()).toContain("about $4.3 a day")
+  expect(wrapper.text()).toContain("Part of your subscription")
   wrapper.unmount()
   config.model = "local/some-model"
   await open()
