@@ -1,4 +1,4 @@
-"""Manage task and interactive sub-agent lifecycle, jobs, and results."""
+"""Manage sub-agent lifecycle, jobs, and results."""
 
 import asyncio
 from copy import deepcopy
@@ -18,6 +18,7 @@ from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.modules.subagent.base import SubAgent, SubAgentJob, SubAgentResult
 from kohakuterrarium.modules.subagent.config import SubAgentConfig, SubAgentInfo
 from kohakuterrarium.modules.subagent.fork_policy import ForkToolPolicy
+from kohakuterrarium.modules.subagent.live import LiveChildrenMixin
 from kohakuterrarium.modules.subagent.runtime_builders import (
     build_compact_manager,
     build_plugin_manager,
@@ -25,11 +26,6 @@ from kohakuterrarium.modules.subagent.runtime_builders import (
     load_and_wrap_plugins,
     resolve_llm,
 )
-from kohakuterrarium.modules.subagent.interactive.interactive import (
-    InteractiveOutput,
-    InteractiveSubAgent,
-)
-from kohakuterrarium.modules.subagent.interactive.manager import InteractiveManagerMixin
 from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -37,8 +33,8 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
-    """Register, spawn, track, and clean up task and interactive sub-agents."""
+class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
+    """Register, spawn, track, and clean up sub-agents."""
 
     def __init__(
         self,
@@ -83,9 +79,6 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         self._jobs: dict[str, SubAgentJob] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._results: dict[str, SubAgentResult] = {}
-
-        self._interactive: dict[str, InteractiveSubAgent] = {}
-        self._output_callbacks: dict[str, Callable[[InteractiveOutput], None]] = {}
 
     def _resolve_subagent_llm(self, config: SubAgentConfig) -> LLMProvider:
         return resolve_llm(self.llm, config, subagent_models=self._subagent_models)
@@ -574,7 +567,6 @@ class SubAgentManager(SideConversationMixin, InteractiveManagerMixin):
         pending = list(self.request_cancel_all().values())
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
-        await self.stop_all_interactive()
         return len(pending)
 
     async def cancel(self, job_id: str) -> bool:

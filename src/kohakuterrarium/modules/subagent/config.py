@@ -1,9 +1,13 @@
 """Define sub-agent capabilities, prompt loading, limits, and output routing."""
 
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from enum import Enum
 from pathlib import Path
 from typing import Any
+
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class OutputTarget(Enum):
@@ -14,16 +18,28 @@ class OutputTarget(Enum):
 
 
 class ContextUpdateMode(Enum):
-    """How interactive sub-agents handle context updates."""
+    """Accepted as ``context_mode`` so older config modules load; has no effect."""
 
     INTERRUPT_RESTART = "interrupt_restart"
     QUEUE_APPEND = "queue_append"
     FLUSH_REPLACE = "flush_replace"
 
 
+def warn_interactive_ignored(name: str) -> None:
+    """Report that a config asks for ``interactive``, which has no effect."""
+    logger.warning(
+        f"Sub-agent {name!r} sets interactive, which has no effect: it runs as a "
+        "normal sub-agent. Remove interactive and context_mode from its config.",
+        subagent_name=name,
+    )
+
+
 @dataclass
 class SubAgentConfig:
-    """Configure one sub-agent's tools, prompts, limits, plugins, and routing."""
+    """Configure one sub-agent's tools, prompts, limits, plugins, and routing.
+
+    ``interactive`` and ``context_mode`` are accepted and not stored.
+    """
 
     name: str
     description: str = ""
@@ -35,8 +51,8 @@ class SubAgentConfig:
     can_modify: bool = False
     stateless: bool = True
     fork_context: bool = False
-    interactive: bool = False
-    context_mode: ContextUpdateMode = ContextUpdateMode.INTERRUPT_RESTART
+    interactive: InitVar[bool] = False
+    context_mode: InitVar[Any] = None
     output_to: OutputTarget = OutputTarget.CONTROLLER
     output_module: str | None = None
     return_as_context: bool = False
@@ -56,6 +72,10 @@ class SubAgentConfig:
     budget_inherit: bool = True
     budget_allocation: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self, interactive: bool, context_mode: Any) -> None:
+        if interactive:
+            warn_interactive_ignored(self.name)
 
     def load_prompt(self, agent_path: Path | None = None) -> str:
         """Load the prompt with inline override, extras, and optional path context."""
@@ -99,8 +119,6 @@ class SubAgentConfig:
 
         if "output_to" in data and isinstance(data["output_to"], str):
             data["output_to"] = OutputTarget(data["output_to"])
-        if "context_mode" in data and isinstance(data["context_mode"], str):
-            data["context_mode"] = ContextUpdateMode(data["context_mode"])
 
         if "modifying_tools" in data and isinstance(data["modifying_tools"], list):
             data["modifying_tools"] = set(data["modifying_tools"])
@@ -148,7 +166,6 @@ class SubAgentConfig:
     def to_dict(self) -> dict[str, Any]:
         """Return a plain dict representation for tests and tooling."""
         data = dict(self.__dict__)
-        data["context_mode"] = self.context_mode.value
         data["output_to"] = self.output_to.value
         if self.modifying_tools is not None:
             data["modifying_tools"] = sorted(self.modifying_tools)
@@ -162,15 +179,12 @@ class SubAgentInfo:
     name: str
     description: str
     can_modify: bool = False
-    interactive: bool = False
 
     def to_prompt_line(self) -> str:
         """Format for system prompt sub-agent list."""
         suffix = ""
         if self.can_modify:
             suffix = " [can modify files]"
-        if self.interactive:
-            suffix = " [interactive]"
         return f"- {self.name}: {self.description}{suffix}"
 
     @classmethod
@@ -180,5 +194,4 @@ class SubAgentInfo:
             name=config.name,
             description=config.description,
             can_modify=config.can_modify,
-            interactive=config.interactive,
         )

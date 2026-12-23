@@ -37,7 +37,6 @@ class TestListBuiltinSubagentEntries:
         assert sample["source"] == "builtin"
         assert isinstance(sample["tools"], list)
         assert isinstance(sample["can_modify"], bool)
-        assert isinstance(sample["interactive"], bool)
 
 
 # ── list_universal_trigger_entries ──────────────────────────

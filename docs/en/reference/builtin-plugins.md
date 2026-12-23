@@ -354,8 +354,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
   sub-agent ends its run, and its parent reads the reason. `/persistent` pauses
   until the user's next message.
 - **Not covered**: a model that changes the arguments every time (set
-  `max_iterations` for that), interactive sub-agents, which carry no plugins and
-  end at their `max_turns`, and agents whose loop runs in an external program.
+  `max_iterations` for that), and agents whose loop runs in an external program.
 
 ### Example
 

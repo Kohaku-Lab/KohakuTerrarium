@@ -14,7 +14,6 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 @pytest.mark.parametrize(
     "extra",
     [
-        {"interactive": True},
         {"unknown": True},
         {"tools": ["write", "write"]},
     ],
@@ -24,6 +23,21 @@ def test_unsupported_or_ambiguous_configuration_rejected(tmp_path, extra):
     path.write_text(json.dumps({"name": "worker", **extra}), encoding="utf-8")
     with pytest.raises(ValueError):
         SubagentHost(path, tmp_path, JobStore(), DelegationHistory(), llm=ScriptedLLM())
+
+
+def test_interactive_configuration_runs_as_a_normal_subagent(tmp_path, caplog):
+    path = tmp_path / "subagent.json"
+    path.write_text(
+        json.dumps(
+            {"name": "worker", "interactive": True, "context_mode": "queue_append"}
+        ),
+        encoding="utf-8",
+    )
+    host = SubagentHost(
+        path, tmp_path, JobStore(), DelegationHistory(), llm=ScriptedLLM()
+    )
+    assert host.config.name == "worker"
+    assert caplog.text.count("sets interactive, which has no effect") == 1
 
 
 async def test_independent_plugin_and_workspace_without_added_path_boundary(tmp_path):

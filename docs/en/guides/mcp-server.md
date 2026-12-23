@@ -336,7 +336,7 @@ timeout: 600
 plugins: []
 ```
 
-A subagent's `tools` accepts tool names or ordinary tool configuration entries. Custom tools, package tools and plugins are written the same way as in ordinary KT configuration, and relative paths resolve against the definition file's directory. When `llm` is omitted, `model` can select the subagent's model; there is no parent model to inherit from. Interactive subagents are not currently supported. Runtime limits and sandbox policy belong in the target definition and its plugins.
+A subagent's `tools` accepts tool names or ordinary tool configuration entries. Custom tools, package tools and plugins are written the same way as in ordinary KT configuration, and relative paths resolve against the definition file's directory. When `llm` is omitted, `model` can select the subagent's model; there is no parent model to inherit from. Runtime limits and sandbox policy belong in the target definition and its plugins.
 
 If you have not saved the `mcp.yaml` path yet, run `kt mcp-serve setup --config ./mcp.yaml`. Then run `kt mcp-serve stop` and `kt mcp-serve start`, and refresh the client's tool list. Changing the target list requires a server restart; editing a referenced definition affects only newly created delegation instances, not existing ones.
 

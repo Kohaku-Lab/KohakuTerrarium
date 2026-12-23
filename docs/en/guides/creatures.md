@@ -258,7 +258,6 @@ subagents:
     type: custom
     module: ./subagents/specialist.py
     config: SPECIALIST_CONFIG
-    interactive: true                 # stays alive across parent turns
     can_modify: true
     options:
       budget_inherit: true

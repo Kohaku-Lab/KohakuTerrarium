@@ -224,7 +224,7 @@ tools:
 | `description` | str | （无） | 父代理 prompt 里用到的描述。 |
 | `tools` | list[str] | `[]` | 子代理被允许使用的工具。 |
 | `can_modify` | bool | `false` | 子代理能不能做会改东西的操作。 |
-| `interactive` | bool | `false` | 跨回合持续活着、接收 context update。 |
+| `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
 | `options` | dict | `{}` | 子代理专属选项。 |
 
 简写：裸字符串会被视为内置子代理名称：

@@ -822,9 +822,6 @@ export default {
   "studio.moduleOptions.notifyBgComplete": "백그라운드 완료",
   "studio.moduleOptions.notifyBgCompleteLabel":
     "이 도구의 백그라운드 실행이 완료되면 컨트롤러에 알립니다",
-  "studio.moduleOptions.interactive": "인터랙티브",
-  "studio.moduleOptions.interactiveLabel":
-    "컨텍스트 업데이트를 위해 턴 사이에도 하위 에이전트를 유지합니다",
   "studio.moduleOptions.canModify": "파일 수정 가능",
   "studio.moduleOptions.canModifyLabel":
     "이 하위 에이전트가 파일 수정 도구(write / edit)를 사용할 수 있게 허용합니다",
@@ -1048,8 +1045,6 @@ export default {
   "studio.module.form.subagentFlags": "플래그",
   "studio.module.form.stateless":
     "무상태 — 실행할 때마다 새 컨텍스트를 사용합니다(도구 사용 하위 에이전트에 권장)",
-  "studio.module.form.interactive":
-    "인터랙티브 — 컨텍스트 업데이트를 위해 부모 턴 사이에도 유지합니다",
   "studio.module.form.canModify":
     "파일 수정 도구(write / edit)를 허용합니다. 꼭 필요하지 않으면 꺼 두세요.",
   "studio.module.form.subagentTools": "허용된 도구",

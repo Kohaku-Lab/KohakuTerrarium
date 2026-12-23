@@ -331,7 +331,6 @@ Stackable events can be batched when occurring simultaneously.
 - **Sub-agents**: Nested agents with own controller + tools
   - Default: output to parent controller only
   - **Output sub-agent**: `output_to: external` - can stream directly to user
-  - **Interactive sub-agent**: `interactive: true` - stays alive, receives context updates
 - **Skills**: Procedural knowledge ("how to do something")
 - **Tools**: Executable functions with documentation ("how to call, what happens")
 - **First-citizen memory**: Folder with txt/md files, read-write (some can be protected)
@@ -428,8 +427,7 @@ src/kohakuterrarium/
 │   │   ├── base.py           # SubAgent class (conversation loop)
 │   │   ├── result.py         # SubAgentResult, SubAgentJob, framework hints
 │   │   ├── manager.py        # SubAgentManager (spawn, cancel, cleanup)
-│   │   ├── interactive/      # interactive.py = InteractiveSubAgent (long-running),
-│   │   │                     #   manager.py = InteractiveManagerMixin
+│   │   ├── live.py           # LiveChildrenMixin: read / message running sub-agents
 │   │   └── config.py         # SubAgentConfig dataclass
 │   ├── user_command/         # User slash command protocol
 │   └── plugin/               # Plugin protocol: pre/post hooks + callbacks

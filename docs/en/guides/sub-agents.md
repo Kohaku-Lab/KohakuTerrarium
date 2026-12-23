@@ -207,8 +207,8 @@ Use module-backed configs when an application needs shared Python definitions.
 ## The parent's policies
 
 Every sub-agent follows the authorization policies its parent runs: builtin and
-custom ones, context forks and `/btw`, interactive ones, and those that plugins
-or slash commands start. The builtin `sandbox` and `permgate` are such policies.
+custom ones, context forks and `/btw`, and those that plugins or slash commands
+start. The builtin `sandbox` and `permgate` are such policies.
 They are checked live, for each tool call, after the sub-agent's own plugins have
 seen it; the sub-agent's own plugins still apply and can only add limits. Parent
 budgets, context hooks and lifecycle hooks are not shared.

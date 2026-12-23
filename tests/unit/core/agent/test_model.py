@@ -194,7 +194,7 @@ def _build_agent(
     a = _Agent()
     a.llm = types.SimpleNamespace(model="prev", _profile_max_context=llm_max)
     a.controller = types.SimpleNamespace(llm=a.llm)
-    # Sub-agent manager — task + interactive sub-agents resolve their LLM
+    # Sub-agent manager — sub-agents resolve their LLM
     # from its ``llm`` attribute at spawn time.
     a.subagent_manager = types.SimpleNamespace(llm=a.llm)
     if has_compact:
