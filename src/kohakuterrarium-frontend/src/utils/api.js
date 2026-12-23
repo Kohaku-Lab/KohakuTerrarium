@@ -991,7 +991,7 @@ export const sessionAPI = {
     return data
   },
 
-  /** Change how far a creature's team may grow: `generations`, `total`, a number or "unlimited". */
+  /** Change how many creatures may live below one: `limit` for it, `first` and `ratio` for its line. */
   async setSpawnBudget(id, creatureId, limits) {
     const { data } = await api.put(
       `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/spawn`,
@@ -1374,6 +1374,15 @@ export const settingsAPI = {
   },
   async saveSessionSummary(values) {
     const { data } = await api.put("/settings/session-summary", values)
+    return data
+  },
+  /** Spawn limits of the whole KT: `{first, ratio}`; `first` may be "unlimited". */
+  async getSpawn() {
+    const { data } = await api.get("/settings/spawn")
+    return data
+  },
+  async saveSpawn(values) {
+    const { data } = await api.put("/settings/spawn", values)
     return data
   },
   async getKeys(node = "_host") {

@@ -11,9 +11,12 @@
         <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
-      <div class="text-[11px] truncate">
-        <span :class="status.text">{{ t(`graph.status.${c.status}`) }}</span
-        ><span class="text-warm-400"> · {{ c.model || c.configName }}</span>
+      <div class="flex items-center gap-1.5 text-[11px]">
+        <span class="min-w-0 truncate"
+          ><span :class="status.text">{{ t(`graph.status.${c.status}`) }}</span
+          ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
+        >
+        <FullBadge :creature="c" class="ml-auto" />
       </div>
       <div v-if="data.rooms?.length" class="flex items-center gap-1 min-w-0 mt-0.5 text-[10px]" :title="t('graph.flow.roomHint')">
         <span class="i-carbon-chat shrink-0 text-aquamarine-shadow dark:text-aquamarine-light" />
@@ -35,6 +38,7 @@ import { Handle, Position } from "@vue-flow/core"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
+import FullBadge from "@/components/graph/team/FullBadge.vue"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
