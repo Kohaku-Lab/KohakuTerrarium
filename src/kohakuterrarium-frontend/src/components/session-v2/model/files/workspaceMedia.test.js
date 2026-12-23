@@ -9,7 +9,9 @@ import { defineComponent, h, ref } from "vue"
 import InlineUiBlock from "@/components/chat/widgets/ktui/InlineUiBlock.vue"
 import { isFilePath } from "@/components/chat/widgets/ktui/fileSource"
 import UiTree from "@/components/chat/widgets/ktui/UiTree.vue"
+import ToolCallBatch from "@/components/chat/ToolCallBatch.vue"
 import MarkdownRenderer from "@/public/chat/MarkdownRenderer.vue"
+import { MediaImage } from "@/public/chat/MediaPreview"
 import api from "@/utils/api"
 
 import { provideFileMedia } from "./workspaceMedia"
@@ -102,6 +104,36 @@ describe("files in kt.ui blocks", () => {
     wrapper.unmount()
     wrapper = null
     expect(revoked).toEqual(["blob:image/png:0"])
+  })
+
+  it("reads a picture named by file:// on the machine of the conversation", async () => {
+    files["C:/pics/a b.png"] = png()
+    files["C:/pics/far.png"] = { code: "away", detail: "w1 is not connected" }
+    const near = { src: "file:///C:/pics/a%20b.png", alt: "" }
+    const shown = await show(MediaImage, near)
+    expect(wrapper.find("img").attributes("src")).toBe("blob:image/png:0")
+    const seen = { conversation: "g1", speaker: "alice" }
+    expect(calls).toMatchObject([{ route: "/files/raw", path: "C:/pics/a b.png", ...seen }])
+    shown.value = { ...near, src: "file:///C:/pics/far.png" }
+    await flushPromises()
+    expect(wrapper.find("img").exists()).toBe(false)
+    expect(wrapper.text()).toContain("not connected right now")
+  })
+
+  it("names the conversation in the media URLs of tool results", async () => {
+    const parts = [
+      { type: "image_url", image_url: { url: "file:///tmp/a.png" } },
+      { type: "image_url", image_url: { url: "/api/sessions/s/artifacts/b.png" } },
+      { type: "file", file: { mime: "video/mp4", path: "file:///tmp/c.mp4" } },
+    ]
+    const tc = { id: "t", name: "read", kind: "tool", status: "done", args: {}, resultParts: parts }
+    await show(ToolCallBatch, { tools: [tc] })
+    const scoped = (path) => `/api/files/raw?path=${path}&conversation=g1&speaker=alice`
+    expect(wrapper.findAll("img").map((img) => img.attributes("src"))).toEqual([
+      scoped("%2Ftmp%2Fa.png"),
+      "/api/sessions/s/artifacts/b.png",
+    ])
+    expect(wrapper.find("video").attributes("src")).toBe(scoped("%2Ftmp%2Fc.mp4"))
   })
 
   it("asks for nothing when the source is no file, and says so", async () => {

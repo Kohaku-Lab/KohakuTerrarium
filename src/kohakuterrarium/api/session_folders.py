@@ -71,6 +71,14 @@ class SessionFolders:
         """The file of session ``name``."""
         return self.locate(name)[0]
 
+    def exact(self, session_id: str) -> Path | None:
+        """The file of the session with exactly this id."""
+        for folder in self._folders:
+            path = resolve_session_path(session_id, folder, partial=False)
+            if path is not None:
+                return path
+        return None
+
     def folder_of(self, name: str) -> Path:
         """The folder session ``name`` is in; the caller's own when it is unknown."""
         return self.own if len(self._folders) == 1 else self.locate(name)[1]

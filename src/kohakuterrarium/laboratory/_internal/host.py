@@ -31,6 +31,7 @@ from kohakuterrarium.laboratory._internal.app.app import (
 )
 from kohakuterrarium.laboratory._internal.app.expected import Expected
 from kohakuterrarium.laboratory._internal.app.rights import (
+    SENT_AGAIN,
     Ask,
     OpenRequest,
     WorkerRights,
@@ -113,6 +114,10 @@ class ConnectedClient:
     is_private: bool = True
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
+    # Requests to it that are sent again when it is silent, with who asked, and the
+    # task that tells them.
+    sent_again: dict[str, "ConnectedClient"] = field(default_factory=dict)
+    silence_task: asyncio.Task | None = None
 
 
 class HostEngine:
@@ -689,6 +694,8 @@ class HostEngine:
         if client.is_disconnecting:
             return False
         client.is_disconnecting = True
+        if client.silence_task is not None:
+            client.silence_task.cancel()
         # Evict registries first so immediate reconnects can reuse the client ID.
         self._addressing.evict_node(client.client_id)
         self._membership.leave(client.client_id)
@@ -834,12 +841,19 @@ class HostEngine:
         elif for_host:
             self._serve_app(sender, msg)
         else:
-            await self._forward_request(sender, env)
+            again = (msg.namespace, msg.type) in SENT_AGAIN
+            await self._forward_request(sender, env, again)
 
-    async def _forward_request(self, sender: ConnectedClient, env: Envelope) -> None:
-        """Pass a message on, and answer a request that cannot be passed on."""
+    async def _forward_request(
+        self, sender: ConnectedClient, env: Envelope, sent_again: bool
+    ) -> None:
+        """Pass a message on, and answer a request that cannot be passed on.
+
+        One that is ``sent_again`` counts a silent client as not connected.
+        """
         target = self._clients.get(env.to_node)
-        if target is None:
+        silent = sent_again and self.patience_with(env.to_node) <= 0
+        if target is None or silent:
             if env.request_id is not None:
                 await self._answer_unserved(sender, env.request_id, "not_connected")
             return
@@ -847,10 +861,37 @@ class HostEngine:
             sender.forwarded[env.request_id] = target.client_id
             if len(sender.forwarded) > MAX_FORWARDED_REQUESTS:
                 sender.forwarded.pop(next(iter(sender.forwarded)))
+            if sent_again:
+                target.sent_again[env.request_id] = sender
+                if target.silence_task is None:
+                    target.silence_task = asyncio.create_task(
+                        self._tell_silence(target)
+                    )
         try:
             await self._enqueue(target, env)
         except BackpressureError:
             pass
+
+    async def _tell_silence(self, target: ConnectedClient) -> None:
+        """Answer the requests to ``target`` that are sent again once it is silent."""
+        try:
+            while not target.is_disconnecting:
+                target.sent_again = {
+                    request_id: asker
+                    for request_id, asker in target.sent_again.items()
+                    if request_id in asker.forwarded and not asker.is_disconnecting
+                }
+                if not target.sent_again:
+                    break
+                left = self.patience_with(target.client_id)
+                if left > 0:
+                    await asyncio.sleep(left)
+                    continue
+                request_id, asker = target.sent_again.popitem()
+                if asker.forwarded.pop(request_id, None) is not None:
+                    await self._answer_unserved(asker, request_id, "not_connected")
+        finally:
+            target.silence_task = None
 
     async def _forward_reply(self, sender: ConnectedClient, env: Envelope) -> None:
         """Pass a reply on to the client whose request was passed on to ``sender``."""
@@ -863,6 +904,7 @@ class HostEngine:
             )
             return
         del asker.forwarded[env.in_reply_to]
+        sender.sent_again.pop(env.in_reply_to, None)
         try:
             await self._enqueue(asker, env)
         except BackpressureError:

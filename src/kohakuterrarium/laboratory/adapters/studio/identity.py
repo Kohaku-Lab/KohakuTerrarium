@@ -76,12 +76,10 @@ class StudioIdentityAdapter:
             logger.exception("studio.identity handler failed: %s", msg.type)
             return {"error": {"kind": "identity", "message": str(e)}}
 
-    def _check_lent(
-        self, msg: AppMessage, provider: Any, *, renewable: bool = False
-    ) -> None:
+    def _check_lent(self, msg: AppMessage, provider: Any) -> None:
         """Raise when a worker asks for a login its creatures do not use."""
         if msg.sender_node != HOST_NODE_ID and isinstance(provider, str):
-            self._lending.check(msg.sender_node, provider, renewable=renewable)
+            self._lending.check(msg.sender_node, provider)
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:
@@ -97,7 +95,7 @@ class StudioIdentityAdapter:
             case "list_mcp_servers":
                 return {"servers": load_servers()}
             case "get_codex_token":
-                self._check_lent(msg, CODEX, renewable=True)
+                self._check_lent(msg, CODEX)
                 return await self._op_get_codex_token()
             case "list_keys":
                 return {"providers": list_keys_payload()}

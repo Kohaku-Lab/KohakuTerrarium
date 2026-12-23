@@ -288,6 +288,11 @@ class MultiNodeTerrariumService(
         """Connected workers that did not answer the last creature list, and why."""
         return dict(self._unanswered)
 
+    def place_away(self, session_id: str, name: str) -> tuple[str, str] | None:
+        """Graph and worker of a creature of the session whose worker is away."""
+        team = self._record.team_of(self, session_id)
+        return self._record.place_away(name, team)
+
     def service_for(self, node_id: str) -> TerrariumService:
         """Resolve a connected worker's service.
 

@@ -180,10 +180,13 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert text["content"] == "remember"
     found = await ask("files.creature_find", **where, limit=None)
     assert Path(found["path"]) == root / "work" / "notes.txt"
-    part = await ask("files.creature_part", **where, offset=2, limit=None)
+    part = await ask("files.creature_part", **where, offset=2, size=9000, limit=None)
     assert part["data"] == b"member"
     outside = {**where, "path": "../alice/config.yaml"}
     await ask("files.creature_text", **outside)
+
+    absent = {"session_id": sid, "name": "absent.png", "offset": 0, "size": 9000}
+    await ask("files.session_part", **absent)
 
     # The files of its machine.
     closed = {"private_closed": True}
@@ -191,7 +194,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.mkdir", path=folder, **closed)
     await ask("files.write", path=note, content="hello", **closed)
     await ask("files.read", path=note, **closed)
-    await ask("files.part", path=note, offset=1, **closed)
+    await ask("files.part", path=note, offset=1, size=9000, **closed)
     await ask("files.rename", old_path=note, new_path=note + "2", **closed)
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]

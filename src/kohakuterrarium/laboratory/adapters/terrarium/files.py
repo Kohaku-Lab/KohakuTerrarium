@@ -53,6 +53,7 @@ class _StreamingWrite:
         "expected_size",
         "expected_sha",
         "expect_hash",
+        "modified",
         "hasher",
         "received",
         "next_seq",
@@ -67,6 +68,7 @@ class _StreamingWrite:
         expected_size: int,
         expected_sha: str | None,
         expect_hash: str | None,
+        modified: int | None = None,
     ) -> None:
         self.scope = scope
         self.rel = rel
@@ -75,6 +77,8 @@ class _StreamingWrite:
         self.expected_size = expected_size
         self.expected_sha = expected_sha
         self.expect_hash = expect_hash
+        # The time in nanoseconds the file gets, None for the time it was written.
+        self.modified = modified
         self.hasher = hashlib.sha256()
         self.received = 0
         self.next_seq = 0
@@ -283,6 +287,7 @@ class TerrariumFilesAdapter:
             total_size,
             body.get("sha256"),
             body.get("expect_hash"),
+            body.get("modified"),
         )
         return {"transfer_id": transfer_id, "chunk_size": STREAM_CHUNK_BYTES}
 
@@ -344,6 +349,9 @@ class TerrariumFilesAdapter:
         except ScopeError:
             await self._discard_transfer(transfer_id)
             raise
+        if transfer.modified is not None:
+            times = (transfer.modified, transfer.modified)
+            await asyncio.to_thread(os.utime, transfer.staging, ns=times)
         if await self._commit_is_idempotent(transfer, actual_sha):
             await self._cleanup_after_commit(transfer_id, transfer.staging)
             return {"written": transfer.received, "sha256": actual_sha}

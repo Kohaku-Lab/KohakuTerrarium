@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.attach import files as routes
 from kohakuterrarium.errors import KTError
+from kohakuterrarium.laboratory.delivery import pace
 from kohakuterrarium.studio.attach.workspace import source as source_mod
 from kohakuterrarium.studio.attach.workspace import machine, scoped
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -37,9 +38,10 @@ def folders(tmp_path, monkeypatch):
     for name in ("work", "other", "config"):
         (tmp_path / name).mkdir()
     (tmp_path / "config" / "keys.json").write_text("SECRET", encoding="utf-8")
-    monkeypatch.setattr(source_mod, "PART_BYTES", 1000)
-    monkeypatch.setattr(machine, "PART_BYTES", 1000)
-    monkeypatch.setattr(machine, "_AHEAD_BYTES", 3000)
+    monkeypatch.setattr(source_mod, "_HEAD_BYTES", 1000)
+    monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
+    monkeypatch.setattr(pace, "_AT_FIRST", 3000)
+    monkeypatch.setattr(pace, "_MOST_ON_THE_WAY", 3000)
     return SimpleNamespace(
         work=tmp_path / "work", other=tmp_path / "other", config=tmp_path / "config"
     )
@@ -67,6 +69,16 @@ class _Files:
         )
 
 
+class _OnlyWorkers:
+    def __init__(self, service):
+        self.list_creatures = service.list_creatures
+        self.node_call = service.node_call
+        self.node_stream = service.node_stream
+
+    def connected_nodes(self):
+        return [WORKER]
+
+
 def _app(service, paths) -> FastAPI:
     app = FastAPI()
     app.include_router(routes.router, prefix="/files")
@@ -91,12 +103,7 @@ async def files(request, folders, caller):
         service = linked.service
         if way == "linked":
             # A server that runs no creatures itself, as with connected machines.
-            service = SimpleNamespace(
-                connected_nodes=lambda: [WORKER],
-                list_creatures=service.list_creatures,
-                node_call=service.node_call,
-                node_stream=service.node_stream,
-            )
+            service = _OnlyWorkers(service)
         transport = httpx.ASGITransport(app=_app(service, caller))
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as http:
             yield _Files(http, linked.node, linked)
@@ -371,8 +378,97 @@ async def test_a_file_that_changes_on_the_way_is_not_mixed(files, folders):
     source = await machine.NodeFiles(
         files.linked.service, WORKER, private_closed=False
     ).open(str(target))
-    assert await anext(source.parts) == b"a" * 1000
+    parts = source.read(0, source.size)
+    assert await anext(parts) == b"a" * 1000
     target.write_bytes(b"b" * 2500)
     os.utime(target, ns=(1, 1))
     with pytest.raises(KTError, match="changed"):
-        await anext(source.parts)
+        await anext(parts)
+    # A smaller file ends with an error too, never as a shorter one.
+    parts = source.read(1200, source.size)
+    target.write_bytes(b"")
+    with pytest.raises(KTError, match="changed"):
+        await anext(parts)
+
+
+@pytest.mark.parametrize(
+    "wanted, start, end",
+    [
+        ("bytes=0-", 0, 5000),
+        ("bytes=0-0", 0, 1),
+        ("bytes=900-3100", 900, 3101),
+        ("bytes=4999-", 4999, 5000),
+        ("bytes=2000-9999", 2000, 5000),
+        ("bytes=-10", 4990, 5000),
+        ("bytes=-9999", 0, 5000),
+    ],
+)
+async def test_a_part_of_a_file_is_sent(files, folders, wanted, start, end):
+    data = os.urandom(5000)
+    target = folders.work / "film.mp4"
+    target.write_bytes(data)
+    params = {"path": str(target), **files._node}
+    answer = await files.client.get(
+        "/files/raw", params=params, headers={"Range": wanted}
+    )
+    assert answer.status_code == 206
+    assert answer.headers["content-range"] == f"bytes {start}-{end - 1}/5000"
+    assert answer.headers["content-length"] == str(end - start)
+    assert answer.headers["content-type"] == "video/mp4"
+    assert answer.content == data[start:end]
+
+
+async def test_a_download_goes_on_only_with_the_same_file(files, folders):
+    target = folders.work / "big.zip"
+    target.write_bytes(b"a" * 4000)
+    params = {"path": str(target), **files._node}
+
+    async def ask(**headers):
+        headers = {name.replace("_", "-"): value for name, value in headers.items()}
+        return await files.client.get("/files/raw", params=params, headers=headers)
+
+    whole = await ask()
+    assert whole.headers["accept-ranges"] == "bytes"
+    tag, changed = whole.headers["etag"], whole.headers["last-modified"]
+    for known in (tag, changed):
+        rest = await ask(Range="bytes=3000-", If_Range=known)
+        assert (rest.status_code, rest.content) == (206, b"a" * 1000)
+    past = await ask(Range="bytes=4000-")
+    assert past.status_code == 416
+    assert past.headers["content-range"] == "bytes */4000"
+
+    target.write_bytes(b"b" * 4100)
+    os.utime(target, (1, 1))
+    for known in (tag, changed):
+        anew = await ask(Range="bytes=3000-", If_Range=known)
+        assert (anew.status_code, anew.content) == (200, b"b" * 4100)
+
+
+@pytest.mark.parametrize("files", ["worker"], indirect=True)
+async def test_nothing_is_read_far_ahead_of_who_takes_it(files, folders, monkeypatch):
+    target = folders.work / "big"
+    target.write_bytes(os.urandom(100_000))
+    asked, call = [], files.linked.service.node_call
+
+    async def counted(name, args, **where):
+        asked.append(args["offset"])
+        return await call(name, args, **where)
+
+    monkeypatch.setattr(files.linked.service, "node_call", counted)
+    source = await machine.NodeFiles(
+        files.linked.service, WORKER, private_closed=False
+    ).open(str(target))
+    parts = source.read(0, source.size)
+    await anext(parts)
+    assert asked == [0]
+    await anext(parts)
+    for _ in range(100):
+        await asyncio.sleep(0)
+    assert len(asked) <= 5
+    await parts.aclose()
+    seen = len(asked)
+    await asyncio.sleep(0.05)
+    assert len(asked) == seen
+    # What was on the way when the reader left does not keep the line busy.
+    line = machine.pace_from(files.linked.service, WORKER)
+    assert line._on_the_way == 0

@@ -763,6 +763,11 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
 限定范围时 HTML 以 `text/plain` 返回。
 
+- `conversation` 与 `speaker` 指出显示该文件的 session 和生物，文件便在该 session 所在的机器上
+  读取；那台机器没有连接时返回 `503`，code 为 `away`。
+- `Range` 与 `If-Range` 对本服务器和其他机器的文件都有效：返回 `206` 与所要的部分，文件没有该部分
+  时返回 `416`。对其他机器的文件一次要求多个范围时，返回整个文件。文件在传送途中改变时，响应会中断。
+
 ### `GET /api/files/space`
 
 还能放下多大的文件；`path` 可以尚不存在。

@@ -25,10 +25,12 @@ const CREATURE = 'alpha'
 const ARTIFACT = '/api/sessions/graph_1/artifacts/generated_images/one.png'
 // A ``file://`` reference carrying unicode and the reserved ``#?%`` characters:
 // the decoded raw path is what the Host's one fixed raw-file route must stream.
+// The server reads a local file on the machine of the conversation that shows it.
+const rawRoute = (path) => `/api/files/raw?path=${path}&conversation=runtime-media&speaker=creature-a`
 const FILE_IMAGE = 'file:///C:/kt%20clips/a%23b%3Fc%25d%20%C3%A9.png'
-const FILE_IMAGE_PATH = 'C:/kt clips/a#b?c%d é.png'
+const FILE_IMAGE_ROUTE = rawRoute('C%3A%2Fkt%20clips%2Fa%23b%3Fc%25d%20%C3%A9.png')
 const FILE_VIDEO = 'file:///C:/kt%20clips/a%23b%3Fc%25d%20%C3%A9.mp4'
-const FILE_VIDEO_PATH = 'C:/kt clips/a#b?c%d é.mp4'
+const FILE_VIDEO_ROUTE = rawRoute('C%3A%2Fkt%20clips%2Fa%23b%3Fc%25d%20%C3%A9.mp4')
 
 let cachedBundle = null
 async function buildWebview() {
@@ -240,12 +242,12 @@ test('built App prepares the fixed raw path for a file:// image and the producti
         .prepares()
         .map((message) => message.path)
         .sort(),
-      [FILE_IMAGE_PATH, FILE_VIDEO_PATH].sort(),
-      'both the image and the video preview prepare the decoded local raw path, not the file:// scheme',
+      [FILE_IMAGE_ROUTE, FILE_VIDEO_ROUTE].sort(),
+      'both the image and the video preview prepare the raw route of their conversation, not the file:// scheme',
     )
-    app.answerPrepare(app.prepares().find((message) => message.path === FILE_IMAGE_PATH))
+    app.answerPrepare(app.prepares().find((message) => message.path === FILE_IMAGE_ROUTE))
     app.answerPrepare(
-      app.prepares().find((message) => message.path === FILE_VIDEO_PATH),
+      app.prepares().find((message) => message.path === FILE_VIDEO_ROUTE),
       { resourceId: 'host-video' },
     )
     await settle()

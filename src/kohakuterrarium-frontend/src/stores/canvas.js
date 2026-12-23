@@ -366,7 +366,8 @@ function _setupCanvasStore(scope) {
       return false
     }
 
-    function scanMessages(messages) {
+    /** Scan the messages of the conversation under `tab`, which its artifacts keep. */
+    function scanMessages(messages, tab = "") {
       const latest = new Map()
       for (const msg of messages) {
         scanMessage(msg, (artifact) => {
@@ -379,7 +380,8 @@ function _setupCanvasStore(scope) {
           hiddenSourceIds.value.has(artifact.sourceId) ||
           artifacts.value.some((a) => a.sourceId === artifact.sourceId)
         if (!known && _absorbRekeyed(artifact, latest)) continue
-        upsertArtifact(artifact)
+        const item = upsertArtifact(artifact)
+        if (item && tab && !item.tab) item.tab = tab
       }
     }
 
