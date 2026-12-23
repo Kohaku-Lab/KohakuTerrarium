@@ -9,7 +9,7 @@
         </div>
         <div class="kt-text-caption text-warm-400 flex items-center gap-2 flex-wrap">
           <el-tag size="small" :type="user?.role === 'admin' ? 'warning' : 'info'" effect="plain">
-            {{ user?.role || "user" }}
+            {{ t(user?.role === "admin" ? "kinds.admin" : "kinds.user") }}
           </el-tag>
           <span>{{ t("auth.account.lastLogin") }}: {{ formatTs(user?.last_login_at) }}</span>
         </div>
@@ -53,8 +53,8 @@
 
       <!-- Create -->
       <div class="flex items-center gap-2 max-w-md">
-        <input v-model="newName" type="text" autocomplete="off" class="input-field font-mono" :placeholder="t('auth.account.tokenNamePlaceholder')" @keydown.enter="onCreateToken" />
-        <el-button size="small" type="primary" :loading="createBusy" :disabled="!newName.trim()" @click="onCreateToken">
+        <input v-model="newName" type="text" autocomplete="off" class="input-field min-w-0 font-mono" :placeholder="t('auth.account.tokenNamePlaceholder')" @keydown.enter="onCreateToken" />
+        <el-button class="shrink-0" size="small" type="primary" :loading="createBusy" :disabled="!newName.trim()" @click="onCreateToken">
           <span class="i-carbon-add mr-1" />
           {{ t("auth.account.createToken") }}
         </el-button>

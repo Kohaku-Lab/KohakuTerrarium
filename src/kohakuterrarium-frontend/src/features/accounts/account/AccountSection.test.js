@@ -74,7 +74,7 @@ describe("AccountSection — identity", () => {
   it("renders the signed-in username + role", async () => {
     const { wrapper } = await mountWith()
     expect(wrapper.text()).toContain("alice")
-    expect(wrapper.text()).toContain("admin")
+    expect(wrapper.text()).toContain("Administrator")
   })
 
   it("loads tokens on mount", async () => {

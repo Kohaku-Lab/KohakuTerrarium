@@ -9,6 +9,7 @@ export default {
     "kinds.limited": "Limited",
     "kinds.limitedHint": "Its own work folder and the folders you name. No commands, no terminal.",
     "kinds.admin": "Administrator",
+    "kinds.user": "User",
     "kinds.folders": "Folders the account may use",
     "kinds.foldersHint":
       "One per line. For a folder on a connected machine, put the machine's name and a colon in front. The account can read, change and delete everything in them.",
@@ -32,6 +33,7 @@ export default {
     "kinds.limited": "受限",
     "kinds.limitedHint": "只能用自己的工作文件夹和你指定的文件夹，不能运行命令，也没有终端。",
     "kinds.admin": "管理员",
+    "kinds.user": "普通用户",
     "kinds.folders": "这个账号可以用的文件夹",
     "kinds.foldersHint":
       "每行一个。若文件夹在已连接的机器上，请在前面加上机器名称和冒号。这个账号可以读取、修改和删除其中的所有内容。",
@@ -55,6 +57,7 @@ export default {
     "kinds.limited": "受限",
     "kinds.limitedHint": "只能用自己的工作資料夾和你指定的資料夾，不能執行指令，也沒有終端機。",
     "kinds.admin": "管理員",
+    "kinds.user": "一般使用者",
     "kinds.folders": "這個帳號可以用的資料夾",
     "kinds.foldersHint":
       "每行一個。若資料夾在已連線的機器上，請在前面加上機器名稱與冒號。這個帳號可以讀取、修改與刪除其中的所有內容。",
@@ -79,6 +82,7 @@ export default {
     "kinds.limitedHint":
       "自分の作業フォルダーと、指定したフォルダーだけ。コマンドとターミナルは使えません。",
     "kinds.admin": "管理者",
+    "kinds.user": "一般ユーザー",
     "kinds.folders": "このアカウントが使えるフォルダー",
     "kinds.foldersHint":
       "1 行に 1 つ。接続中のマシンのフォルダーは、先頭にマシン名とコロンを付けます。中のすべてを読み取り、変更、削除できます。",
@@ -105,6 +109,7 @@ export default {
     "kinds.limitedHint":
       "자신의 작업 폴더와 지정한 폴더만 쓸 수 있습니다. 명령과 터미널은 쓸 수 없습니다.",
     "kinds.admin": "관리자",
+    "kinds.user": "일반 사용자",
     "kinds.folders": "이 계정이 쓸 수 있는 폴더",
     "kinds.foldersHint":
       "한 줄에 하나씩 적습니다. 연결된 컴퓨터의 폴더는 앞에 컴퓨터 이름과 콜론을 붙입니다. 이 계정은 그 안의 모든 것을 읽고 바꾸고 지울 수 있습니다.",
@@ -129,6 +134,7 @@ export default {
     "kinds.limitedHint":
       "Der eigene Arbeitsordner und die Ordner, die du nennst. Keine Befehle, kein Terminal.",
     "kinds.admin": "Verwaltung",
+    "kinds.user": "Benutzer",
     "kinds.folders": "Ordner, die das Konto nutzen darf",
     "kinds.foldersHint":
       "Einer pro Zeile. Für einen Ordner auf einem verbundenen Rechner stelle dessen Namen und einen Doppelpunkt voran. Das Konto kann darin alles lesen, ändern und löschen.",

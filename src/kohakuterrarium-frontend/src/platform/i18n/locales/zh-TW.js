@@ -1647,6 +1647,11 @@ export default {
     "要立即輪換伺服器權杖嗎？現有用戶端必須改用新權杖，否則會被拒絕。",
   "admin.security.rotateAdminConfirm": "要立即輪換管理員權杖嗎？之後變更設定必須使用新權杖。",
   "admin.security.rotated": "已輪換權杖。",
+  "admin.security.turnOn": "開啟",
+  "admin.security.turnOnHostConfirm": "要開啟伺服器權杖嗎？之後其他裝置需要它才能打開這個 KT。",
+  "admin.security.turnOnAdminConfirm":
+    "要開啟管理員權杖嗎？之後持有它的人可以變更這台伺服器的設定。",
+  "admin.security.turnedOn": "已開啟權杖。",
   "admin.security.newTokenTitle": "新權杖 — 請立即複製",
   "admin.security.newTokenHint": "只顯示一次。你在本機儲存的此伺服器權杖已自動更新。",
   "admin.security.copy": "複製",

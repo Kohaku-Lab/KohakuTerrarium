@@ -1439,6 +1439,12 @@ export default {
   "admin.security.rotateAdminConfirm":
     "Das Admin-Token jetzt erneuern? Für weitere Änderungen an der Konfiguration brauchst du dann das neue Token.",
   "admin.security.rotated": "Token erneuert.",
+  "admin.security.turnOn": "Einschalten",
+  "admin.security.turnOnHostConfirm":
+    "Das Server-Token einschalten? Andere Geräte brauchen es dann, um dieses KT zu öffnen.",
+  "admin.security.turnOnAdminConfirm":
+    "Das Admin-Token einschalten? Wer es hat, darf dann die Einstellungen dieses Servers ändern.",
+  "admin.security.turnedOn": "Token eingeschaltet.",
   "admin.security.newTokenTitle": "Neues Token – jetzt kopieren",
   "admin.security.newTokenHint":
     "Wird nur einmal gezeigt. Deine lokale Kopie für diesen Server wurde automatisch aktualisiert.",

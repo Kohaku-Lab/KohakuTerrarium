@@ -19,17 +19,17 @@
       {{ t("admin.users.none") }}
     </div>
     <el-table v-else :data="admin.users" size="small" stripe>
-      <el-table-column :label="t('admin.users.username')" min-width="160">
+      <el-table-column :label="t('admin.users.username')" min-width="140">
         <template #default="{ row }">
           <span class="font-mono">{{ row.username }}</span>
           <el-tag v-if="row.id === selfId" size="small" effect="plain" class="ml-1">{{ t("admin.users.you") }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.role')" width="120">
+      <el-table-column :label="t('admin.users.role')" width="140">
         <template #default="{ row }">
           <el-select :model-value="row.role" size="small" @change="(v) => onRole(row, v)">
-            <el-option value="user" label="user" />
-            <el-option value="admin" label="admin" />
+            <el-option value="user" :label="t('kinds.user')" />
+            <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
         </template>
       </el-table-column>
@@ -42,17 +42,17 @@
           </button>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.active')" width="90">
+      <el-table-column :label="t('admin.users.active')" width="70">
         <template #default="{ row }">
           <el-switch :model-value="row.is_active" @change="(v) => onActive(row, v)" />
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.created')" width="170">
+      <el-table-column :label="t('admin.users.created')" width="160">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ formatTs(row.created_at) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.users.lastLogin')" width="170">
+      <el-table-column :label="t('admin.users.lastLogin')" width="160">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ formatTs(row.last_login_at) }}</span>
         </template>
@@ -70,18 +70,18 @@
     <el-dialog v-model="createOpen" :title="t('admin.users.create')" width="460px" align-center>
       <div class="flex flex-col gap-2 text-[13px]">
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
+          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
           <input v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
         </div>
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
+          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
           <input v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
         </div>
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
+          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
           <el-select v-model="form.role" size="small" class="w-full">
-            <el-option value="user" label="user" />
-            <el-option value="admin" label="admin" />
+            <el-option value="user" :label="t('kinds.user')" />
+            <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
         </div>
         <KindChoice v-if="form.role !== 'admin'" v-model="kind" />

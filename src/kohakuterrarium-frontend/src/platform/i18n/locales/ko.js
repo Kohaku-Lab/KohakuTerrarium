@@ -1727,6 +1727,12 @@ export default {
   "admin.security.rotateAdminConfirm":
     "관리자 토큰을 지금 교체할까요? 이후 설정을 바꾸려면 새 토큰이 필요합니다.",
   "admin.security.rotated": "토큰을 교체했습니다.",
+  "admin.security.turnOn": "켜기",
+  "admin.security.turnOnHostConfirm":
+    "서버 토큰을 켤까요? 그 뒤로 다른 기기에서 이 KT를 열려면 토큰이 필요합니다.",
+  "admin.security.turnOnAdminConfirm":
+    "관리자 토큰을 켤까요? 그 뒤로 이 토큰을 가진 사람은 이 서버의 설정을 바꿀 수 있습니다.",
+  "admin.security.turnedOn": "토큰을 켰습니다.",
   "admin.security.newTokenTitle": "새 토큰 — 지금 복사하세요",
   "admin.security.newTokenHint":
     "한 번만 표시됩니다. 이 기기에 저장된 이 서버의 토큰은 자동으로 업데이트했습니다.",

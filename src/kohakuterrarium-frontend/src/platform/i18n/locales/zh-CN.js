@@ -1647,6 +1647,11 @@ export default {
     "要立即轮换服务器令牌吗？现有客户端必须改用新令牌，否则会被拒绝。",
   "admin.security.rotateAdminConfirm": "要立即轮换管理员令牌吗？之后更改配置必须使用新令牌。",
   "admin.security.rotated": "已轮换令牌。",
+  "admin.security.turnOn": "开启",
+  "admin.security.turnOnHostConfirm": "要开启服务器令牌吗？之后其他设备需要它才能打开这个 KT。",
+  "admin.security.turnOnAdminConfirm":
+    "要开启管理员令牌吗？之后持有它的人可以更改这台服务器的设置。",
+  "admin.security.turnedOn": "已开启令牌。",
   "admin.security.newTokenTitle": "新令牌 — 请立即复制",
   "admin.security.newTokenHint": "只显示一次。你在本机保存的此服务器令牌已自动更新。",
   "admin.security.copy": "复制",

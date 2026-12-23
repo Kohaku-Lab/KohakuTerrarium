@@ -28,8 +28,8 @@
           {{ t("admin.invitations.copyLink") }}
         </el-button>
       </div>
-      <p class="text-[11px] text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
-      <p v-if="onlyHere" class="text-[11px] text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
+      <p class="text-[12px] text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
+      <p v-if="onlyHere" class="text-[12px] text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
     </div>
 
     <div v-if="admin.loadingInvitations" class="text-[12px] text-warm-400 py-3">{{ t("common.loading") }}</div>
@@ -42,9 +42,9 @@
           <span class="text-[12px] text-warm-400">#{{ row.id }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.invitations.role')" width="100">
+      <el-table-column :label="t('admin.invitations.role')" width="130">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.role === 'admin' ? 'warning' : 'info'" effect="plain">{{ row.role }}</el-tag>
+          <el-tag size="small" :type="row.role === 'admin' ? 'warning' : 'info'" effect="plain">{{ t(row.role === "admin" ? "kinds.admin" : "kinds.user") }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column :label="t('kinds.column')" min-width="170">
@@ -75,15 +75,15 @@
     <el-dialog v-model="createOpen" :title="t('admin.invitations.create')" width="460px" align-center>
       <div class="flex flex-col gap-2 text-[13px]">
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
+          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
           <el-select v-model="form.role" size="small" class="w-full">
-            <el-option value="user" label="user" />
-            <el-option value="admin" label="admin" />
+            <el-option value="user" :label="t('kinds.user')" />
+            <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
         </div>
         <KindChoice v-if="form.role !== 'admin'" v-model="kind" />
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">
+          <label class="text-[12px] text-warm-400 block mb-1">
             {{ t("admin.invitations.expiresInHours") }}
             <span class="text-warm-400 font-normal">{{ t("admin.invitations.expiresOptional") }}</span>
           </label>
