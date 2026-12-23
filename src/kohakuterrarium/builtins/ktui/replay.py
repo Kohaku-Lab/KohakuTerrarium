@@ -7,6 +7,7 @@ Token usage and the context limit are restored too.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
@@ -271,6 +272,9 @@ class _Replay:
             case "background_result":
                 self.flush_text()
                 view.render("notice", delivered_line(data), "accent", None)
+            case "file_note":
+                self.flush_text()
+                view.render("notice", file_note_line(data), "attention", None)
             case "processing_error":
                 self.flush_text()
                 label = data.get("error_type") or say("Error")

@@ -2,6 +2,7 @@
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -234,6 +235,7 @@ class TestReconcileSingleFlight:
             calls.append({"full": full})
             if block is not None:
                 block.wait(timeout=5)
+            return SimpleNamespace(went_on=[])
 
         monkeypatch.setattr(refresh_mod, "reconcile", fake_reconcile)
         # Fresh per-directory state (tmp_path is unique per test anyway).

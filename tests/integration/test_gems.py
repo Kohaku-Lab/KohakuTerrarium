@@ -19,7 +19,9 @@ from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
@@ -34,12 +36,15 @@ from kohakuterrarium.utils.config_dir import config_dir
 
 from tests.helpers.fake_chat import install_fake_chat, picture_bytes, until
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
+from tests.helpers.old_sessions import start_in_old_format
 
 pytestmark = pytest.mark.timeout(180)
 
 
 class TestGemsIntegration:
     async def test_a_gem_lives_through_weeks(self, tmp_path, monkeypatch):
+        # Every session is in the old format until a restart brings it back.
+        start_in_old_format(monkeypatch)
         life, minds = new_life(tmp_path, monkeypatch, MONDAY + 8 * HOUR)
         jewel, helper = str(tmp_path / "jewel"), str(tmp_path / "helper")
         clock = life.clock
@@ -154,6 +159,8 @@ class TestGemsIntegration:
         assert life.wakes()[-1]["outcome"] == "done"
         assert "the user woke you" in minds.read[-1]
         assert life.ruby.gem.state.session_path == own_file
+        assert _file_in_use(life) == f"{own_file}-v{FORMAT_VERSION}"
+        assert live_sessions().rows() == [], "in either format it is not listed"
 
         # Three days off are one wake, which says how late it is.
         await life.end()
@@ -167,7 +174,8 @@ class TestGemsIntegration:
 
         # Its session file is gone: it goes on in a new one and says so.
         await life.end()
-        Path(own_file).unlink()
+        for file in (own_file, f"{own_file}-v{FORMAT_VERSION}"):
+            Path(file).unlink()
         await life.begin()
         await life.settled()
         await life.pass_time(DAY)
@@ -199,7 +207,7 @@ class TestGemsIntegration:
         await life.host.remove("Ruby")
         assert Path(kept).exists() and not folder.exists()
         # It is listed by what the user made the Gem for, not by its first wake.
-        left = SessionStore(kept)
+        left = SessionStore(current_file(kept))
         assert saved_summary(left.load_meta())["text"] == "keep the project tidy"
         left.close(update_status=False)
         assert life.host.living() == []
@@ -530,6 +538,7 @@ class TestGemsIntegration:
         await life.pass_time(10)
         await until(lambda: line("dm", "Ruby: Good morning."))
         assert "late one" in said[-1] and said[-1].startswith("[")
+        assert _file_in_use(life).endswith(f"-v{FORMAT_VERSION}")
         texts = chat.texts("dm")
         assert texts.count("Ruby: Yes, once.") == 1
         assert texts.count("Ruby: The build is green.") == 1
@@ -619,6 +628,11 @@ class TestGemsIntegration:
             chat.pictures["wave"],
             "png",
         )
+
+
+def _file_in_use(life: Life) -> str:
+    """The file the session of the Gem is written to now."""
+    return str(life.ruby.session.creature.agent.session_store.path)
 
 
 async def _status(creature) -> str:

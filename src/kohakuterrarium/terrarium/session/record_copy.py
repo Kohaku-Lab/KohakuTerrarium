@@ -1,7 +1,9 @@
 """Copy what a session store keeps beside its events for graph split / merge."""
 
+import re
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from shutil import copy2
 from typing import Any
@@ -17,13 +19,21 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.state import retarget_trigger
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_dir_for,
+    artifacts_folder,
+)
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
     plugin_state_agents,
     plugin_state_prefix,
 )
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.store.records.snapshot import (
+    SavedConversations,
+    is_records_key,
+    saved_agents,
+)
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
     key_text,
@@ -34,6 +44,7 @@ from kohakuterrarium.session.vault.io import (
 )
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
+    remap_checkpoint,
     remap_messages,
     remap_state,
 )
@@ -55,12 +66,13 @@ _RULED_TABLES = frozenset(
         "subagents",
         "jobs",
         "conversation",
+        "messages",
     }
 )
 # State that describes one file's own event log or its last close.
 _FILE_STATE_KEYS = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
 # Text already flushed into the event log before a copy.
-_FLUSHED_SUFFIX = "open_text"
+_FLUSHED = re.compile(r":open_text(:\d+)?$")
 # State keys that name their agent after one of these.
 _OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
 # Plugin state without a creature, which any creature's plugin falls back to.
@@ -209,7 +221,8 @@ def _state_rows(
         if not key.startswith(PLUGIN_STATE_PREFIX)
         and not is_digest_key(key)
         and key not in _FILE_STATE_KEYS
-        and not key.endswith(f":{_FLUSHED_SUFFIX}")
+        and not is_records_key(key)
+        and not _FLUSHED.search(key)
     }
     return {
         key: owner
@@ -279,13 +292,20 @@ def _copy_conversations(
     names: list[str],
     event_ids: dict[str, EventIdMap],
 ) -> None:
-    present = set(map(key_text, scan_keys(dst.conversation)))
+    """Copy every checkpoint and the latest conversation; ``dst`` keeps its form."""
+    present = set(saved_agents(dst))
     hidden = src.joined.hidden_names()
-    for key in map(key_text, scan_keys(src.conversation)):
-        target = renamed(key, renames)
-        if key not in hidden and (key in names or target not in present):
-            ids = event_ids.get(key) or EventIdMap()
-            dst.conversation[target] = remap_messages(src.conversation[key], ids)
+    for agent in saved_agents(src):
+        target = renamed(agent, renames)
+        if agent in hidden or (agent not in names and target in present):
+            continue
+        ids = event_ids.get(agent) or EventIdMap()
+        saved = SavedConversations.of(src, agent)
+        replace(
+            saved,
+            records=[remap_checkpoint(record, ids) for record in saved.records],
+            latest=remap_messages(saved.latest, ids),
+        ).write(dst, target)
 
 
 def _message_identity(row: Any) -> str:
@@ -505,8 +525,7 @@ class ArtifactCopy:
     """Copy every artifact file whose relative path ``dst`` does not use."""
 
     def __init__(self, src: SessionStore, dst: SessionStore) -> None:
-        path = Path(src.path)
-        self._root = path.parent / f"{path.stem}.artifacts"
+        self._root = artifacts_folder(Path(src.path))
         self.dst = dst
         # Size and mtime of each source file when it was copied.
         self._copied: dict[Path, tuple[int, int]] = {}

@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.words import (
     debug,
     dialogs,
     engine,
+    files,
     graph,
     keys,
     providers,
@@ -39,6 +40,7 @@ TABLES = (
     settings,
     blocks,
     engine,
+    files,
 )
 WORDS: dict[str, tuple[str, ...]] = {
     english: translated

@@ -2,6 +2,7 @@
 
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
+    remap_checkpoint,
     remap_messages,
     remap_references,
     remap_state,
@@ -85,15 +86,13 @@ class TestRemapState:
                 {"role": "user", "metadata": {"compact_result_event_ids": [4]}}
             ],
         }
-        assert remap_state("branch_snapshots", [record], ids) == [
-            {
-                "watermark": 11,
-                "context_cutoff_event_id": 0,
-                "messages": [
-                    {"role": "user", "metadata": {"compact_result_event_ids": [11]}}
-                ],
-            }
-        ]
+        assert remap_checkpoint(record, ids) == {
+            "watermark": 11,
+            "context_cutoff_event_id": 0,
+            "messages": [
+                {"role": "user", "metadata": {"compact_result_event_ids": [11]}}
+            ],
+        }
 
     def test_other_state_is_unchanged(self):
         assert remap_state("turn_count", 4, _ids((4, 11))) == 4

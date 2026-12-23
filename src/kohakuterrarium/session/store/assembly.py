@@ -50,7 +50,7 @@ class SessionStore(
 
     One ``.kohakutr`` file contains metadata, per-agent state, append-only
     events, channel history, child-run records, conversation caches, turn
-    rollups, job records, and full-text search data.
+    rollups and job records.
     """
 
     def __init__(

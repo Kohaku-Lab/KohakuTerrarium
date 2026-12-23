@@ -20,6 +20,7 @@ from kohakuterrarium.session.machines import MACHINE_KEYS, MIRROR_FOLDER, worker
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SAVED_PATHS_FILE
 from kohakuterrarium.studio.persistence.artifact_use import (
@@ -75,15 +76,14 @@ def describe_deletion(
     targets = session_targets_of(session_name, session_dir)
     if not targets:
         return None
-    folders = {artifacts_folder(path) for path in targets}
-    counts = [count_files(folder) for folder in folders]
+    files, size = count_files(targets)
     copies = worker_copies(targets, session_dir)
     nodes = [copy.node for copy in copies]
     return {
-        "files": sum(count for count, _size in counts),
-        "bytes": sum(size for _count, size in counts),
+        "files": files,
+        "bytes": size,
         "shown_elsewhere": is_shared(targets) if copies else shown_elsewhere(targets),
-        "pearls": max(map(_count_pearls, targets)),
+        "pearls": len(set().union(*map(_pearl_ids, targets))),
         "node": ", ".join(nodes),
         "nodes": nodes,
         "session_ids": list(copies[0].session_ids) if copies else [],
@@ -96,12 +96,12 @@ def session_ids(targets: Collection[Path]) -> set[str]:
     return {str(one) for meta in metas if (one := meta.get("session_id"))}
 
 
-def _count_pearls(path: Path) -> int:
+def _pearl_ids(path: Path) -> set[str]:
     try:
-        return len(pearls_of_file(path))
+        return {pearl["pearl_id"] for pearl in pearls_of_file(path)}
     except Exception as exc:  # noqa: BLE001 - the count is only shown
         logger.info("pearls not counted", path=str(path), error=str(exc))
-        return 0
+        return set()
 
 
 def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCopy]:
@@ -109,7 +109,8 @@ def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCo
 
     The machine that ran it last comes first.
     """
-    metas = [read_session_meta(path, keys=MACHINE_KEYS) for path in targets]
+    used = {current_file(path) for path in targets}
+    metas = [read_session_meta(path, keys=MACHINE_KEYS) for path in used]
     nodes = dict.fromkeys(str(one) for meta in metas for one in workers_of(meta))
     if not nodes:
         return []

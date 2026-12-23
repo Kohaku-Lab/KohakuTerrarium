@@ -12,6 +12,7 @@ from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.drawn import Recorded
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
@@ -411,6 +412,9 @@ class KtuiOutput(BaseOutputModule):
                     "attention",
                     None,
                 )
+            case "file_note":
+                note = file_note_line(md["note"]) if md.get("note") else detail
+                view.render("notice", note, "attention", None)
             case "processing_error":
                 error = md.get("error", rest)
                 view.render("error", f"{md.get('error_type') or say('Error')}: {error}")

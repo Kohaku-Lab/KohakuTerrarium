@@ -500,14 +500,12 @@ def _migrate(args: argparse.Namespace) -> int:
     if src_ui_prefs.is_file():
         plan.append(("ui_prefs.json", src_ui_prefs, dst_ui_prefs))
     if src_sessions.is_dir():
-        for session_file in sorted(src_sessions.glob("*.kohakutr")):
-            plan.append(
-                (
-                    f"session: {session_file.name}",
-                    session_file,
-                    dst_sessions / session_file.name,
-                )
-            )
+        for path in sorted(src_sessions.iterdir()):
+            if ".kohakutr" not in path.name and path.suffix != ".artifacts":
+                continue
+            if path.name.endswith("lock"):
+                continue
+            plan.append((f"session: {path.name}", path, dst_sessions / path.name))
 
     if not plan:
         print(f"nothing to migrate from {shared_ui_prefs_path().parent}")

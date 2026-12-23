@@ -144,14 +144,24 @@ def _id(event: dict) -> str:
     return f"event:{event.get('event_id') or event.get('ts')}"
 
 
+def _each_hook(event: dict) -> list[dict]:
+    """The event itself, or of the summed timings of a turn one for every hook."""
+    hooks = event.get("hooks")
+    if event.get("type") != "plugin_hook_timing" or not isinstance(hooks, list):
+        return [event]
+    same = {k: event[k] for k in ("type", "ts") if k in event}
+    return [{**same, **hook} for hook in hooks if isinstance(hook, dict)]
+
+
 def _folded(events: list[dict]) -> Record:
     kinds = {SMALL[str(e.get("type"))] for e in events}
     one, more = kinds.pop() if len(kinds) == 1 else SEVERAL
-    lines = [f"{stamp(e)}  {e.get('type'):<22} {_rest(e)}" for e in events]
+    rows = [row for e in events for row in _each_hook(e)]
+    lines = [f"{stamp(e)}  {e.get('type'):<22} {_rest(e)}" for e in rows]
     return Record(
         id=_id(events[0]),
         time=stamp(events[0]),
-        text=many(len(events), one, more),
+        text=many(len(rows), one, more),
         tone="faint",
         body="\n".join(lines),
         raw=events,

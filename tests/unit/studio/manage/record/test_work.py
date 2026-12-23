@@ -59,3 +59,11 @@ def test_only_finished_entries_are_forgotten(tmp_path):
     work.change("g3", now=50, by="gem", note="later")
     work.forget_finished(10)
     assert [i.id for i in work] == ["g2", "g3"]
+
+
+def test_an_entry_names_its_session_in_every_format(tmp_path):
+    work = WorkList(tmp_path / "work.json")
+    work.add("one", now=0, by="gem", session_path="/s/a.kohakutr.v3")
+    work.add("two", now=0, by="gem", session_path="")
+    again = WorkList(tmp_path / "work.json")
+    assert [i.session_path for i in again] == ["/s/a.kohakutr", ""]

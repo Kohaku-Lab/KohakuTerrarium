@@ -10,7 +10,6 @@ from kohakuterrarium.session.migrations import (
     MAX_SUPPORTED_VERSION,
     MIGRATORS,
     _chain,
-    _strip_version_suffix,
     discover_versions,
     ensure_latest_version,
     migrate,
@@ -30,14 +29,6 @@ def _meta(path, version=None):
 
 
 # ── path helpers ──────────────────────────────────────────────────
-
-
-class TestStripVersionSuffix:
-    def test_with_suffix(self):
-        assert _strip_version_suffix(Path("a.kohakutr.v2")) == Path("a.kohakutr")
-
-    def test_no_suffix(self):
-        assert _strip_version_suffix(Path("a.kohakutr")) == Path("a.kohakutr")
 
 
 class TestPathForVersion:
@@ -106,7 +97,7 @@ class TestDiscoverVersions:
         v2 = tmp_path / "alice.kohakutr.v2"
         v2.write_bytes(b"")
         monkeypatch.setattr(
-            mig_mod, "read_session_meta", lambda p: {"format_version": 2}
+            mig_mod, "read_session_meta", lambda p, **_: {"format_version": 2}
         )
         assert discover_versions(bare) == [(2, bare)]
         assert discover_versions(v2) == [(2, bare)]
@@ -202,13 +193,13 @@ class TestEnsureLatestVersion:
         assert out == Path(target)
 
     def test_already_latest(self, tmp_path, monkeypatch):
-        v = tmp_path / f"a.kohakutr.v{MAX_SUPPORTED_VERSION}"
+        v = tmp_path / f"a.kohakutr-v{MAX_SUPPORTED_VERSION}"
         _meta(v, MAX_SUPPORTED_VERSION)
         out = ensure_latest_version(v)
         assert out == v
 
     def test_all_files_too_new(self, tmp_path, monkeypatch):
-        future = tmp_path / "a.kohakutr.v999"
+        future = tmp_path / "a.kohakutr-v999"
         future.write_bytes(b"")
         with pytest.raises(ValueError):
             ensure_latest_version(future)
@@ -226,11 +217,11 @@ class TestEnsureLatestVersion:
             migrated.append((Path(s), Path(d)))
 
         monkeypatch.setitem(MIGRATORS, (1, 2), _migrator)
-        monkeypatch.setitem(MIGRATORS, (2, 3), _migrator)
+        monkeypatch.setitem(MIGRATORS, (2, 4), _migrator)
         out = ensure_latest_version(src)
         # Each step ran once and the newest path is returned.
-        assert out == tmp_path / "a.kohakutr.v3"
-        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr.v3"]
+        assert out == tmp_path / "a.kohakutr-v4"
+        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr-v4"]
         assert out.exists()
 
 

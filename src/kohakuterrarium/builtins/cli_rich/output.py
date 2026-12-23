@@ -291,6 +291,12 @@ class RichCLIOutput(BaseOutputModule):
             )
             return
 
+        if activity_type == "file_note":
+            self.app.on_notification_event(
+                {"title": "Session file", "text": detail, "level": "warning"}
+            )
+            return
+
         if activity_type == "command_error":
             self.app.on_processing_error(
                 error_type=self._command_name(metadata),

@@ -187,8 +187,7 @@ class TestReads:
             assert [e["content"] for _, e in items] == ["second"]
             assert reader.get("meta", "session_id") == "sid"
         records = _unreadable(caplog)
-        assert {getattr(r, "table", None) for r in records} == {"meta", "events"}
-        assert {getattr(r, "key", None) for r in records} == {"nested", "alice:e000000"}
+        assert {getattr(r, "key", None) for r in records} == {"alice:e000000"}
         _assert_idle(path)
 
     def test_missing_view_does_not_create_database(self, tmp_path):

@@ -13,6 +13,11 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.session.files import (
+    newest_sessions,
+    normalize_session_stem,
+    same_session,
+)
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     read_entry_from_disk,
@@ -47,24 +52,21 @@ def saved_sessions(limit: int = RECENT) -> list[Entry]:
     root = session_dir()
     if not root.exists():
         return []
-    files = sorted(
-        [*root.glob("*.kohakutr"), *root.glob("*.kt")],
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )[:limit]
+    files = newest_sessions(root)[:limit]
     now = time.time()
     return [_entry(p, read_entry_from_disk(p), now - p.stat().st_mtime) for p in files]
 
 
 def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry:
     if saved is None:
-        return Entry(name=path.stem, kind=_age(seconds), action=str(path))
+        name = normalize_session_stem(path)
+        return Entry(name=name, kind=_age(seconds), action=str(path))
     said = (saved.title, saved.summary, saved.last_user, saved.preview)
     about = next((text for text in said if text.strip()), "")
     who = saved.terrarium_name or ", ".join(saved.agents[:3])
     turns = many(saved.turn_count, "{n} turn", "{n} turns")
     return Entry(
-        name=one_line(about, 60) or path.stem,
+        name=one_line(about, 60) or normalize_session_stem(path),
         about=" · ".join(
             p for p in (who, turns if about else say("nothing said yet")) if p
         ),
@@ -109,7 +111,11 @@ class Sessions:
         current = str(getattr(self._store(), "path", None) or "")
 
         def others() -> list[Entry]:
-            return [e for e in saved_sessions() if e.action != current]
+            return [
+                e
+                for e in saved_sessions()
+                if not current or not same_session(e.action, current)
+            ]
 
         hint = say("words from a session · this one is saved first")
         picked = await shell.palette.pick(
@@ -147,7 +153,7 @@ class Sessions:
         rest = parts[1] if parts and parts[0] in SUPPORTED_FORMATS else args
         source = shell.focused.agent
         agent = source.config.name
-        name = Path(str(getattr(store, "path", "session"))).stem
+        name = normalize_session_stem(Path(getattr(store, "path", "session")))
         try:
             if getattr(shell.engine, "keeps_running", False):
                 name = source.session.session_id

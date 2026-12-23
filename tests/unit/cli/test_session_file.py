@@ -8,6 +8,8 @@ from kohakuterrarium.cli import session_file
 from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.session.store import SessionStore
 
+from tests.helpers.old_sessions import OLD_FORMAT
+
 
 @pytest.fixture
 def saved(monkeypatch, tmp_path):
@@ -16,6 +18,7 @@ def saved(monkeypatch, tmp_path):
     paths = [tmp_path / n for n in ("cat_one.kohakutr", "cat_two.kohakutr", "dog.kt")]
     store = SessionStore(paths[0])
     store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
+    store.meta["format_version"] = OLD_FORMAT
     store.close()
     for age, path in enumerate(paths):
         path.touch()
@@ -76,3 +79,18 @@ def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
     assert resolve_session(None) is None and resolve_session("cat") is None
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
     assert resolve_session("cat") is None
+
+
+def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, capsys):
+    new = tmp_path / "cat_one.kohakutr-v4"
+    fork = tmp_path / "cat_one-fork.kohakutr-v4"
+    for age, path in ((8, fork), (9, new)):
+        SessionStore(path).close()
+        os.utime(path, (100 + age, 100 + age))
+    assert resolve_session(None, last=True) == new
+    assert resolve_session(str(saved[0])) == new, "the old path still finds it"
+    assert resolve_session("cat_one.kohakutr") == new, "its own name, not the fork"
+    assert resolve_session("fork") == fork
+    _answers(monkeypatch, "2")
+    assert resolve_session(None) == fork
+    assert "cat_one.kohakutr  " not in capsys.readouterr().out

@@ -5,12 +5,12 @@ anchor; the metadata of sessions on other machines is kept there too. A service
 without an engine is its own anchor. Registries are created lazily on first use.
 """
 
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.utils.logging import get_logger
 
@@ -89,7 +89,7 @@ def release_stale_store(runtime, path: str | Path) -> None:
     engine keeps ``_session_stores``; a resume populates the engine's one first,
     so missing it would leave the file locked with nothing pointing at it.
     """
-    target = os.path.normcase(str(Path(path).expanduser().resolve(strict=False)))
+    target = session_key(path)
     engine = host_engine_or_none(runtime)
     engine_stores = getattr(engine, "_session_stores", None) if engine else None
     groups = [stores_for(runtime)]
@@ -100,7 +100,7 @@ def release_stale_store(runtime, path: str | Path) -> None:
             if store is None or getattr(store, "_closed", False):
                 continue
             store_path = getattr(store, "path", "")
-            if os.path.normcase(str(store_path)) != target:
+            if not store_path or session_key(store_path) != target:
                 continue
             logger.warning(
                 "releasing a session store left open by an earlier resume",
