@@ -16,8 +16,6 @@ from kohakuterrarium.terrarium.graph.topology import (
 from kohakuterrarium.terrarium.spawn.budget import Place
 from kohakuterrarium.terrarium.tools.context import GroupContext
 
-_TEAM = "team"
-
 
 @dataclass
 class Member:
@@ -154,13 +152,13 @@ def _hold_together(graph: GraphTopology) -> None:
     pieces = find_components(graph)
     if len(pieces) < 2:
         return
-    groups = graph.member_groups
+    groups, team = graph.member_groups, f"team {graph.graph_id}"
     ends = [min(p, key=lambda cid: cid in graph.guests) for p in pieces]
     joined = {groups[end] for end in ends if end in groups}
     for cid, key in groups.items():
         if key in joined:
-            groups[cid] = _TEAM
-    groups |= dict.fromkeys(ends, _TEAM)
+            groups[cid] = team
+    groups |= dict.fromkeys(ends, team)
 
 
 def _edges(channels: list[dict[str, Any]], role: str) -> dict[str, set[str]]:

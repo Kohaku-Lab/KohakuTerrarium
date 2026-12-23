@@ -82,6 +82,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         self._engine = engine
         self._subs: dict[tuple[str, str], set[str]] = {}
         self._my_subs: dict[tuple[str, str], set[str]] = {}
+        # (own graph, channel) -> the creatures of the graph when a peer subscribed.
+        self._heard_of: dict[tuple[str, str], frozenset[str]] = {}
         # (own graph, channel, peer) -> the graphs of the peer that hear it.
         self._heard_in: dict[tuple[str, str, str], set[str]] = {}
         # (peer, peer graph, channel) -> local graph -> its creatures at subscribe time.
@@ -93,8 +95,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         # while messages waited for them; both until they subscribe again.
         self._not_yet: set[Key] = set()
         self._ended: set[Key] = set()
-        # Where the only graph that a peer heard a channel in was resumed.
-        self._moved: dict[Key, str] = {}
+        # The peer and own graph that what waits goes by instead: the only graph that
+        # heard it was resumed elsewhere, or the own one merged or split.
+        self._moved: dict[Key, tuple[str, str]] = {}
         self._held = HeldMessages(
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
@@ -112,11 +115,27 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         self._subs.clear()
         self._my_subs.clear()
         self._heard_in.clear()
+        self._heard_of.clear()
         self._targets.clear()
         logger.info("lab adapter detached", namespace=self.NAMESPACE)
 
     def peers_for(self, graph_id: str, channel: str) -> set[str]:
-        return self._subs.get((graph_id, channel), set())
+        return set(self._heard_as(graph_id, channel))
+
+    def _heard_as(self, graph_id: str, channel: str) -> dict[str, str]:
+        """The peers that hear a channel of a graph here, each with the id it knows
+        the graph by: that of an earlier one until the host has followed.
+        """
+        found = dict.fromkeys(self._subs.get((graph_id, channel), ()), graph_id)
+        for (own, name), peers in self._subs.items():
+            if name == channel and graph_id in self._now(own, channel):
+                found = dict.fromkeys(peers, own) | found
+        return found
+
+    def _now(self, graph_id: str, channel: str) -> set[str]:
+        """The graphs here that have the channel of one a peer subscribed to."""
+        recorded = self._heard_of.get((graph_id, channel), frozenset())
+        return self._fed(graph_id, recorded, channel)
 
     def links_of(self, graph_id: str) -> dict[str, set[str]]:
         """The machines a local graph shares channels with, and which channels."""
@@ -185,19 +204,19 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         gets the message when it is back; one that no longer listens does not. The
         pictures in it go along.
         """
-        peers = sorted(self._subs.get((graph_id, channel), ()))
+        peers = sorted(self._heard_as(graph_id, channel).items())
         store = self._engine._session_stores.get(graph_id)
         path = getattr(store, "path", None)
         session = str(path) if path else None
         outcomes = await asyncio.gather(
             *(
                 self._held.send(
-                    (peer, graph_id, channel), _Forward(dict(wire_message), session)
+                    (peer, known_as, channel), _Forward(dict(wire_message), session)
                 )
-                for peer in peers
+                for peer, known_as in peers
             )
         )
-        return dict(zip(peers, outcomes))
+        return {peer: how for (peer, _known_as), how in zip(peers, outcomes)}
 
     def keep_on(self, shelf: MessageShelf) -> None:
         """Keep messages that wait on disk, and go on with those of before."""
@@ -217,8 +236,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         One that waited goes after a question without it, so that a large message is
         not sent again and again to a peer that is away.
         """
-        _peer, graph_id, channel = key
-        peer = self._moved.get(key, _peer)
+        peer, graph_id = self._moved.get(key, key[:2])
+        channel = key[2]
         if key in self._ended:
             return Delivery.LOST
         if key in self._not_yet:
@@ -326,9 +345,19 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             if self._heard_in[key] == {heard_in}:
                 waiting = (before, graph_id, channel)
                 if self._held.has_waiting(waiting):
-                    self._moved[waiting] = peer
+                    self._moved[waiting] = (peer, graph_id)
                     self._not_yet.discard(waiting)
                 self._unsubscribe(before, graph_id, channel)
+
+    def _follow_own(self, peer: str, graph_id: str, channel: str) -> None:
+        """Send what waits for ``peer`` by the id it knows this graph by from now on."""
+        for key in self._held.targets():
+            before, own, name = key
+            if (before, name) == (peer, channel) and own != graph_id:
+                if graph_id in self._now(own, channel):
+                    self._moved[key] = (peer, graph_id)
+                    self._ended.discard(key)
+                    self._not_yet.discard(key)
 
     def _members(self, graph_id: str | None) -> frozenset[str]:
         graph = self._engine._topology.graphs.get(graph_id)
@@ -444,6 +473,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._not_yet.discard(subscriber)
                 self._ended.discard(subscriber)
                 self._moved.pop(subscriber, None)
+                self._heard_of[graph_id, channel] = self._members(graph_id)
+                self._follow_own(*subscriber)
                 if heard_in := msg.body.get("heard_in"):
                     self._follow(*subscriber, heard_in)
                     key = (graph_id, channel, msg.sender_node)
