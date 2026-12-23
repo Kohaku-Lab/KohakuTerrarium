@@ -1,0 +1,129 @@
+<template>
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="gem-page">
+    <header class="kt-v2-chrome shrink-0 px-4 sm:px-6 pt-3">
+      <div v-if="gem" class="flex items-center gap-3 flex-wrap">
+        <GemFace :state="gem.state" :size="44" part="whole" />
+        <div class="flex-1 min-w-40">
+          <h1 v-if="!isCompact" class="m-0 truncate text-base leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
+          <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>
+        </div>
+        <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 max-md:w-full">
+          <button type="button" :class="[QUIET, 'max-md:flex-1']" :disabled="gem.state === 'working'" data-test="gem-wake" @click="act(gemsAPI.wake(id))"><span class="i-carbon-sunrise" />{{ t("gems.page.wake") }}</button>
+          <button v-if="gem.state === 'resting'" type="button" :class="[QUIET, 'max-md:flex-1']" data-test="gem-end-rest" @click="act(gemsAPI.rest(id, { end: true }))"><span class="i-carbon-sun" />{{ t("gems.page.endRest") }}</button>
+          <button v-else type="button" :class="[QUIET, 'max-md:flex-1']" data-test="gem-rest" @click="act(gemsAPI.rest(id))"><span class="i-carbon-moon" />{{ t("gems.page.rest") }}</button>
+          <button type="button" class="h-9 px-3.5 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium whitespace-nowrap max-md:flex-1" data-test="gem-talk" @click="talk"><span class="i-carbon-chat" />{{ t("gems.page.talk") }}</button>
+        </div>
+      </div>
+      <nav class="mt-2 flex" role="tablist">
+        <button v-for="one in views" :key="one" type="button" role="tab" :aria-selected="view === one" class="kt-v2-tab h-9 px-4 kt-text-body" :class="view === one ? 'kt-v2-tab--active text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-400'" :data-test="`gem-view-${one}`" @click="view = one">{{ t(`gems.page.${one}`) }}</button>
+      </nav>
+    </header>
+    <div class="flex-1 min-h-0 flex">
+      <main class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
+        <p v-if="error" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
+        <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed"><span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: gem.error }) }}</p>
+        <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
+        <template v-else-if="gem">
+          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :unopened="seenNow" @open="openSession" @older="loadOlder" />
+          <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
+          <GemSettings v-else :gem="gem" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
+        </template>
+      </main>
+      <aside v-if="!isCompact && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" v-on="onWork" /></aside>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ElMessageBox } from "element-plus"
+import { computed, ref, watch } from "vue"
+
+import { useDensity } from "@/composables/useDensity"
+import { gemsAPI } from "@/features/gems/api"
+import GemDiary from "@/features/gems/diary/GemDiary.vue"
+import GemFace from "@/features/gems/face/GemFace.vue"
+import { whyText } from "@/features/gems/model/diary"
+import { whenNext } from "@/features/gems/model/times"
+import GemSettings from "@/features/gems/setup/GemSettings.vue"
+import { useGemsStore } from "@/features/gems/store/gems"
+import { useGem } from "@/features/gems/store/useGem"
+import GemWork from "@/features/gems/work/GemWork.vue"
+import { useConversationsStore } from "@/stores/conversations"
+import { useLocaleStore } from "@/stores/locale"
+import { useTabsStore } from "@/stores/tabs"
+import { apiErrorDetail } from "@/utils/apiErrors"
+import { useI18n } from "@/utils/i18n"
+
+/** One Gem: what it does now or when it wakes, its diary, its list and its settings. Talking to it is a session like any other. */
+const props = defineProps({ id: { type: String, required: true } })
+const emit = defineEmits(["gone"])
+
+const QUIET = "h-9 px-3 rounded-lg flex items-center justify-center gap-1.5 kt-text-body whitespace-nowrap text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:opacity-50"
+
+const { t } = useI18n()
+const { isCompact } = useDensity()
+const locale = useLocaleStore()
+const tabs = useTabsStore()
+const gems = useGemsStore()
+const conversations = useConversationsStore()
+const { gem, entries, more, work, unopened, error, loadOlder, act, markOpened } = useGem(props.id)
+
+const view = ref("diary")
+const views = computed(() => (isCompact.value ? ["diary", "list", "settings"] : ["diary", "settings"]))
+watch(isCompact, () => views.value.includes(view.value) || (view.value = "diary"))
+
+const stateText = computed(() => {
+  const { state, next_wake: next } = gem.value
+  if (state === "working" || state === "elsewhere") return t(`gems.row.${state}`)
+  const when = whenNext(next.at, t, locale.locale)
+  if (state === "resting") return t("gems.page.resting", { when })
+  return t("gems.page.next", { when, why: whyText(next.why, t) })
+})
+
+// What was new stays marked while the page is open; it counts as seen once it is on the screen.
+const seenNow = ref(new Set())
+watch([unopened, view], ([ids, shown]) => {
+  const fresh = [...ids].filter((one) => !seenNow.value.has(one))
+  if (shown !== "diary" || !fresh.length) return
+  seenNow.value = new Set([...seenNow.value, ...fresh])
+  markOpened(fresh)
+})
+
+const onWork = {
+  add: (what) => act(gemsAPI.addWork(props.id, { what })),
+  change: (item, values) => act(gemsAPI.changeWork(props.id, item, values)),
+  remove: (item) => act(gemsAPI.removeWork(props.id, item)),
+}
+
+async function talk() {
+  try {
+    const { session_id: session } = await gemsAPI.open(props.id)
+    await tabs.openSurface(session, "chat", { config_name: gem.value.name })
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+  }
+}
+
+/** Open a session it worked in: the live one, else what was saved of it. */
+function openSession(name) {
+  const live = conversations.liveRows.find((row) => row.saved_name === name)
+  if (live) return conversations.openSurface(live, "chat")
+  tabs.openTab({ kind: "session-viewer", id: `session:${name}`, name })
+}
+
+async function remove() {
+  const { name } = gem.value
+  try {
+    await ElMessageBox.confirm(t("gems.settings.removeHint"), t("gems.settings.remove", { name }), { confirmButtonText: t("gems.settings.remove", { name }), cancelButtonText: t("common.cancel") })
+  } catch {
+    return
+  }
+  try {
+    await gemsAPI.remove(props.id)
+    gems.drop(props.id)
+    emit("gone")
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+  }
+}
+</script>

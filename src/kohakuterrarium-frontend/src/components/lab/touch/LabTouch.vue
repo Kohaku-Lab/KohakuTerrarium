@@ -20,6 +20,7 @@
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
 
+      <GemRows touch />
       <template v-if="items.length">
         <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
         <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
@@ -91,6 +92,7 @@ import { approvalOf } from "@/components/shell/touch/waiting/approval"
 import { openCount } from "@/components/shell/touch/waiting/model"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useShellKind } from "@/composables/useShellKind"
+import { GemRows } from "@/features/gems/lazy"
 import { useConversationsStore } from "@/stores/conversations"
 import { usePaletteStore } from "@/stores/palette"
 import { railGroups } from "@/stores/tabKindRegistry"

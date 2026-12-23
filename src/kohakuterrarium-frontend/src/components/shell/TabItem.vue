@@ -193,6 +193,7 @@ const iconClass = computed(
       settings: "i-carbon-settings",
       "code-editor": "i-carbon-code",
       graph: "i-carbon-network-3",
+      gem: "i-carbon-gem",
     })[props.tab.kind] ??
     extensionTabMeta(props.tab.kind)?.icon ??
     "i-carbon-circle-outline",

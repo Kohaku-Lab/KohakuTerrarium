@@ -1,0 +1,45 @@
+<template>
+  <div class="max-w-xl flex flex-col gap-7 pb-6" data-test="gem-settings">
+    <template v-if="ready">
+      <WhoPart v-model:draft="draft" :creatures="choices.creatures" :models="choices.models" :standard="choices.standard" />
+      <CarePart v-model:draft="draft" :projects="choices.projects" />
+      <DayPart v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+      <div class="flex items-center gap-2">
+        <button type="button" class="h-9 px-4 rounded-lg kt-text-body font-medium bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!changed || !canSend(draft)" data-test="gem-save" @click="$emit('save', draft)">{{ t("common.save") }}</button>
+        <span class="kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.saveHint") }}</span>
+      </div>
+      <div class="kt-v2-line border-t pt-5 flex items-center gap-3">
+        <p class="m-0 flex-1 kt-text-caption text-warm-600 dark:text-warm-400">{{ t("gems.settings.removeHint") }}</p>
+        <button type="button" class="h-9 px-3 rounded-lg kt-text-body text-coral-shadow dark:text-coral-light hover:bg-coral/10" data-test="gem-remove" @click="$emit('remove')">{{ t("gems.settings.remove", { name: gem.name }) }}</button>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch } from "vue"
+
+import { canSend, draftOf, sameDraft } from "@/features/gems/model/draft"
+import CarePart from "@/features/gems/setup/CarePart.vue"
+import DayPart from "@/features/gems/setup/DayPart.vue"
+import WhoPart from "@/features/gems/setup/WhoPart.vue"
+import { useChoices } from "@/features/gems/setup/useChoices"
+import { useI18n } from "@/utils/i18n"
+
+/** The setup of a Gem that lives, all parts on one page; what is changed holds from its next wake on. */
+const props = defineProps({ gem: { type: Object, required: true } })
+defineEmits(["save", "remove"])
+
+const { t } = useI18n()
+const { choices, ready } = useChoices()
+const draft = ref(draftOf(props.gem))
+const changed = computed(() => !sameDraft(draft.value, draftOf(props.gem)))
+
+// Saved, or changed somewhere else while nothing was edited here.
+watch(
+  () => JSON.stringify(draftOf(props.gem)),
+  (now, before) => {
+    if (JSON.stringify(draft.value) === before) draft.value = JSON.parse(now)
+  },
+)
+</script>

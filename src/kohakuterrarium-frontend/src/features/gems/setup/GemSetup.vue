@@ -1,0 +1,86 @@
+<template>
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="gem-setup">
+    <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
+        <header class="flex items-center gap-4">
+          <GemFace :size="isCompact ? 64 : 84" part="whole" state="waiting" />
+          <div class="min-w-0">
+            <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t(`gems.setup.step${step + 1}`) }}</h1>
+            <p class="m-0 mt-1 kt-text-body text-warm-600 dark:text-warm-400">{{ t(`gems.setup.step${step + 1}About`) }}</p>
+          </div>
+        </header>
+        <ol class="m-0 p-0 list-none flex gap-1.5" :aria-label="t('gems.setup.steps')">
+          <li v-for="n in STEPS" :key="n" class="flex-1">
+            <button type="button" class="kt-tap-around block w-full h-1.5 rounded-full" :class="n - 1 <= step ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-700'" :aria-label="t(`gems.setup.step${n}`)" :aria-current="n - 1 === step ? 'step' : undefined" :data-test="`gem-step-${n}`" @click="step = n - 1" />
+          </li>
+        </ol>
+        <template v-if="ready">
+          <WhoPart v-if="step === 0" v-model:draft="draft" v-bind="who" />
+          <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" />
+          <DayPart v-else v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
+        </template>
+        <p v-if="error" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
+      </div>
+    </div>
+    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t">
+      <div class="max-w-xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2">
+        <button v-if="step" type="button" :class="QUIET" data-test="gem-back" @click="step -= 1">{{ t("common.back") }}</button>
+        <span class="flex-1 kt-text-caption text-warm-600 dark:text-warm-400 max-md:hidden">{{ t("gems.setup.startHint") }}</span>
+        <span class="flex-1 md:hidden" />
+        <template v-if="step < STEPS - 1">
+          <button type="button" :class="QUIET" :disabled="!canStart" data-test="gem-start-now" @click="start">{{ t("gems.setup.startNow") }}</button>
+          <button type="button" :class="MAIN" data-test="gem-next" @click="step += 1">{{ t("gems.setup.next") }}</button>
+        </template>
+        <button v-else type="button" :class="MAIN" :disabled="!canStart" data-test="gem-start" @click="start">{{ t(starting ? "gems.setup.starting" : "gems.setup.start") }}</button>
+      </div>
+    </footer>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch } from "vue"
+
+import { useDensity } from "@/composables/useDensity"
+import { gemsAPI } from "@/features/gems/api"
+import GemFace from "@/features/gems/face/GemFace.vue"
+import { canSend, emptyDraft } from "@/features/gems/model/draft"
+import CarePart from "@/features/gems/setup/CarePart.vue"
+import DayPart from "@/features/gems/setup/DayPart.vue"
+import WhoPart from "@/features/gems/setup/WhoPart.vue"
+import { useChoices } from "@/features/gems/setup/useChoices"
+import { apiErrorDetail } from "@/utils/apiErrors"
+import { useI18n } from "@/utils/i18n"
+
+/** A new Gem in three small steps, each filled in already: it can start from any of them. */
+const emit = defineEmits(["made"])
+
+const STEPS = 3
+const BUTTON = "h-9 px-4 rounded-lg kt-text-body font-medium whitespace-nowrap disabled:opacity-50"
+const MAIN = `${BUTTON} bg-iolite text-white hover:bg-iolite-shadow`
+const QUIET = `${BUTTON} text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50`
+
+const { t } = useI18n()
+const { isCompact } = useDensity()
+const { choices, ready } = useChoices()
+const step = ref(0)
+const draft = ref(emptyDraft(t))
+const starting = ref(false)
+const error = ref("")
+const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
+const canStart = computed(() => ready.value && !starting.value && canSend(draft.value))
+
+// The projects used last are what most people want looked after.
+watch(ready, () => (draft.value.looks_after = choices.projects.slice(0, 3).map((one) => one.path)))
+
+async function start() {
+  starting.value = true
+  error.value = ""
+  try {
+    emit("made", await gemsAPI.create(draft.value))
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+  } finally {
+    starting.value = false
+  }
+}
+</script>

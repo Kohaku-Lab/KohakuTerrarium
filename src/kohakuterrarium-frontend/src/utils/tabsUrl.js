@@ -13,7 +13,15 @@
  * source of truth even when a registered plugin has unloaded).
  */
 
-const SINGLETONS = new Set(["dashboard", "catalog", "settings", "saved-sessions", "stats", "graph"])
+const SINGLETONS = new Set([
+  "dashboard",
+  "catalog",
+  "settings",
+  "saved-sessions",
+  "stats",
+  "graph",
+  "gem",
+])
 
 /** Encode the tab list and active id into a query-string fragment. */
 export function encodeTabsToQuery(tabs, activeId) {
@@ -66,6 +74,9 @@ export function parseTabId(id) {
   }
   if (id.startsWith("graph:")) {
     return { kind: "graph", id, target: id.slice("graph:".length) }
+  }
+  if (id.startsWith("gem:")) {
+    return { kind: "gem", id }
   }
   if (id.startsWith("code-editor:")) {
     return { kind: "code-editor", id, slug: id.slice("code-editor:".length) }
