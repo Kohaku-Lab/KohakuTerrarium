@@ -69,10 +69,16 @@ OPENED_LATER = re.compile(
     r"/assets/((?:element-|touch-)?(?:pages|page-parts|session|views)|\S+-later)-"
 )
 SAVE_DATA = "Object.defineProperty(navigator, 'connection', {value: {saveData: true}})"
+# What shows that the page is there, the file of the other kind of screen, and the screen.
 SCREENS = [
-    ("[data-test=rail-new-session]", {"viewport": {"width": 1280, "height": 860}}),
+    (
+        "[data-test=rail-new-session]",
+        "/assets/touch",
+        {"viewport": {"width": 1280, "height": 860}},
+    ),
     (
         "[data-test=touch-nav-settings]",
+        "/assets/desk",
         {
             "viewport": {"width": 390, "height": 844},
             "has_touch": True,
@@ -83,18 +89,20 @@ SCREENS = [
 
 
 def opened_early(browser, url: str) -> list[str]:
-    """What the first screen loads although nothing was opened, on a desktop and a phone."""
+    """What the first screen of a desktop and a phone loads for later or for the other one."""
     early = []
-    for shown, screen in SCREENS:
+    for shown, other, screen in SCREENS:
+        asked = []
         page = browser.new_page(locale="en-US", **screen)
         # Without this the page loads the other views by itself once it is idle.
         page.add_init_script(SAVE_DATA)
-        page.on("request", lambda request: early.append(request.url))
+        page.on("request", lambda request, asked=asked: asked.append(request.url))
         page.goto(url)
         page.locator(shown).wait_for(timeout=SHOWN)
         page.wait_for_load_state("networkidle")
         page.close()
-    return [found[1] for found in map(OPENED_LATER.search, early) if found]
+        early += [url for url in asked if other in url or OPENED_LATER.search(url)]
+    return early
 
 
 class Line:
