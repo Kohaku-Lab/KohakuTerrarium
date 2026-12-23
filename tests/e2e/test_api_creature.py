@@ -1061,14 +1061,14 @@ class TestApiCreatureJourney:
         ev_payload = resp.json()
         ev_types = {e.get("type") for e in ev_payload["events"]}
         assert "user_input" in ev_types
-        assert {
-            (e["type"], e.get("hook"), e.get("turn_index"))
-            for e in ev_payload["events"]
-            if e.get("turn_index") != 1
-        } == {
-            ("plugin_hook_timing", "on_session_attach", None),
-            ("plugin_hook_timing", "on_agent_start", None),
-            ("activity:session_info", None, None),
+        outside = [e for e in ev_payload["events"] if e.get("turn_index") != 1]
+        assert {(e["type"], e.get("turn_index")) for e in outside} == {
+            ("plugin_hook_timing", None),
+            ("activity:session_info", None),
+        }
+        assert {h["hook"] for e in outside for h in e.get("hooks", [])} == {
+            "on_session_attach",
+            "on_agent_start",
         }
 
         # Inline UI: a reply with a <ui> block; one client moves its slider,

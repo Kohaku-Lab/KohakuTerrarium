@@ -9,7 +9,6 @@ from typing import Any
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.node.sessions.handles import has_session
 from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.persistence.artifact_use import count_files
@@ -56,12 +55,8 @@ async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, 
     how many desktops."""
 
     def count() -> dict[str, int]:
-        paths = files_of(service.engine, session_ids)
-        counts = [count_files(folder) for folder in {*map(artifacts_folder, paths)}]
-        return {
-            "files": sum(count for count, _size in counts),
-            "bytes": sum(size for _count, size in counts),
-        }
+        files, size = count_files(files_of(service.engine, session_ids))
+        return {"files": files, "bytes": size}
 
     counts, desks = await asyncio.gather(
         asyncio.to_thread(count), desks_of(session_ids)
@@ -99,7 +94,7 @@ def _delete(files: set[Path], artifacts: bool) -> int:
             gone = delete_session_files(stem, path.parent, artifacts=artifacts)
             deleted += len(gone)
         folder = path.parent
-        if folder.parent.resolve() == staging and not artifacts_folder(path).exists():
+        if folder.parent.resolve() == staging and not any(folder.glob("*.artifacts")):
             # The folder was made for this copy.
             shutil.rmtree(folder, ignore_errors=True)
     return deleted

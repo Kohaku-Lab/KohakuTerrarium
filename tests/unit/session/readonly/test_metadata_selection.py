@@ -4,11 +4,10 @@ import sqlite3
 
 import pytest
 from kohakuvault import KVault
-from kohakuvault.errors import InvalidArgument, KohakuVaultError
+from kohakuvault.errors import KohakuVaultError
 
 from kohakuterrarium.session.readonly import metadata as readonly_mod
 from kohakuterrarium.session.readonly.candidate import (
-    MetadataReadError,
     read_metadata_candidate,
 )
 from kohakuterrarium.session.readonly.metadata import (
@@ -23,7 +22,6 @@ from kohakuterrarium.session.occupancy.gate import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
-    SessionFormatError,
     detect_format_version,
 )
 
@@ -54,8 +52,7 @@ def test_selection_avoids_unselected_bad_value_and_deduplicates(tmp_path, eligib
         keys=("format_version", "present_none", "missing", "format_version"),
     )
     assert result.meta == {"format_version": FORMAT_VERSION, "present_none": None}
-    with pytest.raises(InvalidArgument, match="magic"):
-        read_session_meta(path)
+    assert "broken" not in read_session_meta(path)
     assert not GATE.snapshot(path).registered
 
 
@@ -102,23 +99,33 @@ def test_invalid_keys_rejected_before_missing_path_or_gate(tmp_path, invalid):
 
 
 @pytest.mark.parametrize("eligible", [False, True])
-def test_selected_bad_value_is_not_missing(tmp_path, eligible):
+def test_a_damaged_selected_value_is_left_out(tmp_path, eligible):
     path = tmp_path / "session.kohakutr"
     _seed(path)
     _insert_bad_value(path, b"broken")
-    expected = MetadataReadError if eligible else InvalidArgument
-    with pytest.raises(expected) as caught:
-        read_metadata_candidate(path, eligible=eligible, keys=("broken",))
-    if eligible:
-        assert caught.value.stage == "sql"
-        assert isinstance(caught.value.__cause__, InvalidArgument)
+    keys = ("broken", "session_id")
+    result = read_metadata_candidate(path, eligible=eligible, keys=keys)
+    assert result.meta == {"session_id": "selected"}
+    assert not GATE.snapshot(path).registered
+
+
+@pytest.mark.parametrize("version", [2, 3, 4])
+def test_a_damaged_format_marker_is_made_up_for_by_the_tables(tmp_path, version):
+    """Taken for v1, such a file would go through the wrong conversion."""
+    path = tmp_path / "session.kohakutr"
+    store = SessionStore(path)
+    store.meta["format_version"] = version
+    store.append_event(
+        "alice", "text", {"content": "x"}, turn_index=2, parent_branch_path=[(1, 1)]
+    )
+    store.save_conversation("alice", [{"role": "user", "content": "x"}])
+    store.close(update_status=False)
     with sqlite3.connect(path) as db:
         db.execute(
-            "UPDATE meta SET value = ? WHERE key = ?",
-            (b"\x89\x4b\x01\x07\x00\x00\x56\x4bgarbage", b"format_version"),
+            "UPDATE meta SET value = substr(value, 1, 9) WHERE key = ?",
+            (b"format_version",),
         )
-    with pytest.raises(SessionFormatError, match="magic"):
-        detect_format_version(path)
+    assert detect_format_version(path) == version
 
 
 def test_format_detection_reads_exactly_the_marker(tmp_path, monkeypatch):

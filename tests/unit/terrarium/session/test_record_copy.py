@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.session.record_copy`."""
 
+from contextlib import closing
+
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
@@ -8,9 +10,12 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
     DEFAULT_TABLE_POLICY,
     TablePolicy,
 )
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.plugin_state import plugin_state_prefix
+from kohakuterrarium.session.store.records.snapshot import load_records
 from kohakuterrarium.terrarium.session.record_copy import RecordCopy
 from tests.helpers.event_copy import copy_events_into
+from tests.helpers.session_formats import store_whole
 
 
 @pytest.fixture
@@ -76,6 +81,43 @@ class TestAgentState:
         assert save(dst, "own") == own
         assert dst.load_branch_snapshot("a", {1: 1})["messages"] == own
 
+    @pytest.mark.parametrize("whole", ["src", "dst"])
+    def test_conversations_change_to_the_form_of_the_file(self, tmp_path, whole):
+        paths = {n: tmp_path / f"{n}.kohakutr" for n in ("src", "dst")}
+        for path in paths.values():
+            with closing(SessionStore(path)) as store:
+                store.meta["format_version"] = FORMAT_VERSION
+        store_whole(paths[whole])
+        with (
+            closing(SessionStore(paths["src"])) as src,
+            closing(SessionStore(paths["dst"])) as dst,
+        ):
+            said = {}
+            for branch in (1, 2):
+                src.append_event("a", "text", {"content": "x"})
+                said[branch] = [{"role": "user", "content": f"branch {branch}"}] * 40
+                src.save_branch_snapshot(
+                    "a",
+                    said[branch],
+                    branch={
+                        "turn_index": 1,
+                        "branch_id": branch,
+                        "parent_branch_path": [],
+                    },
+                    watermark=src.max_event_id("a"),
+                )
+            dst.append_event("other", "text", {"content": "takes the first ids"})
+            _copy(src, dst, ["a"])
+            assert (dst.conversation.segments is None) == (whole == "dst")
+            assert (src.conversation.segments is None) == (whole == "src")
+            copied, original = load_records(dst, "a"), load_records(src, "a")
+            assert [r["messages"] for r in copied] == [said[1], said[2]]
+            assert [r["watermark"] for r in original] == [1, 2]
+            assert [r["watermark"] for r in copied] == [
+                event["event_id"] for event in dst.get_events("a")
+            ]
+            assert dst.load_conversation("a") == said[2]
+
     def test_plugin_state_of_a_departed_creature_fills_gaps(self, stores):
         src, dst = stores
         key = plugin_state_prefix("carol") + '"todo","open"]'
@@ -100,12 +142,14 @@ class TestAgentState:
     def test_file_bookkeeping_and_flushed_text_stay_behind(self, stores):
         src, dst = stores
         src.append_event("alice", "user_message", {"content": "hi"})
-        src.state["alice:open_text"] = "already an event"
+        src.state["alice:open_text"] = {"pieces": 1, "tail": "already"}
+        src.state["alice:open_text:0"] = "an event"
         src.state["resume:clean_checkpoint"] = {"alice": 1}
         src.state["embedding_config"] = {"provider": "model2vec"}
         src.state["plugin:legacy:key"] = 1
         _copy(src, dst, ["alice"])
         assert dst.state.get("alice:open_text") is None
+        assert dst.state.get("alice:open_text:0") is None
         assert dst.state.get("resume:clean_checkpoint") is None
         assert dst.state["embedding_config"] == {"provider": "model2vec"}
         # Another creature's plugin would fall back to it.
@@ -208,7 +252,7 @@ class TestRenamedAgent:
 
 
 class TestChannels:
-    def test_messages_are_appended_once_and_searchable(self, stores):
+    def test_messages_are_appended_once(self, stores):
         src, dst = stores
         shared = {"sender": "a", "content": "shared history", "message_id": "m1"}
         for store in stores:
@@ -226,9 +270,6 @@ class TestChannels:
                 "only in destination",
                 "zebra from the source",
             ]
-        [hit] = dst.search("zebra")
-        assert hit["meta"]["channel"] == "ops"
-        assert dst.channels[hit["meta"]["channel_key"]]["sender"] == "a"
         # The next message takes a new row.
         dst.save_channel_message("ops", {"sender": "b", "content": "later", "ts": 4})
         assert len(dst.get_channel_messages("ops")) == 4

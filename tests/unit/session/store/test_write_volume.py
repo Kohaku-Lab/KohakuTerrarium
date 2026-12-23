@@ -96,3 +96,33 @@ def test_first_index_does_not_rewrite_pages_per_row(tmp_path):
         assert frames < indexed[0]
     finally:
         store.close()
+
+
+def test_an_empty_session_is_small(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    store.init_meta("sid", "agent", "/cfg", "/work", ["a"])
+    store.close()
+    written = sum(file.stat().st_size for file in tmp_path.glob("s.kohakutr*"))
+    assert written < 128 * 1024
+
+
+def test_events_that_come_together_share_their_pages(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr", flush_every_n_seconds=0)
+    text = "hello world " * 3
+
+    def burst():
+        for _ in range(1000):
+            store.append_event("a", "text_chunk", {"content": text})
+        store.flush()
+
+    try:
+        store.append_event("a", "text_chunk", {"content": text})
+        store.flush()
+        frames = _frames_of(store, burst)
+        assert frames * 4096 < 8 * 1000 * len(str({"content": text}))
+        single = _frames_of(
+            store, lambda: store.append_event("a", "tool_result", {"output": text})
+        )
+        assert single <= 4
+    finally:
+        store.close()

@@ -64,10 +64,10 @@ in the live tail; summarisation does not pause the controller.
 - `events`: append-only event log
 - `state`: memory notes, counters, per-agent state
 - `channels`: message history
-- `conversation`: latest snapshot for fast resume
+- `messages`: latest snapshots for fast resume, in shared segments
 - `subagents`: conversation snapshots for sub-agents
 - `jobs`: tool/subagent execution records
-- `fts`: full-text index over events
+- `history_blocks`: full-text index over events, built by the first search
 - (vector index, optional, when embeddings are built)
 
 ### Compaction contract

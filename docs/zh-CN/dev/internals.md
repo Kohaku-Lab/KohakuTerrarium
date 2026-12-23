@@ -130,7 +130,7 @@ LLM 之后的路径是一条改写链：插件可以改写最终的助手文字�
 
 ### 2.1 Session 持久化
 
-一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`conversation` (每个代理最新的快照)、`fts` (全文索引)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
+一个会话是一个 `.kohakutr` 文件，底下是 KohakuVault (SQLite)。数据表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (消息历史)、`subagents` (销毁前的快照)、`jobs`、`messages` (保存的对话，切成共用的段)、`history_blocks` (全文索引，由第一次搜索建立)。二进制 artifact 放在数据库旁边的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
 
 写入发生的时机：
 

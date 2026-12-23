@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Any, Protocol
 
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 from kohakuterrarium.session.store.joined.names import JoinedNames
 
@@ -19,7 +19,6 @@ class SessionStoreLike(Protocol):
     jobs: KVault
     conversation: KVault
     turn_rollup: KVault
-    fts: TextVault
     joined: JoinedNames
     path: str
     artifacts_dir: Path

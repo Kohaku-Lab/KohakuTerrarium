@@ -20,6 +20,7 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
@@ -42,7 +43,8 @@ class LiveSessions:
     def __init__(self, file: Path) -> None:
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
-        self._kv = KVault(str(file), table=_TABLE)
+        shrink_pages(file)
+        self._kv = KVault(str(file), table=_TABLE, page_size=PAGE_SIZE)
         self._kv.enable_auto_pack()
 
     def add(

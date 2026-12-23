@@ -4,11 +4,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 _MISSING_TABLE = "no such table"
-# A read-only open of an absent FTS table fails when TextVault tries to create it.
-_READONLY_CREATE = "attempt to write a readonly database"
 
 
 class AbsentTable:
@@ -100,24 +98,6 @@ def open_read_table(
         vault.close()
         raise
     return vault
-
-
-def open_read_text(path: Path, table: str, *, snapshot: bool) -> TextVault | None:
-    """Open an FTS ``table`` read-only; ``None`` when the file has no such table.
-
-    The target follows ``open_read_table``; the WAL-shared form is a ``mode=ro``
-    URI, since TextVault has no read-only flag of its own.
-    """
-    immutable = is_snapshot_target(path, snapshot)
-    target = path.resolve().as_uri() + ("?immutable=1" if immutable else "?mode=ro")
-    try:
-        fts = TextVault(target, table=table)
-    except Exception as exc:
-        if _READONLY_CREATE in str(exc):
-            return None
-        raise
-    fts.enable_auto_pack()
-    return fts
 
 
 def open_read_table_or_absent(

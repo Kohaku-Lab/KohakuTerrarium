@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -25,7 +26,7 @@ def open_store_entry(engine: Any, name: str) -> tuple[str, SessionStore] | None:
         if getattr(candidate, "_closed", False):
             continue
         path = getattr(candidate, "_path", None)
-        if path and Path(path).stem == name:
+        if path and normalize_session_stem(Path(path)) == name:
             return graph_id, candidate
     return None
 

@@ -9,7 +9,7 @@ from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 _OWNER = re.compile(
-    r"(?P<owner>.+\.kohakutr(?:\.v[0-9]+)?)"
+    r"(?P<owner>.+\.kohakutr(?:[.-]v[0-9]+)?)"
     r"(?:-(?:wal|shm|journal)|\.drives(?:-(?:wal|shm|journal)|"
     r"\.split-intent\.json(?:\..+)?)?)$"
 )

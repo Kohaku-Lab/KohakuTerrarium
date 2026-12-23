@@ -1,6 +1,8 @@
 """Atomic transfer and controller-mirror boundaries for remote resume."""
 
 import asyncio
+from contextlib import closing
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +13,8 @@ from kohakuterrarium.api.routes.persistence.resume import (
     remote_transfer as transfer_mod,
 )
 from kohakuterrarium.api.routes.persistence.resume import remote as remote_mod
+from kohakuterrarium.session.machines import TEAM_KEY
+from kohakuterrarium.session.migrations import ensure_latest_version
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -55,6 +59,25 @@ def test_index_failure_rolls_back_store_and_index(monkeypatch, tmp_path):
     for key in remote_mod._MIRROR_KEYS:
         assert restored_meta.get(key) == original_meta.get(key)
     assert index.get(path.name) == original_index_row
+
+
+def test_undoing_a_resume_reaches_the_file_the_session_was_converted_into(tmp_path):
+    path, before = tmp_path / "saved.kohakutr", {"machine": "w1", "team": ["w1", "w2"]}
+    with closing(SessionStore(path)) as store:
+        store.meta["format_version"] = 3
+        store.init_meta("saved", "agent", "/cfg", "/old", ["alice"])
+        store.meta.update({"on_node": "w1", TEAM_KEY: before["team"]})
+    snapshot = remote_mod.snapshot_mirror(path)
+
+    converted = Path(ensure_latest_version(path))
+    with closing(SessionStore(converted)) as store:
+        store.meta.update({"on_node": "_host", TEAM_KEY: []})
+    remote_mod.rollback_remote_workspace_meta(snapshot)
+
+    now = remote_mod.read_session_meta(converted)
+    assert {"machine": now["on_node"], "team": now[TEAM_KEY]} == before
+    index = remote_mod.get_session_index_default(tmp_path)
+    assert [row["filename"] for row in index.iter_entries()] == [converted.name]
 
 
 @pytest.mark.asyncio

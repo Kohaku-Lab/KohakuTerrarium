@@ -24,6 +24,7 @@ from kohakuterrarium.errors import (
     SessionNotFoundError,
     error_text,
 )
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     require_bounded_history_page,
@@ -72,7 +73,7 @@ def _saved_history_page(
         return history_page_from_store(
             store,
             session_id=store.session_id,
-            session_name=path.stem,
+            session_name=normalize_session_stem(path),
             target=target,
             stream=stream,
             limit=limit,

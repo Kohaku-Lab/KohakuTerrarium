@@ -2,6 +2,7 @@
 
 import os
 
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.sessions.live import registry as reg
 
 
@@ -62,3 +63,16 @@ def test_path_key_folds_case_where_the_filesystem_does(tmp_path):
     assert reg.path_key(tmp_path / "A.kohakutr") == os.path.normcase(
         str((tmp_path / "A.kohakutr").resolve())
     )
+
+
+def test_a_list_with_large_pages_keeps_its_rows(tmp_path, monkeypatch):
+    file = tmp_path / "live.kvault"
+    with monkeypatch.context() as earlier:
+        earlier.setattr(reg, "PAGE_SIZE", 32768)
+        live = reg.LiveSessions(file)
+        row = live.add(tmp_path / "a", session_id="a", session_dir="d", boot_id="b")
+        live.close()
+    assert page_size(file) == 32768
+    live = reg.LiveSessions(file)
+    assert page_size(file) == PAGE_SIZE and live.rows() == [row]
+    live.close()

@@ -2077,6 +2077,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         },
         evt,
       )
+    } else if (t === "file_note") {
+      cur = null
+      pushKeyed({ id: stableId("note_"), role: "file_note", note: evt, timestamp: "" }, evt)
     } else if (t === "context_cleared") {
       cur = null
       pushKeyed(
@@ -5010,6 +5013,11 @@ const _chatStoreOptions = {
           ...(typeof data.branch_id === "number" ? { branchId: data.branch_id } : {}),
         })
         if (source) this.processingByTab[source] = false
+        return
+      }
+
+      if (at === "file_note") {
+        msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data.note, timestamp: "" })
         return
       }
 

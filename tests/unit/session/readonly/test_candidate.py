@@ -18,7 +18,7 @@ from kohakuterrarium.session.readonly.candidate import (
     MetadataReadError,
     read_metadata_candidate,
 )
-from kohakuterrarium.session.readonly.metadata import MetaDecodeError, read_session_meta
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.occupancy.gate import (
     GATE,
     Admission,
@@ -231,39 +231,18 @@ class TestAdmittedRead:
         assert caught.value.stage == "sql"
         _assert_idle(path)
 
-    def test_bad_utf8_key_is_decode_error(self, tmp_path):
-        path = _closed_session(tmp_path / "bad-utf8.kohakutr")
-        with closing(sqlite3.connect(path)) as conn:
-            payload = conn.execute(
-                "SELECT value FROM meta WHERE key=?", (b"session_id",)
-            ).fetchone()[0]
-            conn.execute(
-                "INSERT INTO meta (key, value) VALUES (?, ?)", (b"\xff\xfe", payload)
-            )
-            conn.commit()
-        with pytest.raises(MetadataReadError) as caught:
-            read_metadata_candidate(path, eligible=True)
-        assert caught.value.stage == "decode"
-        assert isinstance(caught.value.__cause__, MetaDecodeError)
-        _assert_idle(path)
-        # The legacy-admission reader is just as strict.
-        with pytest.raises(MetaDecodeError):
-            read_session_meta(path)
-        _assert_idle(path)
-
-    def test_undecodable_value_is_strict_error(self, tmp_path):
+    def test_a_damaged_value_leaves_the_others_readable(self, tmp_path):
         path = _closed_session(tmp_path / "bad-value.kohakutr")
+        good = read_session_meta(path)
         with closing(sqlite3.connect(path)) as conn:
             conn.execute(
                 "INSERT INTO meta (key, value) VALUES (?, ?)",
                 (b"broken", b"\x89\x4b\x01\x07\x00\x00\x56\x4bgarbage"),
             )
             conn.commit()
-        with pytest.raises(MetadataReadError):
-            read_metadata_candidate(path, eligible=True)
+        assert read_metadata_candidate(path, eligible=True).meta == good
         _assert_idle(path)
-        with pytest.raises(Exception, match="magic"):
-            read_session_meta(path)
+        assert read_session_meta(path) == good
         _assert_idle(path)
 
     def test_missing_path_does_not_create_file(self, tmp_path):

@@ -35,4 +35,13 @@ describe("TraceEventRow sub-agent model identity", () => {
     expect(row(usage).text()).not.toContain("cached")
     expect(row({ ...usage, cached_tokens: 900 }).text()).toContain("1.2k in / 30 out / 900 cached")
   })
+
+  it("names the hooks a turn's summed timings are of", () => {
+    const hooks = [
+      { plugin: "computer", hook: "pre_llm_call", count: 3 },
+      { plugin: "persistent", hook: "on_event", count: 1 },
+    ]
+    const text = row({ type: "plugin_hook_timing", hooks, duration_ms: 2 }).text()
+    expect(text).toContain("computer pre_llm_call ×3, persistent on_event ×1")
+  })
 })

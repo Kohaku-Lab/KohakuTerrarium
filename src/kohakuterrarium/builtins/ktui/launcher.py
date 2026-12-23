@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.servers import (
 from kohakuterrarium.builtins.ktui.sessions import recent_sessions
 from kohakuterrarium.cli.select.select import enumerate_runnables
 from kohakuterrarium.computer.desks import delete_desks_of
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
@@ -102,7 +103,7 @@ async def _picker(app: App, items: list[dict], title: str) -> str | None:
 
 async def _saved(app: App, path: str) -> tuple[str, str] | None:
     """Resume / rename / delete for one saved session; None goes back to the list."""
-    name = Path(path).stem
+    name = normalize_session_stem(Path(path))
     choice = await app.run_dialog_async(
         Picker(
             items=[
