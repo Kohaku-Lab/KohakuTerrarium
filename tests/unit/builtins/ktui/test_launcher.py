@@ -8,6 +8,7 @@ from kohakutui import App
 import kohakuterrarium.builtins.ktui.launcher as mod
 from kohakuterrarium.builtins.ktui import servers
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.deletion import waiting_copies
 from tests.helpers.waiting import wait_until
 
 
@@ -92,3 +93,15 @@ async def test_the_choice_is_there_only_where_it_does_something(dialog, tmp_path
     shown = await dialog("source", "left")
     assert "they stay" in shown and "with these files" not in shown
     assert not source.exists() and (tmp_path / "source.artifacts" / "a.png").exists()
+
+
+async def test_the_files_on_another_machine_can_go_too(dialog, tmp_path):
+    (tmp_path / "mirror").mkdir()
+    for name, keys in (("far", ("left",)), ("away", ("left", "left"))):
+        store = SessionStore(str(_saved(tmp_path / "mirror", name)))
+        store.meta["on_node"] = "w1"
+        store.close()
+        shown = await dialog(name, *keys)
+        assert "w1 may have pictures" in shown and "with these files" in shown
+    asked = {copy.session_ids: copy.artifacts for copy in waiting_copies(tmp_path)}
+    assert asked == {("far",): True, ("away",): False}

@@ -145,6 +145,11 @@ async def _delete(app: App, name: str) -> None:
         lines.append(
             f"Its pictures, videos and other files: {about['files']} ({size})."
         )
+    elif about["node"] and not about["shown_elsewhere"]:
+        lines.append(
+            f"{literal(about['node'])} may have pictures, videos and other files of it."
+        )
+    if (about["files"] or about["node"]) and not about["shown_elsewhere"]:
         actions[0]["label"] = "Delete, keep these files"
         actions.insert(1, {"id": "all", "label": "Delete with these files"})
     if about["pearls"]:

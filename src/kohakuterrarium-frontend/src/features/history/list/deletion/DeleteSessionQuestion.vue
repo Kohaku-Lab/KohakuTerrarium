@@ -3,10 +3,10 @@
     <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: label }) }}</p>
     <template v-if="about">
       <p v-if="about.files && about.shown_elsewhere" class="m-0 text-xs text-secondary" data-test="delete-files-shared">{{ t("sessionDelete.shared") }}</p>
-      <div v-else-if="about.files" class="flex flex-col gap-0.5">
+      <div v-else-if="about.files || filesAway" class="flex flex-col gap-0.5">
         <label class="inline-flex items-start gap-2 cursor-pointer select-none" data-test="delete-files">
           <input type="checkbox" class="mt-1 shrink-0 w-3.5 h-3.5 rounded border-warm-300 dark:border-warm-600 accent-iolite cursor-pointer" @change="$emit('artifacts', $event.target.checked)" />
-          <span>{{ t("sessionDelete.files", { n: about.files, size: formatBytes(about.bytes) }) }}</span>
+          <span>{{ about.files ? t("sessionDelete.files", { n: about.files, size: formatBytes(about.bytes) }) : t("sessionDelete.filesAway", { machine: about.node }) }}</span>
         </label>
         <p class="m-0 pl-5.5 text-xs text-secondary">{{ t("sessionDelete.filesStay") }}</p>
       </div>
@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
@@ -28,6 +28,8 @@ const props = defineProps({ name: { type: String, required: true }, label: { typ
 defineEmits(["artifacts"])
 const { t } = useI18n()
 const about = ref(null)
+/** Whether only a machine that is away can tell if there are files. */
+const filesAway = computed(() => about.value.node_away && !about.value.shown_elsewhere)
 
 onMounted(async () => {
   try {
