@@ -13,9 +13,8 @@ from kohakuterrarium.studio.symbionts.record import (
     Symbiont,
     SymbiontFolder,
     SymbiontState,
-    saved_symbionts,
-    symbionts_folder,
 )
+from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 from kohakuterrarium.studio.symbionts.symbiont import LivingSymbiont
 from kohakuterrarium.terrarium.guest.seat import guest_name
 from kohakuterrarium.utils.file.lock import FileLockBusy

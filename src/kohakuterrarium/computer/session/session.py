@@ -27,7 +27,8 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.session.control import USER, Control
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
-from kohakuterrarium.computer.steps.run import STOP, StepReport, StepRun, StepStopped
+from kohakuterrarium.computer.steps.kinds import STOP
+from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 
 # The part of the screen around a point that must still look the same.
 AROUND_POINT = 48

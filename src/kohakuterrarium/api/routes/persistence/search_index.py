@@ -18,10 +18,10 @@ from kohakuterrarium.api.routes.persistence._executor import (
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.sessions.search.build import (
-    index_status as _index_status,
-)
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
+
+_index_status = deferred("kohakuterrarium.studio.sessions.search.build:index_status")
 
 router = APIRouter()
 

@@ -17,6 +17,7 @@ package, with the family prefix dropped from file names.
 | `__init__.py`            | Lazy facade: provider classes, message types, tool schema utilities                                                       |
 | `base.py`                | `LLMProvider` protocol, `BaseLLMProvider` ABC, `LLMConfig`, `ChatChunk`, `ChatResponse`, `ToolSchema`, `NativeToolCall`   |
 | `message.py`             | Typed message classes (`SystemMessage`, `UserMessage`, `AssistantMessage`, `ToolMessage`) with multimodal content support |
+| `cost.py`                | What tokens cost: one shape for a call, a turn, a sub-agent and a session, with the part a subscription pays and the tokens without a known price |
 | `litellm_provider.py`    | LiteLLM provider (optional dep)                                                                                           |
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |
 | `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver) |
@@ -29,7 +30,7 @@ package, with the family prefix dropped from file names.
 | `recovery/`              | `errors` (error classes, retry policy, tool-round drop), `context_repair`, `request_budget` (`fit_request`, `RequestCeiling`), `status` |
 | `media/`                 | `preparation` (cached image compression), `reference` (local image references), `artifacts` (session/Studio artifact resolution) |
 | `tools/`                 | `build` (`build_tool_schemas`), `schemas` (builtin tool parameter schemas)                                                |
-| `presets/`               | `catalog` (built-in presets, pure data), `aliases`, `groups`, `packages`, `store`                                         |
+| `presets/`               | `catalog` (built-in presets, pure data), `prices` (what tokens of a model cost, from the makers' price pages), `aliases`, `groups`, `packages`, `store`                                         |
 | `profiles/`              | `resolve` (profile resolution + management), `types` (`LLMBackend`/`LLMPreset`/`LLMProfile`), `variations`, `backends`, `backend_registry`, `api_keys` |
 
 ## Codex image limits

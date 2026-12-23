@@ -6,7 +6,7 @@ and opens a session file only to read it, once per change of that file.
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Depends
 
@@ -20,11 +20,15 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
 )
 from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
-from kohakuterrarium.studio.persistence.session_index.pearls import (
-    Shelf,
-    collect_pearls,
-)
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.utils.deferred import deferred
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.persistence.session_index.pearls import Shelf
+
+collect_pearls = deferred(
+    "kohakuterrarium.studio.persistence.session_index.pearls:collect_pearls"
+)
 
 router = APIRouter()
 
@@ -82,7 +86,7 @@ def _list_pearls(
     }
 
 
-def _matching(shelf: Shelf, search: str, kind: str | None) -> list[dict[str, Any]]:
+def _matching(shelf: "Shelf", search: str, kind: str | None) -> list[dict[str, Any]]:
     """The pearls of ``kind`` whose own or session's words hold every word searched."""
     words = search.casefold().split()
 

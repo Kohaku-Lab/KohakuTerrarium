@@ -22,6 +22,10 @@
         <span class="text-warm-400">{{ t("status.total") }}</span
         ><span class="font-mono text-warm-700 dark:text-warm-300">{{ tokens(totalTokens) }}</span>
       </div>
+      <div v-if="totalTokens" class="col-span-2 flex justify-between gap-3" data-test="usage-cost">
+        <span class="text-warm-400">{{ t("set.cost.estimate") }}</span>
+        <CostAmount class="text-right text-sm" :cost="totals.cost" />
+      </div>
     </div>
     <div v-if="contexts.length" class="kt-v2-line mt-1 pt-2 border-t flex flex-col gap-2">
       <span class="text-[11px] text-warm-400">{{ t("status.contextPerAgent") }}</span>
@@ -36,13 +40,15 @@
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/features/session/model/sessionModel"
 import { formatTokens } from "@/features/session/model/status/statusModel"
-import { useUsage } from "@/features/session/model/status/useUsage"
+import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ContextBar from "@/features/session/status/ContextBar.vue"
+import CostAmount from "@/platform/cost/CostAmount.vue"
 
-/** Session-wide token totals, then each agent's own context fill. */
+/** Session-wide token totals and what they cost, then each agent's own context fill. */
 const ctx = useSessionV2()
 const t = useV2T()
-const { totals, totalTokens, contexts, activeContext } = useUsage(ctx)
+const { totals, totalTokens } = useUsage(ctx)
+const { contexts, activeContext } = useContextFill(ctx)
 const tokens = (n) => (rosterPending(ctx.instance.value) ? "–" : formatTokens(n))
 </script>

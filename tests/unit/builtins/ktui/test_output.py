@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_state import Job
 
 
@@ -12,6 +13,7 @@ class _View:
     def __init__(self):
         self.jobs = {"bash_6ebd80": object(), "read_fbce44": object(), "keep_1": 1}
         self.rendered = []
+        self.usage = Usage()
 
     def end_job(self, job_id, status, output=""):
         return self.jobs.pop(job_id, None)
@@ -90,10 +92,12 @@ def test_a_sub_agent_goes_by_its_name_not_by_its_jobs():
     ended = []
     view.traces = SimpleNamespace(end=lambda *args: ended.append(args))
     output = KtuiOutput(SimpleNamespace(), view)
-    md = {"job_id": "agent_explore_1", "result": "found"}
+    md = {"job_id": "agent_explore_1", "result": "found", "total_tokens": 9}
+    md["cost_usd"] = 0.25
     output.on_activity_with_metadata("subagent_done", "[agent_explore[1a]] found", md)
     assert view.rendered[0][:3] == ("subagent_end", "agent_explore_1", "explore")
     assert ended[0][0] == "agent_explore_1"
+    assert view.usage.whole_cost()["cost_usd"] == 0.25
 
 
 @pytest.mark.parametrize(

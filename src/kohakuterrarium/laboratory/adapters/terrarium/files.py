@@ -12,8 +12,6 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
 
-import aiofiles
-
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import (
@@ -36,7 +34,10 @@ from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.studio.catalog.packages.scan import scan_worker_creatures
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 

@@ -4,15 +4,17 @@ import base64
 from typing import Any, Protocol
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.terrarium.creature.pearls import (
-    creature_pearls,
-    make_pearl,
-    pearl_content,
-    pearl_version,
-    report_page_errors,
-    restore_pearl,
-    save_pearl,
+from kohakuterrarium.utils.deferred import deferred
+
+creature_pearls = deferred("kohakuterrarium.terrarium.creature.pearls:creature_pearls")
+make_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:make_pearl")
+pearl_content = deferred("kohakuterrarium.terrarium.creature.pearls:pearl_content")
+pearl_version = deferred("kohakuterrarium.terrarium.creature.pearls:pearl_version")
+report_page_errors = deferred(
+    "kohakuterrarium.terrarium.creature.pearls:report_page_errors"
 )
+restore_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:restore_pearl")
+save_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:save_pearl")
 
 
 def pack_pearl_content(found: dict[str, Any]) -> dict[str, Any]:

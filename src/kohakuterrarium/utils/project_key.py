@@ -5,8 +5,11 @@ import os
 import re
 from pathlib import Path
 
-from kohakuterrarium.utils.gitview.process import GitViewError
-from kohakuterrarium.utils.gitview.repo import find_repo
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+git = deferred_module("kohakuterrarium.utils.gitview.process")
+find_repo = deferred("kohakuterrarium.utils.gitview.repo:find_repo")
+
 
 _HASH_LENGTH = 10
 _NAME_LENGTH = 40
@@ -30,7 +33,7 @@ def _project_root(folder: Path) -> Path:
     """The main checkout around ``folder``, a bare repository, or ``folder``."""
     try:
         repo = find_repo(folder)
-    except (GitViewError, OSError):
+    except (git.GitViewError, OSError):
         return folder
     if repo is None:
         return folder

@@ -44,3 +44,38 @@ describe("CostTab — aggregate header uses summary totals (UXI-03)", () => {
     expect(text).toContain("1.2k")
   })
 })
+
+describe("what a session cost", () => {
+  async function show(totals, turns) {
+    useSessionDetailStore().$patch({ name: "s1", summary: { totals } })
+    const rollup = useTurnRollupStore()
+    rollup.load = vi.fn().mockResolvedValue()
+    rollup.turns = turns
+    const w = mount(CostTab)
+    await flushPromises()
+    return w
+  }
+
+  it("says the subscription and the API price, and keeps a turn without a price apart", async () => {
+    const covered = { cost_usd: 2, covered_usd: 2, covered_tokens: 100 }
+    const w = await show({ tokens: {}, ...covered, unpriced_tokens: 30 }, [
+      { turn_index: 1, tokens_in: 100, tokens_out: 0, ...covered },
+      { turn_index: 2, tokens_in: 30, tokens_out: 0, cost_usd: null, unpriced_tokens: 30 },
+    ])
+    expect(w.find("[data-test='cost-total']").text()).toMatch(
+      /Part of your subscription.*\$2\.00 if paid by API.*No known price for 30 tokens/s,
+    )
+    const cells = w.findAll("[data-test='cost-short']")
+    expect(cells.map((c) => [c.text(), c.attributes("title")])).toEqual([
+      ["$2.000", "Part of your subscription · $2.000 if paid by API"],
+      ["—", "Price unknown"],
+    ])
+  })
+
+  it("says that no price is known instead of an amount", async () => {
+    const w = await show({ tokens: {}, cost_usd: null }, [
+      { turn_index: 1, tokens_in: 9, tokens_out: 1, cost_usd: null },
+    ])
+    expect(w.find("[data-test='cost-total']").text()).toContain("Price unknown")
+  })
+})

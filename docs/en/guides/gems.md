@@ -72,7 +72,7 @@ lets it sleep until the next morning.
 ## What it can do
 
 A Gem has five tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer, the documentation and the settings), `kt_start` (start or continue a session), `kt_send` (write
+waits for an answer, the documentation, the settings, and the tokens used), `kt_start` (start or continue a session), `kt_send` (write
 to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
 creatures, channels and wires), and `kt_work` (its list and its next time).
 Besides them it has the tools of the creature it is made from.

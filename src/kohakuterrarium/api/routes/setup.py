@@ -10,6 +10,7 @@ import json
 import secrets
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -25,18 +26,23 @@ from kohakuterrarium.api.auth.users import count_admins
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio.node.sessions.here import ask_here
-from kohakuterrarium.studio.setup.connect.attempt import Attempt
-from kohakuterrarium.studio.setup.connect.request import ConnectRequest
-from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.studio.setup.tutorial import run
-from kohakuterrarium.studio.setup.view import build_guest
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.setup.connect.attempt import Attempt
+    from kohakuterrarium.studio.setup.flow import SetupFlow
+
+setup = deferred_module("kohakuterrarium.studio.setup.flow")
+run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
+ConnectRequest = deferred("kohakuterrarium.studio.setup.connect.request:ConnectRequest")
+build_guest = deferred("kohakuterrarium.studio.setup.view:build_guest")
 
 HEARTBEAT_SECONDS = 10
 
 router = APIRouter()
 _owner = [Depends(verify_admin_token)]
-_running: dict[str, Attempt] = {}
+_running: dict[str, "Attempt"] = {}
 
 
 class ConnectBody(BaseModel):
@@ -89,11 +95,11 @@ class SourceBody(BaseModel):
     source: str
 
 
-def get_flow(conn: HTTPConnection) -> SetupFlow:
+def get_flow(conn: HTTPConnection) -> "SetupFlow":
     """The setup of this host; one per server."""
     state = conn.app.state
-    if not isinstance(getattr(state, "setup_flow", None), SetupFlow):
-        state.setup_flow = SetupFlow()
+    if not isinstance(getattr(state, "setup_flow", None), setup.SetupFlow):
+        state.setup_flow = setup.SetupFlow()
     return state.setup_flow
 
 
@@ -127,7 +133,7 @@ def _must_sign_in(config: AuthConfig, user: User | None) -> bool:
 async def read_setup(
     lang: str = Query(default="en"),
     reason: str = Depends(guest_reason),
-    flow: SetupFlow = Depends(get_flow),
+    flow: "SetupFlow" = Depends(get_flow),
 ):
     """What the setup screen shows to this caller."""
     if not reason:
@@ -139,7 +145,9 @@ async def read_setup(
 
 
 @router.post("/detect", dependencies=_owner)
-async def detect(lang: str = Query(default="en"), flow: SetupFlow = Depends(get_flow)):
+async def detect(
+    lang: str = Query(default="en"), flow: "SetupFlow" = Depends(get_flow)
+):
     """Look for logins, keys and servers on the host and return the view."""
     return await flow.view(lang, search=True)
 
@@ -148,7 +156,7 @@ async def detect(lang: str = Query(default="en"), flow: SetupFlow = Depends(get_
 async def connect(
     body: ConnectBody,
     lang: str = Query(default="en"),
-    flow: SetupFlow = Depends(get_flow),
+    flow: "SetupFlow" = Depends(get_flow),
 ):
     """Check one choice and save it once it answered, as lines of JSON.
 
@@ -163,7 +171,7 @@ async def connect(
     )
 
 
-async def _lines(attempt: Attempt) -> AsyncIterator[str]:
+async def _lines(attempt: "Attempt") -> AsyncIterator[str]:
     name = secrets.token_urlsafe(16)
     queue: asyncio.Queue[dict | None] = asyncio.Queue()
 
@@ -210,7 +218,7 @@ async def paste_code(body: CodeBody):
 async def start(
     body: StartBody,
     lang: str = Query(default="en"),
-    flow: SetupFlow = Depends(get_flow),
+    flow: "SetupFlow" = Depends(get_flow),
 ):
     """Prepare the first creature and its folder; the screen opens the session."""
     if body.choice:
@@ -228,7 +236,7 @@ async def start(
 async def approvals(
     body: ApprovalsBody,
     lang: str = Query(default="en"),
-    flow: SetupFlow = Depends(get_flow),
+    flow: "SetupFlow" = Depends(get_flow),
 ):
     """Choose whether creatures ask before they change something; returns the choice."""
     flow.choose_approvals(body.choice)
@@ -272,28 +280,28 @@ async def tutorial(
 
 
 @router.post("/answered", dependencies=_owner)
-def answered(flow: SetupFlow = Depends(get_flow)):
+def answered(flow: "SetupFlow" = Depends(get_flow)):
     """Remember that the first question was answered."""
     flow.first_answer()
     return {"ok": True}
 
 
 @router.post("/dismiss", dependencies=_owner)
-def dismiss(flow: SetupFlow = Depends(get_flow)):
+def dismiss(flow: "SetupFlow" = Depends(get_flow)):
     """Leave setup; it does not open by itself again."""
     flow.dismiss()
     return {"ok": True}
 
 
 @router.post("/reopen", dependencies=_owner)
-def reopen(flow: SetupFlow = Depends(get_flow)):
+def reopen(flow: "SetupFlow" = Depends(get_flow)):
     """Offer setup again."""
     flow.reopen()
     return {"ok": True}
 
 
 @router.post("/withdraw", dependencies=_owner)
-def withdraw(body: SourceBody, flow: SetupFlow = Depends(get_flow)):
+def withdraw(body: SourceBody, flow: "SetupFlow" = Depends(get_flow)):
     """Stop using the login of another application."""
     flow.withdraw(body.source)
     return {"ok": True}
