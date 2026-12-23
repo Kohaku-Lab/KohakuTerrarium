@@ -91,12 +91,6 @@ class TestRunLogAttach:
 
 
 class TestTailFile:
-    async def test_missing_file_sends_error(self, tmp_path):
-        ws = _FakeWebSocket()
-        # Patch wait time so this test runs fast.
-        await log_mod._tail_file(tmp_path / "ghost", ws)
-        assert any("not found" in s.get("text", "") for s in ws.sent)
-
     async def test_reads_seed_lines_then_polls(self, tmp_path):
         log_file = tmp_path / "live.log"
         log_file.write_text(

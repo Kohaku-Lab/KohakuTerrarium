@@ -1051,7 +1051,7 @@ Server 程序 log 档的即时 tail。
 - `{"type": "line", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-Server 会先重播最后 ~200 行，再开始流式新行。
+Server 会先重播最后 ~200 行，再开始流式新行。文件在写下第一行时才创建，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

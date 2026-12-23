@@ -1054,7 +1054,7 @@ Server 程序 log 檔的即時 tail。
 - `{"type": "line", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-Server 會先重播最後 ~200 行，再開始串流新行。
+Server 會先重播最後 ~200 行，再開始串流新行。檔案在寫下第一行時才建立，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 
