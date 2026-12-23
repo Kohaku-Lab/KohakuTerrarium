@@ -1,3 +1,16 @@
+import { NARROW } from '../../graph/world.js'
+
+/** On a wide stage one jar stands beside the other: spreads the nodes over the width, those of one jar next to each other. */
+function line(world, nodes, at, group, side) {
+  const middle = new Map()
+  for (const id of new Set(group.values())) {
+    const own = nodes.filter((node) => group.get(node.id) === id).map((node) => at.get(node.id)[0])
+    middle.set(id, own.reduce((sum, x) => sum + x, 0) / own.length)
+  }
+  const order = [...nodes].sort((a, b) => middle.get(group.get(a.id)) - middle.get(group.get(b.id)) || group.get(a.id) - group.get(b.id) || at.get(a.id)[0] - at.get(b.id)[0])
+  order.forEach((node, i) => (at.get(node.id)[0] = side + ((world.w - 2 * side) * (i + 0.5)) / order.length))
+}
+
 /** Finds places where nothing overlaps: linked nodes near each other, separate jars apart, all of it under water. */
 export function settle(world) {
   const nodes = [...world.nodes.values()].filter((node) => node.goal)
@@ -8,6 +21,7 @@ export function settle(world) {
   const top = world.level * world.h + world.r + 8
   const bottom = world.h - world.r - 74
   const side = world.r + 30
+  if (world.w >= NARROW) line(world, nodes, at, group, side)
   for (let round = 0; round < 160; round += 1) {
     for (const a of nodes) for (const b of nodes) {
       if (a.id >= b.id) continue

@@ -128,14 +128,14 @@ button.w-name {
 
 .w-name b {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--text, 1));
   font-weight: 600;
 }
 
 .w-name span {
   display: block;
   color: var(--kg-ink-amber);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--text, 1));
 }
 
 .w-name[data-state="working"] span {
@@ -154,7 +154,7 @@ button.w-name {
   border-radius: 99px;
   background: color-mix(in oklab, var(--kg-mark-aquamarine) 28%, var(--kg-card));
   color: var(--kg-ink-aquamarine);
-  font: 500 12px/1.4 var(--kg-font-mono);
+  font: 500 calc(12px * var(--text, 1)) / 1.4 var(--kg-font-mono);
   white-space: nowrap;
 }
 

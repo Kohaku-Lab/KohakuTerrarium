@@ -66,6 +66,8 @@ A wide stage is one row from left to right: the leader, its team, a new creature
 jar at the right end. Channels stand between the creatures, a little above or below the row
 when a wire is there already. A narrow stage is a zigzag from the top left. The places are in
 `src/client/home/story.js` and `shelf.js`. A sentence stands above its speaker.
+The row is as wide as the install block above it. `World` marks a stage below `NARROW` pixels as
+narrow, and from a certain radius on it draws the names larger.
 
 ## The line above the docs
 

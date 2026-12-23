@@ -16,7 +16,7 @@ function taken(world, speaker) {
     const wide = world.r * 1.2
     const name = n.el.offsetWidth / 2 + 4
     boxes.push([n.tx - wide, n.ty - wide, n.tx + wide, n.ty + world.r, n === speaker ? 60 : 40])
-    if (world.labels) boxes.push([n.tx - name, n.ty + world.r, n.tx + name, n.ty + world.r + 42, 40])
+    if (world.labels) boxes.push([n.tx - name, n.ty + world.r, n.tx + name, n.ty + world.r + world.lines, 40])
   }
   for (const e of world.edges.values()) {
     if (!e.goal) continue
@@ -38,7 +38,7 @@ export function bestSpot(world, id, w, h) {
   const n = world.nodes.get(id)
   const boxes = taken(world, n)
   const { r } = world
-  const below = world.labels ? r + 44 : r
+  const below = world.labels ? r + world.lines + 2 : r
   const sides = {
     above: [(k) => -w * k, () => -r * 1.2 - GAP - h],
     right: [() => r * 1.2 + GAP, (k) => -h * k],

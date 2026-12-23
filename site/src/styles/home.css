@@ -1,4 +1,4 @@
-/* The living graph. */
+/* The living graph. `World` marks a stage as narrow. */
 .front > .hero {
   max-width: none;
   padding: 0 0 clamp(40px, 5vw, 72px);
@@ -42,14 +42,19 @@
 }
 
 .hero .stage {
-  max-width: 88rem;
-  height: clamp(300px, calc(100svh - 570px), 350px);
+  width: calc(100% - 2 * var(--gap));
+  max-width: 83rem;
+  height: clamp(285px, calc(100svh - 565px), 360px);
   margin-inline: auto;
   overflow: visible;
 }
 
+.hero .stage.narrow {
+  height: 640px;
+}
+
 /* The visitor's own jars need room below the first row. */
-.hero .stage.own {
+.hero .stage.own:not(.narrow) {
   height: 480px;
 }
 
@@ -391,6 +396,10 @@
 .shelf .stage {
   height: 420px;
   border-radius: inherit;
+}
+
+.shelf .stage.narrow {
+  height: 540px;
 }
 
 .teams {
@@ -812,15 +821,6 @@
 }
 
 @media (max-width: 899px) {
-  .hero .stage,
-  .hero .stage.own {
-    height: 640px;
-  }
-
-  .shelf .stage {
-    height: 540px;
-  }
-
   .teams.live {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto;
@@ -844,6 +844,10 @@
 }
 
 @media (max-width: 639px) {
+  .hero .stage {
+    width: 100%;
+  }
+
   .hero > header p {
     font-size: var(--kg-fs-body);
     line-height: 1.55;

@@ -23,6 +23,10 @@ const WAVE = 96
 const GLIDE = 2.6
 /** A creature is drawn larger than the circle that its edges end at. */
 const SPREAD = 2.45
+/** From this radius on a creature is large. */
+const LARGE = 50
+/** A stage below this width has its places in a zigzag, and one place for what is said. */
+export const NARROW = 820
 let worlds = 0
 
 export class World {
@@ -63,11 +67,23 @@ export class World {
 
   size() {
     this.w = this.host.clientWidth
+    this.host.classList.toggle('narrow', this.w < NARROW)
     this.h = this.host.clientHeight
     this.svg.setAttribute('viewBox', `0 0 ${this.w} ${this.h}`)
-    for (const n of this.nodes.values()) this.aim(n)
+    this.letters()
+    for (const n of this.nodes.values()) {
+      if (n.kind !== 'creature') this.measure(n)
+      this.aim(n)
+    }
     this.fill()
     this.still = false
+  }
+
+  /** Large creatures have larger names; `lines` is the height of a name with its state. */
+  letters() {
+    const text = this.r >= LARGE ? 1.18 : 1
+    this.lines = 42 * text
+    this.host.style.setProperty('--text', text)
   }
 
   /** Water up to `level`, a share of the height. */
@@ -110,7 +126,7 @@ export class World {
   shore() {
     const g = svg('g', 'land', this.gScene)
     const w = this.r * 1.75
-    const low = this.labels ? this.r * 0.5 + 40 : this.r * 1.1
+    const low = this.labels ? this.r * 0.5 + this.lines - 2 : this.r * 1.1
     const top = `M${-w} -2Q${-w * 0.5} -7 0 0T${w} 4`
     svg('path', 'earth', g).setAttribute('d', `${top}Q${w * 1.02} ${low * 0.42} ${w * 0.6} ${low * 0.72}Q${w * 0.2} ${low * 1.08} ${-w * 0.25} ${low * 0.94}T${-w * 0.86} ${low * 0.4}Q${-w * 1.06} ${low * 0.2} ${-w} -2Z`)
     svg('path', 'moss', g).setAttribute('d', top)
@@ -144,11 +160,15 @@ export class World {
     el.textContent = name
     const g = this.labels ? null : svg('circle', `dot is-${kind}`, this.gBodies)
     g?.setAttribute('r', 3.2)
-    const [hw, hh] = this.labels ? [el.offsetWidth / 2, el.offsetHeight / 2] : [4, 4]
-    const n = { id, kind, at, el, g, scale: 0, goal: 1, home, x: 0, y: 0, hw, hh }
+    const n = { id, kind, at, el, g, scale: 0, goal: 1, home, x: 0, y: 0 }
+    this.measure(n)
     this.nodes.set(id, n)
     this.place(n, from)
     return n
+  }
+
+  measure(n) {
+    ;[n.hw, n.hh] = this.labels ? [n.el.offsetWidth / 2, n.el.offsetHeight / 2] : [4, 4]
   }
 
   place(n, from) {
@@ -233,7 +253,7 @@ export class World {
   say(id, text, who = '') {
     this.hush()
     if (!this.nodes.has(id)) return
-    const narrow = this.w < 900
+    const narrow = this.w < NARROW
     const el = div('w-say', this.html)
     if (who || narrow) div('who', el).textContent = who || id
     div('txt', el).textContent = text
@@ -303,7 +323,7 @@ export class World {
   /** How far a creature extends in a direction: its body, or the name below it. */
   reach(ux, uy) {
     if (!this.labels || uy < 0.3) return this.r
-    return Math.max(this.r, Math.min((this.r + 41) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
+    return Math.max(this.r, Math.min((this.r + this.lines - 1) / uy, 36 / Math.max(Math.abs(ux), 1e-3)))
   }
 
   /** The curve of an edge, cut where it meets its two ends. */
@@ -398,7 +418,7 @@ export class World {
         const n = this.nodes.get(id)
         const s = ease(Math.max(0, Math.min(1, n.scale)))
         if (n.kind === 'creature') {
-          const drop = this.labels ? 26 : 0
+          const drop = this.labels ? this.lines - 16 : 0
           prims.push({ ax: n.x, ay: n.y, bx: n.x, by: n.y + drop * s, r: (this.r + this.glassPad) * s })
         } else {
           const half = Math.max(0, n.hw - 10)
@@ -447,11 +467,15 @@ export class World {
     const kept = this.components().find((c) => c.includes(ids[0])) ?? ids
     const text = this.groupName(kept.map((id) => this.nodes.get(id)).filter((n) => n.kind === 'creature' && n.goal))
     if (g.tag.textContent !== text) g.tag.textContent = text
-    let low = prims[0]
-    for (const p of prims) if (p.by + p.r > low.by + low.r) low = p
+    const bottom = (p) => Math.max(p.ay, p.by) + p.r
+    const low = Math.max(...prims.map(bottom))
+    /** Jars that stand over each other have their notes below their lowest part. */
+    const under = this.w < NARROW && this.groups.size > 1 ? prims.filter((p) => bottom(p) === low) : prims
+    const left = Math.min(...under.map((p) => Math.min(p.ax, p.bx) - p.r))
+    const right = Math.max(...under.map((p) => Math.max(p.ax, p.bx) + p.r))
     const half = g.tag.offsetWidth / 2 + 8
-    const x = Math.max(half, Math.min(this.w - half, (low.ax + low.bx) / 2))
-    g.tag.style.transform = `translate(${x.toFixed(0)}px,${Math.min(this.h - 24, low.by + low.r + 8).toFixed(0)}px) translate(-50%,0)`
+    const x = Math.max(half, Math.min(this.w - half, (left + right) / 2))
+    g.tag.style.transform = `translate(${x.toFixed(0)}px,${Math.min(this.h - 24, low + 8).toFixed(0)}px) translate(-50%,0)`
   }
 
   /** Runs `fn` and shows its result without the movement in between. */

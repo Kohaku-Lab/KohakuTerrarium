@@ -1,6 +1,6 @@
 import { GROW, LOOK, change, says, scene, sends, wires } from '../../graph/beats.js'
 import { Player, calm } from '../../graph/player.js'
-import { World } from '../../graph/world.js'
+import { NARROW as SMALL, World } from '../../graph/world.js'
 import { STATES, jarName, pageData, t } from '../data.js'
 import { playButton, waits } from '../hands.js'
 
@@ -40,7 +40,7 @@ const NARROW_BENDS = {
   adaptive_team: { 'worker-1 root': 0.12, 'german root': 0.12 },
 }
 const LEVEL = { wide: 0.42, narrow: 0.31 }
-const isNarrow = (world) => world.labels && world.w < 900
+const isNarrow = (world) => world.labels && world.w < SMALL
 const placesOf = (key, world) => (isNarrow(world) ? NARROW : PLACES)[key]
 const bend = (world, key, ...ids) => (isNarrow(world) ? NARROW_BENDS : BENDS)[key]?.[ids.join(' ')] ?? 0
 
@@ -164,7 +164,7 @@ export function shelf(list) {
   }
   new ResizeObserver(() => {
     world.r = radius()
-    world.level = stage.clientWidth < 900 ? LEVEL.narrow : LEVEL.wide
+    world.level = stage.clientWidth < SMALL ? LEVEL.narrow : LEVEL.wide
     world.size()
     world.redraw()
     player.seek(player.time)

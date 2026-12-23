@@ -7,7 +7,7 @@ const CHANNELS = ['tasks', 'ideas', 'review', 'drafts', 'found', 'plans', 'asks'
 const CREATURES = ['writer', 'tester', 'planner', 'critic', 'watcher', 'editor']
 
 /** The visitor's own turn: pick two creatures to join or part them, add one, or let one spawn. */
-export function toy(world, player, hands, story, legend) {
+export function toy(world, player, hands, story, legend, resize) {
   let on = false
   let picked = null
   let count = 0
@@ -40,7 +40,7 @@ export function toy(world, player, hands, story, legend) {
 
   const room = () => {
     world.host.classList.toggle('own', on)
-    world.size()
+    resize()
   }
 
   function enter() {

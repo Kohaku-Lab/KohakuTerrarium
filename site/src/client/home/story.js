@@ -5,15 +5,17 @@ export const LEVEL = { wide: 0.44, tall: 0.285 }
 const LEAD = { tools: 3, privileged: true }
 const WORKER = { tools: 18, triggers: 2 }
 
-/** Where everybody is: alone, and in line with a second jar. A wide stage reads as one row from left to right, a narrow one as a zigzag from the top left. */
+/** Where everybody is: alone, with one creature more, and in line with a second jar. A wide stage reads as one row from left to right, a narrow one as a zigzag from the top left. */
 const ROW = 0.48
+const UNDER = 0.665
 const WIDE = {
-  alone: { root: [0.293, ROW], tasks: [0.398, ROW], swe: [0.5, ROW], feedback: [0.605, 0.69], reviewer: [0.71, ROW], tester: [0.917, ROW] },
-  beside: { root: [0.077, ROW], tasks: [0.182, ROW], swe: [0.284, ROW], feedback: [0.389, 0.69], reviewer: [0.494, ROW], docs: [0.604, ROW], researcher: [0.714, ROW], critic: [0.923, ROW] },
-  bends: { wire: 0.06, child: 0.12, answer: 0.12, next: 0 },
+  alone: { root: [0.068, ROW], tasks: [0.284, ROW], swe: [0.5, ROW], feedback: [0.716, UNDER], reviewer: [0.932, ROW] },
+  grown: { root: [0.068, ROW], tasks: [0.212, ROW], swe: [0.356, ROW], feedback: [0.5, UNDER], reviewer: [0.644, ROW], tester: [0.932, ROW] },
+  beside: { root: [0.068, ROW], tasks: [0.176, ROW], swe: [0.284, ROW], feedback: [0.392, UNDER], reviewer: [0.5, ROW], docs: [0.608, ROW], researcher: [0.716, ROW], critic: [0.932, ROW] },
+  bends: { wire: 0.05, child: 0.1, answer: 0.1, next: 0 },
 }
 const ZIGZAG = { root: [0.2, 0.2], tasks: [0.6, 0.18], swe: [0.77, 0.335], feedback: [0.51, 0.555], reviewer: [0.22, 0.48], tester: [0.77, 0.67], docs: [0.42, 0.665], researcher: [0.77, 0.67], critic: [0.22, 0.81] }
-const TALL = { alone: ZIGZAG, beside: ZIGZAG, bends: { wire: 0.06, child: -0.3, answer: 0.1, next: 0 } }
+const TALL = { alone: ZIGZAG, grown: ZIGZAG, beside: ZIGZAG, bends: { wire: 0.06, child: -0.3, answer: 0.1, next: 0 } }
 
 /** Moves the team to its places in `spots`. */
 const gather = (w, spots) => ['root', 'tasks', 'swe', 'reviewer', 'feedback'].forEach((id) => w.move(id, spots[id]))
@@ -34,7 +36,7 @@ const team = ({ alone, bends }) => (w) => {
 /** A scene lasts 8 to 16 seconds. `t` gives the words. */
 export function story(tall, t) {
   const at = tall ? TALL : WIDE
-  const { alone, beside, bends } = at
+  const { alone, grown, beside, bends } = at
   const state = (id, value) => (w) => w.state(id, value)
   return [
     scene(t('scene.work'), [
@@ -48,7 +50,8 @@ export function story(tall, t) {
       along(state('swe', 'working'), wires('swe', 'reviewer')),
       along(state('swe', 'idle'), says('reviewer', t('say.more'))),
       change((w) => {
-        w.creature('tester', alone.tester, { from: 'reviewer', body: WORKER, flip: true })
+        gather(w, grown)
+        w.creature('tester', grown.tester, { from: 'reviewer', body: WORKER, flip: true })
         w.edge('reviewer', 'tester', 'parent', { bend: bends.child })
       }),
       change((w) => w.edge('tester', 'reviewer', 'wire', { bend: bends.answer }), GROW + 0.7),
@@ -58,7 +61,7 @@ export function story(tall, t) {
       says('tester', t('say.tested')),
       wires('tester', 'reviewer'),
       change((w) => { w.state('tester', 'idle'); w.state('reviewer', 'working') }, 1),
-      change((w) => { w.move('tester', alone.reviewer); w.cut('tester') }, GROW + LOOK),
+      change((w) => { w.move('tester', alone.reviewer); w.cut('tester'); gather(w, alone) }, GROW + LOOK),
     ], { call: 'group_remove_node' }),
     scene(t('scene.join'), [
       change((w) => {

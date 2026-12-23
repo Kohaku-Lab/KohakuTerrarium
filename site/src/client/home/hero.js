@@ -1,17 +1,19 @@
 import { Player, calm } from '../../graph/player.js'
-import { World } from '../../graph/world.js'
+import { NARROW, World } from '../../graph/world.js'
 import { STATES, jarName, t } from '../data.js'
 import { playButton, waits } from '../hands.js'
 import { showOnly } from './key.js'
 import { LEVEL, story } from './story.js'
 import { toy } from './toy.js'
 
-const narrow = (host) => host.clientWidth < 900
+const narrow = (host) => host.clientWidth < NARROW
 
 /** The living graph: plays the story, and lets the visitor take over. */
 export function hero(stage, bar, hands, legend) {
   let tall = narrow(stage)
-  const radius = () => (tall ? Math.min(40, Math.max(29, stage.clientWidth / 18)) : Math.min(54, stage.clientHeight / 5.9, stage.clientWidth / 25))
+  /** The visitor's own jars are more than one, and need a creature of middle size. */
+  const largest = () => (stage.classList.contains('own') ? 46 : 70)
+  const radius = () => (tall ? Math.min(40, Math.max(29, stage.clientWidth / 18)) : Math.min(largest(), stage.clientHeight / 4.75, stage.clientWidth / 19.5))
   const level = () => (tall ? LEVEL.tall : LEVEL.wide)
   let turn = null
   const world = new World(stage, { r: radius(), level: level(), words: STATES, groupName: jarName, onTap: (id) => turn.tap(id) })
@@ -53,16 +55,19 @@ export function hero(stage, bar, hands, legend) {
     player.seek(0)
     player.play()
   }
-  turn = toy(world, player, hands, begin, legend)
-  begin()
-
-  new ResizeObserver(() => {
-    const changed = tall !== narrow(stage)
+  const resize = () => {
     tall = narrow(stage)
     world.r = radius()
     world.level = level()
     world.size()
     world.redraw()
+  }
+  turn = toy(world, player, hands, begin, legend, resize)
+  begin()
+
+  new ResizeObserver(() => {
+    const changed = tall !== narrow(stage)
+    resize()
     if (turn.on()) turn.settle()
     else {
       if (changed) player.setScenes(story(tall, t))
