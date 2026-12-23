@@ -19,6 +19,8 @@ tags:
 - `a * N`：重試（總共最多試 `N` 次）
 - `pipeline.iterate(start)`：一次又一次跑整條 pipeline，每次的輸出就是下一次的輸入；用 `async for` 跑，由你決定何時結束
 
+其他的都用名字，不用符號：`.each()` 做清單裡的每一項、`.until()` 做到好為止、`first()` 用最先答好的、`.within()` 限制時間、`.returns()` 要求固定格式的答案，`.trace()` / `.stream()` 看每一步做了什麼。
+
 所有結果都會回傳一個 `BaseRunnable`，所以你可以繼續往下組。
 
 ## 為什麼它存在
@@ -38,7 +40,9 @@ tags:
 - `__or__`：包進 `Fallback`；發生例外時就往下掉
 - `__mul__`：包進 `Retry`；總共最多跑 N 次，直到沒有例外
 
-agent 這一步的 turn 失敗時會丟出例外：provider 出錯（在 provider 自己重試之後）、被外掛結束，或生物正在暫停。只講到一半的答案不會往下傳。取消整條 pipeline 時，進行中的模型呼叫也會停下。
+agent 這一步的 turn 失敗時會丟出例外：provider 出錯（在 provider 自己重試之後）、被外掛結束，或生物正在暫停。只講到一半的答案不會往下傳。取消整條 pipeline 時，進行中的模型呼叫也會停下。有人停下一隻生物，整條 pipeline 就停：這不是要由 `|` 或 `*` 處理的失敗。
+
+一步交給下一隻生物的是文字，不會是指令：好幾個答案變成分段的文字，資料變成 JSON，開頭的 `/` 沒有特別意義。
 
 再加上一些 combinators：
 
@@ -52,10 +56,13 @@ Agent factories：
 
 - `agent(config)`：把持久型 agent 包成 runnable。對話上下文會跨呼叫累積。
 - `factory(config)`：每次呼叫都新建 agent。每次 invocation 都 spawn 一隻新的 agent；不保留持久狀態。
+- `step(creature)`：已經住在生態瓶裡的生物。牠保有自己的對話和 session，pipeline 只決定現在輪到誰。
+
+Pipeline 不會被翻譯成頻道。頻道是廣播，聽到的生物自己決定做什麼，所以表達不了「等兩個都好」或「失敗就問另一隻」。
 
 ## 我們怎麼實作它
 
-`compose/core.py` 放的是基礎協定與 combinator classes。`compose/agent.py` 把 agent 包成 runnable。
+`compose/core.py` 放的是基礎協定與 combinator classes。`compose/agent.py` 把 agent 包成 runnable，`compose/form.py` 把答案讀成型別，`compose/record.py` 記下一次執行的紀錄。
 
 agent-factory wrappers 會處理生命週期樣板：進入／離開時 start / stop 底層的生物，每次呼叫跑一個 `Creature.run` 的 turn。
 
@@ -95,11 +102,11 @@ asyncio.run(main())
 
 ## 因此你可以做什麼
 
-- **Review loops。** Writer `>>` reviewer `.iterate(...)` 直到某個 predicate 成立，不需要再寫新的 orchestration code。
+- **Review loops。** `(writer >> reviewer).until(approved, limit=5)`，不需要再寫新的 orchestration code。
 - **Ensembles。** `(fast & deep) >> pick_best`：平行跑兩隻 agent，再把結果合併。
 - **Fallback chains。** 先試便宜的 provider；失敗再退到更強的。
 - **暫時性錯誤的重試。** 任何 runnable 都可以用 `* N` 包起來。
-- **處理一份清單。** `[await pipeline(x) for x in items]`；想同時跑，就用 `asyncio.gather` 包住這些呼叫。
+- **處理一份清單。** `find >> check.each(limit=8) >> report`：每一項都會做到，只有最後的答案回來。
 
 ## 不要被邊界綁住
 

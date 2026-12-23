@@ -90,11 +90,12 @@ kt run examples/terrariums/<name> --mode tui
 | `terrarium_hotplug.py` | 動態拓樸 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
 | `discord_adventure_bot.py` | 由 Bot 擁有互動流程 | `agent()`、動態建立、遊戲狀態 |
 | `debate_arena.py` | 多代理輪流互動 | `agent()`、`>>`、`async for`、持久代理 |
-| `task_orchestrator.py` | 動態代理拓樸 | `factory()`、`>>`、`asyncio.gather` |
-| `ensemble_voting.py` | 以多樣性實現冗餘 | `&`、`>>` 自動包裝、`\|`、`*` |
-| `review_loop.py` | 撰寫 → 審查 → 修訂 | `.iterate()`、持久 `agent()` |
-| `smart_router.py` | 分類並派送 | `>> {dict}` 路由、`factory()`、`\|` 後備 |
-| `pipeline_transforms.py` | 資料擷取管線 | `>>` 自動包裝（`json.loads`、lambda）、代理 + 函式 |
+| `task_orchestrator.py` | 動態代理拓樸 | `factory()`、`.returns()`、`.each()` |
+| `ensemble_voting.py` | 以多樣性實現冗餘 | `&`、`>>` 自動包裝、`\|`、`*`、`.trace()` |
+| `review_loop.py` | 撰寫 → 審查 → 修訂 | `.until()`、`.returns()`、持久 `agent()` |
+| `smart_router.py` | 分類並派送 | `>> {dict}` 路由、`.returns(Literal)`、`factory()`、`\|` 後備 |
+| `pipeline_transforms.py` | 資料擷取管線 | `.returns()`、`.each()`、`.trace()`、代理 + 函式 |
+| `terrarium_flow.py` | 生態瓶裡的生物照固定順序輪流 | `step()`、`.until()`、`.stream()` |
 
 相關指南：[Programmatic Usage](programmatic-usage.md)、[Composition](composition.md)。
 

@@ -22,6 +22,11 @@ treat agents (and any async callable) as composable units:
 - `pipeline.iterate(start)`: run the pipeline again and again, each
   output being the next input, as an `async for` loop you end yourself
 
+Everything else has a name instead of a symbol: `.each()` for every item of a
+list, `.until()` for rounds with an end, `first()` for the first good answer,
+`.within()` for a time limit, `.returns()` for an answer with a fixed form, and
+`.trace()` / `.stream()` to see what each step did.
+
 Everything returns a `BaseRunnable` you can keep composing.
 
 ## Why it exists
@@ -54,7 +59,11 @@ The operators:
 An agent step raises when its turn fails: a provider error (after the
 provider's own retries), a turn ended by a plugin, a paused creature.
 Half an answer is not passed on. Cancelling a pipeline stops the model
-call under way.
+call under way. A person who stops a creature stops the pipeline: that is
+not a failure for `|` or `*` to answer.
+
+What a step hands on is text for the next creature, never a command: several
+answers become paragraphs, data becomes JSON, and a leading `/` means nothing.
 
 Plus combinators:
 
@@ -71,11 +80,18 @@ Agent factories:
   context accumulates across calls.
 - `factory(config)`: per-call agent. A fresh agent spawns for each
   invocation; no persistent state.
+- `step(creature)`: a creature that already lives in a terrarium. It keeps
+  its conversation and session; the pipeline only decides whose turn it is.
+
+Pipelines are not translated into channels. A channel is broadcast, and each
+listener decides what to do with it, so it cannot say "wait for both" or
+"if that fails, ask the other one".
 
 ## How we implement it
 
 `compose/core.py` holds the base protocol and combinator classes.
-`compose/agent.py` wraps agents into runnables.
+`compose/agent.py` wraps agents into runnables, `compose/form.py` reads
+answers as types, and `compose/record.py` keeps the record of a run.
 
 The agent-factory wrappers handle the lifecycle boilerplate: they
 start / stop the underlying creature on enter/exit, and drive one turn
@@ -118,15 +134,15 @@ ensemble with fallback and retry, all in plain Python.
 
 ## What you can therefore do
 
-- **Review loops.** Writer `>>` reviewer `.iterate(...)` until a
-  predicate is satisfied. No new orchestration code.
+- **Review loops.** `(writer >> reviewer).until(approved, limit=5)`. No new
+  orchestration code.
 - **Ensembles.** `(fast & deep) >> pick_best` runs two agents in
   parallel and combine results.
 - **Fallback chains.** Try a cheap provider; on failure, fall back to
   a stronger one.
 - **Retry over transient failures.** Wrap any runnable with `* N`.
-- **Work on a list.** `[await pipeline(x) for x in items]`, or
-  `asyncio.gather` over the calls to run them at once.
+- **Work on a list.** `find >> check.each(limit=8) >> report`: every item is
+  done, and only the last answer comes back.
 
 ## Don't be bounded
 

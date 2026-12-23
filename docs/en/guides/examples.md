@@ -92,11 +92,12 @@ Scripts that embed the framework with your code as the orchestrator. Each uses a
 | `terrarium_hotplug.py` | Dynamic topology | `Terrarium.add_creature()`, `connect()`, `disconnect()` |
 | `discord_adventure_bot.py` | Bot-owned interaction | `agent()`, dynamic creation, game state |
 | `debate_arena.py` | Multi-agent turn-taking | `agent()`, `>>`, `async for`, persistent agents |
-| `task_orchestrator.py` | Dynamic agent topology | `factory()`, `>>`, `asyncio.gather` |
-| `ensemble_voting.py` | Redundancy through diversity | `&`, `>>` auto-wrap, `\|`, `*` |
-| `review_loop.py` | Write → review → revise | `.iterate()`, persistent `agent()` |
-| `smart_router.py` | Classify and dispatch | `>> {dict}` routing, `factory()`, `\|` fallback |
-| `pipeline_transforms.py` | Data-extraction pipeline | `>>` auto-wrap (`json.loads`, lambdas), agents + functions |
+| `task_orchestrator.py` | Dynamic agent topology | `factory()`, `.returns()`, `.each()` |
+| `ensemble_voting.py` | Redundancy through diversity | `&`, `>>` auto-wrap, `\|`, `*`, `.trace()` |
+| `review_loop.py` | Write → review → revise | `.until()`, `.returns()`, persistent `agent()` |
+| `smart_router.py` | Classify and dispatch | `>> {dict}` routing, `.returns(Literal)`, `factory()`, `\|` fallback |
+| `pipeline_transforms.py` | Data-extraction pipeline | `.returns()`, `.each()`, `.trace()`, agents + functions |
+| `terrarium_flow.py` | Creatures of a terrarium in a fixed order | `step()`, `.until()`, `.stream()` |
 
 Related guides: [Programmatic Usage](programmatic-usage.md), [Composition](composition.md).
 
