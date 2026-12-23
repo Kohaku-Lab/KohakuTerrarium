@@ -18,7 +18,6 @@ from typing import Any
 
 from kohakuvault import KVault, TextVault
 
-from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
@@ -31,7 +30,9 @@ from kohakuterrarium.studio.persistence.session_index.folding import (
     PLACES,
     fold,
     merged_under,
+    nodes_of,
     places_of,
+    with_stop_reasons,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -357,6 +358,14 @@ class SessionIndex:
         for entry in self._entry_rows():
             yield _strip_internal(entry)
 
+    def as_one(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``rows`` of :meth:`iter_entries` with those of one team as one row."""
+        kept = {str(row.get("filename") or "") for row in rows}
+        entries = [
+            one for one in self._entry_rows() if str(one.get("filename") or "") in kept
+        ]
+        return [_strip_internal(row) for row in fold(entries, entries)]
+
     def names(self) -> set[str]:
         """The names sessions of this folder are opened by."""
         return {str(entry.get("name") or "") for entry in self._entry_rows()}
@@ -399,8 +408,8 @@ class SessionIndex:
     ) -> list[dict[str, Any]]:
         """Every row a query selects, for :func:`page_of`.
 
-        A session that was merged into another one is found as that one, unless
-        ``every_file``. ``reach`` is the last row the caller shows; a search reads
+        A session that was merged into another one is found as that one, and a team on
+        several machines as one row, unless ``every_file``. ``reach`` is the last row the caller shows; a search reads
         enough hits for it.
         """
         q = (search or "").strip()
@@ -459,7 +468,7 @@ class SessionIndex:
             return False
         if config_type is not None and e.get("config_type") != config_type:
             return False
-        if node_id is not None and e.get("node_id") != node_id:
+        if node_id is not None and node_id not in nodes_of(e):
             return False
         return locations is None or not locations.isdisjoint(places_of(e))
 
@@ -569,5 +578,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e.pop("_search_rowid", None)
     e.pop("_fts_score", None)
     e.pop(PLACES, None)
-    e["stop_reason"] = run_state.saved_stop_reason(e)
-    return e
+    e.pop("team", None)
+    return with_stop_reasons(e)

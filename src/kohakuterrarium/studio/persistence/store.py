@@ -354,12 +354,16 @@ def session_targets_of(
 
 
 def delete_session_files(
-    session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
+    session_name: str,
+    session_dir: Path | None = None,
+    *,
+    artifacts: bool = False,
+    shared: bool | None = None,
 ) -> list[Path]:
     """Delete a session file family; return the removed files.
 
     With ``artifacts`` its pictures, videos and other files go too, unless
-    another saved session may show them.
+    another saved session may show them, which ``shared`` says when it is known.
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
     views do not retain deleted sessions until reconciliation. Occupancy uses
@@ -381,7 +385,7 @@ def delete_session_files(
         for key in migration_paths:
             guards.enter_context(drive_migration_lock.drive_migration_guard(key))
 
-        kept = not artifacts or shown_elsewhere(targets)
+        kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
         family = []
         for path in targets:
             family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])

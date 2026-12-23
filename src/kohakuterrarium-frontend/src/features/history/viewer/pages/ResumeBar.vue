@@ -7,18 +7,18 @@
 <script setup>
 import { computed } from "vue"
 
-import { originNode } from "@/features/history/list/historyRows"
+import { liveOf, originNode } from "@/features/history/list/historyRows"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { resumeLabel } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Below a saved session that is being read: go on with it, or open it when it runs. `meta` says where it last ran; until it is there nothing can be resumed. `line` parts it from what lies above. */
-const props = defineProps({ name: { type: String, required: true }, label: { type: String, default: "" }, meta: { type: Object, default: null }, line: { type: Boolean, default: true } })
+/** Below a saved session that is being read: go on with it, or open it when it runs. `meta` says where it last ran, `parts` where those of its team did; until `meta` is there nothing can be resumed. `line` parts it from what lies above. */
+const props = defineProps({ name: { type: String, required: true }, label: { type: String, default: "" }, meta: { type: Object, default: null }, parts: { type: Array, default: () => [] }, line: { type: Boolean, default: true } })
 
 const { t } = useI18n()
 const conversations = useConversationsStore()
 const { resuming, resume } = useResumeSession()
-const live = computed(() => conversations.liveBySavedName.get(props.name) || null)
-const row = computed(() => ({ key: props.name, label: props.label || props.name, node: originNode(props.meta), live: live.value }))
+const live = computed(() => liveOf({ name: props.name, parts: props.parts }, conversations.liveBySavedName))
+const row = computed(() => ({ key: props.name, label: props.label || props.name, node: originNode(props.meta), parts: props.parts, live: live.value }))
 </script>

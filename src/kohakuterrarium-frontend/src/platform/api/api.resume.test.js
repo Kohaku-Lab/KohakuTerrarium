@@ -115,13 +115,13 @@ describe("requests that may outlast one response", () => {
       {
         method: "delete",
         url: "/api/sessions/s1",
-        params: { artifacts: true, wait: false },
+        params: { artifacts: true, team: true, wait: false },
         timeout: 0,
       },
       {
         method: "delete",
         url: "/api/sessions/s1",
-        params: { artifacts: true, operation: "op9" },
+        params: { artifacts: true, team: true, operation: "op9" },
         timeout: 30000,
       },
     ])

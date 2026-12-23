@@ -1736,9 +1736,8 @@ async def _drive_journey(
     # and /events. The viewer endpoints share memory search's blind
     # spot: opening only the primary's mirror returns a one-sided view.
     # After CF-5 viewer fan-out, GET /turns and GET /events on the
-    # cluster's primary sid must surface ROWS from BOTH alpha (w1) and
-    # bravo (w2) — the merge tags each row with ``agent`` (turns) or
-    # ``member_sid`` (events) so we can verify both sources contributed.
+    # cluster's primary sid must reach BOTH alpha (w1) and bravo (w2):
+    # the turns of all together, the events of the creature asked for.
     async with bugs.step("22a-bis viewer /turns cluster fan-out"):
         rr = await asyncio.wait_for(
             host.http.get(
@@ -1770,30 +1769,20 @@ async def _drive_journey(
                 "alpha" in agents and "bravo" in agents,
                 f"agents in turns breakdown={agents!r}; turns_count={len(turns)}",
             )
-    async with bugs.step("22a-bis viewer /events cluster fan-out"):
-        rr = await asyncio.wait_for(
-            host.http.get(
-                f"/api/sessions/{graph_a}/events",
-                params={"limit": 500},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        if rr.status_code == 200:
+    async with bugs.step("22a-bis viewer /events of each creature of the team"):
+        for name in ("alpha", "bravo"):
+            rr = await asyncio.wait_for(
+                host.http.get(
+                    f"/api/sessions/{graph_a}/events",
+                    params={"agent": name, "limit": 500},
+                ),
+                timeout=OP_TIMEOUT,
+            )
             body = rr.json()
-            events = body.get("events") or []
-            members = {
-                str((e.get("member_sid") if isinstance(e, dict) else "") or "")
-                for e in events
-            }
-            # Both member sids appear (graph_a + graph_b). Drop the
-            # empty-string entry from rows where the merge didn't tag
-            # the source (shouldn't happen in cluster mode but defensive).
-            members.discard("")
             bugs.check(
-                "CF-5-viewer: /events unions rows from BOTH cluster "
-                "members (>=2 distinct member_sid tags)",
-                len(members) >= 2,
-                f"member_sids in events={members!r}; events_count={len(events)}",
+                f"CF-5-viewer: /events reads {name}, on whichever machine it is",
+                rr.status_code == 200 and body["agent"] == name and body["events"],
+                rr.text[:300],
             )
 
     # === 22b. service-protocol completeness — every per-creature
@@ -3209,13 +3198,18 @@ async def _drive_journey(
     # a tree of turns, then opts to resume on a worker.  Each substep
     # exercises a different ``routes/persistence/*`` module.
     async with bugs.step("32a saved sessions list"):
-        ls = await asyncio.wait_for(host.http.get("/api/sessions"), timeout=OP_TIMEOUT)
+        ls = await asyncio.wait_for(
+            host.http.get("/api/sessions?refresh=true"), timeout=OP_TIMEOUT
+        )
         sessions = ls.json()["sessions"]
-        saved_names = {one["name"] for one in sessions}
+        team = sorted((graph_a, graph_b))
+        rows = {
+            one["name"]: [part["name"] for part in one["parts"]] for one in sessions
+        }
         bugs.check(
-            "32a both sessions of the team are saved",
-            {graph_a, graph_b} <= saved_names,
-            str(saved_names),
+            "32a the sessions of the team are one row",
+            rows.get(team[0]) == team and team[1] not in rows,
+            str(rows),
         )
     async with bugs.step("32b saved sessions disk-usage + stats"):
         for path in ("/api/sessions/disk-usage", "/api/sessions/stats"):
@@ -3240,6 +3234,12 @@ async def _drive_journey(
                         rr.status_code == 200 and rr.json()["session_name"] == sid,
                         f"{rr.status_code} {rr.text[:200]}",
                     )
+                summary = await host.http.get(f"/api/sessions/{sid}/summary")
+                bugs.check(
+                    "32c the summary is that of the whole team",
+                    {"alpha", "bravo"} <= set(summary.json()["agents"]),
+                    summary.text[:300],
+                )
             async with bugs.step("32d resume saved session on worker"):
                 rr = await asyncio.wait_for(
                     host.http.post(
@@ -3339,14 +3339,9 @@ async def _drive_journey(
             if ls.status_code == 200:
                 body = ls.json()
                 sessions = body if isinstance(body, list) else body.get("sessions", [])
-            sid_set = {
-                (s.get("session_id") or s.get("name") or s.get("session_name") or "")
-                for s in sessions
-            }
-            has_primary = primary_sid in sid_set or any(
-                primary_sid in s for s in sid_set
-            )
-            has_peer = peer_sid in sid_set or any(peer_sid in s for s in sid_set)
+            sid_set = {part["name"] for s in sessions for part in s["parts"]}
+            has_primary = primary_sid in sid_set
+            has_peer = peer_sid in sid_set
             if has_primary and has_peer:
                 break
             await asyncio.sleep(0.25)

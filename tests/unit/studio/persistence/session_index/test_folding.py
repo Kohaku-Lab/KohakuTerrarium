@@ -1,4 +1,4 @@
-"""Which session of the list a merged one is found as, for merges no journey makes."""
+"""Which row of the list a session is found in, for merges and teams no journey makes."""
 
 import pytest
 
@@ -6,7 +6,7 @@ from kohakuterrarium.studio.persistence.session_index import SessionIndex
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
 
 
-def _entry(name: str, into: str, day: int) -> SessionIndexEntry:
+def _entry(name: str, into: str, day: int, **more) -> SessionIndexEntry:
     return SessionIndexEntry(
         filename=f"{name}.kohakutr",
         name=name,
@@ -23,6 +23,7 @@ def _entry(name: str, into: str, day: int) -> SessionIndexEntry:
         format_version=3,
         node_id="",
         merged_into=into,
+        **more,
     )
 
 
@@ -61,3 +62,57 @@ def test_a_merged_session_is_found_as_the_last_one_there(index, into, found_as):
         under = [row["name"] for row in index.merged_under(home)]
         assert (name in under) is (name != home)
     assert len(index.matching(every_file=True)) == len(into)
+
+
+@pytest.mark.parametrize(
+    ("teams", "into", "rows"),
+    [
+        ({"a": "ab", "b": "ab"}, {}, {"a": "ab"}),
+        ({"a": "abc", "b": "abc", "c": "ac"}, {}, {"a": "abc"}),
+        ({"a": "ab", "b": ""}, {}, {"a": "", "b": ""}),
+        ({"a": "ab"}, {}, {"a": ""}),
+        ({"a": "ab", "b": "ab", "c": "", "d": ""}, {"c": "b"}, {"a": "ab", "d": ""}),
+        ({"a": "ac", "b": "bc", "c": "bc"}, {"a": "c"}, {"b": "bc"}),
+    ],
+    ids=[
+        "a team",
+        "joined one after the other",
+        "one left it",
+        "one was deleted",
+        "a session was merged into the second",
+        "the first one was merged into another",
+    ],
+)
+def test_a_team_on_several_machines_is_one_row(index, teams, into, rows):
+    index.upsert_many(
+        _entry(
+            name,
+            into.get(name, ""),
+            day,
+            team={} if name in into else {one: f"w-{one}" for one in named},
+        )
+        for day, (name, named) in enumerate(teams.items(), 1)
+    )
+    page = index.list(sort="name", order="asc")
+    assert page.total == len(rows)
+    parts = {row["name"]: "".join(p["name"] for p in row["parts"]) for row in page.rows}
+    assert parts == rows
+    for name in teams:
+        (row,) = index.list(search=name).rows
+        home = into.get(name, name)
+        assert home == row["name"] or home in parts[row["name"]]
+        assert index.location_counts()[("", f"/{name}")][0] == 1
+
+
+def test_the_row_of_a_team_tells_what_its_parts_say(index):
+    talk = {"last_user": "hi", "last_reply": "hello", "turn_count": 2}
+    one, two = (
+        _entry(name, "", day, team={"a": "_host", "b": "w1"}, **more)
+        for name, day, more in (("a", 1, {}), ("b", 2, {"title": "Ours", **talk}))
+    )
+    one.agents, two.agents, two.node_id = ["mika"], ["ren"], "w1"
+    index.upsert_many([one, two])
+    (row,) = index.list(node_id="w1").rows
+    assert (row["name"], row["node_id"], row["agents"]) == ("a", "", ["mika", "ren"])
+    assert (row["title"], row["last_active"][:10]) == ("Ours", "2026-01-02")
+    assert {key: row[key] for key in talk} == talk

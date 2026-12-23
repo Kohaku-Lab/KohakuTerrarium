@@ -68,7 +68,7 @@ async function open() {
     if (props.conversation) {
       await conversations.openSurface(props.conversation, "chat")
     } else {
-      const id = await tabs.createSession({ kind: "resume", sessionName: props.session.name, attachMode: "chat", onNode: resumeNode(props.session, "") })
+      const id = await tabs.createSession({ kind: "resume", sessionName: props.session.name, attachMode: "chat", onNode: resumeNode(props.session, "", useClusterStore().connected) })
       if (id) void conversations.fetchAll({ force: true })
     }
   } catch (err) {
