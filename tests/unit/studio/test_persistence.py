@@ -212,17 +212,6 @@ class TestResolveSessionKind:
         assert out == "creature"
 
 
-class TestFirstAgentName:
-    def test_with_agents(self):
-        assert resume_mod._first_agent_name({"agents": ["a", "b"]}) == "a"
-
-    def test_no_agents(self):
-        assert resume_mod._first_agent_name({}) is None
-
-    def test_non_list(self):
-        assert resume_mod._first_agent_name({"agents": "not-a-list"}) is None
-
-
 class TestResumeSessionStudio:
     async def test_full_flow(self, monkeypatch, tmp_path):
         from kohakuterrarium.studio.sessions import lifecycle

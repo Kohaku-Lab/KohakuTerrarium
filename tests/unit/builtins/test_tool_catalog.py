@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.builtins import tool_catalog
 from kohakuterrarium.builtins import tools
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
@@ -155,3 +156,12 @@ def test_deferred_registration_and_explicit_overrides_survive_lazy_loading(monke
     assert tool_catalog.get_builtin_tool("read").tool_name == "extension"
     assert tool_catalog.get_builtin_tool("unknown") is None
     assert calls == [True]
+
+
+def test_the_former_name_of_a_renamed_tool_finds_it():
+    tool = tool_catalog.get_builtin_tool("search_memory")
+    assert tool.tool_name == "search_history"
+    assert "search_memory" not in tool_catalog.list_builtin_tools()
+    assert get_builtin_tool_doc("search_memory") == get_builtin_tool_doc(
+        "search_history"
+    )

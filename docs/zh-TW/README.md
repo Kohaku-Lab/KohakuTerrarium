@@ -42,7 +42,7 @@ KohakuTerrarium 是一個用來建構真正代理的框架，而不只是 LLM �
 - [Creatures](guides/creatures.md)：結構、繼承、封裝。
 - [Terrariums](guides/terrariums.md)：多生物連接與特權節點。
 - [Sessions](guides/sessions.md)：`.kohakutr` 持久化與恢復。
-- [Memory](guides/memory.md)：對工作階段歷史進行 FTS、語意與混合搜尋。
+- [歷史搜尋](guides/history-search.md)：對工作階段歷史進行 FTS、語意與混合搜尋。
 - [Configuration](guides/configuration.md)：任務導向的「我要如何設定 X」。
 - [Programmatic Usage](guides/programmatic-usage.md)：`Terrarium`、`Creature`、`Studio` 與底層 `Agent`。
 - [Composition](guides/composition.md)：`>>`、`&`、`|`、`*` 管線。
@@ -100,7 +100,7 @@ src/kohakuterrarium/
   terrarium/        多代理執行時、拓樸連接、hot-plug
   builtins/         內建工具、子代理、I/O 模組、TUI、使用者指令
   builtin_skills/   供按需文件化工具與子代理使用的 Markdown skill 清單
-  session/          持久化、記憶搜尋、embeddings
+  session/          持久化、歷史搜尋、embeddings
   serving/          與傳輸無關的服務管理與事件串流
   api/              FastAPI HTTP 與 WebSocket 伺服器
   modules/          tools、inputs、outputs、triggers、sub-agents 的協定

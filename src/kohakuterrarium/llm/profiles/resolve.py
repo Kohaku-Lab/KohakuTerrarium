@@ -535,16 +535,6 @@ def delete_profile(name: str, provider: str = "") -> bool:
     return True
 
 
-def _builtin_preset_to_runtime(
-    provider: str,
-    name: str,
-    data: dict[str, Any],
-    selections: dict[str, str] | None = None,
-) -> LLMProfile | None:
-    preset = _preset_from_data(name, data, provider)
-    return _resolve_preset(preset, load_backends(), selections)
-
-
 def _builtin_preset_definitions() -> dict[tuple[str, str], LLMPreset]:
     return {
         (provider, name): _preset_from_data(name, data, provider)

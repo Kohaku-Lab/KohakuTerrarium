@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.drive.fencing import (
     monotonic_token_counter,
 )
 from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -459,11 +460,11 @@ async def fanout_list_views(
     homes_of: dict[str, set[str]] = {}
     failed_nodes: set[str] = set()
     generation = _topology_generation(service)
-    for node_id, svc in list(service._remotes.items()):
-        try:
-            views = await call(svc)
-        except Exception:
-            logger.exception("drive list fan-out failed on %s", node_id)
+    for node_id, views in await ask_each(
+        (node_id, call(svc)) for node_id, svc in service._remotes.items()
+    ):
+        if isinstance(views, BaseException):
+            logger.warning("drive list fan-out failed on %s", node_id, exc_info=views)
             failed_nodes.add(node_id)
             continue
         for view in views:

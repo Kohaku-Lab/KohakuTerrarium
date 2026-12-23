@@ -23,12 +23,11 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     StudioIdentityAdapter,
     StudioSettingsAdapter,
-    TerrariumAttachAdapter,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
-    TerrariumPtyAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -215,7 +214,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
     register_codex_lender(identity_cache.renew_codex_tokens)
-    TerrariumRuntimeAdapter(
+    runtime_adapter = TerrariumRuntimeAdapter(
         engine,
         client,
         session_attacher=session_attacher,
@@ -223,8 +222,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     )
     TerrariumEventsAdapter(engine, client)
     # Preserve the host-local attach event shape across the Lab boundary.
-    TerrariumAttachAdapter(engine, client)
-    TerrariumPtyAdapter(engine, client)
+    node_adapter = TerrariumNodeAdapter(engine, client)
     # The engine reference lets channel persistence find the cross-node
     # forwarder without importing Laboratory code into Terrarium channels.
     TerrariumBroadcastAdapter(engine, client)
@@ -235,7 +233,12 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
+    TerrariumSessionAdapter(
+        engine,
+        client,
+        session_attacher=session_attacher,
+        prepare_model=runtime_adapter.prepare_model,
+    )
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
@@ -292,6 +295,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
             clear_codex_lender()
         except Exception:  # pragma: no cover - defensive
             pass
+        await node_adapter.adetach()
         await client.stop()
         await engine.shutdown()
         watchdog.stop()

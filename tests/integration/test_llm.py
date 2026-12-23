@@ -98,7 +98,7 @@ from kohakuterrarium.llm.message import (
     messages_to_dicts,
 )
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.llm.presets.catalog import iter_all_presets, resolve_alias
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.resolve import (

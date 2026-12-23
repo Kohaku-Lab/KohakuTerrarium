@@ -3312,8 +3312,7 @@ class TestEmitStartupSessionInfo:
         )
         agent = make_agent()
         agent.attach_session_store(store)
-        # Configure memory.embedding so the embedding_config path is hit.
-        agent.config.memory = {"embedding": {"provider": "model2vec"}}
+        agent.config.history = {"embedding": {"provider": "model2vec"}}
         await agent.start()
         try:
             # Already triggered by start() — check side effects.
@@ -4439,16 +4438,6 @@ class TestLoadPlugins:
         await agent._load_plugins()
 
 
-# ── _apply_plugin_hooks ─────────────────────────────────────────
-
-
-class TestApplyPluginHooks:
-    async def test_apply_returns_none(self, make_agent):
-        agent = make_agent()
-        # Just call — it's a documented no-op.
-        assert agent._apply_plugin_hooks() is None
-
-
 # ── get_system_prompt with non-string content ───────────────────
 
 
@@ -5321,7 +5310,7 @@ class TestOpportunisticInputInjection:
         # signature matching.
         import asyncio as _asyncio
         from kohakuterrarium.core.events import TriggerEvent
-        from kohakuterrarium.studio.attach._event_stream import StreamOutput
+        from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 
         agent = make_agent()
         await agent.start()
@@ -5438,7 +5427,7 @@ class TestOpportunisticInputInjection:
         from pathlib import Path
 
         from kohakuterrarium.session.store import SessionStore
-        from kohakuterrarium.studio.attach._event_stream import StreamOutput
+        from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 
         # Tool that blocks until released. Lets us inject B WHILE turn A
         # is running, then unblock so the drain runs at the round

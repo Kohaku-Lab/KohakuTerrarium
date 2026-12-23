@@ -5,12 +5,15 @@ Merged saves recurse into mappings while replacing scalar and list values, which
 keeps existing comments anchored to their keys.
 """
 
+import copy
 import io
 from pathlib import Path
 from typing import Any
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
+
+from kohakuterrarium.core.config.history import move_former_embedding
 
 
 def _yaml() -> YAML:
@@ -31,6 +34,7 @@ def load_creature_file(path: Path) -> dict:
     y = _yaml()
     with path.open("r", encoding="utf-8") as f:
         data = y.load(f)
+    move_former_embedding(data)
     return data if data is not None else {}
 
 
@@ -54,14 +58,8 @@ def save_creature_merged(path: Path, incoming: dict) -> None:
     files begin as empty round-trip mappings.
     """
     y = _yaml()
-    if path.exists():
-        with path.open("r", encoding="utf-8") as f:
-            doc = y.load(f)
-        if doc is None:
-            doc = CommentedMap()
-    else:
-        doc = CommentedMap()
-    _deep_merge(doc, incoming)
+    doc = y.load(path.read_text(encoding="utf-8")) if path.exists() else None
+    doc = _merged(doc, incoming)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8", newline="\n") as f:
         y.dump(doc, f)
@@ -71,11 +69,20 @@ def save_creature_merged(path: Path, incoming: dict) -> None:
 def merge_yaml_text(text: str, incoming: dict) -> str:
     """``text`` with the patch ``incoming`` merged in, comments kept."""
     y = _yaml()
-    doc = y.load(text) or CommentedMap()
-    _deep_merge(doc, incoming)
+    doc = _merged(y.load(text), incoming)
     out = io.StringIO()
     y.dump(doc, out)
     return out.getvalue()
+
+
+def _merged(doc: CommentedMap | None, incoming: dict) -> CommentedMap:
+    """``doc`` with ``incoming`` merged in, former places of settings moved in both."""
+    doc = doc or CommentedMap()
+    incoming = copy.deepcopy(incoming)
+    move_former_embedding(doc)
+    move_former_embedding(incoming)
+    _deep_merge(doc, incoming)
+    return doc
 
 
 def _deep_merge(target: Any, incoming: Any) -> None:

@@ -630,7 +630,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         )
         metadata = {
             "job_id": job_id,
-            # Full output for the session event log (recoverable via search_memory);
+            # Full output for the session event log (recoverable via search_history);
             # preview stays for UI rendering.
             "output": output,
             "output_preview": preview,

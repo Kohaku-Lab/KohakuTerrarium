@@ -6,9 +6,10 @@ then until the controller has everything; stores remain available for resume.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from kohakuterrarium.core.config.serde import pack_agent_config
@@ -19,6 +20,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import (
     SessionEventTee,
+    announce_copy,
     complete_mirror,
     mirror_ends,
     withdraw_session,
@@ -81,6 +83,13 @@ class WorkerSessionAttacher:
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()
+        # Events on their way when the connection ends are lost with it.
+        if (on_disconnect := getattr(lab_node, "on_node_disconnect", None)) is not None:
+            on_disconnect(self._recheck_mirrors)
+
+    def _recheck_mirrors(self, _node_id: str) -> None:
+        for tee in self._graph_tees.values():
+            tee.recheck()
 
     def _wrap_engine_session_stores(self) -> None:
         """Observe store registration without wrapping an existing observer twice."""
@@ -177,6 +186,25 @@ class WorkerSessionAttacher:
         tee.attach()
         self._graph_tees[graph_id] = tee
         self._listed.add(graph_id, store.path)
+
+    async def send_copy(
+        self, path: str | Path, session_id: str, changes: Mapping[str, Any]
+    ) -> None:
+        """Give the controller a session file as a saved session of its own.
+
+        Returns when the copy exists there; its events follow, after a restart if
+        need be.
+        """
+        await announce_copy(self._node, path, session_id=session_id, changes=changes)
+        if await mirror_ends(self._node, session_id) is None:
+            raise RuntimeError(f"the controller did not take {session_id!r}")
+        self._listed.add(session_id, path)
+
+        async def complete() -> None:
+            await complete_mirror(self._node, session_id, path)
+            self._listed.remove(session_id)
+
+        self._keep_until_done(session_id, complete)
 
     def catch_up(self) -> None:
         """Start completing the mirrors of sessions that ran before a restart."""

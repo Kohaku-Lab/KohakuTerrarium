@@ -1,0 +1,14 @@
+const DEFAULT_LAB_PORT = "8100"
+
+/**
+ * The address a worker joins the laboratory at.
+ *
+ * The laboratory has a port of its own next to the web server and speaks plain
+ * ``ws://`` there, also when the page itself comes over https.
+ * @param {string} pageUrl address of the web server of the lab host
+ * @param {string|null} labBind ``host:port`` the laboratory listens on
+ */
+export function labJoinAddress(pageUrl, labBind) {
+  const port = /:(\d+)$/.exec(labBind || "")?.[1] || DEFAULT_LAB_PORT
+  return `ws://${new URL(pageUrl).hostname}:${port}`
+}

@@ -30,7 +30,7 @@ tags:
 ## 存續
 
 - [工作階段與恢復](sessions.md)：`.kohakutr` 檔案怎麼運作、如何恢復生物、怎麼重播對話歷史。
-- [記憶](memory.md)：工作階段上的 FTS5 + vector 搜尋、embedding 提供者、檢索模式。
+- [歷史搜尋](history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 提供者、檢索模式。
 
 ## 擴充
 
@@ -46,6 +46,7 @@ tags:
 
 - [套件](packages.md)：透過 `kt install` 安裝、`kohaku.yaml` manifest、`@pkg/` 參照、發佈自己的套件。
 - [Serving](serving.md)：`kt serve` 提供的 HTTP API + WebSocket + 網頁 dashboard、`kt app` 提供桌面版。
+- [在外面使用](use-from-outside.md)：用手機使用你的 KT，以 QR code 配對。
 - [Laboratory](laboratory.md)：多節點部署：`kt serve start --mode lab-host` + `kt lab-client`、每個 worker 的憑證、多節點生態瓶、cluster resume。
 - [Docker 部署](deployment-docker.md)：三種 compose 模式（AIO、host + worker、分散式），均使用 GHCR 官方映像。
 - [systemd 部署](deployment-systemd.md)：透過 `kt service install` 安裝為強化後的 systemd 服務。

@@ -30,6 +30,11 @@ export function consumeDirectOpen() {
   return value
 }
 
+/** Let the next settings page that opens show its section, not the list. */
+export function markDirectOpen() {
+  directOpen = true
+}
+
 export function selectSection(id) {
   if (!id) return
   activeSection.value = id
@@ -54,12 +59,17 @@ function revealAnchor(anchor) {
   requestAnimationFrame(reveal)
 }
 
-/** Open the settings tab on ``id``, scrolling to the element ``anchor`` once it has rendered. */
-export function openSettingsSection(id, { anchor = "" } = {}) {
+/** Open the settings tab as it was left. */
+export function openSettingsPage() {
   const tabs = useTabsStore()
   tabs.openTab({ kind: "settings", id: "settings" })
   tabs.activateTab("settings")
-  directOpen = true
+}
+
+/** Open the settings tab on ``id``, scrolling to the element ``anchor`` once it has rendered. */
+export function openSettingsSection(id, { anchor = "" } = {}) {
+  openSettingsPage()
+  markDirectOpen()
   selectSection(id)
   if (anchor) revealAnchor(anchor)
 }

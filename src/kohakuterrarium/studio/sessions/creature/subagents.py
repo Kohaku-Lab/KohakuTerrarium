@@ -4,7 +4,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.sessions.find import find_creature
+from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.terrarium.service.subagent_conversations import (
     _subagent_name_from_job_id,  # noqa: F401

@@ -13,7 +13,6 @@ Mirrors the pattern used in the Textual TUI at
 """
 
 from io import StringIO
-from typing import Any
 
 from rich.console import Console
 from rich.text import Text
@@ -116,20 +115,3 @@ class SlashHintBar:
 
     def list_registered(self) -> list[str]:
         return sorted(self._registry.keys())
-
-
-def _render_text_to_ansi(text: Any, width: int, console: Console | None = None) -> str:
-    """Render a Rich ``Text`` / renderable to ANSI with given width."""
-    buf = StringIO()
-    c = console or Console(
-        file=buf,
-        force_terminal=True,
-        color_system="truecolor",
-        width=max(20, width),
-        legacy_windows=False,
-        soft_wrap=False,
-        emoji=False,
-    )
-    c.file = buf
-    c.print(text, end="")
-    return buf.getvalue()

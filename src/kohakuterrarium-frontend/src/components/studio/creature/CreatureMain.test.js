@@ -6,7 +6,7 @@ vi.mock("@/utils/i18n", () => ({
   useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
 }))
 vi.mock("./IdentitySection.vue", () => ({ default: { template: "<div />" } }))
-vi.mock("./MemoryPanel.vue", () => ({ default: { template: "<div />" } }))
+vi.mock("./HistorySearchPanel.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("./McpPanel.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("./CompactionPanel.vue", () => ({ default: { template: "<div />" } }))
 vi.mock("./ModuleSlotRow.vue", () => ({

@@ -11,6 +11,7 @@ frontend can render a single chat tab for the cluster.
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle, stop
+from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 
 
 class _FakeMultiNodeService:
@@ -31,11 +32,11 @@ class _FakeMultiNodeService:
 class TestClusterGroups:
     def test_empty_when_no_links(self):
         svc = _FakeMultiNodeService(set())
-        assert lifecycle._cluster_groups(svc) == {}
+        assert cluster_fold.cluster_groups(svc) == {}
 
     def test_two_member_cluster(self):
         svc = _FakeMultiNodeService({frozenset({("w1", "graph_a"), ("w2", "graph_b")})})
-        groups = lifecycle._cluster_groups(svc)
+        groups = cluster_fold.cluster_groups(svc)
         primary = min(["graph_a", "graph_b"])
         assert primary in groups
         assert groups[primary] == {"graph_a", "graph_b"}
@@ -47,7 +48,7 @@ class TestClusterGroups:
                 frozenset({("w2", "graph_b"), ("w3", "graph_c")}),
             }
         )
-        groups = lifecycle._cluster_groups(svc)
+        groups = cluster_fold.cluster_groups(svc)
         assert sum(len(m) for m in groups.values()) == 3
         assert any(m == {"graph_a", "graph_b", "graph_c"} for m in groups.values())
 
@@ -63,7 +64,7 @@ class TestFoldSessionListings:
                 session_id="graph_b", name="bravo", creatures=1, node_id="w2"
             ),
         ]
-        folded = lifecycle._fold_session_listings(listings, svc)
+        folded = cluster_fold.fold_session_listings(listings, svc)
         assert len(folded) == 1
         primary = min(["graph_a", "graph_b"])
         assert folded[0].session_id == primary
@@ -76,7 +77,7 @@ class TestFoldSessionListings:
                 session_id="solo", name="solo", creatures=1, node_id="w1"
             )
         ]
-        folded = lifecycle._fold_session_listings(listings, svc)
+        folded = cluster_fold.fold_session_listings(listings, svc)
         assert folded == listings
 
     def test_mixed_clustered_and_solo(self):
@@ -92,7 +93,7 @@ class TestFoldSessionListings:
                 session_id="solo", name="solo", creatures=1, node_id="w3"
             ),
         ]
-        folded = lifecycle._fold_session_listings(listings, svc)
+        folded = cluster_fold.fold_session_listings(listings, svc)
         assert len(folded) == 2
         sids = {f.session_id for f in folded}
         assert "solo" in sids
@@ -227,10 +228,7 @@ class TestPersistClusterMembersToMirror:
     cluster. Without this the cluster session resumes as a singleton.
     """
 
-    def test_persists_two_member_cluster_into_every_mirror(self, monkeypatch, tmp_path):
-        # Point the lifecycle module at a temp session dir so the
-        # mirror path is fully under our control.
-        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    def test_persists_two_member_cluster_into_every_mirror(self, tmp_path):
         mirror_dir = tmp_path / "mirror"
         mirror_dir.mkdir(parents=True)
         # Seed mirror files (the resume route reads cluster_members
@@ -242,7 +240,7 @@ class TestPersistClusterMembersToMirror:
             store.close(update_status=False)
 
         svc = _FakeMultiNodeService({frozenset({("w1", "ga"), ("w2", "gb")})})
-        lifecycle._persist_cluster_members_to_mirror(svc, "ga")
+        cluster_fold.persist_cluster_members_to_mirror(svc, "ga", mirror_dir)
 
         # Behavior: BOTH members carry the cluster_members payload,
         # not just the one we called the helper on. The resume route
@@ -279,8 +277,7 @@ class TestPersistClusterMembersToMirror:
             store.close(update_status=False)
             assert recorded == {("sa", "w1"), ("gb", "w2")}
 
-    def test_no_persistence_when_session_not_clustered(self, monkeypatch, tmp_path):
-        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    def test_no_persistence_when_session_not_clustered(self, tmp_path):
         mirror_dir = tmp_path / "mirror"
         mirror_dir.mkdir(parents=True)
         store = SessionStore(mirror_dir / "solo.kohakutr")
@@ -289,7 +286,7 @@ class TestPersistClusterMembersToMirror:
 
         # No links at all — helper must be a no-op.
         svc = _FakeMultiNodeService(set())
-        lifecycle._persist_cluster_members_to_mirror(svc, "solo")
+        cluster_fold.persist_cluster_members_to_mirror(svc, "solo", mirror_dir)
         store = SessionStore(mirror_dir / "solo.kohakutr")
         try:
             assert store.meta.get("cluster_members") is None

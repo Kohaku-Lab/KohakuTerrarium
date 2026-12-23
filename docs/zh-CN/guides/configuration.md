@@ -413,16 +413,16 @@ session_key: shared-workspace
 
 这两只Creature现在会共用 `Scratchpad` 与 `ChannelRegistry`。当多只Creature跑在同一个程序、又不想搭Terrarium时很方便。
 
-## 怎么设置记忆 / embedding？
+## 怎么设置历史搜索与 embedding？
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@retrieval"
 ```
 
-详情看 [记忆指南](memory.md)。
+详情看 [历史搜索指南](history-search.md)。
 
 ## 怎么把Creature固定在特定工作目录？
 
@@ -444,4 +444,4 @@ kt run /path/to/creature
 
 - [配置参考](../reference/configuration.md)：每个字段、型别、默认值。
 - [Creatures 指南](creatures.md)：目录结构与解剖。
-- [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[记忆指南](memory.md)：特定介面怎么接。
+- [插件指南](plugins.md)、[自定义模块指南](custom-modules.md)、[MCP 指南](mcp.md)、[历史搜索指南](history-search.md)：特定介面怎么接。

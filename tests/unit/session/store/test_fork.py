@@ -12,7 +12,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import (
     _build_lineage,
     _call_id_for,
-    _child_session_id,
+    new_child_id,
     _collect_copy_range,
     _copy_artifacts,
     _copy_table,
@@ -53,7 +53,7 @@ class TestCallIdFor:
 
 class TestChildSessionId:
     def test_format(self):
-        cid = _child_session_id("parent-1")
+        cid = new_child_id("parent-1")
         assert cid.startswith("parent-1-fork-")
         assert len(cid.split("-fork-")[-1]) == 8
 

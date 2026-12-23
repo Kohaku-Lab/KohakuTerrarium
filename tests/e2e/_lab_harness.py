@@ -59,12 +59,11 @@ from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
     StudioDeployAdapter,
     StudioSettingsAdapter,
-    TerrariumAttachAdapter,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
-    TerrariumPtyAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -312,8 +311,7 @@ class RealLabWorker:
             identity_cache=identity_cache,
         )
         TerrariumEventsAdapter(self.engine, self.client)
-        TerrariumAttachAdapter(self.engine, self.client)
-        TerrariumPtyAdapter(self.engine, self.client)
+        TerrariumNodeAdapter(self.engine, self.client)
         TerrariumBroadcastAdapter(self.engine, self.client)
         TerrariumOutputWireAdapter(self.engine, self.client)
         files_adapter = TerrariumFilesAdapter(self.engine, self.client)

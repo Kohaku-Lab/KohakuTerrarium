@@ -11,6 +11,7 @@ unchanged.
 from functools import partial
 from typing import Any
 
+from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.terrarium.drive.prompt import DriveRuntimePromptPlugin
 from kohakuterrarium.terrarium.drive.snapshot.snapshot import EnabledRegistrySnapshot
 from kohakuterrarium.terrarium.drive.tools.self_service import (
@@ -42,12 +43,13 @@ async def install_drive_runtime(
     if not callable(add_tool):
         return
     snapshot = runtime.snapshot
-    for tool in build_self_service_tools():
-        add_tool(tool)
-    if privileged:
-        for tool in build_group_drive_tools():
+    with one_prompt_refresh(agent):
+        for tool in build_self_service_tools():
             add_tool(tool)
-    await _install_prompt_plugin(agent, snapshot)
+        if privileged:
+            for tool in build_group_drive_tools():
+                add_tool(tool)
+        await _install_prompt_plugin(agent, snapshot)
     plugins = getattr(agent, "plugins", None)
     plugin = plugins.get_plugin(_PROMPT_PLUGIN_NAME) if plugins is not None else None
     if creature_id is not None and hasattr(plugin, "set_user_turn_callback"):

@@ -48,11 +48,16 @@ class FileLock:
     Unlike a ``with`` block, the lock is meant to be held for the
     lifetime of an owning object: call :meth:`acquire` once and
     :meth:`release` on teardown. It is also usable as a context manager.
+    With ``keep_open`` the file stays open between uses, for a lock taken
+    many times a second; :meth:`close` then ends its use.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, *, keep_open: bool = False) -> None:
         self.path = Path(path)
         self._fh: IO[bytes] | None = None
+        self._keep_open = keep_open
+        # The open file of an unheld ``keep_open`` lock.
+        self._idle: IO[bytes] | None = None
 
     @property
     def held(self) -> bool:
@@ -78,14 +83,16 @@ class FileLock:
         """Acquire the lock. Raise :class:`FileLockBusy` if contended."""
         if self._fh is not None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fh = open(self.path, "ab+")
+        fh, self._idle = self._idle, None
+        if fh is None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fh = open(self.path, "ab+")
         try:
             self._acquire(fh)
         except FileLockBusy as exc:
             # Annotate with the recorded holder pid before bubbling up.
             exc.holder_pid = self.read_holder_pid()
-            fh.close()
+            self._put_away(fh)
             raise
         except BaseException:
             fh.close()
@@ -115,11 +122,28 @@ class FileLock:
         """
         if self._fh is None:
             return
+        fh, self._fh = self._fh, None
         try:
-            self._release(self._fh)
-        finally:
-            self._fh.close()
-            self._fh = None
+            self._release(fh)
+        except BaseException:
+            fh.close()
+            raise
+        self._put_away(fh)
+
+    def _put_away(self, fh: IO[bytes]) -> None:
+        """Keep an unlocked file for the next use, or close it."""
+        if self._keep_open:
+            self._idle = fh
+        else:
+            fh.close()
+
+    def close(self) -> None:
+        """Release the lock if held and close its file."""
+        self._keep_open = False
+        self.release()
+        if self._idle is not None:
+            self._idle.close()
+            self._idle = None
 
     def __enter__(self) -> "FileLock":
         self.acquire()
