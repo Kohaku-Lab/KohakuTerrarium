@@ -6,6 +6,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from contextlib import ExitStack, closing
+from hashlib import blake2b
 from pathlib import Path
 from uuid import uuid4
 
@@ -33,14 +34,16 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], int]) -> 
     table of the source, and the Drives and artifacts beside it. ``rewrite``
     changes the copy and returns roughly how many bytes that freed inside its
     rows. A failure leaves the source as it was and no session at ``target``.
+    The caller holds the source, so nothing else builds this ``target``.
     """
     if not source.exists():
         raise FileNotFoundError(source)
     if target.exists():
         raise FileExistsError(target)
 
-    _discard_abandoned(target.parent)
-    building = target.with_name(f".{uuid4().hex}{BUILDING_SUFFIX}")
+    mark = blake2b(target.name.encode(), digest_size=8).hexdigest()
+    _discard_abandoned(target.parent, mark)
+    building = target.with_name(f".{mark}-{uuid4().hex}{BUILDING_SUFFIX}")
     with ExitStack() as cleanup:
         cleanup.callback(_discard, Path(drive_sidecar_path(building)))
         cleanup.callback(_discard, building)
@@ -137,12 +140,13 @@ def _discard(path: Path) -> None:
         leftover.unlink(missing_ok=True)
 
 
-def _discard_abandoned(folder: Path) -> None:
-    """Remove copies a killed migration left behind long ago."""
+def _discard_abandoned(folder: Path, mark: str) -> None:
+    """Remove what killed migrations left: of this target all, of others the old."""
     cutoff = time.time() - ABANDONED_SECONDS
     for leftover in folder.glob(f".*{BUILDING_SUFFIX}*"):
         try:
-            if leftover.stat().st_mtime >= cutoff:
+            own = leftover.name.startswith(f".{mark}-")
+            if not own and leftover.stat().st_mtime >= cutoff:
                 continue
             if leftover.is_dir():
                 shutil.rmtree(leftover)
@@ -152,5 +156,5 @@ def _discard_abandoned(folder: Path) -> None:
             continue
 
 
-def _sidecars(path: Path) -> tuple[Path, Path]:
-    return Path(f"{path}-wal"), Path(f"{path}-shm")
+def _sidecars(path: Path) -> list[Path]:
+    return [Path(f"{path}{suffix}") for suffix in ("-wal", "-shm", "-journal")]

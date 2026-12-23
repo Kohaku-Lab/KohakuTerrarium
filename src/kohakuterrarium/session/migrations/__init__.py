@@ -138,8 +138,11 @@ def migrate(source_path: str | Path, target_version: int) -> Path:
     if current_version >= target_version:
         return src
 
-    with _held_still(src):
-        return _run_chain(src, _chain(current_version, target_version))
+    current = src
+    for step in _chain(current_version, target_version):
+        with _held_still(current):
+            current = _run_step(src, current, step)
+    return current
 
 
 @contextmanager
@@ -156,50 +159,46 @@ def _held_still(source: Path) -> Iterator[None]:
         yield
 
 
-def _run_chain(src: Path, chain: list[tuple[int, int]]) -> Path:
-    current_path = src
-    for src_v, dst_v in chain:
-        migrator = MIGRATORS[(src_v, dst_v)]
-        dst_path = path_for_version(src, dst_v)
-        if dst_path.exists():
-            logger.info(
-                "Session migration target already present",
-                source=str(current_path),
-                destination=str(dst_path),
-                src_version=src_v,
-                dst_version=dst_v,
-            )
-            current_path = dst_path
-            continue
+def _run_step(src: Path, current: Path, step: tuple[int, int]) -> Path:
+    """Migrate ``current``, made from ``src``, by one step and return the new file."""
+    src_v, dst_v = step
+    dst_path = path_for_version(src, dst_v)
+    if dst_path.exists():
         logger.info(
-            "Migrating session format",
-            source=str(current_path),
+            "Session migration target already present",
+            source=str(current),
             destination=str(dst_path),
             src_version=src_v,
             dst_version=dst_v,
         )
-        try:
-            migrator(str(current_path), str(dst_path))
-        except Exception as exc:
-            # Earlier migration products remain valid independent session files.
-            if dst_path.exists():
-                lease = acquire_legacy(dst_path, "migration_failed_output_delete")
-                try:
-                    dst_path.unlink()
-                except OSError as cleanup_exc:
-                    logger.warning(
-                        "Failed to remove partial migration output",
-                        path=str(dst_path),
-                        error=str(cleanup_exc),
-                    )
-                finally:
-                    lease.finish(source_released=True)
-            raise RuntimeError(
-                f"Session migration v{src_v}→v{dst_v} failed for {src}: {exc}"
-            ) from exc
-        current_path = dst_path
-
-    return current_path
+        return dst_path
+    logger.info(
+        "Migrating session format",
+        source=str(current),
+        destination=str(dst_path),
+        src_version=src_v,
+        dst_version=dst_v,
+    )
+    try:
+        MIGRATORS[step](str(current), str(dst_path))
+    except Exception as exc:
+        # Earlier migration products remain valid independent session files.
+        if dst_path.exists():
+            lease = acquire_legacy(dst_path, "migration_failed_output_delete")
+            try:
+                dst_path.unlink()
+            except OSError as cleanup_exc:
+                logger.warning(
+                    "Failed to remove partial migration output",
+                    path=str(dst_path),
+                    error=str(cleanup_exc),
+                )
+            finally:
+                lease.finish(source_released=True)
+        raise RuntimeError(
+            f"Session migration v{src_v}→v{dst_v} failed for {src}: {exc}"
+        ) from exc
+    return dst_path
 
 
 def latest_readable_version(base_path: str | Path) -> Path:

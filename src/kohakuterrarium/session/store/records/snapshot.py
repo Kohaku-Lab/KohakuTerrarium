@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import loaded_messages
+from kohakuterrarium.core.memory.team.board import ROW_PREFIX
 from kohakuterrarium.session.store.records.segments import Segments
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.io import key_text, scan_keys
@@ -68,12 +69,14 @@ def _segments(store: Any) -> Segments | None:
 
 def is_checkpoint_key(key: str) -> bool:
     """Whether a state key belongs to some agent's checkpoints."""
-    return key.rpartition(":")[2] in CHECKPOINT_STATE and ":" in key
+    named = ":" in key and not key.startswith(ROW_PREFIX)
+    return named and key.rpartition(":")[2] in CHECKPOINT_STATE
 
 
 def is_records_key(key: str) -> bool:
     """Whether a state key holds an agent's whole checkpoints."""
-    return key.endswith(_RECORDS)
+    # A note of the team may have any name.
+    return key.endswith(_RECORDS) and not key.startswith(ROW_PREFIX)
 
 
 def saved_agents(store: Any) -> list[str]:

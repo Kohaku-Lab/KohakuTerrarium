@@ -21,6 +21,7 @@ from kohakuterrarium.session.store.records.snapshot import (
     records_checkpoints,
     saved_agents,
 )
+from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
@@ -76,6 +77,7 @@ def _build(path, version, turns=40):
     on_first["parent_branch_path"] = lineage[:-1]
     for kind, data in (
         ("note_changed", {"key": "k", "value": "v"}),
+        ("entry_changed", {"note": "plan", "text": "t", "where": "team"}),
         ("inbound_message", {"content": "from a channel", "message_id": "m1"}),
         ("context_rewound", {"turn": turns, "kept": 1, "messages_removed": 1}),
     ):
@@ -85,6 +87,9 @@ def _build(path, version, turns=40):
     store.save_channel_message("ops", {"sender": AGENT, "content": "channel note"})
     store.save_job("job-1", {"status": "completed"})
     store.state["custom:key"] = {"kept": True}
+    # Notes of the team, one named like a creature's saved conversations.
+    for name in ("plan", "a:branch_snapshots", "a:snapshot_branch"):
+        store.state[f"team_note:{name}"] = {"note": name, "text": "shared"}
     store.flush()
     snapshot = _contents(store)
     field = "parent_branch_path" if version == 2 else "pbn"
@@ -119,6 +124,7 @@ def _save_conversations(store, turns):
 def _contents(store):
     return {
         "events": store.get_events(AGENT),
+        "team notes": list(read_prefix(store.state, "team_note:")),
         "started_by": store.meta.get("started_by"),
         "keys": [key.decode() for key in store.events.keys()],
         "channel": store.get_channel_messages("ops"),
@@ -351,6 +357,45 @@ def test_only_long_abandoned_copies_are_cleared(tmp_path):
     assert recent.read_bytes() == b"partial"
 
 
+def test_the_next_attempt_removes_what_a_killed_one_left(tmp_path, monkeypatch):
+    source, target = tmp_path / "s.kohakutr.v2", tmp_path / "s.kohakutr.v4"
+    _build(source, 2, turns=2)
+    left = []
+
+    def killed(store):
+        [copy] = tmp_path.glob(".*.migrating")
+        left.append(copy.with_name(copy.name.replace("-", "-0", 1)))
+        raise RuntimeError("killed")
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(migrate_module, "rewrite_branch_paths", killed)
+        with pytest.raises(RuntimeError, match="killed"):
+            migrate_v2(str(source), str(target))
+    left.append(Path(f"{left[0]}-wal"))
+    for path in left:
+        path.write_bytes(b"partial")
+    migrate_v2(str(source), str(target))
+    assert target.exists() and not list(tmp_path.glob(".*.migrating*"))
+
+
+def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
+    source = tmp_path / "s.kohakutr.v2"
+    _build(source, 2, turns=2)
+    before = source.read_bytes()
+
+    def full(_, building):
+        for name in ("", "-journal"):
+            Path(f"{building}{name}").write_bytes(b"partial")
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(copying, "_backup", full)
+    with pytest.raises(sqlite3.OperationalError, match="full"):
+        migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
+    assert source.read_bytes() == before
+    assert not list(tmp_path.glob(".*.migrating*"))
+    assert _session_files(tmp_path) == [source.name]
+
+
 def test_a_file_that_frees_little_is_not_compacted(tmp_path, monkeypatch):
     source = tmp_path / "s.kohakutr.v2"
     before = _build(source, 2, turns=3)
@@ -432,7 +477,8 @@ def test_every_conversation_moves_into_segments(tmp_path, version):
         assert store.conversation.segments is not None
         # No whole conversation is left, and the two branches share theirs.
         assert not list(store.conversation.raw.keys())
-        assert not [k for k in store.state.keys() if k.endswith(b":branch_snapshots")]
+        rows = [k for k in store.state.keys() if k.endswith(b":branch_snapshots")]
+        assert rows == [b"team_note:a:branch_snapshots"]
         assert len(list(store.messages.keys("c:"))) == 200 * 2 // 32
     finally:
         store.close(update_status=False)
