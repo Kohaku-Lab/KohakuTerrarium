@@ -1087,15 +1087,15 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/logs`
 
-Server 程序 log 檔的即時 tail。
+伺服器的記錄行；生物[在自己的程序裡](configuration.md#節點程序-nodejson)執行時，也包含呼叫者的節點程序，依時間排序。
 
 送出：
 
-- `{"type": "meta", "path", "pid"}`：連上時送。
-- `{"type": "line", "ts", "level", "module", "text"}`：串流。
+- `{"type": "meta", "source", "path"}`：每個檔案送一次；`source` 是 `server` 或 `creatures`。
+- `{"type": "line", "source", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-Server 會先重播最後 ~200 行，再開始串流新行。檔案在寫下第一行時才建立，在那之前只送 `meta`。
+先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

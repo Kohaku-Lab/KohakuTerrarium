@@ -31,6 +31,7 @@ from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.utils.logging import LOG_NAME
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until
 
@@ -261,6 +262,25 @@ class TestNodeProcessIntegration:
             _until(lambda: turn_of(sid).get("cut_off"))
             time.sleep(1)
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
+            # One log shows the server and what the processes wrote, the ended ones too.
+            with client.websocket_connect("/ws/logs") as ws:
+                frames = []
+                while sum("node process starts" in one["text"] for one in frames) < 3:
+                    frame = ws.receive_json()
+                    if frame["type"] == "line":
+                        frames.append(frame)
+            pids = {
+                int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
+            }
+            assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            ended = [
+                i for i, one in enumerate(frames) if "process ended" in one["text"]
+            ]
+            starts = [i for i, one in enumerate(frames) if "starts" in one["text"]]
+            assert frames[ended[-1]]["source"] == "server"
+            assert (
+                ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
+            )
             # It goes on when the user says so, and not before.
             assert client.post(f"{creature}/go-on").json() == {"going": True}
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))

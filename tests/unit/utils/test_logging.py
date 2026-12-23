@@ -21,7 +21,7 @@ from kohakuterrarium.utils.logging import (
     FlushingStreamHandler,
     KTLogger,
     TUILogHandler,
-    _make_log_filename,
+    log_file_name,
     _supports_color,
     configure_utf8_stdio,
     disable_colors,
@@ -416,12 +416,12 @@ class TestKTLogger:
         assert isinstance(log, KTLogger)
 
 
-# ── _make_log_filename ───────────────────────────────────────────────
+# ── log_file_name ───────────────────────────────────────────────
 
 
 class TestMakeLogFilename:
     def test_includes_pid_and_date(self):
-        name = _make_log_filename()
+        name = log_file_name()
         assert f"pid{os.getpid()}" in name
         assert name.endswith(".log")
         # ``YYYY-MM-DD_HHMMSS`` prefix.
@@ -489,6 +489,18 @@ class TestGetLogger:
         assert f"pid{os.getpid()}_" in path.name
         assert "to the second" in path.read_text(encoding="utf-8")
         assert "to the second" not in first.read_text(encoding="utf-8")
+
+    def test_the_name_somebody_else_chose_goes_before_one_of_its_own(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        # Any module that is imported has set up a file already.
+        log = get_logger("kohakuterrarium.gl_named")
+        name = f"2099-01-01_000000_pid{os.getpid()}_0123abcd.log"
+        ktlog.enable_file_logging(name)
+        log.info("where it is looked for")
+        assert ktlog.current_log_path() == tmp_path / "logs" / name
+        assert "looked for" in (tmp_path / "logs" / name).read_text(encoding="utf-8")
 
 
 class TestLogFileAtTheFirstLine:

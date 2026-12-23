@@ -46,20 +46,14 @@ class TestWsLogsErrors:
         log_file.write_text("x")
         monkeypatch.setattr(ws_logs, "current_log_path", lambda: log_file)
 
-        async def _boom(path, ws):
+        async def _boom(files, send):
             raise RuntimeError("tail crashed")
 
-        monkeypatch.setattr(ws_logs, "_tail_file", _boom)
+        monkeypatch.setattr(ws_logs, "follow_logs", _boom)
         app = _app([ws_logs.router])
         with TestClient(app) as client:
             with client.websocket_connect("/ws/logs") as ws:
-                # The meta frame goes out first, carrying the resolved
-                # log path.
-                m1 = ws.receive_json()
-                assert m1["type"] == "meta"
-                assert m1["path"] == str(log_file)
-                # _tail_file raised → an error frame with the exception
-                # text, then the socket closes.
+                # An error frame with the exception text, then the socket closes.
                 m2 = ws.receive_json()
                 assert m2["type"] == "error"
                 assert m2["text"] == "tail crashed"

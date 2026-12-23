@@ -135,6 +135,10 @@ class HostNode:
     def wake(self) -> None:
         """Have what runs the creatures ready soon; somebody needs it (any thread)."""
 
+    def log_paths(self) -> list[Path]:
+        """The log files of its own processes, the newest last; the server's is none."""
+        return []
+
     async def open(self) -> HostEngine:
         """Let workers join from now on, and return what they join."""
         if self._stopped:

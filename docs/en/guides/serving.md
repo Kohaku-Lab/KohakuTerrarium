@@ -160,7 +160,7 @@ With [accounts](authentication.md), the process of an account ends after 15 minu
 - a session that is not saved
 - a plugin that says so with `keeps_awake()`
 
-The log file of the server, in `~/.kohakuterrarium/logs/`, has the exit code of a process that ended. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
+The server and this process each write a log file in `~/.kohakuterrarium/logs/`; the one of the server has the exit code of a process that ended. The Logs view (Debug tab of a session) shows both in order of time and can filter by one. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
 
 ## Troubleshooting
 

@@ -22,6 +22,9 @@
         <div v-if="view !== 'prompt'" class="flex items-center gap-2 text-[11px] text-warm-400">
           <span class="font-mono">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
           <span v-if="view === 'logs'" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }}</span>
+          <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-32 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+            <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
+          </el-select>
           <button v-if="view === 'logs'" class="ml-auto h-8 px-2 rounded text-warm-500" @click="logs.clear()">{{ t("debug.clear") }}</button>
           <span v-if="view === 'trace'" class="truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
         </div>
@@ -45,6 +48,9 @@
         <el-input v-model="query" size="small" class="!w-64" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
         <el-select v-model="kind" size="small" class="!w-36" :placeholder="t('debug.allKinds')" clearable>
           <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
+        </el-select>
+        <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+          <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
         </el-select>
         <span class="text-[11px] font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
         <span v-if="view === 'logs'" class="flex items-center gap-1 text-[11px] text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
@@ -78,7 +84,7 @@ import { computed, ref, shallowRef, watch } from "vue"
 
 import EventDetail from "@/features/session/debug/EventDetail.vue"
 import EventList from "@/features/session/debug/EventList.vue"
-import { eventRows, filterRows, logRows, rowKinds, rowPayload, safeJson, traceRows } from "@/features/session/model/debug/debugModel"
+import { eventRows, filterRows, logRows, rowKinds, rowPayload, rowSources, safeJson, traceRows } from "@/features/session/model/debug/debugModel"
 import { tabLabel } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -92,7 +98,7 @@ import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 /**
  * The v2 Debug tab: Events (every conversation's messages), Logs (the
- * server log stream), Prompt (the focused agent's system prompt) and
+ * log of the server and of its creatures), Prompt (the focused agent's system prompt) and
  * Trace (the focused conversation's tool calls), each a windowed list
  * beside a detail pane. Rows are built only for the view on screen. Phones
  * show the list full width and a row's detail on its own page.
@@ -115,6 +121,7 @@ const views = computed(() => VIEWS.filter((v) => access.isOpen(v.id)))
 const view = computed(() => (access.isOpen(ctx.debugView.value) ? ctx.debugView.value : "events"))
 const query = ref("")
 const kind = ref("")
+const source = ref("")
 const selectedKey = ref(null)
 const paused = ref(false)
 const frozen = shallowRef(null)
@@ -136,8 +143,9 @@ const liveRows = computed(() => {
   return []
 })
 const sourceRows = computed(() => frozen.value || liveRows.value)
-const filtered = computed(() => filterRows(sourceRows.value, { query: query.value, kind: kind.value }))
+const filtered = computed(() => filterRows(sourceRows.value, { query: query.value, kind: kind.value, source: source.value }))
 const kinds = computed(() => rowKinds(sourceRows.value))
+const sources = computed(() => (view.value === "logs" ? rowSources(sourceRows.value) : []))
 const selectedRow = computed(() => (selectedKey.value ? sourceRows.value.find((r) => r.key === selectedKey.value) || null : null))
 
 function setView(id) {
@@ -147,6 +155,7 @@ watch(
   view,
   () => {
     kind.value = ""
+    source.value = ""
     selectedKey.value = null
     paused.value = false
     frozen.value = null

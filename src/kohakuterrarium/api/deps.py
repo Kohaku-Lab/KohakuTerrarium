@@ -178,8 +178,15 @@ def get_present_service(
     refuse_anonymous(conn_info, user)
     if not has_accounts(conn_info.app.state):
         return _service
-    node = conn_info.app.state.scopes.peek(user.id if user is not None else None)
+    node = present_node(conn_info.app.state, user)
     return None if node is None else node.service
+
+
+def present_node(state: Any, user: User | None) -> HostNode | None:
+    """The node of an account when it was made already, without waking it."""
+    if not has_accounts(state):
+        return _node
+    return state.scopes.peek(user.id if user is not None else None)
 
 
 def get_service_factory(

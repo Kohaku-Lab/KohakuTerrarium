@@ -5,6 +5,7 @@ import time
 from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import KTError
@@ -29,6 +30,8 @@ ASLEEP = "asleep"
 
 # A node that sent nothing for this long is at work on one thing.
 BUSY_AFTER_SECONDS = 3.0
+# Of how many processes the log is shown: the one that crashed says why.
+KEPT_LOGS = 3
 CONNECT_SECONDS = 120.0
 _LOOK_SECONDS = 0.02
 STOP_SECONDS = 20.0
@@ -121,6 +124,8 @@ class NodeKeeper:
         # Why the next process starts, unless the one before was ready.
         self._why = FRESH
         self._ready = asyncio.Event()
+        # The log files of the last processes, the newest last.
+        self.log_paths: deque[Path] = deque(maxlen=KEPT_LOGS)
         # Called with the status whenever it changes, except between ready and busy.
         self.on_change: list[Callable[[NodeStatus], Any]] = []
 
@@ -242,6 +247,7 @@ class NodeKeeper:
                 self._change(state=STOPPED, pid=None)
                 return
             self._process = process
+            self.log_paths.append(process.log_path)
             self._change(pid=process.pid)
             code = await self._watch(process)
             self._why = why = AFTER_CRASH

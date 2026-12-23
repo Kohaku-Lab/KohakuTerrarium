@@ -160,7 +160,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - 沒有保存的工作階段
 - 用 `keeps_awake()` 表示需要的外掛
 
-程序結束時的結束碼寫在伺服器自己的記錄檔裡，位於 `~/.kohakuterrarium/logs/`。舊的記錄檔[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
+伺服器和這個程序各寫一個記錄檔，位於 `~/.kohakuterrarium/logs/`；程序結束時的結束碼在伺服器的那個裡。日誌檢視（工作階段的除錯頁）依時間一起顯示兩者，也可以只看其中一個。舊的記錄檔[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
 
 ## 疑難排解
 

@@ -1277,16 +1277,19 @@ route again instead of polling it. No content is sent.
 
 ### `WS /ws/logs`
 
-Live tail of the server process's log file.
+Log lines of the server and, with creatures [in a process of their
+own](configuration.md#node-process-nodejson), of the caller's node process, in order of time.
 
 Outbound:
 
-- `{"type": "meta", "path", "pid"}`: sent on connect.
-- `{"type": "line", "ts", "level", "module", "text"}`: streamed.
+- `{"type": "meta", "source", "path"}`: once for each file; `source` is `server` or
+  `creatures`.
+- `{"type": "line", "source", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones. The file is made
-with the first line; until then only `meta` is sent.
+The server first replays the last ~200 lines of each file, then streams new ones. The files
+of the last three node processes are followed, so the end of one that crashed is there. A
+file is made with its first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 

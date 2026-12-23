@@ -138,6 +138,9 @@ class ApartNode(HostNode):
             loop = self._membership.get_loop()
             loop.call_soon_threadsafe(self.keeper.wake)
 
+    def log_paths(self) -> list[Path]:
+        return [*self.keeper.log_paths]
+
     async def stays_for(self) -> list[str]:
         """Why its process has to go on; empty when nothing would be missed."""
         if self.has_workers():

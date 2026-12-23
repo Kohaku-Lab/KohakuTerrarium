@@ -1,20 +1,27 @@
-"""Expose the current process log as structured websocket frames.
+"""The log files of a server and its node process as one stream of lines.
 
-The attachment is read-only and independent of the Terrarium engine. Existing log
-lines are parsed into ``{ts, level, module, text}`` records before transmission.
+It is read-only and independent of the Terrarium engine. Each line is parsed into
+``{source, ts, level, module, text}`` before it is sent.
 """
 
 import asyncio
+import heapq
 import os
 import re
+from collections.abc import Awaitable, Callable, Iterable
+from datetime import datetime
+from operator import itemgetter
 from pathlib import Path
+from typing import Any, TextIO
 
-from fastapi import WebSocket, WebSocketDisconnect
+# The files to follow now, each with the name of who writes it.
+LogFiles = Callable[[], Iterable[tuple[str, Path]]]
+Send = Callable[[dict[str, Any]], Awaitable[None]]
 
-from kohakuterrarium.utils.logging import current_log_path, get_logger
-
-logger = get_logger(__name__)
-
+_DAY = 86400
+_FIRST_BYTES = 32_768
+_FIRST_LINES = 200
+_LOOK_SECONDS = 0.25
 
 # ColoredFormatter emits ``[time] [module] [level] message`` before file output.
 _LINE_RE = re.compile(
@@ -35,65 +42,99 @@ def _parse_line(raw: str) -> dict[str, str]:
     }
 
 
-async def _tail_file(path: Path, websocket: WebSocket) -> None:
-    """Send recent context and then follow new log lines until disconnection.
+def _day_times(stamps: list[str], ends: float) -> list[float]:
+    """Seconds since the epoch for the clock times of one file, whose last is at ``ends``.
 
-    The file is made at the first line of the process; until then nothing is sent.
+    A line without a time belongs to the one before it.
     """
-    while not path.exists():
-        await asyncio.sleep(0.5)
+    end = datetime.fromtimestamp(ends)
+    midnight = end.replace(hour=0, minute=0, second=0, microsecond=0)
+    # The file may have been touched right after midnight.
+    after, days = (end - midnight).total_seconds() + 1, 0
+    times: list[float | None] = []
+    for stamp in reversed(stamps):
+        clock = _clock(stamp)
+        if clock is None:
+            times.append(None)
+            continue
+        if clock > after:
+            days += 1
+        after = clock
+        times.append(midnight.timestamp() - days * _DAY + clock)
+    known = 0.0
+    found = []
+    for one in reversed(times):
+        known = known if one is None else one
+        found.append(known)
+    return found
 
-    fh = open(path, "r", encoding="utf-8", errors="replace")
+
+def _clock(stamp: str) -> int | None:
+    parts = stamp.split(":")
+    if len(parts) != 3 or not all(part.isdecimal() for part in parts):
+        return None
+    hours, minutes, seconds = map(int, parts)
+    return hours * 3600 + minutes * 60 + seconds
+
+
+class _Tail:
+    """One log file from its last lines on; it may not be there yet."""
+
+    def __init__(self, source: str, path: Path) -> None:
+        self.source = source
+        self.path = path
+        self._file: TextIO | None = None
+
+    def read(self) -> list[tuple[float, dict[str, str]]]:
+        """The lines since the last time, each with its time."""
+        try:
+            raw = self._first() if self._file is None else self._file.readlines()
+            ends = self.path.stat().st_mtime if raw else 0.0
+        except FileNotFoundError:
+            return []
+        lines = [_parse_line(one) for one in raw if one.strip()]
+        times = _day_times([one["ts"] for one in lines], ends)
+        return [
+            (at, {"type": "line", "source": self.source, **line})
+            for at, line in zip(times, lines)
+        ]
+
+    def _first(self) -> list[str]:
+        self._file = open(self.path, encoding="utf-8", errors="replace")
+        # The cost of a page does not grow with the age of the log.
+        size = self._file.seek(0, os.SEEK_END)
+        start = max(0, size - _FIRST_BYTES)
+        self._file.seek(start)
+        if start:
+            self._file.readline()
+        return self._file.readlines()[-_FIRST_LINES:]
+
+    def close(self) -> None:
+        if self._file is not None:
+            self._file.close()
+
+
+async def follow_logs(files: LogFiles, send: Send) -> None:
+    """Send the last lines of all ``files`` in order of time, and then what follows.
+
+    ``files`` is asked again and again: a process that starts brings a file of its own.
+    It ends when ``send`` raises or it is cancelled.
+    """
+    tails: dict[Path, _Tail] = {}
     try:
-        # Recent context is bounded so attachment cost does not scale with log age.
-        fh.seek(0, os.SEEK_END)
-        size = fh.tell()
-        tail_chunk = 32_768 if size > 32_768 else size
-        fh.seek(size - tail_chunk)
-        # A chunk starting mid-file usually begins inside a partial line.
-        if size > tail_chunk:
-            fh.readline()
-        for line in fh.readlines()[-200:]:
-            if not line.strip():
-                continue
-            await websocket.send_json({"type": "line", **_parse_line(line)})
-
-        # EOF is temporary because the process continues appending to the file.
         while True:
-            line = fh.readline()
-            if line:
-                if line.strip():
-                    await websocket.send_json({"type": "line", **_parse_line(line)})
-                continue
-            await asyncio.sleep(0.25)
+            for source, path in files():
+                if path not in tails:
+                    tails[path] = _Tail(source, path)
+                    await send({"type": "meta", "source": source, "path": str(path)})
+            batches = [tail.read() for tail in tails.values()]
+            for _at, line in heapq.merge(*batches, key=itemgetter(0)):
+                await send(line)
+            if not any(batches):
+                await asyncio.sleep(_LOOK_SECONDS)
     finally:
-        fh.close()
+        for tail in tails.values():
+            tail.close()
 
 
-async def run_log_attach(websocket: WebSocket) -> None:
-    """Attach the websocket to the current server process log."""
-    await websocket.accept()
-    path = current_log_path()
-    if path is None:
-        await websocket.send_json(
-            {"type": "error", "text": "no log file found for current process"}
-        )
-        await websocket.close()
-        return
-
-    await websocket.send_json({"type": "meta", "path": str(path), "pid": os.getpid()})
-
-    try:
-        await _tail_file(path, websocket)
-    except WebSocketDisconnect:
-        pass
-    except Exception as e:
-        logger.warning("log WS error", error=str(e), exc_info=True)
-        try:
-            await websocket.send_json({"type": "error", "text": str(e)})
-        except Exception:
-            pass
-        try:
-            await websocket.close()
-        except Exception as e:
-            logger.warning("Failed to close log WS", error=str(e), exc_info=True)
+__all__ = ["LogFiles", "follow_logs"]

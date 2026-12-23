@@ -1,6 +1,7 @@
 """Unit tests for ``laboratory/node/apart/keeper.py``; the process itself is a stand-in."""
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -81,6 +82,7 @@ class _World:
 class _Process:
     def __init__(self, pid, world):
         self.pid = pid
+        self.log_path = Path(f"{pid}.log")
         self._world = world
         self.ended = asyncio.get_running_loop().create_future()
 

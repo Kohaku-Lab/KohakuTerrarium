@@ -1084,15 +1084,15 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/logs`
 
-Server 程序 log 档的即时 tail。
+服务器的日志行；生物[在自己的进程里](configuration.md#节点进程-nodejson)运行时，也包含调用者的节点进程，按时间排序。
 
 送出：
 
-- `{"type": "meta", "path", "pid"}`：连上时送。
-- `{"type": "line", "ts", "level", "module", "text"}`：流式。
+- `{"type": "meta", "source", "path"}`：每个文件送一次；`source` 是 `server` 或 `creatures`。
+- `{"type": "line", "source", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-Server 会先重播最后 ~200 行，再开始流式新行。文件在写下第一行时才创建，在那之前只送 `meta`。
+先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

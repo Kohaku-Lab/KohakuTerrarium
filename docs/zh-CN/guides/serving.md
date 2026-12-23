@@ -160,7 +160,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - 没有保存的会话
 - 用 `keeps_awake()` 表示需要的插件
 
-进程结束时的退出码写在服务器自己的日志文件里，位于 `~/.kohakuterrarium/logs/`。旧的日志文件[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
+服务器和这个进程各写一个日志文件，位于 `~/.kohakuterrarium/logs/`；进程结束时的退出码在服务器的那个里。日志视图（会话的调试页）按时间一起显示两者，也可以只看其中一个。旧的日志文件[在 30 天后删除](../reference/configuration.md#日志文件-logsjson)。
 
 ## 疑难排解
 
