@@ -61,8 +61,6 @@ export class World {
     this.groups = new Map()
     this.bubble = null
     this.time = 0
-    /** How much lower everything stands, as a share of the height: now, and where it goes. */
-    this.drop = this.dropTo = 0
     this.still = false
     if (this.w) this.fill()
   }
@@ -92,7 +90,7 @@ export class World {
   fill(level = this.level) {
     this.level = level
     if (!this.water) return
-    const y = (level + this.drop) * this.h
+    const y = level * this.h
     let d = `M0 ${y}`
     for (let x = 0; x < this.w + WAVE; x += WAVE) d += `q${WAVE / 4} -5 ${WAVE / 2} 0t${WAVE / 2} 0`
     this.water.setAttribute('d', `${d}V${this.h}H0Z`)
@@ -101,14 +99,7 @@ export class World {
   aim(n) {
     const edge = n.kind === 'creature' ? 0 : n.hw + 8
     n.tx = Math.max(edge, Math.min(this.w - edge, n.at[0] * this.w))
-    n.ty = (n.at[1] + this.dropTo) * this.h
-  }
-
-  /** Lets everything, water too, stand lower by a share of the height. */
-  lower(share) {
-    this.dropTo = share
-    for (const n of this.nodes.values()) this.aim(n)
-    this.still = false
+    n.ty = n.at[1] * this.h
   }
 
   // ── structure ──────────────────────────────────────────────
@@ -301,12 +292,6 @@ export class World {
     let moving = false
     const k = this.instant ? 1 : 1 - Math.exp(-dt * GLIDE)
     const grow = this.instant ? 1 : dt / GROW
-    if (this.drop !== this.dropTo) {
-      const rest = (this.dropTo - this.drop) * (1 - k)
-      this.drop = Math.abs(rest) * this.h < 0.2 ? this.dropTo : this.dropTo - rest
-      this.fill()
-      moving = true
-    }
     for (const n of this.nodes.values()) {
       const dx = n.tx - n.x
       const dy = n.ty - n.y
@@ -420,7 +405,7 @@ export class World {
     const { id, el, dx, dy, side } = this.bubble
     const n = this.nodes.get(id)
     if (!n) return this.hush()
-    if (side === 'top') return void (el.style.top = `${(10 + this.drop * this.h).toFixed(0)}px`)
+    if (side === 'top') return
     el.style.transform = `translate(${(n.x + dx).toFixed(0)}px,${(n.y + dy).toFixed(0)}px)`
   }
 
