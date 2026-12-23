@@ -8,7 +8,11 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.shell_extras import run_shell
-from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput, run_detached
+from kohakuterrarium.terrarium.creature.kept_inputs import (
+    KeptInput,
+    inject_typed,
+    run_detached,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry
@@ -112,18 +116,18 @@ class ShellInput:
         text: str,
         content: Any,
         now: bool = False,
-        kept: KeptInput | None = None,
+        pending_id: str = "",
         typed: str = "",
     ) -> None:
         """Hands a message to the creature; ``text`` is what the queue shows of it.
 
-        ``kept`` is its record in the session file, which goes once a turn had it.
+        ``pending_id`` is given for one that is in the session file already.
         """
-        pending_id = kept.input_id if kept is not None else None
+        pending_id = pending_id or uuid.uuid4().hex
         busy = self.is_busy(target)
-        if busy or getattr(self.engine, "keeps_running", False):
+        remote = getattr(self.engine, "keeps_running", False)
+        if busy or remote:
             # a server names it by this id when it does not take it
-            pending_id = pending_id or uuid.uuid4().hex
             self._typed[pending_id] = typed or text
             for old in list(self._typed)[:-KEEP_TYPED]:
                 del self._typed[old]
@@ -133,17 +137,17 @@ class ShellInput:
             target.view.queue(pending_id, text)
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
+        # a server writes down by itself what it is sent
         turn = self.spawn(
             target.agent.inject_input(content, source="cli", pending_id=pending_id)
+            if remote
+            else inject_typed(target.creature, content, "cli", pending_id)
         )
         self._turns.add(turn)
 
         def _sent(task: asyncio.Task) -> None:
             self._turns.discard(task)
             self._sending[cid] = max(0, self._sending.get(cid, 1) - 1)
-            ended = not task.cancelled() and task.exception() is None
-            if kept is not None and ended and task.result():
-                run_detached(kept.settle())
             self.refresh()
 
         turn.add_done_callback(_sent)
@@ -170,6 +174,8 @@ class ShellInput:
             return
         held = self.setup.forget(pending_id)
         if held or (callable(cancel) and cancel(pending_id)):
+            if not held and not getattr(self.engine, "keeps_running", False):
+                run_detached(KeptInput(entry.creature, pending_id).settle())
             self.app.notify("queued message cancelled", "info")
         else:
             self.app.notify("too late: the creature already took it", "warning")
