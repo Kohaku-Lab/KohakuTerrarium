@@ -127,6 +127,19 @@ describe("unsaved files over a reload of the page", () => {
     expect(editor.openFilePaths).toEqual([])
   })
 
+  it("opens a file as it was after a change in it was taken back", async () => {
+    disk["a.txt"] = "one\ntheirs"
+    await editor.revertFile("a.txt")
+    editor.updateContent("a.txt", "mine\ntheirs")
+    disk["a.txt"] = "one"
+    const { revision } = editor.activeFile
+    await editor.afterUndo("a.txt", { text: "mine", revision })
+    expect(unsavedKinds()).toEqual([])
+    reload()
+    await editor.syncFromDisk("a.txt")
+    expect(editor.activeFile).toMatchObject({ content: "mine", dirty: true, conflict: false })
+  })
+
   it("takes a file as saved when the page went away before the save was confirmed", async () => {
     editor.updateContent("a.txt", "mine")
     disk["a.txt"] = "mine"

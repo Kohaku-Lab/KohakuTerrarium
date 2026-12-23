@@ -66,6 +66,20 @@ On a desktop a message also says which file is open and which lines are marked, 
 that changed. The × in the line above the message box leaves a file out; the switch is in Settings,
 Appearance.
 
+### Taking changes back
+
+Lines a creature changed are green in the editor, and a small red mark stands where it removed some, until
+they are committed. A click on the edge of such a line opens a strip below it: who changed it, **Undo** for this
+place, and what stood there before. The bar above the file leads from one place to the next and undoes all of
+them in this file.
+
+A change can be taken back at the call in the chat, for each place, and at the end of the turn for each file or for
+the whole turn. **Redo** makes it once more. The creature is told with your next message.
+
+What you wrote stays, saved or not: a place whose lines are different by now is left as it is, and KT says
+so. What a command such as `bash` changed in files is not known to KT and stays too. Sessions from before
+version 3 show their edits without **Undo**.
+
 ### Naming a file
 
 Type `@` and a part of the name in the message box. What the creature just changed and what is open in the

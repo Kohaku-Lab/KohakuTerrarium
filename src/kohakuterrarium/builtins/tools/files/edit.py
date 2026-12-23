@@ -1,5 +1,6 @@
 """File editing through exact search/replace or unified diffs."""
 
+import asyncio
 import os
 import re
 import time
@@ -9,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
-from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -18,6 +18,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.guard import check_read_before_write, is_binary_file
 from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
@@ -327,11 +328,9 @@ class EditTool(BaseTool):
                 output=(f"Edited {file_path}\n" f"  {replaced} replacement(s) made"),
                 exit_code=0,
                 metadata={
-                    "canvas_preview": build_canvas_preview(
-                        kind="edit",
-                        file_path=str(file_path),
-                        content=new_content,
-                    ),
+                    "change": await asyncio.to_thread(
+                        text_change, file_path, original, new_content
+                    )
                 },
             )
 
@@ -427,11 +426,9 @@ class EditTool(BaseTool):
                 ),
                 exit_code=0,
                 metadata={
-                    "canvas_preview": build_canvas_preview(
-                        kind="edit",
-                        file_path=str(file_path),
-                        content=new_content,
-                    ),
+                    "change": await asyncio.to_thread(
+                        text_change, file_path, original, new_content
+                    )
                 },
             )
 

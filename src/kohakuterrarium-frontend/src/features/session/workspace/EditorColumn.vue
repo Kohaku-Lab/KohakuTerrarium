@@ -30,6 +30,7 @@
       <span class="flex-1 min-w-0">{{ t("ws.conflict") }}</span>
       <button class="shrink-0 hover:underline" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.reload") }}</button>
     </div>
+    <ChangeBar v-if="showsCode && (marks.length || undoProblem)" :key="editor.activeFilePath" :marks="marks" :current="openMark" :problem="undoProblem" @pick="goTo" @problem="undoProblem = $event" />
     <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
     <div class="flex-1 min-h-0">
       <DiffView v-if="currentDiff" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" @ask="askDiff">
@@ -37,9 +38,10 @@
       </DiffView>
       <template v-else-if="editor.activeFile">
         <FileViewHost v-if="activeView" :key="activeView.key" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
-        <VditorEditor v-else-if="isMarkdown && richMarkdown" ref="writing" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
-        <MonacoEditor v-else ref="writing" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event" @ask="ask">
+        <VditorEditor v-else-if="isMarkdown && richMarkdown" ref="richEl" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
+        <MonacoEditor v-else ref="codeEl" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" :changes="marks" :change="openMark" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event" @ask="ask" @pick="openMark = openMark === $event ? '' : $event">
           <template #mark><AskAboutButton :keys="ASK_KEYS" @ask="ask" @say="say" /></template>
+          <template #change><ChangeStrip v-if="shownMark" :key="openMark" :mark="shownMark" @close="openMark = ''" @problem="undoProblem = $event" /></template>
         </MonacoEditor>
       </template>
       <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 text-sm">
@@ -52,11 +54,13 @@
 
 <script setup>
 import { ElMessageBox } from "element-plus"
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
 import { findPlace } from "@/features/canvas/pointing/fileReference"
 import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"
+import { useFileMarks } from "@/features/session/model/changes/fileMarks"
+import { useSettled } from "@/features/session/model/changes/useSettled"
 import { fileKind } from "@/features/session/model/files/fileKind"
 import { filesAt } from "@/features/session/model/files/filesAt"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
@@ -66,6 +70,8 @@ import { baseName, languageOf } from "@/features/session/model/workspace/languag
 import { useV2T } from "@/features/session/model/v2Strings"
 import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
+import ChangeBar from "@/features/session/workspace/ChangeBar.vue"
+import ChangeStrip from "@/features/session/workspace/ChangeStrip.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
 import { fullPath, pathKey } from "@/features/session/touch/files/changes"
 import FileViewHost from "@/ext/kinds/FileViewHost.vue"
@@ -78,7 +84,7 @@ import { readWorkspaceText } from "@/platform/api/workspaceFiles"
  * The workspace editor: open-file tabs of the session's editor store,
  * Monaco (or the rich markdown editor), and read-only diff tabs for an
  * agent edit's before / after. Marked lines can go into the draft; `ask` is
- * emitted before they do.
+ * emitted before they do. Lines that creatures changed carry a mark with its undo.
  */
 const emit = defineEmits(["ask"])
 
@@ -189,12 +195,15 @@ async function sayDiff(part, text) {
 
 // Where a link or a reference leads in the open file, and what it said there when that is gone.
 const place = shallowRef(null)
+// The id of the changed place whose strip is open.
+const openMark = ref("")
+const undoProblem = ref("")
 const oldLines = ref("")
 watch(
   () => editor.activeFilePath,
   () => {
     mark.value = place.value = null
-    oldLines.value = ""
+    oldLines.value = openMark.value = undoProblem.value = ""
   },
   { flush: "sync" },
 )
@@ -256,6 +265,28 @@ function toggleRich() {
   richFiles.value = next
 }
 
+const codeEl = ref(null)
+const fileMarks = useFileMarks(ctx)
+const showsCode = computed(() => !activeDiff.value && editor.activeFile && !activeView.value && !(isMarkdown.value && richMarkdown.value))
+const marks = computed(() => {
+  const file = editor.activeFile
+  return showsCode.value ? fileMarks.marksIn({ path: editor.activeFilePath, node: file.node, text: file.content, saved: file.diskContent }) : []
+})
+const shownMark = computed(() => marks.value.find((one) => one.id === openMark.value) || null)
+void fileMarks.refresh()
+useSettled(ctx.chat, fileMarks.refresh)
+// What git compares is the file on disk.
+watch(
+  () => [editor.activeFilePath, editor.activeFile?.diskContent],
+  ([path, saved], [before, was]) => path === before && saved !== was && void fileMarks.refresh(),
+)
+
+async function goTo(id) {
+  openMark.value = id
+  await nextTick()
+  codeEl.value?.reveal(id)
+}
+
 function onChange(content, buffer, path) {
   editor.updateContent(path, content, buffer)
 }
@@ -265,8 +296,8 @@ function onEdit(buffer, path) {
 }
 
 // A reload keeps what was typed up to the last key.
-const writing = ref(null)
-const flush = () => writing.value?.flush?.()
+const richEl = ref(null)
+const flush = () => (codeEl.value || richEl.value)?.flush?.()
 window.addEventListener("pagehide", flush)
 onBeforeUnmount(() => window.removeEventListener("pagehide", flush))
 

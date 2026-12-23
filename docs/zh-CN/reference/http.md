@@ -786,6 +786,21 @@ Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "bi
 行上还可能有 `cr` (以 CRLF 结尾)、`no_newline` (文件末尾没有换行) 或 `cut` (超过 2000 个字符)。
 最多返回 5000 行，`truncated` 表示有省略。没有改动的文件 `status` 为 `null`。`reason` 还可能是 `too_large`。
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+撤销生物用文件工具改过的行，或再做一次。生物运行中才能用，在它所在的机器上进行；生物在下一次输入时得知。
+
+Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具结果的 `change` 字段，旧的在前；每个可带 `only`，
+也就是要处理的位置编号 (新文件是位置 `0`；要再做一次时，`made` 需要它的 `text`)。`texts` 是开着但未保存的文件内容，以路径为键。
+
+Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。
+`texts` 是撤销后的未保存内容。`reason` 为 `changed` (那几行已经不一样)、`unclear` (同样的行出现多次)、`unsaved`、`missing`、
+`exists`、`denied` 或 `lost` (改动没有保存)。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response：`{"undone": ["<change id>:<number>"]}`，目前已撤销的位置。
+
 ---
 
 ## 配置

@@ -694,6 +694,11 @@ function resultWithError(output, data) {
   return Array.isArray(output) ? [{ type: "text", text: line }, ...output] : `${line}\n${output}`
 }
 
+/** What a sub-agent's call changed in a file, with the sub-agent's name. */
+function _madeBy(data) {
+  return data.change ? { change: { ...data.change, by: data.subagent || "" } } : {}
+}
+
 function toolResultPayload(result, data = {}) {
   // Backend flattens whitelisted metadata fields onto the top level
   // of the WS frame (see ``_STREAM_METADATA_KEYS`` in
@@ -708,6 +713,7 @@ function toolResultPayload(result, data = {}) {
   if (data.canvas_preview && (!resultMeta || !resultMeta.canvas_preview)) {
     resultMeta = { ...(resultMeta || {}), canvas_preview: data.canvas_preview }
   }
+  if (data.change) resultMeta = { ...(resultMeta || {}), change: data.change }
   if (data.tool_metadata) {
     resultMeta = { ...(resultMeta || {}), ...data.tool_metadata }
   }
@@ -1372,6 +1378,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return null
   }
 
+  const _ended = new WeakSet()
+
   function addSubagentTool(name, args, saName, saJobId) {
     const sa = findSubagent(saName, saJobId)
     if (sa) {
@@ -1396,8 +1404,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   function updateSubagentTool(name, result, opts, saName, saJobId) {
     const sa = findSubagent(saName, saJobId)
     if (sa?.children?.length) {
-      const tc = [...sa.children].reverse().find((p) => p.name === name)
+      // Calls of one name end in the order they started.
+      const tc = sa.children.find((p) => p.name === name && !_ended.has(p))
       if (tc) {
+        _ended.add(tc)
         const payload = toolResultPayload(result || "", opts || {})
         tc.result = payload.result
         tc.resultParts = payload.resultParts
@@ -1822,7 +1832,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           updateTool(
             evt.name,
             evt.result || evt.output || evt.detail,
-            { tools_used: evt.tools_used, canvas_preview: evt.canvas_preview },
+            {
+              tools_used: evt.tools_used,
+              canvas_preview: evt.canvas_preview,
+              change: evt.change,
+            },
             evt.job_id,
           ),
           evt,
@@ -1849,10 +1863,19 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         if (subAct === "tool_start") {
           keyOwningRow(addSubagentTool(toolName, { info: evt.detail || "" }, saName, saJobId), evt)
         } else if (subAct === "tool_done") {
-          keyOwningRow(updateSubagentTool(toolName, evt.detail || "", null, saName, saJobId), evt)
+          keyOwningRow(
+            updateSubagentTool(toolName, evt.detail || "", _madeBy(evt), saName, saJobId),
+            evt,
+          )
         } else if (subAct === "tool_error") {
           keyOwningRow(
-            updateSubagentTool(toolName, evt.detail || "", { error: true }, saName, saJobId),
+            updateSubagentTool(
+              toolName,
+              evt.detail || "",
+              { ..._madeBy(evt), error: true },
+              saName,
+              saJobId,
+            ),
             evt,
           )
         }
@@ -1914,6 +1937,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           // Forward it so updateTool's resultMeta picks it up — that's
           // what the canvas store later reads (Feat 1).
           canvas_preview: evt.canvas_preview,
+          change: evt.change,
           tool_metadata: evt.tool_metadata,
         },
         evt.call_id || evt.job_id,
@@ -1974,10 +1998,19 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (evt.activity === "tool_start") {
         keyOwningRow(addSubagentTool(toolName, { info: evt.detail || "" }, saName, saJobId), evt)
       } else if (evt.activity === "tool_done") {
-        keyOwningRow(updateSubagentTool(toolName, evt.detail || "", null, saName, saJobId), evt)
+        keyOwningRow(
+          updateSubagentTool(toolName, evt.detail || "", _madeBy(evt), saName, saJobId),
+          evt,
+        )
       } else if (evt.activity === "tool_error") {
         keyOwningRow(
-          updateSubagentTool(toolName, evt.detail || "", { error: true }, saName, saJobId),
+          updateSubagentTool(
+            toolName,
+            evt.detail || "",
+            { ..._madeBy(evt), error: true },
+            saName,
+            saJobId,
+          ),
           evt,
         )
       }
@@ -5094,21 +5127,13 @@ const _chatStoreOptions = {
               result: "",
             })
             if (!sa.tools_used.includes(toolName)) sa.tools_used.push(toolName)
-          } else if (subAct === "tool_done" && toolName) {
-            const child = [...sa.children]
-              .reverse()
-              .find((c) => c.name === toolName && c.status === "running")
+          } else if (["tool_done", "tool_error"].includes(subAct) && toolName) {
+            // Calls of one name end in the order they started.
+            const child = sa.children.find((c) => c.name === toolName && c.status === "running")
             if (child) {
-              child.status = "done"
+              child.status = subAct === "tool_done" ? "done" : "error"
               child.result = data.detail || ""
-            }
-          } else if (subAct === "tool_error" && toolName) {
-            const child = [...sa.children]
-              .reverse()
-              .find((c) => c.name === toolName && c.status === "running")
-            if (child) {
-              child.status = "error"
-              child.result = data.detail || ""
+              if (data.change) child.resultMeta = { ...child.resultMeta, ..._madeBy(data) }
             }
           }
         }

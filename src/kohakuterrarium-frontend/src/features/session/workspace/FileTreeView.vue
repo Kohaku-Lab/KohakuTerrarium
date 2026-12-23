@@ -15,6 +15,7 @@
           </template>
           <span v-else class="i-carbon-document shrink-0 ml-4 text-warm-400" />
           <span class="truncate">{{ row.node.name }}</span>
+          <span v-if="row.node.type !== 'directory' && changed(row.node.path)" class="shrink-0 ml-auto px-1 rounded text-[10px] bg-sage/12 text-sage-ink" :title="t('ws.changedHint')" data-test="tree-changed">{{ t("ws.changed") }}</span>
         </button>
       </div>
     </div>
@@ -52,6 +53,8 @@ const props = defineProps({
   node: { type: String, default: THIS_SERVER },
   // Whether the files can be changed from here.
   editable: { type: Boolean, default: false },
+  // Whether the file at a path has lines of a creature that are not committed.
+  changed: { type: Function, default: () => false },
 })
 const emit = defineEmits(["select"])
 
