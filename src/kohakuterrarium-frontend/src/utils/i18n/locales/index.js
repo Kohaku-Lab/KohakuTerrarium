@@ -3,13 +3,14 @@
  *
  * English is always here; another language comes with `loadLocale`. A topic
  * file in this folder, or in the session shell's `model/strings/`, needs no
- * registration (see `scripts/vite-texts.mjs`).
+ * registration (see `scripts/vite-texts.mjs`). A topic that only Settings shows
+ * lies in `settings/`: its English comes with that page (`../settingsTexts.js`).
  */
 
 import english from "virtual:kt-texts/app/en"
 import loaders from "virtual:kt-texts/loaders"
 
-/** Language → key → text of the app. A key missing in a language is answered in English. */
+/** Language → key → text of the app; Settings adds its English when it loads. A key missing in a language is answered in English. */
 export const messages = { en: english }
 
 /** Language → key → text of the session shell, which adds its English when it loads. */

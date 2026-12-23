@@ -21,6 +21,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     session_coordination_key,
 )
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence import workspace_move as move
@@ -106,7 +107,7 @@ def _live_rows(
             meta = dict(registry_meta)
             remote_path = str(meta.get("remote_session_path") or "")
             if remote_path:
-                saved_name = normalize_session_stem(Path(remote_path))
+                saved_name = normalize_session_stem(Path(sent_name(remote_path)))
 
         # A folded live cluster has one listing but several persisted member
         # files. Suppress every member mirror from the dormant half of the rail.

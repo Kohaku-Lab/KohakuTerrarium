@@ -28,13 +28,21 @@ class Results:
     def __iter__(self):
         return iter(self._results)
 
-    def add(self, text: str, *, now: float, settings: GemSettings) -> dict[str, Any]:
+    def add(
+        self,
+        text: str,
+        *,
+        now: float,
+        settings: GemSettings,
+        files: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Store one result with the time from which it may ring."""
         last = self._results[-1]["id"] if self._results else "r0"
         result = {
             "id": f"r{int(last[1:]) + 1}",
             "at": now,
             "text": text,
+            "files": files or [],
             "ring_at": self._ring_at(now, settings),
             "opened": None,
         }

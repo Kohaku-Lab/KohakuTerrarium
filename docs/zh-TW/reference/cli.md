@@ -601,7 +601,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整記錄（用它讀當前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | operator 擁有的 Drive。`--scope creature` 需要 `--creature`；session 有多個圖時需要 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派給一個圖成員。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/…；`active` 也會重新開始一個已取消的。 |
 | `deliveries` | `deliveries <drive_id>` | 投遞歷史。 |
 | `replay` | `replay <delivery_id>` | 重放一個死信投遞。 |
 
@@ -618,7 +618,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`：印出 server 的回答。`<gem>` 是名稱或 id。
@@ -633,6 +633,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | 休息到隔天早上；`--end` 結束休息。 |
 | `diary` | `diary <gem> [-n N]` | 它做了什麼，最新的在前（預設 10 筆）。 |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清單；帶文字則新增一項。 |
+| `connect` | `connect <gem> [--app APP]` | 一步一步連接聊天應用（例如 Discord）的機器人；裝了多個時用 `--app` 選擇。見[指南](../guides/gems.md#在-discord-裡)。 |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 連到了哪裡、誰會被聽到；加上參數就是修改。 |
 | `set` | `set <gem> <key=value ...>` | 修改設定，見[指南](../guides/gems.md#設定)。 |
 | `remove` | `remove <gem>` | 連同清單與日記一起移除。它的工作階段留著。 |
 
@@ -852,7 +854,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目與執行環境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

@@ -25,6 +25,8 @@ class IdClaim:
         self.ids: set[str] = set()
         # Ids of the claims that ended while this one was open.
         self.ended: set[str] = set()
+        # The saved sessions it brings back; none of their copies is stopped meanwhile.
+        self.resumes: set[str] = set()
         self._service = service
         self._running = running
 
@@ -35,6 +37,8 @@ class IdClaim:
 
         A session that is resumed gets its ids back, whichever worker had them.
         """
+        if resumes:
+            self.resumes.add(resumes)
         taken = await ids_elsewhere(self._service, node_id)
         taken -= graph_members(self._service, resumes)
         taken |= record_of(self._service).ids_away(without=(resumes,))

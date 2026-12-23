@@ -7,6 +7,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
 from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.work import WorkItem
@@ -68,6 +69,7 @@ class LivingGem:
             self._changed.set,
         )
         self.session = GemSession(service, gem, self.desk, reach, folder.path / "home")
+        self.places = self.desk.places = GemPlaces(self, clock, reach)
 
     # Life
 
@@ -79,10 +81,12 @@ class LivingGem:
             self._failed(CUT, cut["reasons"])
         self.save()
         self.watcher.start()
+        self.places.start()
         self._loop_task = asyncio.create_task(self._live(), name=f"gem_{self.gem.id}")
 
     async def stop(self) -> None:
         """Stop living in this process; what is running counts as cut off."""
+        await self.places.stop()
         tasks = [t for t in (self._loop_task, self._wake_task) if t is not None]
         for task in tasks:
             task.cancel()
@@ -117,14 +121,16 @@ class LivingGem:
         if self._engine._shutting_down:
             return self._clock.now() + AGAIN_AFTER_ERROR_S
         await self.session.follow()
+        self.places.look()
         for entry in await self.watcher.read():
             self.hear(entry)
         now = self._clock.now()
         times = [self.watcher.next_due() or now + DAY_S]
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
-        if self._is_busy():
+        if self.is_busy():
             self._hand_letters()
+            self.places.at_work()
             times.append(await self._watch_over(now))
             return min(times)
         self._busy_since = None
@@ -135,10 +141,11 @@ class LivingGem:
         cause = next_wake(self.gem, self.folder.work, now)
         if self._asked or cause.at <= now or self._has_news():
             self._begin_wake(now, cause)
+            self.places.at_work()
             return min(*times, now + self.gem.settings.longest_turn_hours * HOUR_S)
         return min(*times, cause.at)
 
-    def _is_busy(self) -> bool:
+    def is_busy(self) -> bool:
         """Whether a wake runs, or its creature is in a turn with the user."""
         creature = self.session.creature
         in_turn = creature is not None and creature.agent._processing_lock.locked()
@@ -346,7 +353,7 @@ class LivingGem:
 
     def state(self) -> str:
         """What it does, in one word: working, resting or waiting."""
-        if self._is_busy():
+        if self.is_busy():
             return "working"
         rest = self.gem.state.rest_until
         return "resting" if rest is not None and rest > self.now() else "waiting"

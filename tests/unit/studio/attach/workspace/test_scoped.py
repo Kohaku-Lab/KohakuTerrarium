@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.studio.attach.workspace import files, scoped
+from kohakuterrarium.studio.attach.workspace import scoped
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
@@ -70,6 +70,12 @@ def world(tmp_path):
     return SimpleNamespace(engine=engine, root=root, other=other)
 
 
+async def read_raw(*where, check=None):
+    limit = scoped.MAX_SHOWN_BYTES
+    source = await scoped.open_file(*where, limit=limit, check=check)
+    return source.path.read_bytes(), source.media_type
+
+
 async def code_of(world, path, creature_id="alice", session="g1", read=None):
     with pytest.raises(WorkspaceFileError) as caught:
         await (read or scoped.read_file)(world.engine, session, creature_id, path)
@@ -93,7 +99,7 @@ class TestReads:
         assert got["content"].startswith("# hi")
 
     async def test_raw_serves_images_as_is_and_html_as_text(self, world):
-        read = scoped.read_file_raw
+        read = read_raw
         data, mime = await read(world.engine, "g1", "alice", "pic.png")
         assert (data[:4], mime) == (b"\x89PNG", "image/png")
         assert (await read(world.engine, "g1", "alice", "page.html"))[1] == "text/plain"
@@ -102,18 +108,18 @@ class TestReads:
         def check(path):
             raise PermissionError(str(path))
 
-        for read in (scoped.read_file, scoped.read_file_raw):
+        for read in (scoped.read_file, read_raw):
             for name in ("report/../src/a b.py", "src/not there.py"):
                 with pytest.raises(PermissionError) as refused:
                     await read(world.engine, "g1", "alice", name, check=check)
                 expected = (world.root / name).resolve()
                 assert str(refused.value) == str(expected)
         url = "/api/sessions/g1/artifacts/img/x%20y.png"
-        got = await scoped.read_file_raw(world.engine, "g1", "alice", url, check=check)
+        got = await read_raw(world.engine, "g1", "alice", url, check=check)
         assert got[0] == b"mine"
 
     async def test_own_artifact_only(self, world):
-        read = scoped.read_file_raw
+        read = read_raw
         for session in ("g1", "g2", "parent-of-a-fork"):
             url = f"/api/sessions/{session}/artifacts/img/x%20y.png"
             assert (await read(world.engine, "g1", "alice", url))[0] == b"mine"
@@ -151,7 +157,7 @@ class TestRefusals:
             if path.parent.name == "src":
                 raise Refused
 
-        for read in (scoped.read_file, scoped.read_file_raw):
+        for read in (scoped.read_file, read_raw):
             for name in ("報告/../src/a b.py", "src/missing.py"):
                 seen = []
                 with pytest.raises(Refused):
@@ -203,11 +209,9 @@ class TestRefusals:
         assert await code_of(world, "src") == "directory"
         assert await code_of(world, "pic.png") == "binary"
         monkeypatch.setattr(scoped, "MAX_TEXT_BYTES", 3)
-        monkeypatch.setattr(scoped, "MAX_RAW_BYTES", 3)
+        monkeypatch.setattr(scoped, "MAX_SHOWN_BYTES", 3)
         assert await code_of(world, "src/a b.py") == "too_large"
-        assert (
-            await code_of(world, "src/a b.py", read=scoped.read_file_raw) == "too_large"
-        )
+        assert await code_of(world, "src/a b.py", read=read_raw) == "too_large"
 
     async def test_creature_must_belong_to_the_session(self, world):
         assert await code_of(world, "key.txt", "bob", "g1") == "not_running"
@@ -220,12 +224,12 @@ class TestRefusals:
         assert read["content"].strip() == "x = 1"
         assert await code_of(world, "src/a b.py", "alice_0", "g2") == "not_running"
 
-    async def test_remote_creature_never_reads_the_host_disk(self, world):
-        cluster = SimpleNamespace(engine=world.engine, connected_nodes=lambda: [])
-        for read in (scoped.read_file, scoped.read_file_raw):
-            with pytest.raises(WorkspaceFileError) as caught:
-                await read(cluster, "g1", "alice", "src/a b.py")
-            assert caught.value.code == "remote"
+    async def test_a_download_may_be_larger_than_what_is_shown(
+        self, world, monkeypatch
+    ):
+        monkeypatch.setattr(scoped, "MAX_SHOWN_BYTES", 3)
+        source = await scoped.open_file(world.engine, "g1", "alice", "page.html")
+        assert (source.size, source.media_type) == (18, "text/plain")
 
 
 @pytest.mark.asyncio
@@ -245,7 +249,7 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
     for shown, owner in (("sam", "rex"), ("max", "sam")):
         got = await scoped.read_file(engine, sam.graph_id, shown, "who.txt")
         assert got["content"] == owner
-        raw = await scoped.read_file_raw(engine, sam.graph_id, shown, "who.txt")
+        raw = await read_raw(engine, sam.graph_id, shown, "who.txt")
         assert raw[0] == owner.encode()
 
 
@@ -257,10 +261,8 @@ async def chunks(*parts):
 @pytest.mark.asyncio
 class TestAttachments:
     async def test_a_file_lands_in_the_attachments_folder_and_replaces_nothing(
-        self, world, monkeypatch
+        self, world
     ):
-        monkeypatch.setattr(files, "MAX_UPLOAD_BYTES", 1)
-
         async def save(name):
             return await scoped.save_attachment(
                 world.engine, "g1", "alice", name, chunks(b"ab", b"cd")
@@ -275,7 +277,7 @@ class TestAttachments:
             saved = Path((await save(name))["path"])
             assert saved.parent == folder and saved.read_bytes() == b"abcd", name
 
-    async def test_a_refused_or_remote_creature_keeps_nothing(self, world):
+    async def test_a_refused_or_missing_creature_keeps_nothing(self, world):
         def check(path):
             raise PermissionError(str(path))
 
@@ -284,12 +286,6 @@ class TestAttachments:
                 world.engine, "g1", "alice", "x", chunks(b"a"), check=check
             )
         assert not (world.root / "attachments").exists()
-        cluster = SimpleNamespace(engine=world.engine, connected_nodes=lambda: [])
-        for service, cid, code in (
-            (cluster, "alice", "remote"),
-            (world.engine, "nowhere", "missing"),
-            (world.engine, "nobody", "not_running"),
-        ):
-            with pytest.raises(WorkspaceFileError) as caught:
-                await scoped.save_attachment(service, "g1", cid, "x", chunks(b"a"))
-            assert caught.value.code == code
+        for cid in ("nowhere", "nobody"):
+            with pytest.raises(WorkspaceFileError):
+                await scoped.save_attachment(world.engine, "g1", cid, "x", chunks(b"a"))

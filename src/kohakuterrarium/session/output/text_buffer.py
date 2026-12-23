@@ -27,21 +27,30 @@ def last_persisted_turn_branch(
     gives ``None``; a log without cycles falls back to its latest indexed event.
     """
     try:
-        events = store.get_events(prefix)
+        indexed = None
+        for event in store.iter_events_reversed(prefix):
+            if event.get("type") == "processing_start":
+                return _turn_branch(event) or (None, None, None)
+            indexed = indexed or _turn_branch(event)
     except Exception:  # pragma: no cover - recovery must tolerate unavailable stores
         return None, None, None
-    cycle = next(
-        (evt for evt in reversed(events) if evt.get("type") == "processing_start"), None
+    return indexed or (None, None, None)
+
+
+def _turn_branch(
+    event: dict,
+) -> tuple[int, int | None, list[tuple[int, int]] | None] | None:
+    """The turn, branch and parent path of ``event``, or None when it names no turn."""
+    turn = event.get("turn_index")
+    if not isinstance(turn, int) or turn <= 0:
+        return None
+    branch = event.get("branch_id")
+    path = event.get("parent_branch_path")
+    return (
+        turn,
+        branch if isinstance(branch, int) and branch > 0 else None,
+        [tuple(pair) for pair in path] if isinstance(path, list) else None,
     )
-    for evt in reversed(events) if cycle is None else (cycle,):
-        ti = evt.get("turn_index")
-        if isinstance(ti, int) and ti > 0:
-            bi = evt.get("branch_id")
-            bi = bi if isinstance(bi, int) and bi > 0 else None
-            ppath = evt.get("parent_branch_path")
-            ppath = [tuple(p) for p in ppath] if isinstance(ppath, list) else None
-            return ti, bi, ppath
-    return None, None, None
 
 
 # Gate durable writes by size and time to limit streaming-path overhead. A

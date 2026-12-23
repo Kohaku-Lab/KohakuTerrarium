@@ -27,6 +27,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DrivePermissionError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.status_change import change_text, change_time
 
 # Local operator console: the CLI acts as the trusted node operator.
 _ACTOR = ActorRef("user", "local")
@@ -349,6 +350,9 @@ def _print_detail(record: dict[str, Any]) -> None:
     for key in keys:
         if key in record:
             print(f"  {key:<20} {record[key]}")
+        if key == "status" and (change := record.get("status_change")):
+            text = f"{change_text(change)}, {change_time(change)}"
+            print(f"  {'last change':<20} {text}")
 
 
 def _needs_revision(op: str) -> str:

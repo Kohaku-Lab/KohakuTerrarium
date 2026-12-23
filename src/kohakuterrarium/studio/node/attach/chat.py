@@ -12,6 +12,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.pending_input import new_pending_id
 from kohakuterrarium.errors import WorkspaceMoveError
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
@@ -19,6 +20,8 @@ from kohakuterrarium.studio.node.attach.event_stream import (
     session_info_frame,
 )
 from kohakuterrarium.studio.node.attach.input_ops import (
+    CONFIRMS_INPUT,
+    INPUT_TAKEN,
     _handle_pending_op,
     _normalize_input_content,
     _process_input,
@@ -38,7 +41,7 @@ from kohakuterrarium.terrarium.creature.typed_input import (
 )
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.service.limited import rights_here
-from kohakuterrarium.terrarium.service.node.registry import node_stream
+from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -50,6 +53,9 @@ MAX_OWN_INPUTS = 512
 
 # Input that still runs; it belongs to the engine and outlives its client.
 _running_inputs: set[asyncio.Task] = set()
+
+# The ids of the confirmed inputs.
+_taken = SeenMessages()
 
 
 class FrameSink(Protocol):
@@ -194,7 +200,7 @@ class ChatConnection:
     def __init__(
         self,
         service: LocalTerrariumService,
-        port: NodePort,
+        port: FrameSink,
         creature: Any,
         *,
         session_id: str,
@@ -376,6 +382,17 @@ class ChatConnection:
         )
 
     def _handle_input(self, data: dict[str, Any]) -> None:
+        sent_as = data.get(CONFIRMS_INPUT)
+        if not sent_as:
+            self._take_input(data)
+            return
+        self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
+        if sent_as in _taken:
+            return
+        with _taken.taking(sent_as):
+            self._take_input(data)
+
+    def _take_input(self, data: dict[str, Any]) -> None:
         content = _normalize_input_content(data)
         if not content:
             return
@@ -481,10 +498,41 @@ async def attach_chat(
     )
     try:
         connection.open()
-        port.ready()
+        port.ready({CONFIRMS_INPUT: True})
         await connection.serve()
     finally:
         await connection.close()
 
 
-__all__ = ["ChatConnection", "HeldFrames", "attach_chat"]
+class _NoClient:
+    """Stands in for the client of an input that arrives without one."""
+
+    def put_nowait(self, frame: dict[str, Any]) -> None:
+        if frame.get("type") == "error":
+            logger.warning("input refused", reason=str(frame.get("content")))
+
+
+@node_op("attach.input")
+async def take_input(
+    service: LocalTerrariumService,
+    *,
+    session_id: str,
+    creature_id: str,
+    called: str,
+    authority: dict[str, Any],
+    frame: dict[str, Any],
+) -> None:
+    """Take an input whose client or connection is gone, unless it is here already."""
+    connection = ChatConnection(
+        service,
+        _NoClient(),
+        service.engine.get_creature(creature_id),
+        session_id=session_id,
+        called=called,
+        authority=rights_here(**authority),
+    )
+    connection._sink.release()
+    connection.handle(frame)
+
+
+__all__ = ["ChatConnection", "HeldFrames", "attach_chat", "take_input"]

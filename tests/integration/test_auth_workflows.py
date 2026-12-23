@@ -157,6 +157,7 @@ def _work_folder_of_an_account(client, headers, me, config):
     sent = {"path": os.path.join(at, "a.bin")}
     assert ask("POST", f"{files}/upload", params=sent, content=data).is_success
     assert ask("POST", f"{files}/upload", params=sent, content=b"").status_code == 409
+    assert ask("GET", f"{files}/space", params=sent).json()["free"] > 0
     moved = {"path": os.path.join(at, "b.bin")}
     names = {"old_path": sent["path"], "new_path": moved["path"]}
     assert ask("POST", f"{files}/rename", json=names).is_success

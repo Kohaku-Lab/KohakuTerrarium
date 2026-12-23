@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.cli.serve import _current_runtime, loopback_url
-from kohakuterrarium.link import client
+from kohakuterrarium.link.lines import join_lines
 
 
 class _Failed(Exception):
@@ -95,13 +95,13 @@ def _invite(url: str, session: str, args: argparse.Namespace) -> None:
         json={"privileged": args.privileged},
     )
     address = (args.at or url).rstrip("/")
-    at = "" if address == client.DEFAULT_URL else f" --at {address}"
+    lines = join_lines(made["code"], address)
     kind = "privileged" if made["privileged"] else "normal"
     print(f"Give this to the agent ({kind}, once, within 10 minutes):\n")
-    print(f"  kt-link join {made['code']}{at}\n")
+    print(f"  {lines.join}\n")
     print("On a machine without KT it first needs the program:\n")
-    print(f"  curl -fsSO {address}/api/link/kt-link.py")
-    print(f"  python kt-link.py join {made['code']}{at or f' --at {address}'}")
+    print(f"  {lines.fetch}")
+    print(f"  {lines.run}")
 
 
 def _list(url: str, session: str, args: argparse.Namespace) -> None:

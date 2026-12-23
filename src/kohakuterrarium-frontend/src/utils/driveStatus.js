@@ -20,6 +20,18 @@ const STATUS_DISPLAY = {
 
 export const DRIVE_STATUSES = Object.keys(STATUS_DISPLAY)
 
+/** The statuses a drive can be moved to by hand from each status. */
+const MOVES = {
+  draft: ["active", "cancelled"],
+  active: ["paused", "blocked", "cancelled"],
+  waiting: ["active", "paused", "blocked", "cancelled"],
+  blocked: ["active", "paused", "cancelled"],
+  paused: ["active", "blocked", "cancelled"],
+  cancelled: ["active"],
+}
+
+export const canMove = (status, target) => (MOVES[status] || []).includes(target)
+
 const AVAILABILITY_DISPLAY = {
   available: null,
   registration_disabled: { tone: "bad" },

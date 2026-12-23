@@ -38,7 +38,9 @@ export const widgetRenderers = reactive(new Map())
  * make the backend offer the renderer's tools, ``onOpen(ctx)`` /
  * ``onClose(ctx)`` / ``onAck(ctx)`` run by the chat store for live frames
  * only (``ctx`` is ``{widget, store, tab}``, plus ``reason`` on close and
- * ``status`` / ``kind`` on ack), and ``hidden(widget)`` to draw nothing.
+ * ``status`` / ``kind`` on ack), ``hidden(widget)`` to draw nothing, and
+ * ``bare(widget)`` to draw only the component, without the buttons and the
+ * "closed" note around it.
  */
 export function registerWidgetRenderer(id, component, options = {}) {
   if (typeof id !== "string" || !id) throw new Error("registerWidgetRenderer needs an id")
@@ -67,6 +69,7 @@ export function registerWidgetRenderer(id, component, options = {}) {
     onClose: typeof options.onClose === "function" ? options.onClose : null,
     onAck: typeof options.onAck === "function" ? options.onAck : null,
     hidden: typeof options.hidden === "function" ? options.hidden : null,
+    bare: typeof options.bare === "function" ? options.bare : null,
   })
   return true
 }
@@ -101,15 +104,24 @@ export function runWidgetHook(name, ctx) {
   }
 }
 
-/** Whether the renderer of ``widget`` asks for it to draw nothing. */
-export function widgetHidden(widget) {
-  const hidden = widgetRenderers.get(widget?.renderer)?.hidden
-  if (!hidden) return false
+function asks(option, widget) {
+  const wanted = widgetRenderers.get(widget?.renderer)?.[option]
+  if (!wanted) return false
   try {
-    return hidden(widget) === true
+    return wanted(widget) === true
   } catch {
     return false
   }
+}
+
+/** Whether the renderer of ``widget`` asks for it to draw nothing. */
+export function widgetHidden(widget) {
+  return asks("hidden", widget)
+}
+
+/** Whether the renderer of ``widget`` asks for no buttons and notes around it. */
+export function widgetBare(widget) {
+  return asks("bare", widget)
 }
 
 /** ``{id: version}`` for ``client_hello``: every announced widget and message renderer except the legacy kinds. */

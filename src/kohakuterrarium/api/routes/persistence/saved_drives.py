@@ -22,6 +22,7 @@ from kohakuterrarium.errors import SessionError
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.snapshot.saved import DriveSidecarMissingError
+from kohakuterrarium.terrarium.drive.status_change import change_to_dict
 from kohakuterrarium.terrarium.drive.store.store import open_drive_repository_readonly
 from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_path
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -40,6 +41,7 @@ def _saved_row(record: Any, assignment: Any) -> dict[str, Any]:
         "title": r.title,
         "status": r.status.value,
         "status_reason": r.status_reason,
+        "status_change": change_to_dict(r),
         "scope_type": r.scope_type,
         "scope_id": r.scope_id,
         "priority": r.priority,

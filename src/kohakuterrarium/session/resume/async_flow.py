@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.session.resume.resume import (
+    SavedConversation,
     _attach_resumed_agent,
     _rebuild_resumed_agent,
     inject_saved_state,
@@ -39,14 +40,19 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-async def inject_saved_state_async(agent, store: SessionStore, agent_name: str) -> None:
+async def inject_saved_state_async(
+    agent,
+    store: SessionStore,
+    agent_name: str,
+    saved: SavedConversation | None = None,
+) -> None:
     """Restore saved state on the store's affinity thread.
 
     Same work and ordering as :func:`inject_saved_state`; the whole body —
     including the event scan and conversation replay — leaves the caller's
     event loop.
     """
-    await store.run(inject_saved_state, agent, store, agent_name)
+    await store.run(inject_saved_state, agent, store, agent_name, saved)
 
 
 async def _resume_agent_from_open_store_async(
@@ -59,8 +65,12 @@ async def _resume_agent_from_open_store_async(
     input_module: InputModule | None,
     output_module: OutputModule | None,
     mark_conversation_open: bool,
+    read: dict[str, SavedConversation],
 ) -> tuple[Agent, SessionStore]:
-    """Rebuild and rehydrate an agent, injecting state off the event loop."""
+    """Rebuild and rehydrate an agent, injecting state off the event loop.
+
+    ``read`` holds the conversations already read from ``store``.
+    """
     agent, agent_name = _rebuild_resumed_agent(
         store,
         session_path,
@@ -71,7 +81,7 @@ async def _resume_agent_from_open_store_async(
         output_module=output_module,
     )
 
-    await inject_saved_state_async(agent, store, agent_name)
+    await inject_saved_state_async(agent, store, agent_name, read.pop(agent_name, None))
 
     # Attachment can recover an interrupted text segment, including another
     # event scan. Keep it on the same worker as state injection; the agent
@@ -125,7 +135,7 @@ async def resume_agent_async(
         _open_store_with_migration, session_path, writer_lock=True
     )
     try:
-        await store.run(
+        read = await store.run(
             apply_resume_image_policy,
             store,
             missing_images,
@@ -140,6 +150,7 @@ async def resume_agent_async(
             input_module=input_module,
             output_module=output_module,
             mark_conversation_open=mark_conversation_open,
+            read=read,
         )
     except BaseException:
         # Any post-open failure must release the writer lock before

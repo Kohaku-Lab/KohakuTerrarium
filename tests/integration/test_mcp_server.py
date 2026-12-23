@@ -270,8 +270,9 @@ class TestMCPServer:
             )
             assert "before crash" in done.structuredContent["output"]
             old_job = done.structuredContent["job_id"]
-            _, peer = cli("start", root=other_home)
-            assert peer["local_ready"] and peer["instance_id"] != started["instance_id"]
+            cli("start", root=other_home)
+            peer = settled(lambda s: s["local_ready"], root=other_home)
+            assert peer["instance_id"] != started["instance_id"]
             peer_workspaces = (await call("workspaces", owner=other)).structuredContent[
                 "workspaces"
             ]

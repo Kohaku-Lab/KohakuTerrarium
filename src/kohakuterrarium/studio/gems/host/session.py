@@ -68,6 +68,7 @@ class GemSession:
             if creature.agent.paused:
                 creature.agent.resume()
             await self._equip(creature.agent)
+            self._desk.places.look()
             return creature
 
     async def follow(self) -> None:

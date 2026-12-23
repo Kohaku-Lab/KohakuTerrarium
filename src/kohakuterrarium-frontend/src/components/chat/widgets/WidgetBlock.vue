@@ -6,7 +6,8 @@
     renderer is registered. ``mode="chat"`` honours the widget surface: a
     canvas or side-panel widget leaves a stub in the chat, a modal widget
     opens a dialog. ``mode="inline"`` always draws the body in place. A
-    widget its renderer marks ``hidden`` draws nothing at all.
+    widget its renderer marks ``hidden`` draws nothing at all, one it marks
+    ``bare`` only its body.
   -->
   <div v-if="placement === 'stub'" class="widget-stub" data-test="widget-stub">
     <span :class="icon" class="text-sm" />
@@ -14,11 +15,11 @@
     <span class="text-[10px] text-warm-400">{{ stubLabel }}</span>
     <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">{{ t("chat.widget.open") }}</el-button>
   </div>
-  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy, 'widget-fill': fill }" :data-widget="widget.renderer">
+  <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy && !bare, 'widget-fill': fill }" :data-widget="widget.renderer">
     <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
-    <button class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+    <button v-if="!bare" class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
       <span :class="collapsed ? 'i-carbon-add' : 'i-carbon-subtract'" />
     </button>
     <div v-if="collapsed" class="ui-event-collapsed-summary">
@@ -42,7 +43,7 @@
         <span class="text-xs">{{ widget.title || summary }}</span>
         <el-button size="small" link type="primary" data-test="widget-modal-open" @click="dialogOpen = true">{{ t("chat.widget.open") }}</el-button>
       </div>
-      <div v-if="widget.closed && !isLegacy" class="text-[10px] text-warm-400 px-1" data-test="widget-closed">{{ t("chat.widget.closed") }}</div>
+      <div v-if="widget.closed && !isLegacy && !bare" class="text-[10px] text-warm-400 px-1" data-test="widget-closed">{{ t("chat.widget.closed") }}</div>
     </div>
   </div>
 </template>
@@ -51,7 +52,7 @@
 import { computed, onErrorCaptured, ref, watch } from "vue"
 import { ElButton, ElDialog } from "element-plus"
 
-import { effectiveSurface, findWidgetRenderer, widgetHidden } from "../../../ext/widgets.js"
+import { effectiveSurface, findWidgetRenderer, widgetBare, widgetHidden } from "../../../ext/widgets.js"
 import { ensureBuiltinWidgetRenderers } from "./builtin.js"
 import "./builtinViews.js"
 import { provideWidget, useWidgetSurfaceOpener } from "./useWidget.js"
@@ -85,12 +86,13 @@ const placement = computed(() => {
   return "inline"
 })
 
+const bare = computed(() => widgetBare(props.widget))
 const fill = computed(() => props.mode === "inline" && surface.value === "canvas")
 const icon = computed(() => entry.value?.icon?.(props.widget) || "i-carbon-application text-warm-500")
 const summary = computed(() => entry.value?.summary?.(props.widget, t) || props.widget.title || "")
 const pending = computed(() => props.widget.awaiting === true && !props.widget.closed)
 const stubLabel = computed(() => t(surface.value === "canvas" ? "chat.widget.inCanvas" : "chat.widget.inSidePanel"))
-const canMoveToCanvas = computed(() => props.mode === "chat" && placement.value === "inline" && !isLegacy.value && !props.widget.closed && (entry.value?.surfaces || []).includes("canvas") && typeof props.host?.openInCanvas === "function")
+const canMoveToCanvas = computed(() => props.mode === "chat" && placement.value === "inline" && !bare.value && !isLegacy.value && !props.widget.closed && (entry.value?.surfaces || []).includes("canvas") && typeof props.host?.openInCanvas === "function")
 const canReveal = computed(() => typeof opener?.open === "function" && (opener.surfaces || []).includes(surface.value))
 
 watch(

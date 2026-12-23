@@ -16,9 +16,17 @@ class NoteBook:
     def work(self, args):
         return Outcome(f"list {sorted(args)}")
 
-    def tell(self, text):
+    def tell(self, text, files):
         self.told.append(text)
+        self.files = files
         return Outcome("told")
+
+    def post(self, address, text, files):
+        if address != "#chat":
+            return None
+        self.told.append((address, text))
+        self.files = files
+        return Outcome("posted")
 
     def follow(self, path, *, always):
         self.follows[path] = always

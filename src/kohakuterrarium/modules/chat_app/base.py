@@ -1,0 +1,187 @@
+"""What a chat app (Discord, Telegram, ...) gives KT so that people can talk through it.
+
+A package names its class under ``chat_apps:`` in ``kohaku.yaml``. KT decides who is
+heard, what is sent where and what to do after a crash; the class only speaks the
+protocol of the app.
+"""
+
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError, KTError
+
+
+class ChatRefused(InvalidRequestError):
+    """The app refuses until the user does something; ``fix`` says what to click."""
+
+    def __init__(self, message: str, fix: str = "") -> None:
+        super().__init__(f"{message} {fix}".strip())
+        self.message = message
+        self.fix = fix
+
+
+class MessageRefused(ChatRefused):
+    """This one message is never accepted; the ones after it may be."""
+
+
+class NotNow(KTError):
+    """Nothing may be sent to this place at present; it is tried again later.
+
+    ``again_in`` is in seconds; without it, after the next message from the place.
+    """
+
+    def __init__(self, message: str = "", again_in: float | None = None) -> None:
+        super().__init__(message or "Nothing can be sent there now")
+        self.again_in = again_in
+
+
+@dataclass(frozen=True)
+class ChatAccount:
+    """Who the token belongs to; ``owner_id`` is the first one who is heard."""
+
+    id: str
+    name: str
+    owner_id: str
+    owner_name: str = ""
+    # Where the user adds the bot to a place; empty when that is not needed.
+    invite_url: str = ""
+    # What does not work yet, in whole sentences that say what to click.
+    problems: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ChatFile:
+    """A file in a message; ``ref`` is whatever :meth:`ChatApp.fetch` needs."""
+
+    name: str
+    size: int = 0
+    ref: Any = None
+
+
+@dataclass(frozen=True)
+class ChatMessage:
+    """One message somebody wrote in a place."""
+
+    id: str
+    place: str
+    author_id: str
+    author: str
+    text: str
+    # Seconds since 1970.
+    at: float
+    files: tuple[ChatFile, ...] = ()
+    # Written by this bot, also when it spoke under the name of the user.
+    own: bool = False
+    # Written by another program.
+    automatic: bool = False
+    # Written to this bot alone: a private chat, or the bot is mentioned.
+    to_bot: bool = False
+    # A new text for a message that was written before.
+    edited: bool = False
+
+
+@dataclass(frozen=True)
+class Connected:
+    """The connection is new: messages may have been missed before it."""
+
+
+@dataclass(frozen=True)
+class Typing:
+    """Somebody is writing in a place; what is collected there waits for it."""
+
+    place: str
+    author_id: str
+    # How long this holds unless a message or the next sign comes.
+    seconds: float = 10
+
+
+@dataclass(frozen=True)
+class PlaceInfo:
+    """A private chat or a channel; ``alone`` when only the owner reads it."""
+
+    name: str
+    where: str = ""
+    alone: bool = False
+
+
+@dataclass(frozen=True)
+class Outgoing:
+    """One message to send; ``speaker`` is the user's name when the words are the user's."""
+
+    text: str
+    speaker: str = ""
+    files: tuple[Path, ...] = ()
+    # Should not ring: more is to come.
+    quiet: bool = False
+
+
+class ChatApp(ABC):
+    """One bot of one chat app, made from its token."""
+
+    # The longest text of one message.
+    text_limit: int = 2000
+    # The largest file that can be sent, in bytes.
+    file_limit: int = 10 * 1024 * 1024
+    # How many files go with one message, and how many bytes they are together.
+    files_limit: int = 10
+    upload_limit: int = 25 * 1024 * 1024
+    # Whether a text may appear there that the user wrote in KT.
+    shows_user: bool = True
+    # What the user does to get a token, one sentence each; links in Markdown.
+    steps: tuple[str, ...] = ()
+
+    def __init__(self, token: str) -> None:
+        self.token = token
+
+    @abstractmethod
+    async def check(self) -> ChatAccount:
+        """Whose token it is, and what is missing; raises :class:`ChatRefused`."""
+
+    @abstractmethod
+    def receive(self) -> AsyncIterator[ChatMessage | Connected | Typing]:
+        """Connect and yield what is written; connects again by itself."""
+
+    @abstractmethod
+    async def send(self, place: str, message: Outgoing, key: str) -> str:
+        """Send one message and return its id.
+
+        ``key`` is the same when the same message is sent again. Any error that is
+        not :class:`ChatRefused` or :class:`NotNow` means it may have arrived;
+        :class:`MessageRefused` passes over this message alone.
+        """
+
+    @abstractmethod
+    async def history(self, place: str, after: str) -> list[ChatMessage]:
+        """Messages after the id ``after``, oldest first; empty: the newest ones."""
+
+    async def describe(self, place: str) -> PlaceInfo:
+        """The name of a place and who reads it."""
+        return PlaceInfo(name=place)
+
+    async def fetch(self, file: ChatFile) -> bytes:
+        """The content of a file of a message."""
+        raise ChatRefused("Files cannot be loaded from this app.")
+
+    async def typing(self, place: str) -> None:
+        """Show for some seconds that an answer is being written."""
+
+    async def close(self) -> None:
+        """Give back what the instance holds; it is not used again."""
+
+
+__all__ = [
+    "ChatAccount",
+    "ChatApp",
+    "ChatFile",
+    "ChatMessage",
+    "ChatRefused",
+    "Connected",
+    "MessageRefused",
+    "NotNow",
+    "Outgoing",
+    "PlaceInfo",
+    "Typing",
+]

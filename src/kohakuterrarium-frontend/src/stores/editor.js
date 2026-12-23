@@ -11,7 +11,7 @@ import { defineStore, getActivePinia } from "pinia"
 import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/composables/useScope"
-import { filesAPI } from "@/utils/api"
+import { THIS_SERVER, filesAt } from "@/utils/filesAt"
 import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 
 registerUnsaved("files", () =>
@@ -65,6 +65,8 @@ const _editorStoreOptions = {
     treeData: null,
     /** @type {string} */
     treeRoot: "",
+    /** The machine that holds the tree and the files opened from it. */
+    node: THIS_SERVER,
     /** Why the last tree load failed, or "". */
     treeError: "",
     loading: false,
@@ -77,7 +79,8 @@ const _editorStoreOptions = {
   },
 
   actions: {
-    async openFile(path) {
+    /** Open `path` of the machine `node`, by default the one the tree shows. */
+    async openFile(path, node = this.node) {
       const state = _filesFor(this)
       state.selected = path
       if (this.openFiles[path]) {
@@ -91,7 +94,7 @@ const _editorStoreOptions = {
       this.loading = true
       request.promise = (async () => {
         try {
-          const data = await filesAPI.readFile(path)
+          const data = await filesAt(node).readFile(path)
           if (state.disposed || state.reads.get(path) !== request || this.openFiles[path]) return
           this.openFiles[path] = {
             content: data.content,
@@ -101,6 +104,7 @@ const _editorStoreOptions = {
             diskContent: data.content,
             saveError: "",
             conflict: false,
+            node,
           }
           if (state.selected === path) this.activeFilePath = path
         } catch (err) {
@@ -147,7 +151,7 @@ const _editorStoreOptions = {
       const previous = queue.get(path) || Promise.resolve()
       const pending = previous.then(async () => {
         try {
-          await filesAPI.writeFile(path, submittedText)
+          await filesAt(file.node).writeFile(path, submittedText)
           if (this.openFiles[path] === file) {
             file.dirty = (file.revision || 0) !== revision || file.content !== submittedText
             file.diskContent = submittedText
@@ -186,14 +190,16 @@ const _editorStoreOptions = {
       const state = _treeRequestsFor(this)
       const generation = ++state.generation
       const root = this.treeRoot
-      const isCurrent = () => state.generation === generation && this.treeRoot === root
+      const node = this.node
+      const isCurrent = () =>
+        state.generation === generation && this.treeRoot === root && this.node === node
       if (!root) return
       try {
         // Lazy: load the root + immediate children only.  Each
         // directory child carries ``has_children`` for the expand
         // chevron; deeper levels are fetched on click via
         // ``expandTreeNode``.
-        const fetched = await filesAPI.getTree(root, 1)
+        const fetched = await filesAt(node).getTree(root, 1)
         if (isCurrent()) {
           this.treeData = fetched
           this.treeError = ""
@@ -206,12 +212,14 @@ const _editorStoreOptions = {
       }
     },
 
-    setTreeRoot(path) {
-      if (this.treeRoot !== path) {
+    /** Show the tree of the folder `path` on the machine `node`. */
+    setTreeRoot(path, node = THIS_SERVER) {
+      if (this.treeRoot !== path || this.node !== node) {
         this.treeData = null
         this.treeError = ""
       }
       this.treeRoot = path
+      this.node = node
       this.refreshTree()
     },
 
@@ -236,7 +244,7 @@ const _editorStoreOptions = {
         state.nodes.get(target) === request &&
         _findNode(tree, path) === target
       try {
-        const fetched = await filesAPI.getTree(path, 1)
+        const fetched = await filesAt(this.node).getTree(path, 1)
         if (isCurrent()) {
           target.children = fetched.children || []
           target.has_children = fetched.has_children
@@ -264,7 +272,7 @@ const _editorStoreOptions = {
       if (!file) return
       if (!file.dirty) return this.refreshFile(path)
       try {
-        const data = await filesAPI.readFile(path)
+        const data = await filesAt(file.node).readFile(path)
         if (
           this.openFiles[path] === file &&
           file.dirty &&
@@ -288,7 +296,7 @@ const _editorStoreOptions = {
         const saving = _saveQueues.get(this)?.get(path)
         if (saving) await saving
         if (state.disposed || state.reads.get(path) !== request) return
-        const data = await filesAPI.readFile(path)
+        const data = await filesAt(file.node).readFile(path)
         if (
           !state.disposed &&
           state.reads.get(path) === request &&

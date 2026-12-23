@@ -522,10 +522,9 @@ class DriveOverlay:
             self._on_invalidate()
 
     def _action_for_key(self, char: str) -> dict[str, Any] | None:
-        for action in ACTIONS:
-            if action["key"] == char:
-                return action
-        return None
+        """The key's action the Drive accepts now, or else any action of the key."""
+        named = [a for a in ACTIONS if a["key"] == char]
+        return next(filter(self._action_enabled, named), next(iter(named), None))
 
     def _action_enabled(self, action: dict[str, Any]) -> bool:
         row = self._detail_row

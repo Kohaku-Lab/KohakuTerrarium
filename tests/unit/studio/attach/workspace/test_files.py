@@ -1,13 +1,14 @@
 """Unit tests for :mod:`kohakuterrarium.studio.attach.workspace.files`."""
 
 import asyncio
+import errno
 import sys
 import threading
 from pathlib import Path
 
 import pytest
-from fastapi import HTTPException
 
+from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
 from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.loop_witness import LoopWitness
@@ -140,9 +141,9 @@ class TestGetFileTree:
     async def test_not_directory(self, tmp_path):
         f = tmp_path / "x.txt"
         f.write_text("x")
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.get_file_tree(str(f))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "not_a_folder"
 
     async def test_depth_floor(self, tmp_path):
         # depth < 1 → coerced to 1.
@@ -162,16 +163,16 @@ class TestBrowseDirectories:
         assert out["roots"]
 
     async def test_unknown_path(self, tmp_path):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.browse_directories(str(tmp_path / "ghost"))
-        assert exc.value.status_code == 404
+        assert exc.value.code == "missing"
 
     async def test_not_directory(self, tmp_path):
         f = tmp_path / "x.txt"
         f.write_text("x")
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.browse_directories(str(f))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "not_a_folder"
 
     async def test_with_path(self, tmp_path):
         (tmp_path / "sub1").mkdir()
@@ -223,21 +224,21 @@ class TestBrowseDirectoriesWithSlowDrives:
 
 class TestReadFile:
     async def test_not_found(self, tmp_path):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.read_file(str(tmp_path / "ghost"))
-        assert exc.value.status_code == 404
+        assert exc.value.code == "missing"
 
     async def test_not_file(self, tmp_path):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.read_file(str(tmp_path))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "directory"
 
     async def test_binary_rejected(self, tmp_path):
         f = tmp_path / "img.bin"
         f.write_bytes(b"\xff\xfe\xfd\xfc")
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.read_file(str(f))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "binary"
 
     async def test_normal(self, tmp_path):
         f = tmp_path / "x.txt"
@@ -267,18 +268,18 @@ class TestWriteFile:
 
 class TestRenameFile:
     async def test_source_missing(self, tmp_path):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.rename_file(str(tmp_path / "ghost"), str(tmp_path / "new"))
-        assert exc.value.status_code == 404
+        assert exc.value.code == "missing"
 
     async def test_dest_exists(self, tmp_path):
         a = tmp_path / "a.txt"
         a.write_text("x")
         b = tmp_path / "b.txt"
         b.write_text("y")
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.rename_file(str(a), str(b))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "exists"
 
     async def test_success(self, tmp_path):
         a = tmp_path / "a.txt"
@@ -291,9 +292,9 @@ class TestRenameFile:
 
 class TestDeleteFile:
     async def test_not_found(self, tmp_path):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.delete_file(str(tmp_path / "ghost"))
-        assert exc.value.status_code == 404
+        assert exc.value.code == "missing"
 
     async def test_delete_file(self, tmp_path):
         f = tmp_path / "x.txt"
@@ -311,9 +312,9 @@ class TestDeleteFile:
 
 class TestMakeDirectory:
     async def test_already_exists(self, tmp_path):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.make_directory(str(tmp_path))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "exists"
 
     async def test_creates(self, tmp_path):
         new_dir = tmp_path / "newd"
@@ -332,6 +333,42 @@ class TestMakeDirectory:
         assert not (cwd / "file:").exists()
 
 
+async def _chunks(*parts):
+    for part in parts:
+        if isinstance(part, OSError):
+            raise part
+        yield part
+
+
+class TestUpload:
+    @pytest.mark.parametrize(
+        "error, code",
+        [
+            (OSError(errno.ENOSPC, "No space left on device"), "no_space"),
+            (PermissionError("locked"), "denied"),
+            (OSError("broken"), "failed"),
+        ],
+    )
+    async def test_one_that_fails_leaves_what_was_there(self, tmp_path, error, code):
+        target = tmp_path / "a.bin"
+        target.write_bytes(b"old")
+        with pytest.raises(WorkspaceFileError) as exc:
+            await wf.upload_file(str(target), _chunks(b"new", error), replace=True)
+        assert exc.value.code == code
+        assert [p.name for p in tmp_path.iterdir()] == ["a.bin"]
+        assert target.read_bytes() == b"old"
+
+    async def test_never_replaces_unasked_nor_a_folder(self, tmp_path):
+        (tmp_path / "a").write_text("x")
+        (tmp_path / "folder").mkdir()
+        for name, replace in (("a", False), ("folder", True)):
+            with pytest.raises(WorkspaceFileError) as exc:
+                await wf.upload_file(
+                    str(tmp_path / name), _chunks(b"y"), replace=replace
+                )
+            assert exc.value.code == "exists"
+
+
 class TestFilesystemWorkRunsOffTheLoop:
     async def test_every_operation_leaves_the_loop_free(self, tmp_path, monkeypatch):
         witness = LoopWitness(asyncio.get_running_loop())
@@ -347,18 +384,22 @@ class TestFilesystemWorkRunsOffTheLoop:
 
         written = await wf.write_file(str(note), "hello")
         read = await wf.read_file(str(note))
-        raw = await wf.read_file_raw(str(note))
+        found = await wf.find_file(str(note))
+        space = await wf.free_space(str(tmp_path / "not yet" / "there"))
         tree = await wf.get_file_tree(str(tmp_path), 2)
         browsed = await wf.browse_directories(str(tmp_path))
         made = await wf.make_directory(str(tmp_path / "made"))
         renamed = await wf.rename_file(str(note), str(tmp_path / "moved.txt"))
         deleted = await wf.delete_file(str(tmp_path / "sub"))
+        sent = await wf.upload_file(str(tmp_path / "made" / "up"), _chunks(b"ab"))
 
-        assert len(witness.results) == 9
+        assert len(witness.results) == 11
         assert witness.never_blocked
         assert written == {"success": True, "size": 5}
         assert read["content"] == "hello"
-        assert raw == (b"hello", "text/plain")
+        assert found == note.resolve()
+        assert space["free"] > 0
+        assert sent == {"success": True, "size": 2}
         assert [child["name"] for child in tree["children"]] == ["sub", "note.txt"]
         assert [entry["name"] for entry in browsed["directories"]] == ["sub"]
         assert made == renamed == deleted == {"success": True}

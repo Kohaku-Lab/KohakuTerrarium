@@ -43,6 +43,7 @@ def app(monkeypatch):
                 "drive_registrations": [
                     {"name": "goal", "kind": "goal", "description": "objective pursuit"}
                 ],
+                "chat_apps": [{"name": "discord", "module": "m", "class": "C"}],
             },
         ],
     )
@@ -70,6 +71,7 @@ class TestList:
         assert ("llm-preset", "claude-opus") in names
         assert ("skill", "plan") in names
         assert ("drive-registration", "goal") in names
+        assert ("chat-app", "discord") in names
         # Editable flag propagates from package.
         beta_tool = next(e for e in entries if e["name"] == "grep_tool")
         assert beta_tool["editable"] is True

@@ -1677,6 +1677,16 @@ describe("chat store — queued message edit/cancel (UXI-08a)", () => {
     expect(await pending).toBe(false)
   })
 
+  it("says when what was typed waits for a silent machine, and keeps the message", async () => {
+    const { chat } = busyChat()
+    await chat.send([{ type: "text", text: "hold" }])
+    const eid = chat.queuedMessagesByTab.kohaku[0].eventId
+    chat._onMessage({ type: "input_waits", source: "kohaku", event_id: eid, machine: "desk" })
+    const notes = useNotificationsStore().toasts.map((note) => note.title)
+    expect(notes).toEqual([expect.stringContaining("Not on desk yet")])
+    expect(chat.queuedMessagesByTab.kohaku.map((row) => row.eventId)).toEqual([eid])
+  })
+
   it("input_queued marks the slot backend-confirmed", async () => {
     const { chat } = busyChat()
     await chat.send([{ type: "text", text: "hold" }])

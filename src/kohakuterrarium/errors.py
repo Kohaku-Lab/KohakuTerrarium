@@ -65,10 +65,12 @@ class WorkspaceMoveError(ConflictError):
 
 
 class WorkspaceFileError(KTError):
-    """A file named in a conversation cannot be read for that creature.
+    """A file of a creature or a work folder cannot be used as asked.
 
     ``code`` is one of ``invalid``, ``outside``, ``missing``, ``directory``,
-    ``denied``, ``too_large``, ``binary``, ``remote`` or ``not_running``.
+    ``not_a_folder``, ``exists``, ``denied``, ``too_large``, ``binary``,
+    ``no_space``, ``failed``, ``remote`` (its machine cannot do this) or
+    ``not_running``.
     """
 
     def __init__(self, code: str, message: str) -> None:
