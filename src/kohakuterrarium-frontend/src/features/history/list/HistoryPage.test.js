@@ -357,10 +357,22 @@ describe("HistoryPage: what each session is", () => {
     agents: ["a", "b"],
   }
 
-  it("shows name, status, recipe chip, summary line and turns", async () => {
+  it("shows name, status, summary line and turns, a creature once, and a turn that failed", async () => {
+    const solo = {
+      agents: ["solo"],
+      config_path: "/c/solo",
+      summary: "Count",
+      last_user: "again",
+      last_turn_failed: true,
+    }
     api.list.mockResolvedValue({
-      sessions: [labelled, { name: "probe_aa11bb22", agents: ["probe"], last_user: "hello" }],
-      total: 2,
+      sessions: [
+        labelled,
+        { name: "probe_aa11bb22", agents: ["probe"], last_user: "hello" },
+        { ...solo, name: "solo_1" },
+        { ...solo, name: "solo_2", config_path: "/c/swe", last_user: "" },
+      ],
+      total: 4,
     })
     const w = mountPage()
     await flushPromises()
@@ -375,6 +387,15 @@ describe("HistoryPage: what each session is", () => {
     expect(bare.text()).not.toContain("aa11bb22")
     expect(bare.find('[data-test="history-label"]').attributes("title")).toBe("probe")
     expect(bare.find('[data-test="history-line"]').text()).toBe("hello")
+    const once = row(w, "solo_1")
+    expect(once.text().match(/solo/g)).toHaveLength(1)
+    expect(once.find('[data-test="history-members"]').exists()).toBe(false)
+    expect(once.find('[data-test="history-line"]').text()).toBe("again · history.failed")
+    const other = row(w, "solo_2")
+    expect(other.find('[data-test="history-chip"]').text()).toBe("solo")
+    expect(other.find('[data-test="history-config"]').text()).toBe("swe")
+    expect(other.find('[data-test="history-line"]').text()).toBe("history.failed")
+    expect(r.find('[data-test="history-failed"]').exists()).toBe(false)
   })
 
   it("expands to quote the latest exchanges, and collapses again", async () => {

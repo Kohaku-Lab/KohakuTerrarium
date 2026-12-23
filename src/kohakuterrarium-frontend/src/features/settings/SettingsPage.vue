@@ -155,8 +155,7 @@
             <SessionSummaryPanel />
             <SettingsGroup data-place="image-context">
               <SettingsRow :title="t('settings.imageContext.title')">
-                <el-input-number v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" data-test="image-context-count" />
-                <KButton variant="primary" :disabled="imageContext.busy || !imageContext.ready || !Number.isSafeInteger(imageContext.count) || imageContext.count < 1" data-test="image-context-save" @click="updateImageContext({ write: true })">{{ t("common.save") }}</KButton>
+                <el-input-number v-if="imageContext.ready" v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" :aria-label="t('settings.imageContext.title')" data-test="image-context-count" @change="saveImageContext" />
               </SettingsRow>
             </SettingsGroup>
             <SpawnSettingsPanel />
@@ -272,25 +271,41 @@ watch(
 const hosts = useHostsStore()
 const imageContext = ref({})
 const imageCount = (file) => (file.content.trim() ? JSON.parse(file.content).count : 50)
-async function updateImageContext({ write = false } = {}) {
-  if (write && !imageContext.value.ready) return
-  const form = reactive({ count: write ? imageContext.value.count : undefined, ready: write, busy: true })
+async function loadImageContext() {
+  const form = reactive({ count: undefined, ready: false, busy: true })
   imageContext.value = form
   if (activeTab.value !== "runtime") return
   try {
-    const result = await (write ? settingsAPI.writeConfigFile("image-context", JSON.stringify({ count: form.count })) : settingsAPI.readConfigFile("image-context"))
-    if (!write) form.count = imageCount(result)
-    form.stored = form.count
+    form.count = form.stored = imageCount(await settingsAPI.readConfigFile("image-context"))
     form.ready = true
-    if (write && form === imageContext.value) ElMessage.success(t("common.status.done"))
   } catch (error) {
     if (form === imageContext.value) ElMessage.error(String(error.response?.data?.detail || error.message))
   } finally {
     form.busy = false
   }
 }
-watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], updateImageContext, { immediate: true, flush: "sync" })
-onShownAgain(updateImageContext)
+/** Keep the number as soon as it is changed; one that is refused, or an emptied field, goes back to what is stored. */
+async function saveImageContext(count) {
+  const form = imageContext.value
+  if (!form.ready || form.busy || count === form.stored) return
+  if (!Number.isSafeInteger(count) || count < 1) {
+    form.count = form.stored
+    return
+  }
+  form.busy = true
+  try {
+    await settingsAPI.writeConfigFile("image-context", JSON.stringify({ count }))
+    form.stored = count
+    if (form === imageContext.value) ElMessage.success(t("common.status.done"))
+  } catch (error) {
+    form.count = form.stored
+    if (form === imageContext.value) ElMessage.error(String(error.response?.data?.detail || error.message))
+  } finally {
+    form.busy = false
+  }
+}
+watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], loadImageContext, { immediate: true, flush: "sync" })
+onShownAgain(loadImageContext)
 /** Take a number somebody else set, unless one is being typed here. */
 async function followImageContext() {
   const form = imageContext.value

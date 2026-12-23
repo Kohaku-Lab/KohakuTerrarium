@@ -1244,7 +1244,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // materialization merges or re-keys it (page-boundary text merge, cross-
   // page duplicate collapse). The fallback is the row's stable ``id``; the
   // viewport anchor resolves by key containment first.
+  /** Note that `evt` belongs to the row `target`; the first one gives the row its time. */
   function addHistoryKey(target, evt) {
+    if (target.timestamp === "" && Number.isFinite(evt?.ts)) {
+      target.timestamp = new Date(evt.ts * 1000).toISOString()
+    }
     const k = evt?._history_key != null ? String(evt._history_key) : null
     if (k == null) return
     if (!target._historyKeys) target._historyKeys = []

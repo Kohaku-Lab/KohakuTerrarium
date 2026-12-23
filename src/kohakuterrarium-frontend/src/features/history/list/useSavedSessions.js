@@ -69,7 +69,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       const row = historyRow(session)
       const live = conversations.liveBySavedName.get(session.name) || null
       // One that another machine has taken runs before the list is read again.
-      return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
+      const status = live && row.status === "away" ? "running" : row.status
+      const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))
+      return { ...row, live, status, failed: row.failed && !busy }
     }),
   )
   const filtered = computed(() => !!search.value.trim())

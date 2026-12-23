@@ -37,6 +37,8 @@ const props = defineProps({
   registration: { type: String, default: "" },
 })
 const emit = defineEmits(["success", "cancel"])
+/** Whether it makes a new account instead of asking for one. */
+const registering = defineModel("registering", { type: Boolean, default: false })
 
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -47,7 +49,7 @@ const invited = computed(() => mode.value === "invite_only")
 const mayRegister = computed(() => invited.value || mode.value === "open")
 // The page's own server gave the link; another server knows nothing of it.
 const fromLink = computed(() => !props.host && !!auth.invitation)
-const registering = ref(fromLink.value && mayRegister.value)
+registering.value = fromLink.value && mayRegister.value
 const form = ref({ username: "", password: "", invitationToken: fromLink.value ? auth.invitation : "" })
 const error = ref("")
 const busy = ref(false)

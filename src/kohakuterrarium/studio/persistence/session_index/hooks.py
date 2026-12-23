@@ -7,8 +7,10 @@ from concurrent.futures import Future
 from functools import cache
 from pathlib import Path
 
+from kohakuterrarium.session.run_state import read_run
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     _has_vector_index,
     _listing_exchange,
@@ -31,6 +33,7 @@ def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
         preview=_listing_preview(store, meta, conversation),
         has_vector_index=_has_vector_index(store),
         exchange=_listing_exchange(conversation, meta),
+        run=read_run(store, primary_agent(meta)),
     )
 
 

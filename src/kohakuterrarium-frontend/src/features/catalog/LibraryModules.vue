@@ -15,14 +15,14 @@
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 min-w-0">
             <span class="text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate">{{ m.name }}</span>
-            <span class="chip-warm !text-[10px] shrink-0">{{ kindLabel(m.kind) }}</span>
-            <span v-if="m.editable" class="chip-iolite !text-[10px] shrink-0">{{ t("extensions.editable") }}</span>
+            <span class="chip-warm !text-[12px] shrink-0">{{ kindLabel(m.kind) }}</span>
+            <span v-if="m.editable" class="chip-iolite !text-[12px] shrink-0">{{ t("extensions.editable") }}</span>
             <span class="flex-1" />
-            <span class="text-[11px] font-mono text-warm-400 shrink-0"
+            <span class="text-[12px] font-mono text-warm-400 shrink-0"
               >{{ m.package }}<template v-if="m.package_version">@{{ m.package_version }}</template></span
             >
           </div>
-          <div v-if="m.description || m.module" class="flex items-center gap-2 min-w-0 text-[11px] text-warm-500">
+          <div v-if="m.description || m.module" class="flex items-center gap-2 min-w-0 text-[12px] text-warm-500">
             <span v-if="m.description" class="truncate">{{ m.description }}</span>
             <span v-if="m.module" class="font-mono text-warm-400 truncate shrink-0 max-w-[45%]" :title="m.module">{{ m.module }}</span>
           </div>

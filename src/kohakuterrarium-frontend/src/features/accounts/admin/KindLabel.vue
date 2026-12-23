@@ -1,7 +1,9 @@
 <template>
   <span class="inline-flex flex-col min-w-0 text-left">
     <span class="text-[12px]" :class="limited ? 'text-warm-600 dark:text-warm-300' : 'text-amber'">{{ word }}</span>
-    <span v-if="limited" class="text-[11px] text-warm-400 break-all">{{ [t("kinds.ownFolder"), ...account.folders].join(", ") }}</span>
+    <template v-if="limited">
+      <span v-for="folder in [t('kinds.ownFolder'), ...account.folders]" :key="folder" class="text-[12px] leading-snug text-warm-400 [overflow-wrap:anywhere]">{{ folder }}</span>
+    </template>
   </span>
 </template>
 

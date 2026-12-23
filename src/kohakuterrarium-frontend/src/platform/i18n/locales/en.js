@@ -1399,6 +1399,12 @@ export default {
   "admin.security.rotateAdminConfirm":
     "Rotate the admin token now? You must use the new token for further config changes.",
   "admin.security.rotated": "Token rotated.",
+  "admin.security.turnOn": "Turn on",
+  "admin.security.turnOnHostConfirm":
+    "Turn on the server token? Other devices then need it to open this KT.",
+  "admin.security.turnOnAdminConfirm":
+    "Turn on the admin token? Whoever has it may then change the settings of this server.",
+  "admin.security.turnedOn": "Token turned on.",
   "admin.security.newTokenTitle": "New token — copy it now",
   "admin.security.newTokenHint":
     "Shown once. Your local copy for this server was updated automatically.",

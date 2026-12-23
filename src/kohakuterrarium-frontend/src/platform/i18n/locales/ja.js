@@ -1753,6 +1753,12 @@ export default {
   "admin.security.rotateAdminConfirm":
     "管理者トークンを今すぐ更新しますか？ 以後の設定変更には新しいトークンが必要です。",
   "admin.security.rotated": "トークンを更新しました。",
+  "admin.security.turnOn": "有効にする",
+  "admin.security.turnOnHostConfirm":
+    "サーバートークンを有効にしますか？ 以後、ほかの端末でこの KT を開くにはトークンが必要です。",
+  "admin.security.turnOnAdminConfirm":
+    "管理者トークンを有効にしますか？ 以後、これを持つ人はこのサーバーの設定を変更できます。",
+  "admin.security.turnedOn": "トークンを有効にしました。",
   "admin.security.newTokenTitle": "新しいトークン — 今すぐコピーしてください",
   "admin.security.newTokenHint":
     "表示されるのは一度だけです。この端末に保存されているこのサーバーのトークンは自動で更新しました。",

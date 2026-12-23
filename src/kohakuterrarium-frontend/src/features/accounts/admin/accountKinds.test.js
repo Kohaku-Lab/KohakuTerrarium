@@ -127,7 +127,8 @@ describe("the account list", () => {
     expect(said("tess")).toContain("Trusted")
     expect(said("old")).toContain("Trusted")
     expect(said("ann")).toContain("Limited")
-    expect(said("ann")).toContain("own work folder, /srv/team, laptop: /code")
+    for (const folder of ["own work folder", "/srv/team", "laptop: /code"])
+      expect(said("ann")).toContain(folder)
     expect(document.querySelector("[data-test='kind-edit-root']")).toBeNull()
   })
 
