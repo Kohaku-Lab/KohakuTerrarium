@@ -79,7 +79,8 @@ class TestPearls:
         try:
             agent = RecordedAgent(store)
             creature = adapter._engine.get_creature("alice")
-            for part in ("config", "session_store", "output_router"):
+            slips = ("waiting_slip", "withdraw_slip", "add_slip")
+            for part in ("config", "session_store", "output_router", *slips):
                 setattr(creature.agent, part, getattr(agent, part))
             for body in (b"one", b"two"):
                 rel = f"canvas_images/{body.decode()}/a.png"

@@ -69,8 +69,10 @@ class TestGetOrCreate:
         scopes = Scopes()
         scopes.loop = asyncio.get_running_loop()
         node = await asyncio.to_thread(scopes.get_or_create, 7)
-        await asyncio.sleep(0)
-        assert node.engine._runtime_prompt._task is not None
+        # The node was made in another thread and starts on this loop.
+        async with asyncio.timeout(5):
+            while node.engine._runtime_prompt._task is None:
+                await asyncio.sleep(0.01)
         await scopes.evict_all_async()
 
     def test_same_user_returns_same_engine(self, fresh_dirs):
