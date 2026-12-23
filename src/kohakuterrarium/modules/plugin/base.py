@@ -339,15 +339,16 @@ class PluginContext:
         account_dir = getattr(self._host_agent, "account_dir", None)
         return plugin_data_dir(account_dir, self._plugin_name)
 
-    def background_model(self) -> BackgroundModel | None:
-        """A model for the plugin's own requests, at the creature's provider.
+    def background_model(self, selector: str = "") -> BackgroundModel | None:
+        """A model for the plugin's own requests.
 
-        The provider's small model, else the creature's own with the least
-        reasoning; ``None`` when the creature has no model that can be used.
+        ``selector`` names the one the user chose, and raises when it cannot be
+        used. Without it the provider of the creature gives its small model, else
+        the creature's own with the least reasoning; ``None`` when there is none.
         Each call makes an instance, which the caller closes.
         """
         make = getattr(self._host_agent, "background_model", None)
-        return make() if make is not None else None
+        return make(selector) if make is not None else None
 
     def record_usage(self, role: str, usage: dict[str, int]) -> None:
         """Count tokens of the plugin's own requests in the session under ``role``."""

@@ -213,12 +213,18 @@ class AgentModelMixin:
             },
         )
 
-    def background_model(self) -> BackgroundModel | None:
-        """A new model for work beside this agent, at the same provider.
+    def background_model(self, selector: str = "") -> BackgroundModel | None:
+        """A new model for work beside this agent.
 
-        The provider's small model, else the agent's own with the least
-        reasoning. ``None`` when neither can be built.
+        ``selector`` is the user's choice, and raises when it cannot be built.
+        Without one it is the small model of the agent's provider, else the agent's
+        own with the least reasoning, or ``None`` when neither can be built.
         """
+        if selector:
+            llm = create_llm_from_profile_name(selector)
+            provider = model_identity_for(llm).provider or selector.partition("/")[0]
+            parallel = runs_in_parallel(provider)
+            return BackgroundModel(llm, selector, is_own=False, parallel=parallel)
         own = model_identity_for(self.llm)
         selector = small_preset(own)
         if selector and selector != f"{own.provider}/{own.preset}":

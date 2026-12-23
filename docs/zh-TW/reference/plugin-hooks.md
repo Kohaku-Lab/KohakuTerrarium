@@ -49,7 +49,7 @@ tags:
 | `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。session 沒有儲存時為空。 |
 | `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用，沒有就是設定的名字）、`project_key`、`working_dir`。 |
 | `data_dir()` | 外掛放檔案的資料夾，比 session 活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
-| `background_model()` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
+| `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
 | `record_usage(role, usage)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進 session 總量，不算作生物的上下文。 |
 
 `ConversationRecord` 的欄位：
@@ -61,7 +61,7 @@ tags:
 | `sender` | `user`、`creature` 或另一隻生物的名字。不是誰寫的（例如計時器）則為空。 |
 | `text` | 訊息、工具的主要參數，或記憶條目的新內容。絕不含工具輸出。 |
 | `name` | 工具、記憶條目，或 slip 的 key。 |
-| `source` | 使用者的訊息從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的 session 為 `unknown`。 |
+| `source` | slip 是誰加的：外掛或 KT 某部分的名字。使用者的訊息則是從哪裡來：`chat`、`cli`、`mcp`、`programmatic`，或其他前端給的名字。沒有記錄的 session 為 `unknown`。 |
 | `ok` | 呼叫失敗或被停止時為 `False`。 |
 | `visible` | 生物的上下文裡是否還有它：沒有被壓縮掉，也沒有被清除。 |
 
@@ -69,7 +69,7 @@ session 記錄了全文時，其他生物的訊息就是全文。否則直接訊
 
 同一個專案的所有子資料夾與 Git worktree 的 `project_key` 都相同，可以當資料夾名。
 
-`background_model()` 只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等回合結束。
+把使用者在選項裡選的 `provider/model` 交給 `background_model()`，它就用那一個，不能用時會拋出錯誤。沒有給的時候只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等回合結束。
 
 `examples/plugins/turn_journal.py` 用到全部五項。
 

@@ -576,6 +576,18 @@ class TestBackgroundModel:
             False,
         )
 
+    def test_the_model_the_user_chose_is_taken_or_refused_loudly(self, agent):
+        self._use(agent, "anthropic", "claude-opus-5.6")
+        found = agent.background_model("local/small")
+        assert (found.name, found.is_own, found.parallel) == (
+            "local/small",
+            False,
+            False,
+        )
+        agent.failing.add("openai/none")
+        with pytest.raises(ValueError, match="no key"):
+            agent.background_model("openai/none")
+
     def test_a_model_without_a_preset_is_forked_or_not_lent(self, agent):
         assert agent.background_model() is None
 
