@@ -1,23 +1,12 @@
 """Runs one attempt to connect and prints what it reports."""
 
 import asyncio
-import os
-import sys
-import webbrowser
 from typing import Any
 
 from kohakuterrarium.cli.setup.prompts import Prompts
+from kohakuterrarium.llm.sign_in.browser import has_browser, open_page
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
-
-
-def has_browser() -> bool:
-    """Whether a browser opened from here appears before the user."""
-    if os.environ.get("SSH_CONNECTION") or os.environ.get("SSH_TTY"):
-        return False
-    if sys.platform in ("win32", "darwin"):
-        return True
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
 def run_attempt(
@@ -45,7 +34,7 @@ async def _run(
             case "sign_in":
                 prompts.say(event["text"]["text"])
                 if has_browser():
-                    webbrowser.open(event["url"])
+                    await open_page(event["url"])
                 if event.get("paste"):
                     prompts.say(event["paste_text"]["text"])
                     question = prompts.text("cli.code")
@@ -70,4 +59,4 @@ def print_problem(prompts: Prompts, problem: dict[str, Any]) -> None:
         prompts.say(prompts.text("cli.details", text=problem["detail"]))
 
 
-__all__ = ["has_browser", "print_problem", "run_attempt"]
+__all__ = ["print_problem", "run_attempt"]

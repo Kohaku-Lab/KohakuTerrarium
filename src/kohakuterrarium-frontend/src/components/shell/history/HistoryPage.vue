@@ -123,12 +123,13 @@
 <script setup>
 import { resumeLabel } from "@/utils/resumeProgress"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
 import BuildEmbeddingsModal from "@/components/sessions/modals/BuildEmbeddingsModal.vue"
 import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
 import KeptFromChip from "@/components/shell/history/KeptFromChip.vue"
+import { deleteSession } from "@/components/shell/history/deletion/deleteSession"
 import { groupByProject, historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { editSummary, regenerateSummary, renameSession } from "@/components/shell/history/sessionLabelActions"
 import { useDensity } from "@/composables/useDensity"
@@ -296,18 +297,7 @@ async function resume(r, attachMode = "chat") {
 }
 
 async function remove(r) {
-  try {
-    await ElMessageBox.confirm(t("sessions.deleteConfirm", { name: r.key }), t("common.delete"), { type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel") })
-  } catch {
-    return
-  }
-  try {
-    await sessionAPI.delete(r.key)
-    ElMessage.success(t("sessions.deleted"))
-    await fetchSessions(true)
-  } catch (err) {
-    ElMessage.error(t("sessions.deleteFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
-  }
+  if (await deleteSession(t, r.key)) await fetchSessions(true)
 }
 
 function toggle(key) {

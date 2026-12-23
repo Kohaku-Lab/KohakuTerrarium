@@ -41,7 +41,7 @@ end-to-end（init → drive → 讀回 → resume → 驗證），對映實際
 
 每個都是單一函式，模擬一整個使用者 session（chat → 切模型 →
 toggle plugin → interrupt → resume → branch …）。約 10 個
-journey 覆蓋 `{programmatic, HTTP+WS} × {creature, terrarium,
+journey 覆蓋 `{programmatic, HTTP+WS} × {生物, 生態瓶,
 studio}` 加上多節點。e2e 回答一個問題：*系統從頭到尾能跑嗎？*
 
 ### 層級規則

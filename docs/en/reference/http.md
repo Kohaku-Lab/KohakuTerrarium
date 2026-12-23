@@ -485,8 +485,22 @@ question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 
-Delete a session file. Response: `{"status": "deleted", "name"}`. Accepts
-stem or full filename.
+Delete a session. Accepts stem or full filename. With `?artifacts=true` its
+pictures, videos and other files are deleted too, unless another saved session
+may show them; by default they stay. The copy on the machine that ran the session
+is deleted as well, with its files under the same rule: at once, or when that
+machine is back.
+
+Response: `{"status": "deleted", "name", "files", "artifacts", "node",
+"node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
+`node` names the machine with a copy (empty without one), and `node_waits` says
+that it still has to delete it.
+
+### `GET /api/sessions/{session_name}/deletion`
+
+What deleting a session concerns, for the question before it: `files` and `bytes`
+(its pictures, videos and other files), `shown_elsewhere` (another saved session
+may show them, so they stay), `pearls`, `node` and `node_away`.
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -1047,8 +1061,24 @@ Response: `{"status": "removed", "provider"}`.
 
 #### `POST /api/settings/codex-login`
 
-Run the Codex OAuth flow server-side (server must be local). Response:
+Sign in to Codex on the computer that runs the server and answer once that is
+done; the user sees the page or the code only there. Response:
 `{"status": "ok", "expires_at"}`.
+
+#### `POST /api/settings/codex-login-stream`
+
+Sign in to Codex and show the user what to do, as one JSON object per line.
+
+- Query: `way` = `code` (default) or `browser`; `node` = a worker, which always
+  uses the code. `browser` is for a page on the same computer as the server,
+  because the sign-in page comes back to port 1455 or 1457 there; when both are
+  taken the stream gives a code.
+- Events: `{"event": "browser_url", "url"}` or `{"event": "device_code",
+  "verification_url", "user_code", "expires_in"}`, `{"event": "ping"}` while
+  waiting, and at the end `{"event": "completed", "expires_at"}` or
+  `{"event": "error", "message"}`.
+- Closing the connection ends the sign-in, except on a worker, where the code
+  stays valid until it expires or a new sign-in begins.
 
 #### `GET /api/settings/codex-status`
 

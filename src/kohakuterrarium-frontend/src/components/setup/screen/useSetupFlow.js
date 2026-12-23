@@ -6,14 +6,14 @@
 import { computed, onScopeDispose, ref, watch } from "vue"
 
 import { openFirstSession, openTutorial, errorOf } from "@/components/setup/sessions"
-import { changed, requestFor, sameComputer } from "@/components/setup/screen/requests"
+import { changed, requestFor } from "@/components/setup/screen/requests"
 import { useAttempt } from "@/components/setup/screen/useAttempt"
 import { keepView, setup } from "@/components/setup/state"
 import { useAuditStore } from "@/stores/audit"
 import { useHostsStore } from "@/stores/hosts"
 import { useLocaleStore } from "@/stores/locale"
 import { openSettingsSection } from "@/stores/settingsNav"
-import { hasDesktopHost } from "@/utils/hostBridge"
+import { besideServer } from "@/utils/sameComputer"
 import { setupAPI } from "@/utils/setupApi"
 
 /** `again` begins with the model although one is connected. */
@@ -30,10 +30,8 @@ export function useSetupFlow({ again = false } = {}) {
   let gone = false
   onScopeDispose(() => (gone = true))
 
-  const address = useHostsStore().activeHost?.url || window.location.origin
-  const same = sameComputer(address)
-  // The desktop window runs on the computer it sets up, whatever its address.
-  const remote = computed(() => !same && !(hasDesktopHost() && !useHostsStore().activeHost))
+  const same = besideServer(useHostsStore().activeHost)
+  const remote = computed(() => !same)
 
   async function guarded(name, work) {
     if (busy.value) return

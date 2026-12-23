@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from kohakuterrarium.api.routes.identity import codex as codex_mod
 from kohakuterrarium.api.routes.identity import grok as grok_mod
 from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
@@ -144,9 +143,6 @@ class TestLabRequestTimeoutIsShared:
         assert _frontend_ms("SERVER_BOUND_MARGIN_MS") >= 5000
 
     def test_frontend_outlasts_the_longer_identity_waits(self):
-        assert _frontend_ms("CODEX_LOGIN_TIMEOUT_MS") == (
-            codex_mod.NODE_LOGIN_TIMEOUT_SECONDS * 1000
-        )
         assert _frontend_ms("GROK_USAGE_TIMEOUT_MS") > (
             grok_mod.NODE_USAGE_TIMEOUT_SECONDS * 1000
         )

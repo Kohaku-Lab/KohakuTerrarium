@@ -40,9 +40,13 @@ from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class ClusterMember(BaseModel):
@@ -137,6 +141,33 @@ def with_saved_files(
         member.model_copy(update={"file": names.get(member.sid, member.file)})
         for member in requested
     ]
+
+
+def without_deleted(
+    requested: list[ClusterMember] | None,
+    saved: list[ClusterMember] | None,
+    *,
+    primary_sid: str,
+    find: Callable[[str], Path | None],
+) -> tuple[list[ClusterMember] | None, list[ClusterMember] | None]:
+    """Leave out the members of a saved team whose session was deleted.
+
+    Looks for the files. A team of which only the primary one is left is none.
+    """
+    gone = {
+        one.sid
+        for one in saved or ()
+        if one.sid != primary_sid and find(one.file or one.sid) is None
+    }
+    if not gone:
+        return requested, saved
+    logger.warning("Deleted members of a team are left out", sessions=sorted(gone))
+    left = [
+        [one for one in members or () if one.sid not in gone]
+        for members in (requested, saved)
+    ]
+    requested, saved = (one if len(one) > 1 else None for one in left)
+    return requested, saved
 
 
 def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
@@ -596,6 +627,8 @@ async def resume_cluster(
     try:
         if not primary_cid:
             raise RuntimeError("resumed primary creature is missing from the roster")
+        if getattr(service, "group", None) is not None:
+            await join_channels(service, [one[0] for one in resumed.values()])
         for member in ordered[1:]:
             peer_creature_ids = new_creature_ids_by_member.get(member.sid, [])
             peer_cid = peer_creature_ids[0] if peer_creature_ids else None
@@ -603,7 +636,7 @@ async def resume_cluster(
                 raise RuntimeError(
                     f"resumed member {member.sid!r} is missing from the roster"
                 )
-            # Links that came back with the members need no other channel.
+            # Members that a creator or a shared channel joins need no other one.
             team = session_scope(service, resumed[primary_member.sid][0])
             if resumed[member.sid][0] in team:
                 continue

@@ -47,6 +47,7 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
@@ -645,6 +646,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(persistence_resume.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
+    app.include_router(saved_sessions.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
@@ -872,6 +874,16 @@ class TestWorkerSessionResume:
                 assert workers["w1"][1].get_creature(creature_id).name == "Other"
                 assert lifecycle.get_session(service, graph_id).name == "Other"
                 await lifecycle.stop_session(service, graph_id)
+
+            # Deleted, it leaves nothing on the worker, and the others stay.
+            staged = tmp_path / "config" / "resume"
+            sent = {path.stem for path in staged.glob("*/*.kohakutr")}
+            assert sid in sent and set(saved()) == {*pair, sid}
+            gone = await http.delete(f"/sessions/{sid}?artifacts=true")
+            assert (gone.json()["node"], gone.json()["node_waits"]) == ("w1", False)
+            left = {path.stem for path in staged.glob("*/*.kohakutr")}
+            assert left == sent - {sid}
+            assert set(saved()) == set(pair)
 
     async def test_this_computer_works_beside_its_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
@@ -1381,15 +1393,29 @@ class TestWorkerSessionResume:
 
         # The team works on, and parts like before.
         await again.send_channel_message(graph_id, "team", "after the restart")
+        await again.send_channel_message(graph_id, "team", "and one more")
         there = workers["w3"][1]._environments[stays.session_id].shared_channels
         await wait_until(
-            lambda: [m.content for m in there.get("team").history][-1:]
-            == ["after the restart"],
+            lambda: [m.content for m in there.get("team").history][-2:]
+            == ["after the restart", "and one more"],
             timeout=5,
         )
+        # What this run no longer holds is still read from the sessions, once each.
+        for node, graph in (("w1", graph_id), ("w3", stays.session_id)):
+            live = workers[node][1]._environments[graph].shared_channels.get("team")
+            live.history.clear()
+        page = await again.channel_history_page(graph_id, "team", limit=2)
+        assert [m["content"] for m in page["messages"]] == [
+            "after the restart",
+            "and one more",
+        ]
         for channel, left in (("team", team), ("more", {})):
             await again.disconnect(alpha, bravo, channel=channel)
             assert cluster_groups(again) == left
+        alone = await again.channel_history_page(graph_id, "team", limit=2)
+        assert [m["message_id"] for m in alone["messages"]] == [
+            m["message_id"] for m in page["messages"]
+        ]
 
         await self._messages_outlive_workers(
             cluster, monkeypatch, (alpha, graph_id), (bravo, stays.session_id)

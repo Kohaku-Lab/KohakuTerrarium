@@ -1353,7 +1353,9 @@ class TestLlmIntegration:
             requests,
         )
         async with await Agent.build(
-            AgentConfig(name="notes", system_prompt="Note events.", agent_path=tmp_path),
+            AgentConfig(
+                name="notes", system_prompt="Note events.", agent_path=tmp_path
+            ),
             llm=provider,
             tools=[kt_tool(write)],
         ) as agent:

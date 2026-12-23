@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="$lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>$title · KohakuTerrarium</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#fbfaf8,#221f1d);--card:light-dark(#ffffff,#2a2724);--code:light-dark(#f1ede7,#1a1816);--line:light-dark(#cdc5ba,#4a4540);--text:light-dark(#24211d,#f3efe9);--muted:light-dark(#655e57,#a8a29a);--sage:light-dark(#3a6b48,#a8d5b5);--sage-wash:light-dark(rgba(90,158,111,.16),rgba(90,158,111,.2));--coral:light-dark(#a94646,#eba9a9);--coral-wash:light-dark(rgba(212,107,107,.1),rgba(212,107,107,.15));--amber:light-dark(#7c5300,#f0cf8c);--amber-wash:rgba(212,146,10,.1);--kohaku:light-dark(#c78503,#e0a42a);--terrarium:light-dark(#5a4fcf,#a9a0f2)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--canvas);color:var(--text);font:1rem/1.6 "Inter",$fonts,system-ui,sans-serif;padding:max(1.25rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+header{font-weight:700;letter-spacing:-.02em;color:var(--kohaku)}
+header span{font-weight:300;color:var(--terrarium)}
+main{align-self:center;justify-self:center;width:100%;max-width:27rem;padding-bottom:4rem;text-align:center}
+.jar{display:grid;place-items:center;width:96px;height:96px;margin:0 auto 1.5rem;border:1px solid var(--line);border-top-width:5px;border-radius:12px 12px 26px 26px;background:var(--card)}
+.jar svg{width:44px;height:44px;padding:9px;border-radius:50%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.done svg{color:var(--sage);background:var(--sage-wash)}
+.failed svg{color:var(--coral);background:var(--coral-wash)}
+.stale svg{color:var(--amber);background:var(--amber-wash)}
+h1{margin:0;font-size:1.5rem;line-height:1.3;font-weight:600;text-wrap:balance}
+p{margin:.75rem 0 0;color:var(--muted);text-wrap:pretty}
+p+p:last-child{margin-top:0}
+:lang(ko){word-break:keep-all}
+:lang(ja){word-break:auto-phrase}
+.cause{color:var(--text)}
+code{display:block;margin-top:1rem;padding:.6rem .8rem;border-radius:.5rem;background:var(--code);font:.875rem/1.5 "JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,$fonts,monospace;overflow-wrap:anywhere;text-align:start}
+</style>
+</head>
+<body>
+<header>Kohaku<span>Terrarium</span></header>
+<main class="$state">
+<div class="jar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="$mark"/></svg></div>
+<h1>$title</h1>
+$cause
+<p>$hint</p>
+<p>$close</p>
+</main>
+<script>$script</script>
+</body>
+</html>

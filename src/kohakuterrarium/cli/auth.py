@@ -7,8 +7,11 @@ from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.studio.identity.llm.backends import get_backend
 
 
-def login_cli(provider: str) -> int:
-    """Authenticate with a built-in or custom provider profile."""
+def login_cli(provider: str, device_auth: bool = False) -> int:
+    """Authenticate with a built-in or custom provider profile.
+
+    ``device_auth`` signs in to Codex with a code instead of this computer's browser.
+    """
     backend = get_backend(provider)
     if backend is None:
         print(f"Unknown provider: {provider}")
@@ -17,7 +20,7 @@ def login_cli(provider: str) -> int:
     # Codex uses OAuth only for the default endpoint; a custom base URL selects
     # API-key authentication consistently across bootstrap and UI availability.
     if backend.backend_type == "codex" and not backend.base_url:
-        return _codex_login()
+        return _codex_login("code" if device_auth else "")
     descriptor = package_backend(backend.backend_type)
     if descriptor is not None and descriptor.manages_own_credentials:
         print(

@@ -21,10 +21,11 @@
 
 <script setup>
 import { computed, ref } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage } from "element-plus"
 
 import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
 import InlineName from "@/components/common/InlineName.vue"
+import { deleteSession } from "@/components/shell/history/deletion/deleteSession"
 import { historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { sessionMenuItems } from "@/components/shell/rail/sessionMenu"
 import { contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
@@ -34,7 +35,6 @@ import { useConversationsStore } from "@/stores/conversations"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
-import { sessionAPI } from "@/utils/api"
 import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 
 /**
@@ -94,18 +94,7 @@ async function openMenu(anchor) {
 
 async function remove() {
   const name = props.session.name
-  try {
-    await ElMessageBox.confirm(t("sessions.deleteConfirm", { name }), t("common.delete"), { type: "warning", confirmButtonText: t("common.delete"), cancelButtonText: t("common.cancel") })
-  } catch {
-    return
-  }
-  try {
-    await sessionAPI.delete(name)
-    ElMessage.success(t("sessions.deleted"))
-  } catch (err) {
-    ElMessage.error(t("sessions.deleteFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
-    return
-  }
+  if (!(await deleteSession(t, name))) return
   useSessionDeleteStore().completed = { name }
   emit("deleted", name)
 }

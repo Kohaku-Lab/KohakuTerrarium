@@ -218,7 +218,7 @@ Slash 指令：
 |------|------|
 | `builtin` | 框架工具：設定中宣告的內建工具、trigger 工具、provider 原生工具，或框架自行註冊的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安裝套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模組，或位於該套件資料夾內的模組檔案）。沒有任何已安裝套件認領的 `package` 模組，以其頂層 Python 模組名稱作為標籤。 |
-| `custom:<creature>` | 來自所有已安裝套件之外的模組檔案的 `custom` 工具（例如 creature 自己的 `custom/` 資料夾）。 |
+| `custom:<creature>` | 來自所有已安裝套件之外的模組檔案的 `custom` 工具（例如生物自己的 `custom/` 資料夾）。 |
 | `plugin:<name>` | 外掛 `<name>` 透過 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 註冊的工具，用於轉送到 MCP 伺服器的工具。 |
 | `runtime` | 從 Python 加入的工具：`Agent.build(tools=...)`，或未指定來源的 `agent.add_tool(tool)`。 |

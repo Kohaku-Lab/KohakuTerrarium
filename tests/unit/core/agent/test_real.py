@@ -43,6 +43,7 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.core.termination import TerminationDecision
 from kohakuterrarium.core.turn import TurnCapture
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.store import SessionStore
@@ -434,6 +435,30 @@ class TestTermination:
         agent = make_agent(termination={"max_turns": 5})
         assert agent._termination_checker is not None
         assert agent._termination_checker.config.max_turns == 5
+
+    async def test_a_plugin_stops_a_creature_without_limits_of_its_own(
+        self, make_agent
+    ):
+        class _Stopper(BasePlugin):
+            name = "stopper"
+            said = ""
+
+            def contribute_termination_check(self):
+                return lambda ctx: TerminationDecision(
+                    ctx.last_output == self.said, "enough"
+                )
+
+        agent = make_agent()
+        plugin = _Stopper()
+        plugin.said = "stop here"
+        agent.plugins.register(plugin)
+        await agent.start()
+        try:
+            assert agent._check_termination(["go on"]) is False
+            assert agent._check_termination(["stop here"]) is True
+            assert agent._termination_checker.reason == "enough"
+        finally:
+            await agent.stop()
 
 
 # ── _process_event drops events when stopped ─────────────────────

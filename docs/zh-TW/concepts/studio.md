@@ -57,7 +57,7 @@ Python 門面是 `kohakuterrarium.Studio`。HTTP API、網頁 UI、
 - 套件列表同時在 `kt list` 和網頁路由裡各寫一份；
 - profile / 金鑰 / MCP 的邏輯分散在 `kt config`、`kt model`、
   `kt login` 和 `/api/settings`；
-- 活動 agent 與 terrarium 路由各自重複一套生命週期邏輯；
+- 活動 agent 與生態瓶路由各自重複一套生命週期邏輯；
 - 已儲存工作階段的檢視 / 匯出 / diff / 恢復程式碼跟執行期的
   session 建立分家；
 - WebSocket 的聊天 / log / 檔案 / 終端端點各自有自己的 attach 政策。

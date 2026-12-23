@@ -1,17 +1,17 @@
 ---
-title: 外部 Creature
-summary: 把外部 agent harness 作为 Creature 运行，绑定到包提供的后端，并选择它使用哪些 KT 接口。
+title: 外部生物
+summary: 把外部 agent harness 作为生物运行，绑定到包提供的后端，并选择它使用哪些 KT 接口。
 tags:
   - guides
   - creature
   - packages
 ---
 
-# 外部 Creature
+# 外部生物
 
-外部 Creature 是控制器（推理循环和模型）由外部 agent harness 提供的 Creature：harness 是一个自己运行循环的程序或服务。包通过继承 `kohakuterrarium.external.ExternalCreature` 来实现它。
+外部生物是控制器（推理循环和模型）由外部 agent harness 提供的生物：harness 是一个自己运行循环的程序或服务。包通过继承 `kohakuterrarium.external.ExternalCreature` 来实现它。
 
-`ExternalCreature` 继承 KT 的 Creature 运行时类（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、频道、输出接线和会话都像对待其他 Creature 一样使用它。只有一步不同：普通 Creature 运行 KT 控制器循环的地方，外部 Creature 调用子类的 `run_turn`。
+`ExternalCreature` 继承 KT 的生物运行时类（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、频道、输出接线和会话都像对待其他生物一样使用它。只有一步不同：普通生物运行 KT 控制器循环的地方，外部生物调用子类的 `run_turn`。
 
 **harness 拥有自己的循环。** KT 从不逐步驱动 harness，也从不把 harness 或它的后端当作模型使用。KT 提供给 harness 的一切（工具、子代理、策略、审批、输出）都是 harness 主动调用的服务。
 
@@ -91,23 +91,23 @@ class MyHarnessCreature(ExternalCreature):
 | `thoughts` | `host.emit_thought()` 显示推理内容 | 丢弃推理内容 |
 | `images` | 传入输入图片；`host.emit_image()` 显示图片 | 图片替换为简短说明；输出图片被丢弃 |
 | `compaction` | `emit_activity("compact_start" / "compact_done")` 显示 harness 的压缩 | 不显示 |
-| `history_edit` | 子类覆盖 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成 / 编辑 / 回退 / 从其他分支继续都回答“此 Creature 不支持”；`/branch` 切换还需要覆盖 `select_branch` |
+| `history_edit` | 子类覆盖 `regenerate_last_response`、`edit_and_rerun`、`rewind_to` | 重新生成 / 编辑 / 回退 / 从其他分支继续都回答“此生物不支持”；`/branch` 切换还需要覆盖 `select_branch` |
 
-外部 Creature 始终如此：KT 压缩关闭（`/compact` 回答 "Compaction not configured."），LLM 级插件钩子（`pre_llm_call`、`post_llm_call`）从不触发，因为不会发生 KT 模型调用。
+外部生物始终如此：KT 压缩关闭（`/compact` 回答 "Compaction not configured."），LLM 级插件钩子（`pre_llm_call`、`post_llm_call`）从不触发，因为不会发生 KT 模型调用。
 
 ## Host 服务
 
 `self.host` 是一个 `ExternalHost`。
 
-- **`system_prompt()`**：渲染后的 `system.md`（或用 `update_system_prompt(replace=True)` 设置的提示词）、插件提供时的“Presenting your answer”段、Creature 声明 `tools` 时的群组和 MCP 段，以及所有 `update_system_prompt` 追加内容。从不包含 KT 的工具清单、工具文档、调用语法、输出格式和执行模型段。
-- **`tools()`** 返回 Creature 可见且已开启的工具的 `ExternalTool(name, description, parameters)`（工具开关和插件可见性生效）。**`execute_tool(name, args, call_id)`** 通过 `pre_tool_dispatch`、执行器及其 `pre/post_tool_execute` 链（sandbox、permgate、repeat guard、budget 等）运行真正的 KT 工具，像模型工具调用一样记录，并返回 `ExternalToolResult(text, images, is_error, job_id, metadata)`。调用总是运行完成后才返回；中断会取消它们。
+- **`system_prompt()`**：渲染后的 `system.md`（或用 `update_system_prompt(replace=True)` 设置的提示词）、插件提供时的“Presenting your answer”段、生物声明 `tools` 时的群组和 MCP 段，以及所有 `update_system_prompt` 追加内容。从不包含 KT 的工具清单、工具文档、调用语法、输出格式和执行模型段。
+- **`tools()`** 返回生物可见且已开启的工具的 `ExternalTool(name, description, parameters)`（工具开关和插件可见性生效）。**`execute_tool(name, args, call_id)`** 通过 `pre_tool_dispatch`、执行器及其 `pre/post_tool_execute` 链（sandbox、permgate、repeat guard、budget 等）运行真正的 KT 工具，像模型工具调用一样记录，并返回 `ExternalToolResult(text, images, is_error, job_id, metadata)`。调用总是运行完成后才返回；中断会取消它们。
 - **`subagents()`** / **`run_subagent(name, task, call_id)`** 运行普通的 KT 子代理。子代理需要自己的模型：继承父模型的子代理会以明确的错误失败，上下文分叉类子代理不会提供。
 - **`pre_tool_hook(name, args)`** 为 harness 内置工具运行 `pre_tool_execute` 插件链但不执行任何东西，返回 `HookDecision`（`allow`、带新 `args` 的 `modify`、或带 `message` 的 `deny`）。请按相近的 KT 工具命名内置工具（`bash`、`read`、`write` 等），以便感知路径和命令的插件应用其规则。
 - **`request_approval(title, details, options, *, default=None, timeout_s=None)`** 显示与 permgate 相同的确认对话框，返回所选选项 id（无人回答时返回默认值）。
 - **输出接收器**：`emit_text`、`emit_thought`、`emit_activity(kind, payload)`（`tool_start` / `tool_update` / `tool_done` / `tool_error`，payload 含 `id`、`name`、`args`、`output`、`error`）、`emit_usage`、`emit_image` 和 `end_turn(reason, error=None)`。未声明接口的接收器会丢弃输入；`end_turn` 之后的输出被丢弃。
-- **`session_store`**：Creature 的会话存储，或 `None`。
+- **`session_store`**：生物的会话存储，或 `None`。
 
-## 将后端绑定到 Creature 类
+## 将后端绑定到生物类
 
 包的 `llm_backends:` 条目新增 `creature_class`：
 
@@ -124,13 +124,13 @@ llm_presets:
   - {name: deep, provider: my-harness, model: deep-model}
 ```
 
-- 选择绑定后端的模型（`llm=`、`llm_profile:`、默认模型、recipe、恢复的会话）时，构建的是绑定的类而不是普通 Creature。所有构建路径都经过 `Agent(...)`，由它做出选择。
-- 外部 Creature 的 `agent.llm` 是一个身份句柄（模型名、标识符、上下文大小），供状态显示使用。任何把它当作模型使用的尝试都会抛出 `ExternalBackendBindingError`。存在时，provider `class` 用于模型列表（`model_discovery`）和 `kt doctor`；KT 从不把它构建为模型。
-- KT 在其他地方都拒绝把绑定后端当作模型：普通 Creature 的模型、压缩或摘要模型、子代理模型、`validate.ping`。`validate.llm` / `kt doctor` 改为检查 Creature 类能否导入。
+- 选择绑定后端的模型（`llm=`、`llm_profile:`、默认模型、recipe、恢复的会话）时，构建的是绑定的类而不是普通生物。所有构建路径都经过 `Agent(...)`，由它做出选择。
+- 外部生物的 `agent.llm` 是一个身份句柄（模型名、标识符、上下文大小），供状态显示使用。任何把它当作模型使用的尝试都会抛出 `ExternalBackendBindingError`。存在时，provider `class` 用于模型列表（`model_discovery`）和 `kt doctor`；KT 从不把它构建为模型。
+- KT 在其他地方都拒绝把绑定后端当作模型：普通生物的模型、压缩或摘要模型、子代理模型、`validate.ping`。`validate.llm` / `kt doctor` 改为检查生物类能否导入。
 
 ### 模型选择标志
 
-已绑定条目可以设置两个可选布尔值，限制 Creature 可以选择的模型。两者默认都是 `false`，且都需要 `creature_class`：
+已绑定条目可以设置两个可选布尔值，限制生物可以选择的模型。两者默认都是 `false`，且都需要 `creature_class`：
 
 ```yaml
 llm_backends:
@@ -142,12 +142,12 @@ llm_backends:
 
 | 标志 | 效果 | 拒绝信息 |
 | --- | --- | --- |
-| `exclusive_models` | 只有该条目 `creature_class` 的 Creature 可以选择此后端的模型。 | `Models of backend 'X' can only be used by <class> creatures` |
-| `locked_creature` | 该条目 `creature_class` 的 Creature 只能选择此后端的模型。 | `This creature ('name') can only use models of backend 'X'` |
+| `exclusive_models` | 只有该条目 `creature_class` 的生物可以选择此后端的模型。 | `Models of backend 'X' can only be used by <class> creatures` |
+| `locked_creature` | 该条目 `creature_class` 的生物只能选择此后端的模型。 | `This creature ('name') can only use models of backend 'X'` |
 
 - 每次切换模型都会检查标志：`agent.switch_model()`、CLI 与 TUI 中的 `/model`、Studio，以及 HTTP 切换路由（返回 `400`）。拒绝时抛出 `ModelSelectionRestrictedError`（一种 `ValueError`），当前模型保持不变。
-- 选择器使用同一规则。模型列表（`/api/settings/models`、`/api/configs/models`、profiles、后端记录与类型、发现结果行）带有 `exclusive_to`：`creature_class` 的 id，或 `null`。Creature 状态带有 `creature_class`（后端绑定了该 Creature 的类时为其 id）和 `locked_backend`（后端名称，或 `null`）。Web 模型切换器隐藏 `exclusive_to` 与当前 Creature 类不同的后端；设置了 `locked_backend` 时只显示该后端。`/model` 与 TUI 选择器只列出可选择的模型。
-- 两个标志都关闭时，KT 不添加任何选择规则。普通 Creature 选择已绑定后端的模型时仍会进入 provider 构建流程，该流程拒绝已绑定的后端（`ExternalBackendBindingError`）。声明了 `model` 的外部 Creature 会在下一回合之前通过 `set_model()` 收到每次选择（包括其他后端的模型），并可以在其中拒绝；失败时恢复旧模型。未声明 `model` 时，所有切换都会以 `ExternalCreatureUnsupportedError` 拒绝。
+- 选择器使用同一规则。模型列表（`/api/settings/models`、`/api/configs/models`、profiles、后端记录与类型、发现结果行）带有 `exclusive_to`：`creature_class` 的 id，或 `null`。生物状态带有 `creature_class`（后端绑定了该生物的类时为其 id）和 `locked_backend`（后端名称，或 `null`）。Web 模型切换器隐藏 `exclusive_to` 与当前生物类不同的后端；设置了 `locked_backend` 时只显示该后端。`/model` 与 TUI 选择器只列出可选择的模型。
+- 两个标志都关闭时，KT 不添加任何选择规则。普通生物选择已绑定后端的模型时仍会进入 provider 构建流程，该流程拒绝已绑定的后端（`ExternalBackendBindingError`）。声明了 `model` 的外部生物会在下一回合之前通过 `set_model()` 收到每次选择（包括其他后端的模型），并可以在其中拒绝；失败时恢复旧模型。未声明 `model` 时，所有切换都会以 `ExternalCreatureUnsupportedError` 拒绝。
 
 ## 测试包
 

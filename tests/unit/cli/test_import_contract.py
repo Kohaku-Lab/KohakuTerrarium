@@ -129,7 +129,8 @@ def test_a_terminal_surface_opens_without_the_http_client_and_pydantic():
         "print(json.dumps(sorted(sys.modules)))"
     )
     assert "kohakuterrarium.core.agent" in loaded
-    for name in ("httpx", "openai", "pydantic", "ruamel.yaml"):
+    sign_in = "kohakuterrarium.llm.sign_in.callback"
+    for name in ("httpx", "openai", "pydantic", "ruamel.yaml", sign_in):
         assert name not in loaded, name
 
 

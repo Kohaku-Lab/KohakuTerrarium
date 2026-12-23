@@ -11,18 +11,18 @@ tags:
 
 **问题** ： 你需要一种不属于任何单一模块的行为，例如为每次 LLM 调用注入上下文，或者在全局范围拦截某类工具调用模式。这时，新工具不是合适的形态，新 output 模块也不是；插件才是。
 
-**完成状态** ： 你会通过 `config.yaml` 在一个 Creature 中接入两个可运行的插件：
+**完成状态** ： 你会通过 `config.yaml` 在一只生物中接入两个可运行的插件：
 
 1. 一个 **上下文注入器**，把当前 UTC 时间作为简短的 system message 加入每次 LLM 调用。
 2. 一个 **工具守卫**，拦截任何包含 `rm -rf` 的 `bash` 调用，并返回一条模型可读的说明性错误。
 
-**前置条件** ： [第一个 Creature](first-creature.md)，最好也看过 [第一个自定义工具](first-custom-tool.md)。你应该已经熟悉如何编辑 Creature 的 `config.yaml`，以及如何把 Python 文件放在它旁边。
+**前置条件** ： [第一只生物](first-creature.md)，最好也看过 [第一个自定义工具](first-custom-tool.md)。你应该已经熟悉如何编辑生物的 `config.yaml`，以及如何把 Python 文件放在它旁边。
 
 插件修改的是 **模块之间的连接**，不是模块本身。关于这条边界为什么存在，请参阅 [插件概念](../concepts/modules/plugin.md)。
 
 ## 第 1 步：选择目录
 
-沿用你已有的 Creature，或者新建一个：
+沿用你已有的生物，或者新建一个：
 
 ```text
 creatures/tutorial-creature/
@@ -36,7 +36,7 @@ creatures/tutorial-creature/
 mkdir -p creatures/tutorial-creature/plugins
 ```
 
-下面这两个插件都是生命周期插件，它们会继承 `kohakuterrarium.modules.plugin.base` 中的 `BasePlugin`。也只有这种类，才能通过 Creature 配置中的 `plugins:` 区段接入。
+下面这两个插件都是生命周期插件，它们会继承 `kohakuterrarium.modules.plugin.base` 中的 `BasePlugin`。也只有这种类，才能通过生物配置中的 `plugins:` 区段接入。
 
 > 注意：同一个类也可以通过覆写 `get_prompt_content(context)`，在构建时为 system prompt 贡献片段。
 > 它们属于更底层的原语，不能直接通过配置接线。如果你的需求是“为每次调用都补充一点内容”，那么像下面这样使用 `pre_llm_call` 生命周期插件，通常是更合适的入口。
@@ -133,7 +133,7 @@ class BashGuardPlugin(BasePlugin):
 - 抛出 `PluginBlockError(message)` 可以中止本次调用。这段 message 会成为 LLM 能看到的工具结果，因此内容必须足够明确，让模型知道该换用其他方式。
 - 返回 `None` 表示不做修改并允许调用。如果返回修改后的 dict，则可以在执行前重写 `args`，例如强制增加更安全的标志。
 
-## 第 4 步：把两者接入 Creature 配置
+## 第 4 步：把两者接入生物配置
 
 `creatures/tutorial-creature/config.yaml`：
 
@@ -178,7 +178,7 @@ kt run creatures/tutorial-creature --mode cli
 > what time is it right now, in UTC, to the nearest minute?
 ```
 
-即使它本身没有时钟，这个 Creature 也应该能回答接近 **当前时间** 的结果。（如果你的日志级别是 `DEBUG`，还能直接看到被注入的 system message。）
+即使它本身没有时钟，这只生物也应该能回答接近 **当前时间** 的结果。（如果你的日志级别是 `DEBUG`，还能直接看到被注入的 system message。）
 
 ### 确认守卫
 

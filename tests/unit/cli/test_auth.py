@@ -2,6 +2,8 @@
 
 from kohakuterrarium.cli import auth as auth_mod
 from kohakuterrarium.cli.auth import login_cli
+from kohakuterrarium.cli.commands import COMMANDS, build_parser
+from kohakuterrarium.cli.config.config import config_cli
 
 from tests.unit._fakes.package_backend import (
     echo_backend,
@@ -34,6 +36,16 @@ class TestPackageBackendLogin:
         )
         assert login_cli("echo") == 0
         assert calls == ["echo"]
+
+    def test_codex_signs_in_with_a_code_on_request(self, kt_home, monkeypatch):
+        ways = []
+        monkeypatch.setattr(auth_mod, "_codex_login", lambda way: ways.append(way) or 0)
+        for line in (["login", "codex"], ["login", "codex", "--device-auth"]):
+            args = build_parser().parse_args(line)
+            assert COMMANDS["login"](args) == 0
+        args = build_parser().parse_args(["config", *line])
+        assert config_cli(args) == 0
+        assert ways == ["", "code", "code"]
 
     def test_unknown_provider(self, kt_home, capsys):
         assert login_cli("ghost") == 1

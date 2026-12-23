@@ -1,6 +1,6 @@
 ---
-title: 编写 Creature
-summary: 提示词设计、工具与子代理选择、LLM 配置选用，以及把Creature发布为可复用包。
+title: 编写生物
+summary: 提示词设计、工具与子代理选择、LLM 配置选用，以及把生物发布为可复用包。
 tags:
  - guides
  - creature
@@ -11,13 +11,13 @@ tags:
 
 给想要编写、自定义或封装独立 agent 的读者。
 
- **Creature** 是一个自包含的 agent：拥有自己的控制器、工具、子代理、触发器、提示词与 I/O。一只 Creature 可以独立执行（`kt run path/to/creature`）、继承自另一只 Creature，或封装在包中发布。它永远不会知道自己是否身处某个 Terrarium 中。
+ **生物** 是一个自包含的 agent：拥有自己的控制器、工具、子代理、触发器、提示词与 I/O。一只生物可以独立执行（`kt run path/to/creature`）、继承自另一只生物，或封装在包中发布。它永远不会知道自己是否身处某个生态瓶中。
 
 概念预习：[什么是 agent](../concepts/foundations/what-is-an-agent.md)、[组合 agent](../concepts/foundations/composing-an-agent.md)、[模块索引](../concepts/modules/README.md)。
 
 ## 结构
 
-一只 Creature存在于一个目录中：
+一只生物存在于一个目录中：
 
 ```
 creatures/my-agent/
@@ -49,7 +49,7 @@ tools:
 
 ## 继承
 
-可将既有Creature作为基底重用：
+可将既有生物作为基底重用：
 
 ```yaml
 name: my-swe
@@ -67,7 +67,7 @@ tools:
 
 - **纯量**：子层覆盖父层。
 - **字典** （`controller`、`input`、`output`、`history`、`compact`……）：浅层合并。
-- **以识别键为准的列表 ** （`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名称冲突， ** 子层胜出**，并原地取代基底项目。没有 `name` 的项目则直接串接。
+- **以识别键为准的列表** （`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名称冲突， **子层胜出**，并原地取代基底项目。没有 `name` 的项目则直接串接。
 - **提示词文件**：`system_prompt_file` 会沿著继承链串接；行内 `system_prompt` 最后附加。
 - `base_config` 可解析 `@pkg/...`、`creatures/<name>`（往上寻找专案根目录），或相对路径。
 
@@ -87,7 +87,7 @@ system_prompt_file: prompts/brand_new.md
 
 ### 何时使用 `prompt_mode: replace`
 
-这对 **Terrarium 中的 Creature** 特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
+这对 **生态瓶中的生物** 特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
 
 ```yaml
 # Terrarium 中的 Creature，把 OOTB Creature重新用途化为团队专家
@@ -218,7 +218,7 @@ subagents:
     can_modify: true
 ```
 
-可安装型 trigger 是逐Creature opt-in 的：没有任何 `type: trigger` 项目的Creature，无法在执行期安装 trigger。每个通用 `BaseTrigger` 子类别都会宣告自己的 `setup_tool_name`（例如 `add_timer`）、`setup_description` 与 `setup_param_schema`。若要自己编写，请见[自定义模块指南的 Triggers 一节](custom-modules.md)。
+可安装型 trigger 是逐生物 opt-in 的：没有任何 `type: trigger` 项目的生物，无法在执行期安装 trigger。每个通用 `BaseTrigger` 子类别都会宣告自己的 `setup_tool_name`（例如 `add_timer`）、`setup_description` 与 `setup_param_schema`。若要自己编写，请见[自定义模块指南的 Triggers 一节](custom-modules.md)。
 
 完整的工具与子代理目录请见 [reference/builtins 参考](../reference/builtins.md)；编写自定义内容请见[自定义模块指南](custom-modules.md)。
 
@@ -243,7 +243,7 @@ triggers:
 
 ## 启动触发器
 
-会在Creature启动时触发一次：
+会在生物启动时触发一次：
 
 ```yaml
 startup_trigger:
@@ -264,13 +264,13 @@ termination:
 
 ## Session key
 
-多只Creature可通过设置 `session_key` 共享同一个 `Session`（记忆 + channels）：
+多只生物可通过设置 `session_key` 共享同一个 `Session`（记忆 + channels）：
 
 ```yaml
 session_key: shared_workspace
 ```
 
-默认值是Creature的 `name`。在Terrarium 中，每只 Creature都有自己的私有 `Session` 与共享 `Environment`；见 [概念 / 会话与环境](../concepts/modules/session-and-environment.md)。
+默认值是生物的 `name`。在生态瓶中，每只生物都有自己的私有 `Session` 与共享 `Environment`；见 [概念 / 会话与环境](../concepts/modules/session-and-environment.md)。
 
 ## 框架指令
 

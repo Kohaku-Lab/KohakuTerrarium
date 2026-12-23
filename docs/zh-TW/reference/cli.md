@@ -53,9 +53,9 @@ Positional：
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非牠自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行。`plain` 尚未提供，行為同不給旗標，並印出警告。 |
 | `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
-| `--task` | str |（無）| 讓一個 creature 處理這段輸入，工作完成後結束。見下文。 |
+| `--task` | str |（無）| 讓一隻生物處理這段輸入，工作完成後結束。見下文。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
-| `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在 creature 設定裡寫 `background_jobs: false`。 |
+| `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在生物設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
 | `--task-background-wait` | 秒 | (無) | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束。 |
 
@@ -73,22 +73,22 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
+- 生物把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
   行程繼續等待：工作的結果會開啟新的回合，沒有這類工作後行程才結束。只剩背景
   工作在執行時，stderr 會列出它們的名字，之後每小時再列一次；自己不會結束的工作（例如開發伺服器）
   會讓行程一直等到你停下它，或給定的 `--task-background-wait` 到期。
-- stdout 只輸出最後一段有內容的回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
+- stdout 只輸出最後一段有內容的回覆。日誌、錯誤與工作階段提示輸出到 stderr。生物設定的輸入與
   預設輸出不會掛載。
-- 結束碼：`0` 執行完成；`1` 執行失敗（或 creature 無法啟動，包括模型沒有憑證）；
+- 結束碼：`0` 執行完成；`1` 執行失敗（或生物無法啟動，包括模型沒有憑證）；
   `124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；
   `2` 參數不可用。
-- 只執行單一 creature：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
+- 只執行單一生物：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
 - 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
   隨行程一起停止。
 
 ### `kt resume`
 
-恢復之前的工作階段。類型 (agent 或 terrarium) 從工作階段檔自動偵測。
+恢復之前的工作階段。類型 (agent 或生態瓶) 從工作階段檔自動偵測。
 
 ```
 kt resume [session] [flags]
@@ -139,7 +139,7 @@ kt info <agent_path>
 
 ### `kt ui`、`kt cli`、`kt tui`
 
-在終端機前端 ktui 裡與代理工作。與 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次記住的版面開啟，`kt cli` 為行內或混合，`kt tui` 為全螢幕。見[終端機指令](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)（英文）。
+在終端機前端 ktui 裡與代理工作。與 `kt-ui`、`kt-cli`、`kt-tui` 指令相同：`kt ui` 用上次記住的版面開啟，`kt cli` 為行內或混合，`kt tui` 為全螢幕。見[終端機指令](../guides/terminal-commands.md)。
 
 ```
 kt ui [creature or recipe] [flags]
@@ -194,7 +194,7 @@ kt setup --check [--json]
 - `--url`：相容 OpenAI 的伺服器位址。
 - `--model`：要用的模型。伺服器有好幾個模型時必填。
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
-- `--approvals`：`ask` 或 `free`，creature 改東西之前是否先詢問；見[改東西前先詢問](../guides/configuration.md#改東西前先詢問)。
+- `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/configuration.md#改東西前先詢問)。
 - `--tutorial`：在練習資料夾（設定資料夾裡的 `practice`）上五堂短課：生物、改東西前的詢問、頻道、背景工作，以及關掉再回來的工作階段。沒有模型時是示範，回答事先寫好，工具、檔案和詢問都是真的。
 - `--check`：只說明是否已接上模型。已接上時結束代碼為 `0`。
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
@@ -464,7 +464,7 @@ kt config key delete <provider>
 
 ### `kt config login`
 
-`kt login` 的別名。見 [Auth](#auth)。
+`kt login` 的別名，包括 `--device-auth`。見 [Auth](#auth)。
 
 ### `kt config mcp`
 
@@ -512,10 +512,10 @@ kt config drive {show | registrations | set <field> <value> | apply}
 對某個 provider 做驗證。
 
 ```
-kt login <provider>
+kt login <provider> [--device-auth]
 ```
 
-- 沒有 `base_url` 的 `codex` backend：OAuth device-code 流程。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
+- 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
 - API-key backend：遮罩提示輸入，存到 `~/.kohakuterrarium/api_keys.yaml`。
 
 ---
@@ -829,7 +829,7 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳戶預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
 | `kt admin users trust <username>` | 這個帳戶什麼都能用。 |
-| `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的 creature 會停止。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的生物會停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API token。`--yes` 略過確認。 |
 | `kt admin invitations list` | 未使用的邀請。 |
