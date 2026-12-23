@@ -39,6 +39,7 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
 )
 from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -169,7 +170,7 @@ def _digest(value: Any) -> str:
     return hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=16).hexdigest()
 
 
-async def _fingerprint(caller: Caller, name: str) -> str:
+async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
     """A short stand-in for what the kind's route answers now, refusals included.
 
     A list that cannot be read never equals its last reading, so the page goes
@@ -177,7 +178,9 @@ async def _fingerprint(caller: Caller, name: str) -> str:
     """
     kind, session_id = _split(name)
     try:
-        return await run_in_io_executor(_digest, await kind.read(caller, session_id))
+        with one_look(look):
+            content = await kind.read(caller, session_id)
+        return await run_in_io_executor(_digest, content)
     except HTTPException as exc:
         return f"status:{exc.status_code}"
     except Exception as exc:
@@ -212,10 +215,12 @@ class Watch:
         self._read(name for name in self._names if not count % _split(name)[0].beats)
 
     def _read(self, names: Iterable[str]) -> None:
+        # The readings of one beat share one look at the settings files.
+        look = Look()
         for name in names:
             if name not in self._reading:
                 self._reading[name] = asyncio.create_task(
-                    _fingerprint(self._caller, name)
+                    _fingerprint(self._caller, name, look)
                 )
 
     async def settle(self) -> tuple[bool, list[str]]:

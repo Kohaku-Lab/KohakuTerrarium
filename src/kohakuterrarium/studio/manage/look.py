@@ -1,14 +1,18 @@
 """``kt_look``: what is going on in KT, in as few words as possible."""
 
 import asyncio
+from collections.abc import Iterable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.channel import plain_text, short_id
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, startables
+from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.targets import (
     find_running,
     members,
@@ -38,6 +42,8 @@ async def look(
     at = str(args.get("at") or "").strip()
     search = str(args.get("search") or "").strip()
     last = max(1, min(int(args.get("last") or 3), 20))
+    if (place := place_of(at)) is not None:
+        return Outcome(await know(service, reach, *place, search))
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None))
     match at:
@@ -51,10 +57,11 @@ async def look(
             return Outcome(await asyncio.to_thread(_catalog))
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
-        case "machines":
-            return Outcome("Only this computer.")
     session, rest = split_address(at)
     session_id = find_running(service, session)
+    if rest.startswith("#"):
+        count = max(1, min(int(args.get("last") or 10), 20))
+        return Outcome(await _channel(service, reach, session, rest[1:], count))
     if session_id is not None:
         return Outcome(_session(service, session_id, rest, last))
     path = await saved_file(reach.session_dir, session)
@@ -154,6 +161,54 @@ def _session(service: Any, session_id: str, rest: str, last: int) -> str:
         lines.append(f"\n{creature.name}: {creature_state(creature)}")
         lines += _exchange_lines(live_exchanges(creature, last))
     return "\n".join(lines)
+
+
+async def _channel(
+    service: Any, reach: Reach, session: str, name: str, last: int
+) -> str:
+    """What was said in a channel, each message with the id an answer names."""
+    session_id = find_running(service, session)
+    if session_id is not None:
+        there = as_engine(service).get_graph(session_id).channels
+        if name not in there:
+            raise _no_channel(name, there)
+        rows = await service.channel_history(
+            session_id, name, limit=last, recorded=True
+        )
+    else:
+        path = await saved_file(reach.session_dir, session)
+        if path is None:
+            raise NotFoundError(f"No session is called {session!r}")
+        rows = await asyncio.to_thread(_saved_channel, path, name, last)
+    return "\n".join(map(_channel_line, rows)) or f"Nothing was said in #{name} yet."
+
+
+def _saved_channel(path: Path, name: str, last: int) -> list[dict[str, Any]]:
+    store = SessionStore.open_readonly(path)
+    try:
+        rows = store.read_channel_messages(name, last)[0]
+        if not rows:
+            known = store.channel_ends()
+            if name not in known:
+                raise _no_channel(name, (c for c in known if not c.startswith("@")))
+        return rows
+    finally:
+        store.close(update_status=False)
+
+
+def _no_channel(name: str, there: Iterable[str]) -> NotFoundError:
+    names = ", ".join(f"#{one}" for one in sorted(there)) or "none"
+    return NotFoundError(f"There is no channel #{name}; there are: {names}")
+
+
+def _channel_line(row: dict[str, Any]) -> str:
+    when = datetime.fromtimestamp(float(row.get("ts") or 0)).strftime("%Y-%m-%d %H:%M")
+    head = (
+        f"[{when}] {row.get('sender') or ''} #{short_id(row.get('message_id') or '')}"
+    )
+    if quote := row.get("quote"):
+        head += f' (answers {quote["sender"]}: "{cut(quote["text"], 60)}")'
+    return f"{head}: {cut(plain_text(row.get('content')), EXCHANGE)}"
 
 
 def _file(path: Path, rest: str, last: int) -> str:

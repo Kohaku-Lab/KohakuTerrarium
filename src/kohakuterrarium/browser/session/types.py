@@ -1,12 +1,14 @@
 """Shared values of the ``BrowserSession`` parts: states, limits, the result type."""
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.browser.profiles import ProfileClaim
-from kohakuterrarium.browser.proxy import FilteringProxy
-from kohakuterrarium.browser.protocol import BrowserDriver, LaunchedProcesses
-from kohakuterrarium.browser.tabs import Tab
+if TYPE_CHECKING:
+    from kohakuterrarium.browser.profiles import ProfileClaim
+    from kohakuterrarium.browser.protocol import BrowserDriver, LaunchedProcesses
+    from kohakuterrarium.browser.proxy import FilteringProxy
+    from kohakuterrarium.browser.tabs import Tab
+
 
 NEW, LAUNCHING, READY, CLOSED = "new", "launching", "ready", "closed"
 CALL_MARGIN_S = 0.5
@@ -17,7 +19,7 @@ COMPACT_MAX_CHARS = 4000
 PAGE_TEXT_MAX_CHARS = 8000
 FULL_PAGE_MAX_HEIGHT = 8000
 EVAL_MAX_CHARS = 10000
-DETAIL_MAX_CHARS = 200
+DETAIL_MAX_CHARS = 600
 DOWNLOAD_WAIT_S = 2.0
 WINDOW_WAIT_S = 10.0
 JPEG_QUALITIES = (75, 50, 30)
@@ -53,13 +55,13 @@ class Stack:
     the launch may have started, known before the launch returns.
     """
 
-    proxy: FilteringProxy
+    proxy: "FilteringProxy"
     generation: int
-    browser: BrowserDriver | None = None
-    started: LaunchedProcesses | None = None
+    browser: "BrowserDriver | None" = None
+    started: "LaunchedProcesses | None" = None
     torn_down: bool = False
     bundled_only: bool = False
-    claim: ProfileClaim | None = None
+    claim: "ProfileClaim | None" = None
 
 
 @dataclass(eq=False)
@@ -71,7 +73,7 @@ class Op:
     it began; a ``quiet`` operation leaves the lost-state notice to the next.
     """
 
-    tab: Tab | None = None
+    tab: "Tab | None" = None
     notes: list[str] = field(default_factory=list)
     stack: Stack | None = None
     launched: bool = False

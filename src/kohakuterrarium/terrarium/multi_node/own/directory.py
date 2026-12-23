@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
-from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.terrarium.graph.topology import GraphTopology, note_ended
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.wire import (
     unpack_creature_info,
@@ -38,6 +38,8 @@ class OwnDirectory:
     about: Mapping[str, Any] = field(default_factory=dict)
     # The node has ended until somebody needs it, and brings all of this back then.
     asleep: bool = False
+    # A graph that ended -> the one its creatures were in after that.
+    went_on: dict[str, str] = field(default_factory=dict)
     # Called after a report, with the ids of the graphs that changed or went.
     on_change: list[Callable[[set[str]], None]] = field(default_factory=list)
     # Called when the node has told everything it runs, after each of its starts.
@@ -48,6 +50,7 @@ class OwnDirectory:
         packed: dict[str, Any] = report["graphs"]
         self.about = report["about"]
         changed = set(packed)
+        before = {one.creature_id: one.graph_id for one in self.creatures()}
         if report.get("full"):
             changed |= set(self.graphs)
             self.graphs = {}
@@ -61,6 +64,8 @@ class OwnDirectory:
                 {info.creature_id: info for info in infos},
                 one["facts"],
             )
+        now = {one.creature_id: one.graph_id for one in self.creatures()}
+        note_ended(self.went_on, before, now)
         tells: list[Callable[[], None]] = [partial(t, changed) for t in self.on_change]
         if report.get("full"):
             tells += self.on_start

@@ -10,8 +10,12 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
-from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
+
+search_session_history = deferred(
+    "kohakuterrarium.studio.sessions.search.search:search_session_history"
+)
 
 router = APIRouter()
 

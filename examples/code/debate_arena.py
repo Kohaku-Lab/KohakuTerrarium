@@ -127,11 +127,6 @@ async def run_debate(topic: str, max_rounds: int = 4) -> None:
             if round_num >= max_rounds:
                 break
 
-            # This constructor call is a no-op; the active iterator already advances.
-            debate_round.iterate(
-                prompt
-            )  # Persistent debaters retain context independently.
-
         print(f'\n{"=" * 60}')
         print("FINAL SCORES")
         print(f"  Proposer: {scores['PROPOSER']} rounds")

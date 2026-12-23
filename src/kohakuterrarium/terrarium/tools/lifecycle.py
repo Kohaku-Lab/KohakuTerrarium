@@ -6,6 +6,7 @@ import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
+from kohakuterrarium.terrarium.tools.across import later_text
 from kohakuterrarium.terrarium.tools.base import MemberTool
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
@@ -65,11 +66,10 @@ class GroupRemoveNodeTool(MemberTool):
             return err(refusal)
         heir = creatures.get(graph.parent_links.get(cid, ""))
         handed = [] if subtree else children_of(graph, cid)
-        away = gctx.changes.out_of_reach(map(creatures.get, going))
-        if away:
-            return err(away)
-        await gctx.changes.remove(cid, subtree=subtree)
+        done = await gctx.changes.remove(cid, subtree=subtree)
         result: dict[str, Any] = {"removed": going if subtree else cid}
+        if later := later_text(done.get("waiting", ())):
+            result["later"] = later
         if handed:
             result["handed_over"] = handed
             result["to"] = heir.name if heir is not None else None
@@ -126,5 +126,8 @@ class GroupControlNodeTool(MemberTool):
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]
     ) -> ToolResult:
+        away = gctx.changes.out_of_reach([target])
+        if away:
+            return err(away)
         done = await gctx.changes.control(target.creature_id, self.verb_of(args))
         return ok(done)

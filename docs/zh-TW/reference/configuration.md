@@ -270,7 +270,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 
 | 欄位 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `type` | str | `"stdout"` | `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`、`custom`、`package`。 |
+| `type` | str | `"stdout"` | `stdout`、`stdout_prefixed`、`console_tts`、`dummy_tts`、`tui`、`none`、`custom`、`package`。`none` 不印出任何東西：生物的提問在伺服器（`kt serve`、應用程式）裡會等你回答，在 `kt run` 則不等回答就繼續。 |
 | `module` | str |（無）| `custom`/`package` 輸出模組用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
 | `options` | dict | `{}` | 模組專屬選項。 |
@@ -867,6 +867,7 @@ backends:
     backend_type: openai | anthropic | codex  # transport 實作
     base_url: str
     api_key_env: str
+    subscription: true | false          # 由固定方案支付 token 時設定
 
 presets:
   <preset-name>:

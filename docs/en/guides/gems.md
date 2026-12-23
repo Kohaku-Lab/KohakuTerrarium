@@ -72,7 +72,7 @@ lets it sleep until the next morning.
 ## What it can do
 
 A Gem has five tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer), `kt_start` (start or continue a session), `kt_send` (write
+waits for an answer, the documentation, the settings, and the tokens used), `kt_start` (start or continue a session), `kt_send` (write
 to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
 creatures, channels and wires), and `kt_work` (its list and its next time).
 Besides them it has the tools of the creature it is made from.
@@ -85,6 +85,16 @@ sees nor answers them.
 
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
 in its prompt, not a lock.
+
+## Ask it about KT
+
+"How do I add a model?", "Why does everything ask me first?", "Use this from my
+phone": a Gem looks it up in the documentation of your version, sees what is set
+at the moment, and answers with both. Where you set something, it gives a link that
+opens the settings at that very place; in ktui and in chat apps it names the place.
+Keys, tokens and passwords it only knows as set or not set.
+
+An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 
 ## How it tells you
 

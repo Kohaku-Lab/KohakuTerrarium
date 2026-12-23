@@ -245,7 +245,7 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 生成的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
 圖上，其他特權節點除外。完整規則見
 [特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他機器上的成員
-也適用；離線的機器不會被變更。
+也適用。機器離線時，仍可移除它的成員和頻道，等它回來就會執行；其他變更不會做。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
   頻道上發送，包括只有其他機器上的生物在用的頻道。
@@ -352,6 +352,9 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你正在對話的生物。外掛與套件會加入更多，
 例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#指令) 也有自己的指令。
 
+指令以網頁介面的語言回答；在終端裡則用電腦的語言（`LC_ALL`、`LC_MESSAGES`、`LANG`）：英文、繁體中文、
+簡體中文、日文、德文或韓文。設定 `LC_ALL=en_US.UTF-8` 就會以英文回答。
+
 | 指令 | 別名 | 用途 |
 |---|---|---|
 | `/help` | `/h`, `/?` | 列出指令。 |
@@ -361,6 +364,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/clear` | | 清除對話。工作階段的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 重新回答上一輪，成為新的分支。 |
+| `/unsent [send\|drop] [編號]` | | 列出未傳送的訊息，傳送或捨棄它們。沒有編號就是全部。 |
 | `/edit <message_index> <new content>` | | 修改過去的使用者訊息，並從那裡重新執行，成為新的分支。 |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一輪的分支或選擇其中一個。新訊息與恢復的工作階段都從所選的分支繼續。 |
 | `/fork [event_id] [--name name]` | | 把工作階段複製成新的 `.kohakutr` 檔案，目前這個不變。 |

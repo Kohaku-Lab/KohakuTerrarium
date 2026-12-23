@@ -15,7 +15,7 @@ from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.studio.gems.record.folder import gems_folder, saved_gems
 from kohakuterrarium.studio.node import computer
 from kohakuterrarium.studio.sessions.live.after_start import still_coming
-from kohakuterrarium.studio.symbionts.record import present_symbionts, symbionts_folder
+from kohakuterrarium.studio.symbionts.saved import present_symbionts, symbionts_folder
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.drive.models import DriveStatus
 from kohakuterrarium.terrarium.drive.requests import DriveQuery

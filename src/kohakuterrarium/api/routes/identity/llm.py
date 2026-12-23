@@ -24,6 +24,7 @@ from kohakuterrarium.studio.identity.llm.default import (
     set_default,
 )
 from kohakuterrarium.studio.identity.llm.native_tools import list_native_tools
+from kohakuterrarium.studio.identity.llm.prices import model_price
 from kohakuterrarium.studio.identity.llm.profiles import (
     list_profiles_payload,
     remove_profile,
@@ -243,3 +244,9 @@ async def set_default_model_route(req: DefaultModelRequest):
 async def get_all_models_route():
     """Return the combined model catalog across configured backends."""
     return list_all_models_combined()
+
+
+@router.get("/prices")
+async def get_model_price(model: str):
+    """What a million tokens of one model cost, and whether a subscription pays."""
+    return model_price(model)

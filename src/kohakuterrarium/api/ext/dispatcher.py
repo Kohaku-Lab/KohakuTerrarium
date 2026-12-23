@@ -130,7 +130,7 @@ class ExtensionDispatcher:
         if not (cfg.multi_user_enabled and cfg.multi_user == "required"):
             return True
         conn = HTTPConnection({**scope, "app": self._parent})
-        return get_optional_user(conn, conn.headers.get("authorization")) is not None
+        return get_optional_user(conn) is not None
 
     def _sub_app(self, slot: UISlot) -> tuple[ASGIApp | None, str]:
         """The cached sub-app, rebuilt only when this package's fingerprint changes."""

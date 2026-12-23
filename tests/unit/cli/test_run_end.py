@@ -8,8 +8,8 @@ import yaml
 from kohakuterrarium.cli import run, run_end
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput
 from kohakuterrarium.studio.sessions.summary.edit import set_title
+from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.engine.cli import ktui, rich, tui

@@ -204,7 +204,7 @@ describe("at the computer", () => {
     server.status = { ...CLOSED, way: "home", reason: "not_protected" }
     await show(DeviceRequest)
     const section = await show(RemoteSection)
-    expect(section.get("[data-row-status]").classes()).toContain("text-coral")
+    expect(section.get("[data-row-status]").classes()).toContain("text-coral-shadow")
     server.status = { ...CLOSED, ways: [{ id: "home", missing: "no_network" }] }
     await poller.callback()
     await flushPromises()
@@ -239,7 +239,7 @@ describe("at the computer", () => {
     server.status = having({ ...missing, reason: "fingerprint_wrong" })
     await poller.callback()
     await flushPromises()
-    expect(section.get("[data-row-status]").classes()).toContain("text-coral")
+    expect(section.get("[data-row-status]").classes()).toContain("text-coral-shadow")
     server.status = { ...CLOSED, ways: [{ ...way, missing: null, download: null }] }
     await poller.callback()
     await flushPromises()

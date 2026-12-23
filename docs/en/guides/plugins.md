@@ -301,7 +301,7 @@ class TokenAccountant(BasePlugin):
 
 `examples/plugins/turn_journal.py` writes one line about every turn into a file
 per project. It reads `context.conversation()`, asks `context.background_model()`,
-reports the tokens with `context.record_usage("journal", usage)` and writes below
+reports the tokens with `context.record_usage("journal", usage, llm)` and writes below
 `context.data_dir()`. See
 [What a plugin can ask of its creature](../reference/plugin-hooks.md#what-a-plugin-can-ask-of-its-creature).
 

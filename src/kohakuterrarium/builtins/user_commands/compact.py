@@ -1,5 +1,6 @@
 """Trigger manual conversation compaction and report why it may be skipped."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -20,15 +21,16 @@ class CompactCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
         mgr = context.agent.compact_manager
         if not mgr:
-            return UserCommandResult(error="Compaction not configured.")
+            return UserCommandResult(error=say("Compaction not configured."))
         if mgr.is_compacting:
             return UserCommandResult(
-                output="Compaction already in progress.",
-                data=ui_notify("Compaction already in progress", level="warning"),
+                output=say("Compaction already in progress."),
+                data=ui_notify(say("Compaction already in progress"), level="warning"),
             )
         if not mgr.trigger_compact():
             # The manager records a skip reason so each rejected trigger can
@@ -56,10 +58,10 @@ class CompactCommand(BaseUserCommand):
                 ),
             )
             return UserCommandResult(
-                output=output,
-                data=ui_notify(notify, level="warning"),
+                output=say(output),
+                data=ui_notify(say(notify), level="warning"),
             )
         return UserCommandResult(
-            output="Compaction triggered.",
-            data=ui_notify("Context compaction started", level="info"),
+            output=say("Compaction triggered."),
+            data=ui_notify(say("Context compaction started"), level="info"),
         )

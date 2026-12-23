@@ -27,7 +27,8 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.session.control import USER, Control
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
-from kohakuterrarium.computer.steps.run import STOP, StepReport, StepRun, StepStopped
+from kohakuterrarium.computer.steps.kinds import STOP
+from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 
 # The part of the screen around a point that must still look the same.
 AROUND_POINT = 48
@@ -53,6 +54,7 @@ class Look:
     region: Region | None = None
     windows: list[Window] = field(default_factory=list)
     words: list[Words] | None = None
+    note: str = ""
 
 
 @dataclass
@@ -104,7 +106,9 @@ class ComputerSession:
                 part: Region | None = await _window_region(screen, window)
             else:
                 part = checked_region(region, screen.size)
-            return await self._look(screen, part, words)
+            look = await self._look(screen, part, words)
+            look.note = screen.note
+            return look
 
     async def do(
         self,

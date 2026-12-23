@@ -9,11 +9,12 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
 )
-from kohakuterrarium.studio.editors.codegen.init import RoundTripError
-from kohakuterrarium.studio.editors.module_check import check_module
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
-from kohakuterrarium.studio.editors.workspace.fs import KNOWN_KINDS
-from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.editors.workspace.manifest import KNOWN_KINDS, Workspace
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+codegen = deferred_module("kohakuterrarium.studio.editors.codegen.init")
+check_module = deferred("kohakuterrarium.studio.editors.module_check:check_module")
 
 router = APIRouter()
 
@@ -176,7 +177,7 @@ async def save_module(
     _check_kind(kind)
     try:
         return ws.save_module(kind, name, body.model_dump())
-    except RoundTripError as e:
+    except codegen.RoundTripError as e:
         raise HTTPException(
             422,
             detail={

@@ -22,20 +22,23 @@
         </div>
         <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
       </div>
-      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">{{ view.demo_text.text }}</p>
+      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">
+        {{ view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none text-xs text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
+      </p>
     </template>
     <template v-else>
       <ul class="m-0 p-0 list-none grid gap-2 sm:grid-cols-3" data-test="lesson-after">
         <li v-for="way in ways" :key="way.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300" :data-test="`lesson-way-${way.id}`">
           <strong class="block text-warm-800 dark:text-warm-100">{{ t(`setup.after.${way.id}.title`) }}</strong
           >{{ t(`setup.after.${way.id}.detail`) }}
-          <button v-if="way.go && !way.closed" type="button" :class="LINK" class="block -ml-1" :disabled="busy" :data-test="`lesson-after-${way.id}`" @click="way.go()">{{ t(way.label) }}</button>
+          <button v-if="way.go && !way.closed" type="button" :class="way.id === 'own_folder' ? [PRIMARY, 'mt-2'] : [LINK, 'block -ml-1']" :disabled="busy" :data-test="`lesson-after-${way.id}`" @click="way.go()">{{ t(way.label) }}</button>
         </li>
       </ul>
       <div class="sticky -bottom-2.5 -mb-2.5 py-2.5 flex justify-end bg-inherit">
         <button type="button" :class="SECONDARY" data-test="lesson-close" @click="follow(null)">{{ t("common.close") }}</button>
       </div>
     </template>
+    <FolderChoice v-model="choosing" @pick="(folder) => run(() => openFirstSession('', folder))" />
     <p v-if="error" :class="ERROR" role="alert" data-test="lesson-error">{{ error }}</p>
   </section>
 </template>
@@ -47,6 +50,8 @@ import { ERROR, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/field
 import { errorOf, openFirstSession, showPractice } from "@/features/setup/sessions"
 import { connectModel, follow, followedReturns, loadSetup, setup } from "@/features/setup/state"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
+import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
+import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useDensity } from "@/platform/device/useDensity"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { useChatStore } from "@/features/chat/store/chat"
@@ -74,6 +79,7 @@ const tabs = useTabsStore()
 const view = ref(null)
 const card = ref(null)
 const busy = ref(false)
+const choosing = ref(false)
 const error = ref("")
 const lesson = computed(() => view.value?.lesson || null)
 const { isCompact } = useDensity()
@@ -86,8 +92,8 @@ const ways = computed(() =>
   [
     {
       id: "own_folder",
-      label: connected.value ? "setup.begin" : "setup.connect",
-      go: () => (connected.value ? run(() => openFirstSession("")) : connectModel()),
+      label: connected.value ? "setup.chooseFolder" : "setup.connect",
+      go: () => (connected.value ? (choosing.value = true) : connectModel({ own: true })),
     },
     // For somebody who is not on a phone.
     { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant, absent: isCompact.value },
@@ -148,6 +154,7 @@ const act = () =>
     followedReturns(name === "session")
     const { todo } = await step("act").finally(() => followedReturns(false))
     if (todo.send) {
+      chat.openTab(tabKeyFor(todo.creature, chat._rootSourceName))
       leaveFirstMessage(todo.session_id, { text: todo.send })
       wait()
     }

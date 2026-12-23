@@ -1,8 +1,7 @@
 """The files a conversation names: a creature's working directory and its artifacts.
 
 Paths come from chat text and inline UI blocks, so they are untrusted. A path
-that names anything outside those two places is refused. Files attached to a
-message are saved in ``attachments`` inside the working directory.
+that names anything outside those two places is refused.
 """
 
 import asyncio
@@ -26,7 +25,6 @@ from kohakuterrarium.utils.media_types import media_type
 PathCheck = Callable[[Path], None]
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
-ATTACHMENTS_FOLDER = "attachments"
 
 _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
@@ -79,15 +77,15 @@ def _working_dir(agent: Any) -> Path:
     return Path(root)
 
 
-def _new_attachment(creature: Any, name: str, check: PathCheck) -> Path:
-    """A path in the attachments folder of ``creature`` that is not taken yet."""
+def _new_path(creature: Any, name: str, folder: str, check: PathCheck) -> Path:
+    """A path in ``folder`` of ``creature``'s working directory that is not taken yet."""
     plain = _UNSAFE_NAME_RE.sub("_", Path(name.replace("\\", "/")).name).strip(" .")
     stem, suffix = Path(plain or "attachment").stem[:100], Path(plain).suffix[:20]
     root = _working_dir(creature.agent)
     number = 1
     while True:
         tail = f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}"
-        path = resolve_in_root(root, f"{ATTACHMENTS_FOLDER}/{tail}")
+        path = resolve_in_root(root, f"{folder or '.'}/{tail}")
         check(path)
         if not path.exists():
             return path
@@ -168,10 +166,14 @@ def read_text(creature: Any, raw: str, check: PathCheck) -> dict[str, Any]:
     }
 
 
-async def attach(
-    creature: Any, name: str, chunks: AsyncIterator[bytes], check: PathCheck
+async def save_new(
+    creature: Any,
+    name: str,
+    chunks: AsyncIterator[bytes],
+    check: PathCheck,
+    folder: str,
 ) -> dict[str, Any]:
-    """Save a file attached to a message for ``creature``; the answer has its ``path``."""
-    path = await asyncio.to_thread(_new_attachment, creature, name, check)
+    """Save a new file in ``folder`` of the working directory; the answer has its ``path``."""
+    path = await asyncio.to_thread(_new_path, creature, name, folder, check)
     saved = await upload_file(str(path), chunks)
     return {**saved, "path": str(path)}

@@ -1,25 +1,20 @@
-"""Everything Studio can ask of a node; importing this module makes it known."""
+"""Everything Studio can ask of a node; importing this module makes it known.
+
+What a start does not need is offered by name and loaded when it is first asked.
+"""
 
 from types import ModuleType
 
-from kohakuterrarium.studio.gems import ops as gems
 from kohakuterrarium.studio.node import (
-    at_login,
-    audit,
-    computer,
     memory,
     owners,
-    package_code,
     process,
     rights,
-    staying,
 )
 from kohakuterrarium.studio.node.attach import (
     chat,
     events,
     file_watch,
-    screen,
-    terminal,
 )
 from kohakuterrarium.studio.node.creature import runtime
 from kohakuterrarium.studio.node.files import actions as file_actions
@@ -27,9 +22,9 @@ from kohakuterrarium.studio.node.sessions import (
     deleting,
     editing,
     facts,
+    folder,
     handles,
     members,
-    searching,
     moving,
     reading,
     recipe,
@@ -38,34 +33,24 @@ from kohakuterrarium.studio.node.sessions import (
 )
 from kohakuterrarium.studio.persistence import resume
 from kohakuterrarium.studio.sessions.live import after_start
-from kohakuterrarium.studio.symbionts import ops as symbionts
-from kohakuterrarium.studio.setup.tutorial import ops as tutorial
 from kohakuterrarium.terrarium.multi_node.group import node as group_parts
+from kohakuterrarium.terrarium.service.node.registry import offer_later
 
 _MODULES: tuple[ModuleType, ...] = (
-    at_login,
-    audit,
-    computer,
     chat,
     events,
     file_watch,
-    screen,
-    terminal,
     file_actions,
     memory,
     owners,
-    package_code,
     process,
     rights,
-    staying,
-    gems,
-    symbionts,
     deleting,
     editing,
     facts,
+    folder,
     handles,
     members,
-    searching,
     moving,
     reading,
     start,
@@ -75,13 +60,99 @@ _MODULES: tuple[ModuleType, ...] = (
     group_parts,
     after_start,
     resume,
-    tutorial,
 )
+
+# By the module that defines them, its operations and its streams.
+LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "kohakuterrarium.studio.gems.ops": (
+        (
+            "gems.add_link",
+            "gems.change",
+            "gems.change_place",
+            "gems.chat",
+            "gems.check_link",
+            "gems.create",
+            "gems.diary",
+            "gems.list",
+            "gems.open",
+            "gems.options",
+            "gems.remove",
+            "gems.remove_link",
+            "gems.remove_place",
+            "gems.remove_work",
+            "gems.rest",
+            "gems.result_opened",
+            "gems.results",
+            "gems.set_work",
+            "gems.show",
+            "gems.stop",
+            "gems.tend",
+            "gems.wake",
+            "gems.work",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.symbionts.ops": (
+        (
+            "symbionts.dismiss",
+            "symbionts.forget",
+            "symbionts.list",
+            "symbionts.request",
+            "symbionts.seat",
+            "symbionts.stop",
+            "symbionts.tend",
+            "symbionts.timeline",
+            "symbionts.user_read",
+            "symbionts.user_says",
+            "symbionts.work",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.setup.tutorial.ops": (
+        ("tutorial.act", "tutorial.remove", "tutorial.start", "tutorial.view"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.audit": (
+        ("audit.ask", "audit.forget", "audit.look"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.computer": (
+        (
+            "computer.clear",
+            "computer.delete_desk",
+            "computer.desks",
+            "computer.licences",
+            "computer.save",
+            "computer.set_up",
+            "computer.settings",
+        ),
+        (),
+    ),
+    "kohakuterrarium.studio.node.package_code": (("package.call",), ()),
+    "kohakuterrarium.studio.node.staying": (("node.stays_for",), ()),
+    "kohakuterrarium.studio.node.at_login": (
+        ("login.renew_token", "login.state", "login.switch"),
+        (),
+    ),
+    "kohakuterrarium.studio.node.attach.screen": ((), ("attach.screen",)),
+    "kohakuterrarium.studio.node.attach.terminal": ((), ("attach.terminal",)),
+    "kohakuterrarium.studio.node.sessions.searching": (
+        (
+            "sessions.build_search_index",
+            "sessions.search_history",
+            "sessions.search_status",
+        ),
+        (),
+    ),
+}
+
+for _module, (_names, _streams) in LATER.items():
+    offer_later(_module, operations=_names, streams=_streams)
 
 
 def load() -> tuple[str, ...]:
     """The modules whose operations and streams this process offers."""
-    return tuple(module.__name__ for module in _MODULES)
+    return (*(module.__name__ for module in _MODULES), *LATER)
 
 
-__all__ = ["load"]
+__all__ = ["LATER", "load"]

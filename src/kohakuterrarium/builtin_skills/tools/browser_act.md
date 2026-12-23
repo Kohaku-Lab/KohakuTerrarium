@@ -7,8 +7,7 @@ tags: [browser, web]
 
 # browser_act
 
-Runs an ordered list of actions on one tab, stops at the first failure, and
-returns one status line per action plus what changed on the page.
+Runs an ordered list of actions on one tab and stops at the first failure.
 
 ## Arguments
 
@@ -20,53 +19,78 @@ returns one status line per action plus what changed on the page.
 
 ## Behavior
 
-- Put the steps of one intent in one call (fill a form, then submit): later
-  actions run only if earlier ones succeeded; the rest show `not executed`.
-- The result is a delta (`+` added, `~` changed, `(moved)`) or `No change in
-  the page snapshot.` A new page, a new tab, or a change the delta would hide
-  shows the page text instead. Read it instead of taking a new snapshot.
-- Check the result for the outcome you wanted before you report success.
+- Put the steps of one intent in one call: later actions run only if earlier
+  ones succeeded.
+- The result is a delta (`+` added, `~` changed, `(moved)`), or the text of a
+  new page. Read it instead of taking a new snapshot.
+- `role` and `name` in place of `ref` find a control on pages you have not seen
+  yet, and `repeat` does its `steps` until something holds:
+
+```json
+[{"kind": "repeat", "times": 50,
+  "steps": [{"kind": "click", "role": "button", "name": "More"}],
+  "until": {"control_gone": {"role": "button", "name": "More"}}},
+ {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
+```
 
 ## Output
 
-- `N. <action>: done | failed — reason | dialog pending | not executed`.
+- `N. <action>: done | failed — reason | dialog pending | not executed`. Check
+  it for the outcome you wanted before you report success.
 
 ## Limits
 
-- At most 20 actions per call; `wait` at most 10 s.
-- One call runs for at most 60 s (longer when the action timeout is over
-  10 s); the action running then fails and the rest are not executed.
+- At most 20 actions per call, those in `steps` counted once.
+- One call runs for 60 s, with `repeat` 10 minutes.
 
 ## Reference
+
+A page change the delta would hide shows the page text; nothing new shows as
+`No change in the page snapshot.`
 
 ### Action kinds
 
 | kind | Fields |
 | --- | --- |
-| click | `ref`, or `x`/`y`; `button`, `double`, `modifiers` |
-| type | `ref`; `text` or `secret` (a configured secret name); `submit`; `slowly` (with `text`) |
-| select | `ref`, `values` (option labels) |
-| check | `ref`, `checked` (default true) |
-| press | `key` such as `Enter` or `Control+A`; optional `ref` |
-| hover | `ref`, or `x`/`y` |
-| scroll | `ref` to scroll into view, or `dx` / `dy` pixels |
+| click | target, or `x`/`y`; `button`, `double`, `modifiers` |
+| type | target; `text` or `secret` (a configured secret name); `submit`; `slowly` (with `text`) |
+| select | target, `values` (option labels) |
+| check | target, `checked` (default true): ticks a box |
+| press | `key` such as `Enter` or `Control+A`; optional target |
+| hover | target, or `x`/`y` |
+| scroll | target to scroll into view, or `dx` / `dy` pixels |
 | drag | start `ref` or `x`/`y`; end `to` (a ref) or `to_x`/`to_y` |
-| upload | `ref`, `files` (indexes into the `files` argument) |
-| wait | one of `text`, `text_gone`, `seconds` |
+| upload | target, `files` (indexes into the `files` argument) |
+| wait | `until` a condition with `timeout` seconds; or `seconds` (up to 10) |
+| repeat | `steps`; `times` (100), `until` a condition |
 | dialog | `accept` (default true), `text` for a prompt |
 
-Unused fields may be sent empty (`""`, 0, `[]`, false): a non-empty
-`ref` wins over `x`/`y` (0, 0 means none), `secret` over `text` (`text: ""`
-clears the field), and `wait` takes `text`, else `text_gone`, else `seconds`
-above 0. A real value on another kind's field is refused.
+A target is a `ref`, or `role` and `name` as a snapshot shows them. The whole
+name counts, upper and lower case do not. The control is waited for as long as
+the action timeout; when several are called this, nothing is done and they are
+listed: use one of their refs, or `nth` (1 is the first on the page).
 
-To reach the end of a long or lazily loaded page, `scroll` with a large
-`dy` (or `press` `End`), `wait` for the new items, and repeat until the
-result says `No change in the page snapshot.`
+Unused fields may be sent empty (`""`, 0, `[]`, `{}`, false): a `ref` wins over
+`role`/`name`, those over `x`/`y` (0, 0 means none), `secret` over `text`
+(`text: ""` clears the field), `until` over `seconds`. A real value on another
+kind's field is refused.
+
+### Conditions
+
+| Condition | Holds when |
+| --- | --- |
+| `{"text": "Saved"}` | the page shows it, frames left out |
+| `{"text_gone": "Loading"}` | no longer |
+| `{"control": {"role": "button", "name": "Next"}}` | it is there and can be used |
+| `{"control_gone": {"role": "button", "name": "Next"}}` | it is gone or disabled |
+
+`until` of a `repeat` is looked at after each round. When all `times` are over
+and it does not hold, the action fails. `at 1.3.2` in a status is action 1,
+round 3, step 2.
 
 Coordinates are viewport CSS pixels, as in a screenshot or a
-`browser_snapshot` with `boxes`; use them for elements without refs (canvas,
-draggable rows, hover areas) and prefer refs otherwise.
+`browser_snapshot` with `boxes`, for elements without refs (canvas, hover areas).
 
 ### Statuses and what they mean
 
@@ -74,8 +98,7 @@ draggable rows, hover areas) and prefer refs otherwise.
   changed since you saw it. Take a snapshot and use the new refs.
 - **failed — ref eN is no longer on the page**: the element is gone.
 - **failed — ref fNeM is from a page its frame has since left**: the frame
-  loaded another page, even if it shows the same kind of element. Take a
-  snapshot.
+  loaded another page. Take a snapshot.
 - **failed — the batch reached its N s time limit**: the call ran out of
   time; check the page and send the remaining actions again.
 - **dialog pending**: an alert, confirm or prompt opened. Only the `dialog`

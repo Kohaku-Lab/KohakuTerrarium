@@ -391,7 +391,6 @@ export default {
   "settings.keys.deleteFailed": "刪除金鑰失敗",
   "settings.models.storageHint": "自訂模型設定檔儲存在 ~/.kohakuterrarium/llm_profiles.yaml",
   "settings.models.deleteConfirm": "要刪除此設定檔嗎？",
-  "settings.models.backToList": "返回清單",
 
   "settings.models.update": "更新",
   "settings.models.saved": "已儲存設定檔「{name}」",
@@ -459,7 +458,7 @@ export default {
   "settings.account.noCredits": "無額度",
   "settings.account.overageLimitReached": "已達超額上限",
 
-  "settings.account.notLoggedIn": "尚未登入 Codex。請先執行 `kt login codex`。",
+  "settings.account.notLoggedIn": "尚未登入 Codex。",
   "settings.account.noDataYet": "尚未取得使用量。重新整理以取得最新快照。",
   "settings.account.defaultLimit": "預設限額",
   "settings.account.resetCredit": "速率限制重設",
@@ -546,6 +545,7 @@ export default {
   "chat.subagent.sendFailed": "訊息傳送失敗。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "等你回答",
   "chat.bgResultTool": "背景工具結果已送達：{label}",
   "chat.bgResultSubagent": "背景子代理結果已送達：{label}",
   "chat.bgResultMany": "{count} 個背景結果已送達",

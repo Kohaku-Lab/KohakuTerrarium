@@ -8,10 +8,11 @@ adapter removes only its creature.
 """
 
 from pathlib import Path
-from typing import Any, AsyncIterator, Protocol
+from typing import Any, Protocol
 
 from kohakuterrarium.compose.core import BaseRunnable
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.errors import TurnError
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.logging import get_logger
 
@@ -19,11 +20,11 @@ logger = get_logger(__name__)
 
 
 class _ChatSession(Protocol):
-    """Chat and lifecycle surface required by compose agent adapters."""
+    """What the compose agent adapters need of a running agent."""
 
     agent_id: str
 
-    def chat(self, message: str) -> AsyncIterator[str]: ...
+    async def ask(self, message: str) -> str: ...
 
     async def stop(self) -> None: ...
 
@@ -35,10 +36,7 @@ class AgentRunnable(BaseRunnable):
         self._session = session
 
     async def run(self, input: Any) -> str:
-        parts: list[str] = []
-        async for chunk in self._session.chat(str(input)):
-            parts.append(chunk)
-        return "".join(parts).strip()
+        return (await self._session.ask(str(input))).strip()
 
     async def close(self) -> None:
         """Stop the underlying session and release its engine resources."""
@@ -91,10 +89,7 @@ class AgentFactory(BaseRunnable):
             io=self._io,
         )
         try:
-            parts: list[str] = []
-            async for chunk in session.chat(str(input)):
-                parts.append(chunk)
-            return "".join(parts).strip()
+            return (await session.ask(str(input))).strip()
         finally:
             await session.stop()
 
@@ -197,10 +192,19 @@ class _EngineChatSession:
         self._owns_engine = owns_engine
         self.agent_id = creature.creature_id
 
-    async def chat(self, message: str) -> AsyncIterator[str]:
-        """Yield response chunks through the creature's canonical chat path."""
-        async for chunk in self._creature.chat(message):
-            yield chunk
+    async def ask(self, message: str) -> str:
+        """Return the creature's answer to ``message``, given in a turn of its own.
+
+        Raises ``TurnError`` when the turn failed, was ended by a plugin or did
+        not run. Cancelling withdraws the message and stops its turn.
+        """
+        result = await self._creature.run(message, source="chat", commands=True)
+        match result.status:
+            case "stopped":
+                raise TurnError(result.error or "a plugin ended the turn")
+            case "rejected":
+                raise TurnError(f"{self.agent_id} is paused or stopping")
+        return result.text
 
     async def stop(self) -> None:
         if self._owns_engine:

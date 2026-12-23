@@ -109,6 +109,30 @@ class TestExtractUsage:
         }
 
     @pytest.mark.parametrize(
+        ("reported", "dollars"),
+        [
+            ({"cost": 0.0021}, 0.0021),
+            ({"cost": 0}, 0),
+            ({"cost": 0.001, "cost_details": {"upstream_inference_cost": 9}}, 0.001),
+            (
+                {
+                    "cost": 0.001,
+                    "is_byok": True,
+                    "cost_details": {"upstream_inference_cost": 0.02},
+                },
+                0.021,
+            ),
+            ({"cost": 0.001, "is_byok": True, "cost_details": None}, 0.001),
+            ({"cost": "free"}, None),
+            ({}, None),
+        ],
+    )
+    def test_dollars_an_endpoint_reports_are_kept(self, reported, dollars):
+        counts = {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
+        usage = CompletionUsage.model_validate({**counts, **reported})
+        assert extract_usage(usage).get("cost_usd") == dollars
+
+    @pytest.mark.parametrize(
         "details", [None, {"audio_tokens": 0}], ids=["no-details", "no-reasoning"]
     )
     def test_reasoning_tokens_absent_when_not_reported(self, details):

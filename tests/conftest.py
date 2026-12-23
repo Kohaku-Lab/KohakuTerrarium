@@ -65,6 +65,8 @@ atexit.register(_remove_session_folders)
 
 # Colours are compared exactly, so the emulated terminal has all of them everywhere.
 os.environ["COLORTERM"] = "truecolor"
+# Commands answer in the language of the computer, which must not decide a test.
+os.environ["LC_ALL"] = "en_US.UTF-8"
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
@@ -393,6 +395,9 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # bypass the autouse intent.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+    # ``setenv`` first: what a test starts through the launcher ends with the test.
+    monkeypatch.setenv("KT_LAUNCHER_EXEC", "")
+    monkeypatch.delenv("KT_LAUNCHER_EXEC")
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield

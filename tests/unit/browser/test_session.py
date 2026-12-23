@@ -31,7 +31,7 @@ from kohakuterrarium.browser.errors import (
     NotFileInputError,
     PageClosedError,
 )
-from kohakuterrarium.browser import actions as actions_module
+from kohakuterrarium.browser.actions import run as run_module
 from kohakuterrarium.browser import profiles as profiles_module
 from kohakuterrarium.browser.images import image_size
 from kohakuterrarium.browser.options import BrowserOptions
@@ -941,7 +941,7 @@ class TestAct:
         self, made, monkeypatch
     ):
         session, driver = made
-        monkeypatch.setattr(actions_module, "batch_deadline_s", lambda timeout: 0.2)
+        monkeypatch.setattr(run_module, "batch_deadline_s", lambda *_: 0.2)
         await session.snapshot()
         page = driver.browser.page
         page.hang.add("click")
@@ -2379,7 +2379,7 @@ class TestPageText:
         page.snapshot_text = ""
         loading = (
             "The page shows no content yet and may still be loading; wait with the "
-            "wait action of browser_act (text or seconds), then take a snapshot."
+            "wait action of browser_act (until or seconds), then take a snapshot."
         )
         nav = await session.navigate("http://shop.test/")
         assert loading in nav.text.split("</page_content>")[-1]

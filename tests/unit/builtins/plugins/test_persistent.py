@@ -196,7 +196,7 @@ class TestHint:
         state.wakes = [Wake("a", T0 + 60, "x", T0)]
         state.paused = True
         text = status_text(state, T0)
-        assert "Paused until your next message" in text and "1 wake(s) pending" in text
+        assert "Paused until your next message" in text and "1 wake pending" in text
 
 
 class TestSwitch:
@@ -253,7 +253,7 @@ class TestSwitch:
         assert "is on" in (await command.execute("status", context)).output
         assert (await command.execute("off", context)).output.endswith("is off.")
         assert plugin.state.on is False
-        assert "usage" in (await command.execute("maybe", context)).error
+        assert "Usage" in (await command.execute("maybe", context)).error
 
 
 class TestWakeTool:

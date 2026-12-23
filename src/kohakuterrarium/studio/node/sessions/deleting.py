@@ -7,7 +7,6 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
@@ -21,6 +20,10 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred
+
+delete_desks_of = deferred("kohakuterrarium.computer.desks:delete_desks_of")
+desks_of = deferred("kohakuterrarium.computer.desks:desks_of")
 
 
 @node_op("sessions.delete_saved")

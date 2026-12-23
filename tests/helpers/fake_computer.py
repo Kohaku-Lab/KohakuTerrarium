@@ -6,6 +6,7 @@ with the desktop and the step whenever a step of that kind is done; it may chang
 the desktop, answer a script, or raise.
 """
 
+import asyncio
 import io
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -40,6 +41,8 @@ class FakeDesktop:
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
     lost: bool = False
+    # set while the connection is made again; steps wait for its end
+    away: asyncio.Event = field(default_factory=asyncio.Event)
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -52,14 +55,18 @@ class FakeDesktop:
 
 
 class FakeScreen:
+    note = ""
+
+    @property
+    def away(self) -> bool:
+        return self.desktop.away.is_set()
+
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
         self.closed = False
         self._seen: bytes | None = None
-
-    @property
-    def size(self) -> tuple[int, int]:
-        return self.desktop.image.size
+        # as with a real one, a connection learns of a new size by its own pictures
+        self.size = desktop.image.size
 
     @property
     def alive(self) -> bool:
@@ -72,6 +79,7 @@ class FakeScreen:
 
     async def picture(self, region=None, *, pointer: bool = True) -> bytes:
         image = self._alive().image
+        self.size = image.size
         if region:
             x, y, width, height = region
             image = image.crop((x, y, x + width, y + height))
@@ -79,6 +87,7 @@ class FakeScreen:
 
     async def view(self, *, fresh: bool = False) -> bytes | None:
         picture = _saved(self._alive().image, "JPEG")
+        self.size = self.desktop.image.size
         if picture == self._seen and not fresh:
             return None
         self._seen = picture
@@ -88,13 +97,24 @@ class FakeScreen:
         return list(self._alive().windows)
 
     async def words(self, region=None) -> list[Words]:
-        return list(self._alive().words)
+        words = self._alive().words
+        if not region:
+            return list(words)
+        left, top, width, height = region
+        return [
+            line
+            for line in words
+            if left <= line.center[0] < left + width
+            and top <= line.center[1] < top + height
+        ]
 
     async def exists(self, path: str) -> bool:
         return path in self._alive().files
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         desktop = self._alive()
+        while self.away:
+            await asyncio.sleep(0.005)
         desktop.steps.append(step)
         act = desktop.on.get(step["do"])
         answer = act(desktop, step) if act is not None else None

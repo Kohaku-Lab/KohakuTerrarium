@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 # the configuration that actually governs behavior.
 EFFECTIVE_OPTIONS_ATTR = "_kt_effective_options"
 _UNCONDITIONAL_WAKE_ATTR = "_kt_unconditional_wake"
+_DRIVE_ONLY_ATTR = "_kt_drive_only"
 
 _OPTION_TYPES: dict[str, type | tuple[type, ...]] = {
     "str": str,
@@ -149,3 +150,18 @@ __all__ = [
     "option_type_ok",
     "require_json_safe",
 ]
+
+
+def drive_only(readiness: Any) -> Any:
+    """Mark a readiness role whose verdict follows from the drive and its deliveries.
+
+    A drive it refuses is asked about again only when something was written, not
+    every few seconds. An override without the mark is asked as usual.
+    """
+    setattr(readiness, _DRIVE_ONLY_ATTR, True)
+    return readiness
+
+
+def follows_drive_only(readiness: Any) -> bool:
+    """Whether the role carries the mark of :func:`drive_only`."""
+    return getattr(readiness, _DRIVE_ONLY_ATTR, False) is True

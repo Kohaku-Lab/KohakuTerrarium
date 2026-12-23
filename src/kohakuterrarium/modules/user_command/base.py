@@ -96,6 +96,8 @@ class UserCommandContext:
     input_module: Any | None = None
     output_fn: Callable[[str], None] | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    # Of who typed the command, as the web page names it: "en", "zh-TW", "de".
+    language: str = "en"
 
     @property
     def in_terminal(self) -> bool:

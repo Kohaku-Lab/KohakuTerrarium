@@ -66,7 +66,7 @@ The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a
 `Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
 And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
-says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
+says when yours has none, and when the line above is missing. The Codex session has to stay open: `codex exec` ends with its answer, so
 nothing can wake it.
 
 In the chat of a symbiont, the line under the text field says whether it hears you now
@@ -100,6 +100,8 @@ no session. It has the place of a [Gem](gems.md) and manages KT from outside:
 - It writes to every creature and answers their questions, under its own name.
 - It may allow or deny what a creature asks permission for, in your sessions too.
 - It keeps a list of what it has taken on, which you see.
+- [Ask it how KT works](gems.md#ask-it-about-kt) or where something is set: it reads the documentation of your version and
+  what is set now.
 - It hears when a session it started or wrote to ends its turn, fails or asks something. What
   happens in your own sessions, and an approval that waits, does not wake it; it finds both when
   it looks.
@@ -135,6 +137,7 @@ these differ:
 |---|---|
 | `kt-link who` | every running session and its creatures |
 | `kt-link read SESSION --last 3` | what was said in a session, also a saved one |
+| `kt-link read 'SESSION/#channel'` | what was said in a channel, with the id that `send 'SESSION/#channel' "text" --reply '#1a2b3c'` answers |
 | `kt-link listen SESSION`, `mute SESSION` | hear a session or not |
 | `kt-link wait --only SESSION` | end only for news from there |
 | `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session |

@@ -89,6 +89,23 @@ async def test_a_typed_command_has_the_rights_of_the_connection(
     ]
 
 
+@pytest.mark.parametrize(
+    "said, answer",
+    [
+        ({}, "The memory is empty"),
+        ({"language": "zh-TW"}, "記憶是空的"),
+        ({"language": "xx"}, "The memory is empty"),
+    ],
+)
+async def test_a_typed_command_answers_in_the_language_of_the_message(
+    node, said, answer
+):
+    async with await _open(node) as stream:
+        await stream.send({"type": "input", "content": "/memory", **said})
+        result = (await _until(stream, "command_result"))[-1]
+    assert result["detail"] == answer
+
+
 async def test_the_introduction_names_every_member_first(node):
     async with await _open(node) as stream:
         frames = [await anext(stream), await anext(stream)]

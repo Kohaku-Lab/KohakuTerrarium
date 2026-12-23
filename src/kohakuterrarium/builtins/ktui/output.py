@@ -23,12 +23,14 @@ from kohakuterrarium.builtins.ktui.replay import (
     replay,
     shown_branches,
 )
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -124,6 +126,10 @@ class KtuiOutput(BaseOutputModule):
             branch_view=shown_branches(self.agent),
             last_turns=RESUME_TURNS,
         )
+        totals = token_snapshot(self.agent)["token_usage"]
+        if totals["total"]:
+            # The agent counts the versions of a turn that are not shown too.
+            self.view.usage.start_from(totals)
         self.shell.refresh()
 
     def on_assistant_image(self, url: str, **meta: Any) -> None:
@@ -199,6 +205,8 @@ class KtuiOutput(BaseOutputModule):
             # KT labels a sub-agent's job "agent_<its name>"
             name = name.removeprefix("agent_")
         job_id = str(md.get("job_id", "") or name)
+        if kind in CHILD_KINDS:
+            view.usage.report(md)
         match kind:
             case "tool_start":
                 self._job_start(
@@ -351,13 +359,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render(method, job_id, name, detail, background)
 
     def _usage(self, md: dict) -> None:
-        usage = self.view.usage
-        prompt = int(md.get("prompt_tokens", 0) or 0)
-        usage.tokens_in += prompt
-        usage.tokens_out += int(md.get("completion_tokens", 0) or 0)
-        usage.cached += int(md.get("cached_tokens", 0) or 0)
-        if prompt:
-            usage.last_prompt = prompt
+        self.view.usage.add(md)
 
     def _progress(self, event: OutputEvent, payload: dict) -> None:
         key = str(event.update_target or event.id or payload.get("label", "progress"))

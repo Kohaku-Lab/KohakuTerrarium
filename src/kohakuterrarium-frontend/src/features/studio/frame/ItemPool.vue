@@ -7,7 +7,7 @@
       </div>
       <div v-if="searchable" class="relative">
         <div class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 text-warm-400 text-xs" />
-        <input :value="searchValue" type="text" :placeholder="searchPlaceholder || t('touch.lab.search')" class="kt-v2-edge w-full pl-7 pr-2 py-1 text-xs rounded-lg bg-[var(--v2-card)] border text-warm-800 dark:text-warm-200 placeholder-warm-400 focus:outline-none focus:border-iolite" @input="$emit('update:searchValue', $event.target.value)" />
+        <input :value="searchValue" type="text" :placeholder="searchPlaceholder || t('touch.lab.search')" class="kt-v2-edge w-full pl-7 pr-2 py-1 text-xs rounded-lg bg-[var(--v2-card)] border text-warm-800 dark:text-warm-200 placeholder:text-warm-500 focus:outline-none focus:border-iolite" @input="$emit('update:searchValue', $event.target.value)" />
       </div>
     </div>
     <!-- Scrollable content -->

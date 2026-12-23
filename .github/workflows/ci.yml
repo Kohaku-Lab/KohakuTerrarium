@@ -112,18 +112,17 @@ jobs:
           git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
           kt install "$RUNNER_TEMP/kt-biome" -e
       - name: Run unit tests
-        run: pytest tests/unit/ --tb=short --durations=30 --ignore=tests/unit/test_file_sizes.py --ignore=tests/unit/test_dep_graph_lint.py
+        run: pytest tests/unit/ --tb=short --durations=30 --junitxml=test-times/unit.xml --ignore=tests/unit/test_file_sizes.py --ignore=tests/unit/test_dep_graph_lint.py
       - name: Run integration tests
-        # E2E tests (tests/e2e/) are intentionally NOT run in CI —
-        # they spin up real WebSocket-backed lab clusters, subprocess
-        # workers, multi-node session mirrors, and Vue-frontend-like
-        # HTTP/WS journeys, and the resulting timing depends on
-        # hosted-runner network + scheduler behavior that is too
-        # volatile to gate every PR on.  Bug anchoring + regression
-        # protection come from the unit + integration tiers; e2e is
-        # the developer surface for reproducing real user behavior
-        # locally (see tests/README.md).
-        run: pytest tests/integration/ --tb=short --durations=30
+        run: pytest tests/integration/ --tb=short --durations=30 --junitxml=test-times/integration.xml
+      - name: Keep the seconds of every test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-times-${{ matrix.os }}-${{ matrix.python-version }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30
 
   test-browser:
     # The browser-backed tests skip in ``test``, which installs no Chromium.
@@ -146,6 +145,64 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Run browser tests
         run: pytest tests/unit/browser/ tests/integration/test_browser.py --tb=short --durations=15
+
+  test-e2e:
+    # Whole sessions of a user: a real page, the ``kt`` command, real server and
+    # worker processes. A failure here does not fail the run yet.
+    name: test-e2e (${{ matrix.machines }})
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - machines: one machine
+            page: true
+            files: tests/e2e/ --ignore-glob=*multinode* --ignore-glob=*cross_node*
+          - machines: several machines
+            page: false
+            files: tests/e2e/*multinode* tests/e2e/*cross_node*
+    env:
+      KT_TEST_REQUIRE_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install dependencies
+        run: |
+          pip install -e ".[dev,ktui,browser-use]"
+      - uses: actions/setup-node@v4
+        if: matrix.page
+        with:
+          node-version: "24"
+      - name: Build the page
+        if: matrix.page
+        working-directory: src/kohakuterrarium-frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install kt-biome (the catalog journey lists its modules)
+        if: matrix.page
+        run: |
+          git clone https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
+          kt install "$RUNNER_TEMP/kt-biome" -e
+      - name: Install Chromium and its system libraries
+        if: matrix.page
+        run: python -m playwright install --with-deps chromium
+      - name: Run e2e tests
+        run: pytest ${{ matrix.files }} --tb=short --durations=15 --junitxml=test-times/e2e.xml
+      - name: Keep the seconds of every test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-times-e2e-${{ matrix.page && 'one' || 'several' }}
+          path: test-times/
+          overwrite: true
+          retention-days: 30
 
   test-format-guards:
     runs-on: ubuntu-latest
@@ -321,6 +378,8 @@ jobs:
         run: test -f src/kohakuterrarium/web_dist/index.html
       - name: Bundle the starter packages
         run: python scripts/bundle_packages.py
+      - name: Bundle the documentation
+        run: python scripts/bundle_docs.py
       - name: Build wheel
         run: |
           pip install build
@@ -336,3 +395,4 @@ jobs:
           kt-cli --help
           kt-tui --help
           kt shims status
+          cd "$RUNNER_TEMP" && python -c "from kohakuterrarium.studio.manage.know import guide; print(guide.read('en', 'getting-started')[:80])"

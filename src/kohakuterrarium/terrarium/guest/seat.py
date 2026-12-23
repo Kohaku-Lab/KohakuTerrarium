@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.external.guest import GuestCreature
 from kohakuterrarium.external.types import ExternalInput, is_guest
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -15,12 +14,15 @@ from kohakuterrarium.terrarium.creature.ids import next_free
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
-from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows
+from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows, now
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+GuestCreature = deferred("kohakuterrarium.external.guest:GuestCreature")
 
 logger = get_logger(__name__)
 
@@ -110,6 +112,7 @@ def _record_arrival(creature: Creature, item: ExternalInput) -> None:
             known = ("message_id", "sender_id", "reply_to", "quote")
             message = {key: item.metadata.get(key) for key in known}
             message["content"] = item.metadata.get("raw_content", item.text)
+            message["ts"] = item.metadata.get("sent_at") or now()
             record.save_heard(item.channel, {"sender": sender, **message})
         return
     if item.kind == "user_input":

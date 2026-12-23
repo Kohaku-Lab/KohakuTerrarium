@@ -18,15 +18,19 @@ from kohakuterrarium.api.first_list import FirstList
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
-from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+WebSocketTransport = deferred(
+    "kohakuterrarium.laboratory._internal.transport.ws:WebSocketTransport"
+)
 
 logger = get_logger(__name__)
 

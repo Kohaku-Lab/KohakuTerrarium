@@ -43,8 +43,9 @@ with the id of an answered message it shows the original. Ids may be short.
 Pictures and files are given by name, with the path to open them with `read` when
 the group is on one machine.
 
-A channel reaches members on every machine. While one of its machines is away the
-channel is not changed; the answer says since when. `read` takes the messages of all
+A channel reaches members on every machine. While one of its machines is away,
+`delete` is done there when it is back (`later`); other changes are not made, and the
+answer says since when. `read` takes the messages of all
 its machines, from before a restart too, and names a machine it could not ask.
 
 With several members or `both`, the result lists each edge under `edges`. A failure

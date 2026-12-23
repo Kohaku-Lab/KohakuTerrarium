@@ -2,50 +2,50 @@
   <el-dialog v-model="visible" :title="t('settings.mcp.editTitle', { name: server?.name || '' })" width="560px" @close="onClose">
     <div v-if="server" class="space-y-3 text-[13px]">
       <div>
-        <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.name") }}</label>
+        <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.name") }}</label>
         <el-input :model-value="server.name" size="small" disabled />
-        <p class="text-[11px] text-warm-400 mt-1">{{ t("settings.mcp.nameImmutable") }}</p>
+        <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.nameImmutable") }}</p>
       </div>
 
       <div>
-        <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.transport") }}</label>
+        <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.transport") }}</label>
         <el-select v-model="form.transport" size="small" class="w-full">
           <el-option v-for="option in transportOptions" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
         </el-select>
-        <p class="text-[11px] text-warm-400 mt-1" data-test="mcp-transport-hint">{{ t(transportOption(form.transport).hintKey) }}</p>
+        <p class="kt-text-caption text-warm-400 mt-1" data-test="mcp-transport-hint">{{ t(transportOption(form.transport).hintKey) }}</p>
       </div>
 
       <template v-if="form.transport === 'stdio'">
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.command") }}</label>
+          <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.command") }}</label>
           <el-input v-model="form.command" size="small" placeholder="npx" />
         </div>
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.args") }}</label>
+          <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.args") }}</label>
           <el-input v-model="form.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
-          <p class="text-[11px] text-warm-400 mt-1">{{ t("settings.mcp.argsHint") }}</p>
+          <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.argsHint") }}</p>
         </div>
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.env") }}</label>
+          <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.env") }}</label>
           <el-input v-model="form.envStr" size="small" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" placeholder="KEY=value" />
-          <p class="text-[11px] text-warm-400 mt-1">{{ t("settings.mcp.envHint") }}</p>
+          <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.envHint") }}</p>
         </div>
       </template>
 
       <template v-else>
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.url") }}</label>
+          <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.url") }}</label>
           <el-input v-model="form.url" size="small" placeholder="https://mcp.example.com/mcp" data-test="mcp-url" />
         </div>
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.headers") }}</label>
+          <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.headers") }}</label>
           <el-input v-model="form.headersStr" size="small" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }" placeholder="Authorization: Bearer ..." />
-          <p class="text-[11px] text-warm-400 mt-1">{{ t("settings.mcp.headersHint") }}</p>
+          <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.headersHint") }}</p>
         </div>
       </template>
 
       <div>
-        <label class="text-[11px] text-warm-400 block mb-1">{{ t("settings.mcp.connectTimeout") }}</label>
+        <label class="kt-text-caption text-warm-400 block mb-1">{{ t("settings.mcp.connectTimeout") }}</label>
         <el-input-number v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
       </div>
 
@@ -56,11 +56,11 @@
             <span class="i-carbon-flash mr-1" />
             {{ t("settings.mcp.testConnection") }}
           </el-button>
-          <span v-if="testResult && testResult.ok" class="text-[12px] text-iolite">
+          <span v-if="testResult && testResult.ok" class="kt-text-caption text-iolite">
             <span class="i-carbon-checkmark-filled mr-1 align-middle" />
             {{ t("settings.mcp.testOk", { tools: testResult.tool_count, ms: testResult.elapsed_ms }) }}
           </span>
-          <span v-else-if="testResult && !testResult.ok" class="text-[12px] text-coral">
+          <span v-else-if="testResult && !testResult.ok" class="kt-text-caption text-coral">
             <span class="i-carbon-warning-alt-filled mr-1 align-middle" />
             {{ testResult.error || t("settings.mcp.testFailed") }}
           </span>
@@ -70,7 +70,7 @@
       <!-- Usage block -->
       <div class="pt-2 border-t border-warm-200 dark:border-warm-700">
         <div class="flex items-center justify-between">
-          <span class="text-[12px] text-warm-700 dark:text-warm-300 font-medium">
+          <span class="kt-text-caption text-warm-700 dark:text-warm-300 font-medium">
             {{ t("settings.mcp.usedByN", { n: usage.length }) }}
           </span>
           <el-button size="small" plain :loading="loadingUsage" @click="loadUsage">
@@ -78,14 +78,14 @@
             {{ t("common.refresh") }}
           </el-button>
         </div>
-        <ul v-if="usage.length" class="mt-2 space-y-1 text-[12px] font-mono">
+        <ul v-if="usage.length" class="mt-2 space-y-1 kt-text-caption font-mono">
           <li v-for="u in usage" :key="u.path" class="text-warm-500 truncate">
             <span v-if="u.kind === 'creature'" class="i-carbon-bot mr-1 align-middle" />
             <span v-else class="i-carbon-network-4 mr-1 align-middle" />
             {{ u.name }} <span class="text-warm-400">— {{ u.path }}</span>
           </li>
         </ul>
-        <p v-else-if="!loadingUsage" class="mt-2 text-[12px] text-warm-400">{{ t("settings.mcp.usageNone") }}</p>
+        <p v-else-if="!loadingUsage" class="mt-2 kt-text-caption text-warm-400">{{ t("settings.mcp.usageNone") }}</p>
       </div>
     </div>
 

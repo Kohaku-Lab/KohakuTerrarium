@@ -97,13 +97,17 @@ class Window:
 
 @dataclass(frozen=True)
 class Words:
-    """Text read from the screen and the box it stands in."""
+    """Text read from the screen and the box it stands in.
+
+    ``parts`` are its single words with their own boxes, when the place knows them.
+    """
 
     text: str
     x: int
     y: int
     width: int
     height: int
+    parts: tuple["Words", ...] = ()
 
     @property
     def center(self) -> tuple[int, int]:
@@ -120,6 +124,16 @@ class Screen(Protocol):
     @property
     def alive(self) -> bool:
         """Whether the connection still stands."""
+        ...
+
+    @property
+    def away(self) -> bool:
+        """Whether the connection is being made again; steps wait for it."""
+        ...
+
+    @property
+    def note(self) -> str:
+        """What the creature should know of this very desk, shown with a look."""
         ...
 
     async def picture(
@@ -149,6 +163,27 @@ class Screen(Protocol):
     async def close(self) -> None:
         """End this connection; the desk goes on."""
         ...
+
+
+@dataclass(frozen=True)
+class Licence:
+    """Terms the user has to accept before a place fetches programs of others."""
+
+    id: str
+    text: str
+    # names this very text; an acceptance holds for it alone
+    fingerprint: str
+
+
+@runtime_checkable
+class Licensed(Protocol):
+    """A :class:`Place` whose ``set_up`` first needs an acceptance by the user."""
+
+    async def open_licences(self) -> list[Licence]:
+        """The terms that are not accepted yet."""
+        ...
+
+    async def accept(self, fingerprints: list[str]) -> None: ...
 
 
 @runtime_checkable

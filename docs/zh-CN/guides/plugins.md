@@ -245,7 +245,7 @@ class TokenAccountant(BasePlugin):
 
 ## 示例：插件自己的模型与文件
 
-`examples/plugins/turn_journal.py` 为每个回合写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
+`examples/plugins/turn_journal.py` 为每个回合写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
 
 ## 示例：seamless memory（在插件里用 agent）
 

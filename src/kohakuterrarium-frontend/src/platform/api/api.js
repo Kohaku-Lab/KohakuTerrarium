@@ -58,6 +58,7 @@ import {
 import { hostHeaders } from "@/platform/api/hostHeaders"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
@@ -594,6 +595,7 @@ export const terrariumAPI = {
       {
         command,
         args,
+        language: useLocaleStore().locale,
       },
     )
     return data
@@ -656,10 +658,10 @@ export const terrariumAPI = {
     return data
   },
 
-  async setWorkingDir(id, target, path) {
+  async setWorkingDir(id, target, path, { withUnused = false } = {}) {
     const { data } = await api.put(
       `/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`,
-      { path },
+      { path, with_unused: withUnused },
     )
     return data
   },
@@ -959,9 +961,17 @@ export const filesAPI = {
   },
 
   /** Save a file attached to a message of `scope.creature`; answers its `path`. */
-  async saveAttachment({ session, creature }, file) {
-    const { data } = await api.post("/files/upload", file, {
-      params: { path: file.name, session, creature },
+  saveAttachment(scope, file) {
+    return this.saveNew(scope, file.name, file, "attachments")
+  },
+
+  /**
+   * Save a file in `folder` of the working directory of `scope.creature`, under a
+   * name that is not taken; answers its `path`.
+   */
+  async saveNew({ session, creature }, name, body, folder = ".") {
+    const { data } = await api.post("/files/upload", body, {
+      params: { path: name, session, creature, folder },
       headers: { "Content-Type": "application/octet-stream" },
       timeout: 0,
     })
@@ -1544,6 +1554,11 @@ export const settingsAPI = {
       params: { presets },
     })
     invalidateProviderModels(name)
+    return data
+  },
+  /** What the server knows of a model's price: `{price, subscription, read_on, source}`. */
+  async getModelPrice(model) {
+    const { data } = await api.get("/settings/prices", { params: { model } })
     return data
   },
   async getNativeTools() {

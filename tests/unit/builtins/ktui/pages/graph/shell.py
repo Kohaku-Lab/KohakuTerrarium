@@ -3,7 +3,7 @@
 from dataclasses import replace
 from types import SimpleNamespace
 
-from kohakuterrarium.builtins.ktui.view_state import Usage
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 

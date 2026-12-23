@@ -114,6 +114,37 @@ describe("FileSide", () => {
     )
   })
 
+  it("asks about selected text by its lines, and finds the lines of a reference again", async () => {
+    files["src/a.py"] = "one\ntwo\nthree\nfour\n"
+    const place = { lines: [1, 1], text: "three" }
+    await open({ path: "src/a.py", line: 1, endLine: 1, place })
+    expect(wrapper.get("[data-test=file-line]").text()).toBe("3")
+    const text = wrapper.get("[data-test=file-code] code").element.firstChild
+    document.getSelection().setBaseAndExtent(text, 5, text, 13)
+    document.dispatchEvent(new Event("selectionchange"))
+    const askButton = () => wrapper.find("[data-test=ask-about]")
+    await vi.waitFor(() => expect(askButton().exists()).toBe(true))
+    expect(session.viewing.said("alice")).toMatchObject({ lines: [2, 3], text: "two\nthree" })
+    await askButton().trigger("click")
+    const [asked] = session.column.attachments.value
+    expect(asked.name).toBe("a.py:2-3")
+    // Typing the question takes the selection away, not the lines; a press in the text does.
+    const select = async (node, at) => {
+      document.getSelection().collapse(node, at)
+      document.dispatchEvent(new Event("selectionchange"))
+      await new Promise((done) => setTimeout(done, 200))
+    }
+    await select(document.body, 0)
+    expect(session.viewing.said("alice").lines).toEqual([2, 3])
+    await select(text, 1)
+    expect(session.viewing.said("alice").lines).toBeUndefined()
+    expect(askButton().exists()).toBe(false)
+
+    session.openSide("file", { path: "src/a.py", scope: SCOPE, line: 1, place: { text: "gone" } })
+    await flushPromises()
+    expect(wrapper.get("[data-test=old-lines] pre").text()).toBe("gone")
+  })
+
   it("shows Markdown rendered, and its source when a line is asked for", async () => {
     files["docs/a.md"] = "# Title\n\n[b](b.md) and [top](README.md)"
     files["README.md"] = "root"

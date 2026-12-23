@@ -10,7 +10,6 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.llm.base import LLMConfig, LLMProvider
 from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.demo.profile import demo_language
-from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -31,8 +30,11 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.llm.scripted_model import scripted_factory, scripted_models
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.logging import get_logger
+
+DemoProvider = deferred("kohakuterrarium.llm.demo.provider:DemoProvider")
 
 logger = get_logger(__name__)
 

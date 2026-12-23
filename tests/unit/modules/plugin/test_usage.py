@@ -3,6 +3,8 @@
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.usage import record_usage
 from kohakuterrarium.session.output.output import SessionOutput
@@ -30,7 +32,8 @@ async def test_usage_adds_up_under_its_role_and_not_as_the_agents_own(tmp_path):
             "memory",
             {"prompt_tokens": 20, "completion_tokens": 1, "cached_tokens": 8},
         )
-        record_usage(agent, "judge", {"prompt_tokens": 7, "completion_tokens": 0})
+        opus = SimpleNamespace(provider_name="anthropic", model="claude-opus-5-6")
+        record_usage(agent, "judge", {"prompt_tokens": 7, "completion_tokens": 0}, opus)
         record_usage(agent, "judge", {})
         await asyncio.sleep(0)
         await output.drain()
@@ -48,6 +51,8 @@ async def test_usage_adds_up_under_its_role_and_not_as_the_agents_own(tmp_path):
         ("memory", 21, 8),
         ("judge", 7, 0),
     ]
+    assert [r["unpriced_tokens"] for r in rows] == [110, 21, 0]
+    assert rows[2]["cost_usd"] == pytest.approx(7 * 4 / 1e6)
     assert len({r["job_id"] for r in rows}) == 3
     assert sum(turn["prompt"] for turn in totals["by_turn"]) == 50 + 100 + 20 + 7
 

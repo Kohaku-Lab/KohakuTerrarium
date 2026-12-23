@@ -28,7 +28,7 @@ import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { dockItems, moreItems } from "@/features/session/model/sessionModel"
 import { formatTokens } from "@/features/session/model/status/statusModel"
-import { useUsage } from "@/features/session/model/status/useUsage"
+import { useContextFill, useUsage } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { dockPanelList } from "@/ext/kinds/dockPanels"
@@ -48,7 +48,10 @@ const t = useV2T()
 const access = useAccessStore()
 const canvas = useSessionCanvas()
 const { store: drives } = useSessionDrives(ctx, { poll: true, kept: true })
-const usage = useUsage(ctx)
+const { activeContext } = useContextFill(ctx)
+const hasWindow = computed(() => !!activeContext.value?.maxContext)
+// The button says the total only while the model's window is not known.
+const { totalTokens } = useUsage(ctx, () => !hasWindow.value)
 const rootEl = ref(null)
 
 const expanded = ref(readLocalPref(EXPANDED_KEY) !== "0")
@@ -64,9 +67,9 @@ const builtinItems = computed(() =>
     jobs: Object.keys(ctx.chat.runningJobs || {}).length,
     artifacts: canvas.entries.value.length,
     usage: {
-      tokens: usage.totalTokens.value,
-      label: usage.activeContext.value?.maxContext ? `${usage.activeContext.value.pct}%` : formatTokens(usage.totalTokens.value),
-      title: usage.activeContext.value?.maxContext ? t("status.contextOf", { name: usage.activeContext.value.name }) : t("status.sessionScope"),
+      tokens: totalTokens.value,
+      label: hasWindow.value ? `${activeContext.value.pct}%` : formatTokens(totalTokens.value),
+      title: hasWindow.value ? t("status.contextOf", { name: activeContext.value.name }) : t("status.sessionScope"),
     },
   }),
 )

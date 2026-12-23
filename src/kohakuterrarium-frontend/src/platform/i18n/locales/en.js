@@ -403,7 +403,6 @@ export default {
   "settings.models.storageHint":
     "Custom model profiles are stored in ~/.kohakuterrarium/llm_profiles.yaml",
   "settings.models.deleteConfirm": "Delete this profile?",
-  "settings.models.backToList": "Back to list",
   "settings.models.update": "Update",
   "settings.models.saved": 'Profile "{name}" saved',
   "settings.models.saveFailed": "Failed to save profile",
@@ -471,7 +470,7 @@ export default {
   "settings.account.balance": "Balance: {value}",
   "settings.account.noCredits": "No credits",
   "settings.account.overageLimitReached": "Overage limit reached",
-  "settings.account.notLoggedIn": "Not logged into Codex. Run `kt login codex` first.",
+  "settings.account.notLoggedIn": "Not logged into Codex.",
   "settings.account.noDataYet": "No usage data captured yet. Refresh to fetch the latest snapshot.",
   "settings.account.defaultLimit": "Default limit",
   "settings.account.resetCredit": "Rate-limit reset",
@@ -561,6 +560,7 @@ export default {
   "chat.subagent.backToRuns": "Saved runs",
   "chat.subagent.sendFailed": "Failed to send message.",
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "Waiting for your answer",
   "chat.bgResultTool": "background tool result delivered: {label}",
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
   "chat.bgResultMany": ({ count }) =>

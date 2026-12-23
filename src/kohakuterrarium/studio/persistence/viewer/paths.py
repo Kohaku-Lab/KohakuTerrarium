@@ -7,6 +7,7 @@ explicit directory and prefers the highest available format version.
 
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 _VERSIONED_SUFFIX_RE = re.compile(r"\.kohakutr\.v[0-9]+\Z")
@@ -37,8 +38,22 @@ def normalize_session_stem(path: Path) -> str:
     return path.stem
 
 
-def all_session_files(session_dir: Path) -> list[Path]:
-    """Return supported session files from the main and mirror directories.
+@dataclass(frozen=True)
+class FoundFile:
+    """One session file of a folder scan.
+
+    ``stat`` is what the scan itself tells of the file; ``in_use`` says that a
+    ``-wal`` file lies beside it, so the newest data may be there.
+    """
+
+    path: Path
+    stat: os.stat_result | None
+    in_use: bool
+
+
+def scan_session_files(session_dir: Path) -> list[FoundFile]:
+    """Every session file of the main and mirror directories, looked at by listing them.
+
 
     Lab-host mirrors are included so listing and history can surface worker
     sessions with their recorded node IDs. A directory that exists but cannot
@@ -50,15 +65,28 @@ def all_session_files(session_dir: Path) -> list[Path]:
     mirror_dir = session_dir / "mirror"
     if mirror_dir.is_dir():
         scan_dirs.append(mirror_dir)
-    found: list[Path] = []
+    found: list[FoundFile] = []
     for d in scan_dirs:
         with os.scandir(d) as entries:
-            found.extend(
-                Path(entry.path)
-                for entry in entries
-                if is_session_file_name(entry.name)
-            )
+            listed = {entry.name: entry for entry in entries}
+        found.extend(
+            FoundFile(Path(entry.path), _stat(entry), f"{name}-wal" in listed)
+            for name, entry in listed.items()
+            if is_session_file_name(name)
+        )
     return found
+
+
+def _stat(entry: os.DirEntry) -> os.stat_result | None:
+    try:
+        return entry.stat()
+    except OSError:
+        return None
+
+
+def all_session_files(session_dir: Path) -> list[Path]:
+    """The paths of :func:`scan_session_files`."""
+    return [found.path for found in scan_session_files(session_dir)]
 
 
 def _version_rank(path: Path) -> int:
@@ -130,12 +158,17 @@ def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]
     ]
 
 
-def pick_canonical_per_session(session_dir: Path) -> list[Path]:
-    """Return the highest-versioned path for each logical session."""
-    by_canonical: dict[str, Path] = {}
-    for path in all_session_files(session_dir):
-        key = normalize_session_stem(path)
+def canonical_files(session_dir: Path) -> list[FoundFile]:
+    """The highest-versioned file of each logical session."""
+    by_canonical: dict[str, FoundFile] = {}
+    for found in scan_session_files(session_dir):
+        key = normalize_session_stem(found.path)
         existing = by_canonical.get(key)
-        if existing is None or _version_rank(path) > _version_rank(existing):
-            by_canonical[key] = path
+        if existing is None or _version_rank(found.path) > _version_rank(existing.path):
+            by_canonical[key] = found
     return list(by_canonical.values())
+
+
+def pick_canonical_per_session(session_dir: Path) -> list[Path]:
+    """The paths of :func:`canonical_files`."""
+    return [found.path for found in canonical_files(session_dir)]

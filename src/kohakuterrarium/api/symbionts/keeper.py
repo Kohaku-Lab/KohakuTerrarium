@@ -6,7 +6,7 @@ from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.managers.keeper import AccountManagers, Keeper
-from kohakuterrarium.studio.symbionts.record import present_symbionts, symbionts_folder
+from kohakuterrarium.studio.symbionts.saved import present_symbionts, symbionts_folder
 
 
 class SymbiontKeeper(Keeper):

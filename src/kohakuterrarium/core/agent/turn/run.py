@@ -60,6 +60,7 @@ class AgentTurnMixin:
         timeout: float | None = None,
         source: str = "programmatic",
         raise_on_error: bool = True,
+        commands: bool = False,
     ) -> TurnResult:
         """Drive one full turn and return its :class:`TurnResult`.
 
@@ -74,11 +75,17 @@ class AgentTurnMixin:
                 :class:`TurnTimeoutError` on failure (default).  Pass
                 ``False`` to always get the result back and branch on
                 ``result.status`` yourself.
+            commands: Read text that starts with ``/`` as a slash command, as a
+                chat does. One that needs no turn gives an empty result.
         """
         capture = TurnCapture()
-        result = await self._drive_turn(
-            content, capture, timeout=timeout, source=source
-        )
+        result = None
+        if commands:
+            content, result = await self._run_command(content, capture, source)
+        if result is None:
+            result = await self._drive_turn(
+                content, capture, timeout=timeout, source=source
+            )
         if raise_on_error:
             if result.status == "timeout":
                 raise TurnTimeoutError(
@@ -89,6 +96,22 @@ class AgentTurnMixin:
             if result.status == "error":
                 raise TurnError(result.error or "turn failed")
         return result
+
+    async def _run_command(
+        self, content: Any, capture: TurnCapture, source: str
+    ) -> tuple[Any, TurnResult | None]:
+        """Run a slash command; return what the turn reads, or the result without one."""
+        self.output_router.add_secondary(capture)
+        try:
+            content = await self._prepare_injected_input(content, source)
+        finally:
+            self.output_router.remove_secondary(capture)
+        if content is not None:
+            return content, None
+        errors = [a.detail for a in capture.activities if a.kind == "command_error"]
+        result = capture.build_result("error" if errors else "ok")
+        result.error = errors[0] if errors else None
+        return None, result
 
     async def run_stream(
         self,

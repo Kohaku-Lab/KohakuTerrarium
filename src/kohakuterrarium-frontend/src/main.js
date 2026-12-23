@@ -22,6 +22,7 @@ import { useThemeStore } from "@/platform/theme/theme"
 import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
 import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { takePlace } from "@/features/shell/places/places"
 import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
 import { restoredTabKind } from "@/features/shell/tabs/store/useTabPersistence"
@@ -43,6 +44,7 @@ import "./features/session/surfaces.css"
 
 const invitation = takeInvitation()
 takeConnectLink()
+const place = takePlace()
 
 const router = createRouter({ history: createWebHistory(), routes: ADDRESSES })
 router.beforeEach((to) => (isRetired(to.path) ? "/" : undefined))
@@ -78,7 +80,7 @@ async function bootstrap() {
   const pinia = createPinia()
   const app = createApp(
     root.default,
-    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : undefined,
+    overlayKey ? { overlayKey } : popoutScope ? { scope: popoutScope } : { place },
   )
 
   app.use(pinia)

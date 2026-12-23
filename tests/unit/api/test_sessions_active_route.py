@@ -62,6 +62,9 @@ class _FakeService:
     async def get_creature_info(self, creature_id):
         return None
 
+    def successor_of(self, session_id):
+        return None
+
 
 def _client(monkeypatch_responses=None):
     """Build a TestClient with active_mod.router mounted; install fake
@@ -803,7 +806,7 @@ class TestSessionCreatureCrud:
 
         async def fake_remove(svc, sid, cid, *, subtree):
             removed.append((sid, cid, subtree))
-            return True
+            return [{"name": "kid", "machine": "w1"}] if subtree else []
 
         async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
             return {"alice": "cid-1"}.get(name_or_id, name_or_id)
@@ -811,16 +814,17 @@ class TestSessionCreatureCrud:
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
         monkeypatch.setattr(active_mod, "resolve_creature_id", resolve)
         client = TestClient(self._app())
-        assert client.delete("/active/g1/creatures/cid-1").status_code == 200
+        resp = client.delete("/active/g1/creatures/cid-1")
+        assert resp.json() == {"status": "removed", "waiting": []}
         resp = client.delete("/active/g1/creatures/alice?subtree=true")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed"}
+        assert resp.json()["waiting"] == [{"name": "kid", "machine": "w1"}]
         # A display name reaches the lifecycle op as the canonical id.
         assert removed == [("g1", "cid-1", False), ("g1", "cid-1", True)]
 
     def test_remove_creature_not_removed(self, monkeypatch):
         async def fake_remove(svc, sid, cid, *, subtree):
-            return False
+            return None
 
         async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
             return name_or_id

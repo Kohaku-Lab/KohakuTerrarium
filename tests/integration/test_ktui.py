@@ -403,7 +403,7 @@ async def _type(app: App, text: str, key: str = "enter") -> None:
 
 
 async def _first_run(monkeypatch, tmp_path) -> None:
-    """No model yet: the offer waits, so does the first message; a wrong address is put right
+    """No model yet: the offer opens once and then waits, as does the first message; a wrong address is put right
     and the creature answers the message."""
     creature = _creature(monkeypatch, tmp_path, [], "newcomer")
     creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
@@ -426,6 +426,9 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             server.reply = "hello from the server"
             run = asyncio.create_task(shell.run())
             await _until(lambda: "Connect a model · No key" in screen(), "the offer")
+            await _until(lambda: "My own model server" in screen(), "the open list")
+            app.inject({"key": "esc"})
+            await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
             await _until(lambda: "queued · who are you" in screen(), "the held message")
             assert "waits here" in _seen(app) or "waits here" in screen()
@@ -515,6 +518,9 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await _until(lambda: "found a task I missed" in screen(), "the reviewer")
         await next_step("3/5  Channels", "Next lesson")
 
+        # what a lesson sends goes to the guide, whoever is on screen
+        reviewer = next(c for c in engine.list_creatures() if c.name == "reviewer")
+        shell.focus(reviewer.creature_id)
         await next_step("4/5  Background", "Start a check")
         await _until(lambda: "running in background" in screen(), "the job")
         await next_step("4/5  Background", "Ask something else")

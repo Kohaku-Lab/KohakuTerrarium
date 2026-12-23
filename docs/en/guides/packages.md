@@ -176,6 +176,7 @@ llm_backends:
     display_name: My transport      # optional, shown in Settings
     description: One line for the settings page.
     credentials: api_key            # api_key (default) | external | none
+    subscription: false             # optional: a flat plan pays (default: only with external)
     model_discovery: true           # optional, exposes the catalog hook below
 
 llm_presets:
