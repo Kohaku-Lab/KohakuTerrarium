@@ -67,6 +67,11 @@ it happens by itself. When you close the panel it happens after ten seconds.
 
 A desktop keeps its programs and files, also when it is stopped.
 
+When Docker, WSL or the machine is shut down, the desktop stops with it. The creature
+is told, and its next call starts the desktop again: files and installed programs are
+still there, programs that were open are not. An open screen panel starts nothing by
+itself.
+
 - `/computer reset` in the chat starts the desktop of a creature over.
 - Deleting a session offers to delete its desktops together with its pictures and
   other files. The box is not ticked.
