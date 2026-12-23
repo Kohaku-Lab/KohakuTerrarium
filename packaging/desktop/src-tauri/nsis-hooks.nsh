@@ -1,3 +1,4 @@
+!include "FileFunc.nsh"
 !include "TextFunc.nsh"
 !define KT_HOOKS "${__FILEDIR__}"
 
@@ -12,11 +13,26 @@
   Pop $R8
 !macroend
 
+; Installs into a folder of the app's name inside a folder that holds something else,
+; as the Browse button does; a path that was typed or given with /D comes without it.
+!macro KT_OWN_FOLDER
+  ${GetFileName} "$INSTDIR" $R7
+  ${DirState} "$INSTDIR" $R8
+  ${If} $R8 == 1
+  ${AndIf} $R7 != "${PRODUCTNAME}"
+  ${AndIfNot} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+    StrCpy $INSTDIR "$INSTDIR\${PRODUCTNAME}"
+    SetOutPath $INSTDIR
+  ${EndIf}
+!macroend
+
 ; A worker that starts at login runs from the app's own Python and holds its files open.
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro KT_OWN_FOLDER
   !insertmacro KT_RUN "before"
   ; The archive of the version before has another name.
-  RMDir /r "$INSTDIR\bundled-release"
+  Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst"
+  Delete "$INSTDIR\bundled-release\kohakuterrarium-*.tar.zst.manifest.json"
 !macroend
 
 ; Starts the workers again that ran before the files were replaced.
@@ -49,10 +65,6 @@
   DeleteRegKey HKCU "Software\Classes\Directory\shell\KohakuTerrarium"
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\KohakuTerrarium"
   ${If} $UpdateMode <> 1
-    ; What Python compiled in there is not in the installer's list of files.
-    RMDir /r "$INSTDIR\python"
-    RMDir /r "$INSTDIR\bootstrap"
-    RMDir /r "$INSTDIR\bundled-release"
     !insertmacro KT_RUN "removed"
     SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=1000
     SetOutPath "$TEMP"

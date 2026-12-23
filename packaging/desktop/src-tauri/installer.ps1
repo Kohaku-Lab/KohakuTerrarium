@@ -42,7 +42,21 @@ function Remove-Commands {
     if ($kept -ne $path) { $key.SetValue('Path', $kept, $key.GetValueKind('Path')) }
 }
 
+# Removes what Python compiled in the app's folders, and the folders that are empty then.
+function Remove-Compiled {
+    $app = Split-Path -Parent $python.TrimEnd('\')
+    foreach ($root in 'python', 'bootstrap' | ForEach-Object { Join-Path $app $_ }) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        Get-ChildItem -LiteralPath $root -Recurse -Force -Directory -Filter __pycache__ |
+            ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Force -Filter *.pyc } | Remove-Item -Force
+        $folders = @(Get-ChildItem -LiteralPath $root -Recurse -Force -Directory) + (Get-Item -LiteralPath $root)
+        foreach ($one in $folders | Sort-Object { $_.FullName.Length } -Descending) {
+            if (-not (Get-ChildItem -LiteralPath $one.FullName -Force)) { Remove-Item -LiteralPath $one.FullName -Force }
+        }
+    }
+}
+
 switch ($Action) {
     'before' { Stop-Workers }
-    'removed' { Remove-Starts; Remove-Commands }
+    'removed' { Remove-Starts; Remove-Commands; Remove-Compiled }
 }
