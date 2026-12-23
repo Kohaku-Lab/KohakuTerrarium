@@ -118,6 +118,7 @@ ENTRIES = (
         "settings",
         host=False,
         words=("workspace", "editor", "selection", "lines"),
+        by_user=ON_THE_PAGE,
     ),
     setting(
         "notifications",
