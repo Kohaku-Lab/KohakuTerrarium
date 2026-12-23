@@ -130,6 +130,13 @@ def _image_mime(data: bytes) -> str | None:
     return None
 
 
+def media_type(path: Path, data: bytes) -> str:
+    """The MIME type of the media file ``path`` that holds ``data``."""
+    return _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
+        path.suffix.lower(), "application/octet-stream"
+    )
+
+
 def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> str:
     """Inline a local media URL, preserving the reference on resolution failure."""
     if not isinstance(url, str) or not url.startswith(("/api/sessions/", "file://")):
@@ -147,10 +154,9 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
             exc_info=True,
         )
         return url
-    mime = _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
-        path.suffix.lower(), "application/octet-stream"
+    return (
+        f"data:{media_type(path, data)};base64,{base64.b64encode(data).decode('ascii')}"
     )
-    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
 def prepare_image_urls(

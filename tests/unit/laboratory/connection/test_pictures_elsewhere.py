@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi import FastAPI
+from PIL import Image
 
 from kohakuterrarium.api.app import kt_error_handler
 from kohakuterrarium.api.deps import (
@@ -24,6 +25,9 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+    TerrariumBroadcastAdapter,
+)
 from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
@@ -32,6 +36,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.laboratory.delivery.pictures import with_pictures
 from kohakuterrarium.llm.media.reference import resolve_session_image_urls
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
@@ -57,7 +62,9 @@ async def machines(tmp_path, monkeypatch, *names):
     monkeypatch.setenv("KT_SESSION_DIR", str(saved))
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
     async with laboratory(*names) as (host, *nodes):
-        service = MultiNodeTerrariumService(host=host)
+        coordination = Terrarium()
+        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
+        TerrariumBroadcastAdapter(coordination, host)
         mirror = SessionMirrorWriter(host, saved / "mirror")
         service._record.saved_owner = mirror.owner_of
         app = FastAPI()
@@ -80,6 +87,7 @@ async def machines(tmp_path, monkeypatch, *names):
             TerrariumRuntimeAdapter(engine, node, session_attacher=attacher)
             TerrariumSessionAdapter(engine, node, session_attacher=attacher)
             TerrariumFilesAdapter(engine, node)
+            TerrariumBroadcastAdapter(engine, node)
             TerrariumNodeAdapter(engine, node)
             service.add_remote(name)
         transport = httpx.ASGITransport(app=app)
@@ -91,7 +99,7 @@ async def machines(tmp_path, monkeypatch, *names):
             finally:
                 for attacher in attachers:
                     attacher.close_all()
-                for engine in engines.values():
+                for engine in (*engines.values(), coordination):
                     await engine.shutdown()
                 mirror.close()
 
@@ -300,3 +308,50 @@ async def test_a_large_file_follows_after_the_start_and_is_not_sent_back(
         await lifecycle.stop_session(kt.service, session_id)
         await asyncio.sleep(0.5)
         assert sent_back == []
+
+
+async def test_a_picture_in_a_message_reaches_a_creature_on_another_machine(
+    tmp_path, monkeypatch
+):
+    seen, gone = tmp_path / "seen.png", tmp_path / "gone.png"
+    seen.write_bytes(PIXEL + b"seen")
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", PIXEL)
+        [kept], _ = seen_by_model(the_creature(kt, "w1"))
+        bob = await kt.service.add_creature(AgentConfig(name="bob"), on_node="w2")
+        alpha = the_creature(kt, "w1").creature_id
+        await kt.service.connect(alpha, bob.creature_id, channel="news")
+        content = [
+            {"type": "text", "text": "look at these"},
+            *(
+                {"type": "image_url", "image_url": {"url": url}}
+                for url in (kept, seen.as_uri(), gone.as_uri())
+            ),
+        ]
+        await kt.service.send_channel_message(session_id, "news", content)
+        reader = the_creature(kt, "w2")
+        await wait_until(lambda: len(seen_by_model(reader)[1]) == 2, timeout=10)
+        _, sent = seen_by_model(reader)
+        assert sent == [PIXEL, PIXEL + b"seen"]
+        # What the sender's machine keeps still names the files.
+        store = kt.engines["w1"]._session_stores[session_id]
+        [saved] = store.get_channel_messages("news")
+        assert saved["content"] == content
+
+
+async def test_a_large_picture_in_a_message_is_made_smaller(tmp_path):
+    picture = tmp_path / "large.bmp"
+    Image.effect_noise((1800, 1500), 90).convert("RGB").save(picture)
+    size = picture.stat().st_size
+    part = {"type": "image_url", "image_url": {"url": picture.as_uri()}}
+    png = tmp_path / "large.png"
+    Image.open(picture).save(png)
+    [small] = with_pictures([{**part, "image_url": {"url": png.as_uri()}}], None)
+    head, _, data = small["image_url"]["url"].partition(",")
+    assert head == "data:image/jpeg;base64"
+    assert len(base64.b64decode(data)) <= 2 * 1024 * 1024 < size
+    # A file nothing can be done about is only named.
+    huge = tmp_path / "huge.png"
+    huge.write_bytes(os.urandom(9 * 1024 * 1024))
+    [note] = with_pictures([{**part, "image_url": {"url": huge.as_uri()}}], None)
+    assert note["type"] == "text" and "huge.png" in note["text"]
