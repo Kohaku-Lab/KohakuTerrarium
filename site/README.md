@@ -21,7 +21,7 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
 | `src/data/terminal.json`, `src/assets/` | recorded screens: terminal cells and pictures |
 | `src/client/`, `src/styles/` | browser scripts and styles, one of each for a page; `site.css` is shared |
-| `src/graph/` | the graph: creatures, channels and wires, the jars around them and the water in them |
+| `src/graph/` | the graph: creatures, channels and wires, the terrariums around them and the water in them |
 | `../art/creatures/` | draws the creatures; it knows nothing of this site |
 | `tools/snippets/` | runs that code |
 | `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them |
@@ -63,7 +63,7 @@ the list of files, and a phone gets its own part. The switch above it is plain r
 ## The graph
 
 A wide stage is one row from left to right: the leader, its team, a new creature or a second
-jar at the right end. Channels stand between the creatures, a little above or below the row
+terrarium at the right end. Channels stand between the creatures, a little above or below the row
 when a wire is there already. A narrow stage is a zigzag from the top left. The places are in
 `src/client/home/story.js` and `shelf.js`. A sentence stands above its speaker.
 The row is as wide as the install block above it. `World` marks a stage below `NARROW` pixels as

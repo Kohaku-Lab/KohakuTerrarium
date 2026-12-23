@@ -63,13 +63,14 @@ h1,
 h1 {
   top: 104px;
   color: var(--kg-text);
-  font-size: 78px;
+  font-size: 72px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.12;
 }
 
 :lang(zh) h1 {
+  font-size: 78px;
   letter-spacing: 0;
   line-height: 1.25;
 }

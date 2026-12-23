@@ -2,9 +2,9 @@
 export default {
   'ses.title': ['One session, from start to end', '一段 session，從頭到尾', '一段 session，从头到尾'],
   'ses.lead': [
-    'One piece of work by five creatures, laid out in time. A thick line is work, a thin one is sleep. In the middle two jars become one, and later part again.',
-    '五隻生物的一段工作，攤成一條時間線。粗的是在工作，細的是在睡。中間兩個瓶子接成一個，後來又分開。',
-    '五只生物的一段工作，摊成一条时间线。粗的是在工作，细的是在睡。中间两个瓶子接成一个，后来又分开。',
+    'One piece of work by five creatures, laid out in time. A thick line is work, a thin one is sleep. In the middle two terrariums become one, and later part again.',
+    '五隻生物的一段工作，攤成一條時間線。粗的是在工作，細的是在睡。中間兩個生態瓶接成一個，後來又分開。',
+    '五只生物的一段工作，摊成一条时间线。粗的是在工作，细的是在睡。中间两个生态瓶接成一个，后来又分开。',
   ],
   'ses.scrub': ['Move along it to go back and forth.', '沿著它滑，可以倒帶。', '沿着它滑，可以倒带。'],
   'ses.stage': ['Five creatures over time: who worked when, and who wrote to whom', '五隻生物的時間線：誰什麼時候在工作，誰寫給誰', '五只生物的时间线：谁什么时候在工作，谁写给谁'],
@@ -28,9 +28,9 @@ export default {
   ],
   'ses.2': ['It becomes work for three', '變成三隻生物的工作', '变成三只生物的工作'],
   'ses.2.p': [
-    '`root` posts the task on #tasks and `swe` picks it up. The same session in a browser, as a graph: green lines are channels, blue ones carry each answer to the next creature.',
-    '`root` 把工作貼到 #tasks，`swe` 接手。同一個 session 在瀏覽器裡畫成關係圖：綠線是頻道，藍線會把每次的回答送給下一隻。',
-    '`root` 把工作贴到 #tasks，`swe` 接手。同一个 session 在浏览器里画成关系图：绿线是频道，蓝线会把每次的回答送给下一只。',
+    '`root` posts the task on #tasks and `swe` picks it up. The same session in a browser, as a graph: green lines are channels, blue ones are wires, which carry each answer to the next creature.',
+    '`root` 把工作貼到 #tasks，`swe` 接手。同一個 session 在瀏覽器裡畫成關係圖：綠線是頻道，藍線是接線，把每次的回答送給下一隻。',
+    '`root` 把工作贴到 #tasks，`swe` 接手。同一个 session 在浏览器里画成关系图：绿线是频道，蓝线是接线，把每次的回答送给下一只。',
   ],
   'ses.2.c': [
     'Taken at +13 s: `root` is idle again and `swe` is working.',
@@ -40,8 +40,8 @@ export default {
   'ses.3': ['The reviewer says no', '審查者說不行', '审查者说不行'],
   'ses.3.p': [
     'Nobody had to ask for a review. The wire brought the draft to `reviewer`, who found that it ends lines differently from the old function.',
-    '沒有人需要開口請牠審。線路把初稿送到 `reviewer` 面前，牠發現換行字元和舊函式不一樣。',
-    '没有人需要开口请它审。连线把初稿送到 `reviewer` 面前，它发现换行字符和旧函数不一样。',
+    '沒有人需要開口請牠審。接線把初稿送到 `reviewer` 面前，牠發現換行字元和舊函式不一樣。',
+    '没有人需要开口请它审。接线把初稿送到 `reviewer` 面前，它发现换行字符和旧函数不一样。',
   ],
   'ses.4': ['It wants to run a command, and you are on your phone', '牠要執行指令，而你手上只有手機', '它要运行命令，而你手上只有手机'],
   'ses.4.p': [
@@ -71,11 +71,7 @@ export default {
   ],
   'ses.back': ['[See what else you can build](/#shelf)', '[看看還可以養什麼](/#shelf)', '[看看还可以养什么](/#shelf)'],
   'ses.get': ['[Install it](/#start)', '[把它裝起來](/#start)', '[把它装起来](/#start)'],
-  'alt.graph': [
-    'The session as a graph in the web page: three creatures, five channels and three wires',
-    '網頁裡的關係圖：三隻生物、五個頻道、三條線路',
-    '网页里的关系图：三只生物、五个频道、三条连线',
-  ],
+  'alt.graph': ['The session as a graph in the web page: three creatures, five channels and three wires', '網頁裡的關係圖：三隻生物、五個頻道、三條接線', '网页里的关系图：三只生物、五个频道、三条接线'],
   'alt.chat': [
     'The same session as a conversation in the web page, ending with the report of root',
     '同一個 session 在網頁裡的對話，最後是 root 的回報',
