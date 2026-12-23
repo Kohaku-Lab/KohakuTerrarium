@@ -11,7 +11,7 @@
 </template>
 
 <script setup>
-import { computed, provide, toRef } from "vue"
+import { computed, provide, toRef, watch } from "vue"
 
 import SessionBar from "@/components/session-v2/bar/SessionBar.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
@@ -21,6 +21,7 @@ import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model
 import { useSessionCommands } from "@/components/session-v2/model/useSessionCommands"
 import { useUnseenWork } from "@/components/session-v2/model/useUnseenWork"
 import TouchSession from "@/components/session-v2/touch/TouchSession.vue"
+import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useDensity } from "@/composables/useDensity"
 import { useChatStore } from "@/stores/chat"
 
@@ -58,6 +59,19 @@ const ctx = provideSessionV2(
 provideSessionCanvas(ctx, { phone: isCompact })
 useUnseenWork(ctx)
 useSessionCommands(ctx, { phone: isCompact })
+
+// Who waits is answered in the chat, whatever page of the session is open.
+const { led } = useWaiting()
+watch(
+  led,
+  (id) => {
+    if (!id || id !== props.instanceId) return
+    led.value = ""
+    ctx.setTab("chat")
+  },
+  { immediate: true },
+)
+
 const current = computed(() => (ctx.tab.value === "chat" ? ChatTab : TABS[ctx.tab.value]))
 const kept = computed(() => (ctx.tab.value === "workspace" ? ALWAYS_KEPT : ["ChatTab", ...ALWAYS_KEPT]))
 </script>

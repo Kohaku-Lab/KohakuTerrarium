@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.public_requests import came_from_public
+from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -91,6 +92,11 @@ class HostTokenMiddleware:
 
         # Package UI files are loaded by ``import()``, which cannot send headers.
         if scope_has_valid_asset_token(scope):
+            await self._app(scope, receive, send)
+            return
+
+        # The request that got the ticket passed this gate.
+        if ticket_of(scope) is not None:
             await self._app(scope, receive, send)
             return
 

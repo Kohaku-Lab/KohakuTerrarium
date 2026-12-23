@@ -33,6 +33,8 @@ RESERVED: tuple[Reserved, ...] = (
     _entry("accounts", ANY, r"/api/auth/register"),
     _entry("accounts", WRITES, r"/api/auth/(me/password|tokens(/.*)?)"),
     _entry("accounts", ANY, r"/api/lab/pairing-tokens(/.*)?"),
+    # A ticket is a login that also works at the port behind the entrance.
+    _entry("accounts", ANY, r"/api/auth/socket-ticket"),
     # Keys, provider logins, and where requests that carry a key are sent.
     _entry("keys", WRITES, r"/api/settings/keys(/.*)?"),
     _entry("keys", WRITES, r"/api/settings/backends(/[^/]+)?"),

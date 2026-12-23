@@ -1,0 +1,114 @@
+"""What the pages and the palette list, read from the shell: running tools, sub-agents, the
+graph and drives. Plain data (tree items, rows)."""
+
+import time
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
+    project_view,
+)
+from kohakuterrarium.builtins.ktui.format import duration, one_line
+from kohakuterrarium.builtins.ktui.remote_drives import drive_service
+from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+logger = get_logger(__name__)
+
+# drives are read from the service at most this often (seconds)
+DRIVE_EVERY = 3.0
+
+
+def graph_of(shell: "KtuiShell") -> Any:
+    entry = shell.entries.get(shell.focus_id)
+    try:
+        return shell.engine.get_graph(entry.creature.graph_id) if entry else None
+    except (KeyError, AttributeError):
+        return None
+
+
+def jobs(shell: "KtuiShell") -> list[dict]:
+    """Running tools of every creature, as tree items (enter: Stop / Background)."""
+    out = []
+    now = time.monotonic()
+    many = len(shell.entries) > 1
+    for cid, entry in shell.entries.items():
+        for job in entry.view.jobs.values():
+            if job.kind != "tool":
+                continue
+            where = f" · {entry.view.name}" if many else ""
+            out.append(
+                {
+                    "label": job.name,
+                    "icon": "⏵" if job.background else "⚙",
+                    "tone": "info",
+                    "detail": f"{duration(now - job.started)}{where}",
+                    "value": f"job:{cid}:{job.job_id}",
+                }
+            )
+    return out
+
+
+def running_traces(shell: "KtuiShell") -> list[dict]:
+    """Running sub-agents, the newest of each creature first."""
+    return [
+        {
+            "label": trace.name,
+            "icon": "◆",
+            "tone": "info",
+            "detail": one_line(trace.task, 60),
+            "value": f"trace:{cid}:{trace.job_id}",
+        }
+        for cid, entry in shell.entries.items()
+        for trace in reversed(list(entry.view.traces.items.values()))
+        if trace.running
+    ]
+
+
+class Drives:
+    """The focused graph's drives, read from the service in the background (never more often
+    than every few seconds); ``rows`` is what the last read found."""
+
+    def __init__(self, shell: "KtuiShell"):
+        self.shell = shell
+        self.rows: list[dict] = []
+        self.error = ""
+        self._at = 0.0
+        self._task: Any = None
+
+    def again(self) -> None:
+        """Something changed: the next poll reads."""
+        self._at = 0.0
+
+    def poll(self, on_change: Any) -> None:
+        """Starts a read when the last one is old; ``on_change`` runs when it lands."""
+        if getattr(self.shell.engine, "drives", None) is None:
+            return
+        busy = self._task is not None and not self._task.done()
+        if busy or time.monotonic() - self._at < DRIVE_EVERY:
+            return
+        self._at = time.monotonic()
+        self._task = self.shell.spawn(self._read(on_change))
+
+    async def _read(self, on_change: Any) -> None:
+        # a failure is shown where drives are, never raised (it would land in the transcript)
+        try:
+            views = await drive_service(self.shell.engine).list_drives(
+                actor=ActorRef("user", "local"),
+                graph_id=self.shell.focused.creature.graph_id,
+                include_terminal=True,
+                is_privileged=True,
+            )
+            rows, error = [project_view(v) for v in views], ""
+        except Exception as exc:
+            logger.debug("drives not listed", error=str(exc))
+            rows, error = [], one_line(str(exc), 60)
+        if (rows, error) != (self.rows, self.error):
+            self.rows, self.error = rows, error
+            on_change()
+
+    def close(self) -> None:
+        if self._task is not None:
+            self._task.cancel()

@@ -5,6 +5,7 @@ path drives uvicorn and is platform-dependent, so it falls under the
 "final end-user UI" exception in the coverage policy.
 """
 
+import asyncio
 import json
 import os
 import socket
@@ -100,6 +101,34 @@ def test_an_unused_server_stays_while_other_devices_may_come(
     assert (server.should_exit is True) == stops
 
 
+def _serve_nothing(monkeypatch, state=None) -> list[str]:
+    """Replace uvicorn's start and loop; returns ``state``'s text when it started."""
+    seen = []
+
+    async def startup(self, sockets=None):
+        if state is not None:
+            seen.append(state.read_text(encoding="utf-8"))
+        self.started = True
+
+    monkeypatch.setattr(web_mod.uvicorn.Server, "startup", startup)
+    monkeypatch.setattr(
+        web_mod.uvicorn.Server, "run", lambda self: asyncio.run(self.startup())
+    )
+    return seen
+
+
+def test_a_server_that_cannot_start_exits_with_an_error(monkeypatch, tmp_path):
+    app = SimpleNamespace(state=SimpleNamespace(auth_config=AuthConfig()))
+    monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
+    monkeypatch.setattr(web_mod.uvicorn.Server, "run", lambda self: None)
+    state = tmp_path / "web.json"
+    state.write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit) as stopped:
+        web_mod.run_web_server(port=8001, dev=True, state_path=str(state))
+    assert stopped.value.code == 3
+    assert state.read_text(encoding="utf-8") == "{}"
+
+
 def test_web_server_records_ready_boundary(monkeypatch):
     milestones = []
     app = SimpleNamespace(state=SimpleNamespace(auth_config=AuthConfig()))
@@ -110,7 +139,7 @@ def test_web_server_records_ready_boundary(monkeypatch):
     monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
     monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
     monkeypatch.setattr(web_mod, "_publish_actual_port", lambda *_args: None)
-    monkeypatch.setattr(web_mod.uvicorn, "run", lambda *_args, **_kwargs: None)
+    _serve_nothing(monkeypatch)
     monkeypatch.setattr(
         web_mod,
         "mark_startup",
@@ -290,13 +319,14 @@ class TestAddressLines:
         monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: ([], []))
         monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
         monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
-        monkeypatch.setattr(web_mod.uvicorn, "run", lambda *_args, **_kwargs: None)
         state = tmp_path / "web.json"
         state.write_text("{}", encoding="utf-8")
+        before = _serve_nothing(monkeypatch, state)
         web_mod.run_web_server(host="0.0.0.0", dev=True, state_path=str(state))
         out = capsys.readouterr().out
         saved = json.loads(state.read_text(encoding="utf-8"))
         assert "http://127.0.0.1:8123" in out and "0.0.0.0" not in out
-        assert saved["url"] == "http://127.0.0.1:8123"
+        assert before == ["{}"], "published before the server took connections"
+        assert saved["url"] == "http://127.0.0.1:8123" and saved["bound"] is True
         assert ("no login" in out) is warned
         assert any("no login" in note for note in saved["notes"]) is warned

@@ -15,6 +15,7 @@ class ChannelsCommand(BaseUserCommand):
     aliases = []
     description = "List channels the focused creature participates in"
     layer = CommandLayer.AGENT
+    needs_engine = True
 
     async def _execute(
         self, args: str, context: UserCommandContext

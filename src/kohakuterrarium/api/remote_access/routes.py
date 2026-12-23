@@ -7,7 +7,6 @@ from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
-    Header,
     HTTPException,
     Request,
 )
@@ -130,12 +129,11 @@ async def remove_device(
 
 def _may_manage(
     request: Request,
-    x_admin_token: str = Header(default=""),
     user: User | None = Depends(get_optional_user),
 ) -> bool:
     """Whether the asking page could use the switch without another login."""
     try:
-        require_operator(request, x_admin_token, user)
+        require_operator(request, user)
     except HTTPException:
         return False
     return is_at_the_computer(request)

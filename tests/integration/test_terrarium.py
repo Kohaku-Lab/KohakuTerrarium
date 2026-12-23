@@ -43,6 +43,7 @@ from kohakuterrarium.core.conversation.continuation import live_branch_path
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.modules.tool.function import FunctionTool
 from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     replay_conversation,
@@ -475,6 +476,17 @@ class TestTerrariumIntegration:
         # a fabricated success.
         assert await service.stop_job("alice", "job_does_not_exist") is False
         assert await service.promote_job("alice", "job_does_not_exist") is False
+        # job_output reads a finished job's result from a cursor on.
+        assert await service.job_output("alice", "job_does_not_exist") is None
+        executor = service.engine.get_creature("alice").agent.executor
+        executor.register_tool(
+            FunctionTool(lambda text: text, name="say", description="says it")
+        )
+        done = await executor.submit("say", {"text": "one two"}, is_direct=True)
+        await executor.wait_for(done)
+        output = await service.job_output("alice", done)
+        assert (output["text"], output["live"]) == ("one two", False)
+        assert (await service.job_output("alice", done, 4))["text"] == "two"
 
         # --- per-creature state reads through the Protocol --------------
         # ``get_env`` surfaces pwd + redacted env; ``get_working_dir`` and

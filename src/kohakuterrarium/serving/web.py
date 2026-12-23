@@ -9,10 +9,13 @@ import socket
 import sys
 import threading
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import httpx
 import uvicorn
+from uvicorn.main import STARTUP_FAILURE
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
@@ -220,6 +223,19 @@ def _publish_actual_port(
         pass
 
 
+class _ListeningServer(uvicorn.Server):
+    """A server that calls ``listening`` once it accepts connections."""
+
+    def __init__(self, config: uvicorn.Config, listening: Callable[[], None]) -> None:
+        super().__init__(config)
+        self._listening = listening
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets=sockets)
+        if self.started:
+            self._listening()
+
+
 def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     """Return the URL of a server bound to ``host``, then notes on who can reach it."""
     lines = [_probe_url(host, port)]
@@ -327,7 +343,6 @@ def run_web_server(
         sys.exit(1)
 
     url, *notes = server_address_lines(app, host, port)
-    _publish_actual_port(state_path, host, port, notes)
 
     if dev:
         print(f"API-only mode on {url}")
@@ -344,19 +359,24 @@ def run_web_server(
     mark_startup("web_server_run", surface="web", host=host, port=port)
     announce_host_api(port)
     try:
-        if not idle_exit:
-            uvicorn.run(app, host=host, port=port)
-            return
-        # a server started on demand needs a handle to stop itself once unused
-        activity = _Activity(app)
-        server = uvicorn.Server(uvicorn.Config(activity, host=host, port=port))
-        threading.Thread(
-            target=_exit_when_idle,
-            args=(server, activity, _probe_url(host, port), idle_exit),
-            daemon=True,
-            name="kt-idle-exit",
-        ).start()
-        server.run()
+        activity = _Activity(app) if idle_exit else None
+        server = _ListeningServer(
+            uvicorn.Config(activity or app, host=host, port=port),
+            partial(_publish_actual_port, state_path, host, port, notes),
+        )
+        if idle_exit:
+            threading.Thread(
+                target=_exit_when_idle,
+                args=(server, activity, _probe_url(host, port), idle_exit),
+                daemon=True,
+                name="kt-idle-exit",
+            ).start()
+        try:
+            server.run()
+        except KeyboardInterrupt:
+            pass
+        if not server.started:
+            sys.exit(STARTUP_FAILURE)
     finally:
         withdraw_host_api(port)
 

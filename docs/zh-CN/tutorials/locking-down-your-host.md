@@ -432,6 +432,7 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始终要令牌
 | `Authorization: Bearer <api_token>` | L4（用户 API 令牌，CLI / 移动端） |
 | `X-Admin-Token: <admin_token>` | L3（管理员操作） |
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
+| WS `?kt_ticket=<ticket>` | 每一层，用于网页在另一个地址时的单个 WebSocket（只能用一次，30 秒） |
 | WS `?token=<host_token>`（回退） | L1（WebSocket，会进日志） |
 
 ### 探测启用了哪些层（无需认证）

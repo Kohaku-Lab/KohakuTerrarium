@@ -17,10 +17,10 @@
         <div class="text-[10px] text-warm-400 font-mono mt-1 flex items-center gap-2 flex-wrap">
           <span>{{ sourceLabel }}</span>
           <span
-            >· schema v{{ reg.schema_version }}<template v-if="reg.min_schema_version && reg.min_schema_version !== reg.schema_version">–{{ reg.min_schema_version }} min</template></span
+            >· {{ t("settings.drive.card.schema", { version: reg.schema_version }) }}<template v-if="reg.min_schema_version && reg.min_schema_version !== reg.schema_version">–{{ reg.min_schema_version }} min</template></span
           >
-          <span v-if="reg.verifier_mode && reg.verifier_mode !== 'none'">· verifier: {{ reg.verifier_mode }}</span>
-          <span v-if="reg.has_prompt" class="text-iolite dark:text-iolite-light">· contributes prompt</span>
+          <span v-if="reg.verifier_mode && reg.verifier_mode !== 'none'">· {{ t("settings.drive.card.verifier", { mode: reg.verifier_mode }) }}</span>
+          <span v-if="reg.has_prompt" class="text-iolite dark:text-iolite-light">· {{ t("settings.drive.card.hasPrompt") }}</span>
         </div>
       </div>
       <el-switch :model-value="reg.enabled" :disabled="disabled || reg.conflict" @change="$emit('toggle', reg.name, $event)" />
@@ -100,7 +100,7 @@ const description = computed(() => driveRegistrationDescription(props.reg.kind, 
 const promptPreview = computed(() => props.reg.prompt_preview || props.reg.prompt || "")
 
 const sourceLabel = computed(() => {
-  if (props.reg.source === "builtin" || !props.reg.package) return "builtin"
+  if (props.reg.source === "builtin" || !props.reg.package) return t("settings.drive.card.builtin")
   const pkg = props.reg.package || props.reg.source_package
   return props.reg.package_version ? `${pkg} v${props.reg.package_version}` : pkg
 })

@@ -432,6 +432,7 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = 始終要權杖
 | `Authorization: Bearer <api_token>` | L4（使用者 API 權杖,CLI / 行動端） |
 | `X-Admin-Token: <admin_token>` | L3（管理員操作） |
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1（WebSocket） |
+| WS `?kt_ticket=<ticket>` | 每一層，給網頁在另一個位址時的單一 WebSocket（只能用一次，30 秒） |
 | WS `?token=<host_token>`（回退） | L1（WebSocket,會進日誌） |
 
 ### 探測啟用了哪些層（無需認證）

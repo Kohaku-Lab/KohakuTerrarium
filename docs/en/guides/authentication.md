@@ -143,6 +143,14 @@ The token lands in ``<config_dir>/config.toml``.  Clients present it as:
   doesn't leak into proxy logs) **or** ``?token=<token>`` query
   string (curl-friendly fallback).
 
+**Sockets of a page on another address.** A browser cannot send login headers
+with a WebSocket, and cookies do not reach another address. The web UI therefore
+asks for a ticket with an ordinary, logged-in request,
+``POST /api/auth/socket-ticket`` with ``{"path": "/ws/..."}``, and opens the
+socket with ``?kt_ticket=<ticket>``. A ticket works once, only for that path, for
+30 seconds, and gives the socket the rights of the request: host token, user
+account and admin token. It does not appear in the server's log.
+
 **Loopback bypass.**  Requests from ``127.0.0.1`` / ``::1`` skip L2
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to

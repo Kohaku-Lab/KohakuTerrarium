@@ -96,13 +96,15 @@ export function setWindowAllowed(key, allowed) {
   patch(key, { windowAllowed: Boolean(allowed) })
 }
 
-/** Register an overlay; ``options`` come from the manifest and may be overridden by code. */
+/** Register an overlay; ``label`` is a text or a function answering it in the current language. */
 export function registerOverlay({ key, pkg, id, label, component, options }) {
   overlays.set(key, {
     key,
     pkg,
     id,
-    label: label || id,
+    get label() {
+      return (typeof label === "function" ? label() : label) || id
+    },
     component: markRaw(component),
     options: { ...options },
   })

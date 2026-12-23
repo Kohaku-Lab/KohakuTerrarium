@@ -28,8 +28,11 @@
 
 import { onMounted, ref } from "vue"
 
+import { useI18n } from "@/utils/i18n"
+
 const emit = defineEmits(["scan", "cancel"])
 
+const { t } = useI18n()
 const hasNativeQr = ref(false)
 const isScanning = ref(false)
 const errorMessage = ref("")
@@ -74,7 +77,7 @@ async function startScan() {
   errorMessage.value = ""
   const bridge = window.KohakuBridge
   if (!bridge || typeof bridge.scanQr !== "function") {
-    errorMessage.value = "In-app QR scanning isn't wired in this build — scan the host " + "QR with your device's camera app, or paste the ktconnect:// URI below."
+    errorMessage.value = t("qr.noCamera")
     return
   }
   try {
@@ -98,7 +101,7 @@ async function startScan() {
 function submitManual() {
   errorMessage.value = ""
   if (!manualInput.value.trim()) {
-    errorMessage.value = "Paste the ktconnect:// URI shown by the host."
+    errorMessage.value = t("qr.empty")
     return
   }
   submitUri(manualInput.value.trim())
@@ -110,7 +113,7 @@ function submitUri(raw) {
     emit("scan", parsed)
     manualInput.value = ""
   } catch (e) {
-    errorMessage.value = `Not a KohakuTerrarium URI: ${e.message}`
+    errorMessage.value = t("qr.invalid", { error: e.message })
   }
 }
 
@@ -120,12 +123,12 @@ defineExpose({ parseKtConnect })
 <template>
   <div class="qr-scanner">
     <button v-if="hasNativeQr" type="button" class="qr-scanner__scan-button" :disabled="isScanning" @click="startScan">
-      {{ isScanning ? "Scanning…" : "Scan host QR" }}
+      {{ isScanning ? t("qr.scanning") : t("qr.scan") }}
     </button>
     <div class="qr-scanner__manual">
-      <label class="qr-scanner__label" for="qr-scanner-uri"> Or paste the host's ktconnect:// URI: </label>
+      <label class="qr-scanner__label" for="qr-scanner-uri">{{ t("qr.paste") }}</label>
       <input id="qr-scanner-uri" v-model="manualInput" type="text" class="qr-scanner__input" placeholder="ktconnect://kt.home.lan:8001/?token=..." @keydown.enter="submitManual" />
-      <button type="button" class="qr-scanner__submit" @click="submitManual">Add host</button>
+      <button type="button" class="qr-scanner__submit" @click="submitManual">{{ t("qr.add") }}</button>
     </div>
     <p v-if="errorMessage" class="qr-scanner__error">
       {{ errorMessage }}

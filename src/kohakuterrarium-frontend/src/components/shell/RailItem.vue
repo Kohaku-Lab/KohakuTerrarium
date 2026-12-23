@@ -3,14 +3,17 @@
     <!-- Status dot -->
     <span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
 
-    <button type="button" class="flex-1 min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
-      <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="sessionTitle.label.value || label || instance.config_name || ''" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
-      <span v-if="resuming" class="block truncate text-[10px] text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
-      <span v-if="turnState" class="flex items-center gap-2 text-[10px]" :class="statusColor" data-test="rail-turn">
-        <span class="truncate">{{ t(statusKey) }}</span>
-        <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
-      </span>
-    </button>
+    <div class="flex-1 min-w-0">
+      <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
+        <InlineName :defer-click="!instance.is_live" class="block kt-text-body truncate text-warm-800 dark:text-warm-200" :value="shownName" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @activate="onRowClick" @editing="editingName = $event" />
+        <span v-if="resuming" class="block truncate text-[10px] text-warm-500" data-test="rail-resuming">{{ resumeLabel(t, instance.saved_name) }}</span>
+        <span v-if="turnState && !asks.length" class="flex items-center gap-2 text-[10px]" :class="statusColor" data-test="rail-turn">
+          <span class="truncate">{{ t(statusKey) }}</span>
+          <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
+        </span>
+      </button>
+      <WaitingLine :asks="asks" :name="shownName" class="w-full text-[10px]" @pick="waiting.show" />
+    </div>
 
     <span v-if="instance.pwd_change_pending" class="shrink-0 text-[10px] text-amber-shadow dark:text-amber-light" data-test="project-move-pending">{{ t("projectDrag.pendingBadge") }}</span>
 
@@ -33,11 +36,14 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import InlineName from "@/components/common/InlineName.vue"
 import RailContextMenu from "@/components/shell/RailContextMenu.vue"
+import WaitingLine from "@/components/shell/WaitingLine.vue"
 import { railMenuItems } from "@/components/shell/railMenu"
 import { popOutInstance } from "@/composables/useDesktopPopout"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { runActionMenuId } from "@/ext/actions"
 import { useRailTurn } from "@/components/shell/rail/useRailTurn"
+import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
+import { asksOf } from "@/components/session-v2/touch/model/asks"
 import { useConversationsStore } from "@/stores/conversations"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useTabsStore } from "@/stores/tabs"
@@ -60,6 +66,9 @@ const inspectorOpen = computed(() => Boolean(surfaces.value.inspector))
 const resuming = computed(() => conversations.isResuming(props.instance.conversation_id || props.instance.id))
 
 const { state: turnState, elapsed } = useRailTurn(() => props.instance)
+const shownName = computed(() => sessionTitle.label.value || props.label || props.instance.config_name || "")
+const waiting = useWaiting()
+const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
 const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
   return (

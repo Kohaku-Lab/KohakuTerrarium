@@ -12,6 +12,7 @@ from kohakuterrarium.api.remote_access.entrance.reserved import reserved_subject
         ("GET", "/api/remote-access/self", None),
         ("POST", "/api/remote-access/self/leave", None),
         ("GET", "/api/auth/users", "accounts"),
+        ("POST", "/api/auth/socket-ticket", "accounts"),
         ("GET", "/api/auth/tokens", None),
         ("DELETE", "/api/auth/tokens/3", "accounts"),
         ("GET", "/api/settings/keys", None),

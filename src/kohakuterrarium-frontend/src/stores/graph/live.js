@@ -12,7 +12,7 @@ import { getRuntimeScope } from "@/stores/runtimeScope"
 import { runtimeGraphAPI } from "@/utils/api"
 import { buildGraphModel, channelNodeId } from "@/utils/graph/data/model"
 import { createChangePoller } from "@/utils/serverChanges/poller"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 /** Engine events after which the snapshot is re-read. */
 export const REFRESH_EVENTS = new Set([
@@ -133,7 +133,7 @@ export const useGraphLiveStore = defineStore("graphLive", () => {
   function connect() {
     if (ws || refs === 0 || typeof WebSocket === "undefined") return
     wsStatus.value = wsStatus.value === "closed" ? "connecting" : "reconnecting"
-    const socket = new WebSocket(wsUrl("/ws/runtime/graph"))
+    const socket = openSocket("/ws/runtime/graph")
     ws = socket
     socket.onopen = () => {
       wsStatus.value = "open"

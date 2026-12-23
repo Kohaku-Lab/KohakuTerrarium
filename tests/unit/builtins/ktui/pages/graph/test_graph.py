@@ -1,0 +1,76 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.graph`, drawn on a screen."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from kohakutui import App
+
+from kohakuterrarium.builtins.ktui.keys.stack import Place
+from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME, GraphPage
+from kohakuterrarium.builtins.ktui.pages.graph.team import Spot
+from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
+
+COUNT = 12
+
+
+@pytest.fixture
+async def page():
+    """Twelve creatures at 80 columns, the first of them with the conversation."""
+    here = shell(*(entry(f"c{i}") for i in range(COUNT)), send_edges={"c11": {"tasks"}})
+    app = App(backend="test", size=(80, 24), interrupt="event", mode="fullscreen")
+    here.app, here.size = app, (80, 24)
+    here.dialogs, here.refresh = 0, lambda: None
+    here.palette = here.forms = SimpleNamespace(is_open=False)
+    with app:
+        made = GraphPage(here)
+        made.show(Place(page=GRAPH))
+        yield made
+
+
+async def _shows(page, *words):
+    screen = ""
+    for _ in range(100):
+        await asyncio.sleep(0.02)
+        screen = "\n".join(page.shell.app.screen())
+        if all(w in screen for w in words):
+            return screen
+    raise AssertionError(f"{words} not in\n{screen}")
+
+
+async def test_more_creatures_than_fit_scroll_under_the_channel_names(page):
+    screen = await _shows(page, "● c0", "# tasks", "c0 · idle")
+    assert "c11" not in screen and " →" in screen.split("\n")[0]
+    for _ in range(COUNT + 3):
+        page.key("right")
+    page.key("down")
+    page.key("down")
+    screen = await _shows(page, "● c11", "# tasks", "c11 sends to #tasks and does not")
+    assert "● c0" not in screen and page.at == Spot("channel:tasks", "c11")
+    # changed elsewhere: it stays on the same two, or on what took the place of what is gone
+    page.shell.entries["new"] = entry("new")
+    page.shell.engine.graph.creature_ids.add("new")
+    page.refresh()
+    assert page.at == Spot("channel:tasks", "c11")
+    del page.shell.entries["c11"]
+    page.refresh()
+    assert page.at == Spot("channel:tasks", "new")
+    await _shows(page, "● new", "new is not on #tasks.")
+
+
+async def test_the_letters_do_nothing_where_they_have_no_use(page):
+    started = []
+    page.edits.start = lambda change: (started.append(change.__name__), change.close())
+    for key in ("send", "listen", "undo"):
+        page.key(key)
+    assert started == [] and "remove" in page.can()
+    page.key("down")
+    assert page.can() >= {"send", "listen"} and not page.can() & {"remove", "model"}
+    page.key("send")
+    page.show(Place(page=GRAPH, area=NAME))
+    await _shows(page, "A new channel: type its name")
+    page.key("send")
+    assert started == ["toggle"]
+    page.show(Place(page=GRAPH))
+    await asyncio.sleep(0.1)
+    assert "A new channel: type its name" not in "\n".join(page.shell.app.screen())

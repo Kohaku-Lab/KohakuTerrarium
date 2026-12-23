@@ -20,6 +20,11 @@ required accounts are set (`refuse_public_without_login`). `entrance_mark.py` na
 paired device of a request that came through the entrance of `api/remote_access`; such a
 request has passed a stronger check than L2 and the launch cookie, and still meets L4.
 
+`socket_ticket.py` logs in the WebSockets of a page on another address, for all
+layers at once: a single-use ticket carries the rights of the request that got it.
+A check that needs the admin token uses `dependencies.holds_admin_token`, which
+knows tickets, and does not read the header itself.
+
 ## Architectural invariant
 
 **Auth is a horizontal concern at the API server layer.  It does not

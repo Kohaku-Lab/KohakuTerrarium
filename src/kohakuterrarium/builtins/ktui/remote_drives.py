@@ -1,6 +1,6 @@
 """Drives of a session in a KT server, through its drive routes (``/api/sessions/{sid}/drives``,
-as the web uses them), shaped like the local drive service's results so the side panel, the
-Status page and goal creation work the same attached. :func:`drive_service` picks this or the
+as the web uses them), shaped like the local drive service's results so the Work
+page and goal creation work the same attached. :func:`drive_service` picks this or the
 local service for the shell's engine.
 """
 
@@ -142,6 +142,12 @@ class RemoteDrives:
     ) -> Any:
         body = {"expected_revision": expected_revision}
         return await self.session.post(self._path(f"{drive_id}/unassign"), body)
+
+    async def update_drive(
+        self, drive_id: str, patch: Any, *, expected_revision: int, **_: Any
+    ) -> Any:
+        body = {**patch.changes(), "expected_revision": expected_revision}
+        return await self.session.patch(self._path(drive_id), body)
 
     async def replay_drive_delivery(self, delivery_id: str, **_: Any) -> Any:
         return await self.session.post(self._path(f"deliveries/{delivery_id}/replay"))

@@ -36,7 +36,7 @@ vi.mock("@/utils/api", () => ({
     getTimeline: vi.fn(),
   },
 }))
-vi.mock("@/utils/wsUrl", () => ({ wsUrl: (path) => `ws://localhost${path}` }))
+vi.mock("@/utils/wsUrl", () => ({ openSocket: (path) => new WebSocket(`ws://localhost${path}`) }))
 vi.mock("@/utils/i18n", () => ({
   useI18n: () => ({ t: (key) => key }),
 }))

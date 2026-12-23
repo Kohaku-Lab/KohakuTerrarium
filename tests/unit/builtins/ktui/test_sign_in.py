@@ -1,0 +1,193 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.sign_in`."""
+
+import asyncio
+
+import pytest
+
+import kohakuterrarium.builtins.ktui.sign_in as mod
+from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.llm.profiles.api_keys import get_api_key
+from kohakuterrarium.llm.profiles.resolve import load_backends, load_presets
+
+
+class _Node:
+    def __init__(self):
+        self.body = ""
+
+    def update(self, body):
+        self.body = body
+
+
+class _Shell:
+    """Dialogs answered from ``answers`` in turn; ``None`` left in the list is an esc."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.asked: list[object] = []
+        self.said: list[tuple[str, str]] = []
+        self.copied: list[str] = []
+        self.node = _Node()
+        self.app = self.forms = self
+        self.config_edit = ConfigEdit(self)
+        self.sign_in = mod.SignIn(self)
+
+    def notify(self, text, level):
+        self.said.append((text, level))
+
+    def copy(self, text):
+        self.copied.append(text)
+
+    async def ask(self, title, fields, save=None):
+        self.asked.append(title)
+        answer = self.answers.pop(0)
+        return answer and {f["name"]: str(f.get("value") or "") for f in fields} | (
+            answer
+        )
+
+    async def panel(self, spec, on_open=None):
+        self.asked.append(spec)
+        if on_open is not None:
+            on_open(self.node)
+        answer = self.answers.pop(0) if self.answers else asyncio.Event().wait()
+        return await answer if asyncio.iscoroutine(answer) else answer
+
+
+# -- which provider, then its key -----------------------------------------
+
+
+async def test_an_api_key_asks_which_provider_then_for_the_key():
+    shell = _Shell("openai", "sk-test")
+    assert await shell.sign_in.choose()
+    which, key = shell.asked
+    names = [item["value"] for item in which.items]
+    assert names[:4] == ["openai", "anthropic", "gemini", "openrouter"]
+    # what takes no key is not offered: Codex signs in in the browser
+    assert not {"codex", "grok-subscription"} & set(names)
+    assert "openai" in key.question and key.secret
+    assert get_api_key("openai") == "sk-test"
+    assert shell.said == [("openai: key saved", "success")]
+    again = next(i for i in mod.provider_items() if i["value"] == "openai")
+    assert again["detail"] == "has a key"
+
+
+@pytest.mark.parametrize("answers", [(None,), ("openai", None), ("openai", "  ")])
+async def test_leaving_either_question_saves_nothing(answers):
+    shell = _Shell(*answers)
+    assert not await shell.sign_in.choose()
+    assert not get_api_key("openai") and shell.said == []
+
+
+async def test_another_server_is_described_then_keyed_then_given_a_model():
+    server = {"name": "mine", "base_url": "https://mine.example/v1"}
+    shell = _Shell(mod.ANOTHER, server, "sk-mine", {"name": "big", "model": "big-1"})
+    assert await shell.sign_in.choose()
+    assert load_backends()["mine"].base_url == "https://mine.example/v1"
+    assert get_api_key("mine") == "sk-mine"
+    assert load_presets()[("mine", "big")].model == "big-1"
+
+
+async def test_an_empty_answer_removes_a_stored_key():
+    assert await _Shell("sk-1").sign_in.key("openai")
+    shell = _Shell("")
+    assert not await shell.sign_in.key("openai")
+    assert "empty removes it" in shell.asked[0].question
+    assert not get_api_key("openai")
+    assert shell.said == [("openai: key removed", "success")]
+
+
+async def test_an_unknown_provider_is_said():
+    shell = _Shell()
+    assert not await shell.sign_in.provider("nope")
+    assert shell.said == [("unknown provider: nope", "error")]
+
+
+# -- Codex ----------------------------------------------------------------
+
+
+class _Login:
+    """``login_async`` that publishes its addresses and waits for ``result``."""
+
+    def __init__(self, monkeypatch):
+        self.state = "none"
+        self.result = asyncio.get_running_loop().create_future()
+        monkeypatch.setattr(mod, "login_async", self)
+
+    async def __call__(self, on_device_code, on_browser_url):
+        self.state = "running"
+        on_browser_url("https://auth.example/authorize?x=1")
+        on_device_code("https://auth.example/device", "ABCD-1234", 900)
+        try:
+            return await self.result
+        except asyncio.CancelledError:
+            self.state = "cancelled"
+            raise
+
+
+async def _until(check):
+    for _ in range(200):
+        if check():
+            return
+        await asyncio.sleep(0.005)
+    raise AssertionError("never happened")
+
+
+async def test_the_card_shows_the_addresses_and_closes_once_signed_in(monkeypatch):
+    login, shell = _Login(monkeypatch), _Shell()
+    task = asyncio.create_task(shell.sign_in.provider("codex"))
+    await _until(lambda: "ABCD-1234" in shell.node.body)
+    assert "(https://auth.example/authorize?x=1)" in shell.node.body
+    login.result.set_result({"status": "ok"})
+    assert await asyncio.wait_for(task, 5)
+    assert shell.said == [("codex: signed in", "success")]
+
+
+@pytest.mark.parametrize("answer", [None, "cancel"])
+async def test_esc_or_cancel_ends_the_sign_in(monkeypatch, answer):
+    login = _Login(monkeypatch)
+
+    async def later():
+        await _until(lambda: login.state == "running")
+        return answer
+
+    shell = _Shell(later())
+    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
+    assert login.state == "cancelled"
+    assert shell.said == [("codex: sign-in cancelled", "info")]
+
+
+async def test_copying_the_address_keeps_the_card(monkeypatch):
+    login = _Login(monkeypatch)
+
+    async def copy():
+        await _until(lambda: login.state == "running")
+        return "copy"
+
+    shell = _Shell(copy(), None)
+    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
+    assert shell.copied == ["https://auth.example/authorize?x=1"]
+    assert len(shell.asked) == 2
+
+
+async def test_leaving_ktui_ends_the_sign_in(monkeypatch):
+    login, shell = _Login(monkeypatch), _Shell()
+    task = asyncio.create_task(shell.sign_in.provider("codex"))
+    await _until(lambda: login.state == "running")
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, 5)
+    assert login.state == "cancelled"
+
+
+async def test_a_failed_sign_in_says_why(monkeypatch):
+    login, shell = _Login(monkeypatch), _Shell()
+    login.result.set_exception(RuntimeError("no network"))
+    assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
+    assert shell.said == [("codex: not signed in · no network", "error")]
+
+
+async def test_signed_in_already_asks_before_doing_it_again(monkeypatch):
+    login = _Login(monkeypatch)
+    monkeypatch.setattr(mod, "get_status", lambda: {"authenticated": True})
+    shell = _Shell(False)
+    assert await shell.sign_in.provider("codex")
+    assert login.state == "none"

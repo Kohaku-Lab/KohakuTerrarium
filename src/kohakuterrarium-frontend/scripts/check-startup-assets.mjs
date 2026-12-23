@@ -26,7 +26,7 @@ const LAZY = [
   "session",
   "views",
 ]
-export const MAX_STARTUP_KB = 2060
+export const MAX_STARTUP_KB = 2050
 const STATIC_IMPORT =
   /(?:^|[;}\s])(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 
