@@ -76,6 +76,14 @@ describe("the message a session starts with", () => {
     expect(inputText.value).toBe("not sent\n\nand then")
   })
 
+  it("is only typed when it was left as a draft", async () => {
+    leaveFirstMessage(`s${id}`, { text: "look around", send: false })
+    const { chat, composer } = open()
+    await connect(chat)
+    expect(composer.inputText.value).toBe("look around")
+    expect(composer.send).not.toHaveBeenCalled()
+  })
+
   it("does not go to another session", async () => {
     leaveFirstMessage("other", { text: "not here" })
     const { chat, composer } = open()

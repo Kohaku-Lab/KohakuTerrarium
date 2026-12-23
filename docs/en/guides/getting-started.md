@@ -77,6 +77,8 @@ It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Gro
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: `kt setup --tutorial`.
 
+The web dashboard and the desktop app ask the same on their start page until a first session has answered. Settings → Setup and tutorial changes the answers later. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+
 The next two sections do the same by hand.
 
 ## 3. Install the default creature pack

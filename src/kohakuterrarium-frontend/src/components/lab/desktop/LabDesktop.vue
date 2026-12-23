@@ -38,8 +38,8 @@
             </div>
           </div>
         </template>
-        <div v-else-if="!loading" class="flex-1 min-h-0 flex items-center justify-center">
-          <LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" />
+        <div v-else-if="!loading" class="flex-1 min-h-0 flex overflow-y-auto">
+          <LabStart :starts="recent.starts.value" @new="$emit('new', $event)" />
         </div>
       </section>
       <LabRecentPanel :recent="recent" />
@@ -66,7 +66,7 @@ import LabFocus from "@/components/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/components/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/components/lab/desktop/LabSessionTile.vue"
 import { TILE, graphHeights, tileColumns } from "@/components/lab/model/labSessions"
-import LabEmptyHero from "@/components/lab/shared/LabEmptyHero.vue"
+import LabStart from "@/components/setup/LabStart.vue"
 import { useI18n } from "@/utils/i18n"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
