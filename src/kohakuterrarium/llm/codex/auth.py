@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import httpx
 
 from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -54,6 +55,9 @@ def codex_cli_token_path() -> Path:
     codex_home = os.environ.get("CODEX_HOME")
     base = Path(codex_home).expanduser() if codex_home else Path.home() / ".codex"
     return base / "auth.json"
+
+
+login_consent.register_path(login_consent.CODEX_CLI, codex_cli_token_path)
 
 
 def _default_token_path() -> Path:
@@ -127,7 +131,9 @@ class CodexTokens:
         if path is not None:
             candidates = [path]
         else:
-            candidates = [_default_token_path(), codex_cli_token_path()]
+            candidates = [_default_token_path()]
+            if login_consent.allowed(login_consent.CODEX_CLI):
+                candidates.append(codex_cli_token_path())
         for p in candidates:
             if p and p.exists():
                 if p == _default_token_path():
@@ -497,7 +503,8 @@ async def valid_subscription_tokens() -> CodexTokens:
     tokens = await asyncio.to_thread(CodexTokens.load)
     if tokens is None:
         raise LLMNotConfiguredError(
-            "Codex subscription is not connected. Run: kt login codex"
+            "Codex subscription is not connected. Run: kt login codex."
+            + login_consent.unread_hint("codex")
         )
     if tokens.is_expired():
         tokens = await refresh_subscription_tokens(tokens)

@@ -47,6 +47,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
+from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.recovery.errors import (
@@ -139,7 +140,9 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     def check_credentials(self) -> None:
         """Raise :class:`LLMNotConfiguredError` when nobody is signed in."""
         if not self._api_key and CodexTokens.load() is None:
-            raise LLMNotConfiguredError(f"Not signed in to Codex. {SIGN_IN_HINT}")
+            raise LLMNotConfiguredError(
+                f"Not signed in to Codex. {SIGN_IN_HINT}{unread_hint('codex')}"
+            )
 
     async def ensure_authenticated(self) -> None:
         """Build the client from an API key or a valid OAuth token set.

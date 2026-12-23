@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -179,7 +180,13 @@ def _opencode_auth_path() -> Path:
     return Path("~/.local/share/opencode/auth.json").expanduser()
 
 
+login_consent.register_path(login_consent.GROK_CLI, _grok_auth_path)
+login_consent.register_path(login_consent.OPENCODE, _opencode_auth_path)
+
+
 def _load_grok_cli_token() -> GrokToken | None:
+    if not login_consent.allowed(login_consent.GROK_CLI):
+        return None
     data = _read_json(_grok_auth_path(), GROK_CLI_SOURCE)
     if not isinstance(data, dict):
         return None
@@ -343,6 +350,8 @@ def _read_grok_cli_executable_version() -> str:
 
 
 def _load_opencode_token() -> GrokToken | None:
+    if not login_consent.allowed(login_consent.OPENCODE):
+        return None
     data = _read_json(_opencode_auth_path(), OPENCODE_SOURCE)
     if not isinstance(data, dict):
         return None
