@@ -134,4 +134,6 @@ def test_a_summary_saved_with_the_heading_is_read_without_it():
     saved = {"summary": {"text": SAID, "source": "heuristic"}}
     assert saved_summary(saved) == {"text": "Morning all.", "source": "heuristic"}
     assert saved["summary"]["text"] == SAID
+    saved = {"summary": {"text": "[direct from Opal] Fix the tests", "source": "llm"}}
+    assert saved_summary(saved)["text"] == "Fix the tests"
     assert saved_summary({"summary": "?"}) == {"text": "", "source": ""}

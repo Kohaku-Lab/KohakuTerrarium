@@ -26,7 +26,7 @@
     <p v-if="creature.guest" class="text-xs text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
     <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-test="creature-guest">
       <dt class="text-warm-500">{{ t("guests.lastSeen") }}</dt>
-      <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : new Date(creature.guest.last_seen * 1000).toLocaleTimeString() }}</dd>
+      <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : dateText(new Date(creature.guest.last_seen * 1000), CLOCK_SECONDS) }}</dd>
     </dl>
     <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       <dt class="text-warm-500">{{ t("graph.field.model") }}</dt>
@@ -102,6 +102,7 @@ import { formatTokens, percentOf } from "@/features/session/model/status/statusM
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { channelNodeId, childrenOf } from "@/features/graph/model/data/model"
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const props = defineProps({
   view: { type: Object, required: true },

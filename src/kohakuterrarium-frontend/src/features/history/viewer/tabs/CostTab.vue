@@ -30,7 +30,7 @@
       <div class="card p-3 flex flex-col gap-2">
         <div class="flex items-center text-[11px] text-warm-400">
           <span>{{ costAvailable ? t("sessionViewer.cost.unit.cost") : t("sessionViewer.cost.unit.tokens") }}</span>
-          <span class="ml-auto font-mono">turn 1 – {{ lastTurnIndex }}</span>
+          <span class="ml-auto font-mono">{{ t("sessionViewer.cost.range", { n: lastTurnIndex }) }}</span>
         </div>
         <div class="flex items-end gap-px h-32 min-w-0">
           <button v-for="t2 in turns" :key="t2.turn_index" class="flex-1 min-w-[3px] rounded-t transition-colors" :class="barClass(t2)" :style="{ height: heightFor(t2) }" :title="tooltipFor(t2)" @click="toggleTurn(t2.turn_index)" />
@@ -53,8 +53,8 @@
           <button class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[12px] text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
             <span class="flex items-center gap-2 min-w-0">
-              <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">err</span>
-              <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">compact</span>
+              <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
+              <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
               <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 text-[10px]">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>
             </span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_in) }}</span>
@@ -66,7 +66,7 @@
           <!-- Per-agent breakdown when expanded -->
           <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
             <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[11px] py-0.5">
-              <span class="font-mono text-[10px]" :class="b.kind === 'attached' ? 'text-aquamarine' : 'text-warm-400'">{{ b.kind }}</span>
+              <span class="font-mono text-[10px]" :class="b.kind === 'attached' ? 'text-aquamarine' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
               <span class="font-mono text-warm-500 dark:text-warm-400 truncate">{{ b.agent }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
@@ -84,8 +84,8 @@
         <div class="flex flex-col gap-1">
           <button v-for="ht in topSpenders" :key="ht.turn_index" class="text-left flex items-center gap-2 text-[12px] px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht.turn_index)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
-            <span class="flex-1 min-w-0 text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : `${formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0))} tok` }}</span>
-            <span class="font-mono text-warm-400 shrink-0 text-[11px]">{{ formatTokens(ht.tokens_in) }} in / {{ formatTokens(ht.tokens_out) }} out / {{ formatTokens(ht.tokens_cached || 0) }} cache</span>
+            <span class="flex-1 min-w-0 text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
+            <span class="font-mono text-warm-400 shrink-0 text-[11px]">{{ t("sessionViewer.tokens.inOutCached", { in: formatTokens(ht.tokens_in), out: formatTokens(ht.tokens_out), cached: formatTokens(ht.tokens_cached || 0) }) }}</span>
           </button>
         </div>
       </div>
@@ -154,10 +154,13 @@ function barClass(turn) {
   return "bg-iolite-mark opacity-70 hover:opacity-100"
 }
 
+const KINDS = { main: "sessionViewer.trace.filters.agent", attached: "sessionViewer.overview.attached", subagent: "sessionViewer.type.subagent" }
+const kindText = (kind) => (KINDS[kind] ? t(KINDS[kind]) : kind)
+
 function tooltipFor(turn) {
   const parts = [`#${turn.turn_index}`]
   if (turn.cost_usd != null) parts.push(`$${Number(turn.cost_usd).toFixed(3)}`)
-  parts.push(`${turn.tokens_in || 0} in / ${turn.tokens_out || 0} out / ${turn.tokens_cached || 0} cached`)
+  parts.push(t("sessionViewer.tokens.inOutCached", { in: turn.tokens_in || 0, out: turn.tokens_out || 0, cached: turn.tokens_cached || 0 }))
   if (turn.breakdown?.length) parts.push(t("sessionViewer.cost.nAgents", { n: turn.breakdown.length }))
   return parts.join("  ·  ")
 }

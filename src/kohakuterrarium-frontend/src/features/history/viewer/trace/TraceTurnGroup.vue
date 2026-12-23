@@ -8,10 +8,10 @@
       <span v-if="durationS != null" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.duration", { s: durationS }) }}</span>
       <span v-if="tokenStr" class="font-mono text-warm-500 shrink-0">{{ tokenStr }}</span>
       <span v-if="costStr" class="text-warm-700 dark:text-warm-300 shrink-0">{{ costStr }}</span>
-      <span v-if="subagentCount" class="px-1 py-0 rounded bg-iolite/10 text-iolite text-[10px] font-mono shrink-0">sub×{{ subagentCount }}</span>
+      <span v-if="subagentCount" class="px-1 py-0 rounded bg-iolite/10 text-iolite text-[10px] font-mono shrink-0">{{ t("sessionViewer.trace.turn.subagents", { n: subagentCount }) }}</span>
       <span v-if="toolCount" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.toolCalls", { n: toolCount }) }}</span>
-      <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">error</span>
-      <span v-if="isCompact" class="px-1.5 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">compact</span>
+      <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
+      <span v-if="isCompact" class="px-1.5 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
     </button>
 
     <!-- Body -->
@@ -94,9 +94,8 @@ const tokenStr = computed(() => {
   const tout = Number(props.turn.tokens_out || 0)
   const cached = Number(props.turn.tokens_cached || 0)
   if (!tin && !tout && !cached) return ""
-  const parts = [`${formatTokens(tin)} in`, `${formatTokens(tout)} out`]
-  if (cached) parts.push(`${formatTokens(cached)} cache`)
-  return parts.join(" / ")
+  const shown = { in: formatTokens(tin), out: formatTokens(tout), cached: formatTokens(cached) }
+  return t(cached ? "sessionViewer.tokens.inOutCached" : "sessionViewer.tokens.inOut", shown)
 })
 
 const costStr = computed(() => {

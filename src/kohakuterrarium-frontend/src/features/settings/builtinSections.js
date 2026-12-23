@@ -146,7 +146,7 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-update-now",
     group: "system",
     order: 10,
-    keywords: ["update", "version", "about", "channel", "diagnostics"],
+    keywords: ["log", "update", "version", "about", "channel", "diagnostics"],
   },
   {
     id: "setup",

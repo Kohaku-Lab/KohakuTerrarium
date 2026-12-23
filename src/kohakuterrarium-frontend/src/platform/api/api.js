@@ -59,6 +59,7 @@ import { hostHeaders } from "@/platform/api/hostHeaders"
 import { PAGE_NOT_ALLOWED } from "@/platform/hosts/probe"
 import { withBranchPaths } from "@/platform/api/historyPagePaths"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
+import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { readRefusal } from "@/platform/api/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/platform/api/resumeProgress"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
@@ -260,6 +261,7 @@ api.interceptors.response.use(noteSaved, async (error) => {
   }
   return api.request(config)
 })
+sayWhyRequestsFail(api)
 
 /**
  * @typedef {{ name: string, path: string, description: string }} ConfigItem
@@ -1474,6 +1476,15 @@ export const settingsAPI = {
   },
   async saveNode(values) {
     const { data } = await api.put("/settings/node", values)
+    return data
+  },
+  /** How long log files are kept: `{keep_days}`, 0 is for ever. */
+  async getLogs() {
+    const { data } = await api.get("/settings/logs")
+    return data
+  },
+  async saveLogs(values) {
+    const { data } = await api.put("/settings/logs", values)
     return data
   },
   async getKeys(node = "_host") {

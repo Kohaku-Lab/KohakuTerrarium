@@ -124,6 +124,23 @@ describe("deleting a session", () => {
     )
   })
 
+  it("offers the files that only a machine that is away may have", async () => {
+    const away = { node: "studio-pc", node_away: true }
+    await ask(away, (question) => {
+      expect(part(question, "files").text()).toContain("it may have on studio-pc")
+      return part(question, "files").find("input").setValue(true)
+    })
+    expect(api.delete).toHaveBeenLastCalledWith("s1", { artifacts: true })
+    await ask({ ...away, files: 2, bytes: 10 }, (question) =>
+      expect(part(question, "files").text()).toContain("(2, 10 B)"),
+    )
+    for (const about of [
+      { ...away, shown_elsewhere: true },
+      { ...away, node_away: false },
+    ])
+      await ask(about, (question) => expect(part(question, "files").exists()).toBe(false))
+  })
+
   it("deletes nothing when the question is closed, and tells a failure", async () => {
     expect(await ask({ files: 1 }, () => Promise.reject(new Error("cancel")))).toBe(false)
     expect(api.delete).not.toHaveBeenCalled()

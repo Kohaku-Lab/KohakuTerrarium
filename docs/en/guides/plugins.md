@@ -19,9 +19,9 @@ Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/
 
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | Settings (`alt+5`) → **Plugins**, or `/plugin` | |
+| Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
 | Default for every new session | Settings → **Tools & Plugins** | | |
-| Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | Settings → **Tools**, or `/module` | |
+| Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
 | Part of a creature | **Studio** → the creature | | `plugins:` in its config |
 | Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
 
@@ -126,6 +126,10 @@ Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an
 attached store, reads return `None` and writes are no-ops.
+
+A fork of the session gets a copy of this state. A key that starts with
+`not-in-forks:` stays with the original, for state that names something which
+exists once.
 
 Older sessions used one record per plugin and key for the whole store. If no
 creature-scoped record exists, reads still return that legacy value. New writes

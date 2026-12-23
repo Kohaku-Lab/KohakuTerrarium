@@ -153,6 +153,17 @@ class InboundCells:
     def waiting_elsewhere(self) -> list[dict]:
         return [w for w in self._waiting if str(w.get("id", "")) not in self._queued]
 
+    @property
+    def unsent(self) -> list[dict]:
+        """The user's messages that a restart left unsent."""
+        return [w for w in self._waiting if w.get("unsent")]
+
+    def take_unsent(self) -> dict | None:
+        """Forgets the newest of :attr:`unsent` and returns it (the caller cancels it in KT)."""
+        taken = self.unsent[-1:]
+        self.wait_for([w for w in self._waiting if w not in taken])
+        return taken[0] if taken else None
+
     def _waiting_draw(self) -> None:
         """A row whose place did not change is updated, so an opened one stays open."""
         if not self.focused:

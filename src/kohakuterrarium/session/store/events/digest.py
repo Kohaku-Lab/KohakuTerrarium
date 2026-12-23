@@ -7,10 +7,11 @@ where they sit in the log) so those events need not be read again.
 
 from typing import Any
 
+from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.former_names import current_type
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
-VERSION = 4
+VERSION = 5
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
@@ -22,6 +23,8 @@ COMPACT_TYPES = ("compact_replace", "compact_complete")
 PEARL_TYPE = "pearl_version"
 MEMORY_TYPES = ("memory_changed", "memory_seen")
 APP_RENDERER = "kt.app"
+QUESTION_KINDS = frozenset({"ask_text", "confirm", "selection", "card"})
+QUESTION_RENDERERS = frozenset(f"kt.{kind}" for kind in QUESTION_KINDS)
 
 
 def _pairs(raw: Any) -> list[tuple[int, int]]:
@@ -72,6 +75,8 @@ class EventDigest(LineageTree):
         self.notes: list[list[int]] = []
         # App widget id -> sequence of its newest recorded state, 0 without one.
         self.apps: dict[str, int] = {}
+        # Question id -> sequence of its row, while its end is not recorded.
+        self.questions: dict[str, int] = {}
         self.dirty_pairs: set[int] = set()
         self._pair_order: dict[tuple[int, int], int] = {}
 
@@ -115,6 +120,7 @@ class EventDigest(LineageTree):
         if kind in MEMORY_TYPES:
             self.notes.append([seq])
         self._fold_pearl(seq, kind, event)
+        self._fold_question(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
         paired = isinstance(turn, int) and isinstance(branch, int)
         if kind in CALL_TYPES or kind in RESULT_TYPES:
@@ -163,6 +169,29 @@ class EventDigest(LineageTree):
                 self.pearls.append([seq, ""])
             case kind if kind == PEARL_TYPE:
                 self.pearls.append([seq, ""])
+
+    def _fold_question(self, seq: int, kind: Any, event: dict) -> None:
+        """Note a question that waits for the user, or its end.
+
+        Sessions from before 2.2.0 have a row of the question's own kind and
+        ``ui_supersede`` as its end.
+        """
+        match kind:
+            case "widget":
+                asks = event.get("asks") or event.get("renderer") in QUESTION_RENDERERS
+                question_id = event.get("widget_id")
+            case kind if kind in QUESTION_KINDS:
+                asks, question_id = True, event.get("ui_event_id")
+            case "widget_close" | "widget_message":
+                self.questions.pop(str(event.get("widget_id")), None)
+                return
+            case "ui_supersede":
+                self.questions.pop(str(event.get("ui_event_id")), None)
+                return
+            case _:
+                return
+        if asks and question_id and event.get("interactive") and not is_carried(event):
+            self.questions[str(question_id)] = seq
 
     def pearl_seqs(self) -> list[int]:
         """Sequences of every event the pearls are read from, ascending."""
@@ -359,6 +388,7 @@ class EventDigest(LineageTree):
             "pearls": len(self.pearls),
             "notes": len(self.notes),
             "apps": dict(self.apps),
+            "questions": dict(self.questions),
         }
 
     def pair_rows(self) -> list[list[int]]:
@@ -402,4 +432,5 @@ class EventDigest(LineageTree):
         digest.pearls = [list(row) for row in pearls]
         digest.notes = [list(row) for row in notes]
         digest.apps = dict(header["apps"])
+        digest.questions = dict(header["questions"])
         return digest

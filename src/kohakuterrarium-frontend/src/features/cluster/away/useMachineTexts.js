@@ -1,14 +1,11 @@
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK, dateText } from "@/platform/time/dateText"
 
 /** A moment as the page's language writes it: the time today, else the day with the time. */
 export function momentLabel(ms, locale, now = new Date()) {
   const date = new Date(ms)
-  const time = { hour: "2-digit", minute: "2-digit" }
   const today = date.toDateString() === now.toDateString()
-  return date.toLocaleString(locale || undefined, {
-    ...(today ? {} : { month: "short", day: "numeric" }),
-    ...time,
-  })
+  return dateText(date, today ? CLOCK : { month: "short", day: "numeric", ...CLOCK }, locale)
 }
 
 /** What the page says about a machine that is away, `{nodeId, since}` with `since` null when unknown. */

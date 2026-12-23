@@ -2,11 +2,13 @@
 
 from types import SimpleNamespace
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
+from tests.helpers.two_workers import team_of_two, two_workers
 
 
 def _recipe(tmp_path, creature_dir):
@@ -180,3 +182,27 @@ async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
         await engine.shutdown()
     assert seen[:2] == ["Night run", "Night run"]
     assert not seen[2].startswith("graph_")
+
+
+async def test_teammates_on_different_machines_keep_different_names(scripted):
+    async with two_workers() as (service, engines, *_workers):
+        a, b = await team_of_two(service, engines)
+        c = await service.add_creature(AgentConfig(name="c"))
+        alone = await service.add_creature(AgentConfig(name="d"))
+        await service.connect(c.creature_id, b.creature_id, channel="more")
+
+        async def rename(creature, name):
+            return (await lifecycle.rename_creature(service, creature, name))["name"]
+
+        assert await rename(a.creature_id, "b") == a.name == "b_w1"
+        assert await rename(c.creature_id, "b") == "b_host"
+        assert await rename(alone.creature_id, "b") == "b"
+        # Its own name is free for a creature, and so is one that nobody has now.
+        assert await rename(a.creature_id, "b_w1") == "b_w1"
+        assert await rename(a.creature_id, "e") == "e"
+        assert await rename(c.creature_id, "b_w1") == "b_w1"
+        assert await rename(b.creature_id, "e_host") == "e_host"
+        assert await rename(c.creature_id, "e") == "e_host_2"
+        # A machine that is away keeps its names.
+        await service.leave()
+        assert await rename(b.creature_id, "e") == b.name == "e_w2"

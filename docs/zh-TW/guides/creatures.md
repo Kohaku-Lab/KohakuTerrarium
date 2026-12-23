@@ -19,10 +19,10 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 做一隻新生物 | **Studio** → **新增生物** | | `kt setup --start own`，或一個有 `config.yaml` 的資料夾 |
+| 做一隻新生物 | **Studio** → **新增** → **一個生物** | | `kt setup --start own`，或一個有 `config.yaml` 的資料夾 |
 | 改它的提示詞、工具與外掛 | **Studio** → 那隻生物 | | 文字編輯器；套件裡的用 `kt edit @<package>/creatures/<name>` |
 | 啟動它 | **新工作階段** → **由設定** | 在工作階段裡 `/spawn <資料夾>` | `kt-ui <資料夾>` |
-| 只改執行中的這一隻 | 工作階段的**設定** | Settings（`alt+5`）的 **This session** 部分 | |
+| 只改執行中的這一隻 | 工作階段的**設定** | 全螢幕（`ctrl+t`）的 Settings（`alt+5`）的 **This session** 部分 | |
 
 ## 結構
 

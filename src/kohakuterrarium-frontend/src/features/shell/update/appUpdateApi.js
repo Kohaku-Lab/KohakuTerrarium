@@ -14,6 +14,7 @@ import axios from "axios"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
 import { hostHeaders } from "@/platform/api/hostHeaders"
+import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 // Same dynamic-baseURL treatment as platform/api/api.js — the launcher-
@@ -38,6 +39,7 @@ api.interceptors.request.use((config) => {
   config.headers = Object.assign(config.headers || {}, hostHeaders(hosts?.loginHost))
   return config
 })
+sayWhyRequestsFail(api)
 
 // These requests fetch the release feed, which the server gives a 30 s socket timeout.
 const FEED_FETCH = { timeout: SLOW_READ_TIMEOUT_MS }

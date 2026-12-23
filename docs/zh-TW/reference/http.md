@@ -292,13 +292,13 @@ Gem 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GE
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。
+刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。每台執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。
 
-Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱（沒有則為空），`node_waits` 表示它尚未刪除。
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱，多台以逗號分隔（沒有則為空）；`node_waits` 為真時，只列出尚未刪除副本的機器。
 
 ### `GET /api/sessions/{session_name}/deletion`
 
-刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node` 與 `node_away`。
+刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -886,6 +886,11 @@ Response：`{"status": "deleted", "name"}`。
 的值，沒有則為 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢復預設。下次啟動伺服器時生效。
 設有管理權杖時，`PUT` 需要它。
 
+#### `GET /api/settings/logs`、`PUT /api/settings/logs`
+
+KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{"keep_days": 30}`，`0` 表示不刪。
+`PUT` 的 body 裡 `null` 恢復預設；不是 0 以上的整數則回 `400`。設有管理權杖時，`PUT` 需要它。
+
 #### `GET /api/settings/module-defaults`
 
 傳回 `{"modules": [...]}`。每項包含 `type`、`name`、`description`、`schema`、
@@ -1012,7 +1017,9 @@ Response：`{"status": "removed", "name"}`。
   是你自己給它的 id。
 - `{"type": "input_edit", "event_id", "content"}` 與 `{"type": "input_cancel", "event_id"}`：修改或收回還在等待的
   訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
-- `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`。
+- `{"type": "input_send", "event_id"}`：送出等待清單裡帶有 `unsent: true` 的訊息。KT 在它被處理之前就停止了。
+  `input_cancel` 會收回它。
+- `{"type": "ui_reply", "event_id", "action_id", "values"?}`：回答問題或核准。回答是 `ui_reply_ack`，`status` 為 `accepted`、`superseded`（已在別處回答）或 `unknown`（已經沒有人在等這個回答）。
 - `client_hello`（`{renderers: {...}}`）、`widget_msg`、`widget_state` 與 `inline_ui_state`：用戶端能畫哪些
   [小工具](../guides/chat-widgets.md)，以及裡面發生的事。
 
@@ -1083,7 +1090,7 @@ Server 程序 log 檔的即時 tail。
 - `{"type": "line", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-Server 會先重播最後 ~200 行，再開始串流新行。
+Server 會先重播最後 ~200 行，再開始串流新行。檔案在寫下第一行時才建立，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 
@@ -1262,6 +1269,10 @@ Request / response 用到的 Pydantic 模型。
 | `type` | `"file"` | 是 |
 | `file` | FilePayload | 是 |
 
+`mime` 是 `application/vnd.kt.pointing+json` 的檔案，表示使用者在畫布上指著的地方。它的 `content` 是 JSON 物件
+`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`；
+`place` 的欄位都可以省略，`box` 是占寬和高的比例（0 到 1），以 `of` 指的東西（`page`、`canvas`、`img` 或 `video`）為準。
+
 ### `ScratchpadPatch`
 
 | 欄位 | 型別 | 必要 |
@@ -1350,7 +1361,7 @@ Request / response 用到的 Pydantic 模型。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 外掛改寫最終的助理訊息時發出。
 - `activity`：多種類型，以 `activity_type` 區分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
-  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+  - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 結尾有多少字元是記憶的筆記）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。

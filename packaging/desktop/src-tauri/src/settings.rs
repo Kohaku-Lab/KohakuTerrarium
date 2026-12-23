@@ -35,6 +35,12 @@ const SPECS: &[Spec] = &[
         kind: Kind::Bool,
         default: || json!(false),
     },
+    // Whether a Gem lives in the app's own backend, as the page last saw it.
+    Spec {
+        key: "gemLives",
+        kind: Kind::Bool,
+        default: || json!(false),
+    },
     Spec {
         key: "summonShortcut",
         kind: Kind::OptText,
@@ -235,7 +241,7 @@ impl ShellSettings {
 
     /// Whether closing the main window should hide it instead of quitting.
     pub fn hides_on_close(&self) -> bool {
-        self.close_to_tray() && !self.quitting()
+        (self.close_to_tray() || self.get_bool("gemLives")) && !self.quitting()
     }
 
     /// The system-wide shortcut that raises the app, if the user chose one.
@@ -290,6 +296,25 @@ mod tests {
         let reloaded = ShellSettings::default();
         reloaded.load(dir.clone());
         assert!(reloaded.close_to_tray());
+
+        settings.begin_quit();
+        assert!(!settings.hides_on_close());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_gem_that_lives_keeps_the_app_when_its_window_closes() {
+        let dir = scratch("gem");
+        let settings = ShellSettings::default();
+        settings.load(dir.clone());
+        settings.patch(&json!({ "gemLives": true })).unwrap();
+        assert!(settings.hides_on_close() && !settings.close_to_tray());
+
+        let next_run = ShellSettings::default();
+        next_run.load(dir.clone());
+        assert!(next_run.hides_on_close());
+        next_run.patch(&json!({ "gemLives": false })).unwrap();
+        assert!(!next_run.hides_on_close());
 
         settings.begin_quit();
         assert!(!settings.hides_on_close());

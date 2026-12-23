@@ -20,10 +20,10 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
-| Search what was said | **History** → the session → **Find** | | `kt search <session> <words>` |
+| Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Copy it into a new one | | `/fork` | |
-| Write the conversation to a file | **History** → the session → **Export** | `/export` | |
-| Delete it | **History** → the session → **Delete** | The launcher | |
+| Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
+| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
@@ -147,6 +147,11 @@ its pictures, videos and other files, not ticked at first, with their number and
 size. Even then they stay when another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
 deleted with it; a fork keeps its own. Use `--no-session` to opt out of session persistence.
+
+A `kt run` in which nothing happened leaves no session file. The file stays as soon
+as there was a turn, a message in a channel, a goal or another drive, a name, a change
+to the graph, or a message that still waits. A file named with `--session <path>`
+always stays, and so does one that cannot be read.
 
 ### Runtime storage boundaries
 

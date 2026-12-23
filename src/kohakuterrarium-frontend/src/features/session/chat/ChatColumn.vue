@@ -219,6 +219,7 @@ function renderMessage(message, context) {
       isFirst: context.isFirst,
       messageIdx: context.absoluteIndex,
       isLastAssistant: context.isLastAssistant,
+      endsAnswer: context.endsAnswer,
       tabId: tabKey.value,
     }),
   )
@@ -283,7 +284,7 @@ function insertInDraft(text) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft, focus: () => composer.composerEl.value?.focus() }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions

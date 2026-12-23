@@ -32,6 +32,7 @@ from kohakuterrarium.laboratory.adapters._worker_session import (
     WorkerSessionAttacher,
 )
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.laboratory.machine_id import machine_id
 from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
@@ -225,6 +226,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
         host_url=args.host,
         token=args.token,
         heartbeat_interval_seconds=args.heartbeat_interval,
+        machine=await asyncio.to_thread(machine_id),
     )
     stop_event = asyncio.Event()
     loop = asyncio.get_event_loop()

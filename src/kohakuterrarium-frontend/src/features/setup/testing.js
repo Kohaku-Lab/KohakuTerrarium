@@ -73,7 +73,6 @@ export function lessonView(extra = {}, lesson = {}) {
       action: said("Ask"),
       ...lesson,
     },
-    after: ["own_folder", "phone", "more"].map(option),
     texts: Object.fromEntries(
       ["title", "next", "finish", "leave", "remove"].map((name) => [name, said(name)]),
     ),

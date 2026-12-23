@@ -99,10 +99,6 @@ export default {
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
 
-  "sessionViewer.find.noIndex":
-    "Diese Sitzung hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
-  "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
-
   "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
   "indexBuild.embedderLabel": "Embedding-Modell",
@@ -279,6 +275,8 @@ export default {
   "settings.desktop.summonUnavailable":
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
+  "settings.desktop.trayGem":
+    "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -871,8 +869,6 @@ export default {
   "studio.module.hooks.group.subagent": "Sub-Agent",
   "studio.module.hooks.group.event": "Ereignisse",
   "studio.module.hooks.group.other": "Sonstige",
-  "sessionViewer.trace.turn.loadMore": "Weitere Ereignisse laden",
-  "sessionViewer.detail.title": "Einzelheiten zum Ereignis",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
@@ -903,8 +899,11 @@ export default {
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann er nicht wieder beitreten.",
+    "{node} sperren? Bis du die Sperre aufhebst, kann der Rechner unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
+  "cluster.settings.isBlocked": "Gesperrt",
+  "cluster.settings.unblock": "Entsperren",
+  "cluster.settings.unblocked": "{node} entsperrt",
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":
@@ -959,6 +958,11 @@ export default {
   "app.open": "Öffnen",
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
+  "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.unsent": "nicht gesendet",
+  "chat.unsentHint":
+    "KT hielt an, bevor diese Nachricht bearbeitet wurde. Sende sie oder nimm sie zurück.",
+  "chat.unsentSend": "Diese Nachricht senden",
   "chat.queued": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
   "chat.waitingTrigger": "Auslöser",
@@ -967,6 +971,7 @@ export default {
   "chat.sendToChannel": "In Kanal {channel} senden...",
 
   "chat.messagePlaceholder": "Nachricht ...",
+  "chat.creatureGone": "{name} ist nicht mehr in dieser Sitzung",
   "chat.closeTab": "Tab {tab} schließen",
   "chat.compactContext": "Kontext verdichten",
   "chat.clearContext": "Kontext leeren",
@@ -1217,6 +1222,7 @@ export default {
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
   "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
   "shell.tab.suffix.module": "Modul",

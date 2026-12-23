@@ -6,10 +6,12 @@ import InvitePanel from "@/features/guests/InvitePanel.vue"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { guestsAPI } from "@/features/guests/guestsApi"
+import { copyText } from "@/platform/clipboard/clipboard"
 
 vi.mock("@/features/symbionts/api", () => ({
   symbiontsAPI: { list: vi.fn(), invite: vi.fn(), end: vi.fn() },
 }))
+vi.mock("@/platform/clipboard/clipboard", () => ({ copyText: vi.fn(async () => {}) }))
 vi.mock("@/features/guests/guestsApi", async (original) => ({
   ...(await original()),
   guestsAPI: { list: vi.fn(), invite: vi.fn(), remove: vi.fn() },
@@ -25,7 +27,13 @@ beforeEach(() => {
   guestsAPI.list.mockReset().mockImplementation(async () => listed)
   guestsAPI.invite.mockReset().mockImplementation(async (_sid, { privileged }) => {
     listed = { guests: [], invitations: [{ guest_id: "guest_1", privileged }] }
-    return { code: "aa-bb", guest_id: "guest_1", privileged, expires_at: 1000 }
+    return {
+      code: "aa-bb",
+      text: "Join:\n\nkt-link join aa-bb\n",
+      guest_id: "guest_1",
+      privileged,
+      expires_at: 1000,
+    }
   })
   guestsAPI.remove.mockReset().mockImplementation(async () => {
     listed = { guests: [], invitations: [] }
@@ -40,24 +48,28 @@ async function open() {
 }
 
 describe("InvitePanel", () => {
-  it("gives the line for the agent with the rights that were picked", async () => {
+  it("gives the text for the agent with the rights that were picked", async () => {
     const wrapper = await open()
     await by(wrapper, "invite-privileged").setValue()
     await by(wrapper, "invite-create").trigger("click")
     await flushPromises()
-    expect(guestsAPI.invite).toHaveBeenCalledWith("g1", { privileged: true })
-    expect(by(wrapper, "invite-line").text()).toContain("kt-link join aa-bb")
-    await by(wrapper, "invite-python").trigger("click")
-    const lines = wrapper.findAll('[data-test="invite-line"]').map((line) => line.text())
-    expect(lines[0]).toContain("/api/link/kt-link.py")
-    expect(lines[1]).toContain("python kt-link.py join aa-bb --at ")
+    const at = window.location.origin
+    expect(guestsAPI.invite).toHaveBeenCalledWith("g1", { privileged: true, at })
+    expect(by(wrapper, "invite-text").text()).toBe("Join:\n\nkt-link join aa-bb")
+    await by(wrapper, "invite-copy").trigger("click")
+    await flushPromises()
+    expect(copyText).toHaveBeenCalledWith("Join:\n\nkt-link join aa-bb\n")
+    expect(by(wrapper, "invite-copy").text()).toBe("Copied")
     wrapper.unmount()
   })
 
   it("starts with the rights of a normal creature", async () => {
     const wrapper = await open()
     await by(wrapper, "invite-create").trigger("click")
-    expect(guestsAPI.invite).toHaveBeenCalledWith("g1", { privileged: false })
+    expect(guestsAPI.invite).toHaveBeenCalledWith(
+      "g1",
+      expect.objectContaining({ privileged: false }),
+    )
     wrapper.unmount()
   })
 
@@ -83,13 +95,19 @@ describe("InvitePanel", () => {
       symbionts,
       invitations: [{ guest_id: "s1" }],
     }))
-    symbiontsAPI.invite.mockResolvedValue({ code: "cc-dd", guest_id: "s1", expires_at: 1000 })
+    symbiontsAPI.invite.mockResolvedValue({
+      code: "cc-dd",
+      text: "kt-link join cc-dd\n",
+      guest_id: "s1",
+      expires_at: 1000,
+    })
     const wrapper = mount(InvitePanel)
+    expect(by(wrapper, "invite-intro").text()).toContain("manages KT")
     await flushPromises()
     expect(wrapper.findAll('input[type="radio"]')).toHaveLength(0)
     await by(wrapper, "invite-create").trigger("click")
     await flushPromises()
-    expect(by(wrapper, "invite-line").text()).toContain("kt-link join cc-dd")
+    expect(by(wrapper, "invite-text").text()).toContain("kt-link join cc-dd")
     expect(guestsAPI.list).not.toHaveBeenCalled()
 
     symbionts = [

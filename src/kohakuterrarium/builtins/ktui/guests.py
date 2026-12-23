@@ -11,7 +11,6 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.link.lines import JoinLines, join_lines
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -20,7 +19,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 MARK = "◇"
-# while the line to give away is shown, whether it was used is read this often (seconds)
+# while the text to give away is shown, whether it was used is read this often (seconds)
 LOOKS_EVERY = 2.0
 INVITED = "invited (enter: remove)"
 NO_SERVER = (
@@ -105,18 +104,16 @@ class Guests:
     # -- the invitation ---------------------------------------------------
 
     async def _invite(self, kind: str) -> None:
-        """Shows the line to give away until it is used, or the card is closed."""
+        """Shows the text to give away until it is used, or the card is closed."""
         shell, engine = self.shell, self.shell.engine
         if kind == "whole-kt":
             made = await engine.invite_manager()
         else:
             made = await engine.invite_guest(kind == "privileged")
-        lines = join_lines(made["code"], engine.session.base_url)
         used = asyncio.create_task(self._used(made["guest_id"]))
-        with_kt = True
         try:
             while not used.done():
-                panel = asyncio.create_task(shell.panel(_card(made, lines, with_kt)))
+                panel = asyncio.create_task(shell.panel(_card(made)))
                 await asyncio.wait({used, panel}, return_when=asyncio.FIRST_COMPLETED)
                 if not panel.done():
                     panel.cancel()
@@ -124,9 +121,7 @@ class Guests:
                     break
                 match panel.result():
                     case "copy":
-                        shell.app.copy(_text(lines, with_kt))
-                    case "machine":
-                        with_kt = not with_kt
+                        shell.app.copy(made["text"])
                     case _:
                         return
         finally:
@@ -182,19 +177,13 @@ def _until(invitation: dict[str, Any]) -> str:
     return f"{datetime.fromtimestamp(invitation['expires_at']):%H:%M}"
 
 
-def _text(lines: JoinLines, with_kt: bool) -> str:
-    return lines.join if with_kt else f"{lines.fetch}\n{lines.run}"
-
-
-def _card(made: dict[str, Any], lines: JoinLines, with_kt: bool) -> Card:
-    other = "It is on a machine without KT" if with_kt else "It is on a machine with KT"
+def _card(made: dict[str, Any]) -> Card:
     return Card(
-        title=f"Give this to the agent ({_kind(made)})",
-        body=f"```\n{_text(lines, with_kt)}\n```\n\nWorks once, until {_until(made)}. "
-        "This closes when the agent has joined.",
+        title=f"Paste this into your chat with the agent ({_kind(made)})",
+        body=f"```\n{made['text']}```\n\nAdd what you want from it. Works once, until "
+        f"{_until(made)}. This closes when the agent has joined.",
         actions=[
             {"id": "copy", "label": "Copy"},
-            {"id": "machine", "label": other},
             {"id": "close", "label": "Close"},
         ],
     )

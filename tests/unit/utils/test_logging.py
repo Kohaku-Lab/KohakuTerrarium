@@ -9,8 +9,8 @@ leak handlers between cases.
 import io
 import logging
 import os
+import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -45,7 +45,6 @@ def _reset_logging_state(monkeypatch, tmp_path):
     Without this, tests that call ``get_logger`` or
     ``enable_stderr_logging`` poison each other.
     """
-    monkeypatch.setattr(ktlog, "DEFAULT_LOG_DIR", tmp_path / "logs")
     saved_handler = ktlog._handler
     saved_stderr = ktlog._stderr_handler
     saved_tui = ktlog._tui_handler
@@ -476,19 +475,77 @@ class TestGetLogger:
     def test_enable_file_logging_moves_handler_to_active_config_dir(
         self, tmp_path, monkeypatch
     ):
-        first = tmp_path / "first"
-        second = tmp_path / "second"
-        monkeypatch.setenv("KT_CONFIG_DIR", str(first))
-        get_logger("kohakuterrarium.gl_first")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "first"))
+        log = get_logger("kohakuterrarium.gl_first")
+        log.info("to the first")
+        first = ktlog.current_log_path()
 
-        monkeypatch.setenv("KT_CONFIG_DIR", str(second))
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "second"))
         ktlog.enable_file_logging()
+        log.info("to the second")
 
-        assert ktlog._handler is not None
-        path = Path(ktlog._handler.baseFilename)
-        assert path.parent == second / "logs"
+        path = ktlog.current_log_path()
+        assert path.parent == tmp_path / "second" / "logs"
         assert f"pid{os.getpid()}_" in path.name
+        assert "to the second" in path.read_text(encoding="utf-8")
+        assert "to the second" not in first.read_text(encoding="utf-8")
+
+
+class TestLogFileAtTheFirstLine:
+    def test_a_process_that_logs_nothing_leaves_nothing(self, tmp_path, monkeypatch):
+        config = tmp_path / "config"
+        monkeypatch.setenv("KT_CONFIG_DIR", str(config))
+        log = get_logger("kohakuterrarium.gl_quiet")
+        ktlog.enable_file_logging()
+        path = ktlog.current_log_path()
+        assert path.parent == config / "logs"
+        assert not config.exists()
+
+        log.info("the first line")
         assert ktlog.current_log_path() == path
+        assert [p.name for p in path.parent.iterdir()] == [path.name]
+        assert path.read_text(encoding="utf-8").endswith("the first line\n")
+
+    def test_a_config_dir_with_dots_in_it_keeps_one_file(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "a" / ".." / "b"))
+        log = get_logger("kohakuterrarium.gl_dots")
+        log.info("one")
+        handler = ktlog._handler
+        ktlog.enable_file_logging()
+        assert ktlog._handler is handler
+        assert ktlog.current_log_path().parent == tmp_path / "b" / "logs"
+
+    def test_importing_the_engine_leaves_nothing(self, tmp_path):
+        config = tmp_path / "config"
+        subprocess.run(
+            [sys.executable, "-c", "import kohakuterrarium.terrarium.engine.engine"],
+            env=os.environ | {"KT_CONFIG_DIR": str(config)},
+            check=True,
+        )
+        assert not config.exists()
+
+    @pytest.mark.parametrize("asked", [True, False], ids=["asked", "not-asked"])
+    def test_the_config_dir_of_the_first_line_counts(
+        self, asked, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "at-import"))
+        log = get_logger("kohakuterrarium.gl_moved")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "chosen"))
+        if asked:
+            assert ktlog.current_log_path().parent == tmp_path / "chosen" / "logs"
+        log.info("a line")
+        path = ktlog.current_log_path()
+        assert path.parent == tmp_path / "chosen" / "logs"
+        assert "a line" in path.read_text(encoding="utf-8")
+        assert not (tmp_path / "at-import").exists()
+
+    def test_a_deleted_working_directory_does_not_stop_the_log(self, monkeypatch):
+        def gone():
+            raise FileNotFoundError(2, "No such file or directory")
+
+        monkeypatch.setattr(ktlog.Path, "cwd", gone)
+        get_logger("kohakuterrarium.gl_no_cwd").info("still a line")
+        assert "still a line" in ktlog.current_log_path().read_text(encoding="utf-8")
 
 
 class TestUnwritableLogDirectory:
@@ -496,48 +553,44 @@ class TestUnwritableLogDirectory:
     def fresh_note(self, monkeypatch):
         monkeypatch.setattr(ktlog, "_file_logging_off_noted", False)
 
-    def _refuse_files(self, monkeypatch):
-        def refuse(*args, **kwargs):
-            raise PermissionError(1, "Operation not permitted", "kt.log")
+    @pytest.fixture
+    def blocker(self, monkeypatch, tmp_path):
+        path = tmp_path / "blocker"
+        path.write_text("a file where the config directory should be")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(path))
+        return path
 
-        monkeypatch.setattr(ktlog.logging, "FileHandler", refuse)
-
-    def test_the_process_runs_without_a_log_file(self, monkeypatch, capsys):
-        self._refuse_files(monkeypatch)
+    def test_the_process_runs_without_a_log_file(self, blocker, capsys):
         log = get_logger("kohakuterrarium.gl_readonly")
         log.info("still works")
-        assert isinstance(ktlog._handler, logging.NullHandler)
         assert ktlog.current_log_path() is None
-        err = capsys.readouterr().err
+        out, err = capsys.readouterr()
         assert err.startswith("kohakuterrarium: no log file (")
-        assert "Operation not permitted" in err
+        assert str(blocker) in err.replace("\\\\", "\\")
+        assert "Traceback" not in err
 
-    def test_the_note_is_written_once(self, monkeypatch, capsys):
-        self._refuse_files(monkeypatch)
-        get_logger("kohakuterrarium.gl_readonly_a")
+    def test_the_note_is_written_once(self, blocker, capsys):
+        log = get_logger("kohakuterrarium.gl_readonly_a")
+        log.info("one")
+        log.info("two")
         ktlog.enable_file_logging()
-        ktlog.enable_file_logging()
+        log.info("three")
         assert capsys.readouterr().err.count("no log file") == 1
 
-    def test_a_directory_that_cannot_be_made_counts_too(self, monkeypatch, tmp_path):
-        blocker = tmp_path / "config"
-        blocker.write_text("a file where the config directory should be")
-        monkeypatch.setattr(ktlog, "_default_log_dir", lambda: blocker / "logs")
-        ktlog.enable_file_logging()
-        assert isinstance(ktlog._handler, logging.NullHandler)
-
     def test_a_log_file_is_opened_once_the_directory_is_writable(
-        self, monkeypatch, tmp_path
+        self, blocker, monkeypatch, tmp_path
     ):
-        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-        with monkeypatch.context() as patched:
-            self._refuse_files(patched)
-            ktlog.enable_file_logging()
-            assert isinstance(ktlog._handler, logging.NullHandler)
+        log = get_logger("kohakuterrarium.gl_readonly_b")
+        log.info("lost")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "writable"))
         ktlog.enable_file_logging()
-        assert Path(ktlog._handler.baseFilename).parent == tmp_path / "logs"
-        root = logging.getLogger("kohakuterrarium")
-        assert not any(isinstance(h, logging.NullHandler) for h in root.handlers)
+        log.info("kept")
+        path = ktlog.current_log_path()
+        assert path.parent == tmp_path / "writable" / "logs"
+        assert path.read_text(encoding="utf-8").count("\n") == 1
+        handlers = logging.getLogger("kohakuterrarium").handlers
+        files = [h for h in handlers if isinstance(h, logging.FileHandler)]
+        assert files == [ktlog._handler]
 
 
 # ── set_level ────────────────────────────────────────────────────────

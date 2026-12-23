@@ -27,7 +27,8 @@ tags:
 
 - 一个 **名称** 与简短描述（自动插入 system prompt）
 - 一份 **args schema**（`parameters`），相容于 JSON Schema
-- 一个非同步 **`execute(args, context)` → `ToolResult`**- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
+- 一个非同步 **`execute(args, context)` → `ToolResult`**
+- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
 - 可选的 **完整文件**（`get_full_documentation()`），透过 `info` 框架命令按需加载
 
 执行模式：
@@ -59,7 +60,7 @@ tags:
 每次工具运行都会收到一个 `ToolContext`，其中带有：
 
 - 生物的工作目录；
-- 会话（草稿区、私有频道）；
+- 会话（记忆、私有频道）；
 - 环境（共享频道，如果有的话）；
 - 文件防护（先读后写、路径安全）；
 - 文件读取状态（用于去重）；

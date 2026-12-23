@@ -35,8 +35,13 @@
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
       <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        {{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
-        >{{ triggerText.after }}
+        <template v-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+        <WakeWords v-else-if="message.why" :why="message.why" />
+        <template v-else-if="message.content"
+          >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
+          >{{ triggerText.after }}</template
+        >
+        <template v-else>{{ t("chat.row.triggered") }}</template>
       </span>
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
     </div>
@@ -48,7 +53,7 @@
   <!-- User message -->
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'max-w-[80%]'">
     <MessageDecorators position="header" :message="messageInfo" />
-    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }">
+    <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }" @click="onBubbleTap">
       <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
         <span>{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
@@ -109,7 +114,7 @@
     </div>
     <MessageDecorators position="footer" :message="messageInfo" />
     <!-- Hover actions for user messages -->
-    <div v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" class="absolute -bottom-5 right-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--right">
+    <div v-if="!editing && !message.queued && !message.injectedMidTurn && messageIdx != null" class="absolute -bottom-5 right-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--right" :class="{ 'is-quiet': !actionsAsked && !hasUserGroups }">
       <!-- Branch navigator on user message: shown only when this turn
            has multiple distinct user contents (i.e. an edit produced
            a sibling branch at this divergence point). -->
@@ -165,7 +170,7 @@
       <MessageDecorators position="footer" :message="messageInfo" />
     </template>
     <!-- Hover actions -->
-    <div v-if="message.parts?.length || message.isResponse" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
+    <div v-if="endsAnswer && (message.parts?.length || message.isResponse)" class="absolute -bottom-5 left-2 flex gap-1 items-center hover-only-action chat-msg-actions chat-msg-actions--left">
       <!-- Branch navigator on the assistant bubble: shown only when
            the current user-content group has more than one regen
            alternative. Edit-only branching does NOT light this up —
@@ -249,6 +254,9 @@ import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
+import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
+import { isPointing } from "@/features/canvas/pointing/pointing"
+import { WakeWords } from "@/features/gems/diary/lazyWakeWords"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"
@@ -267,6 +275,7 @@ import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/ch
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
+import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { clockOf } from "@/features/room/model/rows"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
@@ -302,6 +311,8 @@ const props = defineProps({
   isFirst: { type: Boolean, default: false },
   messageIdx: { type: Number, default: null },
   isLastAssistant: { type: Boolean, default: false },
+  // The buttons of an answer stand once, under its last row.
+  endsAnswer: { type: Boolean, default: true },
   tabId: { type: String, default: "" },
 })
 
@@ -377,6 +388,7 @@ function renderSharedContentPart(part) {
       name: part.meta?.source_name || part.file?.name || "",
     })
   }
+  if (isPointing(part)) return h(PointingChip, { part, tab: messageTab.value })
   if (part.type === "file" && part.file?.mime?.startsWith("video/")) {
     return h(VideoFilePreview, { file: part.file })
   }
@@ -460,14 +472,25 @@ const messageInfo = computed(() => {
     tab: messageTab.value,
   }
 })
-const actionContext = () => messageInfo.value
+// An action on an answer gets the text of the whole answer.
+const actionContext = () => {
+  const { id, role, turn, tab } = messageInfo.value
+  return role === "assistant" ? { id, role, turn, tab, text: wholeAnswer() } : messageInfo.value
+}
 const skillTurn = computed(() => (props.message.role === "user" ? readSkillTurn(messageInfo.value.text) : null))
 
 const senderGem = computed(() => _gemForSender(props.message.sender))
 const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
-const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copyMessage, copyAssistantText, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copyMessage, copyAssistantText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+
+// On a touch screen a tap on one's own message shows its buttons, another hides them.
+const actionsAsked = ref(false)
+function onBubbleTap(event) {
+  const busy = event.target.closest("a, button, input, textarea, img, video, [role='button']")
+  if (!busy && !editing.value && !String(window.getSelection() || "")) actionsAsked.value = !actionsAsked.value
+}
 
 const waitingPhaseLabel = computed(() => {
   if (branchOperationPhase.value === "stopping") return t("chat.phase.stopping")
@@ -586,6 +609,9 @@ const waitingPhaseLabel = computed(() => {
   .chat-msg-actions--right {
     justify-content: flex-end;
     width: 100%;
+  }
+  .chat-msg-actions.is-quiet {
+    display: none;
   }
   .chat-msg-actions--left {
     justify-content: flex-start;

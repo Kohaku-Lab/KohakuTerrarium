@@ -13,6 +13,7 @@ import axios from "axios"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/platform/api/apiDeadlines"
 import { hostHeaders } from "@/platform/api/hostHeaders"
+import { sayWhyRequestsFail } from "@/platform/api/readableErrors"
 import { noteSaved } from "@/platform/pageVersion/unsavedWork"
 
 // Dynamic baseURL: same-origin by default, route through the active
@@ -38,6 +39,7 @@ http.interceptors.request.use((config) => {
 })
 
 http.interceptors.response.use(noteSaved)
+sayWhyRequestsFail(http)
 
 /** Unwrap FastAPI's { detail: {...} } error envelope into a plain Error. */
 function unwrapError(err) {

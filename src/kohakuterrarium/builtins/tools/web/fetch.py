@@ -31,7 +31,7 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.llm.profiles.api_keys import has_api_key
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.utils.logging import DEFAULT_LOG_DIR, get_logger
+from kohakuterrarium.utils.logging import get_logger, log_dir
 
 logger = get_logger(__name__)
 
@@ -233,7 +233,7 @@ async def _fetch_crawl4ai(url: str) -> str:
         raise _SkipBackend from None
 
     run_cfg = CrawlerRunConfig(verbose=False, log_console=False)
-    crawl4ai_logger = AsyncFileLogger(str(DEFAULT_LOG_DIR / "crawl4ai.log"))
+    crawl4ai_logger = AsyncFileLogger(str(log_dir() / "crawl4ai.log"))
 
     async with _policy_proxy() as proxy:
         browser_cfg = BrowserConfig(

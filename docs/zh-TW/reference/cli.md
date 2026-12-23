@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 會解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指標會跟 (給 editable 安裝用)。
 - 除非有 `--no-session`，會在 `~/.kohakuterrarium/sessions/` 自動建一個 `.kohakutr` 工作階段。
-- 離開時會印 `kt resume <name>` 提示。
+- 離開時會印 `kt resume <name>` 提示。什麼都沒發生的工作階段不會保留，也就沒有提示。
 - 在 Rich CLI 模式下，Ctrl+C 會中斷目前 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）會乾淨退出。
 
 執行一個任務後結束（`--task` / `--task-file`）：
@@ -493,6 +493,14 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 
 ```
 kt config node {show | set process <same|separate|default>}
+```
+
+### `kt config logs`
+
+顯示或設定 KT 幾天後刪除自己的[記錄檔](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
+
+```
+kt config logs {show | set keep_days <天數|default>}
 ```
 
 ### `kt config drive`
@@ -992,6 +1000,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SESSION_DIR` | 覆寫 web API 的工作階段目錄 (預設 `~/.kohakuterrarium/sessions`)。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
 | `KT_GC_THRESHOLDS` | 伺服器行程：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
+| `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把啟動過程的各個時間點寫進檔案；見[測量啟動時間](../dev/testing.md#測量啟動時間)。 |
 
 ## Exit code
 

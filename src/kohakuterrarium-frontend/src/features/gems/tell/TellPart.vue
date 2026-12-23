@@ -22,7 +22,7 @@
           <p v-if="chat" class="m-0 pl-9.5 pr-3 pb-2.5 -mt-1" :class="HINT">{{ t("gems.tell.chatLater") }}</p>
         </li>
       </ul>
-      <span :class="HINT">{{ t("gems.tell.whereHint") }}</span>
+      <AppStays v-model="withComputer" :offers="asksForChat" />
     </div>
     <slot />
     <div class="flex flex-col gap-1.5">
@@ -44,16 +44,18 @@ import { computed } from "vue"
 
 import { NO_QUIET, QUIET } from "@/features/gems/model/draft"
 import { HINT, LABEL } from "@/features/gems/setup/words"
+import AppStays from "@/features/gems/stay/AppStays.vue"
 import DeviceNotices from "@/features/gems/tell/DeviceNotices.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Where a result reaches the user and when it may ring. The chat apps of a Gem that lives go into the slot. */
 defineProps({
-  // The Gem does not live yet: ask whether chat apps are wanted.
+  // The Gem does not live yet: ask what is only set up once.
   asksForChat: { type: Boolean, default: false },
 })
 const draft = defineModel("draft", { type: Object, required: true })
 const chat = defineModel("chat", { type: Boolean, default: false })
+const withComputer = defineModel("withComputer", { type: Boolean, default: false })
 
 const ROW = "min-h-11 px-3 py-1.5 flex items-center gap-2.5"
 const NAME = "flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100"

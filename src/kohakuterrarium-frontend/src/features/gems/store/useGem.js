@@ -6,19 +6,24 @@ import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { useI18n } from "@/platform/i18n/i18n"
 
 const LOOK_MS = 5000
 const PAGE = 40
 
 export function useGem(id) {
+  const { t } = useI18n()
   const gems = useGemsStore()
-  const gem = ref(null)
+  const gem = ref(gems.byId(id))
   const entries = ref([])
   const more = ref(false)
   const work = ref([])
   const results = ref([])
   const loaded = ref(false)
   const error = ref("")
+  // Removed, here or by somebody else.
+  const gone = ref(false)
+  let leaving = false
   const unopened = computed(() => new Set(results.value.filter((r) => !r.opened).map((r) => r.id)))
 
   function take(answer) {
@@ -26,7 +31,18 @@ export function useGem(id) {
     gems.put(answer)
   }
 
+  function failed(err) {
+    const silent = !err?.response && err?.code === "ERR_NETWORK"
+    error.value = silent ? t("gems.page.noAnswer") : apiErrorDetail(err)
+  }
+
+  function lost() {
+    gone.value = true
+    gems.drop(id)
+  }
+
   async function load() {
+    if (leaving || gone.value) return
     try {
       const [whole, diary, list, told] = await Promise.all([
         gemsAPI.get(id),
@@ -44,7 +60,9 @@ export function useGem(id) {
       results.value = told
       error.value = ""
     } catch (err) {
-      error.value = apiErrorDetail(err)
+      if (leaving) return
+      if (err?.response?.status === 404) lost()
+      else failed(err)
     } finally {
       loaded.value = true
     }
@@ -64,8 +82,20 @@ export function useGem(id) {
       await load()
       return true
     } catch (err) {
-      error.value = apiErrorDetail(err)
+      failed(err)
       return false
+    }
+  }
+
+  /** Wait for `request`, which removes it; nothing asks for it meanwhile. */
+  async function leave(request) {
+    leaving = true
+    try {
+      await request
+      lost()
+    } catch (err) {
+      leaving = false
+      failed(err)
     }
   }
 
@@ -78,7 +108,7 @@ export function useGem(id) {
   useVisibilityInterval(load, LOOK_MS, { immediate: true })
   watch(
     () => gems.byId(id)?.state,
-    (now, before) => before && now && now !== before && load(),
+    (now, before) => before && now !== before && load(),
   )
 
   return {
@@ -90,9 +120,11 @@ export function useGem(id) {
     unopened,
     loaded,
     error,
+    gone,
     load,
     loadOlder,
     act,
+    leave,
     markOpened,
   }
 }

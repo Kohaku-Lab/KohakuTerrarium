@@ -88,6 +88,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useLogStream } from "@/features/session/live/useLogStream"
 import { useAccessStore } from "@/platform/hosts/access"
 import { terrariumAPI } from "@/platform/api/api"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 /**
  * The v2 Debug tab: Events (every conversation's messages), Logs (the
@@ -182,7 +183,7 @@ async function loadPrompt() {
     previousPrompt.value = promptFor.value === target ? promptText.value : ""
     promptText.value = data?.text || ""
     promptFor.value = target
-    promptFetchedAt.value = new Date().toLocaleTimeString()
+    promptFetchedAt.value = dateText(new Date(), CLOCK_SECONDS)
   } catch (err) {
     if (mine === promptSeq) promptError.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {

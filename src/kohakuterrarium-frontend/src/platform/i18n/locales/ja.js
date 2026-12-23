@@ -95,10 +95,6 @@ export default {
   "sessions.buildEmbeddings": "埋め込みを構築",
   "sessions.rebuildEmbeddings": "埋め込みを再構築",
 
-  "sessionViewer.find.noIndex":
-    "このセッションにはベクトルインデックスがありません。意味検索・ハイブリッド検索を有効にするにはインデックスを構築してください。",
-  "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
-
   "indexBuild.titleBuild": ({ name }) => `埋め込みを構築 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `埋め込みを再構築 — ${name}`,
   "indexBuild.embedderLabel": "エンベッダー",
@@ -268,6 +264,8 @@ export default {
   "settings.desktop.summonUnavailable":
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
+  "settings.desktop.trayGem":
+    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -525,6 +523,11 @@ export default {
   "app.open": "開く",
   "app.cancel": "キャンセル",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
+  "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+  "chat.unsent": "未送信",
+  "chat.unsentHint":
+    "このメッセージが処理される前に KT が停止しました。送信するか、取り消してください。",
+  "chat.unsentSend": "このメッセージを送信",
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
   "chat.waitingTrigger": "トリガー",
@@ -532,6 +535,7 @@ export default {
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",
+  "chat.creatureGone": "{name} はもうこのセッションにいません",
   "chat.closeTab": "{tab} タブを閉じる",
   "chat.compactContext": "コンテキストを圧縮",
   "chat.clearContext": "コンテキストを消去",
@@ -1329,8 +1333,6 @@ export default {
   "studio.module.hooks.group.subagent": "サブエージェント",
   "studio.module.hooks.group.event": "イベント",
   "studio.module.hooks.group.other": "その他",
-  "sessionViewer.trace.turn.loadMore": "さらにイベントを読み込む",
-  "sessionViewer.detail.title": "イベントの詳細",
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.hostOnly": "LAB · ホストのみ",
@@ -1359,8 +1361,11 @@ export default {
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockConfirm":
-    "{node} をブロックしますか？ ブロックを解除するまで再び参加できません。",
+    "{node} をブロックしますか？ ブロックを解除するまで、このマシンは別の名前でも参加できません。",
   "cluster.settings.blocked": "{node} をブロックしました",
+  "cluster.settings.isBlocked": "ブロック中",
+  "cluster.settings.unblock": "ブロック解除",
+  "cluster.settings.unblocked": "{node} のブロックを解除しました",
   "cluster.settings.spawnClient": "クライアントを起動…",
   "cluster.settings.rotateToken": "ペアリングトークンを更新",
   "cluster.settings.rotateConfirm":
@@ -1534,6 +1539,7 @@ export default {
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
   "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",
   "shell.tab.suffix.module": "モジュール",

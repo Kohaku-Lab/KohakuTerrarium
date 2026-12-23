@@ -93,10 +93,6 @@ export default {
   "sessions.buildEmbeddings": "임베딩 빌드",
   "sessions.rebuildEmbeddings": "임베딩 다시 빌드",
 
-  "sessionViewer.find.noIndex":
-    "이 세션에는 벡터 인덱스가 없습니다. 시맨틱 / 하이브리드 검색을 사용하려면 인덱스를 빌드하세요.",
-  "sessionViewer.find.buildEmbeddings": "임베딩 빌드",
-
   "indexBuild.titleBuild": ({ name }) => `임베딩 빌드 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `임베딩 다시 빌드 — ${name}`,
   "indexBuild.embedderLabel": "임베더",
@@ -266,6 +262,7 @@ export default {
   "settings.desktop.summonUnavailable":
     "이 단축키를 사용할 수 없습니다. 다른 앱이 이미 사용 중일 수 있습니다.",
   "settings.desktop.trayTitle": "트레이에서 계속 실행",
+  "settings.desktop.trayGem": "여기에 Gem이 살고 있어서, 이 설정을 꺼도 KT는 트레이에 남습니다.",
   "settings.desktop.trayHint":
     "창을 닫아도 종료하지 않고 숨겨지므로 크리처가 계속 동작합니다. 트레이 아이콘에 대기 중인 항목이 표시되며, 종료는 트레이 메뉴에서 합니다.",
   "settings.desktop.updateTitle": "앱 업데이트",
@@ -516,6 +513,10 @@ export default {
   "app.open": "열기",
   "app.cancel": "취소",
   "chat.processingWaitingBg": "KohakUwUing... (백그라운드 {n}개 대기 중)",
+  "chat.row.serverRestarted": "서버가 다시 시작되었습니다. 크리처가 이어서 진행합니다.",
+  "chat.unsent": "보내지 않음",
+  "chat.unsentHint": "이 메시지가 처리되기 전에 KT가 멈췄습니다. 보내거나 거둬들이세요.",
+  "chat.unsentSend": "이 메시지 보내기",
   "chat.queued": "대기 중",
   "chat.waitingResult": "{name} 결과",
   "chat.waitingTrigger": "트리거",
@@ -523,6 +524,7 @@ export default {
   "chat.selectTab": "탭 선택...",
   "chat.sendToChannel": "{channel} 채널로 보내기...",
   "chat.messagePlaceholder": "메시지 입력...",
+  "chat.creatureGone": "{name}은(는) 더 이상 이 세션에 없습니다",
   "chat.closeTab": "{tab} 탭 닫기",
   "chat.compactContext": "컨텍스트 압축",
   "chat.clearContext": "컨텍스트 지우기",
@@ -1306,8 +1308,6 @@ export default {
   "studio.module.hooks.group.subagent": "하위 에이전트",
   "studio.module.hooks.group.event": "이벤트",
   "studio.module.hooks.group.other": "기타",
-  "sessionViewer.trace.turn.loadMore": "이벤트 더 불러오기",
-  "sessionViewer.detail.title": "이벤트 상세",
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.hostOnly": "LAB · 호스트만",
@@ -1336,8 +1336,11 @@ export default {
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
   "cluster.settings.blockConfirm":
-    "{node}을(를) 차단할까요? 차단을 풀기 전에는 다시 참여할 수 없습니다.",
+    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 머신이 다른 이름으로도 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
+  "cluster.settings.isBlocked": "차단됨",
+  "cluster.settings.unblock": "차단 해제",
+  "cluster.settings.unblocked": "{node}의 차단을 해제했습니다",
   "cluster.settings.spawnClient": "클라이언트 시작…",
   "cluster.settings.rotateToken": "페어링 토큰 교체",
   "cluster.settings.rotateConfirm":
@@ -1509,6 +1512,7 @@ export default {
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
   "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
   "shell.tab.suffix.module": "모듈",

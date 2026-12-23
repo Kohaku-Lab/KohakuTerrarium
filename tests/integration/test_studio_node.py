@@ -268,10 +268,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )
     assert engine.get_creature(joined[0]).name == "rex"
-    assert await ask("sessions.remove_creature", session_id=sid, creature_id=bob)
-    assert (
-        await ask("sessions.remove_creature", session_id=sid, creature_id=bob) is False
-    )
+    await engine.remove_creature(bob)
 
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}

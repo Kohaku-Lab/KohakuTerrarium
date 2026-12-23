@@ -87,7 +87,9 @@ class AgentMidTurnMixin:
         return self._event_inbox.edit(pending_id, content)
 
     def cancel_pending(self, pending_id: str) -> bool:
-        """Drop a queued message, returning ``False`` if already claimed."""
+        """Drop a queued or unsent message, ``False`` if already claimed."""
+        if self.take_unsent(pending_id) is not None:
+            return True
         return self._drop_queued(lambda event: pending_id_of(event) == pending_id)
 
     def withdraw_queued(self, correlation_id: str) -> bool:

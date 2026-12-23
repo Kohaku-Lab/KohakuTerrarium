@@ -11,7 +11,7 @@
           <Field :label="t('sessionViewer.overview.started')" :value="formatDate(summary.created_at)" />
           <Field :label="t('sessionViewer.overview.lastActive')" :value="formatDate(summary.last_active)" />
           <Field :label="t('sessionViewer.overview.status')">
-            <span :class="statusClass">{{ summary.status || "—" }}</span>
+            <span :class="statusClass">{{ statusText }}</span>
           </Field>
           <Field :label="t('sessionViewer.overview.format')" :value="`v${summary.format_version || 1}`" />
         </div>
@@ -51,7 +51,7 @@
           <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 text-[12px] px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ ht.agent }}</span>
-            <span class="text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : `${formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0))} tok` }}</span>
+            <span class="text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
           </button>
         </div>
       </div>
@@ -112,12 +112,16 @@ const lineageDescription = computed(() => {
   if (!lin || typeof lin !== "object") return ""
   const fork = lin.fork
   if (fork && fork.parent_session_id) {
-    return t("sessionViewer.overview.lineageForkedFrom", {
-      parent: fork.parent_session_id,
-      at: fork.fork_point ?? "?",
-    })
+    const shown = { parent: fork.parent_session_id, at: fork.fork_turn }
+    return t(fork.fork_turn == null ? "sessionViewer.overview.lineageFrom" : "sessionViewer.overview.lineageForkedFrom", shown)
   }
   return ""
+})
+
+const STATUSES = ["running", "paused", "completed", "crashed", "error"]
+const statusText = computed(() => {
+  const status = summary.value.status
+  return STATUSES.includes(status) ? t(`sessionViewer.status.${status}`) : status || "—"
 })
 
 const statusClass = computed(() => {

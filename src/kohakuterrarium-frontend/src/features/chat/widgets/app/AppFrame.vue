@@ -21,7 +21,7 @@
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
-      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
+      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
       <div v-if="scriptError" class="app-frame-error" role="alert" data-test="app-frame-error">
         <span class="i-carbon-warning-alt shrink-0" />
         <span class="app-frame-error-text">{{ t("app.scriptError", { error: scriptError }) }}</span>
@@ -61,7 +61,12 @@ const props = defineProps({
   bar: { type: Boolean, default: true },
   // Hosts the document may load from, when no agent is connected.
   allowedHosts: { type: Array, default: null },
+  // The user can point at a place in a `pointable` document, and does while `pointing`.
+  pointable: { type: Boolean, default: false },
+  pointing: { type: Boolean, default: false },
 })
+// `pointed`: what the page reports of the place, or null when the user gave up.
+const emit = defineEmits(["pointed"])
 
 const { t } = useI18n()
 
@@ -105,15 +110,15 @@ function initPayload() {
   }
 }
 
-function srcdocFor(html, init) {
-  return buildSrcdoc({ html, hosts: props.allowedHosts || (props.host ? spec.value.allowed_hosts : []), init, theme: theme.value, bridge: withBridge.value })
+function srcdocFor(html, init, pointable = false) {
+  return buildSrcdoc({ html, hosts: props.allowedHosts || (props.host ? spec.value.allowed_hosts : []), init, theme: theme.value, bridge: withBridge.value, pointable })
 }
 
 // Built once per document version; later data, state, theme and viewport
 // changes go over the bridge so the running app keeps its own state.
 function setDocument(html) {
   sourceHtml.value = html
-  srcdoc.value = srcdocFor(html, initPayload())
+  srcdoc.value = srcdocFor(html, initPayload(), props.pointable)
 }
 
 const bridge = createAppBridge({
@@ -130,6 +135,9 @@ const bridge = createAppBridge({
   onResize: (h) => {
     height.value = Math.max(80, Math.ceil(h))
   },
+  onPointed: (place) => {
+    if (props.pointing) emit("pointed", place)
+  },
   openLink: async (url) => {
     try {
       await ElMessageBox.confirm(url, t("app.openLinkTitle"), { confirmButtonText: t("app.open"), cancelButtonText: t("app.cancel") })
@@ -139,6 +147,11 @@ const bridge = createAppBridge({
     }
   },
 })
+
+function askForPlace() {
+  if (props.pointable) bridge.notify("kt/point", { on: props.pointing })
+}
+watch(() => props.pointing, askForPlace)
 
 async function loadDocument() {
   loadError.value = ""

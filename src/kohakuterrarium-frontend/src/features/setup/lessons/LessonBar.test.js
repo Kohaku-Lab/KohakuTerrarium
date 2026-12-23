@@ -32,7 +32,10 @@ vi.mock("@/features/setup/sessions", () => ({
 import FirstAnswer from "./FirstAnswer.vue"
 import LessonBar from "./LessonBar.vue"
 import { connecting, follow, followed, setup } from "@/features/setup/state"
+import { useGemsStore } from "@/features/gems/store/gems"
 import { activeSection } from "@/features/settings/store/settingsNav"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 
 const at = (bar, name) => bar.find(`[data-test="${name}"]`)
 const todo = (extra) => ({ session_id: "s1", send: "", open: "", card: null, ...extra })
@@ -164,6 +167,22 @@ describe("LessonBar", () => {
     expect(sessions.first).toHaveBeenCalledWith("")
     await click(real, "lesson-close")
     expect(followed.value).toBe(null)
+  })
+
+  it("names pearls, Gems and outside agents, and opens the way to the last two", async () => {
+    const bar = await open(lessonView({ lesson: null }))
+    const named = () => bar.findAll('[data-test^="lesson-way-"]').map((card) => card.text())
+    expect(named()).toHaveLength(6)
+    expect(at(bar, "lesson-way-canvas").text()).toContain("pearl")
+    expect(at(bar, "lesson-after-canvas").exists()).toBe(false)
+    await click(bar, "lesson-after-gems")
+    await click(bar, "lesson-after-agents")
+    expect(Object.keys(useTabsStore().byId)).toEqual(expect.arrayContaining(["gem", "symbiont"]))
+    useGemsStore().missing = true
+    useSymbiontsStore().missing = true
+    await flushPromises()
+    expect(named()).toHaveLength(4)
+    expect(at(bar, "lesson-way-gems").exists()).toBe(false)
   })
 
   it("shows what went wrong and stays usable", async () => {

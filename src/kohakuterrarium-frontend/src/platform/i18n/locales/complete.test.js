@@ -1,7 +1,6 @@
 /**
  * A text that exists in English exists in every language, or stands in
  * `untranslated.json`: `{ "<languages>": [keys] }`. The list only gets shorter.
- * A group named `v1: <languages>` holds texts that only the v1 shell shows.
  */
 
 import { describe, expect, it } from "vitest"
@@ -13,12 +12,7 @@ import untranslated from "./untranslated.json"
 
 const allowed = (locale) =>
   Object.entries(untranslated).flatMap(([locales, keys]) =>
-    locales
-      .replace(/^[\w-]+: /, "")
-      .split(" ")
-      .includes(locale)
-      ? keys
-      : [],
+    locales.split(" ").includes(locale) ? keys : [],
   )
 
 describe.each(SUPPORTED_LOCALES.filter((locale) => locale !== "en"))("%s", (locale) => {

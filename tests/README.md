@@ -57,6 +57,9 @@ What keeps tests independent across workers:
   import stays out of the real one. A write of the test process into the real
   `~/.kohakuterrarium`, `~/.codex`, `~/.grok` or OpenCode folder raises
   `PermissionError` before it happens (`tests/helpers/real_config_guard.py`).
+- A child process that would find the real home or KT folder, because the test
+  gave it an environment without one, gets those of the test. A script outside
+  pytest that starts KT sets `KT_CONFIG_DIR` itself.
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
   `mcp-subprocess` (real `mcp-serve` children), `browser` (real Chromium:

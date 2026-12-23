@@ -98,11 +98,6 @@ def declare_message_origin(controller: Any, origin: dict[str, Any] | None) -> No
     controller._message_origin = dict(origin) if origin else None
 
 
-def written_by_user(event: TriggerEvent) -> bool:
-    """Whether the user sent this event; a restart sends its own ``user_input``."""
-    return event.type == "user_input" and event.context.get("source") != "resume"
-
-
 def event_slips(events: list[TriggerEvent], starts: list[int]) -> list[list[Any]]:
     """The slips of ``events`` for the message where each begins at its start."""
     return [

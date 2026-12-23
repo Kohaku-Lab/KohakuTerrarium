@@ -6,11 +6,13 @@ layer adds lifecycle metadata and returns a ``Session`` handle.
 
 import asyncio
 import os
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 from kohakuterrarium.errors import SessionNotFoundError
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -19,16 +21,18 @@ from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.node.sessions.handles import session_handle
-from kohakuterrarium.studio.node.sessions.here import job_here
+from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
+from kohakuterrarium.studio.sessions.live.registry import path_key
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_run_classes,
+    read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
@@ -43,6 +47,9 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.studio._runtime import as_engine
 
 logger = get_logger(__name__)
+
+# A lock per session file that is being resumed.
+_resuming: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
 
 async def resume_session(
@@ -88,6 +95,7 @@ async def resume_session(
         image_repair_confirmation=image_repair_confirmation,
         closed_members=list(closed_members),
         from_worker=from_worker,
+        ends=known,
         apart=ids_taken(service, resumes=normalize_session_stem(path)),
     )
     session = Session(**resumed)
@@ -101,13 +109,22 @@ async def resume_session(
 async def resume_on_node(
     service: Any, *, progress: Callable[..., None], **request: Any
 ) -> dict[str, Any]:
-    """The part of :func:`resume_session` for the engine, as a job."""
+    """The part of :func:`resume_session` for the engine, as a job.
+
+    A file is resumed once at a time; who comes second gets the session of the first.
+    """
 
     def report(phase: str, done: int | None, total: int | None) -> None:
         progress(phase=phase, done=done, total=total)
 
+    file = Path(request["path"])
+    turn = _resuming.setdefault(path_key(file), asyncio.Lock())
     with progress_sink(report):
-        return await _resume(service, **request)
+        async with turn:
+            running = running_here(service, file)
+            if running is not None and running[0] in meta_for(service):
+                return session_handle(as_engine(service), running[0]).to_dict()
+            return await _resume(service, **request)
 
 
 async def _resume(
@@ -122,13 +139,17 @@ async def _resume(
     image_repair_confirmation: str | None = None,
     closed_members: Collection[str] = (),
     from_worker: bool = False,
+    ends: Mapping[str, int] | None = None,
     apart: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Adopt a saved session; no id that it gives is one of ``apart``."""
+    """Adopt a saved session; no id that it gives is one of ``apart``.
+
+    ``ends`` counts the events it had until then.
+    """
     engine = as_engine(service)
     file = Path(path)
-    classes = (
-        await asyncio.to_thread(_read_classes_or_empty, file) if restore_runs else {}
+    classes, inputs = (
+        await asyncio.to_thread(_read_runs, file) if restore_runs else ({}, {})
     )
     options: dict[str, Any] = {}
     if closed_members:
@@ -151,7 +172,7 @@ async def _resume(
     # treat them like newly started sessions.
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
-        await store.run(_take_from_worker, store)
+        await store.run(_take_from_worker, store, ends)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
@@ -171,8 +192,10 @@ async def _resume(
         await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
     _live.track(engine)
     _summary.track(engine)
-    if classes:
-        await apply_run_classes(engine, sid, classes, nudge=False)
+    if classes or inputs:
+        await apply_run_classes(
+            engine, sid, classes, nudge=False, inputs=inputs, send_inputs=False
+        )
 
     logger.info(
         "Resumed session registered with studio",
@@ -189,16 +212,19 @@ def _is_of_worker(path: Path) -> bool:
     return bool(node) and node != HOST_NODE
 
 
-def _take_from_worker(store: SessionStore) -> None:
+def _take_from_worker(store: SessionStore, ends: Mapping[str, int] | None) -> None:
     """Have the file of a session name this computer, without its former team."""
-    store.meta["on_node"] = HOST_NODE
+    store.meta.update(given_to(store.meta, HOST_NODE, ends))
     store.meta.pop("cluster_members", None)
 
 
-def _read_classes_or_empty(path: Path) -> dict[str, str]:
-    """Run classes of a session file; ``{}`` when it has none or cannot be read (requires blocking)."""
+def _read_runs(path: Path) -> tuple[dict[str, str], dict[str, list[dict]]]:
+    """Run classes and waiting inputs of a session file (requires blocking).
+
+    Both are empty when it cannot be read.
+    """
     try:
-        return read_run_classes(path)
+        return read_run_classes(path), read_waiting_inputs(path)
     except (
         Exception
     ) as exc:  # noqa: BLE001 - resume proceeds with every creature running
@@ -207,7 +233,7 @@ def _read_classes_or_empty(path: Path) -> dict[str, str]:
             path=str(path),
             error=str(exc),
         )
-        return {}
+        return {}, {}
 
 
 def _drop_replay_history(engine, sid: str) -> None:

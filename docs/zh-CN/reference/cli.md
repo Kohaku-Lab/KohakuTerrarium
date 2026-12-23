@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 会解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指标会跟 (给 editable 安装用)。
 - 除非有 `--no-session`，会在 `~/.kohakuterrarium/sessions/` 自动建一个 `.kohakutr` 会话。
-- 离开时会印 `kt resume <name>` 提示。
+- 离开时会印 `kt resume <name>` 提示。什么都没发生的会话不会保留，也就没有提示。
 - 在 Rich CLI 模式下，Ctrl+C 会中断当前 turn；空闲时按两次 Ctrl+C（或 Ctrl+D / `/exit`）会干净退出。
 
 执行一个任务后退出（`--task` / `--task-file`）：
@@ -493,6 +493,14 @@ kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|de
 
 ```
 kt config node {show | set process <same|separate|default>}
+```
+
+### `kt config logs`
+
+显示或设置 KT 几天后删除自己的[日志文件](configuration.md#日志文件-logsjson)；`0` 表示全部保留。
+
+```
+kt config logs {show | set keep_days <天数|default>}
 ```
 
 ### `kt config drive`
@@ -994,6 +1002,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SESSION_DIR` | 覆盖 CLI、Studio 和 web API 的会话目录（默认 `<KT_CONFIG_DIR>/sessions`）。生成产物跟随会话写入同级的 `*.artifacts/` 目录。 |
 | `KT_SWITCH_INTERVAL_MS` | 服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 线程占用解释器多久后让给其他线程。默认 `0.1`；设为 `python` 则保留 Python 自带的 5 ms。数值越大，读取长会话期间其他请求越慢。 |
 | `KT_GC_THRESHOLDS` | 服务器进程：垃圾回收阈值，格式为 `gen0,gen1,gen2`。默认 `50000,20,10`；设为 `python` 则保留 Python 自带的值。一次完整回收会暂停所有线程，每百万个对象约 0.1 秒。数值越大回收越少，互相引用成环的对象也会在内存中停留更久。 |
+| `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把启动过程的各个时间点写进文件；见[测量启动时间](../dev/testing.md#测量启动时间)。 |
 
 ## Exit code
 

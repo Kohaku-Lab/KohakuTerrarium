@@ -77,7 +77,11 @@
             </template>
             <template v-else>
               <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
-              <span class="text-warm-500 text-xs flex-shrink-0">{{ t("chat.queued") }}</span>
+              <template v-if="qm.unsent">
+                <span class="text-coral-shadow dark:text-coral-light text-xs flex-shrink-0" :title="t('chat.unsentHint')">{{ t("chat.unsent") }}</span>
+                <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm flex-shrink-0" :title="t('chat.unsentSend')" :aria-label="t('chat.unsentSend')" :disabled="qm.cancelling" @click="chat.sendUnsentMessage(viewActiveTab, qm.eventId)" />
+              </template>
+              <span v-else class="text-warm-500 text-xs flex-shrink-0">{{ t("chat.queued") }}</span>
               <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm flex-shrink-0" :title="t('chat.queueEdit')" :disabled="qm.cancelling" @click="startEditQueue(qm)" />
               <button class="i-carbon-close text-warm-400 hover:text-coral text-sm flex-shrink-0" :title="t('chat.queueCancel')" :disabled="qm.cancelling" @click="chat.cancelQueuedMessage(viewActiveTab, qm.eventId)" />
             </template>
@@ -442,6 +446,7 @@ function renderTranscriptMessage(message, context) {
       isFirst: context.isFirst,
       messageIdx: context.absoluteIndex,
       isLastAssistant: context.isLastAssistant,
+      endsAnswer: context.endsAnswer,
       tabId: viewActiveTab.value,
     }),
   )

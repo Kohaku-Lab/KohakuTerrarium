@@ -16,7 +16,7 @@
         </SettingsGroup>
         <OtherPages />
         <PublicRequests />
-        <p v-if="!remote.self.device" class="kt-text-caption text-warm-500 leading-relaxed">{{ t("remote.kept") }}</p>
+        <p v-if="!remote.self.device" class="kt-text-caption text-warm-500 dark:text-warm-400 leading-relaxed">{{ t("remote.kept") }}</p>
       </template>
     </div>
   </SectionShell>

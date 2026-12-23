@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-summary: The installed app (Windows and macOS) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
+summary: The installed app (Windows, macOS and Linux) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
 tags:
   - guides
   - desktop
@@ -15,11 +15,11 @@ between them.
 
 | | Installed app | `kt app` |
 |---|---|---|
-| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS) from the release page | `pip install kohakuterrarium` |
+| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install kohakuterrarium` |
 | Window | Tauri (system webview) | pywebview |
 | Python | bundled with the app | your interpreter |
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
-| Platforms | Windows, macOS | Windows, macOS, Linux (best effort) |
+| Platforms | Windows, macOS on Apple silicon, Linux (x64, arm64) | Windows, macOS, Linux (best effort) |
 
 ## Where to set it
 
@@ -75,6 +75,7 @@ diagnostics...**.
 
 **Settings → Desktop → Keep running in the tray** (off by default) makes closing the
 window hide it instead of quitting, so agents keep working. Quit from the tray menu.
+While a [Gem](gems.md) lives in the app, the window is hidden even with this off.
 **Start in the tray** (with start at login on) opens no window when the system starts
 the app at login. **Keep the computer awake** stops sleep while agents work (never,
 while agents work, or only on mains power). Settings are stored in

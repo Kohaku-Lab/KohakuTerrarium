@@ -126,7 +126,7 @@ too.
 what it found on this computer (logins, keys, a local model server) and every other way to
 connect. You can type already: your messages wait and go out once a model answers. Then it
 asks whether creatures should ask before they change something. `/setup` opens the same list at
-any time; Settings (alt+5) and `/login` change single providers.
+any time; `ctrl+k` and the name of a setting, or `/login`, change single providers.
 
 In a source checkout, which carries no packages, it first asks whether to install
 `@kt-biome`. With "n" you start with a plain creature of your own;

@@ -155,10 +155,11 @@ def test_models_are_built_only_behind_the_factories():
                     (module, a.name) for a in node.names if a.name in FACTORIES
                 }
     own_forks = {m for m in builders if m.startswith("kohakuterrarium.llm.")}
-    # ``agent_init`` makes only the placeholder that has no model behind it.
+    # ``agent_init`` and ``agent.model`` make only the placeholder without a model.
     assert builders - own_forks == {
         "kohakuterrarium.bootstrap.llm",
         "kohakuterrarium.bootstrap.agent_init",
+        "kohakuterrarium.core.agent.model",
     }
     behind = {t for t in LLM_FACTORY_TARGETS if t[0] != "kohakuterrarium.bootstrap.llm"}
     assert importers == behind

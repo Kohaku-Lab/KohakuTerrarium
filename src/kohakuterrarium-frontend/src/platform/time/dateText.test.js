@@ -23,3 +23,8 @@ it.each([
   await useLocaleStore().setLocale(locale)
   expect(dateText(evening, clock).replace(/\s/g, " ")).toBe(text)
 })
+
+it("a language that is given comes before the one of the page", () => {
+  document.documentElement.lang = "en"
+  expect(dateText(evening, { weekday: "long" }, "zh-TW")).toBe("星期三")
+})

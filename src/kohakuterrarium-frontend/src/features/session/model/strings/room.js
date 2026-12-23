@@ -3,6 +3,9 @@ export default {
   en: {
     "room.notSent": "Not sent: {error}",
     "room.you": "You",
+    "room.part.ui": "inline UI",
+    "room.part.image": "image",
+    "room.part.file": "file",
     "room.write": "Write to #{channel}, @ picks a name",
     "room.writeShort": "Write to #{channel}",
     "room.pickName": "Pick a name",
@@ -44,6 +47,9 @@ export default {
   "zh-TW": {
     "room.notSent": "沒有送出：{error}",
     "room.you": "你",
+    "room.part.ui": "互動介面",
+    "room.part.image": "圖片",
+    "room.part.file": "檔案",
     "room.write": "寫到 #{channel}，@ 選名字",
     "room.writeShort": "寫到 #{channel}",
     "room.pickName": "選一個名字",
@@ -85,6 +91,9 @@ export default {
   "zh-CN": {
     "room.notSent": "没有发出：{error}",
     "room.you": "你",
+    "room.part.ui": "互动界面",
+    "room.part.image": "图片",
+    "room.part.file": "文件",
     "room.write": "写到 #{channel}，@ 选名字",
     "room.writeShort": "写到 #{channel}",
     "room.pickName": "选一个名字",
@@ -126,6 +135,9 @@ export default {
   ja: {
     "room.notSent": "送信できませんでした: {error}",
     "room.you": "あなた",
+    "room.part.ui": "インライン UI",
+    "room.part.image": "画像",
+    "room.part.file": "ファイル",
     "room.write": "#{channel} に書く。@ で名前を選択",
     "room.writeShort": "#{channel} に書く",
     "room.pickName": "名前を選ぶ",
@@ -167,6 +179,9 @@ export default {
   ko: {
     "room.notSent": "보내지 못했습니다: {error}",
     "room.you": "나",
+    "room.part.ui": "인라인 UI",
+    "room.part.image": "이미지",
+    "room.part.file": "파일",
     "room.write": "#{channel}에 쓰기, @로 이름 선택",
     "room.writeShort": "#{channel}에 쓰기",
     "room.pickName": "이름 선택",
@@ -208,6 +223,9 @@ export default {
   de: {
     "room.notSent": "Nicht gesendet: {error}",
     "room.you": "Du",
+    "room.part.ui": "Inline-UI",
+    "room.part.image": "Bild",
+    "room.part.file": "Datei",
     "room.write": "An #{channel} schreiben, @ wählt einen Namen",
     "room.writeShort": "An #{channel} schreiben",
     "room.pickName": "Namen wählen",

@@ -39,15 +39,18 @@ const version = (number, change = { kind: "edited", edits: 1 }, extra = {}) => (
 })
 const page = (...versions) => ({ pearl_id: "w1", kind: "page", title: "Plan", versions })
 const AppFrame = {
-  props: ["widget", "host", "html", "bar"],
-  template: "<div data-test='frame' :data-live='Boolean(host)'>{{ html }}</div>",
+  props: ["widget", "host", "html", "bar", "pointing"],
+  emits: ["pointed"],
+  template:
+    "<div data-test='frame' :data-live='Boolean(host)' :data-pointing='pointing'>{{ html }}</div>",
 }
 const DiffView = {
   props: ["original", "modified", "language"],
   template: "<div data-test='diff'>{{ original }}|{{ modified }}|{{ language }}</div>",
 }
 const CodeFileView = {
-  props: ["text", "language"],
+  props: ["text", "language", "picking"],
+  emits: ["pick"],
   template: "<pre data-test='code' :data-language='language'>{{ text }}</pre>",
 }
 
@@ -78,6 +81,10 @@ async function open(pearls, instance = {}) {
   pearlsAPI.session.mockResolvedValue({})
   chat = reactive({
     activeTab: "alice",
+    secondTab: "",
+    openTab(tab) {
+      this.activeTab = tab
+    },
     messagesByTab: {},
     runningJobs: {},
     _historyLoaded: true,
@@ -247,6 +254,98 @@ describe("CanvasSide", () => {
       await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
       await flushPromises()
       expect(at("canvas-edit").exists()).toBe(false)
+    })
+  })
+
+  describe("a place the user points at", () => {
+    const draft = (column) => column.attachments.value.map((one) => one.name)
+    const said = (column) => JSON.parse(column.attachments.value[0].existingPart.file.content)
+    async function pointAt(place) {
+      await click("canvas-point")
+      expect(at("pointing-bar").exists()).toBe(true)
+      wrapper.findComponent(AppFrame).vm.$emit("pointed", place)
+      await flushPromises()
+    }
+
+    it("goes into the draft to the creature that made the pearl", async () => {
+      await open([page(version(1, { kind: "made" }), version(2))])
+      const focus = vi.fn()
+      ctx.column.actions.value = { focus }
+      chat.activeTab = "ch:tasks"
+      await pointAt({ element: "rect#us", text: "us-east-1", label: "us-east-1", evil: 1 })
+      expect(chat.activeTab).toBe("alice")
+      expect(draft(ctx.column)).toEqual(["Plan · us-east-1"])
+      const place = { element: "rect#us", text: "us-east-1" }
+      expect(said(ctx.column)).toMatchObject({ pearl_id: "w1", version: 2, kind: "page", place })
+      expect(at("pointing-bar").exists()).toBe(false)
+      expect(at("frame").attributes("data-pointing")).toBe("false")
+      expect(focus).toHaveBeenCalled()
+    })
+
+    it("goes to the conversation beside the active one when that is with the maker", async () => {
+      await open([page(version(1))])
+      Object.assign(chat, { activeTab: "bob", secondTab: "alice" })
+      await pointAt({ box: [0, 0, 0.5, 0.5], of: "page" })
+      expect(chat.activeTab).toBe("bob")
+      expect(draft(ctx.column)).toEqual([])
+      expect(draft(ctx.secondColumn)).toEqual(["Plan · an area"])
+    })
+
+    it("names the version on view, and lines in its source", async () => {
+      await open([page(version(1, { kind: "made" }), version(2))])
+      canvas.select(canvas.active.value.key, "v1")
+      await flushPromises()
+      await click("canvas-source")
+      await click("canvas-point")
+      expect(at("pointing-bar").text()).toContain("Click a line")
+      wrapper.findComponent(CodeFileView).vm.$emit("pick", { from: 1, to: 1 })
+      await flushPromises()
+      expect(draft(ctx.column)).toEqual(["Plan · line 1"])
+      expect(said(ctx.column)).toMatchObject({
+        version: 1,
+        place: { lines: [1, 1], text: "<p>v1</p>" },
+      })
+    })
+
+    it("is given up with Esc, by the button, or by looking at something else", async () => {
+      await open([page(version(1, { kind: "made" }), version(2))])
+      const running = vi.fn()
+      window.addEventListener("keydown", running)
+      await click("canvas-point")
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }))
+      await flushPromises()
+      window.removeEventListener("keydown", running)
+      expect(running).not.toHaveBeenCalled()
+      expect(at("pointing-bar").exists()).toBe(false)
+      await click("canvas-point")
+      await click("pointing-cancel")
+      expect(at("pointing-bar").exists()).toBe(false)
+      await click("canvas-point")
+      canvas.select(canvas.active.value.key, "v1")
+      await flushPromises()
+      expect(at("pointing-bar").exists()).toBe(false)
+      expect(draft(ctx.column)).toEqual([])
+    })
+
+    it("takes a paragraph of a document", async () => {
+      pearlsAPI.version.mockResolvedValue({
+        title: "Plan",
+        text: "# Head\n\nThree **teams** were late.",
+      })
+      await open([{ ...page(version(1)), kind: "doc" }])
+      // The pointer listens on the window.
+      document.body.appendChild(wrapper.element)
+      await click("canvas-point")
+      const strong = at("pearl-doc").find("strong").element
+      for (const type of ["pointerdown", "pointerup", "click"])
+        strong.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(said(ctx.column).place).toEqual({ element: "p", text: "Three teams were late." })
+    })
+
+    it("is not offered for a session that takes no messages", async () => {
+      await open([page(version(1))], { state: "paused" })
+      expect(at("canvas-point").exists()).toBe(false)
     })
   })
 

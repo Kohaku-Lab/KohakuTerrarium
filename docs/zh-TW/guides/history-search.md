@@ -19,8 +19,8 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
-| 搜尋已保存的工作階段 | **歷史** → 該工作階段 → **Find** | | `kt search <session> <query>` |
-| 建立依意思搜尋用的索引 | **歷史** → 該工作階段 → **Find** → **建立嵌入向量** | | `kt embedding <session>` |
+| 搜尋已保存的工作階段 | **歷史** → **檢視** → **Find** | | `kt search <session> <query>` |
+| 建立依意思搜尋用的索引 | **歷史** → **檢視** → **Find** → **建立嵌入向量** | | `kt embedding <session>` |
 | 選擇生物用的嵌入模型 | **Studio** → 該生物 → **歷史搜尋 / 嵌入** | | 生物設定的 `history.embedding` |
 | 讓生物自己搜尋 | 直接請牠找；牠的工具是 `search_history` | 相同 | |
 

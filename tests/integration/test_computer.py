@@ -11,15 +11,17 @@ computer made of plain values.
 import asyncio
 import json
 
-
+from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.computer.steps import run
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm_seam import LLMSeam, patch_factories
 from tests.helpers.fake_computer import FakePlace
 
 LIMIT_S = 30.0
@@ -232,3 +234,90 @@ class TestComputerIntegration:
             assert pictures == 1 and place.desktop is before
         finally:
             await later.shutdown()
+
+    async def test_a_desk_follows_its_creature(self, tmp_path, monkeypatch):
+        """two sessions with a creature of the same name each → one is renamed → the
+        sessions are merged → split again → the engine stops and one is resumed → it
+        is forked: every creature finds its own work again, a fork begins without,
+        and deleting a session finds the desks its creatures have now."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+        place = FakePlace("desk.one")
+        monkeypatch.setitem(known._PLACES, place.id, place)
+        save_settings({"places": [place.id]})
+        # a model from the config, as a session with an injected one is not resumable
+        patch_factories(monkeypatch.setattr, LLMSeam(Painter).build)
+        folder = tmp_path / "creature"
+        folder.mkdir()
+        (folder / "config.yaml").write_text(CONFIG)
+        (folder / "system.md").write_text("You paint.\n")
+
+        engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+        ann, ben = [
+            await engine.add_creature(str(folder), pwd=str(tmp_path)) for _ in range(2)
+        ]
+
+        async def desk_of(creature):
+            """The desktop the creature sees at its next look."""
+            creature.agent.llm.queue = [[("computer_look", {})]]
+            seen = len(place.screens)
+            result = await asyncio.wait_for(creature.agent.run("look"), LIMIT_S)
+            assert result.ok, result.error
+            text, pictures = creature.agent.llm.results()[-1]
+            assert pictures == 1, text
+            session = creature.agent.plugins.get_plugin("computer").session()
+            assert len(place.screens) - seen <= 1
+            return place.desktops[place.desk_id(session.desk)]
+
+        def session_id(creature) -> str:
+            return creature.agent.session_store.meta["session_id"]
+
+        async def owners(*sessions) -> list[str]:
+            return sorted(desk.creature for desk in await desks_of(sessions))
+
+        anns, bens = await desk_of(ann), await desk_of(ben)
+        assert anns is not bens
+        apart = {session_id(ann), session_id(ben)}
+        assert len(apart) == 2
+
+        rename_creature(engine, ann, "ann")
+        assert await desk_of(ann) is anns
+        assert await owners(session_id(ann)) == ["ann"]
+
+        await engine.connect(ann, ben, channel="talk")
+        together = session_id(ann)
+        assert session_id(ben) == together
+        await asyncio.sleep(0)
+        # already before anybody uses the computer again
+        assert await owners(together) == ["ann", "painter"]
+        assert await owners(*(apart - {together})) == []
+        assert await desk_of(ann) is anns and await desk_of(ben) is bens
+
+        await engine.disconnect(ann, ben, channel="talk")
+        assert session_id(ann) != session_id(ben)
+        assert await desk_of(ann) is anns and await desk_of(ben) is bens
+        assert await owners(session_id(ann)) == ["ann"]
+        assert await owners(session_id(ben)) == ["painter"]
+        assert len(place.desktops) == 2
+
+        store = ann.agent.session_store
+        saved, sid = str(store.path), session_id(ann)
+        child = store.fork(
+            str(tmp_path / "sessions" / "child.kohakutr"),
+            at_event_id=max(event["event_id"] for _, event in store.get_all_events()),
+        )
+        forked, forked_id = str(child.path), child.session_id
+        child.close(update_status=False)
+        await engine.shutdown()
+
+        for path, own in ((saved, True), (forked, False)):
+            later = await Terrarium.resume(path, pwd=str(tmp_path))
+            try:
+                (creature,) = later.list_creatures()
+                assert (await desk_of(creature) is anns) is own
+            finally:
+                await later.shutdown()
+        assert len(place.desktops) == 3
+        assert await delete_desks_of([sid]) == 0
+        assert len(await desks_of([forked_id])) == 1
+        left = [id(desktop) for desktop in place.desktops.values()]
+        assert id(anns) not in left and id(bens) in left

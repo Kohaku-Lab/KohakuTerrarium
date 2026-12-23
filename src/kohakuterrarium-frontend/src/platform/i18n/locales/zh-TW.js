@@ -111,9 +111,6 @@ export default {
   "sessions.buildEmbeddings": "建立嵌入向量",
   "sessions.rebuildEmbeddings": "重建嵌入向量",
 
-  "sessionViewer.find.noIndex": "此工作階段還沒有向量索引。建立後即可啟用語意 / 混合搜尋。",
-  "sessionViewer.find.buildEmbeddings": "建立嵌入向量",
-
   "indexBuild.titleBuild": ({ name }) => `建立嵌入向量 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `重建嵌入向量 — ${name}`,
   "indexBuild.embedderLabel": "嵌入器",
@@ -357,6 +354,7 @@ export default {
   "settings.desktop.summonClear": "清除",
   "settings.desktop.summonUnavailable": "無法使用該快速鍵，可能已被其他應用程式佔用。",
   "settings.desktop.trayTitle": "在系統匣中持續執行",
+  "settings.desktop.trayGem": "這裡住著一隻 Gem，所以就算關掉這個開關，KT 也會留在系統匣。",
   "settings.desktop.trayHint":
     "關閉視窗時只會隱藏而不結束，生物會繼續工作。系統匣圖示會顯示等待你處理的項目；請從系統匣選單結束。",
   "settings.desktop.updateTitle": "應用程式更新",
@@ -594,6 +592,10 @@ export default {
   "app.open": "開啟",
   "app.cancel": "取消",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 個背景任務）",
+  "chat.row.serverRestarted": "伺服器重新啟動了，生物會接著做下去。",
+  "chat.unsent": "未傳送",
+  "chat.unsentHint": "KT 在這則訊息被處理之前停止了。請傳送它，或收回它。",
+  "chat.unsentSend": "傳送這則訊息",
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",
   "chat.waitingTrigger": "觸發器",
@@ -612,6 +614,7 @@ export default {
   "chat.selectTab": "請選擇分頁...",
   "chat.sendToChannel": "傳送到 {channel} 頻道...",
   "chat.messagePlaceholder": "輸入訊息...",
+  "chat.creatureGone": "{name} 已不在這個工作階段",
   "chat.closeTab": "關閉 {tab} 分頁",
   "chat.compactContext": "壓縮上下文",
   "chat.clearContext": "清除上下文",
@@ -1009,8 +1012,6 @@ export default {
   "studio.module.hooks.group.subagent": "子代理",
   "studio.module.hooks.group.event": "事件",
   "studio.module.hooks.group.other": "其他",
-  "sessionViewer.trace.turn.loadMore": "載入更多事件",
-  "sessionViewer.detail.title": "事件詳情",
 
   // ── v2 巨型外殼 (macro shell) ──────────────────────────────────
   "shell.rail.openChat": "開啟聊天",
@@ -1117,6 +1118,7 @@ export default {
   "shell.tab.closeLeft": "關閉左側分頁",
   "shell.tab.closeRight": "關閉右側分頁",
   "shell.tab.dashboardLocked": "儀表板分頁無法關閉",
+  "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "觀察",
   "shell.tab.suffix.creature": "生物",
   "shell.tab.suffix.module": "模組",
@@ -1180,8 +1182,12 @@ export default {
   "cluster.settings.disconnectConfirm": "中斷 {node}？該工作節點可使用有效的權杖重新連線。",
   "cluster.settings.disconnected": ({ node }) => `已中斷 ${node}`,
   "cluster.settings.block": "封鎖",
-  "cluster.settings.blockConfirm": ({ node }) => `封鎖 ${node}？在解除封鎖前無法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封鎖 ${node}？在解除封鎖前，這台機器換名字也無法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封鎖 ${node}`,
+  "cluster.settings.isBlocked": "已封鎖",
+  "cluster.settings.unblock": "解除封鎖",
+  "cluster.settings.unblocked": ({ node }) => `已解除封鎖 ${node}`,
   "cluster.settings.spawnClient": "啟動用戶端…",
   "cluster.settings.rotateToken": "輪換配對權杖",
   "cluster.settings.rotateConfirm": "輪換配對權杖？新加入必須使用新權杖；現有連線不會中斷。",

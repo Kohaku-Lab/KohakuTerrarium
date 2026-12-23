@@ -823,6 +823,26 @@ happens when the process ends is in
 
 ---
 
+## Log files (`logs.json`)
+
+Each process of KT that has something to log makes a file in `~/.kohakuterrarium/logs/`.
+Programs that run for a while (servers, workers, sessions in a terminal) delete old ones in
+the background, half a minute after their start and then once a day. Change the number in
+Settings (web: Software; `kt ui`: Log files), with [`kt config logs`](cli.md#kt-config-logs)
+or in `~/.kohakuterrarium/logs.json`:
+
+```json
+{ "keep_days": 30 }
+```
+
+- `keep_days` (default 30): days after the last line of a file. `0` keeps all of them.
+- An empty file goes after one day.
+- The file of a process that still runs stays, and so does everything KT did not name itself
+  (`2026-12-23_101500_pid4242_1a2b3c4d.log`), what is in subfolders, and links. When the
+  `logs` folder itself is a link, nothing is deleted.
+
+---
+
 ## Terrarium config (`terrarium.yaml`)
 
 Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.

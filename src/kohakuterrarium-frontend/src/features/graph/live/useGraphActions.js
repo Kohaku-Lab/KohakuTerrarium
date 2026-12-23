@@ -8,6 +8,7 @@ import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -28,10 +29,6 @@ export function connectionIntent(source, sourceHandle, target) {
   return null
 }
 
-function errorText(err) {
-  return err?.response?.data?.detail || err?.message || String(err)
-}
-
 export function useGraphActions(view) {
   const live = useGraphLiveStore()
   const notify = useNotificationsStore()
@@ -48,7 +45,7 @@ export function useGraphActions(view) {
       await live.refresh()
       return result ?? true
     } catch (err) {
-      notify.push({ level: "error", title: label, body: errorText(err) })
+      notify.push({ level: "error", title: label, body: apiErrorDetail(err) })
       return null
     }
   }

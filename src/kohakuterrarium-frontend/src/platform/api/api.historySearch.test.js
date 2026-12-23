@@ -51,7 +51,7 @@ describe.each(REQUESTS)("%s", (call, body, method, path, former) => {
 
   it("reports a missing session after one request", async () => {
     const sent = serve({ status: 404, data: { detail: "Session not found: s1" } })
-    await expect(sessionAPI[call]("s1", body)).rejects.toThrow("404")
+    await expect(sessionAPI[call]("s1", body)).rejects.toThrow("Session not found: s1")
     expect(sent).toHaveLength(1)
   })
 })

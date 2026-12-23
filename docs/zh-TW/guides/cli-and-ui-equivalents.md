@@ -29,12 +29,13 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt model list/show/default` | 設定 → **自訂模型**（`config llm *` 的別名） | ✅ |
 | `kt config key list/set` | 設定 → 提供者 → 行內金鑰欄位 | ✅ |
 | `kt config key delete` | 設定 → 提供者 → 已儲存金鑰旁的垃圾桶 | ✅ |
-| `kt login codex` | 設定 → 提供者 → Codex 列 → **使用 Codex 登入** | ✅ |
+| `kt login codex` | 設定 → 提供者 → Codex 列 → **登入** | ✅ |
 | `kt login <openai/anthropic/...>` | 設定 → 提供者 → 行內金鑰欄位（這些供應商使用 API 金鑰，沒有 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
 | `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
 | `kt config node show/set` | 設定 → **生物執行** → 生物在哪裡執行 | ✅ |
+| `kt config logs show/set` | 設定 → **軟體** → 記錄檔 | ✅ |
 | `kt config show / path` | 設定 → **儲存** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 儲存 → 列 **編輯** | ✅ |
 
@@ -56,7 +57,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt install <git/local/pypi>` | 資源庫 → **瀏覽**，網址或資料夾用 **從來源安裝** | ✅ |
 | `kt uninstall <name>` | 資源庫 → 已安裝 → **解除安裝** | ✅ |
 | `kt update [target] [--all]` | 資源庫 → 已安裝 → **更新**，或 **全部更新** | ✅ |
-| `kt edit @pkg/...` | 資源庫 → 已安裝 → **編輯檔案** | ✅ |
+| `kt edit @pkg/...` | 資源庫 → 已安裝 → **編輯檔案**；連結安裝的套件用**在 Studio 開啟** | ✅ |
 | `kt extension list` | 資源庫 → **模組** | ✅ |
 | `kt extension info <name>` | 資源庫 → 模組 → 該模組 | ✅ |
 | `kt mcp list --agent <path>` | 設定 → MCP 伺服器 → 列 **編輯** → 使用中的生物 | ✅ |
@@ -86,6 +87,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt client` / `kt lab-client` | 設定 → 站點 → **啟動用戶端…** 寫出精確指令 | ⚠️（你需貼到 worker 主機的終端機） |
 | 中斷 worker | 設定 → 站點 → 列的選單 → **中斷連線** | ✅ |
 | 封鎖 worker | 設定 → 站點 → 列的選單 → **封鎖** | ✅ |
+| 解除封鎖 worker | 設定 → 站點 → 被封鎖 worker 的列 → **解除封鎖** | ✅ |
 | 輪換配對權杖 | 設定 → 站點 → **輪換配對權杖** | ✅ |
 
 ## 部署 / OS 服務

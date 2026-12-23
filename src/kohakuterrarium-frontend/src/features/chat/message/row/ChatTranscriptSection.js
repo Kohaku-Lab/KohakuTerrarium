@@ -1,6 +1,7 @@
 import { cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
+import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import {
   inboundGrouper,
@@ -272,6 +273,7 @@ export default defineComponent({
           absoluteIndex,
           previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
           isFirst: props.messageOffset + start === 0,
+          endsAnswer: endsAnswer(props.messages, end - 1),
           isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
           reply: reply(message),
         })

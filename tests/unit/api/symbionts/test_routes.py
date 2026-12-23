@@ -59,6 +59,10 @@ def test_an_invitation_is_listed_used_once_and_taken_back(folder):
         made = client.post(f"{URL}/invitations").json()
         (open_one,) = client.get(URL).json()["invitations"]
         assert open_one["guest_id"] == made["guest_id"]
+        assert f"kt-link join {made['code']} --at http://testserver\n" in made["text"]
+        named = client.post(f"{URL}/invitations", json={"at": "http://box:9"}).json()
+        assert f"join {named['code']} --at http://box:9\n" in named["text"]
+        client.delete(f"{URL}/{named['guest_id']}")
         assert client.delete(f"{URL}/{made['guest_id']}").status_code == 200
         refused = client.post("/api/link/join", json={"code": made["code"]})
         assert refused.status_code == 403

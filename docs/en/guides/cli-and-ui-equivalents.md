@@ -32,12 +32,13 @@ Legend:
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
 | `kt config key list/set` | Settings → Providers → inline key field | ✅ |
 | `kt config key delete` | Settings → Providers → trashcan next to a saved key | ✅ |
-| `kt login codex` | Settings → Providers → Codex row → **Sign in with Codex** | ✅ |
+| `kt login codex` | Settings → Providers → Codex row → **Log in** | ✅ |
 | `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
 | `kt config mcp list/add/delete` | Settings → **MCP servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP servers → row **Edit** button → modal | ✅ |
 | `kt config spawn show/set` | Settings → **Creature runtime** → Room for spawned creatures | ✅ |
 | `kt config node show/set` | Settings → **Creature runtime** → Where creatures run | ✅ |
+| `kt config logs show/set` | Settings → **Software** → Log files | ✅ |
 | `kt config show / path` | Settings → **Storage** → file table | ✅ |
 | `kt config edit <name>` | Settings → Storage → **Edit** on a file row | ✅ |
 
@@ -59,7 +60,7 @@ Legend:
 | `kt install <git/local/pypi>` | Library → **Browse**, or **Install from source** for a URL or folder | ✅ |
 | `kt uninstall <name>` | Library → Installed → **Uninstall** | ✅ |
 | `kt update [target] [--all]` | Library → Installed → **Update**, or **Update all** | ✅ |
-| `kt edit @pkg/...` | Library → Installed → **Edit files** | ✅ |
+| `kt edit @pkg/...` | Library → Installed → **Edit files**, or **Open in Studio** for a linked package | ✅ |
 | `kt extension list` | Library → **Modules** | ✅ |
 | `kt extension info <name>` | Library → Modules → the module | ✅ |
 | `kt mcp list --agent <path>` | Settings → MCP → row **Edit** modal → "Used by" list | ✅ |
@@ -89,6 +90,7 @@ Legend:
 | `kt client` / `kt lab-client` | Settings → Sites → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
 | Disconnect a worker | Settings → Sites → row menu → **Disconnect** | ✅ |
 | Block a worker | Settings → Sites → row menu → **Block** | ✅ |
+| Unblock a worker | Settings → Sites → the row of the blocked worker → **Unblock** | ✅ |
 | Rotate pairing token | Settings → Sites → **Rotate pairing token** | ✅ |
 
 ## Deployment / OS service

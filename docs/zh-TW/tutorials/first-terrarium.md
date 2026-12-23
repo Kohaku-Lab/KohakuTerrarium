@@ -46,7 +46,7 @@ terrarium:
       system_prompt: |
         You are a concise writer. When you receive a message on
         `tasks`, write a short draft and send it to `review` using
-        send_message. When you receive feedback, revise and resend.
+        send_channel. When you receive feedback, revise and resend.
       channels:
         listen:    [tasks, feedback]
         can_send:  [review]
@@ -56,7 +56,7 @@ terrarium:
       system_prompt: |
         You critique drafts. When you receive a message on `review`,
         reply with one or two concrete improvement suggestions on
-        `feedback` using send_message. If the draft is good, say so.
+        `feedback` using send_channel. If the draft is good, say so.
       channels:
         listen:    [review]
         can_send:  [feedback]
@@ -70,7 +70,7 @@ terrarium:
 這段接線做了什麼：
 
 - `listen` 會在生物上註冊 `ChannelTrigger`：當訊息落到其中一個頻道時，生物就會被喚醒並看見該訊息。
-- `can_send` 列舉出生物的 `send_message` 工具允許寫入哪些頻道。一般生物無法觸及不在這份清單中的頻道；特權生物能在所有頻道上發送。
+- `can_send` 列舉出生物的 `send_channel` 工具允許寫入哪些頻道。一般生物無法觸及不在這份清單中的頻道；特權生物能在所有頻道上發送。
 - 頻道只在 `channels:` 中宣告一次（帶可選的一行描述）。所有頻道都是廣播：每個 listener 都會收到每一次 send。
 
 內嵌的 `system_prompt:` 會附加到繼承而來的基底提示詞後面。這裡這樣做是為了讓教學保持自成一體；實際使用時更建議用
@@ -99,9 +99,9 @@ write a one-paragraph product description for a smart kettle
 ## 步驟 5：用輸出接線讓交接更可靠
 
 頻道很適合處理條件式 / 選擇性 / 廣播型的流量：reviewer 的「approve 還是 revise」決策就是一個真正的分支，應該活在頻道上。但 writer → reviewer 這條邊是**確定性的**：每次 writer 完成一輪時，reviewer 都應該看見它。若依賴 writer 的 LLM 去記得呼叫
-`send_message("review", ...)`，那就是舊有的失敗模式。
+`send_channel("review", ...)`，就是這種團隊最容易出錯的地方。
 
-框架提供了一個直接替代方案：**輸出接線**。在生物設定中宣告這條管線邊，runtime 就會在回合結束時把 `creature_output` 事件直接送進目標的事件佇列，雙方都不需要呼叫 `send_message`。
+框架提供了一個直接替代方案：**輸出接線**。在生物設定中宣告這條管線邊，runtime 就會在回合結束時把 `creature_output` 事件直接送進目標的事件佇列，雙方都不需要呼叫 `send_channel`。
 
 更新 `terrariums/writer-team.yaml`：
 
@@ -141,7 +141,7 @@ terrarium:
 - `review` 頻道本身消失了，這條邊改由接線承載。
 - Reviewer 仍然使用 `feedback`（頻道），因為「approve 還是 revise」是輸出接線無法表達的條件分支。
 
-重新執行後，即使 writer 完全不需要記得呼叫 `send_message`，整個往返流程仍會完成，接線無論如何都會觸發。
+重新執行後，即使 writer 完全不需要記得呼叫 `send_channel`，整個往返流程仍會完成，接線無論如何都會觸發。
 
 ## 步驟 6：為互動式使用加入 root（可選）
 

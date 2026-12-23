@@ -63,6 +63,7 @@ from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
@@ -1158,14 +1159,32 @@ class TestApiIntegration:
             assert client.post(f"{base}/pearls", json=refused).status_code == 400
 
         # The creature reads of both changes with the next message, and only once.
-        for text in ("what now", "and then"):
-            said = client.post(f"{base}/chat", json={"message": text})
+        # The second message points at a line of the plan.
+        place = {"lines": [1, 1], "text": "# Our plan"}
+        points = {"pearl_id": kept["pearl_id"], "title": "Plan", "kind": "doc"}
+        points |= {"version": 2, "place": place}
+        pointing = {
+            "name": "Plan · line 1",
+            "mime": POINTING_MIME,
+            "content": json.dumps(points),
+        }
+        then = [
+            {"type": "text", "text": "and then"},
+            {"type": "file", "file": pointing},
+        ]
+        for text in ({"message": "what now"}, {"content": then}):
+            said = client.post(f"{base}/chat", json=text)
             assert said.status_code == 200, said.text
         read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
         assert "[canvas] The user changed image i_1" in read[-2]
         assert "version 1 -> version 2 (+1 -1 lines)" in read[-2]
         assert "+# Our plan" in read[-2] and "what now" in read[-2]
-        assert "[canvas]" not in read[-1]
+        assert "The user changed" not in read[-1] and "and then" in read[-1]
+        assert f"points at one place in doc {kept['pearl_id']}" in read[-1]
+        assert "lines: 1\\ntext: # Our plan" in read[-1]
+        said = client.get(f"{base}/history").json()["events"]
+        sent = [e for e in said if e.get("type") == "user_message"][-1]["content"]
+        assert pointing.items() <= sent[1]["file"].items()
 
         # Edit the first user message in place and re-run from there.
         # A stopped creature is started by the edit, as by a message.

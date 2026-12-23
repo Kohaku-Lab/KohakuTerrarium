@@ -15,14 +15,16 @@
     </template>
 
     <PearlNotice v-if="older" :version="version" :comparing="comparing" :restorable="canvas.canRestore(active.pearl)" :busy="restoring" @compare="comparing = !comparing" @latest="canvas.select(active.key)" @restore="restore" />
+    <PointingBar v-if="pointing" :kind="pointsAt" @cancel="pointing = false" />
     <p v-if="!active" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400" data-test="canvas-empty">{{ t("pearl.empty") }}. {{ t("pearl.emptyHint") }}</p>
     <div v-else class="flex-1 min-h-0">
-      <PearlViewer v-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" />
+      <PearlViewer v-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
       <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
     </div>
 
-    <footer v-if="active && !room.tight.value && steps.length" :class="FOOT">
-      <button v-for="step in steps" :key="step.id" type="button" class="flex-1 min-w-0 h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-warm-700 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`canvas-${step.id}`" @click="act(step.id)">
+    <div v-if="composer" class="kt-v2-chrome kt-v2-line shrink-0 border-t px-2.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-test="canvas-composer"><ChatComposerBar :composer="composer" :chat="ctx.chat" :tab-key="ctx.chat.activeTab" @pick-file="ctx.openSide('files', { pick: true })" /></div>
+    <footer v-else-if="active && !room.tight.value && steps.length" :class="FOOT">
+      <button v-for="step in steps" :key="step.id" type="button" class="flex-1 min-w-0 h-[52px] rounded-xl flex flex-col items-center justify-center gap-0.5 active:bg-warm-200/60 dark:active:bg-warm-800" :class="step.id === 'point' ? 'text-iolite dark:text-iolite-light font-semibold' : 'text-warm-700 dark:text-warm-300'" :data-test="`canvas-${step.id}`" @click="act(step.id)">
         <span :class="step.icon" class="text-lg shrink-0" /><span class="max-w-full truncate px-1 text-[12.5px] leading-4">{{ step.label }}</span>
       </button>
     </footer>
@@ -32,13 +34,16 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
+import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ArtifactViewer from "@/features/session/side/canvas/ArtifactViewer.vue"
 import CanvasLists from "@/features/session/side/canvas/CanvasLists.vue"
 import PearlNotice from "@/features/session/side/canvas/PearlNotice.vue"
+import PointingBar from "@/features/session/side/canvas/PointingBar.vue"
 import PearlViewer from "@/features/session/side/canvas/PearlViewer.vue"
 import { useCanvasView } from "@/features/session/side/canvas/useCanvasView"
 import { ACTION, FOOT } from "@/features/session/touch/files/look"
@@ -49,18 +54,33 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The canvas on a page of its own: the open pearl on the whole screen, its
  * name leading to the others, and its lists as sheets. Lying flat, a phone
- * has no footer; what it holds is under More then.
+ * has no footer; what it holds is under More then. Once the user pointed at a
+ * place, the composer is here, and sending leads back to the conversation.
  */
 defineEmits(["back"])
 
+const ctx = useSessionV2()
 const { t } = useI18n()
 const v2t = useV2T()
 const room = useSessionRoom()
-const { canvas, viewer, menu, source, comparing, restoring, active, version, older, hasSource, sourceLabel, actions, lists, listEvents, toggle, run, restore } = useCanvasView()
+const { canvas, viewer, menu, source, comparing, restoring, active, version, older, canPoint, pointing, pointsAt, pointed, hasSource, sourceLabel, actions, lists, listEvents, toggle, run, restore } = useCanvasView()
 
-const steps = computed(() => [version.value && { id: "versions", icon: "i-carbon-time", label: t("pearl.versions") }, hasSource.value && { id: "source", icon: source.value ? "i-carbon-view" : "i-carbon-code", label: sourceLabel.value }].filter(Boolean))
+const steps = computed(() => [version.value && { id: "versions", icon: "i-carbon-time", label: t("pearl.versions") }, hasSource.value && { id: "source", icon: source.value ? "i-carbon-view" : "i-carbon-code", label: sourceLabel.value }, canPoint.value && { id: "point", icon: "i-carbon-touch-1", label: t("pearl.point.short") }].filter(Boolean))
 const more = computed(() => (room.tight.value ? [...steps.value, ...actions.value] : actions.value))
 const sheetTitle = computed(() => ({ entries: v2t("side.canvas.title"), versions: t("pearl.versions") })[menu.value] || active.value?.name || "")
+
+const composerEl = ref(null)
+const shared = computed(() => {
+  const own = ctx.column.actions.value?.composer
+  if (!own) return null
+  async function send() {
+    await own.send()
+    if (!own.attachments.value.length) ctx.setTab("chat")
+  }
+  return { ...own, composerEl, send }
+})
+// The composer of the conversation, while its draft points at the open pearl.
+const composer = computed(() => (shared.value?.attachments.value.some((one) => one.kind === "pointing" && one.pearlKey === active.value?.key) ? shared.value : null))
 
 function act(id) {
   if (id === "versions") menu.value = "versions"
