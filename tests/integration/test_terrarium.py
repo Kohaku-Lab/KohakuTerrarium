@@ -50,6 +50,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.occupancy.gate import try_fast
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.terrarium.drive.store.migration import _migrate_same_file_drives
 from kohakuterrarium.terrarium.drive.wire import pack_drive_record
 from kohakuterrarium.session.resume.target import resolve_resume_path
@@ -1123,6 +1124,28 @@ class TestTerrariumIntegration:
                 **stamp,
             )
 
+        # Each side keeps the pearls of the creatures it holds.
+        for name in ("alice", "carol"):
+            artifact = f"canvas_images/{name}/a.png"
+            store.write_artifact(artifact, name.encode())
+            pearl = new_version(
+                f"i_{name}",
+                "image",
+                f"{name}.png",
+                artifact,
+                media_type="image/png",
+            )
+            store.append_event(name, "pearl_version", pearl, **stamp)
+
+        async def assert_pearl_kept(name):
+            (pearl,) = (await service.list_pearls(name))["pearls"]
+            assert pearl["pearl_id"] == f"i_{name}"
+            (version,) = pearl["versions"]
+            found = await service.read_pearl_content(
+                name, pearl_id=pearl["pearl_id"], version_id=version["version_id"]
+            )
+            assert found["content"] == name.encode()
+
         def assert_canonical_replay(current_store, name, after=False):
             raw = current_store.get_events(name)
             starts = [
@@ -1157,6 +1180,8 @@ class TestTerrariumIntegration:
         alice_info = await service.get_creature_info("alice")
         carol_info = await service.get_creature_info("carol")
         assert alice_info.graph_id != carol_info.graph_id
+        await assert_pearl_kept("alice")
+        await assert_pearl_kept("carol")
         # Each surviving component got its OWN environment object: one
         # keeps the original graph_id + env, the other is fresh.
         env_alice = engine._environments[alice_info.graph_id]
@@ -1226,6 +1251,7 @@ class TestTerrariumIntegration:
         assert merged_store.meta["format_version"] == FORMAT_VERSION
         for name in ("alice", "carol"):
             assert_canonical_replay(merged_store, name, after=True)
+            await assert_pearl_kept(name)
 
         # --- AUTO-SPLIT via disconnect (the other split trigger) -------
         # The merged graph has exactly one channel (``reunite``) joining

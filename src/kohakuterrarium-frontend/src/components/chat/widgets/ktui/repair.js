@@ -119,7 +119,7 @@ function fixOne(spec, path, message) {
     node[prop] = placeholder(message, false)
     return true
   }
-  if (!kind || !kind.required) {
+  if (!kind || (!kind.required && prop in node)) {
     delete node[prop]
     return true
   }

@@ -1,6 +1,6 @@
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div ref="rootEl" class="md-content" @click="onClick" v-html="rendered" />
+  <div ref="rootEl" class="md-content" @click="onClick" @keydown.enter="onEnter" v-html="rendered" />
 </template>
 
 <script setup>
@@ -8,10 +8,13 @@ import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 import MarkdownIt from "markdown-it"
 import markdownItKatex from "@vscode/markdown-it-katex"
 import markdownItCjkFriendly from "markdown-it-cjk-friendly"
-import hljs from "highlight.js"
 
+import { useChatLabels } from "./chatLabels.js"
+import { copyText } from "./clipboard.js"
+import { codeLanguages, highlightCode } from "./codeHighlight.js"
 import { useCodePin } from "./codePin.js"
 import { applyExternalLinkRule, resolvePlatformLink, shouldOpenThroughHost } from "./externalLinks.js"
+import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
@@ -31,6 +34,8 @@ const props = defineProps({
 
 const rootEl = ref(null)
 const pinHandler = props.canPin ? useCodePin() : null
+const openFile = useFileLinks()
+const label = useChatLabels()
 
 // A host that owns a backend URL installs a platform link opener (see
 // ``platformLink.js``); a Markdown link click is then handed to it instead of
@@ -54,7 +59,9 @@ function syncMedia() {
 function codeBlockHtml(lang, fenceHtml) {
   const displayLang = md.utils.escapeHtml(lang || "text")
   const styledFenceHtml = fenceHtml.replace("<pre>", '<pre class="hljs">')
-  return `<div class="code-block">` + `<div class="code-header">` + `<span class="code-lang">${displayLang}</span>` + (pinHandler ? `<button class="code-pin-btn" title="Open in canvas">Open in canvas</button>` : "") + `<button class="code-copy-btn" title="Copy">Copy</button>` + `</div>` + styledFenceHtml + `</div>`
+  const copy = md.utils.escapeHtml(label("chat.copy"))
+  const pin = md.utils.escapeHtml(label("chat.openInCanvas"))
+  return `<div class="code-block">` + `<div class="code-header">` + `<span class="code-lang">${displayLang}</span>` + (pinHandler ? `<button class="code-pin-btn" title="${pin}">${pin}</button>` : "") + `<button class="code-copy-btn" title="${copy}">${copy}</button>` + `</div>` + styledFenceHtml + `</div>`
 }
 
 const md = new MarkdownIt({
@@ -63,18 +70,11 @@ const md = new MarkdownIt({
   typographer: false,
   breaks: props.breaks,
   highlight(str, lang) {
-    const langClass = lang && hljs.getLanguage(lang) ? lang : ""
-    let highlighted
-    if (langClass) {
-      try {
-        highlighted = hljs.highlight(str, { language: lang }).value
-      } catch {
-        highlighted = md.utils.escapeHtml(str)
-      }
-    } else {
-      highlighted = md.utils.escapeHtml(str)
+    try {
+      return highlightCode(str, lang) ?? md.utils.escapeHtml(str)
+    } catch {
+      return md.utils.escapeHtml(str)
     }
-    return highlighted
   },
 })
 
@@ -178,8 +178,20 @@ if (typeof katexPlugin === "function") {
 
 // Model-authored links must not navigate the shell away from the app.
 applyExternalLinkRule(md, props.origin)
+if (openFile) applyFileLinkRule(md)
+
+function onEnter(e) {
+  const file = openFile && fileLinkTarget(e.target)
+  if (file) openFile(file)
+}
 
 function onClick(e) {
+  const file = openFile && fileLinkTarget(e.target)
+  if (file) {
+    e.preventDefault()
+    openFile(file)
+    return
+  }
   const pin = e.target.closest(".code-pin-btn")
   if (pin && pinHandler) {
     const block = pin.closest(".code-block")
@@ -191,15 +203,19 @@ function onClick(e) {
   const btn = e.target.closest(".code-copy-btn")
   if (btn) {
     const code = btn.closest(".code-block")?.querySelector("pre code")
-    navigator.clipboard.writeText(code?.textContent || "").then(() => {
+    const flash = (label, done) => {
       const orig = btn.textContent
-      btn.textContent = "Copied!"
-      btn.classList.add("copied")
+      btn.textContent = label
+      if (done) btn.classList.add("copied")
       setTimeout(() => {
         btn.textContent = orig
         btn.classList.remove("copied")
       }, 1500)
-    })
+    }
+    copyText(code?.textContent || "").then(
+      () => flash(label("chat.copyDone"), true),
+      () => flash("✕", false),
+    )
     return
   }
   // Shared Markdown link guard. When the host installed a platform opener, a
@@ -381,6 +397,12 @@ watch(
   () => props.content,
   (content) => scheduleRender(content),
 )
+
+// Code blocks get the colors of a language that has just loaded, and new labels.
+watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas")], () => {
+  incremental.reset()
+  doRender(props.content)
+})
 
 onBeforeUnmount(() => {
   if (pendingTimer !== null) {
@@ -584,6 +606,16 @@ html.dark .md-content > pre.hljs {
   color: #5a4fcf;
   text-decoration: none;
 }
+.md-content .kt-file-link {
+  cursor: pointer;
+}
+
+.md-content .kt-file-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .md-content a:hover {
   text-decoration: underline;
 }

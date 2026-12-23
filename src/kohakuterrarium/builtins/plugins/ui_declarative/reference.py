@@ -39,6 +39,7 @@ _SYNTAX = """#### Writing a block
 - Attributes: `name="text"` (may contain `{expr}`), `name={expr}` (a number, `[list]`, `{key: value}` object, or an expression over state), or a bare `name` for true.
 - Text between tags is content: `<text>Markdown with {expr}</text>`, `<stat label="Each">{fmt(each, 2)}</stat>`, `<button send="…">Label</button>`. `code`, `diagram`, `math`, `copy` and `html` take raw text. Write `{{` for a literal brace.
 - List components take their entries as attributes, never as child tags: `items={[…]}` (`steps`, `timeline`, `tree`, `gallery`, `compare`, `list`), `fields={[…]}` (`kv`), `columns={[…]}` and `rows={[…]}` (`table`), `options={[…]}` (`select`, `radio`, `quiz`).
+- `src` is a file path in your working directory: a picture for `image` and `gallery`; CSV, TSV or JSON for `table` and `chart`, in place of `rows` or `series`.
 - Several top-level components stack vertically."""
 
 _EXPRESSIONS = """#### Expressions
@@ -71,6 +72,8 @@ _ITEM_HINTS = {
     "trend": "[numbers] (a sparkline)",
 }
 _NODE_ITEM_HINTS = {
+    ("chart", "x"): "label column",
+    ("chart", "y"): "[value columns]",
     ("steps", "items"): "[strings or {title, detail, status: done|current|todo}]",
     ("timeline", "items"): "[strings or {title, date, detail, tone}]",
     ("tree", "items"): "[strings or {label, children, badge, open}]",
@@ -89,6 +92,8 @@ def _prop_text(component: str, name: str, prop: Prop) -> str | None:
         shown = "|".join(prop.choices)
     elif prop.kind in ("int", "num") and prop.low is not None:
         shown = f"{prop.low:g}-{prop.high:g}" if prop.high is not None else "num"
+    elif (component, name) in _NODE_ITEM_HINTS:
+        shown = _NODE_ITEM_HINTS[component, name]
     else:
         shown = {
             "text": "text",
@@ -99,11 +104,10 @@ def _prop_text(component: str, name: str, prop: Prop) -> str | None:
             "int": "int",
             "var": "state key",
             "name": "name",
-            "src": "data:image/… or /path",
+            "src": "image file path or data:image/…",
+            "file": "data file path",
             "url": "https://…",
-            "list": _NODE_ITEM_HINTS.get(
-                (component, name), _ITEM_HINTS.get(name, "[…]")
-            ),
+            "list": _ITEM_HINTS.get(name, "[…]"),
             "map": "{…}",
             "setmap": "{key: expr}",
         }.get(prop.kind, prop.kind)
@@ -134,18 +138,20 @@ ON_DEMAND = (
 )
 
 EXAMPLES = {
+    "table": '<table columns={["item", {key: "price", format: "currency"}]} rows={[["Tea", 3.5], ["Cake", 6]]} sortable/>\n<table src="data/results.csv" sortable filter/>',
+    "chart": '<chart kind="line" labels={["Jan", "Feb"]} series={[{name: "Sales", data: [3, 5]}]}/>\n<chart kind="bar" src="data/results.csv" x="month" y={["sales", "returns"]}/>',
     "section": '<section title="Details">\n  <text>Background the reader may skip.</text>\n</section>',
     "accordion": '<accordion title="Why it works"><text>Each step halves the range.</text></accordion>',
     "quote": '<quote cite="PEP 20">Readability counts.</quote>',
     "timeline": '<timeline items={[{title: "v1.0", date: "2024-03", detail: "First release"}, {title: "v2.0", date: "2025-01", tone: "success"}]}/>',
     "progress": '<progress label="Migrated" value={34} max={50}/>\n<progress label="Coverage" value={0.82} max={1} style="ring" tone="success"/>',
     "tree": '<tree items={[{label: "src", open: true, children: ["main.py", {label: "utils", children: ["io.py"]}]}, "README.md"]}/>',
-    "image": '<image src="/workspace/plot.png" alt="Loss curve" width={480}/>',
+    "image": '<image src="out/plot.png" alt="Loss curve" width={480}/>',
     "html": '<html title="Badge" height={120}>\n<style>.b{font:600 20px system-ui;padding:12px;border-radius:12px;background:linear-gradient(90deg,#8ec5fc,#e0c3fc)}</style>\n<div class="b">Level 3 unlocked</div>\n</html>',
     "math": "<math display>\\int_0^1 x^2\\,dx = \\tfrac{1}{3}</math>",
     "link": '<link href="https://docs.python.org/3/library/asyncio.html">asyncio docs</link>',
     "icon": '<stack direction="row" gap="sm"><icon name="check"/><text>Tests pass</text></stack>',
-    "gallery": '<gallery columns={3} items={[{src: "/shots/login.png", caption: "Login"}, "/shots/home.png"]}/>',
+    "gallery": '<gallery columns={3} items={[{src: "shots/login.png", caption: "Login"}, "shots/home.png"]}/>',
     "compare": '<compare items={[{title: "SQLite", pros: ["No server"], cons: ["One writer"], verdict: "Good for one app"}, {title: "Postgres", pros: ["Concurrent writes"], cons: ["A server to run"]}]}/>',
     "copy": '<copy label="Install">pip install kohakuterrarium</copy>',
     "timer": '<timer mode="countdown" seconds={300} label="Break"/>',

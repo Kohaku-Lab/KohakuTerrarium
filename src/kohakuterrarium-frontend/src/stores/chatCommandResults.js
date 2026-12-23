@@ -1,3 +1,14 @@
+/**
+ * Whether a slash line runs over the command endpoint instead of the chat.
+ * `target` is what `prepareSlashSend` found; /goal needs no inventory.
+ */
+export function runsAsCommand(parsed, target) {
+  if (!parsed) return false
+  if (parsed.command === "btw") return true
+  if (!target) return parsed.command === "goal"
+  return target.type === "command" && target.name.toLowerCase() === parsed.command
+}
+
 function _selectionEntries(selection) {
   if (selection == null) return null
   if (selection instanceof Map) return [...selection.entries()]

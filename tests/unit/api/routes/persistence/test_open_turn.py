@@ -19,7 +19,7 @@ from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
-from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -224,7 +224,7 @@ async def test_timed_out_worker_leaves_live_turn_unknown():
 
     async def local_roster():
         idle = {"state": "idle", "started_at": None, "ended_at": None}
-        return (SimpleNamespace(graph_id="one", turn=idle),)
+        return (SimpleNamespace(graph_id="one", name="one", turn=idle),)
 
     local = SimpleNamespace(list_creatures=local_roster)
     second = {**row, "runtime_id": "two"}
@@ -235,3 +235,48 @@ async def test_timed_out_worker_leaves_live_turn_unknown():
     assert row["turn"]["state"] == "idle"
     assert row["turn"]["now"]
     assert row["last_active"] == "saved"
+
+
+@pytest.mark.asyncio
+async def test_a_row_names_who_waits_while_another_creature_works(engine, tmp_path):
+    asks = await engine.add_creature(_creature("asks"), session=False)
+    works = await engine.add_creature(
+        _creature("works"), graph=asks.graph_id, session=False
+    )
+    for creature in (asks, works):
+        await creature.agent.output_router.emit(OutputEvent(type="processing_start"))
+    args = [{"name": "command", "value": "\nrm -rf build\necho done"}]
+    question = OutputEvent(
+        type="confirm",
+        id="question",
+        interactive=True,
+        payload={"prompt": "Allow?", "tool": "bash", "subagent": "", "args": args},
+    )
+    waits = asyncio.create_task(asks.agent.output_router.emit_and_wait(question))
+    await asyncio.sleep(0)
+    jobs = works.agent.executor.job_store
+    jobs.register(JobStatus("old", JobType.TOOL, "grep", JobState.DONE))
+    jobs.register(JobStatus("now", JobType.TOOL, "bash", JobState.RUNNING))
+
+    try:
+        service = LocalTerrariumService(engine)
+        (row,) = await list_open_sessions(tmp_path, service, None)
+        assert row["waiting"] == ["asks"]
+        asked = {"id": "question", "tool": "bash", "subagent": "", "count": 1}
+        assert row["asks"] == [{"creature": "asks", **asked, "text": "rm -rf build"}]
+        turn = row["turn"]
+        assert "ask" not in turn
+        assert (turn["state"], turn["creature"], turn["job"]) == (
+            "running",
+            "works",
+            "bash",
+        )
+
+        asks.agent.output_router.submit_reply(UIReply("question", "deny", {}))
+        assert (await waits).action_id == "deny"
+        jobs.update_status("now", JobState.DONE)
+        (row,) = await list_open_sessions(tmp_path, service, None)
+        assert (row["waiting"], row["asks"]) == ([], [])
+        assert row["turn"]["job"] is None
+    finally:
+        close_session_index()

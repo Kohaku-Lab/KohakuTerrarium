@@ -1,11 +1,11 @@
 <template>
   <header class="kt-v2-chrome shrink-0 h-11 flex items-end gap-3 px-3">
     <div class="self-center flex items-center gap-2 min-w-0 max-w-56">
-      <span class="w-2 h-2 rounded-full shrink-0" :class="running ? 'bg-aquamarine' : 'bg-warm-400'" />
+      <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="state" /></span>
       <InlineName class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
     </div>
     <TabSwitcher />
-    <span class="flex-1" />
+    <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
     <button class="self-center w-7 h-7 flex items-center justify-center rounded-md text-warm-500 hover:text-coral hover:bg-coral/10" :title="t('stop')" data-test="v2-stop" @click="$emit('stop')"><span class="i-carbon-stop-filled-alt" /></button>
   </header>
 </template>
@@ -13,19 +13,22 @@
 <script setup>
 import { computed } from "vue"
 
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import TabSwitcher from "@/components/session-v2/bar/TabSwitcher.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { creatureState, isSessionBusy } from "@/components/session-v2/model/sessionModel"
+import StatusItems from "@/ext/StatusItems.vue"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 
-/** The desktop session bar (chrome): status and name, the session tabs fused into the page below, stop. */
+/** The desktop session bar (chrome): status and name, the session tabs fused into the page below, the status items of extensions, stop. */
 defineEmits(["stop"])
 
 const ctx = useSessionV2()
 const sessionTitle = useSessionTitle({ target: () => ctx.instanceId.value })
 const t = useV2T()
-const running = computed(() => ctx.instance.value?.status === "running")
+const state = computed(() => creatureState(ctx.instance.value?.status === "running" ? "running" : "stopped", isSessionBusy(ctx.chat)))
 const name = computed(() => {
   const inst = ctx.instance.value
   return sessionTitle.label.value || inst?.config_name || inst?.creatures?.[0]?.name || ctx.instanceId.value

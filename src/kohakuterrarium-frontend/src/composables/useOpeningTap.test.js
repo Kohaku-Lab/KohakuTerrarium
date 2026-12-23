@@ -1,0 +1,51 @@
+import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
+import TouchPage from "@/components/shell/touch/TouchPage.vue"
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+})
+afterEach(() => vi.useRealTimers())
+
+const tap = () => window.dispatchEvent(new Event("pointerup"))
+const open = (view) => {
+  const pressed = vi.fn()
+  const wrapper = mount(view, {
+    slots: { default: "<button data-test='inner' onclick='void 0'>x</button>" },
+    global: { stubs: { teleport: true } },
+  })
+  wrapper.find("[data-test='inner']").element.addEventListener("click", pressed)
+  return { wrapper, pressed, press: () => wrapper.find("[data-test='inner']").trigger("click") }
+}
+
+for (const [name, view] of Object.entries({ AppSheet, TouchPage })) {
+  it(`${name} takes no click from the second half of the tap that opened it`, async () => {
+    tap()
+    const { pressed, press } = open(view)
+    vi.advanceTimersByTime(200)
+    await press()
+    expect(pressed).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(400)
+    await press()
+    expect(pressed).toHaveBeenCalledOnce()
+  })
+}
+
+it("does not close by the tap that opened it", async () => {
+  tap()
+  const { wrapper } = open(AppSheet)
+  await wrapper.find("[data-test='sheet-backdrop']").trigger("click")
+  expect(wrapper.emitted("close")).toBeUndefined()
+})
+
+it("takes clicks at once when no tap opened it", async () => {
+  tap()
+  vi.advanceTimersByTime(1000)
+  const { pressed, press } = open(AppSheet)
+  await press()
+  expect(pressed).toHaveBeenCalledOnce()
+})

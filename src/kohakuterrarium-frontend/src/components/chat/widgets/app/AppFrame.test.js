@@ -47,6 +47,22 @@ describe("AppFrame", () => {
     expect(srcdoc.endsWith("<h1>Hi</h1>")).toBe(true)
   })
 
+  it("leaves the toolbar to its parent, and loads from the hosts it is given without an agent", async () => {
+    const w = mount(AppFrame, {
+      props: {
+        widget: widget({}),
+        html: "<h1>Old</h1>",
+        allowedHosts: ["esm.sh"],
+        bar: false,
+        bridge: true,
+      },
+    })
+    await flushPromises()
+    expect(w.find('[data-test="app-frame-bar"]').exists()).toBe(false)
+    const srcdoc = w.find('[data-test="app-frame-iframe"]').attributes("srcdoc")
+    expect(srcdoc).toContain("https://esm.sh")
+  })
+
   it("loads a stored document through the API client", async () => {
     api.get.mockResolvedValue({ data: "<p>stored</p>" })
     const w = mount(AppFrame, {

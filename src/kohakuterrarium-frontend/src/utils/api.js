@@ -54,9 +54,10 @@ import {
   mcpProbeTimeout,
   nodeProxiedTimeout,
 } from "@/utils/apiDeadlines"
+import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 function encodeTarget(target) {
   return encodeURIComponent(target)
@@ -214,37 +215,34 @@ function _authRequiredKind(error) {
 /** Mark a retried request so a second 401 doesn't infinite-loop. */
 const RETRY_FLAG = "__kt_auth_retry"
 
-api.interceptors.response.use(
-  (resp) => resp,
-  async (error) => {
-    const kind = _authRequiredKind(error)
-    if (!kind) return Promise.reject(error)
-    const config = error.config || {}
-    if (config[RETRY_FLAG]) return Promise.reject(error)
-    let auth
+api.interceptors.response.use(noteSaved, async (error) => {
+  const kind = _authRequiredKind(error)
+  if (!kind) return Promise.reject(error)
+  const config = error.config || {}
+  if (config[RETRY_FLAG]) return Promise.reject(error)
+  let auth
+  try {
+    auth = useAuthStore()
+  } catch (_err) {
+    return Promise.reject(error)
+  }
+  config[RETRY_FLAG] = true
+  if (kind === "admin") {
     try {
-      auth = useAuthStore()
-    } catch (_err) {
-      return Promise.reject(error)
-    }
-    config[RETRY_FLAG] = true
-    if (kind === "admin") {
-      try {
-        await auth.requestAdminToken()
-      } catch (_err) {
-        return Promise.reject(error)
-      }
-      return api.request(config)
-    }
-    // kind === "user"
-    try {
-      await auth.requestLogin()
+      await auth.requestAdminToken()
     } catch (_err) {
       return Promise.reject(error)
     }
     return api.request(config)
-  },
-)
+  }
+  // kind === "user"
+  try {
+    await auth.requestLogin()
+  } catch (_err) {
+    return Promise.reject(error)
+  }
+  return api.request(config)
+})
 
 /**
  * @typedef {{ name: string, path: string, description: string }} ConfigItem
@@ -559,6 +557,27 @@ export const terrariumAPI = {
         command,
         args,
       },
+    )
+    return data
+  },
+
+  /** Files that differ from the last commit where the creature works; `root` picks another repository. */
+  async getChanges(sid, cid, { root = "" } = {}) {
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/changes`,
+      { params: root ? { root } : {} },
+    )
+    return data
+  },
+
+  /** One changed file's hunks; `path` is relative to the repository `root`. */
+  async getDiff(sid, cid, { path, oldPath = "", root = "", context = 3 }) {
+    const params = { path, context }
+    if (oldPath) params.old_path = oldPath
+    if (root) params.root = root
+    const { data } = await api.get(
+      `/sessions/${encodeTarget(sid)}/creatures/${encodeTarget(cid)}/diff`,
+      { params },
     )
     return data
   },
@@ -1062,13 +1081,9 @@ export const sessionAPI = {
     if (opts.model) params.set("model", opts.model)
     if (opts.dimensions) params.set("dimensions", String(opts.dimensions))
     if (opts.force) params.set("force", "true")
-    // Route via wsUrl so the active host's authority + token gets
-    // applied (was hardcoded to window.location.host before the
-    // host-picker work).
-    const url = wsUrl(
+    const ws = openSocket(
       `/ws/sessions/${encodeURIComponent(sessionName)}/memory/build?${params.toString()}`,
     )
-    const ws = new WebSocket(url)
     ws.onmessage = (e) => {
       try {
         opts.onFrame(JSON.parse(e.data))

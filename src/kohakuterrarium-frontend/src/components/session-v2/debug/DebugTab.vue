@@ -1,8 +1,8 @@
 <template>
   <div v-if="isCompact" class="kt-v2-canvas h-full flex flex-col min-h-0" data-test="v2-debug-tab">
-    <PhonePage v-if="selectedRow && view !== 'prompt'" :title="selectedRow.kind" :back-label="t('phone.back')" :scroll="false" test-id="v2-debug-detail" @back="selectedKey = null">
+    <TouchPage v-if="selectedRow && view !== 'prompt'" :title="selectedRow.kind" :scroll="false" test-id="v2-debug-detail" @back="selectedKey = null">
       <EventDetail :row="selectedRow" class="flex-1 min-h-0" />
-    </PhonePage>
+    </TouchPage>
     <template v-else>
       <div class="kt-v2-line shrink-0 flex flex-col gap-2 px-3 py-2 border-b">
         <nav class="flex gap-1 overflow-x-auto scrollbar-none" role="tablist">
@@ -83,7 +83,7 @@ import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { focusedCreature } from "@/components/session-v2/model/widgets/widgetData"
-import PhonePage from "@/components/session-v2/phone/PhonePage.vue"
+import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useLogStream } from "@/composables/useLogStream"
 import { terrariumAPI } from "@/utils/api"
@@ -108,7 +108,7 @@ const chat = ctx.chat
 const { isCompact } = useDensity()
 const logs = useLogStream({ autoConnect: false })
 
-const view = ref("events")
+const view = ctx.debugView
 const query = ref("")
 const kind = ref("")
 const selectedKey = ref(null)
@@ -138,11 +138,17 @@ const selectedRow = computed(() => (selectedKey.value ? sourceRows.value.find((r
 
 function setView(id) {
   view.value = id
-  kind.value = ""
-  selectedKey.value = null
-  paused.value = false
-  frozen.value = null
 }
+watch(
+  view,
+  () => {
+    kind.value = ""
+    selectedKey.value = null
+    paused.value = false
+    frozen.value = null
+  },
+  { flush: "sync" },
+)
 
 function togglePause() {
   paused.value = !paused.value

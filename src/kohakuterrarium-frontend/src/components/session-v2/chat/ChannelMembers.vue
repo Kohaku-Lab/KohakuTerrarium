@@ -14,7 +14,7 @@
         <button v-for="m in group.items" :key="m.name" class="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-left hover:bg-warm-100 dark:hover:bg-warm-800" :class="group.id === 'stopped' ? 'opacity-55' : ''" :title="t('members.openChat', { name: m.name })" :data-test="`member-${m.name}`" @click="chat.openTab(m.key)">
           <span class="relative w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-semibold uppercase" :class="m.privileged ? 'bg-iolite/15 text-iolite dark:text-iolite-light' : 'bg-warm-200 dark:bg-warm-700 text-warm-700 dark:text-warm-200'">
             {{ m.name.slice(0, 1) }}
-            <span class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full flex items-center justify-center"><span v-if="chat.processingByTab[m.key]" class="i-carbon-circle-dash animate-spin text-[10px] text-aquamarine" /><StatusDot v-else :status="m.status" /></span>
+            <span class="kt-v2-panel absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full flex items-center justify-center"><CreatureMark :state="creatureState(m.status, isCreatureBusy(chat, m.key))" class="text-[10px]" /></span>
           </span>
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-1 text-[13px] text-warm-800 dark:text-warm-100 truncate">
@@ -32,9 +32,9 @@
 <script setup>
 import { computed } from "vue"
 
-import StatusDot from "@/components/common/StatusDot.vue"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { channelMembers } from "@/components/session-v2/model/sessionModel"
+import { channelMembers, creatureState, isCreatureBusy } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 
 /**

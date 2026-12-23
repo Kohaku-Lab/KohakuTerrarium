@@ -518,6 +518,22 @@ class TestCompactMcpToolListing:
         assert "mcp_call(" in prompt
         assert "mcp_list(" not in prompt
 
+    def test_compact_mentions_resources_only_when_a_server_has_them(self):
+        def prompt_for(has_resources, tools):
+            a = _agent_with_mcp(registry=_Registry(tools))
+            server = {**self._server([]), "has_resources": has_resources}
+            a._mcp_manager = _FakeManager(server_list=[self._server([]), server])
+            inject_mcp_tools_into_prompt(a)
+            return a.prompts[-1]
+
+        both = ["mcp_list_resources", "mcp_read_resource"]
+        with_resources = prompt_for(True, both)
+        assert "mcp_list_resources(server=" in with_resources
+        assert "mcp_read_resource(server=" in with_resources
+        assert all(len(line) < MAX_LINE_CHARS for line in with_resources.splitlines())
+        assert "resource" not in prompt_for(False, both)
+        assert "resource" not in prompt_for(True, ["mcp_list", "mcp_call"])
+
     def test_listing_mode_is_independent_of_tool_doc_mode(self):
         tool = {
             "name": "read",

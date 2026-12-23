@@ -102,6 +102,24 @@ def _with_live(
     return _call(op, index, *args, live=projects.live_locations(rows), **kwargs)
 
 
+async def project_rows(
+    service: TerrariumService,
+    session_dir: Path,
+    user_id: int | None,
+    *,
+    include_hidden: bool,
+) -> Any:
+    """The user's projects with session counts, plus the unassigned tally."""
+    return await run_in_persistence_executor(
+        _with_live,
+        service,
+        session_dir,
+        projects.list_projects,
+        user_id=user_id,
+        include_hidden=include_hidden,
+    )
+
+
 @router.get("")
 async def list_projects(
     include_hidden: bool = False,
@@ -110,13 +128,8 @@ async def list_projects(
     user: User | None = Depends(get_optional_user),
 ):
     """Every project with session counts, plus the unassigned tally."""
-    return await run_in_persistence_executor(
-        _with_live,
-        service,
-        session_dir,
-        projects.list_projects,
-        user_id=_user_id(user),
-        include_hidden=include_hidden,
+    return await project_rows(
+        service, session_dir, _user_id(user), include_hidden=include_hidden
     )
 
 

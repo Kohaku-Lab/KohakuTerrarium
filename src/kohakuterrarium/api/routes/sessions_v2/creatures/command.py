@@ -3,31 +3,15 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.routes.sessions_v2.creatures.chat import require_chat_workspace
-from starlette.requests import HTTPConnection
-
-from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
-from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.api.schemas import SlashCommand
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 
 router = APIRouter()
-
-
-def _command_authority(
-    connection: HTTPConnection,
-    user: User | None,
-) -> tuple[str, bool]:
-    """Derive command authority from authenticated request context."""
-    config = get_auth_config(connection)
-    if not config.multi_user_enabled:
-        return "user:local", True
-    if user is None:
-        return "user:anonymous", False
-    return f"user:{user.id}", user.role == "admin"
 
 
 @router.get("/{session_id}/creatures/{creature_id}/command-inventory")
@@ -50,13 +34,11 @@ async def execute_creature_command(
     session_id: str,
     creature_id: str,
     body: SlashCommand,
-    connection: HTTPConnection,
     service: TerrariumService = Depends(get_service),
-    user: User | None = Depends(get_optional_user),
+    authority: CommandAuthority = Depends(get_command_authority),
 ) -> dict:
     """Execute a user command against a creature."""
     resolved = await resolve_creature_id(service, creature_id, session_id)
-    principal, is_operator = _command_authority(connection, user)
     try:
         tokens = body.command.strip().lstrip("/").lower().split(maxsplit=1)
         if tokens and tokens[0] in {"edit", "regen", "regenerate", "retry"}:
@@ -65,8 +47,8 @@ async def execute_creature_command(
             resolved,
             body.command,
             body.args,
-            principal=principal,
-            is_operator=is_operator,
+            principal=authority.principal,
+            is_operator=authority.is_operator,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Creature not found") from exc

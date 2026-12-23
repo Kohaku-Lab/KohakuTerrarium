@@ -1,7 +1,8 @@
 <template>
   <aside class="kt-v2-panel kt-v2-edge relative h-full shrink-0 flex flex-col border-l" :style="{ width: `${widthPct}%` }" data-test="v2-side">
     <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': dragging }" data-test="v2-side-grip" @pointerdown="startDrag" />
-    <header class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
+    <!-- The canvas draws its own header line. -->
+    <header v-if="side.kind !== 'canvas'" class="kt-v2-line h-10 shrink-0 flex items-center gap-2 px-3 border-b text-xs font-medium text-warm-700 dark:text-warm-200">
       <span :class="icon" class="text-warm-500" />
       <span class="truncate">{{ title }}</span>
       <span class="flex-1" />
@@ -23,10 +24,11 @@ import { SIDES, WIDGETS } from "@/components/session-v2/model/registry"
 import { dockPanelComponent, dockPanelTitle } from "@/ext/dockPanels"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { baseName } from "@/components/session-v2/model/workspace/languageOf"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
- * The side view beside the chat column: a side content (canvas, sub-agent,
+ * The side view beside the chat column: a side content (canvas, file, sub-agent,
  * conversation peek, drive, terminal, graph) or a pinned widget, in a
  * frame resizable between 30% and 60% of the chat tab's width.
  */
@@ -39,10 +41,14 @@ const ctx = useSessionV2()
 const t = useV2T()
 
 const isPinnedWidget = computed(() => props.side.kind === "widget")
-const title = computed(() => (isPinnedWidget.value ? dockPanelTitle(props.side.payload.id, () => t(`widget.${props.side.payload.id}.title`)) : t(`side.${props.side.kind}.title`)))
+const title = computed(() => {
+  const { kind, payload } = props.side
+  if (isPinnedWidget.value) return dockPanelTitle(payload.id, () => t(`widget.${payload.id}.title`))
+  return (kind === "file" && baseName(payload.path)) || t(`side.${kind}.title`)
+})
 
 const SIDE_ICONS = {
-  canvas: "i-carbon-image",
+  file: "i-carbon-document",
   subagent: "i-carbon-bot",
   peek: "i-carbon-chat",
   drive: "i-carbon-task",

@@ -56,9 +56,15 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.studio.nodes import NodeMap
+from kohakuterrarium.modules.user_command.base import (
+    BaseUserCommand,
+    UserCommandResult,
+)
 from kohakuterrarium.terrarium.creature.naming import rename_creature
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.studio.attach.io import attach_io
@@ -171,6 +177,15 @@ def scripted_llm(monkeypatch):
     monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", _create)
     monkeypatch.setattr(_agent_init_mod, "create_llm_provider", _create)
     return holder
+
+
+class _WhoAmI(BaseUserCommand):
+    name = "whoami"
+    description = "Tell whose rights a command has"
+
+    async def _execute(self, args, context):
+        extra = context.extra
+        return UserCommandResult(output=f"{extra['principal']} {extra['is_operator']}")
 
 
 class _AttachWebSocket:
@@ -453,6 +468,8 @@ class TestLaboratoryMultiNodeService:
             tail = await service.chat_history_page(alpha_info.creature_id, limit=2)
             assert [row["content"] for row in tail["events"]] == ["page-2", "page-3"]
             assert tail["messages"] == []
+            assert tail["live"]["text"] == ""
+            assert isinstance(tail["live"]["position"], int)
             older = await service.chat_history_page(
                 alpha_info.creature_id,
                 limit=2,
@@ -461,6 +478,7 @@ class TestLaboratoryMultiNodeService:
                 stream="events",
             )
             assert [row["content"] for row in older["events"]] == ["page-0", "page-1"]
+            assert "live" not in older
             newer = await service.chat_history_page(
                 alpha_info.creature_id,
                 limit=2,
@@ -479,6 +497,38 @@ class TestLaboratoryMultiNodeService:
             with pytest.raises(ValueError):
                 await service.chat_history_page(
                     alpha_info.creature_id, before="malformed"
+                )
+
+            # The worker's pearls are listed, read and restored over the link.
+            for body in (b"\x89one", b"\x89two"):
+                rel = f"canvas_images/{body.hex()}/a.png"
+                paging_store.write_artifact(rel, body)
+                await publish_version(
+                    alpha.agent,
+                    new_version("i_1", "image", "a.png", rel, media_type="image/png"),
+                )
+            listed = await service.list_pearls(alpha.creature_id)
+            (pearl,) = listed["pearls"]
+            where = {
+                "pearl_id": "i_1",
+                "version_id": pearl["versions"][0]["version_id"],
+            }
+            found = await service.read_pearl_content(alpha.creature_id, **where)
+            assert found == {"content": b"\x89one", "media_type": "image/png"}
+            detail = await service.read_pearl_version(alpha.creature_id, **where)
+            assert detail["title"] == "a.png"
+            restored = await service.restore_pearl(alpha.creature_id, **where)
+            newest = restored["pearls"][0]["versions"][-1]
+            assert newest["change"] == {"kind": "restored", "number": 1}
+            with pytest.raises(ConflictError):
+                await service.restore_pearl(
+                    alpha.creature_id,
+                    pearl_id="i_1",
+                    version_id=newest["version_id"],
+                )
+            with pytest.raises(KeyError):
+                await service.read_pearl_version(
+                    alpha.creature_id, pearl_id="i_1", version_id="v_none"
                 )
 
             # The worker reads its own disk; the host only passes the answer on.
@@ -729,10 +779,17 @@ class TestLaboratoryMultiNodeService:
             # ── 16c. Studio attaches to remote alpha; a tool call fails ──
             # Driven like api/ws/io.py. The tool_error frame's string ``error``
             # field is payload: the turn's reply and idle must still arrive.
+            # A command typed there runs on the worker with the caller's rights.
+            alpha.agent._extra_user_commands = {"whoami": _WhoAmI()}
+            alpha.agent.refresh_user_commands()
             attach_ws = _AttachWebSocket()
             attach_task = asyncio.create_task(
                 attach_io(
-                    attach_ws, service, alpha_info.graph_id, alpha_info.creature_id
+                    attach_ws,
+                    service,
+                    alpha_info.graph_id,
+                    alpha_info.creature_id,
+                    authority=CommandAuthority("user:7", False),
                 )
             )
             try:
@@ -749,6 +806,21 @@ class TestLaboratoryMultiNodeService:
                     f.get("content", "") for f in after_error if f.get("type") == "text"
                 )
                 assert "attach-recovered-reply" in reply
+                # A read after the turn covers every frame the viewer was sent.
+                read = await service.chat_history_page(alpha_info.creature_id)
+                positions = [f["log_position"] for f in after_error if "error" in f]
+                positions += [
+                    f["log_position"] for f in after_error if f.get("type") == "text"
+                ]
+                assert positions == sorted(positions)
+                assert tail["live"]["position"] < positions[0]
+                assert positions[-1] <= read["live"]["position"]
+                line = {"type": "text", "text": "/whoami"}
+                attach_ws.push({"type": "input", "content": [line]})
+                told = await attach_ws.wait_for(
+                    lambda f: f.get("activity_type") == "command_result"
+                )
+                assert told["detail"] == "user:7 False"
                 attach_ws.disconnect()
                 with pytest.raises(WebSocketDisconnect):
                     await asyncio.wait_for(attach_task, timeout=5.0)
@@ -809,7 +881,13 @@ class TestLaboratoryMultiNodeService:
             )
             cluster_ws = _AttachWebSocket()
             cluster_task = asyncio.create_task(
-                attach_io(cluster_ws, service, alpha_info.graph_id, "alpha")
+                attach_io(
+                    cluster_ws,
+                    service,
+                    alpha_info.graph_id,
+                    "alpha",
+                    authority=CommandAuthority("user:1", True),
+                )
             )
             carol_ws = _AttachWebSocket()
             carol_task = asyncio.create_task(
@@ -835,6 +913,13 @@ class TestLaboratoryMultiNodeService:
                         lambda f, n=name: f.get("type") == "idle"
                         and f.get("source") == n
                     )
+                cluster_ws.push(
+                    {"type": "input", "target": "alpha", "content": "/whoami"}
+                )
+                told = await cluster_ws.wait_for(
+                    lambda f: f.get("activity_type") == "command_result"
+                )
+                assert (told["source"], told["detail"]) == ("alpha", "user:1 True")
                 assert not [
                     f
                     for f in cluster_ws.sent

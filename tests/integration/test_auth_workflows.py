@@ -56,6 +56,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
+from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.laboratory._internal.client import ClientConnector
@@ -72,6 +73,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
 )
 from kohakuterrarium.laboratory.config import ClientConfig
 from kohakuterrarium.packages import locations as _pkg_locations
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.catalog.packages import scan as _packages_scan
 from kohakuterrarium.studio.catalog.packages.packages import (
@@ -210,6 +212,24 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     refused("POST", f"{active}/{sid}/recipes", json={"config_path": source})
     refused("PUT", f"{at}/working-dir", json={"path": folder})
     refused("POST", f"{at}/command", json={"command": "workspace", "args": folder})
+    # Typed into the chat, the command is refused as well; talk about a path is not.
+    typed = f"/workspace {folder}"
+    refused("POST", f"{at}/chat", json={"message": typed})
+    chat = f"/ws/sessions/{sid}/creatures/mine/chat"
+    token = headers["Authorization"].split()[1]
+    with client.websocket_connect(f"{chat}?token={token}") as socket:
+        for content in (typed, [{"type": "text", "text": typed}]):
+            socket.send_json({"type": "input", "content": content})
+            answers = [socket.receive_json()]
+            while answers[-1]["type"] != "error":
+                answers.append(socket.receive_json())
+            assert answers[-1]["content"] == "this path belongs to the host's own data"
+            assert "user_input" not in {a["type"] for a in answers}
+        for content in (f"what is in {folder}?", f"/tmp/x is not {folder}"):
+            socket.send_json({"type": "input", "content": content})
+            while (answer := socket.receive_json())["type"] != "user_input":
+                assert "host's own data" not in str(answer)
+            assert answer["content"] == content
     refused("GET", f"{at}/changes", params={"root": folder})
     refused("GET", f"{at}/diff", params={"root": folder, "path": "notes.txt"})
     for base in ("/api/sessions", "/api/persistence/resume"):
@@ -264,10 +284,21 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     assert str(code.root) in paths and str(config) not in paths
     tree = ask("GET", f"{files}/tree", params={"root": str(config.parent)}).json()
     assert str(config) not in [entry["path"] for entry in tree["children"]]
-    token = headers["Authorization"].split()[1]
     agent.executor._working_dir = folder
     with client.websocket_connect(f"/ws/files/mine?token={token}") as socket:
         assert socket.receive_json()["type"] == "error"
+
+    # A creature working in a folder above opens none of it by a relative name.
+    agent.executor._working_dir = str(config.parent)
+    named = {"session": sid, "creature": "mine"}
+    inside = config.relative_to(config.parent)
+    for route in ("read", "raw"):
+        for name in (f"users/{other}/notes.txt", "config.toml", "users/none.txt"):
+            for spelled in (inside / name, config / name):
+                query = named | {"path": spelled.as_posix()}
+                refused("GET", f"{files}/{route}", params=query)
+        own = named | {"path": (inside / f"users/{me}/notes.txt").as_posix()}
+        assert "secret" in ask("GET", f"{files}/{route}", params=own).text
     agent.executor._working_dir = str(code.root)
 
     # The user's own folder and ordinary folders work as before.
@@ -287,7 +318,7 @@ class TestAuthIntegration:
     separate test methods — that's the unit tier's job."""
 
     def test_full_lifecycle_register_login_mutate_rotate_logout(
-        self, app, tmp_path, monkeypatch
+        self, app, tmp_path, monkeypatch, tmp_path_factory
     ):
         host_bearer = {"Authorization": "Bearer HOST-TOKEN"}
         wrong_bearer = {"Authorization": "Bearer NOT-THE-RIGHT-ONE"}
@@ -459,6 +490,7 @@ class TestAuthIntegration:
             # ── 13d. No route opens another account's folder ─────────
             with connection() as conn:
                 carol = create_user(conn, "carol", "x", bcrypt_rounds=_TEST_ROUNDS)
+                carol_token, _row = create_token(conn, carol.id, "test")
             _paths_stay_inside_an_account(
                 app, client2, new_bearer, alice_id, carol.id, tmp_path
             )
@@ -573,6 +605,82 @@ class TestAuthIntegration:
                 if installed:
                     uninstall_package_op(installed)
                 _packages_scan.invalidate_scan_caches()
+
+            # ── 13c. A file read is confined to the user's own creature ─
+            config = tmp_path_factory.mktemp("alice-creature")
+            (config / "config.yaml").write_text(
+                "name: helper\nsystem_prompt: probe\ninput: {type: none}\n"
+                "output: {type: stdout}\n",
+                encoding="utf-8",
+            )
+            (config / "note.txt").write_text("alice only", encoding="utf-8")
+            made = client2.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(config), "pwd": str(config)},
+                headers=new_bearer,
+            )
+            assert made.status_code == 200, made.text
+            session_id = made.json()["session_id"]
+            scope = {
+                "path": "note.txt",
+                "session": session_id,
+                "creature": made.json()["creatures"][0]["creature_id"],
+            }
+            r = client2.get("/api/files/read", params=scope, headers=new_bearer)
+            assert r.json()["content"] == "alice only"
+            for route in ("read", "raw"):
+                r = client2.get(
+                    f"/api/files/{route}", params=scope, headers=operator_headers
+                )
+                assert (r.status_code, r.json()["code"]) == (404, "not_running")
+                r = client2.get(
+                    f"/api/files/{route}",
+                    params=scope,
+                    headers={**new_bearer, "Cookie": "kt_session=none"},
+                )
+                assert r.status_code == 401
+            # Nor can another account list, open or restore what the creature made.
+            pearls = f"/api/sessions/{session_id}/creatures/{scope['creature']}/pearls"
+            r = client2.get(pearls, headers=new_bearer)
+            assert r.json() == {"recorded": True, "pearls": []}
+            live = app.state.engine_pool.get_or_create(alice_id).get_creature(
+                scope["creature"]
+            )
+
+            async def make_picture(body: bytes) -> None:
+                rel = f"canvas_images/{body.decode()}/chart.png"
+                live.agent.session_store.write_artifact(rel, body)
+                made = new_version("i_1", "image", "c.png", rel, media_type="image/png")
+                await publish_version(live.agent, made)
+
+            for body in (b"first", b"second"):
+                client2.portal.call(make_picture, body)
+            before = client2.get(pearls, headers=new_bearer).json()
+            (pearl,) = before["pearls"]
+            first = f"{pearls}/i_1/versions/{pearl['versions'][0]['version_id']}"
+            saved_as = live.agent.session_store.artifacts_dir.stem
+            artifact = f"/api/sessions/{saved_as}/artifacts/canvas_images/first"
+            carol_headers = {
+                "X-KT-Host-Token": new_token,
+                "Authorization": f"Bearer {carol_token}",
+                "Cookie": "kt_session=none",
+            }
+            asks = [("GET", pearls), ("GET", first), ("GET", f"{first}/content")]
+            asks += [("POST", f"{first}/restore")]
+            for method, url in asks:
+                for stranger in (operator_headers, carol_headers):
+                    r = client2.request(method, url, headers=stranger)
+                    assert r.status_code == 404, (method, url, r.text)
+            r = client2.get(f"{artifact}/chart.png", headers=carol_headers)
+            assert r.status_code == 404
+            r = client2.get(f"{artifact}/chart.png", headers=new_bearer)
+            assert r.content == b"first"
+            assert client2.get(pearls, headers=new_bearer).json() == before
+            r = client2.get(f"{first}/content", headers=new_bearer)
+            assert r.content == b"first"
+            assert client2.post(f"{first}/restore", headers=new_bearer).is_success
+            r = client2.delete(f"/api/sessions/active/{session_id}", headers=new_bearer)
+            assert r.status_code == 200
 
             # ── 14. Logout drops the session ─────────────────────────
             client2.post("/api/auth/logout", headers=new_bearer)

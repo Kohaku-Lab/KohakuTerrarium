@@ -311,6 +311,8 @@ def _sample(component_type):
         node["send"] = "n"
     if component_type == "timer":
         node["seconds"] = 90
+    if component_type in ("table", "chart"):
+        node["src"] = "data/r.csv"
     return node
 
 
@@ -320,4 +322,7 @@ def test_every_component_type_has_a_text_form(component_type):
         root = {"type": "tabs", "children": [_sample("tab")]}
     else:
         root = _sample(component_type)
-    assert _render(root, state={"v": 1}).strip(), component_type
+    shown = _render(root, state={"v": 1})
+    assert shown.strip(), component_type
+    if component_type in ("table", "chart"):
+        assert "data/r.csv" in shown

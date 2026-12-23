@@ -8,8 +8,9 @@ creature chat endpoint shapes.
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_command_authority, get_service
 from kohakuterrarium.studio.attach.io import attach_io
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -24,12 +25,15 @@ async def session_creature_chat(
     session_id: str,
     creature_id: str,
     service: TerrariumService = Depends(get_service),
+    authority: CommandAuthority = Depends(get_command_authority),
 ):
     """Bidirectional engine-backed chat for one creature."""
     await accept_with_auth_echo(websocket)
 
     try:
-        await attach_io(websocket, service, session_id, creature_id)
+        await attach_io(
+            websocket, service, session_id, creature_id, authority=authority
+        )
     except KeyError:
         try:
             await websocket.send_json(

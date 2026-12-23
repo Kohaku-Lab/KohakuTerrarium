@@ -52,6 +52,16 @@ describe("history rows", () => {
     expect(cut.line).toBe("")
   })
 
+  it("draws the summary and the latest prompt as plain text, and keeps the summary as written", () => {
+    const summarized = historyRow({ name: "s", summary: "# Limiter **design**", last_user: "`go`" })
+    expect(summarized).toMatchObject({ label: "Limiter design", line: "go" })
+    expect(summarized.summaryText).toBe("# Limiter **design**")
+    expect(historyRow({ name: "s", title: "# Mine", summary: "**Two**" })).toMatchObject({
+      label: "# Mine",
+      line: "Two",
+    })
+  })
+
   it("reads the status from stop reason and lifecycle", () => {
     expect(sessionStatus({ stop_reason: "crash" })).toBe("crashed")
     expect(sessionStatus({ stop_reason: "shutdown", lifecycle: { live: true } })).toBe("shutdown")

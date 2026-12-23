@@ -21,6 +21,11 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.session.pearls.record import (
+    image_pearl_id,
+    new_version,
+    publish_version,
+)
 
 logger = get_logger(__name__)
 
@@ -116,8 +121,20 @@ class CanvasImageTool(BaseTool):
             )
 
         lang = _PIL_FORMAT_TO_EXT[verified]
-        url = _display_url(file_path, data, context)
+        url, artifact = _display_url(file_path, data, context)
         resolved = str(file_path.resolve())
+        if artifact:
+            await publish_version(
+                context.agent,
+                new_version(
+                    image_pearl_id(resolved),
+                    "image",
+                    file_path.name,
+                    artifact,
+                    media_type=f"image/{'jpeg' if lang == 'jpg' else lang}",
+                    size=len(data),
+                ),
+            )
 
         logger.info(
             "Image promoted to canvas",
@@ -148,20 +165,23 @@ class CanvasImageTool(BaseTool):
         )
 
 
-def _display_url(file_path: Path, data: bytes, context: ToolContext | None) -> str:
+def _display_url(
+    file_path: Path, data: bytes, context: ToolContext | None
+) -> tuple[str, str]:
+    """The image's URL and its artifact path, empty when it has no session copy."""
     store = getattr(getattr(context, "agent", None), "session_store", None)
     if store is not None and hasattr(store, "write_artifact"):
         digest = hashlib.sha256(data).hexdigest()
         rel = f"canvas_images/{digest}/{_safe_filename(file_path.name)}"
         try:
             disk_path = store.write_artifact(rel, data)
-            return artifact_served_url(store, rel, disk_path)
+            return artifact_served_url(store, rel, disk_path), rel
         except Exception as e:
             logger.warning(
                 "Failed to copy image into session artifacts",
                 error=str(e),
             )
-    return file_path.resolve().as_uri()
+    return file_path.resolve().as_uri(), ""
 
 
 def _safe_filename(name: str) -> str:

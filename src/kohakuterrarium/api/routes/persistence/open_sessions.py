@@ -403,11 +403,16 @@ async def _node_turns(
     except Exception:
         return by_graph
     for creature in creatures:
-        by_graph.setdefault(creature.graph_id, []).append(creature.turn)
+        turn = creature.turn
+        by_graph.setdefault(creature.graph_id, []).append(
+            {**turn, "creature": creature.name} if turn is not None else None
+        )
     return by_graph
 
 
 async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
+    """Add each live row's ``turn``, the creatures ``waiting`` for a person and
+    what they ask (``asks``)."""
     live = [row for row in rows if row["is_live"]]
     if not live:
         return
@@ -428,22 +433,47 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
                 await asyncio.gather(*(_node_turns(service, node) for node in nodes)),
             )
         )
-        turns = [
-            _fold_turn(
-                [
-                    turn
-                    for graph in group
-                    for turn in snapshots[locations[graph]].get(graph, [None])
-                ]
-            )
+        by_row = [
+            [
+                turn
+                for graph in group
+                for turn in snapshots[locations[graph]].get(graph, [None])
+            ]
             for group in members
         ]
     else:
         snapshot = await _node_turns(service)
-        turns = [_fold_turn(snapshot.get(row["runtime_id"], [])) for row in live]
+        by_row = [snapshot.get(row["runtime_id"], []) for row in live]
     now = datetime.now(timezone.utc).isoformat()
-    for row, turn in zip(live, turns):
+    for row, turns in zip(live, by_row):
+        turn = _fold_turn(turns)
         row["turn"] = {**turn, "now": now} if turn is not None else None
+        waiting = [turn for turn in turns if turn and turn["state"] == "waiting"]
+        row["waiting"] = [turn["creature"] for turn in waiting]
+        row["asks"] = [
+            {"creature": turn["creature"], **turn["ask"]}
+            for turn in waiting
+            if turn.get("ask")
+        ]
+        if row["turn"] is not None:
+            row["turn"].pop("ask", None)
+
+
+async def open_session_rows(
+    service: TerrariumService, session_dir: Path, user_id: int | None
+) -> list[dict]:
+    """The user's conversations that are live or not ended, with their running turns."""
+    rows = await run_in_persistence_executor(
+        build_open_rows_with_projects, service, session_dir, user_id
+    )
+    try:
+        await _attach_turns(service, rows)
+    except Exception:
+        logger.warning("Failed to attach open session turns", exc_info=True)
+        for row in rows:
+            if row["is_live"]:
+                row["turn"], row["waiting"], row["asks"] = None, [], []
+    return rows
 
 
 @router.get("/open")
@@ -453,17 +483,5 @@ async def list_open_sessions(
     user: User | None = Depends(get_optional_user),
 ):
     """Return conversations that are live or not explicitly ended by the user."""
-    rows = await run_in_persistence_executor(
-        build_open_rows_with_projects,
-        service,
-        session_dir,
-        user.id if user is not None else None,
-    )
-    try:
-        await _attach_turns(service, rows)
-    except Exception:
-        logger.warning("Failed to attach open session turns", exc_info=True)
-        for row in rows:
-            if row["is_live"]:
-                row["turn"] = None
-    return rows
+    user_id = user.id if user is not None else None
+    return await open_session_rows(service, session_dir, user_id)

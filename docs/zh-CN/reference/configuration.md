@@ -305,6 +305,8 @@ subagents:
 
 模板变数 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
+来源的回合被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。
+
 简写形式中，裸字符串等同于 `{to: <str>, with_content: true}`：
 
 ```yaml

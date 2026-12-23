@@ -53,6 +53,10 @@ _SESSION_CONFIG_DIR = Path(tempfile.mkdtemp(prefix="kt-test-session-config-"))
 os.environ["KT_CONFIG_DIR"] = str(_SESSION_CONFIG_DIR)
 # The operator's home, captured before any fixture redirects HOME; read-only.
 os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
+# Paths that modules compute from the home folder while they are imported.
+_SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
+for _name in ("HOME", "USERPROFILE"):
+    os.environ[_name] = str(_SESSION_HOME)
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
@@ -129,6 +133,7 @@ def _network_audit(event, args):
 
 
 sys.addaudithook(_network_audit)
+sys.addaudithook(real_config_guard.refuse_writes)
 
 if sys.platform == "win32":
     # Windows event loops connect without raising the audit event.

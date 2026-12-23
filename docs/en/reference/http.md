@@ -430,7 +430,14 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`).
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
+row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
+the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
+when unknown), `waiting`, the names of its creatures that wait for an answer
+from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
+`subagent` (empty when it is not a tool approval), and `text`, the first line of
+the call or of the question, at most 200 characters. It is the oldest open
+question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -541,6 +548,26 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 ---
 
+### Pearls: what a creature made, with versions
+
+A pearl is a page (`show_app`) or an image (`canvas_image`) a creature made.
+Every change is a version, kept in the session. The base path is
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`.
+
+| Method + path | Purpose |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
+| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
+
+A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
+(`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
+`replaced`, `updated`, `data` or `restored`). An unknown version is `404`.
+Attached clients get a `pearl_version` frame for each new version.
+
+---
+
 ## Projects
 
 A project is a working folder on one node. Sessions belong to the deepest
@@ -638,7 +665,8 @@ Bodies and semantics:
   also `409`.
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
-  actor-scoped `allowed_actions`).
+  actor-scoped `allowed_actions`). `pending_proposal_id` names the
+  terminal proposal that waits for an approver, or is null.
 - `propose` returns the updated detail when policy accepts immediately,
   or `{"proposal_id": ..., "target_status": ..., "pending": true}` when
   a verifier or a distinct approver must finalize — then call `approve`
@@ -701,9 +729,24 @@ medium is left out, and one that has not answered yet is still listed. With
 
 Read a text file.
 
-- Query params: `path` (required).
+- Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
 - Errors: binary files, permission denied → `400`; missing → `404`.
+
+With `session` and `creature` the read is confined to that creature: `path` may
+be relative to its working directory, or be an artifact URL of its session, and
+anything outside (through `..`, links, network shares or URLs) is refused. The
+creature is looked up in the requesting user's own engine. Errors then carry
+`{"code", "detail"}`: `outside`, `denied` → `403`; `missing`, `not_running` →
+`404`; `remote` (the creature runs on another machine) → `409`; `too_large`
+(over 2 MB) → `413`; `binary` → `415`; `invalid`, `directory` → `400`.
+
+### `GET /api/files/raw`
+
+A file's bytes with its media type. Same query params, confinement and errors as
+`GET /api/files/read`, with a 32 MB limit when confined. Responses carry
+`X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
+`Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
 
 ### `POST /api/files/write`
 
@@ -1041,6 +1084,20 @@ Outbound:
   `node_modules`, `__pycache__`, `.venv`, `.mypy_cache`, …) are
   filtered.
 - `{"type": "error", "text"}`.
+
+### `WS /ws/changes`
+
+Says that one of the lists a page shows changed, so the page asks its normal
+route again instead of polling it. No content is sent.
+
+- Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
+  `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
+  `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  again when a list that was slow to read joins them,
+  `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
+  after 20 seconds without another frame.
+- The lists are read as the connected user, with the same access as the routes.
 
 ### `WS /ws/logs`
 

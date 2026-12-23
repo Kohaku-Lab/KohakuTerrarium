@@ -305,6 +305,15 @@ export function waitingAttentionTargets() {
   return targets
 }
 
+/** Every session this window follows: `[{ scope, completed }]`, with its turns that ended unseen. */
+export function followedScopes() {
+  const completed = new Map()
+  for (const { scope, state } of snapshots.values()) {
+    completed.set(scope, (completed.get(scope) || 0) + (state?.completed ?? 0))
+  }
+  return [...completed].map(([scope, n]) => ({ scope, completed: n }))
+}
+
 /** The first tab that needs the user: one waiting for input, else one with finished work. */
 export function firstAttentionTarget() {
   let finished = null

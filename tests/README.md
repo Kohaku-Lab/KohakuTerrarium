@@ -53,6 +53,10 @@ What keeps tests independent across workers:
   and `KT_CONFIG_DIR` points into the test's `tmp_path`. Child processes
   inherit all of it. The operator's real home is only readable through
   `tests/helpers/kt_biome.real_home()` (captured before redirection).
+- Home is a temporary folder before KT is imported, so a path computed at
+  import stays out of the real one. A write of the test process into the real
+  `~/.kohakuterrarium`, `~/.codex`, `~/.grok` or OpenCode folder raises
+  `PermissionError` before it happens (`tests/helpers/real_config_guard.py`).
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
   `mcp-subprocess` (real `mcp-serve` children), `browser` (real Chromium:
@@ -199,7 +203,10 @@ same places as the marker above:
    KT_CONFIG_DIR point at tmp. A test that starts a KT **process** sets
    `KT_TEST_LLM_SCRIPT` to a `{"script": ["reply", ...]}` file: every `kt`
    entry and the server processes it starts then answer from that file and
-   cannot build a real provider, and an unusable file ends the process),
+   cannot build a real provider, and an unusable file ends the process.
+   The variable is about models only: a paid tool that calls a service
+   itself, such as web search or image generation, is not replaced, so
+   start the process without API keys in its environment),
    the filesystem (`tmp_path`), the network. **Never invent a method on a
    fake that the real class does not have**; that bakes a bug in as the
    expected behavior. Use the real engine, real `SessionStore`, real

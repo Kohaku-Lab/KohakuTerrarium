@@ -21,7 +21,7 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, getCurrentInstance, ref } from "vue"
+import { computed, getCurrentInstance, ref, shallowRef } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/composables/useScope"
 import { mediaSourceUrl } from "@/utils/artifacts"
@@ -113,6 +113,8 @@ function _setupCanvasStore(scope) {
     const hiddenSourceIds = ref(new Set(dismissedRevisions.keys()))
     const seenContentBySource = ref(new Map())
     const pinnedWidgets = ref(new Set())
+    // What the user last put here, so a layout can show it.
+    const lastPinned = shallowRef(null)
 
     const activeArtifact = computed(
       () => artifacts.value.find((a) => a.id === activeId.value) || null,
@@ -381,32 +383,46 @@ function _setupCanvasStore(scope) {
       }
     }
 
+    /** Put an item here because the user asked, even one they had closed. */
+    function _pin(item) {
+      const hidden = new Set(hiddenSourceIds.value)
+      if (hidden.delete(item.sourceId)) {
+        hiddenSourceIds.value = hidden
+        dismissedRevisions.delete(item.sourceId)
+        persistDismissals()
+      }
+      const pinned = upsertArtifact(item)
+      if (pinned) {
+        activeId.value = pinned.id
+        lastPinned.value = { sourceId: pinned.sourceId }
+      }
+      return pinned
+    }
+
     /** Pin a code block the user chose with "Open in canvas". */
     function pinBlock({ content, lang, name } = {}) {
       if (typeof content !== "string" || !content) return null
       const language = (lang || "text").toLowerCase()
-      const pinned = upsertArtifact({
+      return _pin({
         sourceId: `pin:${_revisionFingerprint(content)}`,
         content,
         lang: language,
         type: _guessTypeFromLang(language),
         seedName: name || content,
       })
-      if (pinned) activeId.value = pinned.id
-      return pinned
     }
 
     /** Show an inline <ui> block on the canvas (the user chose "Open in canvas"). */
-    function pinUi({ source, title } = {}) {
+    function pinUi({ source, title, tab } = {}) {
       if (typeof source !== "string" || !source) return null
-      const pinned = upsertArtifact({
+      const pinned = _pin({
         sourceId: `ui:${_revisionFingerprint(source)}`,
         content: source,
         lang: "ktui",
         type: "ktui",
         seedName: title || "UI",
       })
-      if (pinned) activeId.value = pinned.id
+      if (pinned) pinned.tab = tab
       return pinned
     }
 
@@ -414,15 +430,13 @@ function _setupCanvasStore(scope) {
     function pinWidget(message) {
       if (!message?.eventId) return null
       pinnedWidgets.value = new Set([...pinnedWidgets.value, message.eventId])
-      const pinned = upsertArtifact({
+      return _pin({
         sourceId: `widget:${message.eventId}`,
         content: message.eventId,
         lang: "widget",
         type: "widget",
         seedName: message.title || message.renderer || "widget",
       })
-      if (pinned) activeId.value = pinned.id
-      return pinned
     }
 
     function widgetOnCanvas(message) {
@@ -471,6 +485,7 @@ function _setupCanvasStore(scope) {
       activeArtifact,
       activeVersion,
       dismissed,
+      lastPinned,
       upsertArtifact,
       pinBlock,
       pinUi,

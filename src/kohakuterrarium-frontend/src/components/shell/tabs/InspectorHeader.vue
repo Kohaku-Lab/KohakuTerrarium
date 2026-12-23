@@ -24,6 +24,7 @@
 import { computed } from "vue"
 
 import { percentOf } from "@/components/session-v2/model/status/statusModel"
+import { useNow } from "@/composables/useNow"
 import { useChatStore } from "@/stores/chat"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { useStatusStore } from "@/stores/status"
@@ -86,10 +87,11 @@ const costLine = computed(() => {
 
 const jobCount = computed(() => status.runningJobs.length)
 
+const now = useNow(5000)
 const age = computed(() => {
   const start = props.instance?.created_at ? new Date(props.instance.created_at).getTime() : null
   if (!start) return ""
-  const sec = Math.floor((Date.now() - start) / 1000)
+  const sec = Math.floor((now.value - start) / 1000)
   if (sec < 60) return `${sec}s ago`
   const m = Math.floor(sec / 60)
   if (m < 60) return `${m}m ago`

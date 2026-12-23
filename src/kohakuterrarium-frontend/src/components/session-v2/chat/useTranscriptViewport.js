@@ -23,12 +23,7 @@ import {
   watch,
 } from "vue"
 
-import {
-  captureSemanticAnchor,
-  CHAT_AUTO_EXPAND_TOP_PX,
-  createChatHistoryExpander,
-  EMPTY_BATCH,
-} from "@/components/chat/chatHistoryExpand"
+import { createChatHistoryExpander, EMPTY_BATCH } from "@/components/chat/chatHistoryExpand"
 import {
   CHAT_RENDER_EXPAND_MESSAGE_LIMIT,
   CHAT_RENDER_EXPAND_UNIT_BUDGET,
@@ -39,9 +34,24 @@ import {
   useChatRenderWindow,
 } from "@/components/chat/chatRenderWindow"
 import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler"
-import { captureReadingAnchor, restoreReadingAnchor } from "@/components/chat/readingAnchor"
+import {
+  capturePrependAnchor,
+  captureReadingAnchor,
+  restorePrependAnchor,
+  restoreReadingAnchor,
+} from "@/components/chat/readingAnchor"
 
 const NEAR_BOTTOM_PX = 80
+// Frames the end must hold still before the view counts as having reached it.
+const TAIL_STILL_FRAMES = 3
+const TAIL_MAX_FRAMES = 20
+// A view that moves up this soon after an upward gesture was moved by the reader.
+const GESTURE_MS = 200
+// Earlier messages load when this little is left above the view, in view heights and at least in px.
+const LOOKAHEAD_VIEWS = 2
+const LOOKAHEAD_MIN_PX = 800
+// The first fill leaves at least this many view heights of conversation, when there are that many.
+const FILL_VIEWS = 3
 
 export function useTranscriptViewport({ chat, tabKey, instanceId, positions = new Map() }) {
   const viewportEl = ref(null)
@@ -55,12 +65,16 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   const scrollKey = (inst = instanceId.value, tab = tabKey.value) =>
     inst && tab ? `${inst}:${tab}` : ""
 
+  // False while a cached column is hidden: its detached element measures zero.
+  let shown = true
+
   // Bumped whenever the reading intent changes; a pending page fetch from an older epoch is dropped.
   let readingEpoch = 0
   let disposed = false
   const {
     enterHistoryAt,
     expandHistory,
+    growTail,
     isHistoryMode,
     leaveHistory: leaveWindowHistory,
     restoreHistory,
@@ -72,32 +86,97 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     tabKey.value ? !!chat.historyPageByTab?.[tabKey.value]?.hasOlder : false,
   )
 
+  const hasEarlier = computed(() => windowStart.value > 0 || hasOlderHistory.value)
+  const loadingEarlier = ref(false)
+  const earlierFailed = ref(false)
+
+  /** What the top of the transcript shows: "loading", "failed", "more", "start", or "" before a load. */
+  const earlierState = computed(() => {
+    const page = tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null
+    if (page?.loadFailed || (earlierFailed.value && hasEarlier.value)) return "failed"
+    if (tabKey.value && !page && !chat._historyLoaded) return "loading"
+    if (page && !page.initialized) return page.pending ? "loading" : ""
+    if (hasEarlier.value) return loadingEarlier.value ? "loading" : "more"
+    return page?.initialized && messages.value.length ? "start" : ""
+  })
+
+  const lookahead = () =>
+    Math.max(LOOKAHEAD_MIN_PX, LOOKAHEAD_VIEWS * (viewportEl.value?.clientHeight || 0))
+
+  /** Whether the mounted rows leave too little to scroll through. */
+  function isShort() {
+    const el = viewportEl.value
+    return !!el && shown && el.clientHeight > 0 && el.scrollHeight < FILL_VIEWS * el.clientHeight
+  }
+
+  // The view as last seen: its offset, the largest offset it could have, and the first mounted row.
   let lastScrollTop = 0
+  let lastMaxTop = 0
+  let lastWindowStart = 0
+  let gestureUpAt = -Infinity
+  function remember(el) {
+    lastScrollTop = el.scrollTop
+    lastMaxTop = el.scrollHeight - el.clientHeight
+    lastWindowStart = windowStart.value
+  }
+
+  /**
+   * Whether the layout alone explains that a view at the end now has a smaller
+   * offset: rows left the render window above it, or the content got shorter
+   * (or the view taller) by at least as much. Never right after an upward gesture.
+   */
+  function movedByLayout(el) {
+    if (performance.now() - gestureUpAt < GESTURE_MS) return false
+    if (windowStart.value !== lastWindowStart) return true
+    return lastMaxTop - (el.scrollHeight - el.clientHeight) >= lastScrollTop - el.scrollTop
+  }
+
   const historyExpander = createChatHistoryExpander({
     initialFill: {
       owner: () => chat,
       generation: () => chat._instanceGeneration,
       key: () => tabKey.value,
       ready: () => !!viewportEl.value && !!chat.historyPageByTab?.[tabKey.value]?.historyId,
-      atTail: () => isNearBottom.value && !isHistoryMode.value,
+      atTail: () => shown && isNearBottom.value && !isHistoryMode.value,
       needsMore: () => {
         const state = chat.historyPageByTab?.[tabKey.value]
         return (
           state?.hasOlder &&
           !state.pending &&
           !state.hasNewer &&
-          chat._controllerForTab(tabKey.value)?.isCurrent() &&
+          (processing.value || chat._controllerForTab(tabKey.value)?.isCurrent()) &&
           !isTailRenderBudgetFull(messages.value)
         )
+      },
+      required: () =>
+        !earlierFailed.value &&
+        hasEarlier.value &&
+        !chat.historyPageByTab?.[tabKey.value]?.hasNewer &&
+        (isShort() || (processing.value && !chat.historyHoldsNewestTurn(tabKey.value))),
+      mountMore: () => {
+        if (!isShort() || windowStart.value === 0) return false
+        growTail()
+        return true
       },
       prefetch: () => chat.prefetchOlderHistory(tabKey.value),
       materialize: () => chat.materializeOlderHistory(tabKey.value),
       scroll: () => scrollToBottom(),
     },
     onCompensated: () => {
-      lastScrollTop = viewportEl.value?.scrollTop || 0
+      cancelTailFrame()
+      if (viewportEl.value) remember(viewportEl.value)
     },
-    canExpand: () => isHistoryMode.value && (windowStart.value > 0 || hasOlderHistory.value),
+    canExpand: () => shown && isHistoryMode.value && !earlierFailed.value && hasEarlier.value,
+    topDistance: lookahead,
+    continuous: true,
+    captureAnchor: () => capturePrependAnchor(viewportEl.value),
+    restoreAnchor: (anchor) => restorePrependAnchor(viewportEl.value, anchor),
+    onBusy: (busy) => {
+      loadingEarlier.value = busy
+    },
+    onError: () => {
+      earlierFailed.value = true
+    },
     expand: async (step, { idle = false } = {}) => {
       const tab = tabKey.value
       if (!tab) return false
@@ -117,16 +196,12 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         idle
       )
         return false
-      const anchor = captureSemanticAnchor(
-        () => viewportEl.value,
-        () => messages.value,
-      )
+      const anchor = capturePrependAnchor(viewportEl.value)
       const shownBefore = messages.value.length
       const applied = chat.materializeOlderHistory(tab, () => enterHistoryAt(windowStart.value))
       if (!applied?.applied) return false
       expandHistory(step)
-      if (messages.value.length === shownBefore) return EMPTY_BATCH
-      return anchor || true
+      return anchor || (messages.value.length === shownBefore ? EMPTY_BATCH : true)
     },
     getViewportEl: () => viewportEl.value,
     getMessages: () => messages.value,
@@ -144,9 +219,6 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     leaveWindowHistory()
   }
 
-  // False while a cached column is hidden: its detached element measures zero.
-  let shown = true
-
   // The line at the top of the view while reading above the tail, kept for a width change to restore.
   let readingAnchor = null
 
@@ -154,27 +226,119 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     const el = viewportEl.value
     if (!el || !shown) return
     isNearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
-    lastScrollTop = el.scrollTop
+    remember(el)
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
-  // A width change reflows the text: stay on the tail, or keep the same line at the top.
-  let widthObserver = null
+  let tailFrame = null
+  function cancelTailFrame() {
+    if (tailFrame !== null) cancelAnimationFrame(tailFrame)
+    tailFrame = null
+  }
+
+  /**
+   * Scroll to the end and stay there while it moves: rows off screen are laid
+   * out at a guessed height (`content-visibility`) and take their real one once
+   * in view. Stops as soon as the reader scrolls up.
+   */
+  function goToTail(el) {
+    cancelTailFrame()
+    followGrowth = true
+    let still = 0
+    let frames = 0
+    let at = 0
+    let height = 0
+    const go = () => {
+      el.scrollTop = el.scrollHeight
+      at = el.scrollTop
+      height = el.scrollHeight
+      updateNearBottom()
+    }
+    const check = () => {
+      tailFrame = null
+      if (!shown || viewportEl.value !== el) return
+      const dropped = el.scrollTop < at - 1
+      if (dropped && !movedByLayout(el)) return
+      if (!dropped && el.scrollHeight === height) still += 1
+      else {
+        still = 0
+        go()
+      }
+      frames += 1
+      if (still < TAIL_STILL_FRAMES && frames < TAIL_MAX_FRAMES)
+        tailFrame = requestAnimationFrame(check)
+    }
+    go()
+    tailFrame = requestAnimationFrame(check)
+  }
+
+  // A picture or data file that loads late makes the rows taller with no new message: a reader at
+  // the end stays there. What the reader opens with a click or key does not move the view.
+  let growthObserver = null
+  let growthViewport = null
+  let followGrowth = true
+  const pauseGrowthFollow = () => (followGrowth = false)
+  function observeGrowth(viewport) {
+    stopGrowthObserver()
+    const content = viewport.firstElementChild
+    if (typeof ResizeObserver === "undefined" || !content) return
+    growthObserver = new ResizeObserver(() => {
+      if (!shown || !followGrowth || tailFrame !== null) return
+      if (isNearBottom.value && !isHistoryMode.value) goToTail(viewport)
+    })
+    growthObserver.observe(content)
+    growthViewport = viewport
+    viewport.addEventListener("click", pauseGrowthFollow, true)
+    viewport.addEventListener("keydown", pauseGrowthFollow, true)
+  }
+  function stopGrowthObserver() {
+    growthObserver?.disconnect()
+    growthObserver = null
+    growthViewport?.removeEventListener("click", pauseGrowthFollow, true)
+    growthViewport?.removeEventListener("keydown", pauseGrowthFollow, true)
+    growthViewport = null
+  }
+
+  // A width change reflows the text: stay on the tail, or keep the same line at the top. A height
+  // change (a composer that grows, a keyboard) covers or uncovers the end: a reader there stays there.
+  let sizeObserver = null
   let viewportWidth = 0
-  function observeWidth(viewport) {
-    widthObserver?.disconnect()
-    widthObserver = null
+  let viewportHeight = 0
+  let resizeFrame = null
+  // The space kept under the last row follows the resize later in the same frame, so the end is
+  // reached again in the next one; until then a smaller offset is not the reader's.
+  function keepEnd(viewport) {
+    goToTail(viewport)
+    if (resizeFrame !== null) return
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = null
+      if (shown && viewportEl.value === viewport) goToTail(viewport)
+    })
+  }
+  function observeSize(viewport) {
+    sizeObserver?.disconnect()
+    sizeObserver = null
     viewportWidth = viewport.clientWidth
+    viewportHeight = viewport.clientHeight
     if (typeof ResizeObserver === "undefined") return
-    widthObserver = new ResizeObserver(() => {
+    sizeObserver = new ResizeObserver(() => {
       const width = viewport.clientWidth
-      if (!shown || !width || Math.abs(width - viewportWidth) < 1) return
+      const height = viewport.clientHeight
+      if (!shown || !width || !height) return
+      const wasAtEnd = viewport.scrollHeight - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX
+      const resized = height !== viewportHeight
+      viewportHeight = height
+      if (Math.abs(width - viewportWidth) < 1) {
+        if (resized && wasAtEnd && !isHistoryMode.value) keepEnd(viewport)
+        return
+      }
       viewportWidth = width
+      if (isNearBottom.value && !isHistoryMode.value) return keepEnd(viewport)
       if (isNearBottom.value) viewport.scrollTop = viewport.scrollHeight
       else restoreReadingAnchor(viewport, readingAnchor)
       updateNearBottom()
     })
-    widthObserver.observe(viewport)
+    sizeObserver.observe(viewport)
   }
 
   function savePosition(inst = instanceId.value, tab = tabKey.value) {
@@ -192,10 +356,10 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     if (!el || !key) return false
     const saved = scrollPositions.get(key)
     if (saved == null) {
-      el.scrollTop = el.scrollHeight
-      updateNearBottom()
+      goToTail(el)
       return false
     }
+    cancelTailFrame()
     el.scrollTop = Math.max(0, Math.min(saved, el.scrollHeight - el.clientHeight))
     updateNearBottom()
     return true
@@ -206,8 +370,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     const el = viewportEl.value
     if (!el || !shown) return
     scrollScheduler.resume()
-    el.scrollTop = el.scrollHeight
-    updateNearBottom()
+    goToTail(el)
     savePosition()
   }
 
@@ -224,30 +387,60 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   let scrolledUp = false
   let touchY = null
 
-  function nudgeHistoryAtTop() {
+  // A gesture upwards. Where nothing overflows no scroll event follows it, so the fill goes on instead.
+  function onReachUp() {
+    gestureUpAt = performance.now()
     const el = viewportEl.value
-    if (!el || !isHistoryMode.value || el.scrollTop > CHAT_AUTO_EXPAND_TOP_PX) return
-    historyExpander.maybeExpandAtTop(el.scrollTop)
+    if (!el) return
+    if (el.scrollHeight <= el.clientHeight + 1) {
+      historyExpander.startInitialFill()
+      return
+    }
+    historyExpander.cancelInitialFill(true)
+    if (isHistoryMode.value) historyExpander.maybeExpandAtTop(el.scrollTop)
+  }
+
+  /** Load the conversation or its earlier messages after a failure, or on request. */
+  async function loadEarlier() {
+    earlierFailed.value = false
+    if (chat.historyPageByTab?.[tabKey.value]?.loadFailed) {
+      await chat.ensureVisibleHistory(tabKey.value)
+      return
+    }
+    await historyExpander.expandManual()
+    if (viewportEl.value && isHistoryMode.value)
+      historyExpander.maybeExpandAtTop(viewportEl.value.scrollTop)
   }
 
   const handlers = {
     onScroll() {
       const el = viewportEl.value
+      const following = isNearBottom.value && !isHistoryMode.value
+      const byLayout = () => resizeFrame !== null || movedByLayout(el)
+      if (el && el.scrollTop < lastScrollTop && following && byLayout()) {
+        goToTail(el)
+        return
+      }
       if (el && el.scrollTop < lastScrollTop) {
         scrolledUp = true
+        cancelTailFrame()
         historyExpander.cancelInitialFill(true)
         if (!isHistoryMode.value) enterHistoryAt(windowStart.value)
         isNearBottom.value = false
         scrollScheduler.suppress()
       }
-      if (el) lastScrollTop = el.scrollTop
+      if (el) remember(el)
       if (scrollFrame !== null) return
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = null
-        updateNearBottom()
+        // The end can move on before the event of a scroll to it arrives: only an upward scroll ends the following.
+        const follows = isNearBottom.value && followGrowth && !isHistoryMode.value
+        if (follows && viewportEl.value && shown) remember(viewportEl.value)
+        else updateNearBottom()
         if (isNearBottom.value) {
           leaveHistory()
           scrollScheduler.resume()
+          followGrowth = true
         } else if (el && scrolledUp) {
           historyExpander.maybeExpandAtTop(el.scrollTop)
         }
@@ -256,32 +449,24 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       })
     },
     onWheel(event) {
-      if (event.deltaY < 0) {
-        historyExpander.cancelInitialFill(true)
-        nudgeHistoryAtTop()
-      }
+      if (event.deltaY < 0) onReachUp()
     },
     onKeydown(event) {
-      if (["ArrowUp", "PageUp", "Home"].includes(event.key)) {
-        historyExpander.cancelInitialFill(true)
-        nudgeHistoryAtTop()
-      }
+      if (["ArrowUp", "PageUp", "Home"].includes(event.key)) onReachUp()
     },
     onTouchStart(event) {
       touchY = event.touches[0]?.clientY ?? null
     },
     onTouchMove(event) {
       const y = event.touches[0]?.clientY
-      if (touchY != null && y > touchY) {
-        historyExpander.cancelInitialFill(true)
-        nudgeHistoryAtTop()
-      }
+      if (touchY != null && y > touchY) onReachUp()
       touchY = y
     },
     onViewportReady(viewport) {
       viewportEl.value = viewport
       viewport.classList.add("chat-messages-viewport")
-      observeWidth(viewport)
+      observeSize(viewport)
+      observeGrowth(viewport)
       nextTick(() => {
         if (viewportEl.value !== viewport) return
         forceScrollOnNextUpdate.value = !restorePosition()
@@ -293,9 +478,11 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   function detach() {
     if (!viewportEl.value) return
     savePosition()
+    cancelTailFrame()
     viewportEl.value = null
-    widthObserver?.disconnect()
-    widthObserver = null
+    sizeObserver?.disconnect()
+    sizeObserver = null
+    stopGrowthObserver()
     readingAnchor = null
     if (scrollFrame !== null) {
       cancelAnimationFrame(scrollFrame)
@@ -370,10 +557,14 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   // A refused older-page fetch resumes once the turn ends, so a reader parked at the top needs no new gesture.
   watch(processing, (on) => {
     if (on || !isHistoryMode.value) return
-    const el = viewportEl.value
-    if (el && el.scrollTop <= CHAT_AUTO_EXPAND_TOP_PX)
-      historyExpander.maybeExpandAtTop(el.scrollTop)
+    if (viewportEl.value) historyExpander.maybeExpandAtTop(viewportEl.value.scrollTop)
   })
+
+  // A new connection is a new chance for a load that failed.
+  watch(
+    () => [scope.value, chat.wsStatus],
+    () => (earlierFailed.value = false),
+  )
 
   watch(
     () => [scope.value, chat._instanceGeneration, chat.historyPageByTab?.[tabKey.value]?.historyId],
@@ -384,7 +575,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     { flush: "post" },
   )
 
-  // After the user sends: return to the tail and follow the reply.
+  // After the user sends or asks for the latest: return to the tail and follow the reply.
   function followAfterSend() {
     isNearBottom.value = true
     leaveHistory()
@@ -397,6 +588,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
     scrollScheduler.suppress()
+    cancelTailFrame()
     isNearBottom.value = false
     if (index < windowStart.value) {
       enterHistoryAt(index)
@@ -428,6 +620,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       if (!viewportEl.value) return
       if (followingWhenHidden) scrollToBottom()
       else restorePosition()
+      historyExpander.startInitialFill()
     })
   })
   onBeforeUnmount(() => savePosition())
@@ -436,12 +629,15 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     readingEpoch += 1
     scrollScheduler.dispose()
     historyExpander.dispose()
-    widthObserver?.disconnect()
+    sizeObserver?.disconnect()
+    stopGrowthObserver()
+    cancelTailFrame()
     if (scrollFrame !== null) cancelAnimationFrame(scrollFrame)
   })
 
   return {
     viewportEl,
+    isNearBottom,
     messages,
     processing,
     windowMessages,
@@ -455,7 +651,8 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     scheduleScrollToBottom,
     followAfterSend,
     scrollToMessage,
-    loadEarlier: () => historyExpander.expandManual(),
+    earlierState,
+    loadEarlier,
     reloadHistory,
   }
 }

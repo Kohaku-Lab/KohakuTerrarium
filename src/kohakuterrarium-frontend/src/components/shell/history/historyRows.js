@@ -4,6 +4,7 @@
  */
 
 import { extractTextPreview } from "@/utils/multimodal"
+import { plainLine } from "@/utils/plainText"
 import { savedSessionLabel } from "@/utils/sessionLabels"
 
 /** Last path segment of a config path or working directory ("" when absent). */
@@ -51,19 +52,21 @@ export function sessionStatus(session) {
  * its one-line summary, else the recipe/creature it started from
  * (`labelFrom` says which); `key` is the storage name, never shown; `recipe` is shown as a chip when it is
  * not the label. `line` is the summary when not already the label, else the
- * latest prompt. Plus the config, member count, working directory, the
+ * latest prompt; both read as plain text, and `summaryText` is the summary as it
+ * was written. Plus the config, member count, working directory, the
  * project it belongs to (as the server says), status, turn count and the
  * latest exchange.
  */
 export function historyRow(session) {
   const recipe = savedSessionLabel(session)
   const title = (session?.title || "").trim()
-  const summary = (session?.summary || "").trim()
+  const summaryText = (session?.summary || "").trim()
+  const summary = plainLine(summaryText)
   const labelFrom = title ? "title" : summary ? "summary" : "recipe"
   const label = title || summary || recipe
   const preview = extractTextPreview(session?.preview, 200)
   const lastUser = (session?.last_user || "").trim()
-  const line = (labelFrom !== "summary" && summary) || lastUser || preview
+  const line = (labelFrom !== "summary" && summary) || plainLine(lastUser || preview)
   return {
     key: session.name,
     label,
@@ -71,6 +74,7 @@ export function historyRow(session) {
     recipe,
     line: repeats(line, label) ? "" : line,
     summary,
+    summaryText,
     summaryFrom: session?.summary_source || "",
     config: baseName(session?.config_path),
     agents: session?.agents?.length || 0,

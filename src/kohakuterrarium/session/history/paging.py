@@ -12,6 +12,8 @@ from kohakuterrarium.session.vault.io import scan_keys
 DEFAULT_LIMIT = 400
 MAX_LIMIT = 400
 MAX_PAGE_BYTES = 4 * 1024 * 1024
+# Diagnostics recorded beside a conversation; the trace viewer reads them.
+UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
 
 
 class HistoryPagingError(ValueError):
@@ -132,15 +134,23 @@ def _history_key(stream: str, target: str, ref: str) -> str:
     return f"{stream}:{target}:{ref}"
 
 
-def _try_get(get_record: Callable, ref: str) -> tuple[Any, str, int]:
-    """A record, its fingerprint, and the length of its canonical JSON."""
+def _read(get_record: Callable, ref: str) -> dict | None:
+    """The record at ``ref``, or None when it cannot be read."""
     try:
         record = get_record(ref)
-        if isinstance(record, dict):
+    except Exception:
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def _identify(record: dict | None, ref: str) -> tuple[dict | None, str, int]:
+    """A record, its fingerprint, and the length of its canonical JSON."""
+    if record is not None:
+        try:
             text = _canonical_json(record)
             return record, _text_fingerprint(text), len(text)
-    except Exception:
-        pass
+        except Exception:
+            pass
     return None, _unavailable_fingerprint(ref), 0
 
 
@@ -215,11 +225,13 @@ def _page(
     envelope: dict | None = None,
     revision: str | None = None,
     whole_turns: bool = False,
+    unpaged: frozenset[str] = frozenset(),
 ) -> dict:
     """Read one bounded page of ``refs``.
 
     With ``whole_turns`` a page runs past ``limit``, by at most ``limit`` more,
-    so that it ends on a turn boundary in the direction it was read.
+    so that it ends on a turn boundary in the direction it was read. Records
+    of an ``unpaged`` type are passed over, and do not count as older or newer.
     """
     limit = _clamp_limit(limit)
     most = limit * 2 if whole_turns else limit
@@ -241,7 +253,7 @@ def _page(
         except ValueError:
             reset = True
         else:
-            _, fingerprint, _ = _try_get(get_record, cursor.ref)
+            _, fingerprint, _ = _identify(_read(get_record, cursor.ref), cursor.ref)
             reset |= fingerprint != cursor.fingerprint
     meta = dict(
         version=1,
@@ -278,6 +290,13 @@ def _page(
         if after is not None and index is not None
         else range((index if index is not None else len(refs)) - 1, -1, -1)
     )
+
+    def passed_over(record: dict | None) -> bool:
+        return record is not None and record.get("type") in unpaged
+
+    def any_paged(rest: range) -> bool:
+        return any(not passed_over(_read(get_record, refs[idx])) for idx in rest)
+
     consumed = []
     total = 0
     edge: Any = None
@@ -285,7 +304,10 @@ def _page(
         if len(consumed) == most:
             break
         ref = refs[idx]
-        record, fingerprint, size = _try_get(get_record, ref)
+        record = _read(get_record, ref)
+        if passed_over(record):
+            continue
+        record, fingerprint, size = _identify(record, ref)
         if len(consumed) >= limit and not _same_turn(record, edge):
             break
         edge = record
@@ -314,15 +336,15 @@ def _page(
         meta.update(
             before=consumed[0][1],
             after=consumed[-1][1],
-            has_older=consumed[0][0] > 0,
-            has_newer=consumed[-1][0] < len(refs) - 1,
+            has_older=any_paged(range(consumed[0][0] - 1, -1, -1)),
+            has_newer=any_paged(range(consumed[-1][0] + 1, len(refs))),
         )
     result["items"] = [entry[2] for entry in consumed]
     return result
 
 
 def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
-    """Page an agent's exact physical event records."""
+    """Page an agent's physical event records, leaving out diagnostics."""
     return _page(
         _ordered_event_refs(store, agent),
         lambda ref: store.events[ref],
@@ -330,6 +352,7 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
         target=agent,
         session_id=session_id,
         whole_turns=True,
+        unpaged=UNPAGED_TYPES,
         **kwargs,
     )
 

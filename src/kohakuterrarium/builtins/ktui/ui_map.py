@@ -29,6 +29,7 @@ from kohakutui.ui import (
 
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, evaluate
 from kohakuterrarium.builtins.kt_ui.fallback import format_cell, node_text
+from kohakuterrarium.builtins.kt_ui.shapes import is_safe_src
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
 from kohakuterrarium.builtins.ktui.ui_controls import HANDLERS as CONTROL_HANDLERS
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell
@@ -280,6 +281,9 @@ def _list(parent: Node, node: dict, scope: dict) -> None:
 
 
 def _table(parent: Node, node: dict, scope: dict) -> None:
+    if "src" in node:
+        parent.add(Text(node_text(node, scope)))
+        return
     columns = items(node.get("columns"), scope)
     rows = items(node.get("rows"), scope)
     keys = [c.get("key") if isinstance(c, dict) else c for c in columns]
@@ -401,9 +405,15 @@ def _fallback(parent: Node, node: dict, scope: dict) -> None:
 
 
 def _image(parent: Node, node: dict, scope: dict) -> None:
-    src = text(node.get("src"), scope)
-    alt = text(node.get("alt"), scope)
-    parent.add(image_cell(src, alt))
+    _picture(parent, text(node.get("src"), scope), text(node.get("alt"), scope))
+
+
+def _picture(parent: Node, src: str, alt: str) -> None:
+    """A picture cell, or its text when ``src`` is not an image source."""
+    if is_safe_src(src):
+        parent.add(image_cell(src, alt))
+    else:
+        parent.add(Text(f"[image: {alt or src}]"))
 
 
 def _gallery(parent: Node, node: dict, scope: dict) -> None:
@@ -411,7 +421,7 @@ def _gallery(parent: Node, node: dict, scope: dict) -> None:
         if isinstance(item, dict):
             _image(parent, item, scope)
         elif isinstance(item, str):
-            parent.add(image_cell(item, ""))
+            _picture(parent, text(item, scope), "")
 
 
 HANDLERS: dict[str, Callable[[Node, dict, dict], None]] = {

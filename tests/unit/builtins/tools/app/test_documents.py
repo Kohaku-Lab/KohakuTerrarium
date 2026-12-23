@@ -73,5 +73,11 @@ class TestStore:
                 doc.url,
             )
             assert fresh.load("w_missing", store) is None
+
+            # Another writer of the same session moves the current document on.
+            other = docs.put("<h1>新</h1>", store, {"k": "資料"})
+            docs.bind("w_abc", other, store)
+            moved = fresh.load("w_abc", store)
+            assert (moved.html, moved.data) == ("<h1>新</h1>", {"k": "資料"})
         finally:
             store.close()

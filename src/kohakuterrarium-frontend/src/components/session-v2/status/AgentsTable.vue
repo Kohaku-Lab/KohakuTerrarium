@@ -3,8 +3,7 @@
     <div v-if="error" class="px-4 py-2 text-xs text-coral">{{ error }}</div>
     <div v-if="isCompact" data-test="status-agents-phone">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-agent-${row.name}`" @click="ctx.openSheet('agent', { name: row.name })">
-        <span v-if="row.job" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
-        <StatusDot v-else :status="row.status" />
+        <CreatureMark :state="row.state" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 min-w-0">
             <span class="truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
@@ -34,14 +33,14 @@
         <tr v-for="row in rows" :key="row.name" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40" :data-test="`status-agent-${row.name}`">
           <td class="px-4 py-2">
             <div class="flex items-center gap-2 min-w-0">
-              <StatusDot :status="row.status" />
+              <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="row.state" /></span>
               <span class="font-medium text-warm-800 dark:text-warm-100 truncate">{{ row.name }}</span>
               <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
               <SiteChip :node-id="row.homeNode" />
             </div>
           </td>
           <td class="px-2 py-2">
-            <span class="px-1.5 py-0.5 rounded" :class="row.status === 'running' ? 'bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ t(`status.state.${row.status}`) }}</span>
+            <span class="px-1.5 py-0.5 rounded" :class="STATE_TONE[row.state]">{{ t(`status.state.${row.state}`) }}</span>
           </td>
           <td class="px-2 py-2">
             <el-select v-if="models.length" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
@@ -71,9 +70,9 @@
 import { computed, onActivated, reactive, ref } from "vue"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
-import StatusDot from "@/components/common/StatusDot.vue"
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { agentRows, formatTokens } from "@/components/session-v2/model/status/statusModel"
+import { agentRows, formatTokens, STATE_TONE } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"
 import { useDensity } from "@/composables/useDensity"
@@ -98,6 +97,7 @@ const rows = computed(() =>
     tokenUsage: chat.tokenUsage,
     runningJobs: chat.runningJobs,
     modelByTab: chat.modelByTab,
+    processing: chat.processingByTab,
     rootName: chat._rootSourceName,
   }),
 )

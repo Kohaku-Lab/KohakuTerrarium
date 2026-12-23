@@ -27,7 +27,6 @@ vi.mock("@/components/session-v2/settings/ExtensionsSection.vue", () => ({
   default: { template: "<div />" },
 }))
 import { mountInSession } from "./phoneHost"
-import TabSwitcher from "@/components/session-v2/bar/TabSwitcher.vue"
 import AgentsTable from "@/components/session-v2/status/AgentsTable.vue"
 import SettingsTab from "@/components/session-v2/settings/SettingsTab.vue"
 
@@ -44,10 +43,10 @@ describe("phone Settings", () => {
     await wrapper.find("[data-section='modules']").trigger("click")
     await flushPromises()
     expect(wrapper.find("[data-test='module-settings']").exists()).toBe(true)
-    await wrapper.find("[data-test='phone-page-back']").trigger("click")
+    await wrapper.find("[data-test='touch-back']").trigger("click")
     await wrapper.find("[data-section='env']").trigger("click")
     expect(wrapper.find("[data-test='env-section']").exists()).toBe(true)
-    await wrapper.find("[data-test='phone-page-back']").trigger("click")
+    await wrapper.find("[data-test='touch-back']").trigger("click")
     await wrapper.find("[data-section='model']").trigger("click")
     await flushPromises()
     const row = wrapper.find("[data-test='v2-settings-model-worker']")
@@ -55,19 +54,6 @@ describe("phone Settings", () => {
     expect(wrapper.find("[data-test='v2-settings-models-apply']").exists()).toBe(false)
     await row.trigger("click")
     expect(ctx.sheet.value).toEqual({ kind: "model", payload: { agent: "worker" } })
-  })
-})
-
-describe("phone tab bar", () => {
-  it("has every session tab but Workspace", () => {
-    const { wrapper } = mountInSession(TabSwitcher, { props: { bottom: true } })
-    expect(wrapper.findAll("[role='tab']").map((b) => b.attributes("data-test"))).toEqual([
-      "v2-tab-chat",
-      "v2-tab-graph",
-      "v2-tab-status",
-      "v2-tab-debug",
-      "v2-tab-settings",
-    ])
   })
 })
 

@@ -94,60 +94,78 @@ describe("session v2 context", () => {
     expect(ctx.addKind.value).toBe(null)
   })
 
-  it("keeps one phone sheet; a widget, a side view or the add dialog replaces it", () => {
-    const ctx = make()
-    ctx.openSheet("model", { agent: "lead" })
-    expect(ctx.sheet.value).toEqual({ kind: "model", payload: { agent: "lead" } })
-    ctx.openSheet("menu")
-    expect(ctx.sheet.value).toEqual({ kind: "menu", payload: {} })
-    ctx.openWidget("agents")
-    expect(ctx.sheet.value).toBe(null)
-    ctx.openSheet("menu")
-    ctx.openSide("terminal")
-    expect(ctx.sheet.value).toBe(null)
-    ctx.openSheet("menu")
-    ctx.openAdd("creature")
-    expect(ctx.sheet.value).toBe(null)
-    ctx.openSheet("conversations")
-    ctx.closeSheet()
-    expect(ctx.sheet.value).toBe(null)
-  })
-
-  it("on a phone shows a side view over the current tab", () => {
-    const ctx = createSessionV2({
-      instance: computed(() => ({ id: "p" })),
-      instanceId: ref("p"),
-      chat: {},
-      phone: ref(true),
+  describe("on a phone", () => {
+    const phoneCtx = (phone = ref(true)) =>
+      createSessionV2({
+        instance: computed(() => ({ id: "p" })),
+        instanceId: ref("p"),
+        chat: {},
+        phone,
+      })
+    const looks = (ctx) => ({
+      tab: ctx.tab.value,
+      sheet: ctx.sheet.value?.kind || null,
+      widget: ctx.widget.value,
+      side: ctx.side.value?.kind || null,
+      depth: ctx.sheetDepth.value,
     })
-    ctx.setTab("status")
-    ctx.openSide("drive", { driveId: "d1" })
-    expect(ctx.tab.value).toBe("status")
-    expect(ctx.side.value).toEqual({ kind: "drive", payload: { driveId: "d1" } })
-  })
+    const CHAT = { tab: "chat", sheet: null, widget: null, side: null, depth: 1 }
 
-  it("has no Workspace on a phone: picking it is ignored, a remembered one shows Chat until wide again", () => {
-    const phone = ref(false)
-    const ctx = createSessionV2({
-      instance: computed(() => ({ id: "w" })),
-      instanceId: ref("w"),
-      chat: {},
-      phone,
+    it("returns from a sheet to the one it was opened from, a widget being one of them", () => {
+      const ctx = phoneCtx()
+      ctx.openSheet("inside")
+      ctx.openSheet("agent", { name: "lead" })
+      ctx.openSheet("model", { agent: "lead" })
+      expect(looks(ctx)).toEqual({ ...CHAT, sheet: "model", depth: 3 })
+      ctx.backSheet()
+      expect(ctx.sheet.value).toEqual({ kind: "agent", payload: { name: "lead" } })
+      ctx.backSheet()
+      ctx.openWidget("jobs")
+      expect(looks(ctx)).toEqual({ ...CHAT, widget: "jobs", depth: 2 })
+      ctx.backSheet()
+      expect(looks(ctx)).toEqual({ ...CHAT, sheet: "inside" })
+      ctx.openSheet("model")
+      ctx.closeSheet()
+      expect(looks(ctx)).toEqual(CHAT)
     })
-    ctx.setTab("workspace")
-    phone.value = true
-    expect(ctx.tab.value).toBe("chat")
-    ctx.setTab("status")
-    ctx.setTab("workspace")
-    expect(ctx.tab.value).toBe("status")
-    ctx.setTab("workspace")
-    phone.value = false
-    expect(ctx.tab.value).toBe("status")
-    ctx.setTab("workspace")
-    phone.value = true
-    expect(ctx.tab.value).toBe("chat")
-    phone.value = false
-    expect(ctx.tab.value).toBe("workspace")
+
+    it("lays pages over the sheet they were opened from and shows it again after them", () => {
+      const ctx = phoneCtx()
+      ctx.openSheet("inside")
+      ctx.setTab("status")
+      ctx.openSheet("agent", { name: "lead" })
+      expect(looks(ctx)).toEqual({ ...CHAT, tab: "status", sheet: "agent" })
+      ctx.closeSheet()
+      ctx.openSide("drive", { driveId: "d1" })
+      expect(looks(ctx)).toEqual({ ...CHAT, tab: "status", side: "drive" })
+      ctx.closeSide()
+      ctx.closeSide()
+      expect(looks(ctx)).toEqual({ ...CHAT, sheet: "inside" })
+    })
+
+    it("clears everything over the chat when the chat is asked for", () => {
+      const ctx = phoneCtx()
+      ctx.openSheet("inside")
+      ctx.openWidget("jobs")
+      ctx.openSide("terminal")
+      ctx.setTab("chat")
+      expect(looks(ctx)).toEqual(CHAT)
+      expect(ctx.layers.value).toEqual([])
+    })
+
+    it("has no Workspace, and does not change the tab a wide screen remembers", () => {
+      const phone = ref(false)
+      const ctx = phoneCtx(phone)
+      ctx.setTab("workspace")
+      phone.value = true
+      expect(ctx.tab.value).toBe("chat")
+      ctx.setTab("workspace")
+      expect(ctx.tab.value).toBe("chat")
+      ctx.setTab("status")
+      expect(ctx.tab.value).toBe("status")
+      phone.value = false
+      expect(ctx.tab.value).toBe("workspace")
+    })
   })
 
   it("remembers the tab per session", () => {

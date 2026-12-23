@@ -5,24 +5,28 @@
     <WorkspaceShell v-else :instance-id="target" @stop="confirmStop = true" />
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
-  <div v-else class="h-full flex flex-col items-center justify-center text-secondary text-sm gap-2">
-    <span class="i-carbon-warning-alt text-2xl text-warm-400" />
-    <div>{{ loading ? "Loading…" : `Instance ${target} not found.` }}</div>
-    <button v-if="!loading" class="text-xs text-iolite hover:underline" @click="loadInstance">Retry</button>
+  <div v-else class="h-full flex flex-col">
+    <TouchHeader v-if="isCompact && isV2" :root="alone" :title="tab.config_name || ''" @back="back" />
+    <div class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
+      <span :class="loading ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
+      <div>{{ t(loading ? "touch.session.loading" : "touch.session.gone") }}</div>
+      <button v-if="!loading" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
+import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
 
 import WorkspaceShell from "@/components/layout/WorkspaceShell.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import CompactWorkspaceShell from "@/components/shell/CompactWorkspaceShell.vue"
+import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
 import { useArtifactDetector } from "@/composables/useArtifactDetector"
 import { useDensity } from "@/composables/useDensity"
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { provideScope } from "@/composables/useScope"
+import { useTouchBack } from "@/nav/useTouchBack"
 import { provideCodePin } from "@/public/chat/codePin"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
@@ -32,8 +36,11 @@ import { useLayoutStore } from "@/stores/layout"
 import { DEFAULT_PRESET_ID } from "@/stores/layoutPanels"
 import { useTabsStore } from "@/stores/tabs"
 import { buildAttachPanelProps } from "@/utils/attachPanelProps"
+import { useI18n } from "@/utils/i18n"
+import { lazyView } from "@/utils/lazyView"
+import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
-const SessionShellV2 = defineAsyncComponent(() => import("@/components/session-v2/SessionShellV2.vue"))
+const SessionShellV2 = lazyView(() => import("@/components/session-v2/SessionShellV2.vue"), { prefetch: false })
 
 const props = defineProps({ tab: { type: Object, required: true } })
 
@@ -62,6 +69,8 @@ const layout = useLayoutStore(target.value)
 const tabsStore = useTabsStore()
 const { isCompact } = useDensity()
 const { isV2 } = useUiVersion()
+const { back, alone } = useTouchBack()
+const { t } = useI18n()
 
 const isActiveAttachTab = computed(() => Object.values(tabsStore.tabGroups).some((group) => group.activeId === props.tab.id))
 // The shown tab of the focused group takes the keyboard (Esc) when tabs are split.
@@ -135,7 +144,7 @@ async function loadInstance() {
     // ``session:<name>``, or the user opened a fresh tab for a
     // different session). Skip the reset when the bound id is just
     // a different handle for the same graph (creature_id ↔ graph_id
-    // after a solo→multi upgrade) — otherwise every 5 s poll would
+    // after a solo→multi upgrade) — otherwise every refresh would
     // wipe the chat state and yank the user out of their tab.
     const sameInstance = chat._instanceId === id || chat._instanceId === loaded.id || chat._instanceId === loaded.graph_id
     if (chat._instanceId && !sameInstance) {
@@ -143,7 +152,7 @@ async function loadInstance() {
     }
     // ``initialTab`` is only honoured on a *fresh* switch into this
     // chat instance. On remount (e.g. user toggles to the graph
-    // editor tab and back) or on the 5 s poll, ``chat._instanceId``
+    // editor tab and back) or on a refresh, ``chat._instanceId``
     // already matches and we pass null so the user's current sub-tab
     // selection is preserved instead of getting snapped back.
     const isFreshSwitch = !sameInstance
@@ -188,14 +197,12 @@ watch(target, () => loadInstance())
 function markVisibleConversationRead() {
   if (typeof document === "undefined") return
   if (!isActiveAttachTab.value || document.visibilityState === "hidden" || !document.hasFocus()) return
-  if (chat.activeTab) chat.markAttentionRead(chat.activeTab)
+  for (const tab of chat.visibleTabs || []) chat.markAttentionRead(tab)
 }
 
-watch([isActiveAttachTab, () => chat.activeTab], markVisibleConversationRead, { immediate: true })
+watch([isActiveAttachTab, () => chat.activeTab, () => chat.secondTab, () => chat.secondTabShown], markVisibleConversationRead, { immediate: true })
 watchEffect(() => {
-  const active = chat.activeTab
-  const completed = active ? (chat.attentionByTab[active]?.completed ?? 0) : 0
-  if (completed > 0) markVisibleConversationRead()
+  if ((chat.visibleTabs || []).some((tab) => chat.attentionByTab[tab]?.completed > 0)) markVisibleConversationRead()
 })
 
 onMounted(async () => {
@@ -203,11 +210,15 @@ onMounted(async () => {
   document.addEventListener("visibilitychange", markVisibleConversationRead)
   await loadInstance()
   if (disposed) return
-  refreshTimer = createVisibilityInterval(() => {
-    // Return the promise so the interval skips ticks while a slow
-    // refresh is still in flight instead of stacking requests.
-    return loadInstance().catch((err) => console.error("Instance refresh failed:", err))
-  }, 5000)
+  refreshTimer = createChangePoller(
+    () => sessionKind(target.value),
+    () =>
+      loadInstance().catch((err) => {
+        console.error("Instance refresh failed:", err)
+        return false
+      }),
+    5000,
+  )
   refreshTimer.start()
 })
 

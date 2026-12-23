@@ -868,6 +868,7 @@ async def test_chat_attachment_receives_the_committed_move_once(env, monkeypatch
         **{key: record[key] for key in ("type", "event_id", "notice", "pwd", "agent")},
         "source": creature.name,
         "ts": frame["ts"],
+        "log_position": frame["log_position"],
     }
 
 

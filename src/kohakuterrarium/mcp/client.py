@@ -1,8 +1,11 @@
 """MCP client manager — manages connections to multiple MCP servers."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+
+from pydantic import AnyUrl, ValidationError
 
 from kohakuterrarium import mcp
 from kohakuterrarium.errors import MCPConfigError, MCPError
@@ -20,6 +23,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DEFAULT_MCP_CONNECT_TIMEOUT = 20.0
+_METHOD_NOT_FOUND = -32601  # JSON-RPC error code
 
 
 @dataclass
@@ -113,6 +117,7 @@ class MCPServerInfo:
     status: str = "disconnected"  # "connected", "disconnected", "error"
     error: str = ""
     instructions: str = ""  # Server instructions from the initialize result
+    has_resources: bool = False  # Server declares the resources capability
 
 
 def _observer_kind(transport: str) -> str:
@@ -125,6 +130,35 @@ def _observer_kind(transport: str) -> str:
 def _kinds(exc: BaseException | None) -> list[str]:
     """Exception type names of ``exc``'s root causes, safe to log."""
     return [type(e).__name__ for e in leaf_exceptions(exc)] if exc else []
+
+
+def _method_missing(exc: Exception) -> bool:
+    """Whether ``exc`` is the server reporting an unsupported method."""
+    return getattr(getattr(exc, "error", None), "code", None) == _METHOD_NOT_FOUND
+
+
+async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[Any]:
+    """Collect the ``key`` items from every page of an MCP listing."""
+    items: list[Any] = []
+    seen: set[str] = set()
+    cursor: str | None = None
+    while True:
+        page = await fetch(cursor=cursor)
+        items.extend(getattr(page, key))
+        cursor = page.nextCursor
+        if not cursor or cursor in seen:
+            return items
+        seen.add(cursor)
+
+
+def _resource_entry(item: Any, uri: Any, *, template: bool) -> dict[str, Any]:
+    return {
+        "uri": str(uri),
+        "name": item.name,
+        "description": item.description or "",
+        "mime_type": item.mimeType or "",
+        "template": template,
+    }
 
 
 async def _cancel_and_wait(task: asyncio.Task[Any]) -> None:
@@ -154,6 +188,7 @@ class _MCPConnection:
         self.session: Any = None
         self.transports: tuple[Any, Any] | None = None
         self.instructions: str = ""
+        self.has_resources: bool = False
         self.error: BaseException | None = None
         self._ready = asyncio.Event()
         self._close = asyncio.Event()
@@ -187,6 +222,8 @@ class _MCPConnection:
             entered_session = True
             init_result = await session.initialize()
             self.instructions = getattr(init_result, "instructions", None) or ""
+            capabilities = getattr(init_result, "capabilities", None)
+            self.has_resources = getattr(capabilities, "resources", None) is not None
             self.session = session
             self.transports = (read_stream, write_stream)
         except BaseException as e:  # noqa: BLE001 — surfaced via self.error
@@ -395,15 +432,21 @@ class MCPClientManager:
 
             session = await self._open_transport_session(name, ctx, ClientSession)
             info.instructions = self._connections[name].instructions
+            info.has_resources = self._connections[name].has_resources
 
-            tools_response = await session.list_tools()
+            try:
+                tools = (await session.list_tools()).tools
+            except Exception as e:
+                if not (info.has_resources and _method_missing(e)):
+                    raise
+                tools = []
             info.tools = [
                 {
                     "name": t.name,
                     "description": t.description or "",
                     "input_schema": t.inputSchema if hasattr(t, "inputSchema") else {},
                 }
-                for t in tools_response.tools
+                for t in tools
             ]
             info.status = "connected"
 
@@ -513,6 +556,60 @@ class MCPClientManager:
 
         return output
 
+    def _resource_session(self, server_name: str) -> Any:
+        session = self._sessions.get(server_name)
+        if not session:
+            raise ValueError(f"MCP server not connected: {server_name}")
+        if not self._servers[server_name].has_resources:
+            raise ValueError(f"MCP server '{server_name}' does not provide resources")
+        return session
+
+    async def list_resources(self, server_name: str) -> list[dict[str, Any]]:
+        """List a server's resources, then its templates, once per URI.
+
+        Each entry has ``uri``, ``name``, ``description``, ``mime_type`` and
+        ``template``; a template's ``uri`` contains ``{placeholders}``.
+        Raises ValueError when the server is not connected or provides no
+        resources.
+        """
+        session = self._resource_session(server_name)
+        resources = await _list_pages(session.list_resources, "resources")
+        try:
+            templates = await _list_pages(
+                session.list_resource_templates, "resourceTemplates"
+            )
+        except Exception as e:
+            if not _method_missing(e):
+                raise
+            templates = []
+        entries = [_resource_entry(r, r.uri, template=False) for r in resources]
+        entries += [_resource_entry(t, t.uriTemplate, template=True) for t in templates]
+        return list({entry["uri"]: entry for entry in entries}.values())
+
+    async def read_resource(self, server_name: str, uri: str) -> str:
+        """Read one resource on the server's open session, as text.
+
+        Binary contents become a placeholder naming their type and size.
+        Raises ValueError when the server is not connected, provides no
+        resources, or ``uri`` is not a valid URI.
+        """
+        session = self._resource_session(server_name)
+        try:
+            target = AnyUrl(uri)
+        except ValidationError as e:
+            raise ValueError(f"Invalid resource URI: {uri}") from e
+        result = await session.read_resource(target)
+
+        parts = []
+        for content in result.contents:
+            if hasattr(content, "text"):
+                parts.append(content.text)
+            else:
+                size = len(content.blob.rstrip("=")) * 3 // 4
+                kind = content.mimeType or "unknown type"
+                parts.append(f"[binary data: {kind}, {size} bytes]")
+        return "\n".join(parts) or "(empty resource)"
+
     def list_servers(self) -> list[dict[str, Any]]:
         """List all servers with their tools."""
         result = []
@@ -524,6 +621,7 @@ class MCPClientManager:
                     "status": info.status,
                     "error": info.error,
                     "instructions": info.instructions,
+                    "has_resources": info.has_resources,
                     "tools": info.tools,
                 }
             )

@@ -57,6 +57,12 @@ from kohakuterrarium.session.migrations import (
     migration_marker,
     path_for_version,
 )
+from kohakuterrarium.session.pearls.read import (
+    find_version,
+    list_pearls,
+    version_content,
+)
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.resume import async_flow as _resume_async_mod
 from kohakuterrarium.session.resume import branch as _resume_branch_mod
 from kohakuterrarium.session.resume import resume as _resume_mod
@@ -2181,10 +2187,21 @@ class TestSessionIntegration:
         ]
         agent = Agent.from_path(config_path)
         agent.attach_session_store(store)
+
+        async def make_picture(body):
+            rel = f"canvas_images/{body.hex()}/chart.png"
+            store.write_artifact(rel, body)
+            await publish_version(
+                agent,
+                new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
+            )
+
         await agent.start()
         try:
             await agent._process_event(create_user_input_event("turn one"))
+            await make_picture(b"before the fork")
             await agent._process_event(create_user_input_event("turn two"))
+            await make_picture(b"after the fork")
             await agent._process_event(create_user_input_event("turn three"))
             await agent.regenerate_last_response()
             assert agent.controller.conversation.to_messages()[-1]["content"] == (
@@ -2227,6 +2244,13 @@ class TestSessionIntegration:
             # Child is a real, independent file.
             assert fork_path.exists()
             assert child.path == str(fork_path)
+            # The child has the pearl as it was at the fork, content included.
+            (pearl,) = list_pearls(child, "brancher")
+            (version,) = pearl["versions"]
+            found = find_version(child, "brancher", "i_1", version["version_id"])
+            assert version_content(child, found[1]) == b"before the fork"
+            (parents,) = list_pearls(store, "brancher")
+            assert len(parents["versions"]) == 2
             # Child carries exactly the events ≤ fork point — nothing after.
             child_events = child.get_events("brancher")
             assert [e["event_id"] for e in child_events] == [
