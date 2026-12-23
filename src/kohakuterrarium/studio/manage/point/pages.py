@@ -46,6 +46,15 @@ class Page:
     seen: float = field(default_factory=time.monotonic)
     asked: dict[int, asyncio.Future] = field(default_factory=dict)
 
+    async def look(self) -> tuple[list[str] | None, dict[str, str]]:
+        """The controls in view, None when it does not say, and what stands on controls."""
+        answer = await self.ask({"type": "look"}) or {}
+        names, words = answer.get("controls"), answer.get("words")
+        return (
+            [str(name) for name in names] if isinstance(names, list) else None,
+            {k: str(v) for k, v in words.items()} if isinstance(words, dict) else {},
+        )
+
     async def ask(self, frame: dict[str, Any]) -> dict[str, Any] | None:
         """The answer of the page; None when it has none in time."""
         number = next(_numbers)
