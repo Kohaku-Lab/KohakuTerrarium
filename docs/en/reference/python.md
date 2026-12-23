@@ -160,6 +160,8 @@ Runtime extension (each refreshes the live system prompt):
 
 Other runtime controls:
 
+- `agent.post_event(event) -> asyncio.Future | None`: queue a `TriggerEvent` at once, from any task of the agent's loop. The future ends with the turn that took the event; `None` when the agent takes no more events.
+- `agent.waiting_events -> list[dict]`: what waits for the running (or paused) agent, oldest first: `id`, `kind`, `from`, `channel`, `preview`, `editable`.
 - `await agent.inject_input(content, source="programmatic") -> bool`: push input without consuming output.
 - `agent.turn_input_ids -> tuple[str, ...]`: pending ids of the fresh user inputs the running turn has claimed, oldest first; an input folded mid-turn is listed from the moment it is claimed, even if it turns out empty. `()` when no turn is running. Reruns (regenerate / edit) and inputs without a string id are left out.
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`

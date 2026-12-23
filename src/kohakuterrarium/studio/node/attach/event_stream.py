@@ -60,8 +60,9 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
 
     The shape matches model-switch events so initial and updated tab state use the
     same canonical LLM name, raw model ID, and context limits, and carries the
-    creature's running ``token_usage`` / ``context_tokens`` so a viewer starts
-    from backend totals. ``source`` is the creature display name because the
+    creature's running ``token_usage`` / ``context_tokens`` and the queued
+    events ``waiting`` for a turn, so a viewer starts from the backend's state.
+    ``source`` is the creature display name because the
     client keys per-creature state by tab name.
     """
     agent = creature.agent
@@ -90,6 +91,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "capabilities": creature_capabilities(agent),
         "model_recovery": model_recovery_snapshot(agent),
         "branch_view": encode_branch_view(selected_branch_view(agent)),
+        "waiting": list(getattr(agent, "waiting_events", None) or []),
         "ts": time.time(),
     }
 
@@ -508,12 +510,14 @@ _STREAM_METADATA_KEYS = (
     "from",
     "to",
     "with_content",
+    "cross_node",
     "content_preview",
     "source_event_type",
     "source_turn_index",
     "turn_index",
     "branch_id",
     "pending_id",
+    "waiting",
     "request_id",
     "final_state",
     # File-mutating tools may include a preview for immediate canvas rendering.

@@ -40,7 +40,9 @@ Registry 初始化現在有三個明確的階段：接上生物宣告的工具�
 
 一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
-事件佇列在 `core/controller/controller.py:push_event` / `_collect_events` (第 252-299 行)。同一個 tick 收集到的可堆疊事件會合併成同一回合的 user message；不可堆疊事件會把當前批次切斷；超出這一批的部分存到 `_pending_events`，留到下一回合。
+每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進代理的 `EventInbox` (`core/event_inbox.py`)。每個代理有一個消費者 (`core/agent/turn/event_loop.py`)，以最前面的事件開啟回合；`core/agent/turn/mid_turn.py` 在每個輪次邊界把等待中的事件併入執行中的回合。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的回合，只會擋住同一個發送者後來的事件。
+
+事件在用戶端的顯示內容放在 `event.notice` (`EventNotice`)，回合取走事件時才發出。在那之前它屬於 `agent.waiting_events`，每次變動都以 `event_queue` activity 發布。每則不是使用者送來的訊息，在工作階段記錄裡只有一列 `inbound_message`：模型讀到的完整文字，加上顯示內容；`session/history/inbound.py:as_shown` 把它轉成用戶端要畫的那一列。等待清單不寫入記錄，所以重播的順序與當時看到的一致。
 
 每回合的流程在 `agent_handlers.py:_run_controller_loop`：
 
@@ -177,7 +179,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 `core/channel.py` 定義兩個原語：
 
 - `SubAgentChannel`：queue 結構，每則訊息一個消費者，FIFO。支援 `send` / `receive` / `try_receive`。
-- `AgentChannel`：broadcast。每個訂閱者透過 `ChannelSubscription` 持有自己的 queue。晚來的訂閱者拿不到舊訊息。
+- `AgentChannel`：broadcast。每個訂閱者透過 `ChannelSubscription` 持有自己的 queue。晚來的訂閱者拿不到舊訊息。生物在接上監聽的那一刻就訂閱，即使之後才啟動；啟動後會讀到這段期間的訊息。
 
 頻道存在 `ChannelRegistry` 裡，位置是 `environment.shared_channels` (生態瓶全域) 或 `session.channels` (生物私有)。自動建出來的頻道：每隻生物一條廣播頻道、以及 `report_to_root`。`ChannelTrigger` 把一條頻道接到代理的事件流，把進來的訊息轉成 `channel_message` 事件。
 

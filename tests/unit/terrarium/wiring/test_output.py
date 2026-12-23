@@ -9,7 +9,6 @@ from kohakuterrarium.core.output_wiring import ROOT_TARGET, OutputWiringEntry
 from kohakuterrarium.terrarium.wiring.output import (
     TerrariumOutputWiringResolver,
     _log_task_error,
-    _safe_deliver,
 )
 from kohakuterrarium.terrarium.graph.topology import GraphTopology, TopologyState
 
@@ -21,23 +20,14 @@ class _FakeConfig:
     name: str = "alice"
 
 
-class _FakeRouter:
-    def __init__(self):
-        self.activities = []
-
-    def notify_activity(self, type_, detail, metadata=None):
-        self.activities.append((type_, detail, metadata))
-
-
 class _FakeAgent:
     def __init__(self, name="alice", running=True, creature_id=None):
         self.config = _FakeConfig(name=name)
         self._running = running
         self._creature_id = creature_id or name
-        self.output_router = _FakeRouter()
         self.events = []
 
-    async def _process_event(self, event):
+    def post_event(self, event):
         self.events.append(event)
 
 
@@ -234,8 +224,7 @@ class TestEmit:
             turn_index=1,
             entries=[OutputWiringEntry(to="bob", with_content=True)],
         )
-        # Wait for fire-and-forget task.
-        await asyncio.sleep(0.05)
+        # The receiver holds the event when emit returns.
         events = creatures["bob"].agent.events
         assert len(events) == 1
         # The delivered event carries the source's content and identity.
@@ -329,9 +318,7 @@ class TestEmit:
         assert "note" not in bob.agent.events[0].context
         assert bob.agent.events[3].context["note"] == "[cut short]"
         assert forwarded[1]["context"]["note"] == "[cut short]"
-        shown = [
-            m["content_preview"] for _t, _d, m in bob.agent.output_router.activities
-        ]
+        shown = [e.notice.metadata["content_preview"] for e in bob.agent.events]
         assert shown == ["half", "half", ""] + ["half\n[cut short]"] * 2 + [
             "[cut short]"
         ]
@@ -367,7 +354,7 @@ class TestEmit:
         assert len(bob.agent.events) == 1
         assert bob.agent.events[0].content == "real payload"
 
-    async def test_notifies_activity_on_receiver(self):
+    async def test_the_event_carries_what_the_receiver_shows(self):
         bob = _FakeCreature("bob")
         r = TerrariumOutputWiringResolver({"bob": bob})
         await r.emit(
@@ -377,35 +364,13 @@ class TestEmit:
             turn_index=1,
             entries=[OutputWiringEntry(to="bob", with_content=True)],
         )
-        await asyncio.sleep(0.05)
-        # Receiver router got a wire_inbound activity.
-        types = [t for t, _, _ in bob.agent.output_router.activities]
-        assert "wire_inbound" in types
+        notice = bob.agent.events[0].notice
+        assert notice.activity == "wire_inbound"
         # Sender turn travels as source_turn_index; a plain turn_index
         # would collide with receiver-timeline frame/row stamps and the
         # frontend branch gate drops such mixed-coordinate frames.
-        meta = bob.agent.output_router.activities[types.index("wire_inbound")][2]
-        assert meta["source_turn_index"] == 1
-        assert "turn_index" not in meta
-
-
-# ── _safe_deliver ────────────────────────────────────────────────
-
-
-class TestSafeDeliver:
-    async def test_no_error_passes_through(self):
-        a = _FakeAgent()
-        await _safe_deliver(a, {"x": 1})
-        assert a.events == [{"x": 1}]
-
-    async def test_swallow_exception(self):
-        class _Bad(_FakeAgent):
-            async def _process_event(self, event):
-                raise RuntimeError("boom")
-
-        a = _Bad()
-        # Doesn't raise.
-        await _safe_deliver(a, {"x": 1})
+        assert notice.metadata["source_turn_index"] == 1
+        assert "turn_index" not in notice.metadata
 
 
 # ── _log_task_error ──────────────────────────────────────────────

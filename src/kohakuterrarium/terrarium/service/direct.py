@@ -1,6 +1,5 @@
 """Speak to a creature of this engine under one's own name, and answer what it asks."""
 
-import asyncio
 import time
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -29,12 +28,12 @@ class Question:
         return bool(self.tool)
 
 
-def send_direct(creature: Any, message: str, *, sender: str, kind: str) -> asyncio.Task:
-    """Hand ``message`` to ``creature`` as words of ``sender``; the turn's task.
+def send_direct(creature: Any, message: str, *, sender: str, kind: str) -> None:
+    """Put ``message`` on the queue of ``creature`` as words of ``sender``.
 
     ``kind`` is stored with the message and names the way it came.
     """
-    return deliver_direct(SimpleNamespace(name=sender), creature, message, kind)
+    deliver_direct(SimpleNamespace(name=sender), creature, message, kind)
 
 
 def question_of(creature: Any) -> Question | None:

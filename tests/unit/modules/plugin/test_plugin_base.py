@@ -154,7 +154,16 @@ class TestPluginContextWithAgent:
         ctx = PluginContext(agent_name="a", _host_agent=_ModelAgent())
         assert ctx.switch_model("opus") == "resolved:opus"
 
-    def test_inject_event_pushes_into_controller_queue(self):
+    def test_inject_event_reaches_the_queue_of_the_agent(self):
+        posted = []
+        agent = _FakeAgent(controller=_FakeController())
+        agent.post_event = posted.append
+        event = object()
+        PluginContext(agent_name="a", _host_agent=agent).inject_event(event)
+        assert posted == [event]
+        assert agent.controller.pushed == []
+
+    def test_inject_event_of_a_host_without_a_queue_reaches_its_controller(self):
         ctrl = _FakeController()
         agent = _FakeAgent(controller=ctrl)
         ctx = PluginContext(agent_name="a", _host_agent=agent)
