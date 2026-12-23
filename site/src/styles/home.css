@@ -15,7 +15,7 @@
 }
 
 .hero > header {
-  padding-top: clamp(14px, 2.6vh, 36px);
+  padding-top: clamp(12px, 2vh, 36px);
 }
 
 .hero h1 {

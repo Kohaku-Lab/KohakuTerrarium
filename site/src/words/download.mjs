@@ -22,9 +22,9 @@ export default {
   'term.unix': ['macOS and Linux', 'macOS 與 Linux', 'macOS 与 Linux'],
   'term.windows': ['Windows, in PowerShell', 'Windows，在 PowerShell 裡', 'Windows，在 PowerShell 里'],
   'term.scope': [
-    'For your account only, without administrator rights and with a Python of its own. Downloads about 200 MB and takes about 800 MB. Read the script first: [macOS and Linux]({unix}), [Windows]({windows}).',
-    '只裝在你自己的帳號下，不需要管理員權限，自帶 Python。下載約 200 MB，裝好約 800 MB。可以先看腳本：[macOS 與 Linux]({unix})、[Windows]({windows})。',
-    '只装在你自己的账号下，不需要管理员权限，自带 Python。下载约 200 MB，装好约 800 MB。可以先看脚本：[macOS 与 Linux]({unix})、[Windows]({windows})。',
+    'For your account only, without administrator rights and with a Python of its own. Downloads about 150 MB and takes about 600 MB. Read the script first: [macOS and Linux]({unix}), [Windows]({windows}).',
+    '只裝在你自己的帳號下，不需要管理員權限，自帶 Python。下載約 150 MB，裝好約 600 MB。可以先看腳本：[macOS 與 Linux]({unix})、[Windows]({windows})。',
+    '只装在你自己的账号下，不需要管理员权限，自带 Python。下载约 150 MB，装好约 600 MB。可以先看脚本：[macOS 与 Linux]({unix})、[Windows]({windows})。',
   ],
   'term.after': ['After that', '裝好以後', '装好以后'],
   'term.ui': ['opens the terminal front end', '打開終端機介面', '打开终端界面'],
@@ -70,7 +70,7 @@ export default {
   'phone.old': ['{version} is the newest version with an Android file. It is not on Google Play, so allow your browser to install apps.', '{version} 是最新一個附 Android 檔案的版本。Google Play 上沒有，要先允許瀏覽器安裝應用程式。', '{version} 是最新一个附 Android 文件的版本。Google Play 上没有，要先允许浏览器安装应用。'],
 
   'then.h': ['Then', '接著', '接着'],
-  'then.app': ['In the terminal it is three commands. In the desktop app and on the web page, the first two are in **Settings**, under **Providers** and **Extensions**.', '在終端機裡是三行指令。在桌面程式和網頁上，前兩件在**設定**的**提供者**與**擴充**裡。', '在终端里是三行命令。在桌面应用和网页上，前两件在**设置**的**提供者**与**扩展**里。'],
+  'then.app': ['The first time, KohakuTerrarium asks you these itself: in the terminal after the one-line install, in the desktop app and on the web page when they open. `kt setup` asks again. By hand it is three commands.', '第一次用的時候它會自己問你：終端機在一行安裝之後，桌面程式和網頁在打開的時候。`kt setup` 可以再問一次。自己動手是三行指令。', '第一次用的时候它会自己问你：终端在一行安装之后，桌面应用和网页在打开的时候。`kt setup` 可以再问一次。自己动手是三行命令。'],
   'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#4-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#4-驗證模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#4-验证模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
   'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
   'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],
