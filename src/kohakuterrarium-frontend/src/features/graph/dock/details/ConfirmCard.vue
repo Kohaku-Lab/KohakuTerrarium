@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-lg border border-coral/40 bg-coral/8 p-3 flex flex-col gap-2" role="alertdialog" :aria-label="request.title">
+  <div class="rounded-lg border border-coral/40 bg-coral/8 p-3 flex flex-col gap-2 [overflow-wrap:anywhere]" role="alertdialog" :aria-label="request.title">
     <div class="text-sm font-semibold text-coral">{{ request.title }}</div>
     <div class="flex flex-col gap-0.5 text-xs text-warm-600 dark:text-warm-300">
       <div v-for="(line, i) in request.lines" :key="i" :class="line.startsWith('·') ? 'font-mono pl-2' : ''">{{ line }}</div>

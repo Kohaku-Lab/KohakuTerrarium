@@ -4,19 +4,22 @@ The page names the kinds it shows; the server reads them on a fixed beat with
 the functions below the HTTP routes, for the same user, and sends the kinds
 whose answer differs. It carries no content: the page asks the normal route.
 Kinds are read side by side; a slow one holds up neither the others nor ``alive``.
+The lists of running sessions are also read when the node process of the user says
+that its sessions changed.
 
 Wire format:
 
     client: {"watch": ["open_sessions", "session:<id>", ...]}   replaces the set
     server: {"type": "watching", "kinds": [...]}   changes of these are seen from here on;
                                                    sent again when a slow kind joins
-    server: {"type": "changed",  "kinds": [...]}   at most once per beat
+    server: {"type": "changed",  "kinds": [...]}   at most once per beat, and at news of sessions
     server: {"type": "alive"}                      after ALIVE_SECONDS of silence
 """
 
 import asyncio
 import hashlib
 import json
+import math
 import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
@@ -41,6 +44,7 @@ from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive
 from kohakuterrarium.packages.walk import packages_fingerprint
 from kohakuterrarium.studio.identity.changed import settings_stamp
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
+from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
@@ -52,8 +56,12 @@ BEAT_SECONDS = 4.0
 ALIVE_SECONDS = 20.0
 # How long a beat waits for its readings; later ones count on the next beat.
 SETTLE_SECONDS = 0.5
+# At least this long between two readings for news of the node process.
+NEWS_SECONDS = 0.5
 MAX_KINDS = 64
 _MAX_KIND_LENGTH = 512
+# Among what the client sends: the node process has news.
+_NEWS = object()
 
 
 @dataclass(frozen=True)
@@ -139,23 +147,27 @@ async def _packages(caller: Caller, _: str) -> Any:
 
 @dataclass(frozen=True)
 class Kind:
-    """How to read one kind of list, every how many beats, and whether it names a session."""
+    """How to read one kind of list, every how many beats, and whether it names a session.
+
+    With ``news`` it is also read when the sessions of the node process changed.
+    """
 
     read: Callable[[Caller, str], Awaitable[Any]]
     beats: int = 1
     of_session: bool = False
+    news: bool = False
 
 
 KINDS: dict[str, Kind] = {
-    "runtime_graph": Kind(_runtime_graph),
-    "active_sessions": Kind(_active_sessions),
-    "open_sessions": Kind(_open_sessions),
-    "session": Kind(_session, of_session=True),
+    "runtime_graph": Kind(_runtime_graph, news=True),
+    "active_sessions": Kind(_active_sessions, news=True),
+    "open_sessions": Kind(_open_sessions, news=True),
+    "session": Kind(_session, of_session=True, news=True),
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
     "remote_access": Kind(_remote_access),
-    "node": Kind(_node),
+    "node": Kind(_node, news=True),
     "prefs": Kind(_prefs),
     "settings": Kind(_settings),
     "packages": Kind(_packages),
@@ -209,10 +221,18 @@ async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
 
 
 class Watch:
-    """The kinds one socket watches: their last reading and the readings under way."""
+    """The kinds one socket watches: their last reading and the readings under way.
 
-    def __init__(self, caller: Caller) -> None:
+    ``tell_news`` is called when the kinds with ``news`` are to be read by :meth:`look`.
+    """
+
+    def __init__(self, caller: Caller, tell_news: Callable[[], None]) -> None:
         self._caller = caller
+        self._tell_news = tell_news
+        self._news = SessionNews(self._hear)
+        # Kinds to read for news, and those whose reading for it is not taken yet.
+        self._due: set[str] = set()
+        self._awaited: set[str] = set()
         self._names: list[str] = []
         self._seen: dict[str, str] = {}
         self._reading: dict[str, asyncio.Task[str]] = {}
@@ -227,18 +247,52 @@ class Watch:
         for name in self._reading.keys() - set(names):
             self._reading.pop(name).cancel()
         self._names = names
+        self._due &= set(names)
+        self._awaited &= set(names)
+        self._follow()
         self._seen = {name: self._seen[name] for name in self.kinds}
         self._read(name for name in names if name not in self._seen)
 
     def beat(self, count: int) -> None:
         """Read the kinds due on beat ``count``."""
+        self._follow()
         self._read(name for name in self._names if not count % _split(name)[0].beats)
+
+    def _with_news(self) -> list[str]:
+        return [name for name in self._names if _split(name)[0].news]
+
+    def _follow(self) -> None:
+        """Hear the node process that the caller has now."""
+        if not self._with_news():
+            self._news.stop()
+            return
+        try:
+            self._news.follow(self._caller.service())
+        except Exception as exc:
+            logger.debug("No news of sessions", error=str(exc))
+
+    def _hear(self) -> None:
+        already, self._due = bool(self._due), set(self._with_news())
+        if not already:
+            self._tell_news()
+
+    def look(self) -> None:
+        """Read the kinds there is news for; one that is being read comes later."""
+        self._read(list(self._due))
+
+    @property
+    def has_news(self) -> bool:
+        """Whether readings for news are still to be begun or taken."""
+        return bool(self._due or self._awaited & self._reading.keys())
 
     def _read(self, names: Iterable[str]) -> None:
         # The readings of one beat share one look at the settings files.
         look = Look()
         for name in names:
             if name not in self._reading:
+                if name in self._due:
+                    self._due.discard(name)
+                    self._awaited.add(name)
                 self._reading[name] = asyncio.create_task(
                     _fingerprint(self._caller, name, look)
                 )
@@ -257,6 +311,7 @@ class Watch:
             elif current != self._seen[name]:
                 changed.append(name)
             self._seen[name] = current
+            self._awaited.discard(name)
         return joined, changed
 
 
@@ -270,9 +325,9 @@ async def changes(
     """Tell the client which of the kinds it watches changed."""
     await accept_with_auth_echo(websocket)
     caller = Caller(websocket, user, session_dir, principal)
-    messages: asyncio.Queue[str | None] = asyncio.Queue()
+    messages: asyncio.Queue[Any] = asyncio.Queue()
     reader = asyncio.create_task(_read(websocket, messages))
-    watch = Watch(caller)
+    watch = Watch(caller, lambda: messages.put_nowait(_NEWS))
     try:
         await _run(websocket, watch, messages)
     except (WebSocketDisconnect, RuntimeError):
@@ -283,7 +338,7 @@ async def changes(
         watch.choose([])
 
 
-async def _read(websocket: WebSocket, messages: asyncio.Queue[str | None]) -> None:
+async def _read(websocket: WebSocket, messages: asyncio.Queue[Any]) -> None:
     """Queue what the client sends; ``None`` once it is gone."""
     try:
         while True:
@@ -294,13 +349,16 @@ async def _read(websocket: WebSocket, messages: asyncio.Queue[str | None]) -> No
 
 
 async def _run(
-    websocket: WebSocket, watch: Watch, messages: asyncio.Queue[str | None]
+    websocket: WebSocket, watch: Watch, messages: asyncio.Queue[Any]
 ) -> None:
     """Answer watch requests and report changes, beat by beat, until the client leaves."""
     loop = asyncio.get_running_loop()
     count = 0
     next_beat = loop.time() + BEAT_SECONDS
     last_sent = loop.time()
+    # When to read for news, and the earliest time for that.
+    next_look = math.inf
+    may_look = 0.0
 
     async def send(kind: str, **fields: Any) -> None:
         nonlocal last_sent
@@ -309,14 +367,21 @@ async def _run(
 
     while True:
         try:
-            wait = max(0.0, next_beat - loop.time())
+            wait = max(0.0, min(next_beat, next_look) - loop.time())
             message = await asyncio.wait_for(messages.get(), wait)
         except asyncio.TimeoutError:
-            count += 1
-            next_beat = loop.time() + BEAT_SECONDS
-            watch.beat(count)
+            if loop.time() >= next_beat:
+                count += 1
+                next_beat = loop.time() + BEAT_SECONDS
+                watch.beat(count)
+            watch.look()
             joined, changed = await watch.settle()
+            may_look = loop.time() + NEWS_SECONDS
+            next_look = may_look if watch.has_news else math.inf
         else:
+            if message is _NEWS:
+                next_look = max(may_look, loop.time())
+                continue
             if message is None:
                 return
             watch.choose(_wanted(_parse(message)))

@@ -192,6 +192,7 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-recent']").text()).toContain("21")
     conversations.asked = false
     await flushPromises()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)

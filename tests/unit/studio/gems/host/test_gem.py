@@ -106,7 +106,8 @@ async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, 
     assert life.wakes(start) == []
     await life.pass_time(HOUR)
     (wake,) = life.wakes(start)
-    assert wake["reasons"] == [GIVEN]
+    # What it answers to the user is not "found nothing".
+    assert (wake["reasons"], wake["did"], wake["nothing"]) == ([GIVEN], [], False)
     assert "fix the typo" in life.minds.read[-1]
     assert "name the pages" in life.minds.read[-1]
 

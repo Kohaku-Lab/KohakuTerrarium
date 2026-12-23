@@ -1423,6 +1423,7 @@ export default {
   "graph.status.paused": "paused",
   "graph.status.stopped": "stopped",
   "graph.status.error": "error",
+  "graph.status.away": "away",
   "graph.node.privileged": "Privileged node",
   "graph.node.tools": "Registered tools",
   "graph.node.toolCount": ({ count }) => `${count} tool${count === 1 ? "" : "s"}`,

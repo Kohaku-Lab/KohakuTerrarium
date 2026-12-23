@@ -2,16 +2,17 @@
   <div ref="scroller" class="kt-graph-map kt-v2-canvas overflow-auto overscroll-contain" data-test="graph-map" @click.self="$emit('select', null)">
     <div class="relative mx-auto" :style="{ width: `${width}px` }">
       <div class="kt-v2-canvas sticky top-0 z-2 flex px-[5px] pt-2">
-        <button v-for="column in graph.columns" :key="column.id" type="button" class="kt-v2-line kt-v2-panel min-w-0 mx-[3px] h-16 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-opacity" :class="[column.dim ? 'opacity-35' : '', selected === column.id ? 'outline outline-2 outline-iolite' : '']" :style="{ width: `${step - 6}px` }" :aria-pressed="selected === column.id" :data-test="`graph-creature-${column.creature.name}`" @click="toggle(column.id)">
+        <button v-for="column in graph.columns" :key="column.id" type="button" class="kt-v2-line kt-v2-panel min-w-0 mx-[3px] h-16 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-opacity" :class="[column.dim ? 'opacity-35' : '', column.creature.status === 'away' ? 'border-dashed' : '', selected === column.id ? 'outline outline-2 outline-iolite' : '']" :style="{ width: `${step - 6}px` }" :aria-pressed="selected === column.id" :data-test="`graph-creature-${column.creature.name}`" @click="toggle(column.id)">
           <span class="h-4 flex items-center gap-1.5">
             <span v-if="waiting.includes(column.creature.name)" class="i-carbon-warning-alt text-amber" />
             <span v-else-if="column.creature.status === 'busy'" class="i-carbon-circle-dash animate-spin text-aquamarine" />
+            <CreatureMark v-else-if="column.creature.status === 'away'" state="away" />
             <span v-else class="w-2 h-2 rounded-full" :class="statusStyle(column.creature.status).dot" />
             <span v-if="column.creature.privileged" class="i-carbon-security text-iolite/80 text-sm" />
             <GuestMark v-if="column.creature.guest" class="text-sm" />
             <span v-if="column.creature.full" class="text-[11px] font-semibold tabular-nums text-amber-shadow dark:text-amber-light" :title="t('graph.team.fullHint', { used: column.creature.below })">{{ column.creature.below }}/{{ column.creature.spawn.limit }}</span>
           </span>
-          <span class="max-w-full truncate text-[13.5px] leading-[18px] font-semibold text-warm-800 dark:text-warm-100">{{ column.creature.name }}</span>
+          <span class="max-w-full truncate text-[13.5px] leading-[18px] font-semibold" :class="column.creature.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ column.creature.name }}</span>
         </button>
       </div>
       <div class="relative" :style="{ height: `${height}px` }" @click.self="$emit('select', null)">
@@ -53,6 +54,7 @@
 import { useElementSize } from "@vueuse/core"
 import { computed, ref } from "vue"
 
+import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
 import { lastRows } from "@/features/session/touch/graph/phoneGraph"

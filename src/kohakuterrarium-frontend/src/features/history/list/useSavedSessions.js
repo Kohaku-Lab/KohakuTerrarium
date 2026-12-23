@@ -238,8 +238,16 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resumeOn: resumeOn.value,
   })
 
+  /** The list as it is known, then with what the running sessions have written since. */
+  async function openList() {
+    const first = fetchSessions()
+    const mine = generation
+    await first
+    if (mine === generation && rows.value.some((row) => row.live)) await fetchSessions(true)
+  }
+
   onMounted(() => {
-    fetchSessions()
+    void openList()
     if (!projects.loaded) void projects.load()
   })
   onBeforeUnmount(() => {

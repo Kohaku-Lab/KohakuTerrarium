@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
 import RoomActions from "./RoomActions.vue"
@@ -91,6 +91,28 @@ describe("a message of a channel", () => {
     expect(said.find("strong").text()).toBe("bold")
     expect(said.text()).toContain("[inline UI]")
     expect(said.find("button").exists()).toBe(false)
+  })
+
+  it("held, opens its actions; the finger that lifts over them presses nothing", async () => {
+    vi.useFakeTimers()
+    const sheet = document.body.appendChild(document.createElement("button"))
+    const pressed = vi.fn()
+    sheet.addEventListener("click", pressed)
+    const { wrapper, room } = show(row("m1", "ann", "Look"), { touch: true })
+    const press = (el, type) =>
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0 }))
+    press(wrapper.find(".room-row").element, "pointerdown")
+    vi.advanceTimersByTime(1000)
+    expect(room.menu.value?.row.id).toBe("ch_m1")
+    press(sheet, "pointerup")
+    sheet.click()
+    expect(pressed).not.toHaveBeenCalled()
+    press(sheet, "pointerdown")
+    press(sheet, "pointerup")
+    sheet.click()
+    expect(pressed).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    sheet.remove()
   })
 
   it("tells under it who left and joined, and names the sender anew after that", async () => {

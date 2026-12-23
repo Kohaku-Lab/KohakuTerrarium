@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-900 overflow-hidden">
+  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">

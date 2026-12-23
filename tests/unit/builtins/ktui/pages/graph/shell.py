@@ -8,7 +8,7 @@ from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 
 
-def entry(cid, privileged=False, busy=False, running=True, guest=None):
+def entry(cid, privileged=False, busy=False, running=True, guest=None, absence=None):
     view = SimpleNamespace(name=cid, usage=Usage(), jobs={}, queued_count=0)
     agent = SimpleNamespace(_running=running, busy=busy, remote_memory={"notes": []})
     creature = SimpleNamespace(
@@ -19,6 +19,7 @@ def entry(cid, privileged=False, busy=False, running=True, guest=None):
         agent=agent,
         graph_id="g",
         guest=guest,
+        absence=absence,
     )
     return SimpleNamespace(creature=creature, view=view, agent=agent)
 

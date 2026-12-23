@@ -16,6 +16,8 @@ DEFAULT_CONTENT_ARG_MAP: dict[str, str] = {
     "grep": "pattern",
     "tree": "path",
     "send_message": "message",
+    "send_channel": "message",
+    "group_send": "message",
     "info": "tool_name",
     "read_job": "job_id",
 }

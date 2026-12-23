@@ -65,7 +65,12 @@ describe("delete requests", () => {
           creatures: [
             line("top", null, { send_channels: ["x"] }),
             line("mid", "top", { listen_channels: ["x"], send_channels: ["y"] }),
-            line("low", "mid", { listen_channels: ["y"], send_channels: ["z"] }),
+            line("low", "mid", {
+              listen_channels: ["y"],
+              send_channels: ["z"],
+              home_node: "desk",
+              away_since: 1000,
+            }),
             line("leaf", "low", { listen_channels: ["z"] }),
           ],
         },
@@ -80,15 +85,23 @@ describe("delete requests", () => {
     const { item: mid, req } = ask("mid")
     const [keep, subtree] = req.choices
     expect(keep.label).toBe('graph.team.keepFor:{"n":1,"name":"top"}')
-    expect(keep.lines[0]).toBe('graph.confirm.splits:{"n":2}')
+    expect(keep.lines).toEqual([])
     expect(subtree.label).toBe('graph.team.removeAll:{"n":2}')
-    expect(subtree.lines).toEqual(["· low, leaf"])
+    expect(subtree.lines).toEqual([
+      "· low, leaf",
+      'machine.removedLater:{"names":"low","machine":"desk"}',
+    ])
+    expect(req.lines).toHaveLength(1)
+    expect(ask("low").req.lines).toContain('machine.removedLater:{"names":"low","machine":"desk"}')
     await keep.run()
     expect(actions.removeCreature).toHaveBeenLastCalledWith(mid)
     await subtree.run()
     expect(actions.removeCreature).toHaveBeenLastCalledWith(mid, { subtree: true })
 
     expect(ask("top").req.choices[0].label).toBe('graph.team.keep:{"n":1}')
+    expect(ask("top").req.choices[1].lines[1]).toBe(
+      'machine.removedLater:{"names":"low","machine":"desk"}',
+    )
     expect(ask("leaf").req.choices).toBeUndefined()
   })
 

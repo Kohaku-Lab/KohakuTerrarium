@@ -256,15 +256,32 @@ class HostRecord:
         )
 
     def absent_workers(self) -> list[dict[str, Any]]:
-        """The workers that are away: when each was last seen, and its sessions."""
-        return [
-            {
-                "node_id": node,
-                "last_seen": at,
-                "sessions": sorted({g for n, g in self.away.values() if n == node}),
-            }
-            for node, at in sorted(self.left.items())
-        ]
+        """The workers that are away: when each was last seen, and its sessions.
+
+        ``creatures`` maps each of its creatures to what it does to that one once it is
+        back (``stop``, ``kill``, ``pause`` or nothing). ``removed`` are the sessions it
+        still has whose creatures were all removed.
+        """
+        found = []
+        for node, at in sorted(self.left.items()):
+            graphs = {g for n, g in self.away.values() if n == node}
+            there = [o for o in self.creatures.get(node, ()) if o.graph_id in graphs]
+            left = {one.graph_id for one in there}
+            held = self.removed_creatures.held_back
+            removed = (graphs - left) & self.removed_creatures.graphs()
+            found.append(
+                {
+                    "node_id": node,
+                    "last_seen": at,
+                    "sessions": sorted(graphs - removed),
+                    "creatures": {
+                        one.creature_id: held(one.graph_id).get(one.creature_id, "")
+                        for one in there
+                    },
+                    "removed": sorted(removed),
+                }
+            )
+        return found
 
     def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
         """Whether an absent worker runs a creature called ``name`` in those graphs."""

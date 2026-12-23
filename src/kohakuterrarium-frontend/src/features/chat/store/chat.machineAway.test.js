@@ -178,6 +178,27 @@ describe("chat of a session whose machine leaves", () => {
     expect(cluster.markSiteOffline).not.toHaveBeenCalled()
   })
 
+  it("comes back at once when the team changed, and knows again who works", async () => {
+    chat.tabs = ["alice"]
+    chat.activeTab = "alice"
+    chat.messagesByTab = { alice: [], bob: [], ren: [] }
+    chat._connectTerrarium("graph_1", chat._instanceGeneration)
+    last().onopen()
+    chat.processingByTab = { alice: false, bob: true, ren: true }
+    chat.runningJobs = { j1: { tab: "ren" }, j2: { tab: "bob" } }
+    // Ren left with their machine; bob is still at work.
+    chat._loadHistory = vi.fn(async (tab) => tab !== "ren")
+    last().onclose({ code: 1012, reason: "team changed" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sockets).toHaveLength(2)
+    expect(toasts()).toBe(0)
+    last().onopen()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(chat._loadHistory.mock.calls.map(([tab]) => tab).sort()).toEqual(["alice", "bob", "ren"])
+    expect(chat.processingByTab).toEqual({ alice: false, bob: true })
+    expect(Object.keys(chat.runningJobs)).toEqual(["j2"])
+  })
+
   it("reconnects no more once the session is left", async () => {
     cluster.$patch({ connected: [], silent: ["desk"] })
     connect()
@@ -286,6 +307,70 @@ describe("a session while its machine is away", () => {
     frame({ type: "user_input", content: "Go on with this", pending_id: input.event_id })
     expect(queue()).toEqual([])
     expect(texts().at(-1)).toBe("Go on with this")
+  })
+
+  it("keeps what is typed for one creature that is away while the session goes on", async () => {
+    chat.sessionInfo = { ...chat.sessionInfo, homeNode: "_host" }
+    const session = (status) => ({ creatures: [{ name: "alice", status, home_node: "desk" }] })
+    connect()
+    last().onopen()
+    chat.processingByTab = { alice: true, bob: true }
+    chat.runningJobs = { j1: { tab: "alice" }, j2: { tab: "bob" } }
+    chat._noteAway(session("away"))
+    expect(chat.machineAwayAt("alice")).toBe("desk")
+    expect(chat.machineAwayAt("bob")).toBe("")
+    expect(chat.processingByTab.alice).toBeFalsy()
+    expect(chat.processingByTab.bob).toBe(true)
+    expect(Object.keys(chat.runningJobs)).toEqual(["j2"])
+
+    last().send.mockClear()
+    await chat.send("Later", { tab: "alice" })
+    expect(last().send).not.toHaveBeenCalled()
+    expect(queue()).toMatchObject([{ waitsFor: "desk" }])
+
+    // It is back and has the message, which its history shows.
+    const [sent] = queue()
+    held = []
+    chat._resyncHistory = vi.fn(async () => {
+      chat.messagesByTab.alice = [{ id: "u", role: "user", eventId: sent.eventId, content: "x" }]
+      return true
+    })
+    chat._noteAway(session("running"))
+    await flush()
+    expect(queue()).toEqual([])
+  })
+
+  it("connects anew for a creature on a machine that came after the connection, between turns", async () => {
+    chat.sessionInfo = { ...chat.sessionInfo, homeNode: "_host" }
+    const at = (name, home_node, status = "idle") => ({ name, home_node, status })
+    const session = (status) => ({ creatures: [at("lead", "_host"), at("alice", "desk", status)] })
+    connect()
+    chat._noteAway(session("away"))
+    last().onopen()
+    chat._historyLoaded = true
+    chat.processingByTab = { lead: true }
+    const first = last()
+    chat._noteAway(session("idle"))
+    expect(last()).toBe(first)
+
+    // Its machine is there, but this connection does not reach it.
+    terrariumAPI.sendInput.mockResolvedValue({ waiting: null })
+    first.send.mockClear()
+    await chat.send("Hello", { tab: "alice" })
+    expect(first.send).not.toHaveBeenCalled()
+    expect(terrariumAPI.sendInput).toHaveBeenCalledTimes(1)
+    expect(texts()).toEqual(["Hello"])
+
+    chat.processingByTab = {}
+    chat._noteAway(session("idle"))
+    expect(last()).not.toBe(first)
+    last().onopen()
+    chat._historyLoaded = true
+    const second = last()
+    chat._noteAway(session("idle"))
+    expect(last()).toBe(second)
+    await chat.send("Again", { tab: "alice" })
+    expect(second.send).toHaveBeenCalled()
   })
 
   it("becomes an ordinary queued message when the creature is still at work", async () => {

@@ -1236,6 +1236,7 @@ export default {
   "graph.status.paused": "已暂停",
   "graph.status.stopped": "已停止",
   "graph.status.error": "错误",
+  "graph.status.away": "不在线",
   "graph.node.privileged": "特权节点",
   "graph.node.tools": "已注册工具",
   "graph.node.toolCount": "{count} 个工具",

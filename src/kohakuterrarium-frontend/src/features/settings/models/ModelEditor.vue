@@ -4,7 +4,7 @@
       <header class="flex items-start gap-3 flex-wrap">
         <div class="flex-1 min-w-0 max-md:basis-full">
           <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 break-all">{{ headerTitle }}</h3>
+            <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ headerTitle }}</h3>
             <span v-if="builtin" class="chip-warm">{{ t("settings.models.builtin") }}</span>
             <span v-else-if="editing" class="chip-iolite">{{ t("settings.models.user") }}</span>
             <span v-else class="chip-amber">{{ t("settings.models.unsaved") }}</span>

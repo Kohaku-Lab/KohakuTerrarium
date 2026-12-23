@@ -96,6 +96,7 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert "OpenAI does not accept this key" in printed
     assert "one short request to OpenAI" in printed
     assert KEY not in printed and "wrong-0123" not in printed
+    assert "mozilla.org" not in printed
     assert get_default_model() == "openai/gpt-5.6-sol"
     assert "Do creatures ask before they change something?" in printed
     assert not approvals.asks() and approvals.answered()

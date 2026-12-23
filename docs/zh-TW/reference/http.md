@@ -109,7 +109,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE /api/sessions/active/{session_id}` | 停止工作階段。它仍然保存著，可以恢復。 |
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用於可能沒有在執行的對話；不會為此恢復它。 |
-| `GET /api/sessions/active/{session_id}/creatures` | 工作階段裡的生物。 |
+| `GET /api/sessions/active/{session_id}/creatures` | 工作階段在所有機器上的生物。機器離線的生物帶有 `away_since`（從 epoch 起的秒數，不知道時為 0）和 `held`：機器回來後會對它做什麼（`stop`、`kill`、`pause` 或空）。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一隻生物。內容：[`CreatureAdd`](#creatureadd)。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
@@ -1045,7 +1045,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket 端點
 
-訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了。
+訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了；原因為 `team changed` 時，表示工作階段在另一台機器上多了或少了生物。
 不能附上標頭的用戶端先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用
 `?kt_ticket=<ticket>` 打開 socket。見[認證](../guides/authentication.md)。
 

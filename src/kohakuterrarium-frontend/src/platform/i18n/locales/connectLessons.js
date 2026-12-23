@@ -185,7 +185,7 @@ export default {
     "connect.have.own": "다른 제공업체 또는 내 서버",
     "connect.key.optional": "서버에 키가 필요 없으면 비워 두세요.",
     "connect.key.where": "아직 키가 없나요? 여기에서 만들 수 있습니다:",
-    "connect.install": "KT가 실행되는 컴퓨터에 {program}을(를) 설치합니다.",
+    "connect.install": "KT가 실행되는 컴퓨터에 {program} 프로그램을 설치합니다.",
     "connect.install.open": "설치 방법 보기",
     "connect.signIn": "로그인: 그 컴퓨터의 터미널에서 실행하세요.",
     "connect.look": "그런 다음 다시 찾습니다.",
@@ -195,14 +195,14 @@ export default {
       "아직 안 됐습니다. 글에 이유가 있고, 대개 첫 번째 버튼으로 해결됩니다. 아무것도 저장되지 않았습니다.",
     "connect.done": "모델이 답했고 연결되었습니다. 아래에서 계속하세요.",
     "connect.done.program":
-      "{program}이(가) 연결되었습니다. 세션에서 입력란 아래의 모델 이름을 누르면 모델을 고를 수 있습니다.",
+      "{program} 연결이 끝났습니다. 세션에서 입력란 아래의 모델 이름을 누르면 모델을 고를 수 있습니다.",
     "connect.codex.way": "ChatGPT 구독을 사용합니다. 키는 필요 없습니다.",
     "connect.codex.page":
       "페이지를 열어 ChatGPT에 로그인하고 동의하세요. 여기에 코드가 보이면 그 페이지에 입력하세요. 그다음은 KT가 알아서 계속합니다.",
     "connect.program.way":
       "KT는 내 {program}과(와) 그 구독을 사용합니다. 로그인 정보는 보지 않습니다.",
     "connect.program.install":
-      "KT가 실행되는 컴퓨터에 {program}이(가) 있어야 합니다. 이 페이지에 설치 방법이 있습니다.",
+      "KT가 실행되는 컴퓨터에 {program} 프로그램이 있어야 합니다. 이 페이지에 설치 방법이 있습니다.",
     "connect.program.command": "이것을 복사해 그 컴퓨터의 터미널에서 실행하고 로그인하세요.",
     "connect.program.look": "로그인했나요? KT가 다시 찾게 하세요.",
     "connect.program.again":
@@ -218,7 +218,7 @@ export default {
     "connect.own.api":
       "제공업체가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
     "connect.own.key":
-      "제공업체 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’을(를) 누르세요.",
+      "제공업체 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
   },
   de: {
     "connect.show": "Schritt für Schritt zeigen",

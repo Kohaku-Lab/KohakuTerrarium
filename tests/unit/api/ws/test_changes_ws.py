@@ -3,6 +3,7 @@
 import asyncio
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -20,6 +21,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.ws import changes as changes_mod
 from kohakuterrarium.api.ws.changes import Kind
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.file.look import once
 
 _ROUNDS = 4
@@ -174,6 +176,33 @@ class TestChanges:
             assert ws.receive_json() == {"type": "watching", "kinds": ["slow", "fast"]}
 
 
+class TestNews:
+    def test_much_news_is_few_readings_and_a_slow_one_is_told_when_it_is_there(
+        self, client, lists, monkeypatch
+    ):
+        monkeypatch.setattr(changes_mod, "BEAT_SECONDS", 30.0)
+        monkeypatch.setattr(changes_mod, "SETTLE_SECONDS", 0.05)
+        monkeypatch.setitem(changes_mod.KINDS, "slow", lists.kind("slow", news=True))
+        directory = OwnDirectory()
+        set_service(SimpleNamespace(directory=directory))
+        report = {"graphs": {}, "about": {}, "full": True}
+        began = time.monotonic()
+        with client.websocket_connect(URL) as ws:
+            _watch(ws, "slow", "fast")
+            lists.held.add("slow")
+            lists.values = {"slow": 1, "fast": 1}
+            for _ in range(50):
+                client.portal.call(directory.take, report)
+            while lists.reads.count("slow") < 2:
+                time.sleep(0.01)
+            lists.held.clear()
+            # Nobody looked at the other list, which has nothing to do with sessions.
+            assert ws.receive_json() == {"type": "changed", "kinds": ["slow"]}
+            assert lists.reads.count("slow") < 5 and lists.reads.count("fast") == 1
+        assert time.monotonic() - began < 15
+        assert directory.on_change == directory.on_start == []
+
+
 @pytest.fixture
 def accounts(tmp_path, monkeypatch):
     """The whole app with required accounts, a pool of engines and a fast beat."""
@@ -320,7 +349,7 @@ async def test_readings_of_one_beat_share_one_look_and_the_next_beat_looks_again
         return 0
 
     monkeypatch.setattr(changes_mod, "KINDS", {"a": Kind(read), "b": Kind(read)})
-    watch = changes_mod.Watch(None)
+    watch = changes_mod.Watch(None, lambda: None)
     watch.choose(["a", "b"])
     await watch.settle()
     assert answers == [1, 1]

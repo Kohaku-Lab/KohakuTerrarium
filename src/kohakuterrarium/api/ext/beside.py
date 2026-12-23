@@ -56,6 +56,8 @@ _SERVICE_SCOPE_KEY = "kt.ext.service"
 _ADMIN = "given"
 # The largest piece of an answer in one frame.
 _PIECE = 64 * 1024
+# How many frames a page is ahead of a slow browser at most.
+_WINDOW = 64
 
 
 async def pass_on(
@@ -84,6 +86,7 @@ async def pass_on(
         try:
             async for message in stream:
                 await send(_as_asgi(message))
+                await stream.taken()
         finally:
             incoming.cancel()
             await asyncio.gather(incoming, return_exceptions=True)
@@ -200,7 +203,7 @@ async def page(
         for piece in _pieces(message):
             await port.send(_as_plain(piece))
 
-    port.ready()
+    port.ready(window=_WINDOW)
     await made.app(scope, port.receive, send)
 
 

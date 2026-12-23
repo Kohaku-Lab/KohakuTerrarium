@@ -94,6 +94,15 @@ describe("inside", () => {
     expect(sessionState([row(false, "stopped"), row(true)])).toBe("processing")
     expect(sessionState([])).toBe("idle")
   })
+
+  it("is away only when every creature is; else those that are do not count", () => {
+    const away = row(false, "away")
+    expect(sessionState([away, away])).toBe("away")
+    expect(stateLine([away])[0]).toBe("machine.awayShort")
+    expect(sessionState([away, row(true)])).toBe("processing")
+    expect(stateLine([away, row(true)])[0]).toBe("touch.session.busy")
+    expect(sessionState([away, row(false, "stopped")])).toBe("stopped")
+  })
 })
 
 describe("asks", () => {

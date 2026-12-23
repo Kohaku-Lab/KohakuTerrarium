@@ -211,6 +211,25 @@ describe("graph model", () => {
     expect(predictChannelRemoval(linear, channelNodeId("g", "y"))).toEqual([["a", "b"], ["c"]])
   })
 
+  it("keeps a creature with the one that created it, or that takes it over", () => {
+    const by = (id, parent) => creature(id, { parent_creature_id: parent })
+    const team = buildGraphModel({
+      graphs: [
+        {
+          graph_id: "g",
+          creatures: [by("top", null), by("mid", "top"), by("low", "mid"), by("leaf", "low")],
+        },
+      ],
+    })
+    expect(predictRemoval(team, "leaf")).toEqual([["top", "mid", "low"]])
+    expect(predictRemoval(team, "mid")).toEqual([["top", "low", "leaf"]])
+    expect(predictRemoval(team, "mid", { subtree: true })).toEqual([["top"]])
+    const pair = buildGraphModel({
+      graphs: [{ graph_id: "g", creatures: [by("top", null), by("a", "top"), by("b", "top")] }],
+    })
+    expect(predictRemoval(pair, "top")).toEqual([["a"], ["b"]])
+  })
+
   it("expects no split from an agent outside KT, and no link through it", () => {
     const visited = buildGraphModel({
       graphs: [

@@ -6,7 +6,8 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 /**
  * The machine an open session waits for: `{nodeId, since}` when it is away,
  * `{nodeId, silent: true}` when it does not answer, else null.
- * Also the session's saved name and its open conversation, if any.
+ * Also whether its creatures were removed while it is away, the session's saved
+ * name and its open conversation, if any.
  * `getInstance` is the session as last read, `isGone` whether the server no
  * longer lists it as running.
  */
@@ -23,5 +24,6 @@ export function useSessionMachine(getTarget, getInstance, isGone) {
     if (away) return away
     return cluster.isSilent(home.value) ? { nodeId: home.value, silent: true } : null
   })
-  return { machine, sessionName, savedRow }
+  const removed = computed(() => cluster.isRemoved(sessionName.value))
+  return { machine, removed, sessionName, savedRow }
 }

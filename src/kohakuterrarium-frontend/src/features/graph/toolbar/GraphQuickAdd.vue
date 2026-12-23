@@ -1,9 +1,9 @@
 <template>
   <ModalShell @close="$emit('close')">
     <template #title>{{ title }}</template>
-    <div class="flex flex-col gap-3">
+    <form :id="formId" ref="formEl" class="flex flex-col gap-3" @submit.prevent="submit">
       <div class="flex gap-1">
-        <button v-for="k in kinds" :key="k.id" class="kt-graph-chip" :class="kind === k.id ? 'kt-graph-chip--on' : ''" @click="kind = k.id">{{ k.label }}</button>
+        <button v-for="k in kinds" :key="k.id" type="button" class="kt-graph-chip" :class="kind === k.id ? 'kt-graph-chip--on' : ''" @click="kind = k.id">{{ k.label }}</button>
       </div>
 
       <div v-if="contextCreature" class="text-xs text-warm-500">{{ contextHint }}</div>
@@ -22,7 +22,7 @@
         </label>
         <div class="max-h-56 overflow-y-auto flex flex-col gap-0.5 border border-warm-200 dark:border-warm-700 rounded p-1">
           <div v-if="loadingConfigs" class="text-xs text-warm-500 p-2">{{ t("graph.chat.loading") }}</div>
-          <button v-for="cfg in filteredConfigs" :key="cfg.path" class="text-left px-2 py-1.5 rounded text-xs" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
+          <button v-for="cfg in filteredConfigs" :key="cfg.path" type="button" class="text-left px-2 py-1.5 rounded text-xs" :class="configPath === cfg.path ? 'bg-iolite/10 text-iolite' : 'hover:bg-warm-100 dark:hover:bg-warm-800'" @click="pickConfig(cfg)">
             <div class="font-medium">{{ cfg.name }}</div>
             <div v-if="cfg.description" class="text-warm-500 truncate">{{ cfg.description }}</div>
           </button>
@@ -50,18 +50,18 @@
       </template>
 
       <div v-if="nameTaken" class="text-xs text-coral">{{ t("graph.quickAdd.nameTaken") }}</div>
-    </div>
+    </form>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <button class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("graph.action.cancel") }}</button>
-        <button class="btn-primary text-xs px-3 py-1.5" :disabled="!canSubmit || busy" @click="submit">{{ t("graph.action.create") }}</button>
+        <button type="button" class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("graph.action.cancel") }}</button>
+        <button type="submit" :form="formId" class="btn-primary text-xs px-3 py-1.5" :disabled="!canSubmit || busy">{{ t("graph.action.create") }}</button>
       </div>
     </template>
   </ModalShell>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, onMounted, ref, useId, watch } from "vue"
 
 import ModalShell from "@/design/ModalShell.vue"
 import { configAPI } from "@/platform/api/api"
@@ -91,6 +91,8 @@ const name = ref("")
 const channelName = ref(contextCreature.value ? `${contextCreature.value.name}-out` : "")
 const description = ref("")
 const busy = ref(false)
+const formId = useId()
+const formEl = ref(null)
 
 const kinds = computed(() => [
   { id: "creature", label: t("graph.quickAdd.creature") },
@@ -172,6 +174,8 @@ async function submit() {
     busy.value = false
   }
 }
+
+watch(kind, () => formEl.value?.querySelector("input")?.focus(), { immediate: true, flush: "post" })
 
 onMounted(async () => {
   loadingConfigs.value = true

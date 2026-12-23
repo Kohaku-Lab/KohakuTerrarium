@@ -37,6 +37,9 @@ export default {
     "machine.sessions": ({ n }) => (n === 1 ? "1 session" : `${n} sessions`),
     "machine.removedLater": "{names} on {machine}: removed as soon as that machine is back",
     "machine.stoppedLater": "{names} on {machine}: stopped as soon as that machine is back",
+    "machine.stopsThen": "stops once it is back",
+    "machine.pausesThen": "pauses once it is back",
+    "machine.removed": "The creatures of this session were removed.",
   },
   "zh-TW": {
     "lab.history.status.away": "機器不在線",
@@ -74,6 +77,9 @@ export default {
     "machine.sessions": "{n} 個工作階段",
     "machine.removedLater": "{machine} 上的 {names}：那台機器回來後就會移除",
     "machine.stoppedLater": "{machine} 上的 {names}：那台機器回來後就會停止",
+    "machine.stopsThen": "回來後就會停止",
+    "machine.pausesThen": "回來後就會暫停",
+    "machine.removed": "這個工作階段的生物都已移除。",
   },
   "zh-CN": {
     "lab.history.status.away": "机器不在线",
@@ -111,6 +117,9 @@ export default {
     "machine.sessions": "{n} 个会话",
     "machine.removedLater": "{machine} 上的 {names}：那台机器回来后就会移除",
     "machine.stoppedLater": "{machine} 上的 {names}：那台机器回来后就会停止",
+    "machine.stopsThen": "回来后就会停止",
+    "machine.pausesThen": "回来后就会暂停",
+    "machine.removed": "这个会话的生物都已移除。",
   },
   ja: {
     "lab.history.status.away": "マシン未接続",
@@ -152,6 +161,9 @@ export default {
     "machine.sessions": "{n} 件のセッション",
     "machine.removedLater": "{machine} の {names}：そのマシンが戻りしだい削除されます",
     "machine.stoppedLater": "{machine} の {names}：そのマシンが戻りしだい停止します",
+    "machine.stopsThen": "戻りしだい停止します",
+    "machine.pausesThen": "戻りしだい一時停止します",
+    "machine.removed": "このセッションのクリーチャーは取り除かれました。",
   },
   ko: {
     "lab.history.status.away": "기기 연결 끊김",
@@ -192,6 +204,9 @@ export default {
     "machine.sessions": "세션 {n}개",
     "machine.removedLater": "{machine}의 {names}: 그 기기가 돌아오면 제거됩니다",
     "machine.stoppedLater": "{machine}의 {names}: 그 기기가 돌아오면 중지됩니다",
+    "machine.stopsThen": "돌아오면 중지됩니다",
+    "machine.pausesThen": "돌아오면 일시 중지됩니다",
+    "machine.removed": "이 세션의 크리처가 모두 제거되었습니다.",
   },
   de: {
     "lab.history.status.away": "Maschine nicht verbunden",
@@ -237,5 +252,8 @@ export default {
       "{names} auf {machine}: wird entfernt, sobald die Maschine wieder da ist",
     "machine.stoppedLater":
       "{names} auf {machine}: wird gestoppt, sobald die Maschine wieder da ist",
+    "machine.stopsThen": "stoppt, sobald sie wieder da ist",
+    "machine.pausesThen": "pausiert, sobald sie wieder da ist",
+    "machine.removed": "Die Kreaturen dieser Sitzung wurden entfernt.",
   },
 }

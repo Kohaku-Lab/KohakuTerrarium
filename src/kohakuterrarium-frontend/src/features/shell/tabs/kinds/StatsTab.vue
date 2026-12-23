@@ -35,10 +35,10 @@
         <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.sessionsOverview") }}</h2>
         <div v-if="sessionStatsLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
         <template v-else>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" data-test="stats-recency">
             <Metric :label="t('shell.stats.last24h')" :value="String(sessionStats.by_recency?.['1d'] ?? 0)" />
-            <Metric :label="t('shell.stats.last7d')" :value="String(sessionStats.by_recency?.['7d'] ?? 0)" />
-            <Metric :label="t('shell.stats.last30d')" :value="String(sessionStats.by_recency?.['30d'] ?? 0)" />
+            <Metric :label="t('shell.stats.last7d')" :value="String(activeWithin('1d', '7d'))" />
+            <Metric :label="t('shell.stats.last30d')" :value="String(activeWithin('1d', '7d', '30d'))" />
             <Metric :label="t('shell.stats.older')" :value="String(sessionStats.by_recency?.['older'] ?? 0)" />
           </div>
           <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
@@ -55,7 +55,7 @@
               <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byStatus") }}</div>
               <ul class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_status" :key="k" class="flex items-center justify-between">
-                  <span class="text-warm-700 dark:text-warm-300">{{ statusLabel(k) || t("shell.stats.unknown") }}</span>
+                  <span class="text-warm-700 dark:text-warm-300">{{ savedStatus(k) }}</span>
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
@@ -104,7 +104,7 @@
         <div v-if="providersLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
         <div v-else-if="providers.length === 0" class="text-warm-400 italic text-sm py-2">{{ t("shell.stats.noProviders") }}</div>
         <ul v-else class="space-y-1.5 text-sm">
-          <li v-for="p in providers" :key="p.name" class="flex items-center gap-3 py-1 border-b border-warm-100 dark:border-warm-800/50 last:border-b-0">
+          <li v-for="p in providers" :key="p.name" :data-test="`stats-provider-${p.name}`" class="flex items-center gap-3 py-1 border-b border-warm-100 dark:border-warm-800/50 last:border-b-0">
             <span class="w-2 h-2 rounded-full" :class="dotForState(p.state)" />
             <span class="font-medium text-warm-700 dark:text-warm-300 w-40 truncate">{{ p.name }}</span>
             <span class="text-xs text-warm-500">{{ stateLabel(p.state) }}</span>
@@ -264,7 +264,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 
-const { t, statusLabel } = useI18n()
+const { t } = useI18n()
 const { isCompact } = useDensity()
 
 // Inline row component for the throughput strip — keeps the scroll
@@ -307,6 +307,18 @@ const CONFIG_TYPES = { agent: "common.agent", creature: "graph.quickAdd.creature
 const typeLabel = (type) => (type in CONFIG_TYPES ? t(CONFIG_TYPES[type]) : type)
 const sessionStats = ref({})
 const sessionStatsLoading = ref(true)
+
+/** Sessions active within the time of all `buckets`, which each count only their own part. */
+function activeWithin(...buckets) {
+  return buckets.reduce((sum, bucket) => sum + (sessionStats.value.by_recency?.[bucket] ?? 0), 0)
+}
+
+const STATUSES = ["running", "paused", "completed", "crashed", "error"]
+function savedStatus(status) {
+  if (STATUSES.includes(status)) return t(`sessionViewer.status.${status}`)
+  if (status === "shutdown" || status === "away") return t(`lab.history.status.${status}`)
+  return status && status !== "unknown" ? status : t("shell.stats.unknown")
+}
 
 async function loadSessionStats() {
   sessionStatsLoading.value = true
@@ -359,7 +371,9 @@ async function loadProviders() {
     providers.value = backendList.map((b) => {
       const name = b.name ?? b.provider
       const key = keyByProvider.get(name)
+      const envName = b.api_key_env || key?.env_var
       const isCodex = (b.backend_type ?? "").toLowerCase() === "codex"
+      const byLogin = b.backend_type === "grok-subscription"
       let state = "unconfigured"
       let detail = ""
       if (isCodex) {
@@ -370,12 +384,12 @@ async function loadProviders() {
           state = "unconfigured"
           detail = t("shell.stats.oauthRequired")
         }
-      } else if (b.has_key === true || b.available === true || key) {
+      } else if (b.available || key?.has_key || key?.available) {
         state = "ok"
-        detail = key?.masked_key ? t("shell.stats.keyIs", { key: key.masked_key }) : b.env_var ? t("shell.stats.envIs", { name: b.env_var }) : t("shell.stats.keySet")
+        detail = key?.masked_key ? t("shell.stats.keyIs", { key: key.masked_key }) : envName ? t("shell.stats.envIs", { name: envName }) : t(byLogin ? "shell.stats.oauthSignedIn" : "shell.stats.keySet")
       } else {
         state = "unconfigured"
-        detail = b.env_var ? t("shell.stats.setEnv", { name: b.env_var }) : t("shell.stats.noKey")
+        detail = envName ? t("shell.stats.setEnv", { name: envName }) : t(byLogin ? "shell.stats.oauthRequired" : "shell.stats.noKey")
       }
       return { name, state, detail, backend_type: b.backend_type }
     })

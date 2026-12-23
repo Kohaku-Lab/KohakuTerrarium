@@ -18,6 +18,7 @@ import asyncio
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.channels.channels import channel_between
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
@@ -267,7 +268,7 @@ async def cross_node_connect(
         receiver_home,
         info_recv.graph_id,
     )
-    chan_name = channel or f"{info_send.name}_to_{info_recv.name}"
+    chan_name = channel or channel_between(info_send.name, info_recv.name)
     # Both nodes need the channel object — add_channel is idempotent
     # at the engine layer when the channel already exists, but we
     # wrap each in try/except to tolerate that.

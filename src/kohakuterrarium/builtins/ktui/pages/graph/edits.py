@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Confirm, Picker, Prompt
 
 import kohakuterrarium.builtins.ktui.frame.data as data
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
@@ -229,15 +230,18 @@ class GraphEdit:
         shell, entry = self.shell, self.shell.entries[cid]
         name = entry.view.name
         question = f"{name} is working. Stop it and what it runs?"
-        if shell.is_busy(entry) and not await shell.panel(Confirm(question=question)):
+        working = shell.is_busy(entry) and absence_of(entry.creature) is None
+        if working and not await shell.panel(Confirm(question=question)):
             return
         later = later_text(await shell.engine.stop(cid) or (), "stopped")
         shell.app.notify(later or f"{name} is stopped", "success")
 
     async def start_creature(self, cid: str) -> None:
+        entry = self.shell.entries[cid]
+        waited = absence_of(entry.creature) is not None
         await self.shell.engine.start(cid)
-        name = self.shell.entries[cid].view.name
-        self.shell.app.notify(f"{name} runs again", "success")
+        said = "is not stopped any more" if waited else "runs again"
+        self.shell.app.notify(f"{entry.view.name} {said}", "success")
 
     async def limit_creature(self, cid: str, team: Team) -> None:
         """How far its team may grow."""
@@ -260,8 +264,8 @@ class GraphEdit:
         below = team.below(cid)
         if not below:
             if await shell.panel(Confirm(question=question)):
-                await shell.engine.remove_creature(cid)
-                shell.app.notify(f"removed {name}", "success")
+                waiting = await shell.engine.remove_creature(cid)
+                shell.app.notify(_removed(name, waiting), "success")
             return
         choices = _removals(name, team, cid, len(below) + 1 < len(shell.entries))
         answer = await shell.panel(Picker(items=choices, title=question))
@@ -269,9 +273,12 @@ class GraphEdit:
             return
         waiting = await shell.engine.remove_creature(cid, subtree=answer == SUBTREE)
         more = f" and {len(below)} below it" if answer == SUBTREE else ""
-        later = later_text(waiting or ())
-        said = f"removed {name}{more}" + (f". {later}" if later else "")
-        shell.app.notify(said, "success")
+        shell.app.notify(_removed(f"{name}{more}", waiting), "success")
+
+
+def _removed(who: str, waiting: Any) -> str:
+    later = later_text(waiting or ())
+    return f"removed {who}" + (f". {later}" if later else "")
 
 
 def _removals(name: str, team: Team, cid: str, all_may_go: bool) -> list[dict]:

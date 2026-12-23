@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -37,5 +38,8 @@ def test_a_reason_nobody_knows_keeps_its_words():
 def test_what_stopped_a_wake_is_told_as_its_kind():
     entry = diary_entry({"reasons": [ASKED], "error": CUT})
     assert entry["trouble"] == {"kind": "cut", "text": ""}
-    assert trouble("no model") == {"kind": "other", "text": "no model"}
+    assert trouble("bad key") == {"kind": "other", "text": "bad key"}
     assert trouble("") is None
+    with pytest.raises(RuntimeError) as failed:
+        DeferredLLMProvider("no key")._raise()
+    assert trouble(str(failed.value)) == {"kind": "model", "text": ""}
