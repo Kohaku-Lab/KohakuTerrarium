@@ -7,9 +7,13 @@ from typing import Any
 from uuid import uuid4
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
-from kohakuterrarium.core.agent.turn.pictures import pictures_as_files
+from kohakuterrarium.core.agent.turn.pictures import (
+    drop_unused_pictures,
+    pictures_as_files,
+)
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.llm.message import content_parts_to_dicts
+from kohakuterrarium.terrarium.creature.host_resources import engine_of
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -81,17 +85,43 @@ class KeptInput:
     async def settle(self) -> None:
         await self._on_disk(typed_inputs.settle, self.input_id)
 
-    async def change(self, content: Any) -> None:
-        await self._on_disk(self._change, content)
+    async def withdraw(self) -> None:
+        """Forget an input that was taken back, and the pictures only it had."""
+        await self._on_disk(self._withdraw, self._waiting())
 
-    def _change(self, store: Any, agent: str, content: Any) -> None:
+    def _withdraw(self, store: Any, agent: str, waiting: list[Any]) -> None:
+        content = typed_inputs.settle(store, agent, self.input_id)
+        drop_unused_pictures(content, store, waiting)
+
+    async def change(self, content: Any) -> None:
+        await self._on_disk(self._change, content, self._waiting())
+
+    def _change(self, store: Any, agent: str, content: Any, waiting: list[Any]) -> None:
         content = pictures_as_files(content, store)
-        typed_inputs.change(store, agent, self.input_id, content)
+        before = typed_inputs.change(store, agent, self.input_id, content)
+        drop_unused_pictures(before, store, waiting)
+
+    def _waiting(self) -> list[Any]:
+        """What the creatures of this session file have yet to answer."""
+        engine = engine_of(self._creature)
+        creatures = engine.list_creatures() if engine is not None else []
+        store = getattr(self._creature.agent, "session_store", None)
+        agents = [
+            one.agent
+            for one in creatures or [self._creature]
+            if getattr(one.agent, "session_store", None) is store
+        ]
+        held = [getattr(agent, "unrecorded_contents", ()) for agent in agents]
+        return [content for contents in held for content in contents]
 
     async def leave_unsent(self) -> None:
         """Keep ``entry`` for the user to send or take back."""
+        await self._on_disk(self._leave_unsent)
+
+    def _leave_unsent(self, store: Any, agent: str) -> None:
         entry = {"id": self.input_id, "boot_id": "", "ts": 0.0, **(self.entry or {})}
-        await self._on_disk(typed_inputs.leave_unsent, entry)
+        entry["content"] = pictures_as_files(entry.get("content"), store)
+        typed_inputs.leave_unsent(store, agent, entry)
 
     async def _on_disk(
         self, act: Callable[..., Any], *args: Any, **options: Any
@@ -181,7 +211,7 @@ def drop_unsent(creature: Any, input_id: str) -> bool:
     """Discard a message that was not sent; False when it is there no more."""
     if creature.agent.take_unsent(input_id) is None:
         return False
-    run_detached(KeptInput(creature, input_id).settle())
+    run_detached(KeptInput(creature, input_id).withdraw())
     return True
 
 

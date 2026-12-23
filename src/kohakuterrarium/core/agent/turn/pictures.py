@@ -1,25 +1,34 @@
 """Pictures a creature is given become files of its session, like those of tools."""
 
-import asyncio
 import re
-from pathlib import Path
+from collections.abc import Iterable
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.tools.output import materialize_image_part
+from kohakuterrarium.llm.media.reference import artifact_reference
 from kohakuterrarium.llm.message import ImagePart, content_part_from_dict
+from kohakuterrarium.session.store.records.artifacts import DELETED_SUFFIX
+from kohakuterrarium.session.store.records.mentions import mentioned
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 FOLDER = "given_images"
 # What every client shows and every provider takes; anything else stays inline.
 _INLINE = re.compile(r"^data:image/(png|jpe?g|gif|webp);base64,", re.IGNORECASE)
 
 
-def _inline_picture(item: Any) -> ImagePart | None:
+def _picture(item: Any) -> ImagePart | None:
     part = content_part_from_dict(item) if isinstance(item, dict) else item
-    if isinstance(part, ImagePart) and _INLINE.match(part.url or ""):
-        return part
-    return None
+    return part if isinstance(part, ImagePart) else None
+
+
+def _inline_picture(item: Any) -> ImagePart | None:
+    part = _picture(item)
+    return part if part and _INLINE.match(part.url or "") else None
 
 
 def _has_inline(content: Any) -> bool:
@@ -43,10 +52,41 @@ def pictures_as_files(content: Any, store: Any) -> Any:
 
 
 async def keep_pictures(content: Any, store: Any) -> Any:
-    """:func:`pictures_as_files` in a thread, when there is an inline picture."""
+    """:func:`pictures_as_files` in the thread of ``store``; as it is when that fails."""
     if store is None or not _has_inline(content):
         return content
-    return await asyncio.to_thread(pictures_as_files, content, store)
+    try:
+        return await store.run(pictures_as_files, content, store)
+    except Exception as exc:
+        logger.warning("a given picture is not a file", error=str(exc))
+        return content
+
+
+def _digests(content: Any) -> set[str]:
+    """The given pictures of ``content``, by the folder that holds the files of each."""
+    found = set()
+    for part in map(_picture, content if isinstance(content, list) else ()):
+        reference = artifact_reference(part.url or "") if part else None
+        place = PurePosixPath(reference[1]).parts if reference else ()
+        if len(place) == 3 and place[0] == FOLDER:
+            found.add(place[1])
+    return found
+
+
+def drop_unused_pictures(content: Any, store: Any, waiting: Iterable[Any]) -> None:
+    """Delete the given pictures of ``content`` that nothing else has (blocking).
+
+    ``waiting`` is what events hold that no record of the session has yet.
+    """
+    pictures = _digests(content)
+    if not pictures:
+        return
+    for other in waiting:
+        pictures -= _digests(pictures_as_files(other, store))
+    for picture in pictures - mentioned(store, pictures):
+        for path in (store.artifacts_dir / FOLDER / picture).iterdir():
+            if not path.name.endswith(DELETED_SUFFIX):
+                store.delete_artifact(f"{FOLDER}/{picture}/{path.name}")
 
 
 async def keep_waiting_pictures(inbox: EventInbox, store: Any) -> None:
