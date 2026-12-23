@@ -32,7 +32,7 @@ KohakuTerrarium 隨附的所有內建工具、子代理、輸入、輸出、使�
   `timeout` 則到時結束。子代理、`background_jobs: false`、外部 agent 與 `kt mcp-serve`
   沒有背景可轉，這種指令在 60 秒後結束。
 - `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只執行一個，在背景的指令也算。
-  沒給 `timeout` 的呼叫等了 60 秒還輪不到就不會開始，並回答它在等哪個工作；生物可以繼續等、用
+  等了 60 秒還輪不到的呼叫不會開始（等待不算進它的 `timeout`），並回答它在等哪個工作；生物可以繼續等、用
   `stop_task` 停掉它，或加上 `allow_concurrent=true` 重來。等待期間，網頁與終端介面會顯示在等哪個工作。
 
 **`python`**：執行 Python 子程序。在生物的工作目錄執行。直接執行。
